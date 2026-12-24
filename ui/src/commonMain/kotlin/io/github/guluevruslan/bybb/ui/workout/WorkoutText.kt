@@ -9,6 +9,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.decimal_separator
 import io.github.guluevruslan.bybb.ui.generated.resources.duration_minutes
 import io.github.guluevruslan.bybb.ui.generated.resources.duration_seconds
+import io.github.guluevruslan.bybb.ui.generated.resources.minutes_count
 import io.github.guluevruslan.bybb.ui.generated.resources.reps_word
 import io.github.guluevruslan.bybb.ui.generated.resources.result_reps
 import io.github.guluevruslan.bybb.ui.generated.resources.set_distance
@@ -26,7 +27,8 @@ fun setText(kind: SetKind, values: SetValues, activity: Boolean = false): String
         return if (seconds < 60) {
             stringResource(Res.string.duration_seconds, seconds)
         } else {
-            stringResource(Res.string.duration_minutes, (seconds + 30) / 60)
+            val minutes = (seconds + 30) / 60
+            pluralStringResource(Res.plurals.minutes_count, minutes, minutes)
         }
     }
     return when (kind) {

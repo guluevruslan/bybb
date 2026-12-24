@@ -45,6 +45,7 @@ import io.github.guluevruslan.bybb.core.catalog.ExerciseGuides
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.data.NewExercise
 import io.github.guluevruslan.bybb.data.NewProgram
@@ -53,6 +54,9 @@ import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
+import io.github.guluevruslan.bybb.ui.activity.ActivityScreen
+import io.github.guluevruslan.bybb.ui.activity.activityState
+import io.github.guluevruslan.bybb.ui.activity.activityUnloggedSeconds
 import io.github.guluevruslan.bybb.ui.card.CardAction
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardScreen
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
@@ -240,6 +244,7 @@ fun BybbApp(
             state.cardId,
             state.ownId,
             state.log?.itemId,
+            state.activityItemId,
             state.prepDraft != null,
         )
         var settledLayer by remember { mutableStateOf(layer) }
@@ -286,6 +291,23 @@ fun BybbApp(
         for ((timerItemId, timer) in activeTimers) {
             key(timerItemId, timer) {
                 TimerGoalEffect(timer = timer, now = now, onTimerGoal = onTimerGoal)
+            }
+        }
+
+        val activeActivityGoals = currentWorkout?.items.orEmpty().mapNotNull { item ->
+            val planned = item.plannedMinutes ?: return@mapNotNull null
+            val timer = item.activity
+            if (!timer.isRunning) return@mapNotNull null
+            Triple(item.id, timer, planned)
+        }
+        for ((activityItemId, timer, planned) in activeActivityGoals) {
+            key("activity", activityItemId, timer, planned) {
+                ActivityGoalEffect(
+                    timer = timer,
+                    plannedSeconds = planned * 60,
+                    now = now,
+                    onTimerGoal = onTimerGoal,
+                )
             }
         }
 
@@ -450,6 +472,24 @@ fun BybbApp(
             }
         }
 
+        LaunchedEffect(
+            state.screen,
+            state.activityItemId,
+            state.workoutId,
+            workoutReady,
+            currentWorkout,
+        ) {
+            if (state.screen != AppScreen.Activity) return@LaunchedEffect
+            val itemId = state.activityItemId ?: return@LaunchedEffect
+            val running = currentWorkout ?: return@LaunchedEffect
+            if (!workoutReady || running.id != state.workoutId) return@LaunchedEffect
+            val item = running.items.firstOrNull { it.id == itemId }
+            val entry = item?.let { library?.byId(it.exerciseId) }
+            if (item == null || entry == null || entry.section != CatalogSection.ACTIVITY) {
+                state.closeActivity()
+            }
+        }
+
         val scope = rememberCoroutineScope()
         val focusManager = LocalFocusManager.current
         var creating by remember { mutableStateOf(false) }
@@ -459,6 +499,7 @@ fun BybbApp(
         var startingWorkout by remember { mutableStateOf(false) }
         var finishingWorkout by remember { mutableStateOf(false) }
         var logBusy by remember { mutableStateOf(false) }
+        var activityLogBusy by remember { mutableStateOf(false) }
         var restBusy by remember { mutableStateOf(false) }
         val writes = remember { Mutex() }
 
@@ -520,8 +561,23 @@ fun BybbApp(
                                 val timer = item.timer
                                 timer != null && timer.elapsedSeconds(now()) >= 1
                             } == true
+                        val activityCounted = deliveredWorkout
+                            ?.items
+                            ?.any { item ->
+                                val entry = library?.byId(item.exerciseId) ?: return@any false
+                                if (entry.section != CatalogSection.ACTIVITY) return@any false
+                                val sets = effectiveSetsOf(
+                                    item = item,
+                                    pending = pendingSets[item.id].orEmpty(),
+                                    hidden = hiddenSets.keys,
+                                )
+                                activityUnloggedSeconds(item, sets, now()) >= 1
+                            } == true
                         val pending = pendingSets.values.any { it.isNotEmpty() }
-                        if (!guardSets || !(delivered || pending || logBusy || timerCounted)) {
+                        if (
+                            !guardSets ||
+                            !(delivered || pending || logBusy || activityLogBusy || timerCounted || activityCounted)
+                        ) {
                             workoutActions.cancel(id)
                             cancelled = true
                         }
@@ -536,6 +592,84 @@ fun BybbApp(
                     showMessage(saveChangesFailed)
                 } finally {
                     finishingWorkout = false
+                }
+            }
+        }
+
+        fun startActivity(itemId: String) {
+            scope.launch {
+                try {
+                    writes.withLock {
+                        withContext(NonCancellable) {
+                            workoutActions.startActivity(itemId)
+                        }
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    showMessage(saveChangesFailed)
+                }
+            }
+        }
+
+        fun pauseActivity(itemId: String) {
+            scope.launch {
+                try {
+                    writes.withLock {
+                        withContext(NonCancellable) {
+                            workoutActions.pauseActivity(itemId)
+                        }
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    showMessage(saveChangesFailed)
+                }
+            }
+        }
+
+        fun addActivityMinutes(itemId: String, minutes: Int) {
+            scope.launch {
+                try {
+                    writes.withLock {
+                        withContext(NonCancellable) {
+                            workoutActions.addActivityMinutes(itemId, minutes)
+                        }
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    showMessage(saveChangesFailed)
+                }
+            }
+        }
+
+        fun logActivity(itemId: String) {
+            if (activityLogBusy) return
+            activityLogBusy = true
+            scope.launch {
+                try {
+                    var logged: WorkoutSet? = null
+                    writes.withLock {
+                        val set = withContext(NonCancellable) {
+                            workoutActions.logActivity(itemId)
+                        }
+                        logged = set
+                        if (set != null) {
+                            pendingSets[itemId] = listOf(set)
+                        }
+                    }
+                    if (logged != null) {
+                        if (state.screen == AppScreen.Activity && state.activityItemId == itemId) {
+                            state.closeActivity()
+                        }
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    showMessage(saveChangesFailed)
+                } finally {
+                    activityLogBusy = false
                 }
             }
         }
@@ -764,7 +898,7 @@ fun BybbApp(
                                     val item = workout.items.firstOrNull { it.id == itemId } ?: return@row
                                     val entry = library.byId(item.exerciseId) ?: return@row
                                     if (entry.section == CatalogSection.ACTIVITY) {
-                                        showMessage(notReady)
+                                        state.openActivity(item.id)
                                     } else {
                                         state.openLog(item, entry.kind)
                                     }
@@ -824,6 +958,33 @@ fun BybbApp(
                                     onClose = state::closeMenu,
                                 )
                             }
+                        }
+                    }
+
+                    AppScreen.Activity -> {
+                        val itemId = state.activityItemId
+                        val workout = currentWorkout?.takeIf { it.id == state.workoutId }
+                        val item = itemId?.let { id -> workout?.items?.firstOrNull { it.id == id } }
+                        val entry = item?.let { library.byId(it.exerciseId) }
+                            ?.takeIf { it.section == CatalogSection.ACTIVITY }
+                        if (item != null && workout != null && entry != null) {
+                            val screenState = activityState(
+                                workout = workout,
+                                item = item,
+                                entry = entry,
+                                today = today,
+                                language = language,
+                            )
+                            ActivityScreen(
+                                state = screenState,
+                                onBack = state::back,
+                                onCard = { state.openCardFromActivity(item.exerciseId) },
+                                onStart = { startActivity(item.id) },
+                                onPause = { pauseActivity(item.id) },
+                                onAddMinutes = { minutes -> addActivityMinutes(item.id, minutes) },
+                                onLog = { logActivity(item.id) },
+                                now = now,
+                            )
                         }
                     }
 
@@ -1532,6 +1693,7 @@ fun BybbApp(
                                 AppScreen.NewProgram -> stringResource(Res.string.new_program)
                                 AppScreen.EditProgram -> stringResource(Res.string.edit_program)
                                 AppScreen.Log -> entry.name(language)
+                                AppScreen.Activity -> entry.name(language)
                                 else -> sectionTitle
                             }
                             ExerciseCardScreen(
@@ -1842,6 +2004,33 @@ private fun TimerGoalEffect(
     LaunchedEffect(timer) {
         val first = now()
         val goalAt = timer.goalAt
+        if (first > goalAt) return@LaunchedEffect
+        while (true) {
+            val time = now()
+            if (time >= goalAt) {
+                if (time - goalAt <= 3.seconds) currentOnGoal()
+                return@LaunchedEffect
+            }
+            withFrameNanos { }
+        }
+    }
+}
+
+@Composable
+private fun ActivityGoalEffect(
+    timer: ActivityTimer,
+    plannedSeconds: Int,
+    now: () -> Instant,
+    onTimerGoal: () -> Unit,
+) {
+    val currentOnGoal by rememberUpdatedState(onTimerGoal)
+    LaunchedEffect(timer, plannedSeconds) {
+        val since = timer.runningSince ?: return@LaunchedEffect
+        if (plannedSeconds <= 0) return@LaunchedEffect
+        if (timer.accumulatedSeconds >= plannedSeconds) return@LaunchedEffect
+        val remaining = plannedSeconds - timer.accumulatedSeconds
+        val goalAt = since + remaining.seconds
+        val first = now()
         if (first > goalAt) return@LaunchedEffect
         while (true) {
             val time = now()

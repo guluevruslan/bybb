@@ -2105,6 +2105,65 @@ class AppStateTest {
         assertNull(restored.log)
     }
 
+    @Test
+    fun openActivityBackCardAndSaverKeepIt() {
+        val state = AppState()
+        state.openActivity("i-yoga")
+        state.openCardFromActivity("yoga")
+        assertEquals(AppScreen.Home, state.screen)
+        assertNull(state.activityItemId)
+
+        state.openWorkout("w1")
+        state.openMenu()
+        state.openActivity("i-yoga")
+        assertEquals(AppScreen.Workout, state.screen)
+        assertNull(state.activityItemId)
+        state.closeMenu()
+
+        state.openActivity("i-yoga")
+        assertEquals(AppScreen.Activity, state.screen)
+        assertEquals("i-yoga", state.activityItemId)
+        val token = state.activityId
+        assertEquals("Home/Workout:w1/Activity:$token", state.screenPaths.last())
+
+        // A second open on the activity screen does nothing.
+        state.openActivity("i-other")
+        assertEquals("i-yoga", state.activityItemId)
+        assertEquals(token, state.activityId)
+
+        state.openCardFromActivity("yoga")
+        assertEquals(AppScreen.Card, state.screen)
+        assertEquals("yoga", state.cardId)
+        assertTrue(state.cardFromSheet)
+        assertEquals("Home/Workout:w1/Activity:$token/Card:yoga", state.screenPaths.last())
+        state.openCardFromActivity("squat")
+        assertEquals("yoga", state.cardId)
+
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+        assertEquals(AppScreen.Card, restored.screen)
+        restored.back()
+        assertEquals(AppScreen.Activity, restored.screen)
+        assertEquals("i-yoga", restored.activityItemId)
+        assertEquals(token, restored.activityId)
+        assertEquals("Home/Workout:w1/Activity:$token", restored.screenPaths.last())
+
+        restored.back()
+        assertEquals(AppScreen.Workout, restored.screen)
+        assertNull(restored.activityItemId)
+
+        state.back()
+        assertEquals(AppScreen.Activity, state.screen)
+        state.closeActivity()
+        assertEquals(AppScreen.Workout, state.screen)
+        assertNull(state.activityItemId)
+
+        state.openActivity("i-yoga")
+        state.leaveWorkout("w1")
+        assertEquals(AppScreen.Home, state.screen)
+        assertNull(state.activityItemId)
+        assertNull(state.workoutId)
+    }
+
     private fun entry(id: String): CatalogExercise = requireNotNull(Catalog.byId(id))
 
     private fun save(state: AppState): Any? =

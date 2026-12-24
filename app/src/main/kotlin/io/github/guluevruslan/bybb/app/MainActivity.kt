@@ -166,6 +166,21 @@ class MainActivity : ComponentActivity() {
                     override suspend fun setExerciseNote(exerciseId: String, note: String) {
                         app.workouts.setExerciseNote(exerciseId, note)
                     }
+
+                    override suspend fun startActivity(itemId: String) {
+                        app.workouts.startActivity(itemId)
+                    }
+
+                    override suspend fun pauseActivity(itemId: String) {
+                        app.workouts.pauseActivity(itemId)
+                    }
+
+                    override suspend fun addActivityMinutes(itemId: String, minutes: Int) {
+                        app.workouts.addActivityMinutes(itemId, minutes)
+                    }
+
+                    override suspend fun logActivity(itemId: String): WorkoutSet? =
+                        app.workouts.logActivity(itemId)
                 }
             }
             BackHandler(enabled = state.canGoBack) { state.back() }
@@ -173,6 +188,7 @@ class MainActivity : ComponentActivity() {
             val view = LocalView.current
             val lightStatusBars = state.screen != AppScreen.Card &&
                 state.screen != AppScreen.Log &&
+                state.screen != AppScreen.Activity &&
                 !dark
             SideEffect {
                 val controller = WindowCompat.getInsetsController(window, view)

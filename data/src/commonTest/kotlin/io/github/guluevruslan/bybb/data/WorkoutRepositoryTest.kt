@@ -5,6 +5,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import kotlin.test.Test
@@ -1469,6 +1470,402 @@ class WorkoutRepositoryTest {
             h.repository.setPrep("solo-item", 7)
             assertEquals(7, db.workoutDao().item("solo-item")?.prepSeconds)
             assertEquals(listOf(42, 42, 20), db.programDao().itemsNow("p1").map { it.prepSeconds })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun activityStartPauseAddAndSingleLog() = runTest {
+        val db = open()
+        try {
+            seedProgram(
+                db,
+                items = listOf(
+                    programItem("pi1", exerciseId = "yoga", restSeconds = 60, plannedMinutes = 30),
+                    programItem("pi2", exerciseId = "plank", prepSeconds = 0, restSeconds = 60),
+                ),
+            )
+            val h = Harness(db)
+            val t0 = h.now
+            h.repository.start("p1")
+            var running = assertNotNull(h.repository.running.first())
+            val activity = running.items[0]
+            val other = running.items[1]
+            assertEquals(ActivityTimer(), activity.activity)
+            assertNull(activity.timer)
+
+            h.repository.logSet(other.id, SetKind.REPS, SetValues(reps = 5), warmUp = false)
+            assertNotNull(h.repository.running.first()?.rest?.endsAt)
+            h.repository.startActivity(activity.id)
+            running = assertNotNull(h.repository.running.first())
+            assertEquals(ActivityTimer(0, t0), running.items[0].activity)
+            assertFalse(running.items[0].done)
+            assertNull(running.rest.endsAt)
+
+            // A second start while running changes nothing.
+            h.now = t0 + 3.seconds
+            h.repository.startActivity(activity.id)
+            assertEquals(
+                ActivityTimer(0, t0),
+                assertNotNull(h.repository.running.first()).items[0].activity,
+            )
+
+            h.now = t0 + 10.seconds
+            h.repository.pauseActivity(activity.id)
+            running = assertNotNull(h.repository.running.first())
+            assertEquals(ActivityTimer(10, null), running.items[0].activity)
+            h.now = t0 + 20.seconds
+            h.repository.pauseActivity(activity.id)
+            assertEquals(
+                ActivityTimer(10, null),
+                assertNotNull(h.repository.running.first()).items[0].activity,
+            )
+
+            // Minutes can be added and removed without a running timer and never go below zero.
+            h.repository.addActivityMinutes(activity.id, 5)
+            running = assertNotNull(h.repository.running.first())
+            assertEquals(ActivityTimer(310, null), running.items[0].activity)
+            h.repository.addActivityMinutes(activity.id, -10)
+            running = assertNotNull(h.repository.running.first())
+            assertEquals(ActivityTimer(0, null), running.items[0].activity)
+            h.repository.addActivityMinutes(activity.id, 100_000)
+            running = assertNotNull(h.repository.running.first())
+            assertEquals(SetValues.MAX_SECONDS, running.items[0].activity.accumulatedSeconds)
+
+            // Reset the addition to zero for the log rules.
+            h.repository.addActivityMinutes(activity.id, -100_000)
+            assertEquals(
+                0,
+                assertNotNull(h.repository.running.first()).items[0].activity.accumulatedSeconds,
+            )
+            assertNull(h.repository.logActivity(activity.id))
+            assertEquals(
+                0,
+                assertNotNull(h.repository.running.first()).items[0].activity.accumulatedSeconds,
+            )
+            assertTrue(db.workoutDao().setsNow(activity.id).isEmpty())
+
+            // Logging needs at least one second and pauses the timer.
+            val t1 = h.now
+            h.repository.startActivity(activity.id)
+            h.now = t1 + 15.seconds
+            val first = assertNotNull(h.repository.logActivity(activity.id))
+            running = assertNotNull(h.repository.running.first())
+            assertEquals(WorkoutSet(first.id, SetValues(seconds = 15), warmUp = false), first)
+            assertEquals(listOf(first.id), running.items[0].sets.map { it.id })
+            assertEquals(SetValues(seconds = 15), running.items[0].sets.single().values)
+            assertTrue(running.items[0].done)
+            assertEquals(ActivityTimer(15, null), running.items[0].activity)
+            assertEquals(1, db.workoutDao().setsNow(activity.id).size)
+
+            // Logging again without a change updates the same set and keeps its id.
+            h.now = t1 + 40.seconds
+            val again = assertNotNull(h.repository.logActivity(activity.id))
+            assertEquals(first.id, again.id)
+            assertEquals(15, again.values.seconds)
+            assertEquals(1, db.workoutDao().setsNow(activity.id).size)
+
+            // Continuing keeps the accumulated time; logging again updates the same set.
+            h.repository.startActivity(activity.id)
+            running = assertNotNull(h.repository.running.first())
+            assertFalse(running.items[0].done)
+            assertEquals(15, running.items[0].activity.accumulatedSeconds)
+            val t2 = h.now
+            h.now = t2 + 20.seconds
+            val continued = assertNotNull(h.repository.logActivity(activity.id))
+            assertEquals(first.id, continued.id)
+            assertEquals(35, continued.values.seconds)
+            running = assertNotNull(h.repository.running.first())
+            assertEquals(ActivityTimer(35, null), running.items[0].activity)
+            assertTrue(running.items[0].done)
+            assertEquals(1, db.workoutDao().setsNow(activity.id).size)
+
+            // Logging an activity starts no rest and leaves a running rest of the workout alone.
+            h.now = t2 + 30.seconds
+            h.repository.startActivity(activity.id)
+            h.repository.logSet(other.id, SetKind.REPS, SetValues(reps = 6), warmUp = false)
+            val restBefore = assertNotNull(h.repository.running.first()).rest
+            assertNotNull(restBefore.endsAt)
+            h.now = t2 + 40.seconds
+            h.repository.logActivity(activity.id)
+            assertEquals(restBefore, assertNotNull(h.repository.running.first()).rest)
+
+            // Activity operations reject an item that has a set timer.
+            h.repository.startTimer(other.id, goalSeconds = 60, meters = null, warmUp = false)
+            assertFailsWith<IllegalArgumentException> { h.repository.startActivity(other.id) }
+            assertFailsWith<IllegalArgumentException> { h.repository.pauseActivity(other.id) }
+            assertFailsWith<IllegalArgumentException> {
+                h.repository.addActivityMinutes(other.id, 5)
+            }
+            assertFailsWith<IllegalArgumentException> { h.repository.logActivity(other.id) }
+            assertFailsWith<IllegalArgumentException> { h.repository.startActivity("missing") }
+            assertFailsWith<IllegalArgumentException> { h.repository.pauseActivity("missing") }
+            assertFailsWith<IllegalArgumentException> {
+                h.repository.addActivityMinutes("missing", 5)
+            }
+            assertFailsWith<IllegalArgumentException> { h.repository.logActivity("missing") }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun activityCanBeLoggedByAddingMinutesOnly() = runTest {
+        val db = open()
+        try {
+            seedProgram(db, items = listOf(programItem("pi1", exerciseId = "yoga", plannedMinutes = 30)))
+            val h = Harness(db)
+            h.repository.start("p1")
+            val item = assertNotNull(h.repository.running.first()).items.single()
+            h.repository.addActivityMinutes(item.id, 5)
+            h.repository.addActivityMinutes(item.id, 5)
+            var running = assertNotNull(h.repository.running.first())
+            assertEquals(ActivityTimer(600, null), running.items.single().activity)
+            assertNull(running.rest.endsAt)
+
+            val logged = assertNotNull(h.repository.logActivity(item.id))
+            assertEquals(SetValues(seconds = 600), logged.values)
+            running = assertNotNull(h.repository.running.first())
+            assertEquals(listOf(logged.id), running.items.single().sets.map { it.id })
+            assertTrue(running.items.single().done)
+            assertEquals(ActivityTimer(600, null), running.items.single().activity)
+            assertNull(running.rest.endsAt)
+
+            // Logging again is still one set with the same id.
+            val again = assertNotNull(h.repository.logActivity(item.id))
+            assertEquals(logged.id, again.id)
+            assertEquals(1, db.workoutDao().setsNow(item.id).size)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun activitySurvivesRestartAndLogsRealTime() = runTest {
+        val path = "/tmp/bybb-t48-${Uuid.random()}.db"
+        val t0 = Instant.parse("2026-03-10T10:00:00Z")
+        val workoutId: String
+        val itemId: String
+        var first = openFile(path)
+        try {
+            seedProgram(first, items = listOf(programItem("pi1", exerciseId = "yoga", plannedMinutes = 30)))
+            val h = Harness(first)
+            h.now = t0
+            workoutId = h.repository.start("p1")
+            itemId = assertNotNull(h.repository.running.first()).items.single().id
+            h.repository.startActivity(itemId)
+            assertEquals(
+                ActivityTimer(0, t0),
+                assertNotNull(h.repository.running.first()).items.single().activity,
+            )
+        } finally {
+            first.close()
+        }
+
+        val second = openFile(path)
+        try {
+            val h = Harness(second)
+            h.now = t0 + 25.seconds
+            val running = assertNotNull(h.repository.running.first())
+            assertEquals(workoutId, running.id)
+            assertEquals(ActivityTimer(0, t0), running.items.single().activity)
+            val logged = assertNotNull(h.repository.logActivity(itemId))
+            assertEquals(SetValues(seconds = 25), logged.values)
+            val after = assertNotNull(h.repository.running.first())
+            assertEquals(ActivityTimer(25, null), after.items.single().activity)
+            assertEquals(listOf(logged.id), after.items.single().sets.map { it.id })
+            assertTrue(after.items.single().done)
+            assertNull(second.workoutDao().item(itemId)?.timerRunningSince)
+        } finally {
+            second.close()
+        }
+    }
+
+    @Test
+    fun finishLogsUnloggedContinuedAndChangedActivitiesBesideSetTimer() = runTest {
+        val db = open()
+        try {
+            seedProgram(
+                db,
+                items = listOf(
+                    programItem("p1", exerciseId = "a", plannedMinutes = 30),
+                    programItem("p2", exerciseId = "b", plannedMinutes = 30),
+                    programItem("p3", exerciseId = "c", plannedMinutes = 30),
+                    programItem("p4", exerciseId = "d", plannedMinutes = 30),
+                    programItem("p5", exerciseId = "e", plannedMinutes = 30),
+                    programItem("p6", exerciseId = "f", prepSeconds = 0, restSeconds = 60),
+                    programItem("p7", exerciseId = "g", plannedMinutes = 30),
+                ),
+            )
+            val h = Harness(db)
+            val t0 = h.now
+            val workoutId = h.repository.start("p1")
+            val items = assertNotNull(h.repository.running.first()).items
+            val a = items[0]
+            val b = items[1]
+            val c = items[2]
+            val d = items[3]
+            val e = items[4]
+            val f = items[5]
+            val g = items[6]
+
+            h.now = t0
+            listOf(a, b, c, d, e).forEach { h.repository.startActivity(it.id) }
+            h.now = t0 + 5.seconds
+            val loggedC = assertNotNull(h.repository.logActivity(c.id))
+            val loggedD = assertNotNull(h.repository.logActivity(d.id))
+            assertEquals(5, loggedC.values.seconds)
+            assertEquals(5, loggedD.values.seconds)
+            h.now = t0 + 6.seconds
+            h.repository.startActivity(c.id)
+            h.repository.startTimer(f.id, goalSeconds = 60, meters = null, warmUp = false)
+            h.now = t0 + 12.seconds
+            h.repository.pauseActivity(b.id)
+            h.now = t0 + 15.seconds
+            val loggedE = assertNotNull(h.repository.logActivity(e.id))
+            assertEquals(15, loggedE.values.seconds)
+            h.repository.addActivityMinutes(e.id, 5)
+            h.now = t0 + 20.seconds
+            h.repository.startActivity(g.id)
+
+            h.repository.finish(workoutId)
+            assertNull(h.repository.running.first())
+            assertNotNull(db.workoutDao().byId(workoutId)?.finishedAt)
+
+            suspend fun setsOf(item: WorkoutItem) = db.workoutDao().setsNow(item.id)
+            suspend fun stored(item: WorkoutItem) =
+                assertNotNull(db.workoutDao().item(item.id))
+
+            // Running activity.
+            val setA = setsOf(a).single()
+            assertEquals(SetValues(seconds = 20), setA.toValues())
+            assertTrue(stored(a).done)
+            assertEquals(20, stored(a).timerSeconds)
+            assertNull(stored(a).timerRunningSince)
+
+            // Paused activity with unlogged time.
+            assertEquals(SetValues(seconds = 12), setsOf(b).single().toValues())
+            assertTrue(stored(b).done)
+            assertEquals(12, stored(b).timerSeconds)
+            assertNull(stored(b).timerRunningSince)
+
+            // Continued activity: same set updated.
+            val setC = setsOf(c).single()
+            assertEquals(loggedC.id, setC.id)
+            assertEquals(SetValues(seconds = 19), setC.toValues())
+            assertTrue(stored(c).done)
+            assertEquals(19, stored(c).timerSeconds)
+
+            // Logged and unchanged: kept with its id.
+            val setD = setsOf(d).single()
+            assertEquals(loggedD.id, setD.id)
+            assertEquals(SetValues(seconds = 5), setD.toValues())
+            assertTrue(stored(d).done)
+            assertEquals(5, stored(d).timerSeconds)
+
+            // Changed after logging: same set updated.
+            val setE = setsOf(e).single()
+            assertEquals(loggedE.id, setE.id)
+            assertEquals(SetValues(seconds = 315), setE.toValues())
+            assertTrue(stored(e).done)
+            assertEquals(315, stored(e).timerSeconds)
+
+            // The set timer beside the activities still logs its real time.
+            val setF = setsOf(f).single()
+            assertEquals(SetValues(seconds = 14), setF.toValues())
+            assertNull(stored(f).timerGoalSeconds)
+            assertNull(stored(f).timerRunningSince)
+            assertNull(stored(f).timerMeters)
+
+            // Below one second: nothing logged, timer paused and done stays false.
+            assertTrue(setsOf(g).isEmpty())
+            assertFalse(stored(g).done)
+            assertEquals(0, stored(g).timerSeconds)
+            assertNull(stored(g).timerRunningSince)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun finishWithShortActivityFailsAndFinishedWorkoutRejectsActivityWrites() = runTest {
+        val db = open()
+        try {
+            seedProgram(db, items = listOf(programItem("pi1", exerciseId = "yoga")))
+            val h = Harness(db)
+            val t0 = h.now
+            val workoutId = h.repository.start("p1")
+            val item = assertNotNull(h.repository.running.first()).items.single()
+            h.repository.startActivity(item.id)
+            h.now = t0 + 999.milliseconds
+            assertFailsWith<IllegalArgumentException> { h.repository.finish(workoutId) }
+            var running = assertNotNull(h.repository.running.first())
+            assertEquals(ActivityTimer(0, t0), running.items.single().activity)
+            assertTrue(db.workoutDao().setsNow(item.id).isEmpty())
+            assertNull(db.workoutDao().byId(workoutId)?.finishedAt)
+
+            h.now = t0 + 2.seconds
+            h.repository.finish(workoutId)
+            assertNull(h.repository.running.first())
+            assertEquals(SetValues(seconds = 2), db.workoutDao().setsNow(item.id).single().toValues())
+            assertFailsWith<IllegalArgumentException> { h.repository.startActivity(item.id) }
+            assertFailsWith<IllegalArgumentException> { h.repository.pauseActivity(item.id) }
+            assertFailsWith<IllegalArgumentException> {
+                h.repository.addActivityMinutes(item.id, 5)
+            }
+            assertFailsWith<IllegalArgumentException> { h.repository.logActivity(item.id) }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun changeItemsKeepsActivityTimeAndDropsItOnExerciseChange() = runTest {
+        val db = open()
+        try {
+            seedProgram(
+                db,
+                items = listOf(
+                    programItem("pi1", exerciseId = "e1", plannedMinutes = 30),
+                    programItem("pi2", exerciseId = "e2", plannedMinutes = 30),
+                    programItem("pi3", exerciseId = "e3", plannedMinutes = 30),
+                ),
+            )
+            val h = Harness(db)
+            val t0 = h.now
+            val workoutId = h.repository.start("p1")
+            var running = assertNotNull(h.repository.running.first())
+            val (a, b, c) = running.items
+            h.repository.addActivityMinutes(a.id, 3)
+            h.now = t0 + 5.seconds
+            h.repository.startActivity(b.id)
+            h.repository.addActivityMinutes(b.id, 5)
+
+            var seen: Map<String, ActivityTimer> = emptyMap()
+            h.repository.changeItems(workoutId) { items ->
+                seen = items.associate { it.id to it.activity }
+                listOf(
+                    items.first { it.id == a.id },
+                    items.first { it.id == b.id }.copy(exerciseId = "e9"),
+                    items.first { it.id == c.id }.copy(
+                        id = "new-placeholder",
+                        exerciseId = "e4",
+                        activity = ActivityTimer(999),
+                    ),
+                )
+            }
+            assertEquals(ActivityTimer(180, null), seen[a.id])
+            assertEquals(ActivityTimer(300, t0 + 5.seconds), seen[b.id])
+            assertEquals(ActivityTimer(), seen[c.id])
+
+            running = assertNotNull(h.repository.running.first())
+            assertEquals(listOf("e1", "e9", "e4"), running.items.map { it.exerciseId })
+            assertEquals(ActivityTimer(180, null), running.items[0].activity)
+            assertEquals(ActivityTimer(), running.items[1].activity)
+            assertEquals(ActivityTimer(), running.items[2].activity)
+            assertNull(db.workoutDao().item(b.id)?.timerRunningSince)
+            assertEquals(0, db.workoutDao().item(b.id)?.timerSeconds)
         } finally {
             db.close()
         }

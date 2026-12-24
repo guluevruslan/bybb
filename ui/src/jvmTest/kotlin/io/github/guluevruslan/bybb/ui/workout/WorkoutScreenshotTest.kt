@@ -201,6 +201,36 @@ class WorkoutScreenshotTest {
     }
 
     @Test
+    fun workoutActivityRu() = screenshots(
+        name = "workout-activity-ru",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        WorkoutContent(
+            sampleState(
+                rows = listOf(
+                    WorkoutRow(
+                        id = "yoga",
+                        name = "Йога",
+                        details = "На паузе, 12:34",
+                        move = FigureMove.YOGA,
+                        status = WorkoutRowStatus.CURRENT,
+                    ),
+                    WorkoutRow(
+                        id = "meditation",
+                        name = "Медитация",
+                        details = "30 минут",
+                        move = FigureMove.MEDITATION,
+                        status = WorkoutRowStatus.DONE,
+                    ),
+                ),
+                done = 1,
+                total = 2,
+                canFinish = true,
+            ),
+        )
+    }
+
+    @Test
     fun workoutCancelRu() = screenshot(
         fileName = "workout-cancel-ru-normal.png",
         width = TestScreen.NORMAL.width,

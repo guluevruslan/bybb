@@ -66,8 +66,8 @@ class WorkoutTextTest {
         )
         assertEquals("40 с", setText({ setText(SetKind.TIME, SetValues(seconds = 40), activity = true) }, ru))
         assertEquals("59 с", setText({ setText(SetKind.TIME, SetValues(seconds = 59), activity = true) }, ru))
-        assertEquals("35 мин", setText({ setText(SetKind.TIME, SetValues(seconds = 2100), activity = true) }, ru))
-        assertEquals("2 мин", setText({ setText(SetKind.TIME, SetValues(seconds = 90), activity = true) }, ru))
+        assertEquals("35 минут", setText({ setText(SetKind.TIME, SetValues(seconds = 2100), activity = true) }, ru))
+        assertEquals("2 минуты", setText({ setText(SetKind.TIME, SetValues(seconds = 90), activity = true) }, ru))
     }
 
     @Test
@@ -89,7 +89,7 @@ class WorkoutTextTest {
             setText({ setText(SetKind.DISTANCE_TIME, SetValues(meters = 1000, seconds = 130)) }, en),
         )
         assertEquals("40 s", setText({ setText(SetKind.TIME, SetValues(seconds = 40), activity = true) }, en))
-        assertEquals("35 min", setText({ setText(SetKind.TIME, SetValues(seconds = 2100), activity = true) }, en))
+        assertEquals("35 minutes", setText({ setText(SetKind.TIME, SetValues(seconds = 2100), activity = true) }, en))
     }
 
     @Test
@@ -112,7 +112,7 @@ class WorkoutTextTest {
             setText({ resultText(SetKind.TIME, listOf(time(75), time(90))) }, ru),
         )
         assertEquals(
-            "40 с, 35 мин",
+            "40 с, 35 минут",
             setText({ resultText(SetKind.TIME, listOf(time(40), time(2100)), activity = true) }, ru),
         )
         assertEquals("", setText({ resultText(SetKind.WEIGHT_REPS, listOf(weight(60_000, 8, warmUp = true))) }, ru))

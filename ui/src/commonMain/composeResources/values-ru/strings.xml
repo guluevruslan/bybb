@@ -337,4 +337,16 @@
     <string name="log_cancel">Отменить</string>
     <string name="workout_timer_running">Идёт таймер</string>
     <string name="prep_title">Подготовка</string>
+    <string name="activity_first_time">Первый раз с этим занятием</string>
+    <string name="activity_minus_five">−5 мин</string>
+    <string name="activity_plus_five">+5 мин</string>
+    <string name="activity_start">Начать</string>
+    <string name="activity_pause">Пауза</string>
+    <string name="activity_continue">Продолжить</string>
+    <string name="activity_log">Записать %1$s</string>
+    <string name="activity_log_short">Записать</string>
+    <string name="activity_log_hint">Запустите таймер или прибавьте минуты</string>
+    <string name="plan_done_running">План %1$s выполнен, время идёт дальше</string>
+    <string name="plan_done_paused">План %1$s выполнен</string>
+    <string name="workout_paused">На паузе, %1$s</string>
 </resources>

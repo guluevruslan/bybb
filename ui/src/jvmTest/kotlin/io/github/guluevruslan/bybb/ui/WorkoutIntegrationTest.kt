@@ -35,6 +35,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -163,6 +164,21 @@ class WorkoutIntegrationTest {
             override suspend fun setExerciseNote(exerciseId: String, note: String) {
                 repository.setExerciseNote(exerciseId, note)
             }
+
+            override suspend fun startActivity(itemId: String) {
+                repository.startActivity(itemId)
+            }
+
+            override suspend fun pauseActivity(itemId: String) {
+                repository.pauseActivity(itemId)
+            }
+
+            override suspend fun addActivityMinutes(itemId: String, minutes: Int) {
+                repository.addActivityMinutes(itemId, minutes)
+            }
+
+            override suspend fun logActivity(itemId: String): io.github.guluevruslan.bybb.data.WorkoutSet? =
+                repository.logActivity(itemId)
         }
 
     private fun openScene(
@@ -698,6 +714,212 @@ class WorkoutIntegrationTest {
             assertEquals(0, runBlocking { workoutDao.activeCount() })
             assertTrue(runBlocking { workoutDao.active().first() } == null)
             assertNotNull(runBlocking { secondDb.programDao().byId(programId) })
+        } finally {
+            scene?.let { current -> onUiThread { runCatching { current.close() } } }
+            runCatching { db?.close() }
+            dir.deleteRecursively()
+            Locale.setDefault(previousLocale)
+        }
+    }
+
+    @Test
+    fun activityStartsSurvivesRestartAndLogsRealTime() {
+        val previousLocale = Locale.getDefault()
+        Locale.setDefault(ru)
+        val dir = Files.createTempDirectory("bybb-it-activity").toFile()
+        val path = File(dir, "bybb.db").absolutePath
+        var db: BybbDatabase? = null
+        var scene: ImageComposeScene? = null
+        var frameTime = 0L
+        var currentTime = workoutNow
+        try {
+            db = openDb(path)
+            val firstDb = db
+            val programId = runBlocking {
+                ProgramRepository(firstDb).create(
+                    NewProgram(
+                        name = "Йога",
+                        color = ProgramColor.MAIN.first(),
+                        schedule = null,
+                        items = listOf(
+                            ProgramItem(
+                                id = "",
+                                exerciseId = "yoga",
+                                restSeconds = null,
+                                weightStepGrams = null,
+                                prepSeconds = null,
+                                plannedMinutes = 30,
+                            ),
+                        ),
+                    ),
+                )
+            }
+
+            fun render() {
+                onUiThread {
+                    frameTime += FRAME_NANOS
+                    scene!!.render(frameTime)
+                }
+            }
+
+            fun settle() {
+                repeat(25) { render() }
+            }
+
+            fun nodes(): List<SemanticsNode> {
+                val current = scene!!
+                val result = mutableListOf<SemanticsNode>()
+                fun visit(node: SemanticsNode) {
+                    result += node
+                    node.children.forEach(::visit)
+                }
+                current.semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+                return result
+            }
+
+            fun textOf(node: SemanticsNode): String {
+                val values = if (SemanticsProperties.Text in node.config) {
+                    node.config[SemanticsProperties.Text]
+                } else {
+                    null
+                }
+                return values?.joinToString(" ") { it.text } ?: ""
+            }
+
+            fun visibleNode(text: String): SemanticsNode {
+                val visible = nodes().filter { node ->
+                    node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+                }
+                return visible.firstOrNull { textOf(it) == text }
+                    ?: visible.firstOrNull { textOf(it).contains(text) }
+                    ?: error("Node '$text' was not found")
+            }
+
+            fun waitUntil(what: String, timeoutMs: Long = 10_000, condition: () -> Boolean) {
+                val deadline = System.currentTimeMillis() + timeoutMs
+                while (true) {
+                    if (onUiThread {
+                            frameTime += FRAME_NANOS
+                            scene!!.render(frameTime)
+                            condition()
+                        }
+                    ) {
+                        return
+                    }
+                    if (System.currentTimeMillis() > deadline) {
+                        val seen = onUiThread {
+                            nodes().filter { it.boundsInRoot.width > 0f }.map(::textOf)
+                        }
+                        error("Timed out waiting for $what; visible: $seen")
+                    }
+                    Thread.sleep(2)
+                }
+            }
+
+            fun clickText(text: String) {
+                onUiThread {
+                    val node = visibleNode(text)
+                    val center: Offset = node.boundsInRoot.center
+                    scene!!.sendPointerEvent(PointerEventType.Press, center)
+                    frameTime += FRAME_NANOS
+                    scene!!.render(frameTime)
+                    scene!!.sendPointerEvent(PointerEventType.Release, center)
+                    frameTime += FRAME_NANOS
+                    scene!!.render(frameTime)
+                }
+            }
+
+            fun <T> awaitFlow(what: String, flow: Flow<T>, predicate: (T) -> Boolean): T =
+                runBlocking {
+                    withTimeout(10_000) { flow.first(predicate) }
+                }
+
+            val state = AppState()
+            onUiThread { scene = openScene(state, firstDb, now = { currentTime }) }
+            waitUntil("home program card") {
+                nodes().any { it.boundsInRoot.width > 0f && textOf(it).isNotEmpty() }
+            }
+            onUiThread { state.openProgram(programId) }
+            settle()
+            clickText("Начать тренировку")
+            waitUntil("workout screen") { state.screen == AppScreen.Workout }
+            waitUntil("activity row") {
+                nodes().any { textOf(it).contains("Йога") && it.boundsInRoot.width > 0f }
+            }
+            settle()
+            clickText("Йога План: 30 минут")
+            waitUntil("activity screen") { state.screen == AppScreen.Activity }
+            settle()
+            clickText("Начать")
+            val firstRunning = WorkoutRepository(
+                database = firstDb,
+                now = { currentTime },
+                offset = { offset },
+            ).running
+            awaitFlow("stored activity timer", firstRunning) { workout ->
+                workout?.items?.singleOrNull()?.activity?.isRunning == true
+            }
+            val itemId = runBlocking {
+                firstDb.workoutDao().itemsNow(assertNotNull(state.workoutId)).single().id
+            }
+            val workoutId = assertNotNull(state.workoutId)
+
+            // Restart the app twenty-five seconds into the activity.
+            currentTime = workoutNow + 25.seconds
+            val saved = onUiThread {
+                with(AppState.Saver) {
+                    with(SaverScope { true }) { save(state) }
+                }
+            }
+            assertNotNull(saved)
+            onUiThread { scene!!.close() }
+            scene = null
+            firstDb.close()
+            db = null
+
+            val secondDb = openDb(path)
+            db = secondDb
+            val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+            assertEquals(AppScreen.Activity, restored.screen)
+            assertEquals(itemId, restored.activityItemId)
+            val runningAgain = WorkoutRepository(
+                database = secondDb,
+                now = { currentTime },
+                offset = { offset },
+            ).running
+            onUiThread { scene = openScene(restored, secondDb, now = { currentTime }) }
+            waitUntil("restored activity screen") {
+                nodes().any { textOf(it) == "0:25" && it.boundsInRoot.width > 0f }
+            }
+            settle()
+            waitUntil("log button") {
+                nodes().any { textOf(it) == "Записать 25 с" && it.boundsInRoot.width > 0f }
+            }
+            clickText("Записать 25 с")
+            waitUntil("workout screen after log") { restored.screen == AppScreen.Workout }
+            awaitFlow("logged activity set", runningAgain) { workout ->
+                workout?.items?.singleOrNull()?.sets?.size == 1
+            }
+            settle()
+            waitUntil("done row") {
+                nodes().any { textOf(it).contains("25 с") && it.boundsInRoot.width > 0f }
+            }
+
+            clickText("Завершить тренировку")
+            waitUntil("home after finish") { restored.screen == AppScreen.Home }
+            awaitFlow("finished activity workout", runningAgain) { it == null }
+
+            val finished = assertNotNull(runBlocking { secondDb.workoutDao().lastFinished(programId) })
+            val items = runBlocking { secondDb.workoutDao().itemsNow(finished.id) }
+            assertEquals(1, items.size)
+            assertTrue(items.single().done)
+            assertEquals(25, items.single().timerSeconds)
+            assertNull(items.single().timerRunningSince)
+            val sets = runBlocking { secondDb.workoutDao().setsNow(items.single().id) }
+            assertEquals(1, sets.size)
+            assertEquals(25, sets.single().seconds)
+            assertEquals(0, runBlocking { secondDb.workoutDao().activeCount() })
+            assertEquals(workoutId, finished.id)
         } finally {
             scene?.let { current -> onUiThread { runCatching { current.close() } } }
             runCatching { db?.close() }

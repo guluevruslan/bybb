@@ -3,6 +3,7 @@ package io.github.guluevruslan.bybb.data
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import kotlin.time.Clock
@@ -40,6 +41,7 @@ data class WorkoutItem(
     val sets: List<WorkoutSet>,
     val last: LastResult?,
     val timer: SetTimer? = null,
+    val activity: ActivityTimer = ActivityTimer(),
 )
 
 data class Workout(
@@ -146,6 +148,21 @@ class WorkoutRepository(
         workoutDao.setItemPrep(itemId, seconds)
     }
 
+    suspend fun startActivity(itemId: String) {
+        workoutDao.startActivity(itemId, now().toEpochMilliseconds())
+    }
+
+    suspend fun pauseActivity(itemId: String) {
+        workoutDao.pauseActivity(itemId, now().toEpochMilliseconds())
+    }
+
+    suspend fun addActivityMinutes(itemId: String, minutes: Int) {
+        workoutDao.addActivityMinutes(itemId, minutes, now().toEpochMilliseconds())
+    }
+
+    suspend fun logActivity(itemId: String): WorkoutSet? =
+        workoutDao.logActivity(itemId, newId, now().toEpochMilliseconds())
+
     suspend fun cancel(workoutId: String) {
         workoutDao.cancelWorkout(workoutId)
     }
@@ -201,6 +218,7 @@ class WorkoutRepository(
                     sets = sets,
                     last = last,
                     timer = head.toSetTimer(),
+                    activity = head.toActivityTimer(),
                 )
             }
         return Workout(
