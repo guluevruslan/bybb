@@ -79,7 +79,9 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
   fill it from the right (130 is 1:30) and plus and minus change it by 5 seconds. An exercise on time is done with a
   timer: the value is the goal, prefilled from the last time; start gives 5 seconds to get ready, then the time counts
   up, a signal sounds at the goal and the count goes on, and stop logs the real time and starts the rest. The timer
-  keeps running on other screens. The time can also be logged without the timer. Distance with time shows metres, by 50,
+  keeps running on other screens. After stop the set is already saved and the
+  rest runs, and the time stays open for correction by 1 second or from the keypad, in case the user reached for the phone
+  late; leaving the screen keeps the correction. The time can also be logged without the timer. Distance with time shows metres, by 50,
   and time, with an optional timer button next to the log button; stop logs the entered distance with the measured time; such sets do not count as weight or records.
 - Correcting the previous set replaces it in place and then restores the values prepared for the next set.
 - Last result and a note for each exercise.
