@@ -88,6 +88,7 @@ class AppState internal constructor(
     notificationsSheet: Boolean = false,
     notificationsAnswered: Boolean = false,
     notificationsAnswer: Boolean? = null,
+    handledStartId: String? = null,
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -106,7 +107,7 @@ class AppState internal constructor(
 
     val screen: AppScreen get() = stack.last()
 
-    val canGoBack: Boolean get() = stack.size > 1
+    val canGoBack: Boolean get() = stack.size > 1 || notificationsSheet
 
     var draftId: Int = draftId
 
@@ -181,6 +182,9 @@ class AppState internal constructor(
         private set
 
     var notificationsAnswer: Boolean? by mutableStateOf(notificationsAnswer)
+        private set
+
+    var handledStartId: String? by mutableStateOf(handledStartId)
         private set
 
     private val belowCard: List<AppScreen>
@@ -340,8 +344,22 @@ class AppState internal constructor(
 
     fun showNotifications() {
         if (notificationsAnswered || notificationsSheet) return
-        if (screen != AppScreen.Workout || menu != ProgramMenu.NONE) return
+        val allowed = when (screen) {
+            AppScreen.Workout -> menu == ProgramMenu.NONE
+            AppScreen.Home, AppScreen.Program ->
+                menu == ProgramMenu.NONE && sheet == null && !restSheet && !colorSheet
+            else -> false
+        }
+        if (!allowed) return
         notificationsSheet = true
+    }
+
+    fun markStartHandled(id: String) {
+        handledStartId = id
+    }
+
+    fun clearStartHandled() {
+        handledStartId = null
     }
 
     fun hideNotifications() {
@@ -481,6 +499,15 @@ class AppState internal constructor(
         if (screen != AppScreen.Program || programId != from) return
         programId = id
         menu = ProgramMenu.NONE
+    }
+
+    fun goHome() {
+        stack.clear()
+        stack.add(AppScreen.Home)
+        log = null
+        prepDraft = null
+        activityItemId = null
+        resetProgram()
     }
 
     fun leaveProgram(id: String) {
@@ -739,6 +766,7 @@ class AppState internal constructor(
                         state.notificationsSheet,
                         state.notificationsAnswered,
                         state.notificationsAnswer?.let { if (it) 1 else 0 } ?: -1,
+                        state.handledStartId ?: "",
                     )
             },
             restore = { values ->
@@ -839,6 +867,7 @@ class AppState internal constructor(
                             else -> null
                         }
                     },
+                    handledStartId = (values.getOrNull(98) as? String)?.ifEmpty { null },
                 )
             },
         )

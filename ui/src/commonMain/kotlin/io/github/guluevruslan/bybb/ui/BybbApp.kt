@@ -45,6 +45,7 @@ import io.github.guluevruslan.bybb.core.catalog.ExerciseGuides
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.schedule.Reminder
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.data.NewExercise
@@ -183,6 +184,8 @@ fun BybbApp(
     onKeepScreenOn: (Boolean) -> Unit = {},
     askNotifications: Boolean = false,
     onNotificationsAnswer: (Boolean) -> Unit = {},
+    startProgramId: String? = null,
+    onStartProgramHandled: () -> Unit = {},
 ) {
     BybbTheme(dark = dark) {
         val colors = BybbTheme.colors
@@ -289,10 +292,22 @@ fun BybbApp(
         val workoutReady = workoutLoaded.value
         val currentWorkout = workoutValue.value
 
-        val notificationsContext = state.screen == AppScreen.Workout &&
+        val hasReminder = programList?.any { program ->
+            val reminder = program.schedule?.reminder
+            reminder != null && reminder != Reminder.None
+        } == true
+        val workoutNotificationsContext = state.screen == AppScreen.Workout &&
             state.menu == ProgramMenu.NONE &&
             currentWorkout != null &&
             currentWorkout.id == state.workoutId
+        val planNotificationsContext = (state.screen == AppScreen.Home ||
+            state.screen == AppScreen.Program) &&
+            state.menu == ProgramMenu.NONE &&
+            state.sheet == null &&
+            !state.restSheet &&
+            !state.colorSheet &&
+            hasReminder
+        val notificationsContext = workoutNotificationsContext || planNotificationsContext
         LaunchedEffect(askNotifications, notificationsContext, state.notificationsAnswered) {
             when {
                 !notificationsContext -> state.hideNotifications()
@@ -546,6 +561,27 @@ fun BybbApp(
             }
         }
 
+        val currentOnStartProgramHandled by rememberUpdatedState(onStartProgramHandled)
+        LaunchedEffect(startProgramId, workoutReady) {
+            if (startProgramId == null) {
+                if (state.handledStartId != null) state.clearStartHandled()
+                return@LaunchedEffect
+            }
+            if (state.handledStartId == startProgramId) return@LaunchedEffect
+            if (!workoutReady) return@LaunchedEffect
+            state.markStartHandled(startProgramId)
+            val running = workoutValue.value
+            if (running != null) {
+                state.openWorkout(running.id)
+                state.closeMenu()
+                state.hideNotifications()
+            } else {
+                state.goHome()
+                startWorkout(startProgramId)
+            }
+            currentOnStartProgramHandled()
+        }
+
         fun changeItems(change: (List<ProgramItem>) -> List<ProgramItem>) {
             val id = state.programId ?: return
             scope.launch {
@@ -728,6 +764,11 @@ fun BybbApp(
                             onProgram = state::openProgram,
                             onStart = ::startWorkout,
                             onHistory = { showMessage(notReady) },
+                            modifier = if (state.notificationsSheet) {
+                                Modifier.clearAndSetSemantics {}
+                            } else {
+                                Modifier
+                            },
                         )
                     }
 
@@ -957,12 +998,6 @@ fun BybbApp(
                                     Modifier
                                 },
                             )
-                            if (state.notificationsSheet && state.menu == ProgramMenu.NONE) {
-                                AskNotificationsSheet(
-                                    onEnable = { state.answerNotifications(true) },
-                                    onLater = { state.answerNotifications(false) },
-                                )
-                            }
                             if (state.menu != ProgramMenu.NONE) {
                                 val menuTitle = stringResource(Res.string.menu_workout_title, workout.name)
                                 val dangerText = stringResource(Res.string.cancel_workout)
@@ -1913,6 +1948,13 @@ fun BybbApp(
                 }
             }
 
+            if (state.notificationsSheet && notificationsContext) {
+                AskNotificationsSheet(
+                    onEnable = { state.answerNotifications(true) },
+                    onLater = { state.answerNotifications(false) },
+                )
+            }
+
             if (sheetShown && sheetDraft != null) {
                 val entry = library?.byId(sheetDraft.exerciseId)
                 if (entry != null) {
@@ -2193,7 +2235,9 @@ private fun AppProgram(
             },
             onStart = onStart,
             onResume = onResume,
-            modifier = if (state.sheet != null || state.menu != ProgramMenu.NONE) {
+            modifier = if (
+                state.sheet != null || state.menu != ProgramMenu.NONE || state.notificationsSheet
+            ) {
                 Modifier.clearAndSetSemantics {}
             } else {
                 Modifier

@@ -122,6 +122,12 @@ fun nextDay(schedule: Schedule, today: LocalDate, lastWorkout: LocalDate?): Loca
 }
 
 /**
+ * A reminder at [at], with [day] the planned day it belongs to. The planned day can be
+ * the day after [at] when the reminder is on the day before or crosses midnight.
+ */
+data class PlannedReminder(val at: LocalDateTime, val day: LocalDate)
+
+/**
  * The first reminder strictly after [now], or null when the reminder is turned off.
  * There is no reminder for a day on which the program was done. For [Repeat.EveryDays]
  * a missed day shifts the plan: when the reminder of the due day has passed, the next
@@ -131,7 +137,17 @@ fun nextReminder(
     schedule: Schedule,
     now: LocalDateTime,
     lastWorkout: LocalDate?,
-): LocalDateTime? {
+): LocalDateTime? = nextPlannedReminder(schedule, now, lastWorkout)?.at
+
+/**
+ * The first reminder strictly after [now] with the planned day it belongs to, or null
+ * when the reminder is turned off. Behaves as [nextReminder] for the reminder time.
+ */
+fun nextPlannedReminder(
+    schedule: Schedule,
+    now: LocalDateTime,
+    lastWorkout: LocalDate?,
+): PlannedReminder? {
     if (schedule.reminder is Reminder.None) return null
 
     return when (val rule = schedule.repeat) {
@@ -142,7 +158,7 @@ fun nextReminder(
                 day += DatePeriod(days = 1)
                 reminder = reminderAt(schedule, day)
             }
-            reminder
+            PlannedReminder(reminder, day)
         }
 
         is Repeat.Weekly, is Repeat.Monthly -> {
@@ -151,7 +167,7 @@ fun nextReminder(
             while (checked < 400) {
                 if (day != lastWorkout && rule.matches(day)) {
                     val reminder = reminderAt(schedule, day)
-                    if (reminder != null && reminder > now) return reminder
+                    if (reminder != null && reminder > now) return PlannedReminder(reminder, day)
                 }
                 day += DatePeriod(days = 1)
                 checked++
