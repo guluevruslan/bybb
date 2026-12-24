@@ -1,5 +1,11 @@
 package io.github.guluevruslan.bybb.ui.item
 
+import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
+import io.github.guluevruslan.bybb.core.catalog.Equipment
+import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
+import io.github.guluevruslan.bybb.core.model.CatalogSection
+import io.github.guluevruslan.bybb.core.model.MuscleGroup
+import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.data.ProgramItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -7,6 +13,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class ItemMappingTest {
+    private val library = ExerciseLibrary()
+
     @Test
     fun weightDraftKeepsRestAndStep() {
         val draft = ItemDraft(exerciseId = "row", kind = ItemKind.WEIGHT)
@@ -88,7 +96,7 @@ class ItemMappingTest {
     @Test
     fun toDraftReturnsNullForUnknownExercise() {
         val item = ProgramItem("id", "missing", 90, 2500, null, null)
-        assertNull(item.toDraft(','))
+        assertNull(item.toDraft(library,','))
     }
 
     @Test
@@ -111,13 +119,13 @@ class ItemMappingTest {
                 prepSeconds = 5,
                 minutes = 30,
             ),
-            item.toDraft(','),
+            item.toDraft(library,','),
         )
     }
 
     @Test
     fun toDraftKeepsKindsAndValues() {
-        val weight = ProgramItem("id", "squat", 105, 5000, null, null).toDraft('.')
+        val weight = ProgramItem("id", "squat", 105, 5000, null, null).toDraft(library, '.')
         assertEquals(
             ItemDraft(
                 exerciseId = "squat",
@@ -131,7 +139,7 @@ class ItemMappingTest {
             weight,
         )
 
-        val reps = ProgramItem("id", "pullup", 120, null, null, null).toDraft('.')
+        val reps = ProgramItem("id", "pullup", 120, null, null, null).toDraft(library, '.')
         assertEquals(
             ItemDraft(
                 exerciseId = "pullup",
@@ -145,7 +153,7 @@ class ItemMappingTest {
             reps,
         )
 
-        val timed = ProgramItem("id", "plank", 60, null, 10, null).toDraft('.')
+        val timed = ProgramItem("id", "plank", 60, null, 10, null).toDraft(library, '.')
         assertEquals(
             ItemDraft(
                 exerciseId = "plank",
@@ -159,7 +167,7 @@ class ItemMappingTest {
             timed,
         )
 
-        val activity = ProgramItem("id", "yoga", null, null, null, 40).toDraft('.')
+        val activity = ProgramItem("id", "yoga", null, null, null, 40).toDraft(library, '.')
         assertEquals(
             ItemDraft(
                 exerciseId = "yoga",
@@ -177,13 +185,13 @@ class ItemMappingTest {
     @Test
     fun toDraftUsesOwnStepForUnknownStep() {
         val item = ProgramItem("id", "row", 90, 1500, null, null)
-        val ru = assertNotNull(item.toDraft(','))
+        val ru = assertNotNull(item.toDraft(library,','))
         assertEquals(ItemKind.WEIGHT, ru.kind)
         assertEquals("1,5", ru.ownStep)
         assertEquals(2500, ru.stepGrams)
         assertEquals(1500, ru.weightStepGrams)
 
-        val en = assertNotNull(item.toDraft('.'))
+        val en = assertNotNull(item.toDraft(library,'.'))
         assertEquals("1.5", en.ownStep)
         assertEquals(1500, en.weightStepGrams)
     }
@@ -237,7 +245,7 @@ class ItemMappingTest {
                 ProgramItem("id-ghost", "missing-a", 30, null, null, null),
                 ProgramItem("id-ghost-2", "missing-b", null, null, null, 20),
             ),
-            items.withDrafts(drafts),
+            items.withDrafts(drafts, library),
         )
     }
 
@@ -254,15 +262,15 @@ class ItemMappingTest {
                 ProgramItem("id-row", "row", 105, 2500, null, null),
                 ProgramItem("id-ghost", "missing-a", 30, null, null, null),
             ),
-            items.withDrafts(listOf(ItemDraft("row", ItemKind.WEIGHT, restSeconds = 105))),
+            items.withDrafts(listOf(ItemDraft("row", ItemKind.WEIGHT, restSeconds = 105)), library),
         )
         assertEquals(
             listOf(ProgramItem("id-ghost", "missing-a", 30, null, null, null)),
-            items.withDrafts(emptyList()),
+            items.withDrafts(emptyList(), library),
         )
         assertEquals(
             listOf(ProgramItem("", "row", 90, 2500, null, null)),
-            emptyList<ProgramItem>().withDrafts(listOf(ItemDraft("row", ItemKind.WEIGHT))),
+            emptyList<ProgramItem>().withDrafts(listOf(ItemDraft("row", ItemKind.WEIGHT)), library),
         )
     }
 
@@ -275,5 +283,52 @@ class ItemMappingTest {
         assertEquals(listOf(items[1]), items.without("row"))
         assertEquals(items, items.without("missing"))
         assertEquals(emptyList<ProgramItem>(), items.without("row").without("squat"))
+    }
+
+    private val own = CatalogExercise(
+        id = "own:1",
+        section = CatalogSection.EXERCISE,
+        group = MuscleGroup.BACK,
+        kind = SetKind.WEIGHT_REPS,
+        equipment = Equipment.NONE,
+        move = "row",
+        nameEn = "Своя тяга",
+        nameRu = "Своя тяга",
+        synonyms = emptyList(),
+        own = true,
+    )
+
+    @Test
+    fun toDraftAndFromDraftWorkForOwnExercise() {
+        val libraryWithOwn = ExerciseLibrary(listOf(own))
+        val draft = assertNotNull(ProgramItem("id-own", "own:1", 120, 1500, null, null).toDraft(libraryWithOwn, ','))
+        assertEquals(ItemDraft("own:1", ItemKind.WEIGHT, restSeconds = 120, stepGrams = 2500, ownStep = "1,5"), draft)
+        assertEquals(
+            ProgramItem("", "own:1", 120, 1500, null, null),
+            draft.toProgramItem(),
+        )
+    }
+
+    @Test
+    fun withDraftsKeepsOnlyItemsUnknownToLibraryAndDrafts() {
+        val libraryWithOwn = ExerciseLibrary(listOf(own))
+        val items = listOf(
+            ProgramItem("id-own", "own:1", 90, 2500, null, null),
+            ProgramItem("id-ghost", "missing-a", 30, null, null, null),
+        )
+        val draft = ItemDraft("own:1", ItemKind.WEIGHT, restSeconds = 120)
+
+        // Before the library arrives the own item is unknown, so it stays while not drafted.
+        assertEquals(items, items.withDrafts(emptyList(), library))
+        // A late library must not duplicate the item that is already in the drafts.
+        assertEquals(
+            listOf(
+                ProgramItem("id-own", "own:1", 120, 2500, null, null),
+                items[1],
+            ),
+            items.withDrafts(listOf(draft), libraryWithOwn),
+        )
+        // An own item known to the library but absent from drafts is treated as removed.
+        assertEquals(listOf(items[1]), items.withDrafts(emptyList(), libraryWithOwn))
     }
 }

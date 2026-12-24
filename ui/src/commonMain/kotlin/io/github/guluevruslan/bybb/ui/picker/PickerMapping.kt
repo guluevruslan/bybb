@@ -1,19 +1,18 @@
 package io.github.guluevruslan.bybb.ui.picker
 
-import io.github.guluevruslan.bybb.core.catalog.Catalog
+import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.model.CatalogSection
-import io.github.guluevruslan.bybb.core.search.ExerciseSearch
 
 fun pickerIds(
-    search: ExerciseSearch,
+    library: ExerciseLibrary,
     query: String,
     section: CatalogSection,
     group: PickerGroup,
 ): List<String> {
     if (query.any { it.isLetterOrDigit() }) {
-        return search.search(query)
+        return library.search.search(query)
     }
-    return Catalog.all
+    return library.all
         .filter { item ->
             item.section == section &&
                 (section != CatalogSection.EXERCISE ||

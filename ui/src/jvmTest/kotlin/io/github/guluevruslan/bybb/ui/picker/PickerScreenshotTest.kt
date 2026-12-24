@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.Catalog
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.catalog.Equipment
+import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
@@ -59,7 +60,7 @@ class PickerScreenshotTest {
             chosenCount = chosen.size,
         )
         val found: List<CatalogExercise> = if (draft.searching) {
-            Catalog.search()
+            ExerciseLibrary().search
                 .search(query, group = group.muscle, section = section)
                 .mapNotNull { Catalog.byId(it) }
         } else {

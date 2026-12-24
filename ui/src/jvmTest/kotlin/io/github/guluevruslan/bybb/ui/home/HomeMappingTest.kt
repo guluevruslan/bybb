@@ -1,6 +1,12 @@
 package io.github.guluevruslan.bybb.ui.home
 
+import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
+import io.github.guluevruslan.bybb.core.catalog.Equipment
+import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.model.CatalogSection
+import io.github.guluevruslan.bybb.core.model.MuscleGroup
+import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.schedule.Repeat
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.Program
@@ -14,6 +20,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class HomeMappingTest {
+    private val library = ExerciseLibrary()
+
     // 2026-12-24 is a Thursday.
     private val today = LocalDate(2026, 12, 24)
 
@@ -60,7 +68,7 @@ class HomeMappingTest {
             program("done-today", name = "Спина", schedule = dayOnly, lastWorkout = today),
         )
 
-        val state = homeState(programs, today)
+        val state = homeState(programs, today, library)
 
         assertEquals(today, state.today)
         assertNull(state.running)
@@ -102,6 +110,7 @@ class HomeMappingTest {
         val state = homeState(
             listOf(program("legs", schedule = schedule, lastWorkout = today)),
             today,
+            library,
         )
         assertEquals(
             ProgramStatus.Planned(LocalDate(2026, 12, 26), LocalTime(10, 15)),
@@ -111,7 +120,7 @@ class HomeMappingTest {
 
     @Test
     fun emptyListGivesEmptyHomeState() {
-        val state = homeState(emptyList(), today)
+        val state = homeState(emptyList(), today, library)
         assertEquals(HomeState(today = today, running = null, programs = emptyList()), state)
     }
 
@@ -124,6 +133,7 @@ class HomeMappingTest {
                 program("activity", items = listOf(item("yoga"))),
             ),
             today,
+            library,
         )
         assertEquals(
             listOf(FigureMove.SQUAT, FigureMove.CURL, FigureMove.YOGA),
@@ -139,10 +149,33 @@ class HomeMappingTest {
                 program("missing", items = emptyList()),
             ),
             today,
+            library,
         )
         assertEquals(
             listOf(FigureMove.PRESS, FigureMove.PRESS),
             state.programs.map { it.move },
         )
+    }
+
+    @Test
+    fun cardFigureUsesOwnExerciseMove() {
+        val own = CatalogExercise(
+            id = "own:1",
+            section = CatalogSection.EXERCISE,
+            group = MuscleGroup.BACK,
+            kind = SetKind.WEIGHT_REPS,
+            equipment = Equipment.NONE,
+            move = "curl",
+            nameEn = "Своя тяга",
+            nameRu = "Своя тяга",
+            synonyms = emptyList(),
+            own = true,
+        )
+        val state = homeState(
+            listOf(program("own", items = listOf(item("own:1")))),
+            today,
+            ExerciseLibrary(listOf(own)),
+        )
+        assertEquals(listOf(FigureMove.CURL), state.programs.map { it.move })
     }
 }

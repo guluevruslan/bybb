@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
                 actions = actions,
                 today = today,
                 dark = dark,
+                ownExercises = app.exercises.own,
             )
         }
     }

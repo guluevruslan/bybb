@@ -23,6 +23,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.group_shoulders
 import io.github.guluevruslan.bybb.ui.generated.resources.item_rest
 import io.github.guluevruslan.bybb.ui.generated.resources.item_rest_step
 import io.github.guluevruslan.bybb.ui.generated.resources.minutes_count
+import io.github.guluevruslan.bybb.ui.generated.resources.own_activity
+import io.github.guluevruslan.bybb.ui.generated.resources.own_details
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -52,13 +54,23 @@ fun itemDetails(draft: ItemDraft): String {
 fun catalogDetails(item: CatalogExercise, query: String, language: String): String {
     val latin = query.any { it in 'a'..'z' || it in 'A'..'Z' }
     if (language == "ru" && latin) return item.nameEn
+    if (item.own) {
+        if (item.section == CatalogSection.ACTIVITY) {
+            return stringResource(Res.string.own_activity)
+        }
+        val group = item.group?.let { muscleGroupLabel(it) }
+        return listOfNotNull(group, stringResource(Res.string.own_details)).joinToString(", ")
+    }
     if (item.section == CatalogSection.ACTIVITY) {
         return stringResource(Res.string.activity_by_time)
     }
-    val group = item.group?.label?.let { stringResource(it) }
+    val group = item.group?.let { muscleGroupLabel(it) }
     val equipment = item.equipment.label?.let { stringResource(it) }
     return listOfNotNull(group, equipment).joinToString(", ")
 }
+
+@Composable
+fun muscleGroupLabel(group: MuscleGroup): String = stringResource(group.label)
 
 private val MuscleGroup.label: StringResource
     get() = when (this) {
