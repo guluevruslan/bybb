@@ -51,7 +51,7 @@
     <string name="status_last_date">Last on %1$s</string>
     <string name="untitled">Untitled</string>
     <string name="name">Name</string>
-    <string name="name_placeholder">For example, back or legs</string>
+    <string name="program_name">Program name</string>
     <string name="color_label">Color</string>
     <string name="another_color">Another color</string>
     <string name="color_number">Color %1$d</string>

@@ -3,8 +3,11 @@ package io.github.guluevruslan.bybb.ui.program
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
@@ -15,7 +18,6 @@ import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
-import io.github.guluevruslan.bybb.ui.theme.LightBybbColors
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Image
 import java.util.Locale
@@ -70,6 +72,13 @@ class NewProgramScreenshotTest {
         name = "Home legs",
         color = ProgramColor(0xFFC61A),
         scheduleText = "Tue, Sat at 19:00",
+        items = emptyList(),
+    )
+
+    private val longState = NewProgramState(
+        name = "Восстановительная тренировка после болезни и больницы",
+        color = ProgramColor(0x1F3FD6),
+        scheduleText = null,
         items = emptyList(),
     )
 
@@ -130,14 +139,33 @@ class NewProgramScreenshotTest {
     }
 
     @Test
+    fun newProgramLongRu() = screenshots(
+        name = "new-program-long-ru",
+        screens = listOf(TestScreen.NARROW, TestScreen.BIG_FONT),
+    ) {
+        NewProgramContent(longState)
+    }
+
+    @Test
+    fun newProgramYellowRu() = screenshots(
+        name = "new-program-yellow-ru",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        NewProgramContent(scheduleRuState)
+    }
+
+    @Test
     fun callbacksFire() = withLocale(Locale.forLanguageTag("ru")) {
         val fired = mutableListOf<String>()
         val scene = scene(emptyState, fired)
         try {
             scene.click(100f, 32f)
-            scene.click(91f, 425f)
-            scene.click(351f, 425f)
-            scene.click(195f, 795f)
+            val mainColor = scene.nodeByDescription("Цвет 2")
+            scene.click(mainColor.center().x, mainColor.center().y)
+            val more = scene.nodeByDescription("Другой цвет")
+            scene.click(more.center().x, more.center().y)
+            val create = scene.nodeByText("Создать программу")
+            scene.click(create.center().x, create.center().y)
         } finally {
             scene.close()
         }
@@ -150,7 +178,8 @@ class NewProgramScreenshotTest {
         val namedFired = mutableListOf<String>()
         val namedScene = scene(itemsState, namedFired)
         try {
-            namedScene.click(195f, 795f)
+            val create = namedScene.nodeByText("Создать программу")
+            namedScene.click(create.center().x, create.center().y)
         } finally {
             namedScene.close()
         }
@@ -159,8 +188,10 @@ class NewProgramScreenshotTest {
         val itemsFired = mutableListOf<String>()
         val itemsScene = scene(itemsState, itemsFired)
         try {
-            itemsScene.click(150f, 642f)
-            itemsScene.click(350f, 720f)
+            val squat = itemsScene.nodeContaining("Приседание со штангой")
+            itemsScene.click(squat.center().x, squat.center().y)
+            val plank = itemsScene.nodeContaining("Планка")
+            itemsScene.click(plank.center().x, plank.center().y)
         } finally {
             itemsScene.close()
         }
@@ -223,11 +254,14 @@ class NewProgramScreenshotTest {
         try {
             val image = scene.render(FRAME_NANO)
             assertTrue(
-                image.isColor(LightBybbColors.field.toArgb(), 340..360, 320..340),
-                "Name field is not visible with the keyboard open",
+                image.isColor(Color(0xFFFFC61A).toArgb(), 20..370, 130..240),
+                "Name card is not visible with the keyboard open",
             )
+            val field = scene.nodeByDescription("Название программы")
+            assertTrue(field.boundsInRoot.width > 0f, "Name field is not visible with the keyboard open")
             scene.scrollDown(195f, 200f)
-            scene.click(195f, 331f)
+            val create = scene.nodeByText("Создать программу")
+            scene.click(create.center().x, create.center().y)
         } finally {
             scene.close()
         }
@@ -260,6 +294,39 @@ class NewProgramScreenshotTest {
         )
         assertTrue("sheet:false" in fired, "Sheet did not close after choosing a color: $fired")
     }
+
+    private fun ImageComposeScene.nodes(): List<SemanticsNode> {
+        val result = mutableListOf<SemanticsNode>()
+        fun visit(node: SemanticsNode) {
+            result += node
+            node.children.forEach(::visit)
+        }
+        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+        return result
+    }
+
+    private fun SemanticsNode.description(): String =
+        config.getOrElseNullable(SemanticsProperties.ContentDescription) { null }?.joinToString(" ") ?: ""
+
+    private fun SemanticsNode.text(): String =
+        config.getOrElseNullable(SemanticsProperties.Text) { null }?.joinToString(" ") { it.text } ?: ""
+
+    private fun SemanticsNode.center(): Offset = boundsInRoot.center
+
+    private fun ImageComposeScene.nodeByDescription(description: String): SemanticsNode =
+        nodes().firstOrNull { node ->
+            node.description() == description && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+        } ?: error("Node with description '$description' was not found")
+
+    private fun ImageComposeScene.nodeByText(text: String): SemanticsNode =
+        nodes().firstOrNull { node ->
+            node.text() == text && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+        } ?: error("Node '$text' was not found")
+
+    private fun ImageComposeScene.nodeContaining(text: String): SemanticsNode =
+        nodes().firstOrNull { node ->
+            text in node.text() && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+        } ?: error("Node containing '$text' was not found")
 
     private fun ImageComposeScene.scrollDown(x: Float, y: Float, times: Int = 150) {
         repeat(times) {
