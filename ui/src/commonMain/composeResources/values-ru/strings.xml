@@ -168,4 +168,10 @@
     <string name="delete_program_note">Прошлые тренировки останутся в истории.</string>
     <string name="delete_confirm">Удалить</string>
     <string name="save_changes_failed">Не удалось сохранить изменения</string>
+    <string name="edit_program">Изменить программу</string>
+    <string name="reorder_hint">Потяните за значок, чтобы сменить порядок.</string>
+    <string name="reorder_remove">%1$s: убрать</string>
+    <string name="reorder_position">%1$s: место %2$d из %3$d</string>
+    <string name="move_up">Переместить выше</string>
+    <string name="move_down">Переместить ниже</string>
 </resources>

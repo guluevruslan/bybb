@@ -158,4 +158,10 @@
     <string name="delete_program_note">Past workouts stay in the history.</string>
     <string name="delete_confirm">Delete</string>
     <string name="save_changes_failed">Could not save the changes</string>
+    <string name="edit_program">Edit program</string>
+    <string name="reorder_hint">Drag the handle to change the order.</string>
+    <string name="reorder_remove">%1$s: remove</string>
+    <string name="reorder_position">%1$s: position %2$d of %3$d</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
 </resources>
