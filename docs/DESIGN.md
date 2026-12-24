@@ -110,6 +110,9 @@ Agreed as plans on 24 December 2026, not designed yet.
   and time, with an optional timer button under the log button; stop logs the entered distance with the measured time; such sets do not count as weight or records.
 - The preparation before the timer is 0 to 60 seconds, 5 by default. The default is in the settings; each exercise on time
   or distance keeps its own value, like rest, changed in its sheet or right on the set screen.
+  A change on the set screen during a workout is also saved in the program, so the next workout starts with it.
+- While a timer runs, the screen stays on, and Stop and Cancel are always visible at the bottom. Until notifications are
+  built, the signal at the goal sounds only while the app is open.
 - Correcting the previous set replaces it in place and then restores the values prepared for the next set.
 - Last result and a note for each exercise.
 - Exercise catalogue with muscle groups and the user's own exercises. It opens on all groups. Search works in every
