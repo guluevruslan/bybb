@@ -184,4 +184,58 @@
     <string name="time_sheet_done">Готово</string>
     <string name="duration_hours_short">ч</string>
     <string name="duration_minutes_short">мин</string>
+    <string name="repeat_label">Повторять</string>
+    <string name="repeat_none">Без расписания</string>
+    <string name="repeat_week">По дням недели</string>
+    <string name="repeat_every">Раз в несколько дней</string>
+    <string name="repeat_month">Каждый месяц</string>
+    <string name="week_days_title">По каким дням</string>
+    <string name="break_title">Перерыв</string>
+    <string name="every_days_less">Дней меньше</string>
+    <string name="every_days_more">Дней больше</string>
+    <string name="every_days_hint">Считаем от последней тренировки: если пропустить день, план сдвинется.</string>
+    <string name="every_other_day">Через день</string>
+    <string name="month_dates_title">По каким числам</string>
+    <string name="month_late_hint">Если такого числа в месяце нет, тренировка будет в последний день.</string>
+    <string name="time_row">Время</string>
+    <string name="time_any">Любое</string>
+    <string name="remind_row">Напомнить</string>
+    <string name="separate_times">Своё время на каждый день</string>
+    <string name="one_time">Одно время на все дни</string>
+    <string name="choose_day_hint">Выберите хотя бы один день</string>
+    <string name="choose_date_hint">Выберите хотя бы одно число</string>
+    <string name="remind_hour_before">За 1 час</string>
+    <string name="remind_half_hour_before">За 30 минут</string>
+    <string name="remind_at_start">В начале</string>
+    <string name="remind_morning">Утром, в 9:00</string>
+    <string name="remind_evening">Накануне, в 20:00</string>
+    <string name="remind_off">Не напоминать</string>
+    <string name="remind_own_before">За %1$s</string>
+    <string name="remind_own_on_day">В тот же день в %1$s</string>
+    <string name="remind_own_day_before">Накануне в %1$s</string>
+    <string name="remind_own_choice">Своё время</string>
+    <string name="reminder_note">Если тренировка в этот день уже была, напоминания не будет.</string>
+    <string name="workout_time">Время тренировки</string>
+    <string name="time_day">Время, %1$s</string>
+    <string name="remove_time">Убрать время</string>
+    <string name="how_long_before">За сколько напомнить</string>
+    <string name="when_to_remind">Когда напомнить</string>
+    <string-array name="weekdays_full">
+        <item>Понедельник</item>
+        <item>Вторник</item>
+        <item>Среда</item>
+        <item>Четверг</item>
+        <item>Пятница</item>
+        <item>Суббота</item>
+        <item>Воскресенье</item>
+    </string-array>
+    <string-array name="weekdays_time">
+        <item>понедельник</item>
+        <item>вторник</item>
+        <item>среда</item>
+        <item>четверг</item>
+        <item>пятница</item>
+        <item>суббота</item>
+        <item>воскресенье</item>
+    </string-array>
 </resources>

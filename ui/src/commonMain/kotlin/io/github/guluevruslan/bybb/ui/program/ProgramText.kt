@@ -8,6 +8,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.activities_count
 import io.github.guluevruslan.bybb.ui.generated.resources.every_day
 import io.github.guluevruslan.bybb.ui.generated.resources.every_days
 import io.github.guluevruslan.bybb.ui.generated.resources.every_month
+import io.github.guluevruslan.bybb.ui.generated.resources.every_other_day
 import io.github.guluevruslan.bybb.ui.generated.resources.exercises_count
 import io.github.guluevruslan.bybb.ui.generated.resources.no_exercises
 import io.github.guluevruslan.bybb.ui.generated.resources.planned_time
@@ -43,20 +44,20 @@ fun scheduleText(schedule: Schedule?): String {
     if (schedule == null) return stringResource(Res.string.schedule_none)
     return when (val repeat = schedule.repeat) {
         is Repeat.Weekly -> weeklyText(repeat.days)
-        is Repeat.EveryDays -> {
-            val base = if (repeat.n == 1) {
-                stringResource(Res.string.every_day)
-            } else {
-                pluralStringResource(Res.plurals.every_days, repeat.n, repeat.n)
-            }
-            withTime(base, repeat.time)
-        }
+        is Repeat.EveryDays -> withTime(everyDaysText(repeat.n), repeat.time)
         is Repeat.Monthly -> {
             val dates = repeat.dates.sorted().joinToString(", ")
             val base = stringResource(Res.string.every_month, dates)
             withTime(base, repeat.time)
         }
     }
+}
+
+@Composable
+fun everyDaysText(n: Int): String = when (n) {
+    1 -> stringResource(Res.string.every_day)
+    2 -> stringResource(Res.string.every_other_day)
+    else -> pluralStringResource(Res.plurals.every_days, n, n)
 }
 
 @Composable
