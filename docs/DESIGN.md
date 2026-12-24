@@ -47,6 +47,13 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
   Both forms open empty; the create button works once the required fields are filled (name, and muscle group for an
   exercise). The exercise picker opens with nothing chosen.
   An exercise added from the list or from its card is marked in the list right away, with its rest and step.
+- A program can have a schedule. It is optional and set in the new program form or on the program screen:
+  - on chosen weekdays, every N days (1 to 30, counted from the last workout of the program, so a missed day shifts the
+    plan), or on chosen dates of each month (a date missing in a short month means its last day);
+  - a day only, or a day and a time; on weekdays the time can differ by day;
+  - a reminder: with a time 1 hour before, 30 minutes before or at the start; with a day only at 9:00 that day or at
+    20:00 the day before; or none. No reminder if the program was already done that day.
+  The home screen shows the next planned day on the program. A schedule never blocks starting a workout on another day.
 - Warm-up sets are marked and excluded from statistics and records.
 - Rest timer with a notification. Only logging a new set starts it, and only the user's +30 s or skip changes it.
   Correcting a set, typing numbers, leaving the screen or closing the app does not affect it. While the keypad covers
@@ -69,7 +76,7 @@ Later: supersets, planned sets and reps, RPE, estimated one-rep maximum, weight 
 ## Screens
 
 Workouts, Program, Workout in progress, Set logging, Workout summary, Exercise picker, Exercise card, New
-exercise, New program, History, Settings.
+exercise, New program, Schedule, History, Settings.
 
 Settings open three sections, each on its own screen: Exercises (default rest, default weight step, units), Data (backup,
 export) and App (lock, language, theme).
@@ -150,4 +157,7 @@ in the dark theme), light `#E4E4E0`. The database stores the name of the color, 
 
 - Backup details to check before implementation: the size limit of the system backup (progress photos will need another
   way), its encryption, and whether the app can show the time of the last backup as in the mockup.
+- Reminders, to check before implementation: the notification permission is asked when the first reminder is switched on,
+  not at launch; whether an exact alarm is needed or a few minutes of delay are fine; reminders must be set again after a
+  reboot and a time zone change; behaviour on ColorOS, which limits background work.
 - Main navigation once the other sections exist.
