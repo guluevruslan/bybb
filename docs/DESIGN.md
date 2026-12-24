@@ -185,6 +185,15 @@ Program and exercise colors: blue `#1F3FD6`, red `#C4232A`, yellow `#FFC61A`, gr
 in the dark theme), light `#E4E4E0`. The database stores the light
 theme value; only black is shown differently in the dark theme.
 
+## App icon
+
+`docs/icon.svg`, one color version for themed icons and notifications `docs/icon-mono.svg` (approved 24 December 2026).
+A person built from the letters of the name, all turned by the same angle: the head and the body are a turned `b`, the
+legs a turned `y`, the arms two more `b`, one raised and one lowered. The shared stroke of `b` and `y` is split along its
+length, yellow on the left and white on the right. Background `#1F3FD6`, arms `#8FD0FF` and `#FF8A7A`.
+The drawing shows the visible 72 dp of an adaptive icon; the figure stays inside the 66 dp safe circle.
+Later: an animation, for example at launch, in which the letters turn back and line up into the name `bybb`.
+
 ## Architecture
 
 | Module | Kind | Contents |
