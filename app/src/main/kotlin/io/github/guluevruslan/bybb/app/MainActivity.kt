@@ -80,10 +80,11 @@ class MainActivity : ComponentActivity() {
             BybbApp(
                 state = state,
                 programs = app.programs.programs,
+                ownExercises = app.exercises.own,
                 actions = actions,
+                createExercise = app.exercises::create,
                 today = today,
                 dark = dark,
-                ownExercises = app.exercises.own,
             )
         }
     }

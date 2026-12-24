@@ -33,5 +33,10 @@ data class PickerState(
     val chosenCount: Int,
 )
 
+fun pickerSearching(query: String): Boolean = query.any { it.isLetterOrDigit() }
+
+fun pickerActivity(section: CatalogSection, query: String): Boolean =
+    section == CatalogSection.ACTIVITY && !pickerSearching(query)
+
 val PickerState.searching: Boolean
-    get() = query.any { it.isLetterOrDigit() }
+    get() = pickerSearching(query)

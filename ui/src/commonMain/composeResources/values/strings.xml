@@ -237,4 +237,21 @@
     <string name="card_activities">Activities</string>
     <string name="card_added">Added</string>
     <string name="card_done">Done</string>
+    <string name="new_exercise">New exercise</string>
+    <string name="new_activity">New activity</string>
+    <string name="own_name_placeholder">For example, dumbbell row</string>
+    <string name="own_name_activity_placeholder">For example, stretching</string>
+    <string name="own_similar_move">Similar movement for the picture</string>
+    <string name="own_muscle_group">Muscle group</string>
+    <string name="own_set_kind">What to log in a set</string>
+    <string name="own_kind_weight_reps">Weight and reps</string>
+    <string name="own_kind_reps">Reps only</string>
+    <string name="own_kind_time">Time</string>
+    <string name="own_kind_distance_time">Distance and time</string>
+    <string name="create_exercise">Create exercise</string>
+    <string name="create_activity">Create activity</string>
+    <string name="enter_name_and_group">Enter a name and choose a muscle group</string>
+    <string name="choose_muscle_group">Choose a muscle group</string>
+    <string name="save_exercise_failed">Could not save the exercise</string>
+    <string name="save_activity_failed">Could not save the activity</string>
 </resources>

@@ -9,7 +9,7 @@ fun pickerIds(
     section: CatalogSection,
     group: PickerGroup,
 ): List<String> {
-    if (query.any { it.isLetterOrDigit() }) {
+    if (pickerSearching(query)) {
         return library.search.search(query)
     }
     return library.all

@@ -214,6 +214,7 @@ internal fun ProgramColorBlock(
     selected: ProgramColor,
     onSelect: (ProgramColor) -> Unit,
     onMore: () -> Unit,
+    showHint: Boolean = true,
 ) {
     val colors = BybbTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -222,16 +223,18 @@ internal fun ProgramColorBlock(
             onSelect = onSelect,
             onMore = onMore,
         )
-        Text(
-            text = stringResource(Res.string.color_hint),
-            style = TextStyle(
-                fontFamily = BybbTheme.typography.bodyFont,
-                fontWeight = FontWeight.W400,
-                fontSize = 14.sp,
-                lineHeight = 19.sp,
-            ),
-            color = colors.secondaryText,
-        )
+        if (showHint) {
+            Text(
+                text = stringResource(Res.string.color_hint),
+                style = TextStyle(
+                    fontFamily = BybbTheme.typography.bodyFont,
+                    fontWeight = FontWeight.W400,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                ),
+                color = colors.secondaryText,
+            )
+        }
     }
 }
 
