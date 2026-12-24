@@ -813,6 +813,8 @@ fun BybbApp(
                                 note = noteText,
                                 rest = workout.rest,
                                 canFinish = effectiveSets.any { !it.warmUp },
+                                timer = null,
+                                prepSeconds = item.prepSeconds ?: 5,
                             )
                             val lastSets = item.last?.sets.orEmpty()
 
@@ -1043,6 +1045,12 @@ fun BybbApp(
                                         }
                                     }
                                 },
+                                onStartTimer = { showMessage(notReady) },
+                                onStopTimer = { showMessage(notReady) },
+                                onSkipPrep = { showMessage(notReady) },
+                                onCancelTimer = { showMessage(notReady) },
+                                onPrep = { showMessage(notReady) },
+                                onDeleteStopped = { showMessage(notReady) },
                                 now = now,
                             )
                         } else if (draft != null && workout != null && (item == null || entry == null)) {

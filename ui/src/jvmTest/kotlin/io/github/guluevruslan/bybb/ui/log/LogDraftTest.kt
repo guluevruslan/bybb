@@ -326,6 +326,121 @@ class LogDraftTest {
     }
 
     @Test
+    fun afterStopOpensLoggedSetAndSavesNextPreparedValues() {
+        val d = draft(kind = SetKind.TIME, values = SetValues(seconds = 75))
+        val logged = set("s3", SetValues(seconds = 77))
+        val sets = listOf(
+            set("s1", SetValues(seconds = 75)),
+            set("s2", SetValues(seconds = 75)),
+            logged,
+        )
+        val last = listOf(
+            set("l1", SetValues(seconds = 80)),
+            set("l2", SetValues(seconds = 85)),
+            set("l3", SetValues(seconds = 90)),
+            set("l4", SetValues(seconds = 95)),
+        )
+        val stopped = d.afterStop(logged, sets, last)
+        assertEquals(SetValues(seconds = 77), stopped.values)
+        assertFalse(stopped.warmUp)
+        assertNull(stopped.field)
+        assertNull(stopped.input)
+        val correction = assertNotNull(stopped.correction)
+        assertEquals("s3", correction.setId)
+        assertEquals(SetValues(seconds = 95), correction.savedValues)
+        assertFalse(correction.savedWarmUp)
+        assertTrue(correction.afterStop)
+        // The same result whether the logged set is already in sets or not.
+        val withoutLogged = d.afterStop(logged, sets.dropLast(1), last)
+        assertEquals(correction, withoutLogged.correction)
+
+        val warmUp = set("s4", SetValues(seconds = 30), warmUp = true)
+        val stoppedWarmUp = d.afterStop(
+            warmUp,
+            listOf(set("s1", SetValues(seconds = 75)), warmUp),
+            last,
+        )
+        assertEquals(SetValues(seconds = 30), stoppedWarmUp.values)
+        assertTrue(stoppedWarmUp.warmUp)
+        // A warm-up is not counted, so the next working set keeps number 2.
+        assertEquals(SetValues(seconds = 85), assertNotNull(stoppedWarmUp.correction).savedValues)
+        assertFalse(assertNotNull(stoppedWarmUp.correction).savedWarmUp)
+    }
+
+    @Test
+    fun stepsByOneSecondOnlyAfterStop() {
+        val logged = set("s3", SetValues(seconds = 77))
+        val time = draft(kind = SetKind.TIME, values = SetValues(seconds = 75))
+            .afterStop(logged, listOf(logged), emptyList())
+        assertEquals(78, time.plus(LogField.SECOND).values.seconds)
+        assertEquals(76, time.minus(LogField.SECOND).values.seconds)
+        assertEquals(80, draft(kind = SetKind.TIME, values = SetValues(seconds = 75))
+            .plus(LogField.SECOND).values.seconds)
+
+        val distanceSet = set("s3", SetValues(meters = 500, seconds = 120))
+        val distance = draft(
+            kind = SetKind.DISTANCE_TIME,
+            values = SetValues(meters = 500, seconds = 120),
+        ).afterStop(distanceSet, listOf(distanceSet), emptyList())
+        assertEquals(121, distance.plus(LogField.SECOND).values.seconds)
+        assertEquals(550, distance.plus(LogField.FIRST).values.meters)
+    }
+
+    @Test
+    fun changedReportsValidEditsOfACorrection() {
+        val logged = set("s3", SetValues(seconds = 77))
+        val stopped = draft(kind = SetKind.TIME, values = SetValues(seconds = 75))
+            .afterStop(logged, listOf(logged), emptyList())
+        assertFalse(stopped.changed)
+        assertTrue(stopped.plus(LogField.SECOND).changed)
+        assertTrue(stopped.toggleWarmUp().changed)
+        assertTrue(stopped.open(LogField.SECOND).digit('9').changed)
+        val empty = stopped.open(LogField.SECOND).erase().erase().erase()
+        assertNull(empty.values.seconds)
+        assertFalse(empty.changed, "An invalid value is not a change to save")
+        val cancelled = stopped
+        assertFalse(cancelled.cancelCorrection().changed)
+
+        val correcting = draft(values = SetValues(weightGrams = 60_000, reps = 8))
+            .startCorrection(set("s1", SetValues(weightGrams = 60_000, reps = 8)))
+        assertFalse(correcting.changed)
+        assertTrue(correcting.plus(LogField.FIRST).changed)
+        val invalid = correcting.open(LogField.SECOND).erase().erase()
+        assertNull(invalid.values.reps)
+        assertFalse(invalid.changed)
+    }
+
+    @Test
+    fun afterLogAfterStopPreparesNextSetFromCorrectedSets() {
+        val logged = set("s3", SetValues(seconds = 77))
+        val last = listOf(
+            set("l1", SetValues(seconds = 80)),
+            set("l2", SetValues(seconds = 85)),
+        )
+        val sets = listOf(
+            set("s1", SetValues(seconds = 75)),
+            set("s2", SetValues(seconds = 75)),
+            logged,
+        )
+        val stopped = draft(kind = SetKind.TIME, values = SetValues(seconds = 75))
+            .afterStop(logged, sets, last)
+        assertEquals(77, assertNotNull(stopped.correction).savedValues.seconds)
+        val corrected = stopped.copy(values = SetValues(seconds = 70))
+        assertTrue(corrected.changed)
+        val after = corrected.afterLog(
+            sets = listOf(
+                set("s1", SetValues(seconds = 75)),
+                set("s2", SetValues(seconds = 75)),
+                set("s3", SetValues(seconds = 70)),
+            ),
+            last = last,
+        )
+        assertEquals(70, after.values.seconds)
+        assertFalse(after.warmUp)
+        assertNull(after.correction)
+    }
+
+    @Test
     fun warmUpCorrectedIntoWorkingSetPreparesWorkingValues() {
         val d = draft(values = SetValues(weightGrams = 20_000, reps = 10), warmUp = false)
         val correcting = d

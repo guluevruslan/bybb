@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.workout.RestTimer
+import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
@@ -40,6 +41,7 @@ class LogScreenshotTest {
 
     private fun state(
         name: String = "Тяга штанги в наклоне",
+        move: FigureMove = FigureMove.ROW,
         last: String? = "Прошлый раз, 21 декабря: 60×8, 60×8",
         slots: List<LogSlot> = slots(listOf("60×8", "60×8"), "3"),
         draft: LogDraft = draft(),
@@ -48,9 +50,11 @@ class LogScreenshotTest {
         rest: RestTimer = RestTimer(),
         canFinish: Boolean = true,
         workoutName: String = "Спина и ноги",
+        timer: SetTimer? = null,
+        prepSeconds: Int = 5,
     ) = LogState(
         name = name,
-        move = FigureMove.ROW,
+        move = move,
         last = last,
         header = LogHeader(workoutName, startedAt),
         slots = slots,
@@ -59,6 +63,8 @@ class LogScreenshotTest {
         note = note,
         rest = rest,
         canFinish = canFinish,
+        timer = timer,
+        prepSeconds = prepSeconds,
     )
 
     @Composable
@@ -74,6 +80,12 @@ class LogScreenshotTest {
             onExtend = {},
             onSkip = {},
             onFinish = {},
+            onStartTimer = {},
+            onStopTimer = {},
+            onSkipPrep = {},
+            onCancelTimer = {},
+            onPrep = {},
+            onDeleteStopped = {},
             now = { nowAt },
         )
     }
@@ -114,15 +126,17 @@ class LogScreenshotTest {
     @Test
     fun logTimeRu() = screenshots(
         name = "log-time-ru",
-        screens = listOf(TestScreen.NORMAL),
     ) {
         Content(
             state(
-                draft = draft(kind = SetKind.TIME, values = SetValues(seconds = 60)),
+                name = "Планка",
+                move = FigureMove.PLANK,
+                draft = draft(kind = SetKind.TIME, values = SetValues(seconds = 75)),
                 last = "Прошлый раз, 21 декабря: 1:15, 1:15",
                 slots = slots(listOf("1:15", "1:15"), "3"),
                 rest = RestTimer(),
                 canFinish = true,
+                prepSeconds = 5,
             ),
         )
     }
@@ -130,10 +144,11 @@ class LogScreenshotTest {
     @Test
     fun logDistanceRu() = screenshots(
         name = "log-distance-ru",
-        screens = listOf(TestScreen.NORMAL, TestScreen.NARROW),
     ) {
         Content(
             state(
+                name = "Бег",
+                move = FigureMove.RUN,
                 draft = draft(
                     kind = SetKind.DISTANCE_TIME,
                     values = SetValues(meters = 500, seconds = 120),
@@ -142,9 +157,180 @@ class LogScreenshotTest {
                 slots = slots(listOf("500", "500"), "3"),
                 rest = RestTimer(),
                 canFinish = true,
+                prepSeconds = 5,
             ),
         )
     }
+
+    @Test
+    fun logTimerRu() = screenshots(name = "log-timer-ru") {
+        Content(
+            state(
+                name = "Планка",
+                move = FigureMove.PLANK,
+                draft = draft(kind = SetKind.TIME, values = SetValues(seconds = 75)),
+                last = "Прошлый раз, 21 декабря: 1:15, 1:15",
+                slots = slots(listOf("1:15", "1:15"), "3"),
+                rest = RestTimer(),
+                canFinish = true,
+                timer = timer(goal = 75, elapsed = 42),
+            ),
+        )
+    }
+
+    @Test
+    fun logTimerPrepRu() = screenshots(
+        name = "log-timer-prep-ru",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        Content(
+            state(
+                name = "Планка",
+                move = FigureMove.PLANK,
+                draft = draft(kind = SetKind.TIME, values = SetValues(seconds = 75)),
+                last = "Прошлый раз, 21 декабря: 1:15, 1:15",
+                slots = slots(listOf("1:15", "1:15"), "3"),
+                rest = RestTimer(),
+                canFinish = true,
+                timer = timer(goal = 75, elapsed = -3),
+            ),
+        )
+    }
+
+    @Test
+    fun logTimerGoalRu() = screenshots(
+        name = "log-timer-goal-ru",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        Content(
+            state(
+                name = "Планка",
+                move = FigureMove.PLANK,
+                draft = draft(kind = SetKind.TIME, values = SetValues(seconds = 75)),
+                last = "Прошлый раз, 21 декабря: 1:15, 1:15",
+                slots = slots(listOf("1:15", "1:15"), "3"),
+                rest = RestTimer(),
+                canFinish = true,
+                timer = timer(goal = 75, elapsed = 82),
+            ),
+        )
+    }
+
+    @Test
+    fun logTimerHourRu() = screenshots(
+        name = "log-timer-hour-ru",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NARROW),
+    ) {
+        Content(
+            state(
+                name = "Планка",
+                move = FigureMove.PLANK,
+                draft = draft(kind = SetKind.TIME, values = SetValues(seconds = 3600)),
+                last = "Прошлый раз, 21 декабря: 1:00:00, 1:00:00",
+                slots = slots(listOf("1:00:00", "1:00:00"), "3"),
+                rest = RestTimer(),
+                canFinish = true,
+                timer = timer(goal = 3600, elapsed = 3725),
+            ),
+        )
+    }
+
+    @Test
+    fun logStoppedRu() = screenshots(name = "log-stopped-ru") {
+        val loggedSet = WorkoutSet(
+            id = "s3",
+            values = SetValues(seconds = 77),
+            warmUp = false,
+        )
+        val sets = listOf(
+            WorkoutSet(id = "s1", values = SetValues(seconds = 75), warmUp = false),
+            WorkoutSet(id = "s2", values = SetValues(seconds = 75), warmUp = false),
+            loggedSet,
+        )
+        val stopped = draft(kind = SetKind.TIME, values = SetValues(seconds = 75))
+            .afterStop(loggedSet, sets, emptyList())
+        Content(
+            state(
+                name = "Планка",
+                move = FigureMove.PLANK,
+                draft = stopped,
+                last = "Прошлый раз, 21 декабря: 1:15, 1:15",
+                slots = listOf(
+                    LogSlot("1:15", LogSlotKind.LOGGED),
+                    LogSlot("1:17", LogSlotKind.CORRECTING),
+                    LogSlot("3", LogSlotKind.CURRENT),
+                    LogSlot("4", LogSlotKind.NEXT),
+                ),
+                rest = RestTimer(nowAt + 72.seconds),
+                canFinish = true,
+            ),
+        )
+    }
+
+    @Test
+    fun logTimerEn() = screenshots(
+        name = "log-timer-en",
+        screens = listOf(TestScreen.NORMAL),
+        locale = java.util.Locale.ENGLISH,
+    ) {
+        Content(
+            state(
+                name = "Plank",
+                move = FigureMove.PLANK,
+                workoutName = "Core",
+                last = "Last time, 21 December: 1:15, 1:15",
+                draft = draft(kind = SetKind.TIME, values = SetValues(seconds = 75)),
+                slots = slots(listOf("1:15", "1:15"), "3"),
+                rest = RestTimer(),
+                canFinish = true,
+                timer = timer(goal = 75, elapsed = 42),
+            ),
+        )
+    }
+
+    @Test
+    fun logStoppedEn() = screenshots(
+        name = "log-stopped-en",
+        screens = listOf(TestScreen.NORMAL),
+        locale = java.util.Locale.ENGLISH,
+    ) {
+        val loggedSet = WorkoutSet(
+            id = "s3",
+            values = SetValues(seconds = 77),
+            warmUp = false,
+        )
+        val sets = listOf(
+            WorkoutSet(id = "s1", values = SetValues(seconds = 75), warmUp = false),
+            WorkoutSet(id = "s2", values = SetValues(seconds = 75), warmUp = false),
+            loggedSet,
+        )
+        val stopped = draft(kind = SetKind.TIME, values = SetValues(seconds = 75))
+            .afterStop(loggedSet, sets, emptyList())
+        Content(
+            state(
+                name = "Plank",
+                move = FigureMove.PLANK,
+                workoutName = "Core",
+                last = "Last time, 21 December: 1:15, 1:15",
+                draft = stopped,
+                slots = listOf(
+                    LogSlot("1:15", LogSlotKind.LOGGED),
+                    LogSlot("1:17", LogSlotKind.CORRECTING),
+                    LogSlot("3", LogSlotKind.CURRENT),
+                    LogSlot("4", LogSlotKind.NEXT),
+                ),
+                rest = RestTimer(nowAt + 72.seconds),
+                canFinish = true,
+            ),
+        )
+    }
+
+    private fun timer(goal: Int, elapsed: Int): SetTimer = SetTimer(
+        goalSeconds = goal,
+        meters = null,
+        warmUp = false,
+        countsFrom = nowAt - elapsed.seconds,
+    )
 
     @Test
     fun logCorrectRu() = screenshots(

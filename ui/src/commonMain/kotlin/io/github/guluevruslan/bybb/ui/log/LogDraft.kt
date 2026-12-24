@@ -31,6 +31,7 @@ data class LogCorrection(
     val savedWarmUp: Boolean,
     val originalValues: SetValues = SetValues(),
     val originalWarmUp: Boolean = false,
+    val afterStop: Boolean = false,
 )
 
 /**
@@ -123,7 +124,8 @@ data class LogDraft(
 
             isSeconds(field) -> {
                 val draft = DurationDraft.of(values.seconds)
-                val stepped = if (up) draft.plus(SECONDS_STEP) else draft.minus(SECONDS_STEP)
+                val step = if (correction?.afterStop == true) AFTER_STOP_SECONDS_STEP else SECONDS_STEP
+                val stepped = if (up) draft.plus(step) else draft.minus(step)
                 stepped.value ?: 1
             }
 
@@ -246,6 +248,45 @@ data class LogDraft(
 
     fun toggleWarmUp(): LogDraft = copy(warmUp = !warmUp, field = null, input = null)
 
+    /**
+     * Whether a correction has been changed and is valid: its values or its
+     * warm-up mark differ from the original set and can be saved.
+     */
+    val changed: Boolean
+        get() {
+            val saved = correction ?: return false
+            if (values == saved.originalValues && warmUp == saved.originalWarmUp) return false
+            return problem == null
+        }
+
+    /**
+     * Called after a timer is stopped and [set] is already logged: its values
+     * stay open for correction, while the values prepared for the next set
+     * with this set counted and a cleared warm-up mark are saved for later.
+     */
+    fun afterStop(set: WorkoutSet, sets: List<WorkoutSet>, last: List<WorkoutSet>): LogDraft {
+        val counted = if (sets.any { it.id == set.id }) sets else sets + set
+        val nextValues = SetEditor.preparedValues(
+            kind,
+            counted.map { LoggedSet(it.values, it.warmUp) },
+            last.map { LoggedSet(it.values, it.warmUp) },
+        )
+        return copy(
+            values = set.values,
+            warmUp = set.warmUp,
+            correction = LogCorrection(
+                setId = set.id,
+                savedValues = nextValues,
+                savedWarmUp = false,
+                originalValues = set.values,
+                originalWarmUp = set.warmUp,
+                afterStop = true,
+            ),
+            field = null,
+            input = null,
+        )
+    }
+
     /** Starts correcting [set]: its values fill the fields, the old ones are saved. */
     fun startCorrection(set: WorkoutSet): LogDraft {
         if (correction != null) return copy(field = null, input = null)
@@ -336,6 +377,7 @@ data class LogDraft(
     companion object {
         const val DEFAULT_WEIGHT_STEP_GRAMS = 2500
         const val SECONDS_STEP = 5
+        const val AFTER_STOP_SECONDS_STEP = 1
         const val METERS_STEP = 50
     }
 }
