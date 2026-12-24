@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">bybb</string>
+    <string name="decimal_separator">,</string>
+    <string name="channel_progress">Идёт отдых или таймер</string>
+    <string name="channel_rest_end">Конец отдыха</string>
+    <string name="channel_timer_goal">Цель таймера</string>
+    <string name="channel_activity_plan">План занятия</string>
+    <string name="notification_workout_in_progress">Идёт тренировка</string>
+    <string name="notification_rest_title">Отдых</string>
+    <string name="notification_rest_text">%1$s, подход %2$d</string>
+    <string name="notification_extend">+30 с</string>
+    <string name="notification_skip">Дальше</string>
+    <string name="notification_timer_progress">Цель %1$s</string>
+    <string name="notification_activity_progress">План: %1$s</string>
+    <string name="notification_time_for_set">Пора на подход %1$d</string>
+    <string name="notification_rest_over">Отдых закончился</string>
+    <string name="notification_timer_goal_reached">Цель %1$s достигнута</string>
+    <string name="notification_activity_plan_done">План %1$s выполнен</string>
+    <string name="notification_weight_unit">%1$s кг</string>
+    <string name="notification_set_weight_reps">%1$s, %2$s × %3$d</string>
+    <string name="notification_set_simple">%1$s, %2$s</string>
+    <string name="notification_set_distance_time">%1$s, %2$s за %3$s</string>
+    <string name="notification_meters">%1$d м</string>
+    <string name="notification_kilometers">%1$s км</string>
+    <plurals name="notification_minutes">
+        <item quantity="one">%1$d минута</item>
+        <item quantity="few">%1$d минуты</item>
+        <item quantity="many">%1$d минут</item>
+        <item quantity="other">%1$d минуты</item>
+    </plurals>
+    <plurals name="notification_reps">
+        <item quantity="one">%1$d раз</item>
+        <item quantity="few">%1$d раза</item>
+        <item quantity="many">%1$d раз</item>
+        <item quantity="other">%1$d раза</item>
+    </plurals>
+</resources>

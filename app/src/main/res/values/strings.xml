@@ -1,4 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">bybb</string>
+    <string name="decimal_separator">.</string>
+    <string name="channel_progress">Rest or timer running</string>
+    <string name="channel_rest_end">End of rest</string>
+    <string name="channel_timer_goal">Timer goal</string>
+    <string name="channel_activity_plan">Activity plan</string>
+    <string name="notification_workout_in_progress">Workout in progress</string>
+    <string name="notification_rest_title">Rest</string>
+    <string name="notification_rest_text">%1$s, set %2$d</string>
+    <string name="notification_extend">+30 s</string>
+    <string name="notification_skip">Skip</string>
+    <string name="notification_timer_progress">Goal %1$s</string>
+    <string name="notification_activity_progress">Plan: %1$s</string>
+    <string name="notification_time_for_set">Time for set %1$d</string>
+    <string name="notification_rest_over">The rest is over</string>
+    <string name="notification_timer_goal_reached">Goal %1$s reached</string>
+    <string name="notification_activity_plan_done">Plan %1$s done</string>
+    <string name="notification_weight_unit">%1$s kg</string>
+    <string name="notification_set_weight_reps">%1$s, %2$s × %3$d</string>
+    <string name="notification_set_simple">%1$s, %2$s</string>
+    <string name="notification_set_distance_time">%1$s, %2$s in %3$s</string>
+    <string name="notification_meters">%1$d m</string>
+    <string name="notification_kilometers">%1$s km</string>
+    <plurals name="notification_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="notification_reps">
+        <item quantity="one">%1$d rep</item>
+        <item quantity="other">%1$d reps</item>
+    </plurals>
 </resources>

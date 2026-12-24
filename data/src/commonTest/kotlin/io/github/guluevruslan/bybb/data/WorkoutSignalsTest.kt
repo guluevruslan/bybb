@@ -82,9 +82,12 @@ class WorkoutSignalsTest {
             w.signals(t0),
         )
         assertTrue(workout(listOf(item("a"))).signals(t0).isEmpty())
-        // The rest belongs to the last logged item; a done item gives no rest signal.
+        // A rest that is still running is signalled even when its item is done.
         val done = workout(listOf(item("a", done = true)), rest = rest, lastLoggedItemId = "a")
-        assertTrue(done.signals(t0).isEmpty())
+        assertEquals(
+            listOf(WorkoutSignal(SignalKind.REST_END, "a", t0 + 60.seconds)),
+            done.signals(t0),
+        )
     }
 
     @Test
@@ -278,6 +281,46 @@ class WorkoutSignalsTest {
             assertEquals(a.id, repo.running.first()?.lastLoggedItemId)
             repo.deleteSet(setA1)
             assertNull(repo.running.first()?.lastLoggedItemId)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun lastLoggedItemIgnoresActivitySets() = runTest {
+        val db = openDb()
+        try {
+            val dao = db.programDao()
+            dao.insert(ProgramEntity(id = "p1", name = "Push", color = 1, position = 0))
+            dao.insertItems(
+                listOf(
+                    ProgramItemEntity(id = "pi1", programId = "p1", exerciseId = "e1", position = 0),
+                    ProgramItemEntity(
+                        id = "pi2",
+                        programId = "p1",
+                        exerciseId = "yoga",
+                        position = 1,
+                        plannedMinutes = 30,
+                    ),
+                ),
+            )
+            var now = t0
+            var counter = 0
+            val repo = WorkoutRepository(
+                database = db,
+                now = { now },
+                offset = { kotlinx.datetime.UtcOffset(0) },
+                newId = { "id-${counter++}" },
+            )
+            repo.start("p1")
+            val (exercise, activity) = assertNotNull(repo.running.first()).items
+
+            repo.logSet(exercise.id, SetKind.REPS, SetValues(reps = 5), warmUp = false)
+            assertEquals(exercise.id, repo.running.first()?.lastLoggedItemId)
+
+            now = t0 + 10.seconds
+            repo.logSet(activity.id, SetKind.REPS, SetValues(reps = 6), warmUp = false)
+            assertEquals(exercise.id, repo.running.first()?.lastLoggedItemId)
         } finally {
             db.close()
         }

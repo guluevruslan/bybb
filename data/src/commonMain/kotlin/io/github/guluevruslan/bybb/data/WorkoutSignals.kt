@@ -25,9 +25,8 @@ data class WorkoutSignal(
  */
 fun Workout.signals(now: Instant): List<WorkoutSignal> {
     val result = mutableListOf<WorkoutSignal>()
-    val lastDone = lastLoggedItemId?.let { id -> items.firstOrNull { it.id == id }?.done } == true
     rest.endsAt?.let { end ->
-        if (end >= now && !lastDone) {
+        if (end >= now) {
             result += WorkoutSignal(SignalKind.REST_END, lastLoggedItemId, end)
         }
     }

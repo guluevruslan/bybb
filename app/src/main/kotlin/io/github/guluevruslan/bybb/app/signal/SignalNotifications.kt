@@ -1,0 +1,342 @@
+package io.github.guluevruslan.bybb.app.signal
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import io.github.guluevruslan.bybb.app.MainActivity
+import io.github.guluevruslan.bybb.app.R
+import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
+import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
+import io.github.guluevruslan.bybb.core.format.Format
+import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.data.SignalKind
+import io.github.guluevruslan.bybb.data.Workout
+import io.github.guluevruslan.bybb.data.WorkoutItem
+import io.github.guluevruslan.bybb.data.WorkoutSignal
+import io.github.guluevruslan.bybb.data.nextSet
+
+/** Channels, texts and builders of the workout signal notifications. */
+object SignalNotifications {
+    const val PROGRESS_ID = 1
+    const val ALERT_ID = 2
+
+    const val CHANNEL_PROGRESS = "workout_progress"
+    const val CHANNEL_REST_END = "rest_end"
+    const val CHANNEL_TIMER_GOAL = "timer_goal"
+    const val CHANNEL_ACTIVITY_PLAN = "activity_plan"
+
+    const val ACTION_EXTEND = "io.github.guluevruslan.bybb.action.EXTEND_REST"
+    const val ACTION_SKIP = "io.github.guluevruslan.bybb.action.SKIP_REST"
+
+    private const val REQUEST_EXTEND = 1
+    private const val REQUEST_SKIP = 2
+    private const val REQUEST_OPEN_PROGRESS = 3
+    private const val REQUEST_OPEN_ALERT = 4
+    private const val ALERT_TIMEOUT_MILLIS = 10 * 60 * 1000L
+
+    fun createChannels(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        // Calling create again updates the name in the current language and
+        // keeps the choices of the user (sound, importance, vibration).
+        val progress = NotificationChannel(
+            CHANNEL_PROGRESS,
+            context.getString(R.string.channel_progress),
+            NotificationManager.IMPORTANCE_LOW,
+        )
+        progress.setSound(null, null)
+        progress.enableVibration(false)
+        progress.setShowBadge(false)
+        manager.createNotificationChannel(progress)
+        createAlertChannel(manager, context, CHANNEL_REST_END, R.string.channel_rest_end)
+        createAlertChannel(manager, context, CHANNEL_TIMER_GOAL, R.string.channel_timer_goal)
+        createAlertChannel(manager, context, CHANNEL_ACTIVITY_PLAN, R.string.channel_activity_plan)
+    }
+
+    private fun createAlertChannel(
+        manager: NotificationManager,
+        context: Context,
+        id: String,
+        @StringRes name: Int,
+    ) {
+        val channel = NotificationChannel(
+            id,
+            context.getString(name),
+            NotificationManager.IMPORTANCE_HIGH,
+        )
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        channel.setSound(
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+            attributes,
+        )
+        channel.enableVibration(true)
+        manager.createNotificationChannel(channel)
+    }
+
+    fun cancelAlert(context: Context) {
+        NotificationManagerCompat.from(context).cancel(ALERT_ID)
+    }
+
+    /** Simple notification shown until the service works out the next signal. */
+    fun placeholder(context: Context): Notification =
+        NotificationCompat.Builder(context, CHANNEL_PROGRESS)
+            .setSmallIcon(R.drawable.ic_signal)
+            .setContentTitle(context.getString(R.string.notification_workout_in_progress))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setContentIntent(openApp(context, REQUEST_OPEN_PROGRESS))
+            .build()
+
+    /** Ongoing countdown to the next signal. */
+    fun progress(
+        context: Context,
+        library: ExerciseLibrary,
+        workout: Workout,
+        signal: WorkoutSignal,
+        item: WorkoutItem?,
+    ): Notification {
+        val builder = NotificationCompat.Builder(context, CHANNEL_PROGRESS)
+            .setSmallIcon(R.drawable.ic_signal)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setWhen(signal.at.toEpochMilliseconds())
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setContentIntent(openApp(context, REQUEST_OPEN_PROGRESS))
+        when (signal.kind) {
+            SignalKind.REST_END -> {
+                builder.setContentTitle(context.getString(R.string.notification_rest_title))
+                val text = restProgressText(context, library, workout, item)
+                if (text != null) builder.setContentText(text)
+                builder.addAction(
+                    R.drawable.ic_signal,
+                    context.getString(R.string.notification_extend),
+                    restAction(context, ACTION_EXTEND, REQUEST_EXTEND),
+                )
+                builder.addAction(
+                    R.drawable.ic_signal,
+                    context.getString(R.string.notification_skip),
+                    restAction(context, ACTION_SKIP, REQUEST_SKIP),
+                )
+            }
+            SignalKind.TIMER_GOAL -> {
+                val entry = entryOf(library, item)
+                builder.setContentTitle(
+                    entry?.name(language(context))
+                        ?: context.getString(R.string.channel_timer_goal),
+                )
+                item?.timer?.goalSeconds?.let { goal ->
+                    builder.setContentText(
+                        context.getString(
+                            R.string.notification_timer_progress,
+                            Format.duration(goal),
+                        ),
+                    )
+                }
+            }
+            SignalKind.ACTIVITY_PLAN -> {
+                val entry = entryOf(library, item)
+                builder.setContentTitle(
+                    entry?.name(language(context))
+                        ?: context.getString(R.string.channel_activity_plan),
+                )
+                item?.plannedMinutes?.let { minutes ->
+                    builder.setContentText(
+                        context.getString(
+                            R.string.notification_activity_progress,
+                            plural(context, R.plurals.notification_minutes, minutes),
+                        ),
+                    )
+                }
+            }
+        }
+        return builder.build()
+    }
+
+    /** The alert notification fired when a signal comes while the app is not visible. */
+    fun alert(
+        context: Context,
+        library: ExerciseLibrary,
+        workout: Workout,
+        signal: WorkoutSignal,
+        item: WorkoutItem?,
+    ): Notification {
+        val builder = NotificationCompat.Builder(context, channelOf(signal.kind))
+            .setSmallIcon(R.drawable.ic_signal)
+            .setAutoCancel(true)
+            .setTimeoutAfter(ALERT_TIMEOUT_MILLIS)
+            .setContentIntent(openApp(context, REQUEST_OPEN_ALERT))
+        val entry = entryOf(library, item)
+        when (signal.kind) {
+            SignalKind.REST_END -> {
+                val next = if (item != null && !item.done && entry != null) {
+                    workout.nextSet(item.id, entry.kind)
+                } else {
+                    null
+                }
+                if (entry != null && next != null) {
+                    builder.setContentTitle(
+                        context.getString(R.string.notification_time_for_set, next.number),
+                    )
+                    builder.setContentText(
+                        setSummary(context, entry, next.values, entry.kind),
+                    )
+                } else {
+                    builder.setContentTitle(context.getString(R.string.notification_rest_over))
+                }
+            }
+            SignalKind.TIMER_GOAL -> {
+                builder.setContentTitle(
+                    entry?.name(language(context))
+                        ?: context.getString(R.string.channel_timer_goal),
+                )
+                item?.timer?.goalSeconds?.let { goal ->
+                    builder.setContentText(
+                        context.getString(
+                            R.string.notification_timer_goal_reached,
+                            Format.duration(goal),
+                        ),
+                    )
+                }
+            }
+            SignalKind.ACTIVITY_PLAN -> {
+                builder.setContentTitle(
+                    entry?.name(language(context))
+                        ?: context.getString(R.string.channel_activity_plan),
+                )
+                item?.plannedMinutes?.let { minutes ->
+                    builder.setContentText(
+                        context.getString(
+                            R.string.notification_activity_plan_done,
+                            plural(context, R.plurals.notification_minutes, minutes),
+                        ),
+                    )
+                }
+            }
+        }
+        return builder.build()
+    }
+
+    private fun restProgressText(
+        context: Context,
+        library: ExerciseLibrary,
+        workout: Workout,
+        item: WorkoutItem?,
+    ): String? {
+        val workoutItem = item ?: return null
+        if (workoutItem.done) return null
+        val entry = entryOf(library, workoutItem) ?: return null
+        val next = workout.nextSet(workoutItem.id, entry.kind) ?: return null
+        return context.getString(
+            R.string.notification_rest_text,
+            entry.name(language(context)),
+            next.number,
+        )
+    }
+
+    private fun setSummary(
+        context: Context,
+        entry: CatalogExercise,
+        values: SetValues,
+        kind: SetKind,
+    ): String {
+        val name = entry.name(language(context))
+        val separator = decimalSeparator(context)
+        return when (kind) {
+            SetKind.WEIGHT_REPS -> {
+                val weight = context.getString(
+                    R.string.notification_weight_unit,
+                    Format.weight(values.weightGrams ?: 0, separator),
+                )
+                context.getString(
+                    R.string.notification_set_weight_reps,
+                    name,
+                    weight,
+                    values.reps ?: 0,
+                )
+            }
+            SetKind.REPS -> context.getString(
+                R.string.notification_set_simple,
+                name,
+                plural(context, R.plurals.notification_reps, values.reps ?: 0),
+            )
+            SetKind.TIME -> context.getString(
+                R.string.notification_set_simple,
+                name,
+                Format.duration(values.seconds ?: 0),
+            )
+            SetKind.DISTANCE_TIME -> context.getString(
+                R.string.notification_set_distance_time,
+                name,
+                distanceText(context, values.meters ?: 0),
+                Format.duration(values.seconds ?: 0),
+            )
+        }
+    }
+
+    private fun distanceText(context: Context, meters: Int): String =
+        if (meters < 1000) {
+            context.getString(R.string.notification_meters, meters)
+        } else {
+            context.getString(
+                R.string.notification_kilometers,
+                Format.weight(meters, decimalSeparator(context)),
+            )
+        }
+
+    private fun decimalSeparator(context: Context): Char =
+        context.getString(R.string.decimal_separator).first()
+
+    private fun entryOf(library: ExerciseLibrary, item: WorkoutItem?): CatalogExercise? =
+        item?.let { library.byId(it.exerciseId) }
+
+    private fun language(context: Context): String =
+        context.resources.configuration.locales[0].language
+
+    private fun plural(context: Context, @PluralsRes id: Int, quantity: Int): String =
+        context.resources.getQuantityString(id, quantity, quantity)
+
+    private fun channelOf(kind: SignalKind): String = when (kind) {
+        SignalKind.REST_END -> CHANNEL_REST_END
+        SignalKind.TIMER_GOAL -> CHANNEL_TIMER_GOAL
+        SignalKind.ACTIVITY_PLAN -> CHANNEL_ACTIVITY_PLAN
+    }
+
+    private fun openApp(context: Context, requestCode: Int): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        return PendingIntent.getActivity(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
+    private fun restAction(context: Context, action: String, requestCode: Int): PendingIntent {
+        val intent = Intent(context, SignalService::class.java).setAction(action)
+        return PendingIntent.getForegroundService(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+}

@@ -223,7 +223,12 @@ class WorkoutRepository(
                 )
             }
         val lastLoggedItemId = rows
-            .filter { it.itemId != null && it.setId != null && it.loggedAt != null }
+            .filter {
+                it.itemId != null &&
+                    it.setId != null &&
+                    it.loggedAt != null &&
+                    it.plannedMinutes == null
+            }
             .maxWithOrNull(
                 compareBy<RunningWorkoutRow> { it.loggedAt!! }
                     .thenBy { it.itemPosition ?: -1 },
