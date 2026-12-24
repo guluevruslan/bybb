@@ -335,4 +335,6 @@
     <string name="log_start_now">Начать сразу</string>
     <string name="log_stop_and_log">Стоп и записать</string>
     <string name="log_cancel">Отменить</string>
+    <string name="workout_timer_running">Идёт таймер</string>
+    <string name="prep_title">Подготовка</string>
 </resources>

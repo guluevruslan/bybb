@@ -225,6 +225,12 @@ interface WorkoutDao {
     @Query("UPDATE workout_item SET prep_seconds = :seconds WHERE id = :id")
     suspend fun setItemPrepSeconds(id: String, seconds: Int)
 
+    @Query(
+        "UPDATE program_item SET prep_seconds = :seconds " +
+            "WHERE program_id = :programId AND exercise_id = :exerciseId",
+    )
+    suspend fun setProgramItemsPrepSeconds(programId: String, exerciseId: String, seconds: Int)
+
     @Transaction
     suspend fun start(workout: WorkoutEntity, items: List<WorkoutItemEntity> = emptyList()) {
         if (activeCount() > 0) {
@@ -356,7 +362,7 @@ interface WorkoutDao {
         itemId: String,
         newId: () -> String,
         nowMillis: Long,
-    ): String? {
+    ): WorkoutSet? {
         val item = item(itemId)
             ?: throw IllegalArgumentException("Workout item $itemId does not exist")
         val workout = runningWorkout(item.workoutId)
@@ -365,7 +371,9 @@ interface WorkoutDao {
         val values = timer.values(Instant.fromEpochMilliseconds(nowMillis)) ?: return null
         val setId = insertLoggedSet(item, workout, timer.kind, values, timer.warmUp, newId, nowMillis)
         clearItemTimerColumns(itemId)
-        return setId
+        val stored = set(setId)
+            ?: throw IllegalStateException("Logged set $setId was not stored")
+        return stored.toWorkoutSet()
     }
 
     @Transaction
@@ -375,9 +383,13 @@ interface WorkoutDao {
         }
         val item = item(itemId)
             ?: throw IllegalArgumentException("Workout item $itemId does not exist")
-        runningWorkout(item.workoutId)
+        val workout = runningWorkout(item.workoutId)
             ?: throw IllegalArgumentException("Workout item $itemId does not belong to a running workout")
         setItemPrepSeconds(itemId, seconds)
+        val programId = workout.programId
+        if (programId != null) {
+            setProgramItemsPrepSeconds(programId, item.exerciseId, seconds)
+        }
     }
 
     @Transaction

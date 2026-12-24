@@ -51,9 +51,21 @@ class ScrollKeepTest {
             values: io.github.guluevruslan.bybb.core.model.SetValues,
             warmUp: Boolean,
         ) = error("Not used")
+        override suspend fun deleteSet(setId: String) = error("Not used")
         override suspend fun setDone(itemId: String, done: Boolean) = error("Not used")
         override suspend fun extendRest(workoutId: String) = error("Not used")
         override suspend fun skipRest(workoutId: String) = error("Not used")
+        override suspend fun startTimer(
+            itemId: String,
+            goalSeconds: Int,
+            meters: Int?,
+            warmUp: Boolean,
+        ) = error("Not used")
+        override suspend fun skipTimerPrep(itemId: String) = error("Not used")
+        override suspend fun cancelTimer(itemId: String) = error("Not used")
+        override suspend fun stopTimer(itemId: String): io.github.guluevruslan.bybb.data.WorkoutSet? =
+            error("Not used")
+        override suspend fun setPrep(itemId: String, seconds: Int) = error("Not used")
         override suspend fun setExerciseNote(exerciseId: String, note: String) = error("Not used")
     }
     private val noCreateExercise: suspend (NewExercise) -> String = { error("Not used") }

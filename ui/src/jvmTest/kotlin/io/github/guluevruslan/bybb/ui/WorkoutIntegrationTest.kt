@@ -36,6 +36,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 class WorkoutIntegrationTest {
@@ -119,6 +120,10 @@ class WorkoutIntegrationTest {
                 repository.correctSet(setId, kind, values, warmUp)
             }
 
+            override suspend fun deleteSet(setId: String) {
+                repository.deleteSet(setId)
+            }
+
             override suspend fun setDone(itemId: String, done: Boolean) {
                 repository.setDone(itemId, done)
             }
@@ -131,6 +136,30 @@ class WorkoutIntegrationTest {
                 repository.skipRest(workoutId)
             }
 
+            override suspend fun startTimer(
+                itemId: String,
+                goalSeconds: Int,
+                meters: Int?,
+                warmUp: Boolean,
+            ) {
+                repository.startTimer(itemId, goalSeconds, meters, warmUp)
+            }
+
+            override suspend fun skipTimerPrep(itemId: String) {
+                repository.skipTimerPrep(itemId)
+            }
+
+            override suspend fun cancelTimer(itemId: String) {
+                repository.cancelTimer(itemId)
+            }
+
+            override suspend fun stopTimer(itemId: String): io.github.guluevruslan.bybb.data.WorkoutSet? =
+                repository.stopTimer(itemId)
+
+            override suspend fun setPrep(itemId: String, seconds: Int) {
+                repository.setPrep(itemId, seconds)
+            }
+
             override suspend fun setExerciseNote(exerciseId: String, note: String) {
                 repository.setExerciseNote(exerciseId, note)
             }
@@ -139,12 +168,13 @@ class WorkoutIntegrationTest {
     private fun openScene(
         state: AppState,
         db: BybbDatabase,
+        now: () -> Instant = { workoutNow },
     ): ImageComposeScene {
         val programs = ProgramRepository(db)
         val exercises = ExerciseRepository(db)
         val workouts = WorkoutRepository(
             database = db,
-            now = { workoutNow },
+            now = now,
             offset = { offset },
         )
         val actions = programActions(programs)
@@ -166,8 +196,241 @@ class WorkoutIntegrationTest {
                 workout = workouts.running,
                 exerciseNotes = workouts.exerciseNotes,
                 workoutActions = workoutActions,
-                now = { workoutNow },
+                now = now,
             )
+        }
+    }
+
+    @Test
+    fun timedSetSurvivesRestartStopsWithRealTimeAndFinishLogsRunningTimer() {
+        val previousLocale = Locale.getDefault()
+        Locale.setDefault(ru)
+        val dir = Files.createTempDirectory("bybb-it-timer").toFile()
+        val path = File(dir, "bybb.db").absolutePath
+        var db: BybbDatabase? = null
+        var scene: ImageComposeScene? = null
+        var frameTime = 0L
+        var currentTime = workoutNow
+        try {
+            db = openDb(path)
+            val firstDb = db
+            val programId = runBlocking {
+                ProgramRepository(firstDb).create(
+                    NewProgram(
+                        name = "Минута",
+                        color = ProgramColor.MAIN.first(),
+                        schedule = null,
+                        items = listOf(
+                            ProgramItem(
+                                id = "",
+                                exerciseId = "plank",
+                                restSeconds = null,
+                                weightStepGrams = null,
+                                prepSeconds = 0,
+                                plannedMinutes = null,
+                            ),
+                        ),
+                    ),
+                )
+            }
+
+            fun render() {
+                onUiThread {
+                    frameTime += FRAME_NANOS
+                    scene!!.render(frameTime)
+                }
+            }
+
+            fun settle() {
+                repeat(25) { render() }
+            }
+
+            fun nodes(): List<SemanticsNode> {
+                val current = scene!!
+                val result = mutableListOf<SemanticsNode>()
+                fun visit(node: SemanticsNode) {
+                    result += node
+                    node.children.forEach(::visit)
+                }
+                current.semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+                return result
+            }
+
+            fun textOf(node: SemanticsNode): String {
+                val values = if (SemanticsProperties.Text in node.config) {
+                    node.config[SemanticsProperties.Text]
+                } else {
+                    null
+                }
+                return values?.joinToString(" ") { it.text } ?: ""
+            }
+
+            fun visibleNode(text: String): SemanticsNode {
+                val visible = nodes().filter { node ->
+                    node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+                }
+                return visible.firstOrNull { textOf(it) == text }
+                    ?: visible.firstOrNull { textOf(it).contains(text) }
+                    ?: error("Node '$text' was not found")
+            }
+
+            fun waitUntil(what: String, timeoutMs: Long = 10_000, condition: () -> Boolean) {
+                val deadline = System.currentTimeMillis() + timeoutMs
+                while (true) {
+                    if (onUiThread {
+                            frameTime += FRAME_NANOS
+                            scene!!.render(frameTime)
+                            condition()
+                        }
+                    ) {
+                        return
+                    }
+                    if (System.currentTimeMillis() > deadline) {
+                        val seen = onUiThread {
+                            nodes().filter { it.boundsInRoot.width > 0f }.map(::textOf)
+                        }
+                        error("Timed out waiting for $what; visible: $seen")
+                    }
+                    Thread.sleep(2)
+                }
+            }
+
+            fun clickText(text: String) {
+                onUiThread {
+                    val node = visibleNode(text)
+                    val center: Offset = node.boundsInRoot.center
+                    scene!!.sendPointerEvent(PointerEventType.Press, center)
+                    frameTime += FRAME_NANOS
+                    scene!!.render(frameTime)
+                    scene!!.sendPointerEvent(PointerEventType.Release, center)
+                    frameTime += FRAME_NANOS
+                    scene!!.render(frameTime)
+                }
+            }
+
+            fun <T> awaitFlow(what: String, flow: Flow<T>, predicate: (T) -> Boolean): T =
+                runBlocking {
+                    withTimeout(10_000) { flow.first(predicate) }
+                }
+
+            val state = AppState()
+            onUiThread { scene = openScene(state, firstDb, now = { currentTime }) }
+            waitUntil("home program card") {
+                nodes().any { it.boundsInRoot.width > 0f && textOf(it).isNotEmpty() }
+            }
+            onUiThread { state.openProgram(programId) }
+            settle()
+            clickText("Начать тренировку")
+            waitUntil("workout screen") { state.screen == AppScreen.Workout }
+            waitUntil("workout row") {
+                nodes().any { textOf(it).contains("Планка") && it.boundsInRoot.width > 0f }
+            }
+            settle()
+            val workoutId = assertNotNull(state.workoutId)
+            clickText("Планка")
+            waitUntil("log screen") { state.screen == AppScreen.Log }
+            settle()
+            waitUntil("start timer button") {
+                nodes().any { textOf(it) == "Запустить таймер" && it.boundsInRoot.width > 0f }
+            }
+            clickText("Запустить таймер")
+            val runningFirst = WorkoutRepository(
+                database = firstDb,
+                now = { currentTime },
+                offset = { offset },
+            ).running
+            awaitFlow("stored timer", runningFirst) { workout ->
+                workout?.items?.singleOrNull()?.timer != null
+            }
+            val itemId = runBlocking {
+                firstDb.workoutDao().itemsNow(workoutId).single().id
+            }
+
+            // The app is restarted twenty-five seconds into the set.
+            currentTime = workoutNow + 25.seconds
+            val saved = onUiThread {
+                with(AppState.Saver) {
+                    with(SaverScope { true }) { save(state) }
+                }
+            }
+            assertNotNull(saved)
+            onUiThread { scene!!.close() }
+            scene = null
+            firstDb.close()
+            db = null
+
+            val secondDb = openDb(path)
+            db = secondDb
+            val restored = AppState()
+            val runningAgain = WorkoutRepository(
+                database = secondDb,
+                now = { currentTime },
+                offset = { offset },
+            ).running
+            onUiThread { scene = openScene(restored, secondDb, now = { currentTime }) }
+            onUiThread { restored.openWorkout(workoutId) }
+            waitUntil("resumed workout") {
+                nodes().any { textOf(it).contains("Идёт таймер") && it.boundsInRoot.width > 0f }
+            }
+            settle()
+            clickText("Планка")
+            waitUntil("resumed log screen") { restored.screen == AppScreen.Log }
+            settle()
+            waitUntil("resumed timer time") {
+                nodes().any { textOf(it) == "0:25" && it.boundsInRoot.width > 0f }
+            }
+
+            currentTime = workoutNow + 40.seconds
+            settle()
+            waitUntil("forty seconds timer") {
+                nodes().any { textOf(it) == "0:40" && it.boundsInRoot.width > 0f }
+            }
+            clickText("Стоп и записать")
+            awaitFlow("stopped set", runningAgain) { workout ->
+                workout?.items?.singleOrNull()?.sets?.size == 1
+            }
+            waitUntil("stopped draft") { restored.log?.correction?.afterStop == true }
+            settle()
+            val firstSet = runBlocking { secondDb.workoutDao().setsNow(itemId).single() }
+            assertEquals(40, firstSet.seconds)
+            assertEquals(40, restored.log?.values?.seconds)
+
+            // Done without a change, then start the timer again.
+            clickText("Готово")
+            waitUntil("done prepared draft") { restored.log?.correction == null }
+            settle()
+            waitUntil("start timer again") {
+                nodes().any { textOf(it) == "Запустить таймер" && it.boundsInRoot.width > 0f }
+            }
+            clickText("Запустить таймер")
+            awaitFlow("restarted timer", runningAgain) { workout ->
+                workout?.items?.singleOrNull()?.timer != null
+            }
+            currentTime = workoutNow + 55.seconds
+            settle()
+
+            // Leave the log while the timer runs and finish the workout.
+            onUiThread { restored.back() }
+            waitUntil("workout screen again") { restored.screen == AppScreen.Workout }
+            settle()
+            waitUntil("finish workout button") {
+                nodes().any { textOf(it) == "Завершить тренировку" && it.boundsInRoot.width > 0f }
+            }
+            clickText("Завершить тренировку")
+            waitUntil("home screen") { restored.screen == AppScreen.Home }
+            awaitFlow("finished workout", runningAgain) { it == null }
+
+            val finished = assertNotNull(runBlocking { secondDb.workoutDao().lastFinished(programId) })
+            val sets = runBlocking { secondDb.workoutDao().setsNow(itemId) }
+            assertEquals(2, sets.size)
+            assertEquals(listOf(40, 15), sets.map { it.seconds })
+            assertEquals(listOf(0, 1), sets.map { it.position })
+            assertEquals(0, runBlocking { secondDb.workoutDao().activeCount() })
+        } finally {
+            scene?.let { current -> onUiThread { runCatching { current.close() } } }
+            runCatching { db?.close() }
+            dir.deleteRecursively()
+            Locale.setDefault(previousLocale)
         }
     }
 

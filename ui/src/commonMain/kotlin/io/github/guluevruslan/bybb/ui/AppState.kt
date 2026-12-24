@@ -81,6 +81,7 @@ class AppState internal constructor(
     workoutId: String? = null,
     log: LogDraft? = null,
     logId: Int = 0,
+    prepDraft: Int? = null,
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -158,6 +159,8 @@ class AppState internal constructor(
 
     var logId: Int = logId
         private set
+
+    var prepDraft: Int? by mutableStateOf(prepDraft)
 
     private val belowCard: List<AppScreen>
         get() = if (screen == AppScreen.Card && stack.size > 1) {
@@ -450,6 +453,7 @@ class AppState internal constructor(
         if (screen == AppScreen.Workout && workoutId == id) return
         resetProgram()
         log = null
+        prepDraft = null
         workoutId = id
         stack.clear()
         stack.add(AppScreen.Home)
@@ -463,6 +467,7 @@ class AppState internal constructor(
             while (stack.size > index) stack.removeAt(stack.lastIndex)
         }
         log = null
+        prepDraft = null
         workoutId = null
         resetProgram()
     }
@@ -471,6 +476,7 @@ class AppState internal constructor(
         if (screen != AppScreen.Workout || menu != ProgramMenu.NONE) return
         logId += 1
         log = preparedDraft(item, kind)
+        prepDraft = null
         stack.add(AppScreen.Log)
     }
 
@@ -484,6 +490,7 @@ class AppState internal constructor(
     fun closeLog() {
         if (screen != AppScreen.Log) return
         log = null
+        prepDraft = null
         stack.removeAt(stack.lastIndex)
     }
 
@@ -522,13 +529,16 @@ class AppState internal constructor(
             }
             colorSheet -> colorSheet = false
             menu != ProgramMenu.NONE -> menu = ProgramMenu.NONE
+            prepDraft != null -> prepDraft = null
             screen == AppScreen.Log -> {
                 val draft = log
                 when {
                     draft?.field != null -> log = draft.copy(field = null, input = null)
-                    draft?.correction != null -> log = draft.cancelCorrection()
+                    draft?.correction != null && !draft.correction.afterStop ->
+                        log = draft.cancelCorrection()
                     else -> {
                         log = null
+                        prepDraft = null
                         stack.removeAt(stack.lastIndex)
                     }
                 }
@@ -651,7 +661,11 @@ class AppState internal constructor(
                         state.workoutId ?: "",
                     ) +
                     logValues(state.log) +
-                    listOf(state.logId)
+                    listOf(
+                        state.logId,
+                        state.prepDraft ?: -1,
+                        state.log?.correction?.afterStop ?: false,
+                    )
             },
             restore = { values ->
                 val screens = (values[0] as String)
@@ -693,6 +707,14 @@ class AppState internal constructor(
                     null
                 }
                 val savedProgramId = values[25] as String
+                val savedLog = logAt(values, 68)?.let { draft ->
+                    val afterStop = values[92] as Boolean
+                    if (afterStop && draft.correction != null) {
+                        draft.copy(correction = draft.correction.copy(afterStop = true))
+                    } else {
+                        draft
+                    }
+                }
                 AppState(
                     screens = screens,
                     name = values[1] as String,
@@ -729,8 +751,9 @@ class AppState internal constructor(
                     ),
                     ownId = values[66] as Int,
                     workoutId = (values[67] as String).ifEmpty { null },
-                    log = logAt(values, 68),
+                    log = savedLog,
                     logId = values[90] as Int,
+                    prepDraft = (values[91] as Int).takeIf { it >= 0 },
                 )
             },
         )

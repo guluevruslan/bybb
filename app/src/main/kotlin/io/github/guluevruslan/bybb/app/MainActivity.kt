@@ -1,6 +1,13 @@
 package io.github.guluevruslan.bybb.app
 
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -19,6 +26,7 @@ import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.ProgramItem
+import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.BybbApp
 import io.github.guluevruslan.bybb.ui.ProgramActions
@@ -31,6 +39,23 @@ import kotlinx.datetime.toLocalDateTime
 
 class MainActivity : ComponentActivity() {
     private var today by mutableStateOf(currentDate())
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private fun signalTimerGoal() {
+        var tone: ToneGenerator? = null
+        try {
+            tone = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 600)
+            val playing = tone
+            mainHandler.postDelayed({ playing.release() }, 1000L)
+        } catch (_: RuntimeException) {
+            tone?.release()
+        }
+        val vibrator = getSystemService(Vibrator::class.java)
+        vibrator?.vibrate(
+            VibrationEffect.createOneShot(400L, VibrationEffect.DEFAULT_AMPLITUDE),
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -98,6 +123,10 @@ class MainActivity : ComponentActivity() {
                         app.workouts.correctSet(setId, kind, values, warmUp)
                     }
 
+                    override suspend fun deleteSet(setId: String) {
+                        app.workouts.deleteSet(setId)
+                    }
+
                     override suspend fun setDone(itemId: String, done: Boolean) {
                         app.workouts.setDone(itemId, done)
                     }
@@ -108,6 +137,30 @@ class MainActivity : ComponentActivity() {
 
                     override suspend fun skipRest(workoutId: String) {
                         app.workouts.skipRest(workoutId)
+                    }
+
+                    override suspend fun startTimer(
+                        itemId: String,
+                        goalSeconds: Int,
+                        meters: Int?,
+                        warmUp: Boolean,
+                    ) {
+                        app.workouts.startTimer(itemId, goalSeconds, meters, warmUp)
+                    }
+
+                    override suspend fun skipTimerPrep(itemId: String) {
+                        app.workouts.skipTimerPrep(itemId)
+                    }
+
+                    override suspend fun cancelTimer(itemId: String) {
+                        app.workouts.cancelTimer(itemId)
+                    }
+
+                    override suspend fun stopTimer(itemId: String): WorkoutSet? =
+                        app.workouts.stopTimer(itemId)
+
+                    override suspend fun setPrep(itemId: String, seconds: Int) {
+                        app.workouts.setPrep(itemId, seconds)
                     }
 
                     override suspend fun setExerciseNote(exerciseId: String, note: String) {
@@ -139,6 +192,14 @@ class MainActivity : ComponentActivity() {
                 exerciseNotes = app.workouts.exerciseNotes,
                 workoutActions = workoutActions,
                 now = Clock.System::now,
+                onTimerGoal = ::signalTimerGoal,
+                onKeepScreenOn = { keep ->
+                    if (keep) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                },
             )
         }
     }

@@ -323,4 +323,6 @@
     <string name="log_start_now">Start now</string>
     <string name="log_stop_and_log">Stop and log</string>
     <string name="log_cancel">Cancel</string>
+    <string name="workout_timer_running">Timer is running</string>
+    <string name="prep_title">Preparation</string>
 </resources>
