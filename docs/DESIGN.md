@@ -66,6 +66,9 @@ Later: supersets, planned sets and reps, RPE, estimated one-rep maximum, weight 
 Workouts, Program, Workout in progress, Set logging, Workout summary, Exercise picker, Exercise card, New
 exercise, New program, History, Settings.
 
+Settings open three sections, each on its own screen: Exercises (default rest, default weight step, units), Data (backup,
+export) and App (lock, language, theme).
+
 The bottom bar has two tabs, Workouts and History. The exercise catalogue is not a tab: it opens as a picker from a
 program or a workout in progress.
 The style and the exercise animations are
