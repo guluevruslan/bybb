@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "c0d41836c92e359452b14f95cd05a571",
+    "identityHash": "dc6dbe7315c4d34eeb996443a7c900ea",
     "entities": [
       {
         "tableName": "exercise",
@@ -374,7 +374,7 @@
       },
       {
         "tableName": "workout_item",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `workout_id` TEXT NOT NULL, `exercise_id` TEXT NOT NULL, `position` INTEGER NOT NULL, `rest_seconds` INTEGER, `weight_step_grams` INTEGER, `prep_seconds` INTEGER, `planned_minutes` INTEGER, `timer_seconds` INTEGER NOT NULL, `timer_running_since` INTEGER, `done` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`workout_id`) REFERENCES `workout`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `workout_id` TEXT NOT NULL, `exercise_id` TEXT NOT NULL, `position` INTEGER NOT NULL, `rest_seconds` INTEGER, `weight_step_grams` INTEGER, `prep_seconds` INTEGER, `planned_minutes` INTEGER, `timer_seconds` INTEGER NOT NULL, `timer_running_since` INTEGER, `timer_goal_seconds` INTEGER, `timer_meters` INTEGER, `timer_warm_up` INTEGER NOT NULL, `done` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`workout_id`) REFERENCES `workout`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -430,6 +430,22 @@
             "fieldPath": "timerRunningSince",
             "columnName": "timer_running_since",
             "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "timerGoalSeconds",
+            "columnName": "timer_goal_seconds",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "timerMeters",
+            "columnName": "timer_meters",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "timerWarmUp",
+            "columnName": "timer_warm_up",
+            "affinity": "INTEGER",
+            "notNull": true
           },
           {
             "fieldPath": "done",
@@ -582,7 +598,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c0d41836c92e359452b14f95cd05a571')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'dc6dbe7315c4d34eeb996443a7c900ea')"
     ]
   }
 }

@@ -4,6 +4,7 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.workout.RestTimer
+import io.github.guluevruslan.bybb.core.workout.SetTimer
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -38,6 +39,7 @@ data class WorkoutItem(
     val done: Boolean,
     val sets: List<WorkoutSet>,
     val last: LastResult?,
+    val timer: SetTimer? = null,
 )
 
 data class Workout(
@@ -122,7 +124,26 @@ class WorkoutRepository(
     }
 
     suspend fun finish(workoutId: String) {
-        workoutDao.finishWorkout(workoutId, now().toEpochMilliseconds())
+        workoutDao.finishWorkout(workoutId, newId, now().toEpochMilliseconds())
+    }
+
+    suspend fun startTimer(itemId: String, goalSeconds: Int, meters: Int?, warmUp: Boolean) {
+        workoutDao.startItemTimer(itemId, goalSeconds, meters, warmUp, now().toEpochMilliseconds())
+    }
+
+    suspend fun skipTimerPrep(itemId: String) {
+        workoutDao.skipItemTimerPrep(itemId, now().toEpochMilliseconds())
+    }
+
+    suspend fun cancelTimer(itemId: String) {
+        workoutDao.cancelItemTimer(itemId)
+    }
+
+    suspend fun stopTimer(itemId: String): String? =
+        workoutDao.stopItemTimer(itemId, newId, now().toEpochMilliseconds())
+
+    suspend fun setPrep(itemId: String, seconds: Int) {
+        workoutDao.setItemPrep(itemId, seconds)
     }
 
     suspend fun cancel(workoutId: String) {
@@ -179,6 +200,7 @@ class WorkoutRepository(
                     done = head.done ?: false,
                     sets = sets,
                     last = last,
+                    timer = head.toSetTimer(),
                 )
             }
         return Workout(
