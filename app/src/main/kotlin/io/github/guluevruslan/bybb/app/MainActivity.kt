@@ -20,6 +20,7 @@ import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.BybbApp
 import io.github.guluevruslan.bybb.ui.ProgramActions
+import io.github.guluevruslan.bybb.ui.WorkoutActions
 import io.github.guluevruslan.bybb.ui.rememberAppState
 import kotlin.time.Clock
 import kotlinx.datetime.LocalDate
@@ -67,6 +68,19 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            val workoutActions = remember {
+                object : WorkoutActions {
+                    override suspend fun start(programId: String): String = app.workouts.start(programId)
+
+                    override suspend fun finish(id: String) {
+                        app.workouts.finish(id)
+                    }
+
+                    override suspend fun cancel(id: String) {
+                        app.workouts.cancel(id)
+                    }
+                }
+            }
             BackHandler(enabled = state.canGoBack) { state.back() }
             val dark = isSystemInDarkTheme()
             val view = LocalView.current
@@ -85,6 +99,9 @@ class MainActivity : ComponentActivity() {
                 createExercise = app.exercises::create,
                 today = today,
                 dark = dark,
+                workout = app.workouts.running,
+                workoutActions = workoutActions,
+                now = Clock.System::now,
             )
         }
     }

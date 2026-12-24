@@ -38,6 +38,7 @@ enum class AppScreen {
     Schedule,
     Card,
     OwnExercise,
+    Workout,
 }
 
 enum class ProgramMenu {
@@ -70,6 +71,7 @@ class AppState internal constructor(
     restSheet: Boolean = false,
     own: OwnDraft = OwnDraft(),
     ownId: Int = 0,
+    workoutId: String? = null,
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -138,6 +140,10 @@ class AppState internal constructor(
     var own by mutableStateOf(own)
 
     var ownId: Int = ownId
+        private set
+
+    var workoutId: String? by mutableStateOf(workoutId)
+        private set
 
     private val belowCard: List<AppScreen>
         get() = if (screen == AppScreen.Card && stack.size > 1) {
@@ -172,6 +178,7 @@ class AppState internal constructor(
                     AppScreen.Schedule -> "Schedule:$scheduleId"
                     AppScreen.Card -> "Card:${cardId.orEmpty()}"
                     AppScreen.OwnExercise -> "Own:$ownId"
+                    AppScreen.Workout -> "Workout:${workoutId.orEmpty()}"
                 }
             }
             var path = ""
@@ -278,12 +285,12 @@ class AppState internal constructor(
     }
 
     fun openMenu() {
-        if (screen != AppScreen.Program) return
+        if (screen != AppScreen.Program && screen != AppScreen.Workout) return
         menu = ProgramMenu.MAIN
     }
 
     fun askDelete() {
-        if (screen != AppScreen.Program) return
+        if (screen != AppScreen.Program && screen != AppScreen.Workout) return
         menu = ProgramMenu.ASK_DELETE
     }
 
@@ -421,6 +428,29 @@ class AppState internal constructor(
         if (index >= 0) {
             while (stack.size > index) stack.removeAt(stack.lastIndex)
         }
+        resetProgram()
+    }
+
+    fun openWorkout(id: String) {
+        if (screen == AppScreen.Workout && workoutId == id) return
+        resetProgram()
+        workoutId = id
+        stack.clear()
+        stack.add(AppScreen.Home)
+        stack.add(AppScreen.Workout)
+    }
+
+    fun leaveWorkout(id: String) {
+        if (workoutId != id) return
+        val index = stack.indexOfLast { it == AppScreen.Workout }
+        if (index >= 0) {
+            while (stack.size > index) stack.removeAt(stack.lastIndex)
+        }
+        workoutId = null
+        resetProgram()
+    }
+
+    private fun resetProgram() {
         programId = null
         menu = ProgramMenu.NONE
         sheet = null
@@ -436,6 +466,9 @@ class AppState internal constructor(
         schedule = ScheduleDraft()
         scheduleEdit = ScheduleDraft()
         scheduleSheet = ScheduleSheetState.None
+        query = ""
+        section = CatalogSection.EXERCISE
+        group = PickerGroup.ALL
     }
 
     fun back() {
@@ -491,6 +524,9 @@ class AppState internal constructor(
                 } else if (leaving == AppScreen.OwnExercise) {
                     own = OwnDraft()
                     colorSheet = false
+                } else if (leaving == AppScreen.Workout) {
+                    workoutId = null
+                    resetProgram()
                 }
             }
         }
@@ -564,6 +600,7 @@ class AppState internal constructor(
                         state.own.kind.name,
                         state.own.color.rgb,
                         state.ownId,
+                        state.workoutId ?: "",
                     )
             },
             restore = { values ->
@@ -641,6 +678,7 @@ class AppState internal constructor(
                         color = ProgramColor(values[65] as Int),
                     ),
                     ownId = values[66] as Int,
+                    workoutId = (values[67] as String).ifEmpty { null },
                 )
             },
         )

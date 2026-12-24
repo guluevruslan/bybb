@@ -347,6 +347,59 @@ class WorkoutRepositoryTest {
     }
 
     @Test
+    fun deletingLastWorkingSetClearsDoneEvenWhenWarmUpRemains() = runTest {
+        val db = open()
+        try {
+            seedProgram(db, items = listOf(programItem("pi1")))
+            val h = Harness(db)
+            h.repository.start("p1")
+            val item = assertNotNull(h.repository.running.first()).items.single()
+            val warm = h.repository.logSet(item.id, SetKind.REPS, SetValues(reps = 5), warmUp = true)
+            val working = h.repository.logSet(item.id, SetKind.REPS, SetValues(reps = 8), warmUp = false)
+            h.repository.setDone(item.id, true)
+            assertTrue(assertNotNull(h.repository.running.first()).items.single().done)
+
+            h.repository.deleteSet(working)
+
+            val running = assertNotNull(h.repository.running.first())
+            assertFalse(running.items.single().done)
+            assertEquals(listOf(warm), running.items.single().sets.map { it.id })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun correctingLastWorkingSetToWarmUpClearsDone() = runTest {
+        val db = open()
+        try {
+            seedProgram(db, items = listOf(programItem("pi1")))
+            val h = Harness(db)
+            h.repository.start("p1")
+            val item = assertNotNull(h.repository.running.first()).items.single()
+            val first = h.repository.logSet(item.id, SetKind.REPS, SetValues(reps = 5), warmUp = false)
+            val second = h.repository.logSet(item.id, SetKind.REPS, SetValues(reps = 8), warmUp = false)
+            h.repository.setDone(item.id, true)
+
+            // Correcting one working set into a warm-up keeps the item done while another working set remains.
+            h.repository.correctSet(first, SetKind.REPS, SetValues(reps = 5), warmUp = true)
+            assertTrue(assertNotNull(h.repository.running.first()).items.single().done)
+
+            // Correcting the last working set into a warm-up makes the item not done.
+            h.repository.correctSet(second, SetKind.REPS, SetValues(reps = 8), warmUp = true)
+            val running = assertNotNull(h.repository.running.first())
+            assertFalse(running.items.single().done)
+            assertTrue(running.items.single().sets.all { it.warmUp })
+
+            // Correcting a warm-up back into a working set leaves the item not done.
+            h.repository.correctSet(second, SetKind.REPS, SetValues(reps = 8), warmUp = false)
+            assertFalse(assertNotNull(h.repository.running.first()).items.single().done)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun setDoneRequiresWorkingSet() = runTest {
         val db = open()
         try {

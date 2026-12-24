@@ -307,6 +307,9 @@ interface WorkoutDao {
                 meters = values.metersOf(kind),
             ),
         )
+        if (workingSetCount(item.id) == 0) {
+            setItemDone(item.id, false)
+        }
     }
 
     @Transaction
@@ -318,7 +321,7 @@ interface WorkoutDao {
         runningWorkout(item.workoutId)
             ?: throw IllegalArgumentException("Workout set $setId does not belong to a running workout")
         deleteSet(existing)
-        if (setCount(existing.workoutItemId) == 0) {
+        if (workingSetCount(existing.workoutItemId) == 0) {
             setItemDone(existing.workoutItemId, false)
         }
     }
