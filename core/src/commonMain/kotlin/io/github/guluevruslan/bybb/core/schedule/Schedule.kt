@@ -1,0 +1,199 @@
+package io.github.guluevruslan.bybb.core.schedule
+
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+
+/**
+ * How often a program is planned.
+ *
+ * A [Weekly] map either has a time for every chosen day or no time at all;
+ * the time may differ by day.
+ */
+sealed interface Repeat {
+    val hasTime: Boolean
+
+    data class Weekly(val days: Map<DayOfWeek, LocalTime?>) : Repeat {
+        init {
+            require(days.isNotEmpty()) { "A weekly schedule needs at least one day" }
+            val withTime = days.values.count { it != null }
+            require(withTime == 0 || withTime == days.size) {
+                "Weekly days must either all have a time or all be day only"
+            }
+        }
+
+        override val hasTime: Boolean get() = days.values.first() != null
+    }
+
+    data class EveryDays(val n: Int, val time: LocalTime? = null) : Repeat {
+        init {
+            require(n in 1..30) { "n must be between 1 and 30, was $n" }
+        }
+
+        override val hasTime: Boolean get() = time != null
+    }
+
+    data class Monthly(val dates: Set<Int>, val time: LocalTime? = null) : Repeat {
+        init {
+            require(dates.isNotEmpty()) { "A monthly schedule needs at least one date" }
+            require(dates.all { it in 1..31 }) { "Dates must be between 1 and 31" }
+        }
+
+        override val hasTime: Boolean get() = time != null
+    }
+}
+
+/**
+ * When to remind about a planned day.
+ *
+ * [Before] is used with a schedule that has a time; [At] is used with a day-only schedule.
+ */
+sealed interface Reminder {
+    data object None : Reminder
+
+    /** A number of minutes before the start time, from 0 (at the start) to 1439. */
+    data class Before(val minutes: Int) : Reminder {
+        init {
+            require(minutes in 0..1439) { "minutes must be between 0 and 1439, was $minutes" }
+        }
+    }
+
+    /** A time of day, either on the planned day or on the day before it. */
+    data class At(val time: LocalTime, val dayBefore: Boolean = false) : Reminder
+
+    companion object {
+        val HourBefore = Before(60)
+        val HalfHourBefore = Before(30)
+        val AtStart = Before(0)
+        val DayAtNine = At(LocalTime(9, 0))
+        val DayBeforeAtTwenty = At(LocalTime(20, 0), dayBefore = true)
+    }
+}
+
+data class Schedule(val repeat: Repeat, val reminder: Reminder = Reminder.None) {
+    init {
+        val timed = repeat.hasTime
+        require(timed || reminder !is Reminder.Before) {
+            "A before-start reminder needs a schedule with a time"
+        }
+        require(!timed || reminder !is Reminder.At) {
+            "A day-only reminder needs a schedule without a time"
+        }
+    }
+}
+
+/**
+ * The next planned day on or after [today]. Today is skipped when the program was already
+ * done on [today]. For [Repeat.EveryDays] the count starts from [lastWorkout], and the
+ * program is due today when the next day is overdue or there was no workout yet.
+ */
+fun nextDay(schedule: Schedule, today: LocalDate, lastWorkout: LocalDate?): LocalDate {
+    val doneToday = lastWorkout == today
+    return when (val repeat = schedule.repeat) {
+        is Repeat.Weekly -> {
+            var day = if (doneToday) today + DatePeriod(days = 1) else today
+            while (day.dayOfWeek !in repeat.days) {
+                day += DatePeriod(days = 1)
+            }
+            day
+        }
+
+        is Repeat.EveryDays -> {
+            if (lastWorkout == null) {
+                today
+            } else {
+                val due = lastWorkout + DatePeriod(days = repeat.n)
+                if (due <= today) today else due
+            }
+        }
+
+        is Repeat.Monthly -> {
+            var day = if (doneToday) today + DatePeriod(days = 1) else today
+            while (!repeat.matches(day)) {
+                day += DatePeriod(days = 1)
+            }
+            day
+        }
+    }
+}
+
+/**
+ * The first reminder strictly after [now], or null when the reminder is turned off.
+ * There is no reminder for a day on which the program was done. For [Repeat.EveryDays]
+ * a missed day shifts the plan: when the reminder of the due day has passed, the next
+ * day is tried until a reminder is in the future.
+ */
+fun nextReminder(
+    schedule: Schedule,
+    now: LocalDateTime,
+    lastWorkout: LocalDate?,
+): LocalDateTime? {
+    if (schedule.reminder is Reminder.None) return null
+
+    return when (val rule = schedule.repeat) {
+        is Repeat.EveryDays -> {
+            var day = nextDay(schedule, now.date, lastWorkout)
+            var reminder = reminderAt(schedule, day)
+            while (reminder == null || reminder <= now) {
+                day += DatePeriod(days = 1)
+                reminder = reminderAt(schedule, day)
+            }
+            reminder
+        }
+
+        is Repeat.Weekly, is Repeat.Monthly -> {
+            var day = now.date
+            var checked = 0
+            while (checked < 400) {
+                if (day != lastWorkout && rule.matches(day)) {
+                    val reminder = reminderAt(schedule, day)
+                    if (reminder != null && reminder > now) return reminder
+                }
+                day += DatePeriod(days = 1)
+                checked++
+            }
+            null
+        }
+    }
+}
+
+private fun Repeat.matches(date: LocalDate): Boolean = when (this) {
+    is Repeat.Weekly -> date.dayOfWeek in days
+    is Repeat.EveryDays -> false
+    is Repeat.Monthly -> {
+        val day = date.day
+        val isLastDay = (date + DatePeriod(days = 1)).day == 1
+        if (isLastDay) dates.any { it >= day } else day in dates
+    }
+}
+
+private fun repeatTime(repeat: Repeat, date: LocalDate): LocalTime? = when (repeat) {
+    is Repeat.Weekly -> repeat.days[date.dayOfWeek]
+    is Repeat.EveryDays -> repeat.time
+    is Repeat.Monthly -> repeat.time
+}
+
+private fun reminderAt(schedule: Schedule, date: LocalDate): LocalDateTime? =
+    when (val reminder = schedule.reminder) {
+        Reminder.None -> null
+
+        is Reminder.Before -> {
+            val time = repeatTime(schedule.repeat, date) ?: return null
+            val minutesOfDay = time.hour * 60 + time.minute - reminder.minutes
+            if (minutesOfDay >= 0) {
+                LocalDateTime(date, LocalTime(minutesOfDay / 60, minutesOfDay % 60))
+            } else {
+                val minutes = minutesOfDay + 24 * 60
+                LocalDateTime(date - DatePeriod(days = 1), LocalTime(minutes / 60, minutes % 60))
+            }
+        }
+
+        is Reminder.At -> {
+            val day = if (reminder.dayBefore) date - DatePeriod(days = 1) else date
+            LocalDateTime(day, reminder.time)
+        }
+    }
