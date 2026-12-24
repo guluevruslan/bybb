@@ -100,9 +100,21 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
   workouts from oldest to newest, without the open one). The screen shows the number of workouts and a preview, and offers
   to send the file or to save it. With no workouts in the period there are no buttons. The FitBot history is not imported
   (user's decision).
+- App lock is off by default: at every entry, or 5 minutes after leaving. It uses the fingerprint, face or phone code.
+  With the lock on, notifications on the phone's lock screen do not show names of exercises and programs.
+- Notifications are asked for with our own explanation when the first workout starts or the first reminder is switched on,
+  then with the system request. A refusal is not repeated; they can be switched on in the settings. During rest a
+  notification shows the time left with +30 s and skip; at the end it signals the next set; a reminder offers to start or
+  to be reminded in 30 minutes.
+- The order of exercises in a program or a workout is changed with up and down buttons on its own screen.
+- The start time of the current workout can be corrected on the time wheels, but not into the future. A workout has a note,
+  which goes into its summary, and an exercise has a note on technique, shown on its card.
+- Units of weight: kilograms or pounds. The database always stores grams, only the display changes.
 - Backup screen. The system backup is only described: Android runs it by itself about once a day on Wi-Fi while the phone
-  is idle, and an app cannot start it. The time shown is when our backup agent last ran. A file holds the whole diary
-  without a password, which the screen says. Restoring compares the file with the phone and replaces everything after a
+  is idle, and an app cannot start it. The time shown is when our backup agent last ran. A file holds the whole diary. By
+  default it is saved at once without a password, and the screen says that anyone who gets it can open it. A switch
+  "Protect with a password" asks for a password of at least 6 characters, encrypts the file and warns that a forgotten
+  password cannot be recovered. Restoring such a file asks for the password first. Restoring compares the file with the phone and replaces everything after a
   confirmation that also offers to save the current data first. It is not possible during a workout. It is offered on the
   first launch too. A wrong or damaged file changes nothing and is reported.
 
@@ -114,7 +126,7 @@ Workouts, Program, Workout in progress, Set logging, Workout summary, Exercise p
 exercise, New program, Schedule, History, Settings.
 
 Settings open three sections, each on its own screen: Exercises (default rest, default weight step, default preparation before the timer, units), Data (backup,
-export) and App (lock, language, theme).
+export) and App (lock, notifications, language, theme).
 
 ### Navigation
 
