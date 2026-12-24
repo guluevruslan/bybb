@@ -4,13 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,21 +20,32 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.color.figureColors as coreFigureColors
@@ -431,9 +442,7 @@ private fun ProgramGrid(
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         programs.chunked(2).forEach { row ->
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 row.forEach { program ->
@@ -444,7 +453,7 @@ private fun ProgramGrid(
                         onProgram = onProgram,
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxHeight(),
+                            .aspectRatio(1f),
                     )
                 }
                 if (row.size == 1) {
@@ -473,43 +482,150 @@ private fun ProgramTile(
         accent = palette.accent.toColor(),
         plate = palette.plate.toColor(),
     )
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(background)
-            .clickable(role = Role.Button) { onProgram(program.id) }
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Figure(
-            move = program.move,
-            colors = figureColors,
-            animated = false,
+    val statusLabel = statusText(program.status, today)
+    val nameStyle = TextStyle(
+        fontFamily = typography.headingFont,
+        fontWeight = FontWeight.W800,
+        lineHeight = 1.em,
+        color = textColor,
+    )
+    val statusStyle = TextStyle(
+        fontFamily = typography.bodyFont,
+        fontWeight = FontWeight.W400,
+        lineHeight = (19f / 14f).em,
+        color = textColor,
+    )
+    BoxWithConstraints(modifier = modifier) {
+        val density = LocalDensity.current
+        val textMeasurer = rememberTextMeasurer()
+        val innerWidthPx = with(density) { (maxWidth - 28.dp).roundToPx() }
+        val figureMinHeightPx = with(density) { 40.dp.roundToPx() }
+        val gapsHeightPx = with(density) { 12.dp.roundToPx() }
+        val nameMinFontSize = with(density) { 16.dp.toSp() }
+        val statusMinFontSize = with(density) { 10.dp.toSp() }
+
+        val fittedStatus = remember(statusLabel, innerWidthPx, statusStyle, statusMinFontSize, textMeasurer) {
+            fitTextStyle(
+                textMeasurer = textMeasurer,
+                text = statusLabel,
+                widthPx = innerWidthPx,
+                maxHeightPx = Int.MAX_VALUE,
+                style = statusStyle,
+                minFontSize = statusMinFontSize,
+                maxFontSize = 14.sp,
+                maxLines = 1,
+                keepWordsWhole = false,
+            )
+        }
+        val nameBudgetPx = innerWidthPx - figureMinHeightPx - gapsHeightPx - fittedStatus.heightPx
+        val fittedName = remember(program.name, innerWidthPx, nameBudgetPx, nameStyle, nameMinFontSize, textMeasurer) {
+            fitTextStyle(
+                textMeasurer = textMeasurer,
+                text = program.name,
+                widthPx = innerWidthPx,
+                maxHeightPx = nameBudgetPx,
+                style = nameStyle,
+                minFontSize = nameMinFontSize,
+                maxFontSize = 28.sp,
+                maxLines = 2,
+                keepWordsWhole = true,
+            )
+        }
+
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(82.dp),
-        )
-        Text(
-            text = program.name,
-            style = TextStyle(
-                fontFamily = typography.headingFont,
-                fontWeight = FontWeight.W800,
-                fontSize = 28.sp,
-                lineHeight = 28.sp,
-            ),
-            color = textColor,
-        )
-        Text(
-            text = statusText(program.status, today),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W400,
-                fontSize = 14.sp,
-                lineHeight = 19.sp,
-            ),
-            color = textColor,
-        )
+                .fillMaxSize()
+                .clip(RoundedCornerShape(20.dp))
+                .background(background)
+                .clickable(role = Role.Button) { onProgram(program.id) }
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Figure(
+                move = program.move,
+                colors = figureColors,
+                animated = false,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            )
+            BasicText(
+                text = program.name,
+                modifier = Modifier.clearAndSetSemantics { contentDescription = program.name },
+                style = fittedName.style,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            BasicText(
+                text = statusLabel,
+                style = fittedStatus.style,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
+}
+
+private data class FittedText(
+    val style: TextStyle,
+    val heightPx: Int,
+)
+
+private fun fitTextStyle(
+    textMeasurer: TextMeasurer,
+    text: String,
+    widthPx: Int,
+    maxHeightPx: Int,
+    style: TextStyle,
+    minFontSize: TextUnit,
+    maxFontSize: TextUnit,
+    maxLines: Int,
+    keepWordsWhole: Boolean,
+): FittedText {
+    val words = if (keepWordsWhole) {
+        text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+    } else {
+        listOf(text)
+    }
+    val minSp = minFontSize.value
+    val sizes = buildList {
+        var size = maxFontSize.value
+        while (size > minSp) {
+            add(size)
+            size -= 1f
+        }
+        add(minSp)
+    }
+    for (size in sizes) {
+        val candidate = style.copy(fontSize = size.sp)
+        val wordsFit = words.all { word ->
+            textMeasurer.measure(
+                text = AnnotatedString(word),
+                style = candidate,
+                maxLines = 1,
+                softWrap = false,
+                constraints = Constraints(),
+            ).size.width <= widthPx
+        }
+        if (!wordsFit) continue
+        val layout = textMeasurer.measure(
+            text = AnnotatedString(text),
+            style = candidate,
+            maxLines = maxLines,
+            constraints = Constraints(maxWidth = widthPx),
+        )
+        if (layout.hasVisualOverflow) continue
+        if (layout.size.height > maxHeightPx) continue
+        return FittedText(candidate, layout.size.height)
+    }
+    val fallback = style.copy(fontSize = minFontSize)
+    val layout = textMeasurer.measure(
+        text = AnnotatedString(text),
+        style = fallback,
+        maxLines = maxLines,
+        constraints = Constraints(maxWidth = widthPx),
+    )
+    return FittedText(fallback, layout.size.height)
 }
 
 @Composable
