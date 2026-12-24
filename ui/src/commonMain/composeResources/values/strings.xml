@@ -228,4 +228,8 @@
         <item>Saturday</item>
         <item>Sunday</item>
     </string-array>
+    <string name="card_exercises">Exercises</string>
+    <string name="card_activities">Activities</string>
+    <string name="card_added">Added</string>
+    <string name="card_done">Done</string>
 </resources>

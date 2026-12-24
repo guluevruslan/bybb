@@ -1211,6 +1211,193 @@ class AppStateTest {
         assertEquals(ScheduleSheet.NONE, state.scheduleSheet.sheet)
     }
 
+    @Test
+    fun openCardOnlyFromPickerWithoutSheet() {
+        val state = AppState()
+        state.openCard("row")
+        assertEquals(AppScreen.Home, state.screen)
+        assertNull(state.cardId)
+
+        state.openNewProgram()
+        state.openCard("row")
+        assertEquals(AppScreen.NewProgram, state.screen)
+
+        state.openPicker()
+        state.openCard("missing")
+        assertEquals(AppScreen.Picker, state.screen)
+        assertNull(state.cardId)
+
+        state.toggle("row")
+        state.openCard("row")
+        assertEquals(AppScreen.Picker, state.screen)
+        assertNull(state.cardId)
+        state.back()
+        assertNull(state.sheet)
+
+        state.openCard("row")
+        assertEquals(AppScreen.Card, state.screen)
+        assertEquals("row", state.cardId)
+        assertFalse(state.cardFromSheet)
+        assertTrue(state.canGoBack)
+
+        state.back()
+        assertEquals(AppScreen.Picker, state.screen)
+        assertNull(state.cardId)
+        assertFalse(state.cardFromSheet)
+        state.back()
+        assertEquals(AppScreen.NewProgram, state.screen)
+    }
+
+    @Test
+    fun openCardFromSheetKeepsSheetAndBackLeavesCardFirst() {
+        val state = AppState()
+        state.openNewProgram()
+        state.openCardFromSheet()
+        assertEquals(AppScreen.NewProgram, state.screen)
+        assertNull(state.cardId)
+
+        state.openPicker()
+        state.openCardFromSheet()
+        assertEquals(AppScreen.Picker, state.screen)
+
+        state.toggle("row")
+        state.changeSheet(state.sheet!!.restBy(15))
+        state.openCardFromSheet()
+
+        assertEquals(AppScreen.Card, state.screen)
+        assertEquals("row", state.cardId)
+        assertTrue(state.cardFromSheet)
+        assertEquals(105, state.sheet?.restSeconds)
+        assertTrue(state.sheetIsNew)
+
+        // On the card the call does nothing.
+        state.openCardFromSheet()
+        assertEquals(105, state.sheet?.restSeconds)
+
+        // Back leaves the card and keeps the entered sheet.
+        state.back()
+        assertEquals(AppScreen.Picker, state.screen)
+        assertEquals(105, state.sheet?.restSeconds)
+        assertNull(state.cardId)
+        assertFalse(state.cardFromSheet)
+
+        state.back()
+        assertEquals(AppScreen.Picker, state.screen)
+        assertNull(state.sheet)
+        state.back()
+        assertEquals(AppScreen.NewProgram, state.screen)
+    }
+
+    @Test
+    fun cardFromPickerSheetClosesSheetBeforeCard() {
+        val state = AppState()
+        state.openNewProgram()
+        state.openPicker()
+        state.openCard("row")
+        assertEquals(AppScreen.Card, state.screen)
+
+        state.openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = true)
+        state.changeSheet(state.sheet!!.restBy(15))
+        state.back()
+        assertEquals(AppScreen.Card, state.screen)
+        assertNull(state.sheet)
+        assertEquals("row", state.cardId)
+        assertFalse(state.cardFromSheet)
+
+        state.back()
+        assertEquals(AppScreen.Picker, state.screen)
+        assertNull(state.cardId)
+    }
+
+    @Test
+    fun cardOverProgramKeepsPickerForProgramAndDirectEditFlags() {
+        val state = AppState()
+        state.openProgram("p1")
+        state.openPicker()
+        assertTrue(state.pickerForProgram)
+        state.openCard("row")
+
+        assertEquals(AppScreen.Card, state.screen)
+        assertTrue(state.pickerForProgram)
+        assertTrue(state.editsProgramDirectly)
+
+        state.back()
+        assertEquals(AppScreen.Picker, state.screen)
+        assertTrue(state.pickerForProgram)
+        assertTrue(state.editsProgramDirectly)
+        state.back()
+        assertEquals(AppScreen.Program, state.screen)
+
+        state.back()
+        state.openNewProgram()
+        state.openPicker()
+        assertFalse(state.pickerForProgram)
+        state.openCard("row")
+        assertEquals(AppScreen.Card, state.screen)
+        assertFalse(state.pickerForProgram)
+        assertFalse(state.editsProgramDirectly)
+    }
+
+    @Test
+    fun leaveProgramRemovesTheCardToo() {
+        val state = AppState()
+        state.openProgram("p1")
+        state.openPicker()
+        state.openCard("row")
+        assertEquals(AppScreen.Card, state.screen)
+
+        state.leaveProgram("p1")
+
+        assertEquals(AppScreen.Home, state.screen)
+        assertNull(state.cardId)
+        assertFalse(state.cardFromSheet)
+        assertFalse(state.canGoBack)
+
+        state.openProgram("p2")
+        state.openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
+        state.openCardFromSheet()
+        assertEquals(AppScreen.Card, state.screen)
+        assertTrue(state.cardFromSheet)
+
+        state.leaveProgram("p2")
+        assertEquals(AppScreen.Home, state.screen)
+        assertNull(state.cardId)
+        assertFalse(state.cardFromSheet)
+        assertNull(state.sheet)
+    }
+
+    @Test
+    fun saverKeepsCardAndCardFromSheet() {
+        val state = AppState()
+        state.openNewProgram()
+        state.openPicker()
+        state.openCard("row")
+
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+        assertEquals(AppScreen.Card, restored.screen)
+        assertEquals("row", restored.cardId)
+        assertFalse(restored.cardFromSheet)
+        restored.back()
+        assertEquals(AppScreen.Picker, restored.screen)
+        restored.back()
+        assertEquals(AppScreen.NewProgram, restored.screen)
+
+        state.back()
+        state.toggle("squat")
+        state.changeSheet(state.sheet!!.restBy(15))
+        state.openCardFromSheet()
+        val kept = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+        assertEquals(AppScreen.Card, kept.screen)
+        assertEquals("squat", kept.cardId)
+        assertTrue(kept.cardFromSheet)
+        assertEquals(105, kept.sheet?.restSeconds)
+        assertTrue(kept.sheetIsNew)
+        kept.back()
+        assertEquals(AppScreen.Picker, kept.screen)
+        assertEquals(105, kept.sheet?.restSeconds)
+        assertNull(kept.cardId)
+    }
+
     private fun save(state: AppState): Any? =
         with(AppState.Saver) {
             with(SaverScope { true }) {
