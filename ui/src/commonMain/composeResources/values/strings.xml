@@ -63,4 +63,6 @@
     <string name="add_more">Add more</string>
     <string name="enter_name">Enter a name</string>
     <string name="close">Close</string>
+    <string name="screen_not_ready">This screen is not ready yet</string>
+    <string name="save_program_failed">Could not save the program</string>
 </resources>

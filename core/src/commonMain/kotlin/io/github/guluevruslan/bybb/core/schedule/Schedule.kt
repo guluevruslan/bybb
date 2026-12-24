@@ -161,6 +161,12 @@ fun nextReminder(
     }
 }
 
+/**
+ * The time of day planned on [date], or null when the schedule has no time
+ * or [date] is not a planned day for a [Repeat.Weekly] schedule.
+ */
+fun Schedule.timeOn(date: LocalDate): LocalTime? = repeatTime(repeat, date)
+
 private fun Repeat.matches(date: LocalDate): Boolean = when (this) {
     is Repeat.Weekly -> date.dayOfWeek in days
     is Repeat.EveryDays -> false
