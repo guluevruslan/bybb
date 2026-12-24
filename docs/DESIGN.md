@@ -215,8 +215,9 @@ theme value; only black is shown differently in the dark theme.
 - Weight is stored in whole grams, distance in meters, duration in seconds. Input accepts comma and dot.
 - Times are stored as UTC instants together with the time zone offset at that moment, so a workout keeps its local date.
 - Starting a workout copies the exercises of the program. Later changes to the program do not affect that workout.
-- Built-in exercises have stable text ids and translated names in the app resources. The database keeps the ids. The
-  user's own exercises live in the database.
+- Built-in exercises have stable text ids. The database keeps only the ids. Their names in all app languages are in the
+  `core` catalogue, not in the app resources, because search looks in every language at once. The user's own exercises
+  live in the database.
 - Migrations only add. A published migration is never edited.
 - The rest timer is stored as the instant when it ends, so it survives closing the app.
 
