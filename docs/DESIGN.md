@@ -1,6 +1,6 @@
 # Design
 
-Status: draft. Nothing is implemented yet. The workout part is being designed first.
+Status: the look of the workout part is approved, implementation has not started.
 
 ## Goal
 
@@ -16,6 +16,8 @@ supplements, the menstrual cycle, activity and sleep.
 - **Kotlin Multiplatform from the first day**, with shared logic and Compose Multiplatform UI.
 - **Languages:** Russian and English in the first version, more later. No text is hard-coded.
 - **App lock** by fingerprint or face.
+- **Light and dark theme** from the first version. The theme follows the system and can be set by hand.
+- **Application ID:** `io.github.guluevruslan.bybb`. It cannot change after publication.
 - **Exercise illustrations are our own.** Each movement is a small set of joint positions drawn and animated by code,
   with the working muscles highlighted. No GIF files. The images of `free-exercise-db` must not be used: its README
   says their copyright is unclear. Its text data is released under the Unlicense.
@@ -63,12 +65,63 @@ exercise, New program, History, Settings.
 
 The bottom bar has two tabs, Workouts and History. The exercise catalogue is not a tab: it opens as a picker from a
 program or a workout in progress.
-The mockups are awaiting the user's review.
+The style and the exercise animations are
+approved by the user (24 December 2026).
+
+## Look
+
+Headings and large numbers: Sofia Sans Extra Condensed 800. Text: Onest. Both are under the SIL Open Font License and are
+bundled with the app. Touch targets are at least 44 dp. The accents come from the colors of weight plates.
+
+| Role | Light | Dark |
+|---|---|---|
+| Background | `#FFFFFF` | `#121315` |
+| Sheet | `#FFFFFF` | `#1C1D20` |
+| Field, card | `#F1F1EF` | `#222327` |
+| Button on a card | `#FFFFFF` | `#33353A` |
+| Line | `#DCDCD8` | `#3A3C41` |
+| Text; solid neutral button | `#17181A` | `#F4F4F2` |
+| Secondary text | `#5C5E63` | `#A7A9AF` |
+| Primary fill, white text on it | `#1F3FD6` | `#3352EA` |
+| Primary text and outline | `#1F3FD6` | `#93A6FF` |
+| Rest timer, summary, dark text on it | `#FFC61A` | `#FFC61A` |
+| Destructive fill, white text on it | `#C4232A` | `#C4232A` |
+| Destructive text | `#C4232A` | `#FF8A80` |
+| Working muscle | `#D8292F` | `#FF5A4F` |
+
+Program and exercise colors: blue `#1F3FD6`, red `#C4232A`, yellow `#FFC61A`, green `#0B7A53`, black `#17181A` (`#54575F`
+in the dark theme), light `#E4E4E0`. The database stores the name of the color, not its value.
+
+## Architecture
+
+| Module | Kind | Contents |
+|---|---|---|
+| `core` | Kotlin Multiplatform, no UI and no database | model, number input and formatting, workout rules, rest timer, exercise search, export |
+| `data` | Kotlin Multiplatform, Room | schema, migrations, repositories, backup file |
+| `ui` | Compose Multiplatform | theme, components, exercise figure, screens, view models |
+| `app` | Android application | `MainActivity`, notifications, app lock, system backup |
+
+- Package root `io.github.guluevruslan.bybb`, then `.core`, `.data`, `.ui`, `.app`.
+- `core`, `data` and `ui` always have the `jvm` target. It is used for development: Compose Desktop and bundled SQLite
+  have Linux ARM64 builds, so these modules, UI tests and screenshots are meant to run on the Raspberry Pi. T1 proves this.
+- The `android` target and the `app` module are enabled only when `ANDROID_HOME` is set, that is in CI. iOS targets are
+  added when iOS work starts; until then common code must not use JVM or Android APIs.
+- Versions: Kotlin 2.5.0, Gradle 9.9.4, AGP 9.5.3, KSP 2.3.16, Compose Multiplatform 1.13.0, coroutines 1.11.0,
+  kotlinx-datetime 0.9.1, Room 3.0.3 (`androidx.room3`), bundled SQLite 2.7.1.
+
+### Data rules
+
+- Weight is stored in whole grams, distance in meters, duration in seconds. Input accepts comma and dot.
+- Times are stored as UTC instants together with the time zone offset at that moment, so a workout keeps its local date.
+- Starting a workout copies the exercises of the program. Later changes to the program do not affect that workout.
+- Built-in exercises have stable text ids and translated names in the app resources. The database keeps the ids. The
+  user's own exercises live in the database.
+- Migrations only add. A published migration is never edited.
+- The rest timer is stored as the instant when it ends, so it survives closing the app.
 
 ## Open questions
 
-- Application ID.
-- Minimum Android version.
-- Backup mechanism and encryption.
-- Dark theme.
+- Minimum Android version. Proposal: Android 10 (API 29).
+- Backup. Proposal: Android system backup to the user's Google account plus manual export to a file. System backup has a
+  size limit, so progress photos will need another way. To be checked before implementation.
 - Main navigation once the other sections exist.
