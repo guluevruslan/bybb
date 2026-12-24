@@ -33,6 +33,7 @@ import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -43,14 +44,126 @@ class BybbAppTest {
     private fun program(
         name: String,
         color: ProgramColor = ProgramColor.MAIN.first(),
+        items: List<ProgramItem> = emptyList(),
     ) = Program(
         id = "id-$name",
         name = name,
         color = color,
         schedule = null,
-        items = emptyList(),
+        items = items,
         lastWorkout = null,
     )
+
+    private class FakeActions(
+        val flow: MutableStateFlow<List<Program>>,
+    ) : ProgramActions {
+        var stored: List<Program> = flow.value
+            private set
+
+        val created = mutableListOf<NewProgram>()
+        var createCalls = 0
+        var createGate: CompletableDeferred<Unit>? = null
+        var createError: Exception? = null
+        var deferCreateEmit = false
+        var pendingCreateProgram: Program? = null
+
+        var changeCalls = 0
+        var changeGate: CompletableDeferred<Unit>? = null
+        var changeError: Exception? = null
+        val changes = mutableListOf<Pair<String, List<ProgramItem>>>()
+        var deferDelivery = false
+
+        var copyCalls = 0
+        var copyError: Exception? = null
+        var deferCopyEmit = false
+        var pendingCopyProgram: Program? = null
+        var lastCopyName: String? = null
+
+        var deleteCalls = 0
+        var deleteError: Exception? = null
+
+        private var nextId = 0
+
+        private fun newId(prefix: String): String = "$prefix-${nextId++}"
+
+        private fun publish() {
+            if (!deferDelivery) flow.value = stored
+        }
+
+        fun deliverStored() {
+            flow.value = stored
+        }
+
+        fun replaceStored(programs: List<Program>) {
+            stored = programs
+            flow.value = stored
+        }
+
+        override suspend fun create(new: NewProgram): String {
+            createCalls += 1
+            val id = newId("new")
+            val program = Program(
+                id = id,
+                name = new.name,
+                color = new.color,
+                schedule = new.schedule,
+                items = new.items,
+                lastWorkout = null,
+            )
+            createGate?.await()
+            createError?.let { throw it }
+            created += new
+            stored = stored + program
+            if (deferCreateEmit) {
+                pendingCreateProgram = program
+            } else {
+                publish()
+            }
+            return id
+        }
+
+        override suspend fun changeItems(id: String, change: (List<ProgramItem>) -> List<ProgramItem>) {
+            changeCalls += 1
+            changeGate?.await()
+            changeError?.let { throw it }
+            val program = stored.firstOrNull { it.id == id }
+                ?: throw IllegalArgumentException("Program $id does not exist")
+            val items = change(program.items)
+            changes += id to items
+            stored = stored.map { if (it.id == id) it.copy(items = items) else it }
+            publish()
+        }
+
+        override suspend fun copy(id: String, name: String): String {
+            copyCalls += 1
+            lastCopyName = name
+            copyError?.let { throw it }
+            val source = stored.firstOrNull { it.id == id }
+                ?: throw IllegalArgumentException("Program $id does not exist")
+            val copyId = newId("copy")
+            val copy = source.copy(
+                id = copyId,
+                name = name,
+                items = source.items.mapIndexed { index, item ->
+                    item.copy(id = "$copyId-item-$index")
+                },
+            )
+            stored = stored + copy
+            if (deferCopyEmit) {
+                pendingCopyProgram = copy
+            } else {
+                publish()
+            }
+            return copyId
+        }
+
+        override suspend fun delete(id: String) {
+            deleteCalls += 1
+            deleteError?.let { throw it }
+            stored = stored.filterNot { it.id == id }
+            publish()
+        }
+    }
 
     private class Clock {
         var time = 0L
@@ -76,12 +189,13 @@ class BybbAppTest {
     @Test
     fun beforeFirstValueOnlyBackgroundIsShown() = withLocale(ru) {
         val flow = MutableSharedFlow<List<Program>>(replay = 1)
+        val actions = FakeActions(MutableStateFlow(emptyList()))
         val clock = Clock()
         val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = AppState(),
                 programs = flow,
-                createProgram = {},
+                actions = actions,
                 today = today,
                 dark = false,
             )
@@ -107,19 +221,16 @@ class BybbAppTest {
     }
 
     @Test
-    fun firstLaunchCreateProgramAddsProgramAndReturnsHome() = withLocale(ru) {
+    fun firstLaunchCreateProgramOpensProgramAndBackReturnsHome() = withLocale(ru) {
         val flow = MutableStateFlow(emptyList<Program>())
-        val created = mutableListOf<NewProgram>()
+        val actions = FakeActions(flow)
         val state = AppState()
         val clock = Clock()
         val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = state,
                 programs = flow,
-                createProgram = { draft ->
-                    created += draft
-                    flow.value = flow.value + program(draft.name, draft.color)
-                },
+                actions = actions,
                 today = today,
                 dark = false,
             )
@@ -136,13 +247,22 @@ class BybbAppTest {
             clock.click(scene, 195f, 795f)
             repeat(5) { clock.render(scene) }
 
-            assertEquals(1, created.size)
-            assertEquals("Ноги", created.single().name)
-            assertEquals(ProgramColor.MAIN.first(), created.single().color)
-            assertNull(created.single().schedule)
-            assertTrue(created.single().items.isEmpty())
-            assertEquals(AppScreen.Home, state.screen)
+            assertEquals(1, actions.created.size)
+            assertEquals("Ноги", actions.created.single().name)
+            assertEquals(ProgramColor.MAIN.first(), actions.created.single().color)
+            assertNull(actions.created.single().schedule)
+            assertTrue(actions.created.single().items.isEmpty())
+            assertEquals(AppScreen.Program, state.screen)
+            assertTrue(state.canGoBack)
             assertEquals(listOf("Ноги"), flow.value.map { it.name })
+            assertEquals(flow.value.single().id, state.programId)
+
+            // Back from the program leads to Home.
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Home, state.screen)
+            assertNull(state.programId)
+            assertFalse(state.canGoBack)
 
             val homeImage = clock.render(scene)
             assertTrue(
@@ -151,10 +271,11 @@ class BybbAppTest {
             )
             saveStableScreenshot("app-home-after-create-ru.png") { clock.renderSameTime(scene) }
 
-            // The program card is on the home screen and opens only the message for now.
-            clock.settle(scene)
+            // The program card opens the program screen.
             clock.click(scene, 100f, 250f)
-            assertTrue(clock.render(scene).hasMessageBar(), "Program card tap did not show the message")
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals("Ноги", flow.value.single().name)
         } finally {
             scene.close()
         }
@@ -164,18 +285,14 @@ class BybbAppTest {
     fun doubleTapCreatesProgramOnlyOnce() = withLocale(ru) {
         val flow = MutableStateFlow(emptyList<Program>())
         val gate = CompletableDeferred<Unit>()
-        var calls = 0
+        val actions = FakeActions(flow).apply { createGate = gate }
         val state = AppState()
         val clock = Clock()
         val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = state,
                 programs = flow,
-                createProgram = {
-                    calls += 1
-                    gate.await()
-                    flow.value = listOf(program("Ноги", it.color))
-                },
+                actions = actions,
                 today = today,
                 dark = false,
             )
@@ -189,17 +306,18 @@ class BybbAppTest {
 
             clock.click(scene, 195f, 795f)
             clock.click(scene, 195f, 795f)
-            assertEquals(1, calls, "Double tap called createProgram more than once")
+            assertEquals(1, actions.createCalls, "Double tap called create more than once")
             assertEquals(AppScreen.NewProgram, state.screen)
 
             gate.complete(Unit)
             for (frame in 0 until 20) {
                 clock.render(scene)
-                if (state.screen == AppScreen.Home) break
+                if (state.screen == AppScreen.Program) break
             }
-            assertEquals(AppScreen.Home, state.screen)
-            assertEquals(1, calls)
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals(1, actions.createCalls)
             assertEquals(listOf("Ноги"), flow.value.map { it.name })
+            assertEquals(flow.value.single().id, state.programId)
         } finally {
             scene.close()
         }
@@ -209,18 +327,14 @@ class BybbAppTest {
     fun colorSheetOpenedDuringSaveDoesNotKeepTheForm() = withLocale(ru) {
         val flow = MutableStateFlow(emptyList<Program>())
         val gate = CompletableDeferred<Unit>()
-        var calls = 0
+        val actions = FakeActions(flow).apply { createGate = gate }
         val state = AppState()
         val clock = Clock()
         val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = state,
                 programs = flow,
-                createProgram = {
-                    calls += 1
-                    gate.await()
-                    flow.value = listOf(program("Ноги", it.color))
-                },
+                actions = actions,
                 today = today,
                 dark = false,
             )
@@ -232,7 +346,7 @@ class BybbAppTest {
             state.name = "Ноги"
             clock.render(scene)
             clock.click(scene, 195f, 795f)
-            assertEquals(1, calls)
+            assertEquals(1, actions.createCalls)
             assertEquals(AppScreen.NewProgram, state.screen)
 
             state.colorSheet = true
@@ -241,12 +355,12 @@ class BybbAppTest {
             gate.complete(Unit)
             for (frame in 0 until 20) {
                 clock.render(scene)
-                if (state.screen == AppScreen.Home) break
+                if (state.screen == AppScreen.Program) break
             }
-            assertEquals(AppScreen.Home, state.screen)
+            assertEquals(AppScreen.Program, state.screen)
             assertFalse(state.colorSheet)
-            assertFalse(state.canGoBack)
-            assertEquals(1, calls)
+            assertTrue(state.canGoBack)
+            assertEquals(1, actions.createCalls)
         } finally {
             scene.close()
         }
@@ -256,18 +370,14 @@ class BybbAppTest {
     fun leavingAndOpeningNewFormDuringSaveKeepsTheNewForm() = withLocale(ru) {
         val flow = MutableStateFlow(emptyList<Program>())
         val gate = CompletableDeferred<Unit>()
-        var calls = 0
+        val actions = FakeActions(flow).apply { createGate = gate }
         val state = AppState()
         val clock = Clock()
         val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = state,
                 programs = flow,
-                createProgram = {
-                    calls += 1
-                    gate.await()
-                    flow.value = listOf(program("Ноги", it.color))
-                },
+                actions = actions,
                 today = today,
                 dark = false,
             )
@@ -279,7 +389,7 @@ class BybbAppTest {
             state.name = "Ноги"
             clock.render(scene)
             clock.click(scene, 195f, 795f)
-            assertEquals(1, calls)
+            assertEquals(1, actions.createCalls)
 
             state.back()
             clock.render(scene)
@@ -295,7 +405,8 @@ class BybbAppTest {
             assertEquals(AppScreen.NewProgram, state.screen)
             assertEquals("Спина", state.name)
             assertTrue(state.canGoBack)
-            assertEquals(1, calls)
+            assertNull(state.programId)
+            assertEquals(1, actions.createCalls)
         } finally {
             scene.close()
         }
@@ -304,17 +415,14 @@ class BybbAppTest {
     @Test
     fun failingCreateStaysOnFormWithDraftAndRestartableMessage() = withLocale(ru) {
         val flow = MutableStateFlow(emptyList<Program>())
-        var calls = 0
+        val actions = FakeActions(flow).apply { createError = IllegalStateException("Save failed") }
         val state = AppState()
         val clock = Clock()
         val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = state,
                 programs = flow,
-                createProgram = {
-                    calls += 1
-                    error("Save failed")
-                },
+                actions = actions,
                 today = today,
                 dark = false,
             )
@@ -328,14 +436,14 @@ class BybbAppTest {
 
             clock.click(scene, 195f, 795f)
             repeat(2) { clock.render(scene) }
-            assertEquals(1, calls)
+            assertEquals(1, actions.createCalls)
             assertEquals(AppScreen.NewProgram, state.screen)
             assertEquals("  Ноги  ", state.name)
             assertTrue(clock.render(scene).hasMessageBar(), "Save error message is not shown")
 
             // A new message restarts the three second timer.
             clock.click(scene, 195f, 795f)
-            assertEquals(2, calls)
+            assertEquals(2, actions.createCalls)
             clock.render(scene, 1_000_000_000L)
             assertTrue(
                 clock.render(scene, 1_500_000_000L).hasMessageBar(),
@@ -353,13 +461,14 @@ class BybbAppTest {
     @Test
     fun messageScreenshot() = withLocale(ru) {
         val flow = MutableStateFlow(listOf(program("Ноги")))
+        val actions = FakeActions(flow)
         val state = AppState()
         val clock = Clock()
         val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = state,
                 programs = flow,
-                createProgram = {},
+                actions = actions,
                 today = today,
                 dark = false,
             )
@@ -378,17 +487,14 @@ class BybbAppTest {
     @Test
     fun createProgramWithChosenExercise() = withLocale(ru) {
         val flow = MutableStateFlow(emptyList<Program>())
-        val created = mutableListOf<NewProgram>()
+        val actions = FakeActions(flow)
         val state = AppState()
         val clock = Clock()
         val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = state,
                 programs = flow,
-                createProgram = { draft ->
-                    created += draft
-                    flow.value = flow.value + program(draft.name, draft.color)
-                },
+                actions = actions,
                 today = today,
                 dark = false,
             )
@@ -429,14 +535,19 @@ class BybbAppTest {
             clock.click(scene, 195f, 795f)
             repeat(5) { clock.render(scene) }
 
-            assertEquals(1, created.size)
-            assertEquals("Ноги", created.single().name)
+            assertEquals(1, actions.created.size)
+            assertEquals("Ноги", actions.created.single().name)
             assertEquals(
                 listOf(ProgramItem("", "row", 90, 2500, null, null)),
-                created.single().items,
+                actions.created.single().items,
             )
-            assertEquals(AppScreen.Home, state.screen)
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals(flow.value.single().id, state.programId)
             assertTrue(state.items.isEmpty())
+
+            state.back()
+            clock.render(scene)
+            assertEquals(AppScreen.Home, state.screen)
         } finally {
             scene.close()
         }
@@ -445,13 +556,14 @@ class BybbAppTest {
     @Test
     fun itemOpenedInFormCanBeRemoved() = withLocale(ru) {
         val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
         val state = AppState()
         val clock = Clock()
         val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = state,
                 programs = flow,
-                createProgram = {},
+                actions = actions,
                 today = today,
                 dark = false,
             )
@@ -495,17 +607,14 @@ class BybbAppTest {
     @Test
     fun pickerDoneDoubleTapDoesNotCreateProgram() = withLocale(ru) {
         val flow = MutableStateFlow(emptyList<Program>())
-        val created = mutableListOf<NewProgram>()
+        val actions = FakeActions(flow)
         val state = AppState()
         val clock = Clock()
         val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = state,
                 programs = flow,
-                createProgram = { draft ->
-                    created += draft
-                    flow.value = flow.value + program(draft.name, draft.color)
-                },
+                actions = actions,
                 today = today,
                 dark = false,
             )
@@ -526,14 +635,14 @@ class BybbAppTest {
             clock.click(scene, 195f, 795f)
             clock.click(scene, 195f, 795f)
             assertEquals(AppScreen.NewProgram, state.screen)
-            assertTrue(created.isEmpty(), "Double tap on Done created a program")
+            assertTrue(actions.created.isEmpty(), "Double tap on Done created a program")
 
             clock.settle(scene)
             clock.click(scene, 195f, 795f)
             repeat(5) { clock.render(scene) }
-            assertEquals(1, created.size)
-            assertEquals("Ноги", created.single().name)
-            assertEquals(AppScreen.Home, state.screen)
+            assertEquals(1, actions.created.size)
+            assertEquals("Ноги", actions.created.single().name)
+            assertEquals(AppScreen.Program, state.screen)
         } finally {
             scene.close()
         }
@@ -542,13 +651,14 @@ class BybbAppTest {
     @Test
     fun addDoubleTapKeepsPickerOpen() = withLocale(ru) {
         val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
         val state = AppState()
         val clock = Clock()
         val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = state,
                 programs = flow,
-                createProgram = {},
+                actions = actions,
                 today = today,
                 dark = false,
             )
@@ -576,17 +686,14 @@ class BybbAppTest {
     @Test
     fun failingCreateKeepsItems() = withLocale(ru) {
         val flow = MutableStateFlow(emptyList<Program>())
-        var calls = 0
+        val actions = FakeActions(flow).apply { createError = IllegalStateException("Save failed") }
         val state = AppState()
         val clock = Clock()
         val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = state,
                 programs = flow,
-                createProgram = {
-                    calls += 1
-                    error("Save failed")
-                },
+                actions = actions,
                 today = today,
                 dark = false,
             )
@@ -610,10 +717,558 @@ class BybbAppTest {
             clock.click(scene, 195f, 795f)
             repeat(2) { clock.render(scene) }
 
-            assertEquals(1, calls)
+            assertEquals(1, actions.createCalls)
             assertEquals(AppScreen.NewProgram, state.screen)
             assertEquals(listOf("row"), state.items.map { it.exerciseId })
             assertTrue(clock.render(scene).hasMessageBar(), "Save error message is not shown")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun openProgramFromHomeAndChangeRest() = withLocale(ru) {
+        val item = ProgramItem("i-row", "row", 90, 2500, null, null)
+        val flow = MutableStateFlow(listOf(program("Спина", items = listOf(item))))
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals("id-Спина", state.programId)
+
+            // Open the first item sheet.
+            clock.click(scene, 82f, 285f)
+            clock.settle(scene)
+            assertEquals("row", state.sheet?.exerciseId)
+            assertFalse(state.sheetIsNew)
+
+            // Rest 15 seconds more, then Save.
+            clock.click(scene, 346f, 570f)
+            clock.render(scene)
+            assertEquals(105, state.sheet?.restSeconds)
+            clock.click(scene, 195f, 739f)
+            repeat(10) { clock.render(scene) }
+
+            assertEquals(1, actions.changeCalls)
+            assertNull(state.sheet)
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals(105, flow.value.single().items.single().restSeconds)
+            assertTrue(state.items.isEmpty())
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun addItemFromProgramPicker() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("Спина")))
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+
+            // Add action on the empty program opens the program picker.
+            clock.click(scene, 44f, 274f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+            assertTrue(state.pickerForProgram)
+
+            // Plus at the first row opens a new sheet.
+            clock.click(scene, 350f, 357f)
+            clock.settle(scene)
+            assertEquals("row", state.sheet?.exerciseId)
+            assertTrue(state.sheetIsNew)
+            assertTrue(flow.value.single().items.isEmpty())
+
+            // Add to the program from the picker sheet.
+            clock.click(scene, 195f, 795f)
+            clock.settle(scene)
+            assertNull(state.sheet)
+            assertEquals(1, actions.changeCalls)
+            assertEquals(listOf("row"), flow.value.single().items.map { it.exerciseId })
+            assertEquals(AppScreen.Picker, state.screen)
+
+            // Done returns to the program.
+            clock.click(scene, 195f, 795f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+
+            // Back in the picker also returns to the program.
+            clock.click(scene, 44f, 349f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+            clock.click(scene, 15f, 34f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun removeItemFromPickerAndSheet() = withLocale(ru) {
+        val item = ProgramItem("i-row", "row", 90, 2500, null, null)
+        val flow = MutableStateFlow(listOf(program("Спина", items = listOf(item))))
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+
+            // Open the program picker from the add action under one item.
+            clock.click(scene, 44f, 349f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+
+            // Tapping the chosen row's button removes it at once.
+            clock.click(scene, 350f, 357f)
+            clock.settle(scene)
+            assertEquals(1, actions.changeCalls)
+            assertTrue(flow.value.single().items.isEmpty())
+            assertNull(state.sheet)
+            assertEquals(AppScreen.Picker, state.screen)
+
+            clock.click(scene, 15f, 34f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+
+            // Put the item back and remove it from its sheet.
+            actions.replaceStored(listOf(program("Спина", items = listOf(item))))
+            clock.render(scene)
+            clock.click(scene, 82f, 285f)
+            clock.settle(scene)
+            assertEquals("row", state.sheet?.exerciseId)
+            assertFalse(state.sheetIsNew)
+            clock.click(scene, 195f, 800f)
+            repeat(10) { clock.render(scene) }
+
+            assertEquals(2, actions.changeCalls)
+            assertNull(state.sheet)
+            assertTrue(flow.value.single().items.isEmpty())
+            assertEquals(AppScreen.Program, state.screen)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun twoQuickChangesAreBothKept() = withLocale(ru) {
+        val items = listOf(ProgramItem("i-squat", "squat", 90, 2500, null, null))
+        val flow = MutableStateFlow(listOf(program("Спина", items = items)))
+        val gate = CompletableDeferred<Unit>()
+        // The delivered list stays stale while the writes run: a second change
+        // must still see the result of the first one.
+        val actions = FakeActions(flow).apply {
+            changeGate = gate
+            deferDelivery = true
+        }
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+
+            // First change: add row from the program picker while the writer is slow.
+            clock.click(scene, 44f, 349f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+            clock.click(scene, 350f, 357f)
+            clock.settle(scene)
+            assertEquals("row", state.sheet?.exerciseId)
+            clock.click(scene, 195f, 795f)
+            repeat(3) { clock.render(scene) }
+            assertEquals(1, actions.changeCalls)
+            assertNull(state.sheet)
+
+            // Back to the program; the flow still shows the old items.
+            clock.settle(scene)
+            clock.click(scene, 195f, 795f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals(listOf("squat"), flow.value.single().items.map { it.exerciseId })
+
+            // Second change: remove squat while the first write is still running.
+            clock.click(scene, 82f, 285f)
+            clock.settle(scene)
+            assertEquals("squat", state.sheet?.exerciseId)
+            clock.click(scene, 195f, 800f)
+            repeat(3) { clock.render(scene) }
+            assertEquals(1, actions.changeCalls)
+            assertNull(state.sheet)
+
+            // Let both writes finish.
+            gate.complete(Unit)
+            repeat(20) { clock.render(scene) }
+            actions.deliverStored()
+            repeat(10) { clock.render(scene) }
+
+            assertEquals(2, actions.changeCalls)
+            val saved = flow.value.single().items
+            assertEquals(listOf("row"), saved.map { it.exerciseId })
+            assertEquals(listOf("row"), actions.stored.single().items.map { it.exerciseId })
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun copyOpensTheCopy() = withLocale(ru) {
+        val item = ProgramItem("i-row", "row", 90, 2500, null, null)
+        val flow = MutableStateFlow(listOf(program("Спина", items = listOf(item))))
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            clock.click(scene, 377f, 34f)
+            clock.settle(scene)
+            assertEquals(ProgramMenu.MAIN, state.menu)
+
+            clock.click(scene, 300f, 738f)
+            repeat(20) { clock.render(scene) }
+
+            assertEquals(1, actions.copyCalls)
+            assertEquals("Спина, копия", actions.lastCopyName)
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals(ProgramMenu.NONE, state.menu)
+            val copy = flow.value.first { it.name == "Спина, копия" }
+            assertEquals(copy.id, state.programId)
+            assertFalse(isBackgroundOnly(clock.render(scene)))
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun deleteProgramReturnsHome() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("Спина")))
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+
+            clock.click(scene, 377f, 34f)
+            clock.settle(scene)
+            clock.click(scene, 300f, 793f)
+            clock.settle(scene)
+            assertEquals(ProgramMenu.ASK_DELETE, state.menu)
+
+            clock.click(scene, 60f, 728f)
+            repeat(20) { clock.render(scene) }
+
+            assertEquals(1, actions.deleteCalls)
+            assertTrue(flow.value.isEmpty())
+            assertEquals(AppScreen.Home, state.screen)
+            assertNull(state.programId)
+            assertFalse(state.canGoBack)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun failingSaveShowsMessageAndStays() = withLocale(ru) {
+        val item = ProgramItem("i-row", "row", 90, 2500, null, null)
+        val flow = MutableStateFlow(listOf(program("Спина", items = listOf(item))))
+        val actions = FakeActions(flow).apply { changeError = IllegalStateException("Save failed") }
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            clock.click(scene, 82f, 285f)
+            clock.settle(scene)
+            clock.click(scene, 346f, 570f)
+            clock.render(scene)
+            clock.click(scene, 195f, 739f)
+            repeat(3) { clock.render(scene) }
+
+            assertEquals(1, actions.changeCalls)
+            assertEquals(AppScreen.Program, state.screen)
+            assertNull(state.sheet)
+            assertEquals(90, flow.value.single().items.single().restSeconds)
+            assertTrue(
+                clock.render(scene).hasMessageBar(),
+                "Could not save the changes message is not shown",
+            )
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun copyWaitsForDelayedFlowAndLeavesWhenSeenGone() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("Спина")))
+        val actions = FakeActions(flow).apply { deferCopyEmit = true }
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            clock.click(scene, 377f, 34f)
+            clock.settle(scene)
+            clock.click(scene, 300f, 738f)
+            repeat(30) { clock.render(scene) }
+
+            val copyId = state.programId
+            assertNotNull(copyId)
+            assertTrue(copyId.startsWith("copy-"))
+            assertEquals(AppScreen.Program, state.screen)
+            assertTrue(
+                isBackgroundOnly(clock.render(scene)),
+                "The program is not in the flow yet, only the background is expected",
+            )
+
+            // Later the flow catches up with the copy.
+            assertNotNull(actions.pendingCopyProgram)
+            actions.deliverStored()
+            repeat(10) { clock.render(scene) }
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals(copyId, state.programId)
+            assertFalse(isBackgroundOnly(clock.render(scene)))
+
+            // Once seen, another list value without it throws the user out.
+            actions.replaceStored(actions.stored.filterNot { it.id == copyId })
+            repeat(10) { clock.render(scene) }
+            assertEquals(AppScreen.Home, state.screen)
+            assertNull(state.programId)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun copyStaysThroughListsWithoutItBeforeItAppears() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("Спина")))
+        val actions = FakeActions(flow).apply { deferCopyEmit = true }
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            clock.click(scene, 377f, 34f)
+            clock.settle(scene)
+            clock.click(scene, 300f, 738f)
+            repeat(10) { clock.render(scene) }
+            val copyId = assertNotNull(state.programId)
+            assertTrue(copyId.startsWith("copy-"))
+            assertEquals(AppScreen.Program, state.screen)
+
+            // Two list values without the copy arrive before the flow catches up.
+            val original = flow.value
+            flow.value = original + program("Другая")
+            flow.value = original
+            repeat(10) { clock.render(scene) }
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals(copyId, state.programId)
+            assertTrue(isBackgroundOnly(clock.render(scene)))
+
+            // The copy appears in the flow.
+            actions.deliverStored()
+            repeat(10) { clock.render(scene) }
+            assertEquals(AppScreen.Program, state.screen)
+            assertFalse(isBackgroundOnly(clock.render(scene)))
+
+            // After it was seen, a list without it leads to Home.
+            actions.replaceStored(actions.stored.filterNot { it.id == copyId })
+            repeat(10) { clock.render(scene) }
+            assertEquals(AppScreen.Home, state.screen)
+            assertNull(state.programId)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun createStaysThroughListsWithoutItBeforeItAppears() = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow).apply { deferCreateEmit = true }
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 195f, 492f)
+            clock.settle(scene)
+            state.name = "Ноги"
+            clock.render(scene)
+            clock.click(scene, 195f, 795f)
+            repeat(10) { clock.render(scene) }
+            val created = assertNotNull(actions.pendingCreateProgram)
+            assertEquals(created.id, state.programId)
+            assertEquals(AppScreen.Program, state.screen)
+
+            // Two list values without the new program arrive before the flow catches up.
+            flow.value = listOf(program("Другая"))
+            flow.value = emptyList()
+            repeat(10) { clock.render(scene) }
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals(created.id, state.programId)
+            assertTrue(isBackgroundOnly(clock.render(scene)))
+
+            // The new program appears in the flow.
+            actions.deliverStored()
+            repeat(10) { clock.render(scene) }
+            assertEquals(AppScreen.Program, state.screen)
+            assertFalse(isBackgroundOnly(clock.render(scene)))
+
+            // After it was seen, a list without it leads to Home.
+            actions.replaceStored(emptyList())
+            repeat(10) { clock.render(scene) }
+            assertEquals(AppScreen.Home, state.screen)
+            assertNull(state.programId)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun createWaitsForDelayedFlow() = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow).apply { deferCreateEmit = true }
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 195f, 492f)
+            clock.settle(scene)
+            state.name = "Ноги"
+            clock.render(scene)
+            clock.click(scene, 195f, 795f)
+            repeat(30) { clock.render(scene) }
+
+            assertEquals(1, actions.created.size)
+            assertEquals(AppScreen.Program, state.screen)
+            val created = assertNotNull(actions.pendingCreateProgram)
+            assertEquals(created.id, state.programId)
+            assertTrue(
+                isBackgroundOnly(clock.render(scene)),
+                "The new program is not in the flow yet, only the background is expected",
+            )
+
+            actions.deliverStored()
+            repeat(10) { clock.render(scene) }
+            assertEquals(AppScreen.Program, state.screen)
+            assertFalse(isBackgroundOnly(clock.render(scene)))
         } finally {
             scene.close()
         }
@@ -630,10 +1285,11 @@ class BybbAppTest {
             }
         }
         val flow = remember { MutableStateFlow(emptyList<Program>()) }
+        val actions = remember { FakeActions(flow) }
         BybbApp(
             state = state,
             programs = flow,
-            createProgram = {},
+            actions = actions,
             today = today,
             dark = dark,
         )
@@ -654,10 +1310,11 @@ class BybbAppTest {
             }
         }
         val flow = remember { MutableStateFlow(emptyList<Program>()) }
+        val actions = remember { FakeActions(flow) }
         BybbApp(
             state = state,
             programs = flow,
-            createProgram = {},
+            actions = actions,
             today = today,
             dark = dark,
         )
@@ -677,10 +1334,11 @@ class BybbAppTest {
             }
         }
         val flow = remember { MutableStateFlow(emptyList<Program>()) }
+        val actions = remember { FakeActions(flow) }
         BybbApp(
             state = state,
             programs = flow,
-            createProgram = {},
+            actions = actions,
             today = today,
             dark = dark,
         )
@@ -704,10 +1362,92 @@ class BybbAppTest {
             }
         }
         val flow = remember { MutableStateFlow(emptyList<Program>()) }
+        val actions = remember { FakeActions(flow) }
         BybbApp(
             state = state,
             programs = flow,
-            createProgram = {},
+            actions = actions,
+            today = today,
+            dark = dark,
+        )
+    }
+
+    private val screenshotItems = listOf(
+        ProgramItem("i-pullup", "pullup", 120, null, null, null),
+        ProgramItem("i-row", "row", 120, 2500, null, null),
+        ProgramItem("i-plank", "plank", 60, null, 5, null),
+        ProgramItem("i-yoga", "yoga", null, null, null, 30),
+    )
+
+    @Test
+    fun appProgramRu() = screenshots("app-program-ru") {
+        val dark = BybbTheme.colors == DarkBybbColors
+        val flow = remember {
+            MutableStateFlow(
+                listOf(program("Спина", ProgramColor(0x1F3FD6), screenshotItems)),
+            )
+        }
+        val actions = remember { FakeActions(flow) }
+        val state = remember {
+            AppState().apply {
+                openProgram("id-Спина")
+            }
+        }
+        BybbApp(
+            state = state,
+            programs = flow,
+            actions = actions,
+            today = today,
+            dark = dark,
+        )
+    }
+
+    @Test
+    fun appProgramMenuRu() = screenshots("app-program-menu-ru") {
+        val dark = BybbTheme.colors == DarkBybbColors
+        val flow = remember {
+            MutableStateFlow(
+                listOf(program("Спина", ProgramColor(0x1F3FD6), screenshotItems)),
+            )
+        }
+        val actions = remember { FakeActions(flow) }
+        val state = remember {
+            AppState().apply {
+                openProgram("id-Спина")
+                openMenu()
+            }
+        }
+        BybbApp(
+            state = state,
+            programs = flow,
+            actions = actions,
+            today = today,
+            dark = dark,
+        )
+    }
+
+    @Test
+    fun appProgramEn() = screenshots(
+        name = "app-program-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        val dark = BybbTheme.colors == DarkBybbColors
+        val flow = remember {
+            MutableStateFlow(
+                listOf(program("Back", ProgramColor(0x1F3FD6), screenshotItems)),
+            )
+        }
+        val actions = remember { FakeActions(flow) }
+        val state = remember {
+            AppState().apply {
+                openProgram("id-Back")
+            }
+        }
+        BybbApp(
+            state = state,
+            programs = flow,
+            actions = actions,
             today = today,
             dark = dark,
         )

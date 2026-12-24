@@ -102,6 +102,7 @@ fun ScreenHeader(
                     contentDescription = null,
                     size = 24.dp,
                     color = colors.text,
+                    strokeWidth = 3.4f,
                 )
             }
         }

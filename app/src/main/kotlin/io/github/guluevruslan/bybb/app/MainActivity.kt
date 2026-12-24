@@ -8,8 +8,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import io.github.guluevruslan.bybb.data.NewProgram
+import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.ui.BybbApp
+import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.rememberAppState
 import kotlin.time.Clock
 import kotlinx.datetime.LocalDate
@@ -25,11 +29,30 @@ class MainActivity : ComponentActivity() {
         setContent {
             val app = application as BybbApplication
             val state = rememberAppState()
+            val actions = remember {
+                object : ProgramActions {
+                    override suspend fun create(new: NewProgram): String = app.programs.create(new)
+
+                    override suspend fun changeItems(
+                        id: String,
+                        change: (List<ProgramItem>) -> List<ProgramItem>,
+                    ) {
+                        app.programs.changeItems(id, change)
+                    }
+
+                    override suspend fun copy(id: String, name: String): String =
+                        app.programs.copy(id, name)
+
+                    override suspend fun delete(id: String) {
+                        app.programs.delete(id)
+                    }
+                }
+            }
             BackHandler(enabled = state.canGoBack) { state.back() }
             BybbApp(
                 state = state,
                 programs = app.programs.programs,
-                createProgram = { app.programs.create(it) },
+                actions = actions,
                 today = today,
                 dark = isSystemInDarkTheme(),
             )

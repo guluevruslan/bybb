@@ -105,18 +105,26 @@ class AppStateTest {
         state.colorSheet = true
 
         // A stale completion does nothing, not even closing the sheet.
-        state.finishNewProgram(firstDraftId)
+        state.finishNewProgram(firstDraftId, "p1")
         assertEquals(AppScreen.NewProgram, state.screen)
         assertTrue(state.colorSheet)
+        assertNull(state.programId)
 
-        state.finishNewProgram(secondDraftId)
+        state.finishNewProgram(secondDraftId, "p2")
+        assertEquals(AppScreen.Program, state.screen)
+        assertTrue(state.canGoBack)
+        assertFalse(state.colorSheet)
+        assertEquals("p2", state.programId)
+
+        state.back()
         assertEquals(AppScreen.Home, state.screen)
         assertFalse(state.canGoBack)
-        assertFalse(state.colorSheet)
+        assertNull(state.programId)
 
         // On Home any completion is ignored.
-        state.finishNewProgram(secondDraftId)
+        state.finishNewProgram(secondDraftId, "p3")
         assertEquals(AppScreen.Home, state.screen)
+        assertNull(state.programId)
     }
 
     @Test
@@ -128,7 +136,10 @@ class AppStateTest {
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
 
         assertEquals(draftId, restored.draftId)
-        restored.finishNewProgram(draftId)
+        restored.finishNewProgram(draftId, "p1")
+        assertEquals(AppScreen.Program, restored.screen)
+        assertEquals("p1", restored.programId)
+        restored.back()
         assertEquals(AppScreen.Home, restored.screen)
     }
 
@@ -399,15 +410,21 @@ class AppStateTest {
         state.saveSheet()
         state.toggle("yoga")
         val wrongDraft = state.draftId - 1
-        state.finishNewProgram(wrongDraft)
+        state.finishNewProgram(wrongDraft, "p1")
         assertEquals(AppScreen.NewProgram, state.screen)
         assertEquals(listOf("squat"), state.items.map { it.exerciseId })
         assertEquals("yoga", state.sheet?.exerciseId)
+        assertNull(state.programId)
 
-        state.finishNewProgram(state.draftId)
-        assertEquals(AppScreen.Home, state.screen)
+        state.finishNewProgram(state.draftId, "p1")
+        assertEquals(AppScreen.Program, state.screen)
+        assertEquals("p1", state.programId)
         assertTrue(state.items.isEmpty())
         assertNull(state.sheet)
+
+        state.back()
+        assertEquals(AppScreen.Home, state.screen)
+        assertNull(state.programId)
     }
 
     @Test
@@ -446,6 +463,240 @@ class AppStateTest {
         assertEquals(listOf("row", "squat"), restored.items.map { it.exerciseId })
         restored.back()
         assertEquals(AppScreen.NewProgram, restored.screen)
+    }
+
+    @Test
+    fun openProgramWorksOnlyFromHome() {
+        val state = AppState()
+        state.openProgram("p1")
+        assertEquals(AppScreen.Program, state.screen)
+        assertTrue(state.canGoBack)
+        assertEquals("p1", state.programId)
+        assertEquals(ProgramMenu.NONE, state.menu)
+
+        // A second call does not push another program.
+        state.openProgram("p2")
+        assertEquals(AppScreen.Program, state.screen)
+        assertEquals("p1", state.programId)
+
+        state.back()
+        assertEquals(AppScreen.Home, state.screen)
+        assertNull(state.programId)
+        assertFalse(state.canGoBack)
+
+        state.openNewProgram()
+        state.openProgram("p1")
+        assertEquals(AppScreen.NewProgram, state.screen)
+        assertNull(state.programId)
+    }
+
+    @Test
+    fun menuExistsOnlyOnProgramScreenAndBackClosesItFirst() {
+        val state = AppState()
+        state.openMenu()
+        assertEquals(ProgramMenu.NONE, state.menu)
+        state.askDelete()
+        assertEquals(ProgramMenu.NONE, state.menu)
+
+        state.openProgram("p1")
+        state.openMenu()
+        assertEquals(ProgramMenu.MAIN, state.menu)
+        state.askDelete()
+        assertEquals(ProgramMenu.ASK_DELETE, state.menu)
+        state.back()
+        assertEquals(AppScreen.Program, state.screen)
+        assertEquals(ProgramMenu.NONE, state.menu)
+
+        state.openMenu()
+        state.back()
+        assertEquals(AppScreen.Program, state.screen)
+        assertEquals(ProgramMenu.NONE, state.menu)
+
+        state.openMenu()
+        state.closeMenu()
+        assertEquals(ProgramMenu.NONE, state.menu)
+        state.back()
+        assertEquals(AppScreen.Home, state.screen)
+    }
+
+    @Test
+    fun showCopySwitchesProgramAndClosesMenu() {
+        val state = AppState()
+        state.openProgram("p1")
+        state.openMenu()
+
+        state.showCopy("p1", "p2")
+
+        assertEquals(AppScreen.Program, state.screen)
+        assertEquals("p2", state.programId)
+        assertEquals(ProgramMenu.NONE, state.menu)
+
+        // On Home a copy does not switch anything.
+        state.back()
+        state.showCopy("p2", "p3")
+        assertEquals(AppScreen.Home, state.screen)
+        assertNull(state.programId)
+    }
+
+    @Test
+    fun showCopyIgnoresAnotherShownProgram() {
+        val state = AppState()
+        state.openProgram("p1")
+        state.openMenu()
+
+        state.showCopy("p0", "p2")
+
+        assertEquals(AppScreen.Program, state.screen)
+        assertEquals("p1", state.programId)
+        assertEquals(ProgramMenu.MAIN, state.menu)
+    }
+
+    @Test
+    fun leaveProgramRemovesProgramAndEverythingAboveIt() {
+        val state = AppState()
+        state.openProgram("p1")
+        state.openPicker()
+        assertEquals(AppScreen.Picker, state.screen)
+        assertTrue(state.pickerForProgram)
+        state.openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
+
+        // Another program is not affected.
+        state.leaveProgram("p2")
+        assertEquals(AppScreen.Picker, state.screen)
+        assertEquals("p1", state.programId)
+
+        state.leaveProgram("p1")
+
+        assertEquals(AppScreen.Home, state.screen)
+        assertFalse(state.canGoBack)
+        assertNull(state.programId)
+        assertEquals(ProgramMenu.NONE, state.menu)
+        assertNull(state.sheet)
+        assertFalse(state.pickerForProgram)
+    }
+
+    @Test
+    fun leaveProgramAlsoClosesMenu() {
+        val state = AppState()
+        state.openProgram("p1")
+        state.openMenu()
+        state.leaveProgram("p1")
+        assertEquals(AppScreen.Home, state.screen)
+        assertEquals(ProgramMenu.NONE, state.menu)
+
+        // On Home it does nothing.
+        state.leaveProgram("p1")
+        assertEquals(AppScreen.Home, state.screen)
+    }
+
+    @Test
+    fun pickerWorksForBothOwners() {
+        val state = AppState()
+        state.openNewProgram()
+        state.openPicker()
+        assertEquals(AppScreen.Picker, state.screen)
+        assertFalse(state.pickerForProgram)
+        // A second call does not push twice.
+        state.openPicker()
+        state.back()
+        assertEquals(AppScreen.NewProgram, state.screen)
+        state.back()
+        assertEquals(AppScreen.Home, state.screen)
+
+        state.openProgram("p1")
+        assertEquals(AppScreen.Program, state.screen)
+        assertFalse(state.pickerForProgram)
+        state.openPicker()
+        assertEquals(AppScreen.Picker, state.screen)
+        assertTrue(state.pickerForProgram)
+        state.openPicker()
+        state.back()
+        assertEquals(AppScreen.Program, state.screen)
+        assertFalse(state.pickerForProgram)
+    }
+
+    @Test
+    fun openSheetStoresIsNewAndTakeSheet() {
+        val state = AppState()
+        state.openNewProgram()
+        state.openPicker()
+        state.toggle("row")
+        assertTrue(state.sheetIsNew)
+        val opened = state.sheet
+        assertNotNull(opened)
+
+        val taken = state.takeSheet()
+        assertEquals(opened, taken)
+        assertNull(state.sheet)
+        assertFalse(state.sheetIsNew)
+
+        // Not savable: the sheet stays open and nothing is taken.
+        val invalid = ItemDraft("row", ItemKind.WEIGHT).withOwnStep("1,")
+        state.openSheet(invalid, isNew = false)
+        assertNull(state.takeSheet())
+        assertEquals(invalid, state.sheet)
+        assertFalse(state.sheetIsNew)
+
+        // Save a valid draft and open it again as an existing item.
+        state.openSheet(opened, isNew = true)
+        state.saveSheet()
+        assertEquals(listOf("row"), state.items.map { it.exerciseId })
+        state.openItem("row")
+        assertFalse(state.sheetIsNew)
+
+        // A stored isNew is kept even when the item is already in the list.
+        state.openSheet(opened, isNew = true)
+        assertTrue(state.sheetIsNew)
+    }
+
+    @Test
+    fun saverKeepsProgramIdAndMenu() {
+        val state = AppState()
+        state.openProgram("p1")
+        state.openMenu()
+        state.askDelete()
+
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+
+        assertEquals(AppScreen.Program, restored.screen)
+        assertEquals("p1", restored.programId)
+        assertEquals(ProgramMenu.ASK_DELETE, restored.menu)
+
+        restored.back()
+        assertEquals(AppScreen.Program, restored.screen)
+        assertEquals(ProgramMenu.NONE, restored.menu)
+        restored.back()
+        assertEquals(AppScreen.Home, restored.screen)
+        assertNull(restored.programId)
+    }
+
+    @Test
+    fun saverKeepsPickerOverProgramAndProgramSheet() {
+        val state = AppState()
+        state.openProgram("p1")
+        state.openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
+        val draft = assertNotNull(state.sheet)
+        state.openPicker()
+
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+
+        assertEquals(AppScreen.Picker, restored.screen)
+        assertTrue(restored.pickerForProgram)
+        assertEquals("p1", restored.programId)
+        assertEquals(draft, restored.sheet)
+        assertFalse(restored.sheetIsNew)
+
+        restored.openSheet(draft.withOwnStep("1,5"), isNew = true)
+        val saved = assertNotNull(AppState.Saver.restore(assertNotNull(save(restored))))
+        assertTrue(saved.sheetIsNew)
+        assertEquals("1,5", saved.sheet?.ownStep)
+
+        restored.back()
+        assertEquals(AppScreen.Picker, restored.screen)
+        restored.back()
+        assertEquals(AppScreen.Program, restored.screen)
+        restored.back()
+        assertEquals(AppScreen.Home, restored.screen)
     }
 
     private fun save(state: AppState): Any? =

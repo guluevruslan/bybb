@@ -108,19 +108,14 @@ class ProgramRepository(
 
     suspend fun edit(id: String, name: String, color: ProgramColor, items: List<ProgramItem>) {
         val cleaned = cleanName(name)
-        val entities = items.map { item ->
-            ProgramItemEntity(
-                id = item.id,
-                programId = id,
-                exerciseId = item.exerciseId,
-                position = 0,
-                restSeconds = item.restSeconds,
-                weightStepGrams = item.weightStepGrams,
-                prepSeconds = item.prepSeconds,
-                plannedMinutes = item.plannedMinutes,
-            )
-        }
+        val entities = items.map { it.toEntity(id) }
         programDao.edit(id, cleaned, color.rgb, entities) { newId() }
+    }
+
+    suspend fun changeItems(id: String, change: (List<ProgramItem>) -> List<ProgramItem>) {
+        programDao.changeItems(id, { newId() }) { entities ->
+            change(entities.map { it.toProgramItem() }).map { it.toEntity(id) }
+        }
     }
 
     suspend fun setSchedule(id: String, schedule: Schedule?) {
@@ -157,6 +152,17 @@ class ProgramRepository(
         return trimmed
     }
 }
+
+private fun ProgramItem.toEntity(programId: String): ProgramItemEntity = ProgramItemEntity(
+    id = id,
+    programId = programId,
+    exerciseId = exerciseId,
+    position = 0,
+    restSeconds = restSeconds,
+    weightStepGrams = weightStepGrams,
+    prepSeconds = prepSeconds,
+    plannedMinutes = plannedMinutes,
+)
 
 private fun ProgramItemEntity.toProgramItem(): ProgramItem = ProgramItem(
     id = id,

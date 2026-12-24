@@ -76,6 +76,16 @@ interface ProgramDao {
     }
 
     @Transaction
+    suspend fun changeItems(
+        id: String,
+        newItemId: () -> String,
+        change: (List<ProgramItemEntity>) -> List<ProgramItemEntity>,
+    ) {
+        val existing = byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
+        edit(id, existing.name, existing.color, change(itemsNow(id)), newItemId)
+    }
+
+    @Transaction
     suspend fun rename(id: String, name: String, color: Int) {
         val existing = byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
         update(existing.copy(name = name, color = color))

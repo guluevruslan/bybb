@@ -149,4 +149,13 @@
         <item>Sat</item>
         <item>Sun</item>
     </string-array>
+    <string name="picker_for_program">For the program “%1$s”</string>
+    <string name="menu_program_title">Program “%1$s”</string>
+    <string name="make_copy">Make a copy</string>
+    <string name="copy_name">%1$s, copy</string>
+    <string name="delete_program">Delete the program</string>
+    <string name="delete_program_question">Delete “%1$s”?</string>
+    <string name="delete_program_note">Past workouts stay in the history.</string>
+    <string name="delete_confirm">Delete</string>
+    <string name="save_changes_failed">Could not save the changes</string>
 </resources>

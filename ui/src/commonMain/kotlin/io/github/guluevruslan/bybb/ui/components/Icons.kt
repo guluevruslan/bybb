@@ -44,6 +44,7 @@ fun BybbIcon(
     modifier: Modifier = Modifier,
     size: Dp = 24.dp,
     color: Color = Color.Unspecified,
+    strokeWidth: Float = 2.2f,
 ) {
     val tint = if (color == Color.Unspecified) BybbTheme.colors.text else color
     val path = remember(icon) {
@@ -64,7 +65,7 @@ fun BybbIcon(
                 path = path,
                 color = tint,
                 style = Stroke(
-                    width = 2.2f,
+                    width = strokeWidth,
                     cap = StrokeCap.Round,
                     join = StrokeJoin.Round,
                 ),

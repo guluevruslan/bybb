@@ -20,7 +20,14 @@ import io.github.guluevruslan.bybb.ui.picker.PickerGroup
 enum class AppScreen {
     Home,
     NewProgram,
+    Program,
     Picker,
+}
+
+enum class ProgramMenu {
+    NONE,
+    MAIN,
+    ASK_DELETE,
 }
 
 @Stable
@@ -35,6 +42,9 @@ class AppState internal constructor(
     group: PickerGroup,
     items: List<ItemDraft>,
     sheet: ItemDraft?,
+    programId: String? = null,
+    menu: ProgramMenu = ProgramMenu.NONE,
+    sheetIsNew: Boolean = false,
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -75,11 +85,17 @@ class AppState internal constructor(
     var sheet: ItemDraft? by mutableStateOf(sheet)
         private set
 
-    val sheetIsNew: Boolean
-        get() {
-            val current = sheet ?: return false
-            return items.none { it.exerciseId == current.exerciseId }
-        }
+    var sheetIsNew: Boolean by mutableStateOf(sheetIsNew)
+        private set
+
+    var programId: String? by mutableStateOf(programId)
+        private set
+
+    var menu: ProgramMenu by mutableStateOf(menu)
+        private set
+
+    val pickerForProgram: Boolean
+        get() = stack.lastOrNull() == AppScreen.Picker && AppScreen.Program in stack.dropLast(1)
 
     internal val screens: List<AppScreen> get() = stack
 
@@ -94,11 +110,37 @@ class AppState internal constructor(
         group = PickerGroup.ALL
         items = emptyList()
         sheet = null
+        sheetIsNew = false
+        menu = ProgramMenu.NONE
         stack.add(AppScreen.NewProgram)
     }
 
+    fun openProgram(id: String) {
+        if (screen != AppScreen.Home) return
+        programId = id
+        menu = ProgramMenu.NONE
+        sheet = null
+        sheetIsNew = false
+        colorSheet = false
+        stack.add(AppScreen.Program)
+    }
+
+    fun openMenu() {
+        if (screen != AppScreen.Program) return
+        menu = ProgramMenu.MAIN
+    }
+
+    fun askDelete() {
+        if (screen != AppScreen.Program) return
+        menu = ProgramMenu.ASK_DELETE
+    }
+
+    fun closeMenu() {
+        menu = ProgramMenu.NONE
+    }
+
     fun openPicker() {
-        if (screen != AppScreen.NewProgram) return
+        if (screen != AppScreen.NewProgram && screen != AppScreen.Program) return
         query = ""
         section = CatalogSection.EXERCISE
         group = PickerGroup.ALL
@@ -116,21 +158,37 @@ class AppState internal constructor(
             return
         }
         val entry = Catalog.byId(exerciseId) ?: return
-        sheet = ItemDraft(
-            exerciseId = exerciseId,
-            kind = itemKind(entry.section, entry.kind),
+        openSheet(
+            draft = ItemDraft(
+                exerciseId = exerciseId,
+                kind = itemKind(entry.section, entry.kind),
+            ),
+            isNew = true,
         )
     }
 
     fun openItem(exerciseId: String) {
         val draft = items.firstOrNull { it.exerciseId == exerciseId } ?: return
+        openSheet(draft, isNew = false)
+    }
+
+    fun openSheet(draft: ItemDraft, isNew: Boolean) {
         sheet = draft
+        sheetIsNew = isNew
     }
 
     fun changeSheet(draft: ItemDraft) {
         val current = sheet ?: return
         if (current.exerciseId != draft.exerciseId) return
         sheet = draft
+    }
+
+    fun takeSheet(): ItemDraft? {
+        val current = sheet ?: return null
+        if (!current.canSave) return null
+        sheet = null
+        sheetIsNew = false
+        return current
     }
 
     fun saveSheet() {
@@ -143,28 +201,63 @@ class AppState internal constructor(
             items + current
         }
         sheet = null
+        sheetIsNew = false
     }
 
     fun removeSheetItem() {
         val current = sheet ?: return
         items = items.filterNot { it.exerciseId == current.exerciseId }
         sheet = null
+        sheetIsNew = false
+    }
+
+    fun showCopy(from: String, id: String) {
+        if (screen != AppScreen.Program || programId != from) return
+        programId = id
+        menu = ProgramMenu.NONE
+    }
+
+    fun leaveProgram(id: String) {
+        if (programId != id) return
+        val index = stack.indexOfLast { it == AppScreen.Program }
+        if (index >= 0) {
+            while (stack.size > index) stack.removeAt(stack.lastIndex)
+        }
+        programId = null
+        menu = ProgramMenu.NONE
+        sheet = null
+        sheetIsNew = false
     }
 
     fun back() {
         when {
-            sheet != null -> sheet = null
+            sheet != null -> {
+                sheet = null
+                sheetIsNew = false
+            }
             colorSheet -> colorSheet = false
-            stack.size > 1 -> stack.removeAt(stack.lastIndex)
+            menu != ProgramMenu.NONE -> menu = ProgramMenu.NONE
+            stack.size > 1 -> {
+                val leaving = stack.removeAt(stack.lastIndex)
+                if (leaving == AppScreen.Program) {
+                    programId = null
+                    menu = ProgramMenu.NONE
+                    sheet = null
+                    sheetIsNew = false
+                }
+            }
         }
     }
 
-    fun finishNewProgram(draftId: Int) {
+    fun finishNewProgram(draftId: Int, programId: String) {
         if (screen != AppScreen.NewProgram || this.draftId != draftId) return
         colorSheet = false
         sheet = null
+        sheetIsNew = false
+        menu = ProgramMenu.NONE
         items = emptyList()
-        stack.removeAt(stack.lastIndex)
+        this.programId = programId
+        stack[stack.lastIndex] = AppScreen.Program
     }
 
     companion object {
@@ -198,6 +291,9 @@ class AppState internal constructor(
                     sheet?.ownStep ?: "",
                     sheet?.prepSeconds ?: 0,
                     sheet?.minutes ?: 0,
+                    state.programId ?: "",
+                    state.menu.name,
+                    state.sheetIsNew,
                 )
             },
             restore = { values ->
@@ -239,6 +335,7 @@ class AppState internal constructor(
                 } else {
                     null
                 }
+                val savedProgramId = values[25] as String
                 AppState(
                     screens = screens,
                     name = values[1] as String,
@@ -250,6 +347,9 @@ class AppState internal constructor(
                     group = PickerGroup.valueOf(values[7] as String),
                     items = items,
                     sheet = sheet,
+                    programId = savedProgramId.ifEmpty { null },
+                    menu = ProgramMenu.valueOf(values[26] as String),
+                    sheetIsNew = values[27] as Boolean,
                 )
             },
         )

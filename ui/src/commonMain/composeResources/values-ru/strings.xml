@@ -159,4 +159,13 @@
         <item>Сб</item>
         <item>Вс</item>
     </string-array>
+    <string name="picker_for_program">Для программы «%1$s»</string>
+    <string name="menu_program_title">Программа «%1$s»</string>
+    <string name="make_copy">Создать копию</string>
+    <string name="copy_name">%1$s, копия</string>
+    <string name="delete_program">Удалить программу</string>
+    <string name="delete_program_question">Удалить программу «%1$s»?</string>
+    <string name="delete_program_note">Прошлые тренировки останутся в истории.</string>
+    <string name="delete_confirm">Удалить</string>
+    <string name="save_changes_failed">Не удалось сохранить изменения</string>
 </resources>

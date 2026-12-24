@@ -759,6 +759,55 @@ class ProgramRepositoryTest {
     }
 
     @Test
+    fun changeItemsKeepsTwoChangesInARowAndUntouchedIds() = runTest {
+        val db = open()
+        try {
+            val dao = db.programDao()
+            val repository = ProgramRepository(db)
+            val color = ProgramColor(0x1F3FD6)
+            val id = repository.create(
+                NewProgram(
+                    name = "Push",
+                    color = color,
+                    schedule = null,
+                    items = listOf(
+                        item(exerciseId = "e1", restSeconds = 60),
+                        item(exerciseId = "e2", restSeconds = 90),
+                    ),
+                ),
+            )
+            val before = assertNotNull(repository.program(id).first())
+            val firstId = before.items[0].id
+            val secondId = before.items[1].id
+
+            repository.changeItems(id) { items ->
+                items.map { if (it.exerciseId == "e1") it.copy(restSeconds = 105) else it }
+            }
+            repository.changeItems(id) { items ->
+                items.filterNot { it.exerciseId == "e2" } +
+                    item(exerciseId = "e3", restSeconds = 45, weightStepGrams = 1_500)
+            }
+
+            val after = assertNotNull(repository.program(id).first())
+            assertEquals("Push", after.name)
+            assertEquals(color, after.color)
+            assertEquals(listOf("e1", "e3"), after.items.map { it.exerciseId })
+            assertEquals(firstId, after.items[0].id)
+            assertEquals(105, after.items[0].restSeconds)
+            assertEquals(45, after.items[1].restSeconds)
+            assertEquals(1_500, after.items[1].weightStepGrams)
+            assertNotEquals(secondId, after.items[1].id)
+            assertNull(dao.item(secondId))
+
+            assertFailsWith<IllegalArgumentException> {
+                repository.changeItems("missing") { it }
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun editTreatsIdOfAnotherProgramAsNewAndLeavesOtherProgramUnchanged() = runTest {
         val db = open()
         try {
