@@ -4452,6 +4452,37 @@ class BybbAppTest {
             SetKind.TIME -> SetValues(seconds = values.seconds)
             SetKind.DISTANCE_TIME -> SetValues(seconds = values.seconds, meters = values.meters)
         }
+
+        override suspend fun setStart(workoutId: String, at: Instant) {
+            val workout = current() ?: throw IllegalArgumentException("No running workout")
+            if (workout.id != workoutId) throw IllegalArgumentException("No running workout $workoutId")
+            if (at > now) throw IllegalArgumentException("The start cannot be in the future")
+            publish(workout.copy(startedAt = at))
+        }
+
+        override suspend fun removeItem(itemId: String) {
+            val workout = current() ?: throw IllegalArgumentException("No running workout")
+            val item = workout.items.firstOrNull { it.id == itemId }
+                ?: throw IllegalArgumentException("No item $itemId")
+            if (item.sets.isNotEmpty()) throw IllegalStateException("Item has sets")
+            publish(workout.copy(items = workout.items.filterNot { it.id == itemId }))
+        }
+
+        override suspend fun moveItem(itemId: String, toIndex: Int) {
+            val workout = current() ?: throw IllegalArgumentException("No running workout")
+            val items = workout.items.toMutableList()
+            val from = items.indexOfFirst { it.id == itemId }
+            if (from < 0) throw IllegalArgumentException("No item $itemId")
+            val item = items.removeAt(from)
+            items.add(toIndex.coerceIn(0, items.size), item)
+            publish(workout.copy(items = items))
+        }
+
+        override suspend fun setNote(workoutId: String, note: String) {
+            val workout = current() ?: throw IllegalArgumentException("No running workout")
+            if (workout.id != workoutId) throw IllegalArgumentException("No running workout $workoutId")
+            publish(workout.copy(note = note.trim()))
+        }
     }
 
     private val workoutNow = Instant.parse("2026-12-24T18:24:00Z")

@@ -353,4 +353,18 @@
     <string name="notifications_body">Сигнал об окончании отдыха придёт, даже если экран выключен. Напоминания о тренировках тоже приходят уведомлением.</string>
     <string name="notifications_enable">Включить</string>
     <string name="notifications_later">Не сейчас</string>
+    <string name="edit_workout">Изменить тренировку</string>
+    <string name="workout_start">Начало</string>
+    <string name="workout_note_row">Заметка</string>
+    <string name="note_none">Нет</string>
+    <string name="start_time_title">Начало тренировки</string>
+    <string name="start_in_future">Начало не может быть в будущем</string>
+    <string name="workout_note_title">Заметка к тренировке</string>
+    <string name="workout_note_placeholder">Как идёт тренировка</string>
+    <plurals name="sets_count">
+        <item quantity="one">%1$d подход</item>
+        <item quantity="few">%1$d подхода</item>
+        <item quantity="many">%1$d подходов</item>
+        <item quantity="other">%1$d подхода</item>
+    </plurals>
 </resources>

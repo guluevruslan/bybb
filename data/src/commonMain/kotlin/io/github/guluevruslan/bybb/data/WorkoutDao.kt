@@ -195,6 +195,19 @@ interface WorkoutDao {
     @Query("UPDATE workout SET rest_ends_at = :restEndsAt WHERE id = :id")
     suspend fun setRestEndsAt(id: String, restEndsAt: Long?)
 
+    @Query("UPDATE workout SET started_at = :startedAt, offset_seconds = :offsetSeconds WHERE id = :id")
+    suspend fun updateWorkoutStart(id: String, startedAt: Long, offsetSeconds: Int)
+
+    @Transaction
+    suspend fun setWorkoutStart(id: String, startedAt: Long, offsetSeconds: Int, nowMillis: Long) {
+        runningWorkout(id)
+            ?: throw IllegalArgumentException("Running workout $id does not exist")
+        if (startedAt > nowMillis) {
+            throw IllegalArgumentException("The start cannot be in the future")
+        }
+        updateWorkoutStart(id, startedAt, offsetSeconds)
+    }
+
     @Query("UPDATE workout SET note = :note WHERE id = :id")
     suspend fun setNoteColumn(id: String, note: String)
 
@@ -625,7 +638,35 @@ interface WorkoutDao {
     suspend fun setWorkoutNote(workoutId: String, note: String) {
         runningWorkout(workoutId)
             ?: throw IllegalArgumentException("Running workout $workoutId does not exist")
-        setNoteColumn(workoutId, note)
+        setNoteColumn(workoutId, note.trim())
+    }
+
+    @Transaction
+    suspend fun removeWorkoutItem(itemId: String) {
+        val item = item(itemId)
+            ?: throw IllegalArgumentException("Workout item $itemId does not exist")
+        val workout = runningWorkout(item.workoutId)
+            ?: throw IllegalArgumentException("Workout item $itemId does not belong to a running workout")
+        if (setCount(itemId) > 0) {
+            throw IllegalStateException("Workout item $itemId has sets")
+        }
+        deleteItem(item)
+        itemIds(workout.id).forEachIndexed { index, id -> setItemPosition(id, index) }
+    }
+
+    @Transaction
+    suspend fun moveWorkoutItem(itemId: String, toIndex: Int) {
+        val item = item(itemId)
+            ?: throw IllegalArgumentException("Workout item $itemId does not exist")
+        val workout = runningWorkout(item.workoutId)
+            ?: throw IllegalArgumentException("Workout item $itemId does not belong to a running workout")
+        val ids = itemIds(workout.id)
+        if (itemId !in ids) {
+            throw IllegalArgumentException("Workout item $itemId does not belong to workout ${workout.id}")
+        }
+        val reordered = ids.filterNot { it == itemId }.toMutableList()
+        reordered.add(toIndex.coerceIn(0, reordered.size), itemId)
+        reordered.forEachIndexed { index, id -> setItemPosition(id, index) }
     }
 
     @Transaction

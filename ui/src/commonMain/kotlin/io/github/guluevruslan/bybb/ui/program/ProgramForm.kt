@@ -93,7 +93,7 @@ internal fun ProgramFormScaffold(
     selectedColor: ProgramColor,
     onColor: (ProgramColor) -> Unit,
     onColorSheet: (Boolean) -> Unit,
-    button: @Composable () -> Unit,
+    button: (@Composable () -> Unit)? = null,
     onViewport: ((LayoutCoordinates) -> Unit)? = null,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
@@ -148,11 +148,11 @@ internal fun ProgramFormScaffold(
                         ) {
                             content()
                         }
-                        if (!pinButton) {
+                        if (button != null && !pinButton) {
                             button()
                         }
                     }
-                    if (pinButton) {
+                    if (button != null && pinButton) {
                         button()
                     }
                 }

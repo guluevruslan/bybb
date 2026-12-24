@@ -123,7 +123,26 @@ class WorkoutRepository(
     }
 
     suspend fun setNote(workoutId: String, note: String) {
-        workoutDao.setWorkoutNote(workoutId, note)
+        workoutDao.setWorkoutNote(workoutId, note.trim())
+    }
+
+    suspend fun setStart(workoutId: String, at: Instant) {
+        val current = now()
+        if (at > current) throw IllegalArgumentException("The start cannot be in the future")
+        workoutDao.setWorkoutStart(
+            id = workoutId,
+            startedAt = at.toEpochMilliseconds(),
+            offsetSeconds = offset(at).totalSeconds,
+            nowMillis = current.toEpochMilliseconds(),
+        )
+    }
+
+    suspend fun removeItem(itemId: String) {
+        workoutDao.removeWorkoutItem(itemId)
+    }
+
+    suspend fun moveItem(itemId: String, toIndex: Int) {
+        workoutDao.moveWorkoutItem(itemId, toIndex)
     }
 
     suspend fun finish(workoutId: String) {

@@ -39,6 +39,7 @@ import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.WorkoutActions
 import io.github.guluevruslan.bybb.ui.rememberAppState
 import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -198,6 +199,22 @@ class MainActivity : ComponentActivity() {
 
                     override suspend fun logActivity(itemId: String): WorkoutSet? =
                         app.workouts.logActivity(itemId)
+
+                    override suspend fun setStart(workoutId: String, at: Instant) {
+                        app.workouts.setStart(workoutId, at)
+                    }
+
+                    override suspend fun removeItem(itemId: String) {
+                        app.workouts.removeItem(itemId)
+                    }
+
+                    override suspend fun moveItem(itemId: String, toIndex: Int) {
+                        app.workouts.moveItem(itemId, toIndex)
+                    }
+
+                    override suspend fun setNote(workoutId: String, note: String) {
+                        app.workouts.setNote(workoutId, note)
+                    }
                 }
             }
             BackHandler(enabled = state.canGoBack) { state.back() }
