@@ -975,4 +975,90 @@ class ProgramRepositoryTest {
             db.close()
         }
     }
+
+    @Test
+    fun everyEmissionIsACompleteProgramSnapshot() = runTest {
+        val db = open()
+        try {
+            val repository = ProgramRepository(db)
+            val color = ProgramColor(0x1F3FD6)
+            val schedule = Schedule(
+                Repeat.Weekly(mapOf(DayOfWeek.MONDAY to LocalTime(8, 0), DayOfWeek.THURSDAY to LocalTime(18, 30))),
+                Reminder.Before(30),
+            )
+            val exercises = listOf("e1", "e2", "e3")
+            val items = exercises.map { item(exerciseId = it, restSeconds = 60) }
+
+            val seen = mutableListOf<List<Program>>()
+            val tick = Channel<Unit>(Channel.UNLIMITED)
+            backgroundScope.launch {
+                repository.programs.collect { list ->
+                    seen += list
+                    tick.send(Unit)
+                }
+            }
+            tick.receive()
+            suspend fun awaitState(predicate: (List<Program>) -> Boolean) {
+                while (!predicate(seen.lastOrNull().orEmpty())) {
+                    tick.receive()
+                }
+            }
+
+            repeat(50) { round ->
+                val id = repository.create(
+                    NewProgram(name = "P$round", color = color, schedule = schedule, items = items),
+                )
+                awaitState { list -> list.any { it.id == id } }
+                awaitState { list -> list.any { it.id == id && it.items.size == 3 } }
+                val initial = assertNotNull(seen.last().firstOrNull { it.id == id })
+                val kept = initial.items
+
+                val editedName = "P$round edited"
+                repository.edit(
+                    id,
+                    editedName,
+                    color,
+                    listOf(
+                        kept[0].copy(restSeconds = 90),
+                        kept[2].copy(exerciseId = "e4"),
+                        item(exerciseId = "e5", plannedMinutes = 20),
+                    ),
+                )
+                awaitState { list -> list.any { it.id == id && it.name == editedName } }
+
+                repository.changeItems(id) { current ->
+                    current.map { it.copy(prepSeconds = 15) }
+                }
+                awaitState { list ->
+                    list.any { program ->
+                        program.id == id && program.items.size == 3 && program.items.all { it.prepSeconds == 15 }
+                    }
+                }
+
+                val copyId = repository.copy(id, "P$round copy")
+                awaitState { list -> list.any { it.id == copyId } }
+                repository.delete(id)
+                awaitState { list -> list.none { it.id == id } }
+                repository.delete(copyId)
+                awaitState { list -> list.none { it.id == copyId } }
+            }
+
+            val markerId = repository.create(
+                NewProgram(name = "Marker", color = color, schedule = schedule, items = items),
+            )
+            awaitState { list -> list.any { it.id == markerId } }
+
+            assertTrue(seen.size > 1)
+            seen.forEach { emission ->
+                assertEquals(emission.map { it.id }.size, emission.map { it.id }.toSet().size)
+                emission.forEach { program ->
+                    assertEquals(schedule, program.schedule, "schedule of ${program.name}")
+                    assertEquals(3, program.items.size, "items of ${program.name}")
+                    assertTrue(program.items.all { it.exerciseId in setOf("e1", "e2", "e3", "e4", "e5") })
+                }
+            }
+        } finally {
+            db.close()
+        }
+    }
 }
