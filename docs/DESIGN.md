@@ -132,6 +132,9 @@ Agreed as plans on 24 December 2026, not designed yet.
 - With no programs, Workouts shows one card with "Create program". With no workouts, History shows the calendar and one
   line of explanation, without the export button.
 - Summary with records after a workout.
+  A record is a working set better than all earlier workouts: the greatest weight, or for body weight the most repetitions,
+  or for time the longest one. The first time an exercise is done is not a record; distance and activities have none.
+  Records are always calculated from the sets, never stored, so correcting a past workout corrects them too.
 - Export: one Markdown file for a month, three months or all time, in the same format as FitBot (current programs, then
   workouts from oldest to newest, without the open one). The screen shows the number of workouts, a preview and
   one standard "Share" button, which opens the system share sheet. Not every phone offers saving to a file there, so the
