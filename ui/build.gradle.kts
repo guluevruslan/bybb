@@ -18,7 +18,11 @@ kotlin {
     if (hasAndroid) {
         extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") {
             namespace = "io.github.guluevruslan.bybb.ui"
-            compileSdk = 37
+            compileSdk {
+                version = release(37) {
+                    minorApiLevel = 1
+                }
+            }
             minSdk = 29
         }
     }
