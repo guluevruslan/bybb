@@ -92,8 +92,8 @@ export) and App (lock, language, theme).
 
 The bottom bar has two tabs, Workouts and History. The exercise catalogue is not a tab: it opens as a picker from a
 program or a workout in progress.
-The style and the exercise animations are
-approved by the user (24 December 2026).
+The style, the exercise animations, the workout screens and the navigation are approved by the user (24 December 2026).
+Only small corrections are expected from here.
 
 ## Look
 
