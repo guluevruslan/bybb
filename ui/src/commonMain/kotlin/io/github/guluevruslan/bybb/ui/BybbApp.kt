@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -40,11 +41,14 @@ import io.github.guluevruslan.bybb.core.catalog.Equipment
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.catalog.ExerciseGuides
 import io.github.guluevruslan.bybb.core.model.CatalogSection
+import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.data.NewExercise
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.Workout
+import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.ui.card.CardAction
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardScreen
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
@@ -104,6 +108,13 @@ import io.github.guluevruslan.bybb.ui.item.toProgramItem
 import io.github.guluevruslan.bybb.ui.item.withDraft
 import io.github.guluevruslan.bybb.ui.item.withDrafts
 import io.github.guluevruslan.bybb.ui.item.without
+import io.github.guluevruslan.bybb.ui.log.LogHeader
+import io.github.guluevruslan.bybb.ui.log.LogScreen
+import io.github.guluevruslan.bybb.ui.log.LogState
+import io.github.guluevruslan.bybb.ui.log.LoggedSlotItem
+import io.github.guluevruslan.bybb.ui.log.buildLogSlots
+import io.github.guluevruslan.bybb.ui.log.logLastText
+import io.github.guluevruslan.bybb.ui.log.nextWorkingSetNumber
 import io.github.guluevruslan.bybb.ui.picker.PickerItem
 import io.github.guluevruslan.bybb.ui.picker.PickerScreen
 import io.github.guluevruslan.bybb.ui.picker.PickerState
@@ -123,20 +134,24 @@ import io.github.guluevruslan.bybb.ui.schedule.ScheduleScreen
 import io.github.guluevruslan.bybb.ui.schedule.toDraft
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.workout.WorkoutScreen
+import io.github.guluevruslan.bybb.ui.workout.setText
 import io.github.guluevruslan.bybb.ui.workout.workoutState
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
 private const val MessageDurationNanos = 3_000_000_000L
 private const val LayerSettleNanos = 250_000_000L
+private const val NoteSaveNanos = 500_000_000L
 
 @Composable
 fun BybbApp(
@@ -144,6 +159,7 @@ fun BybbApp(
     programs: Flow<List<Program>>,
     ownExercises: Flow<List<CatalogExercise>>,
     workout: Flow<Workout?>,
+    exerciseNotes: Flow<Map<String, String>>,
     actions: ProgramActions,
     createExercise: suspend (NewExercise) -> String,
     workoutActions: WorkoutActions,
@@ -212,6 +228,7 @@ fun BybbApp(
             state.scheduleSheet,
             state.cardId,
             state.ownId,
+            state.log?.itemId,
         )
         var settledLayer by remember { mutableStateOf(layer) }
         val blocked = settledLayer != layer
@@ -250,6 +267,55 @@ fun BybbApp(
         }
         val workoutReady = workoutLoaded.value
         val currentWorkout = workoutValue.value
+
+        val notesState = remember(exerciseNotes) { mutableStateOf<Map<String, String>>(emptyMap()) }
+        LaunchedEffect(exerciseNotes) {
+            exerciseNotes.collect { notesState.value = it }
+        }
+        val exerciseNotesValue = notesState.value
+
+        // Sets logged or corrected in this session but not delivered by the
+        // workout flow yet: new sets are added, corrected sets override the
+        // delivered ones until the flow carries the same values.
+        val pendingSets = remember { mutableStateMapOf<String, List<WorkoutSet>>() }
+        LaunchedEffect(currentWorkout) {
+            val running = currentWorkout
+            if (running == null) {
+                pendingSets.clear()
+            } else {
+                val itemIds = running.items.map { it.id }.toSet()
+                pendingSets.keys.filterNot { it in itemIds }.forEach(pendingSets::remove)
+                val present = running.items.associate { item ->
+                    item.id to item.sets.associateBy { it.id }
+                }
+                pendingSets.keys.toList().forEach { itemId ->
+                    val delivered = present[itemId].orEmpty()
+                    val left = pendingSets[itemId].orEmpty().filterNot { pending ->
+                        val set = delivered[pending.id]
+                        set != null && set.values == pending.values && set.warmUp == pending.warmUp
+                    }
+                    if (left.isEmpty()) pendingSets.remove(itemId) else pendingSets[itemId] = left
+                }
+            }
+        }
+        val logWorkoutItem = state.log?.let { draft ->
+            currentWorkout
+                ?.takeIf { it.id == state.workoutId }
+                ?.items
+                ?.firstOrNull { it.id == draft.itemId }
+        }
+        val logExerciseId = logWorkoutItem?.exerciseId
+        val logToken = state.logId
+        var noteText by remember(logToken) {
+            mutableStateOf(logExerciseId?.let { exerciseNotesValue[it] } ?: "")
+        }
+        var noteDirty by remember(logToken) { mutableStateOf(false) }
+        var noteEdited by remember(logToken) { mutableStateOf(false) }
+        LaunchedEffect(logToken, logExerciseId, exerciseNotesValue, noteEdited) {
+            if (!noteEdited && logExerciseId != null) {
+                noteText = exerciseNotesValue[logExerciseId] ?: ""
+            }
+        }
 
         var pendingWorkoutId by remember { mutableStateOf<String?>(null) }
         var pendingWorkoutSeen by remember { mutableStateOf(false) }
@@ -348,6 +414,8 @@ fun BybbApp(
         var savingSchedule by remember { mutableStateOf(false) }
         var startingWorkout by remember { mutableStateOf(false) }
         var finishingWorkout by remember { mutableStateOf(false) }
+        var logBusy by remember { mutableStateOf(false) }
+        var restBusy by remember { mutableStateOf(false) }
         val writes = remember { Mutex() }
 
         fun changeItems(change: (List<ProgramItem>) -> List<ProgramItem>) {
@@ -597,7 +665,15 @@ fun BybbApp(
                                 onBack = state::back,
                                 onMenu = state::openMenu,
                                 onEdit = { showMessage(notReady) },
-                                onRow = { showMessage(notReady) },
+                                onRow = row@{ itemId ->
+                                    val item = workout.items.firstOrNull { it.id == itemId } ?: return@row
+                                    val entry = library.byId(item.exerciseId) ?: return@row
+                                    if (entry.section == CatalogSection.ACTIVITY) {
+                                        showMessage(notReady)
+                                    } else {
+                                        state.openLog(item, entry.kind)
+                                    }
+                                },
                                 onAdd = { showMessage(notReady) },
                                 onFinish = {
                                     if (!finishingWorkout) {
@@ -661,6 +737,273 @@ fun BybbApp(
                                     onClose = state::closeMenu,
                                 )
                             }
+                        }
+                    }
+
+                    AppScreen.Log -> {
+                        val draft = state.log
+                        val workout = currentWorkout?.takeIf { it.id == state.workoutId }
+                        val item = draft?.let { d -> workout?.items?.firstOrNull { it.id == d.itemId } }
+                        val entry = item?.let { library.byId(it.exerciseId) }
+                        if (draft != null && workout != null && item != null && entry != null) {
+                            val itemId = item.id
+                            val exerciseId = item.exerciseId
+                            val kind = entry.kind
+                            val knownIds = item.sets.map { it.id }.toSet()
+                            val pendingItemSets = pendingSets[itemId].orEmpty()
+                            val pendingById = pendingItemSets.associateBy { it.id }
+                            val effectiveSets = item.sets.map { pendingById[it.id] ?: it } +
+                                pendingItemSets.filter { it.id !in knownIds }
+                            val slots = buildLogSlots(
+                                logged = effectiveSets.map { set ->
+                                    LoggedSlotItem(
+                                        setId = set.id,
+                                        text = setText(kind, set.values),
+                                        warmUp = set.warmUp,
+                                    )
+                                },
+                                nextWorkingNumber = nextWorkingSetNumber(effectiveSets),
+                                correctingSetId = draft.correction?.setId,
+                            )
+                            val screenState = LogState(
+                                name = entry.name(language),
+                                move = figureMove(entry.move),
+                                last = logLastText(kind, item.last, today),
+                                header = LogHeader(workout.name, workout.startedAt),
+                                slots = slots,
+                                draft = draft,
+                                canCorrect = effectiveSets.isNotEmpty(),
+                                note = noteText,
+                                rest = workout.rest,
+                                canFinish = effectiveSets.any { !it.warmUp },
+                            )
+                            val lastSets = item.last?.sets.orEmpty()
+
+                            LaunchedEffect(logToken, noteDirty, noteText, exerciseId) {
+                                if (!noteDirty) return@LaunchedEffect
+                                val text = noteText
+                                var start: Long? = null
+                                while (true) {
+                                    val time = withFrameNanos { it }
+                                    if (start == null) start = time
+                                    if (time - start >= NoteSaveNanos) break
+                                }
+                                try {
+                                    writes.withLock {
+                                        withContext(NonCancellable) {
+                                            workoutActions.setExerciseNote(exerciseId, text)
+                                        }
+                                    }
+                                    if (state.logId == logToken && noteText == text) noteDirty = false
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (_: Exception) {
+                                    showMessage(saveChangesFailed)
+                                }
+                            }
+
+                            DisposableEffect(logToken, exerciseId) {
+                                onDispose {
+                                    if (noteDirty) {
+                                        val text = noteText
+                                        noteDirty = false
+                                        CoroutineScope(scope.coroutineContext + NonCancellable).launch {
+                                            try {
+                                                writes.withLock {
+                                                    withContext(NonCancellable) {
+                                                        workoutActions.setExerciseNote(exerciseId, text)
+                                                    }
+                                                }
+                                            } catch (error: CancellationException) {
+                                                throw error
+                                            } catch (_: Exception) {
+                                                if (state.logId == logToken && noteText == text) {
+                                                    noteDirty = true
+                                                }
+                                                showMessage(saveChangesFailed)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            LogScreen(
+                                state = screenState,
+                                onBack = state::back,
+                                onCard = { state.openCardFromLog(exerciseId) },
+                                onDraft = { next ->
+                                    if (state.log?.itemId == itemId) state.log = next
+                                },
+                                onLog = logClick@{
+                                    val latest = state.log ?: return@logClick
+                                    if (logBusy || latest.itemId != itemId || latest.problem != null) {
+                                        return@logClick
+                                    }
+                                    logBusy = true
+                                    val correction = latest.correction
+                                    val values = latest.values
+                                    val warmUp = latest.warmUp
+                                    val knownNow = effectiveSets
+                                    scope.launch {
+                                        try {
+                                            if (correction != null) {
+                                                writes.withLock {
+                                                    withContext(NonCancellable) {
+                                                        workoutActions.correctSet(
+                                                            correction.setId,
+                                                            kind,
+                                                            values,
+                                                            warmUp,
+                                                        )
+                                                    }
+                                                }
+                                                val corrected = WorkoutSet(
+                                                    id = correction.setId,
+                                                    values = normalizedSetValues(kind, values),
+                                                    warmUp = warmUp,
+                                                )
+                                                val correctedNow = knownNow.map { set ->
+                                                    if (set.id == correction.setId) corrected else set
+                                                }
+                                                val others = pendingSets[itemId].orEmpty()
+                                                    .filterNot { it.id == correction.setId }
+                                                pendingSets[itemId] = others + corrected
+                                                val current = state.log
+                                                if (
+                                                    current != null &&
+                                                    current.itemId == itemId &&
+                                                    current.correction?.setId == correction.setId
+                                                ) {
+                                                    state.log = current.afterLog(correctedNow, lastSets)
+                                                }
+                                            } else {
+                                                val setId = writes.withLock {
+                                                    withContext(NonCancellable) {
+                                                        workoutActions.logSet(
+                                                            itemId,
+                                                            kind,
+                                                            values,
+                                                            warmUp,
+                                                        )
+                                                    }
+                                                }
+                                                val newSet = WorkoutSet(
+                                                    id = setId,
+                                                    values = normalizedSetValues(kind, values),
+                                                    warmUp = warmUp,
+                                                )
+                                                val merged = if (knownNow.any { it.id == setId }) {
+                                                    knownNow
+                                                } else {
+                                                    knownNow + newSet
+                                                }
+                                                if (knownNow.none { it.id == setId }) {
+                                                    pendingSets[itemId] =
+                                                        pendingSets[itemId].orEmpty() + newSet
+                                                }
+                                                val current = state.log
+                                                if (
+                                                    current != null &&
+                                                    current.itemId == itemId &&
+                                                    current.correction == null
+                                                ) {
+                                                    state.log = current.afterLog(merged, lastSets)
+                                                }
+                                            }
+                                        } catch (error: CancellationException) {
+                                            throw error
+                                        } catch (_: Exception) {
+                                            showMessage(saveChangesFailed)
+                                        } finally {
+                                            logBusy = false
+                                        }
+                                    }
+                                },
+                                onCorrect = correctClick@{
+                                    val current = state.log ?: return@correctClick
+                                    if (
+                                        logBusy ||
+                                        current.itemId != itemId ||
+                                        current.correction != null
+                                    ) {
+                                        return@correctClick
+                                    }
+                                    val previous = effectiveSets.lastOrNull() ?: return@correctClick
+                                    state.log = current.startCorrection(previous)
+                                },
+                                onNote = { text ->
+                                    if (state.log?.itemId == itemId) {
+                                        noteText = text
+                                        noteEdited = true
+                                        noteDirty = true
+                                    }
+                                },
+                                onExtend = {
+                                    if (!restBusy) {
+                                        restBusy = true
+                                        val workoutId = workout.id
+                                        scope.launch {
+                                            try {
+                                                writes.withLock {
+                                                    withContext(NonCancellable) {
+                                                        workoutActions.extendRest(workoutId)
+                                                    }
+                                                }
+                                            } catch (error: CancellationException) {
+                                                throw error
+                                            } catch (_: Exception) {
+                                                showMessage(saveChangesFailed)
+                                            } finally {
+                                                restBusy = false
+                                            }
+                                        }
+                                    }
+                                },
+                                onSkip = {
+                                    if (!restBusy) {
+                                        restBusy = true
+                                        val workoutId = workout.id
+                                        scope.launch {
+                                            try {
+                                                writes.withLock {
+                                                    withContext(NonCancellable) {
+                                                        workoutActions.skipRest(workoutId)
+                                                    }
+                                                }
+                                            } catch (error: CancellationException) {
+                                                throw error
+                                            } catch (_: Exception) {
+                                                showMessage(saveChangesFailed)
+                                            } finally {
+                                                restBusy = false
+                                            }
+                                        }
+                                    }
+                                },
+                                onFinish = finishClick@{
+                                    if (logBusy || state.log?.itemId != itemId) return@finishClick
+                                    logBusy = true
+                                    scope.launch {
+                                        try {
+                                            writes.withLock {
+                                                withContext(NonCancellable) {
+                                                    workoutActions.setDone(itemId, true)
+                                                }
+                                            }
+                                            if (state.log?.itemId == itemId) state.closeLog()
+                                        } catch (error: CancellationException) {
+                                            throw error
+                                        } catch (_: Exception) {
+                                            showMessage(saveChangesFailed)
+                                        } finally {
+                                            logBusy = false
+                                        }
+                                    }
+                                },
+                                now = now,
+                            )
+                        } else if (draft != null && workout != null && (item == null || entry == null)) {
+                            LaunchedEffect(draft.itemId, workout.id) { state.closeLog() }
                         }
                     }
 
@@ -780,6 +1123,7 @@ fun BybbApp(
                                 AppScreen.Program -> program?.name ?: ""
                                 AppScreen.NewProgram -> stringResource(Res.string.new_program)
                                 AppScreen.EditProgram -> stringResource(Res.string.edit_program)
+                                AppScreen.Log -> entry.name(language)
                                 else -> sectionTitle
                             }
                             ExerciseCardScreen(
@@ -1099,6 +1443,13 @@ private fun rememberRunningMinutes(startedAt: Instant?, now: () -> Instant): Int
 
 private fun minutesSince(startedAt: Instant, now: Instant): Int =
     (now - startedAt).inWholeMinutes.coerceAtLeast(0).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
+private fun normalizedSetValues(kind: SetKind, values: SetValues): SetValues = when (kind) {
+    SetKind.WEIGHT_REPS -> SetValues(weightGrams = values.weightGrams, reps = values.reps)
+    SetKind.REPS -> SetValues(reps = values.reps)
+    SetKind.TIME -> SetValues(seconds = values.seconds)
+    SetKind.DISTANCE_TIME -> SetValues(seconds = values.seconds, meters = values.meters)
+}
 
 @Composable
 private fun equipmentLabel(equipment: Equipment): String? = when (equipment) {

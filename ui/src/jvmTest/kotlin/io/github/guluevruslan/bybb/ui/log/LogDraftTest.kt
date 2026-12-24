@@ -291,4 +291,54 @@ class LogDraftTest {
         assertNull(after.field)
         assertNull(after.input)
     }
+
+    @Test
+    fun correctingTheMistypedWeightPreparesTheNextSetFromTheCorrectedOne() {
+        val last = listOf(set("l1", SetValues(weightGrams = 600_000, reps = 8)))
+        val d = draft(values = SetValues(weightGrams = 600_000, reps = 8))
+        val correcting = d
+            .startCorrection(set("s1", SetValues(weightGrams = 600_000, reps = 8)))
+            .open(LogField.FIRST)
+            .digit('6')
+            .digit('0')
+        assertEquals(60_000, correcting.values.weightGrams)
+        val after = correcting.afterLog(
+            sets = listOf(set("s1", SetValues(weightGrams = 60_000, reps = 8))),
+            last = last,
+        )
+        assertEquals(SetValues(weightGrams = 60_000, reps = 8), after.values)
+        assertFalse(after.warmUp)
+        assertNull(after.correction)
+    }
+
+    @Test
+    fun correctingKeepsValuesTheUserHadChangedBeforeCorrecting() {
+        val last = listOf(set("l1", SetValues(weightGrams = 600_000, reps = 8)))
+        val d = draft(values = SetValues(weightGrams = 62_500, reps = 8))
+        val correcting = d
+            .startCorrection(set("s1", SetValues(weightGrams = 600_000, reps = 8)))
+            .copy(values = SetValues(weightGrams = 60_000, reps = 8))
+        val after = correcting.afterLog(
+            sets = listOf(set("s1", SetValues(weightGrams = 60_000, reps = 8))),
+            last = last,
+        )
+        assertEquals(SetValues(weightGrams = 62_500, reps = 8), after.values)
+    }
+
+    @Test
+    fun warmUpCorrectedIntoWorkingSetPreparesWorkingValues() {
+        val d = draft(values = SetValues(weightGrams = 20_000, reps = 10), warmUp = false)
+        val correcting = d
+            .startCorrection(set("s1", SetValues(weightGrams = 20_000, reps = 10), warmUp = true))
+            .copy(
+                values = SetValues(weightGrams = 60_000, reps = 8),
+                warmUp = false,
+            )
+        val after = correcting.afterLog(
+            sets = listOf(set("s1", SetValues(weightGrams = 60_000, reps = 8), warmUp = false)),
+            last = emptyList(),
+        )
+        assertEquals(SetValues(weightGrams = 60_000, reps = 8), after.values)
+        assertFalse(after.warmUp)
+    }
 }

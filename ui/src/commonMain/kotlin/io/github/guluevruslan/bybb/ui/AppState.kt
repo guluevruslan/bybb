@@ -14,10 +14,16 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.ui.components.moved
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
 import io.github.guluevruslan.bybb.ui.item.itemKind
+import io.github.guluevruslan.bybb.ui.log.LogCorrection
+import io.github.guluevruslan.bybb.ui.log.LogDraft
+import io.github.guluevruslan.bybb.ui.log.LogField
+import io.github.guluevruslan.bybb.ui.log.preparedDraft
 import io.github.guluevruslan.bybb.ui.own.OwnDraft
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
 import io.github.guluevruslan.bybb.ui.picker.pickerActivity
@@ -39,6 +45,7 @@ enum class AppScreen {
     Card,
     OwnExercise,
     Workout,
+    Log,
 }
 
 enum class ProgramMenu {
@@ -72,6 +79,8 @@ class AppState internal constructor(
     own: OwnDraft = OwnDraft(),
     ownId: Int = 0,
     workoutId: String? = null,
+    log: LogDraft? = null,
+    logId: Int = 0,
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -145,6 +154,11 @@ class AppState internal constructor(
     var workoutId: String? by mutableStateOf(workoutId)
         private set
 
+    var log: LogDraft? by mutableStateOf(log)
+
+    var logId: Int = logId
+        private set
+
     private val belowCard: List<AppScreen>
         get() = if (screen == AppScreen.Card && stack.size > 1) {
             stack.subList(0, stack.size - 1)
@@ -179,6 +193,7 @@ class AppState internal constructor(
                     AppScreen.Card -> "Card:${cardId.orEmpty()}"
                     AppScreen.OwnExercise -> "Own:$ownId"
                     AppScreen.Workout -> "Workout:${workoutId.orEmpty()}"
+                    AppScreen.Log -> "Log:${log?.itemId.orEmpty()}"
                 }
             }
             var path = ""
@@ -434,6 +449,7 @@ class AppState internal constructor(
     fun openWorkout(id: String) {
         if (screen == AppScreen.Workout && workoutId == id) return
         resetProgram()
+        log = null
         workoutId = id
         stack.clear()
         stack.add(AppScreen.Home)
@@ -446,8 +462,29 @@ class AppState internal constructor(
         if (index >= 0) {
             while (stack.size > index) stack.removeAt(stack.lastIndex)
         }
+        log = null
         workoutId = null
         resetProgram()
+    }
+
+    fun openLog(item: WorkoutItem, kind: SetKind) {
+        if (screen != AppScreen.Workout || menu != ProgramMenu.NONE) return
+        logId += 1
+        log = preparedDraft(item, kind)
+        stack.add(AppScreen.Log)
+    }
+
+    fun openCardFromLog(exerciseId: String) {
+        if (screen != AppScreen.Log || log == null) return
+        cardId = exerciseId
+        cardFromSheet = true
+        stack.add(AppScreen.Card)
+    }
+
+    fun closeLog() {
+        if (screen != AppScreen.Log) return
+        log = null
+        stack.removeAt(stack.lastIndex)
     }
 
     private fun resetProgram() {
@@ -485,6 +522,17 @@ class AppState internal constructor(
             }
             colorSheet -> colorSheet = false
             menu != ProgramMenu.NONE -> menu = ProgramMenu.NONE
+            screen == AppScreen.Log -> {
+                val draft = log
+                when {
+                    draft?.field != null -> log = draft.copy(field = null, input = null)
+                    draft?.correction != null -> log = draft.cancelCorrection()
+                    else -> {
+                        log = null
+                        stack.removeAt(stack.lastIndex)
+                    }
+                }
+            }
             screen == AppScreen.Schedule -> {
                 when (scheduleSheet.sheet) {
                     ScheduleSheet.NONE -> {
@@ -601,7 +649,9 @@ class AppState internal constructor(
                         state.own.color.rgb,
                         state.ownId,
                         state.workoutId ?: "",
-                    )
+                    ) +
+                    logValues(state.log) +
+                    listOf(state.logId)
             },
             restore = { values ->
                 val screens = (values[0] as String)
@@ -679,8 +729,74 @@ class AppState internal constructor(
                     ),
                     ownId = values[66] as Int,
                     workoutId = (values[67] as String).ifEmpty { null },
+                    log = logAt(values, 68),
+                    logId = values[90] as Int,
                 )
             },
+        )
+
+        private fun logValues(draft: LogDraft?): List<Any> {
+            if (draft == null) {
+                return listOf(false) + List(21) { "" }
+            }
+            val values = draft.values
+            val correction = draft.correction
+            return listOf(
+                true,
+                draft.itemId,
+                draft.kind.name,
+                draft.weightStepGrams ?: -1,
+                values.weightGrams ?: -1,
+                values.reps ?: -1,
+                values.seconds ?: -1,
+                values.meters ?: -1,
+                draft.warmUp,
+                draft.field?.name ?: "",
+                correction != null,
+                correction?.setId ?: "",
+                correction?.savedValues?.weightGrams ?: -1,
+                correction?.savedValues?.reps ?: -1,
+                correction?.savedValues?.seconds ?: -1,
+                correction?.savedValues?.meters ?: -1,
+                correction?.savedWarmUp ?: false,
+                correction?.originalValues?.weightGrams ?: -1,
+                correction?.originalValues?.reps ?: -1,
+                correction?.originalValues?.seconds ?: -1,
+                correction?.originalValues?.meters ?: -1,
+                correction?.originalWarmUp ?: false,
+            )
+        }
+
+        private fun logAt(values: List<Any?>, start: Int): LogDraft? {
+            if (values[start] as Boolean == false) return null
+            val correction = if (values[start + 10] as Boolean) {
+                LogCorrection(
+                    setId = values[start + 11] as String,
+                    savedValues = setValuesAt(values, start + 12),
+                    savedWarmUp = values[start + 16] as Boolean,
+                    originalValues = setValuesAt(values, start + 17),
+                    originalWarmUp = values[start + 21] as Boolean,
+                )
+            } else {
+                null
+            }
+            return LogDraft(
+                itemId = values[start + 1] as String,
+                kind = SetKind.valueOf(values[start + 2] as String),
+                weightStepGrams = (values[start + 3] as Int).takeIf { it >= 0 },
+                values = setValuesAt(values, start + 4),
+                warmUp = values[start + 8] as Boolean,
+                field = (values[start + 9] as String).ifEmpty { null }?.let(LogField::valueOf),
+                input = null,
+                correction = correction,
+            )
+        }
+
+        private fun setValuesAt(values: List<Any?>, start: Int): SetValues = SetValues(
+            weightGrams = (values[start] as Int).takeIf { it >= 0 },
+            reps = (values[start + 1] as Int).takeIf { it >= 0 },
+            seconds = (values[start + 2] as Int).takeIf { it >= 0 },
+            meters = (values[start + 3] as Int).takeIf { it >= 0 },
         )
 
         private fun draftValues(draft: ScheduleDraft): List<Any> {

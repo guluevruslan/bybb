@@ -14,6 +14,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.ProgramItem
@@ -79,12 +81,46 @@ class MainActivity : ComponentActivity() {
                     override suspend fun cancel(id: String) {
                         app.workouts.cancel(id)
                     }
+
+                    override suspend fun logSet(
+                        itemId: String,
+                        kind: SetKind,
+                        values: SetValues,
+                        warmUp: Boolean,
+                    ): String = app.workouts.logSet(itemId, kind, values, warmUp)
+
+                    override suspend fun correctSet(
+                        setId: String,
+                        kind: SetKind,
+                        values: SetValues,
+                        warmUp: Boolean,
+                    ) {
+                        app.workouts.correctSet(setId, kind, values, warmUp)
+                    }
+
+                    override suspend fun setDone(itemId: String, done: Boolean) {
+                        app.workouts.setDone(itemId, done)
+                    }
+
+                    override suspend fun extendRest(workoutId: String) {
+                        app.workouts.extendRest(workoutId)
+                    }
+
+                    override suspend fun skipRest(workoutId: String) {
+                        app.workouts.skipRest(workoutId)
+                    }
+
+                    override suspend fun setExerciseNote(exerciseId: String, note: String) {
+                        app.workouts.setExerciseNote(exerciseId, note)
+                    }
                 }
             }
             BackHandler(enabled = state.canGoBack) { state.back() }
             val dark = isSystemInDarkTheme()
             val view = LocalView.current
-            val lightStatusBars = state.screen != AppScreen.Card && !dark
+            val lightStatusBars = state.screen != AppScreen.Card &&
+                state.screen != AppScreen.Log &&
+                !dark
             SideEffect {
                 val controller = WindowCompat.getInsetsController(window, view)
                 if (controller.isAppearanceLightStatusBars != lightStatusBars) {
@@ -100,6 +136,7 @@ class MainActivity : ComponentActivity() {
                 today = today,
                 dark = dark,
                 workout = app.workouts.running,
+                exerciseNotes = app.workouts.exerciseNotes,
                 workoutActions = workoutActions,
                 now = Clock.System::now,
             )

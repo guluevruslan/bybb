@@ -33,11 +33,28 @@ class ScrollKeepTest {
     private val ru = Locale.forLanguageTag("ru")
     private val noOwn = MutableStateFlow(emptyList<CatalogExercise>())
     private val noWorkout = MutableStateFlow<Workout?>(null)
+    private val noExerciseNotes = MutableStateFlow<Map<String, String>>(emptyMap())
     private val noNow: () -> Instant = { Instant.parse("2026-12-24T18:00:00Z") }
     private val noWorkoutActions = object : WorkoutActions {
         override suspend fun start(programId: String): String = error("Not used")
         override suspend fun finish(id: String) = error("Not used")
         override suspend fun cancel(id: String) = error("Not used")
+        override suspend fun logSet(
+            itemId: String,
+            kind: io.github.guluevruslan.bybb.core.model.SetKind,
+            values: io.github.guluevruslan.bybb.core.model.SetValues,
+            warmUp: Boolean,
+        ): String = error("Not used")
+        override suspend fun correctSet(
+            setId: String,
+            kind: io.github.guluevruslan.bybb.core.model.SetKind,
+            values: io.github.guluevruslan.bybb.core.model.SetValues,
+            warmUp: Boolean,
+        ) = error("Not used")
+        override suspend fun setDone(itemId: String, done: Boolean) = error("Not used")
+        override suspend fun extendRest(workoutId: String) = error("Not used")
+        override suspend fun skipRest(workoutId: String) = error("Not used")
+        override suspend fun setExerciseNote(exerciseId: String, note: String) = error("Not used")
     }
     private val noCreateExercise: suspend (NewExercise) -> String = { error("Not used") }
 
@@ -153,6 +170,7 @@ class ScrollKeepTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noExerciseNotes,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )

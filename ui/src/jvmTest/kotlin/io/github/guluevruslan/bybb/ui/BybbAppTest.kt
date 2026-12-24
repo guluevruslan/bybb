@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.Catalog
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
@@ -27,6 +28,7 @@ import io.github.guluevruslan.bybb.data.NewExercise
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
+import io.github.guluevruslan.bybb.data.LastResult
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
@@ -41,6 +43,7 @@ import io.github.guluevruslan.bybb.ui.item.ItemKind
 import io.github.guluevruslan.bybb.ui.item.catalogDetails
 import io.github.guluevruslan.bybb.ui.item.itemDetails
 import io.github.guluevruslan.bybb.ui.item.toDraft
+import io.github.guluevruslan.bybb.ui.log.LogField
 import io.github.guluevruslan.bybb.ui.own.OwnDraft
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
@@ -342,6 +345,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -380,6 +384,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -420,6 +425,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -487,6 +493,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -534,6 +541,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -582,6 +590,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -632,6 +641,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -683,6 +693,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -714,6 +725,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -788,6 +800,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -844,6 +857,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -893,6 +907,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -933,6 +948,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -982,6 +998,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -1032,6 +1049,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -1097,6 +1115,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -1166,6 +1185,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -1235,6 +1255,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -1278,6 +1299,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -1324,6 +1346,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -1368,6 +1391,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -1424,6 +1448,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -1481,6 +1506,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -1537,6 +1563,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -1589,6 +1616,7 @@ class BybbAppTest {
             today = today,
             dark = dark,
             workout = noWorkout,
+            exerciseNotes = noWorkoutActions.notesFlow,
             workoutActions = noWorkoutActions,
             now = noNow,
         )
@@ -1619,6 +1647,7 @@ class BybbAppTest {
             today = today,
             dark = dark,
             workout = noWorkout,
+            exerciseNotes = noWorkoutActions.notesFlow,
             workoutActions = noWorkoutActions,
             now = noNow,
         )
@@ -1648,6 +1677,7 @@ class BybbAppTest {
             today = today,
             dark = dark,
             workout = noWorkout,
+            exerciseNotes = noWorkoutActions.notesFlow,
             workoutActions = noWorkoutActions,
             now = noNow,
         )
@@ -1681,6 +1711,7 @@ class BybbAppTest {
             today = today,
             dark = dark,
             workout = noWorkout,
+            exerciseNotes = noWorkoutActions.notesFlow,
             workoutActions = noWorkoutActions,
             now = noNow,
         )
@@ -1706,6 +1737,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -1794,6 +1826,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -1844,6 +1877,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -1916,6 +1950,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -1963,6 +1998,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -2028,6 +2064,7 @@ class BybbAppTest {
             today = today,
             dark = dark,
             workout = noWorkout,
+            exerciseNotes = noWorkoutActions.notesFlow,
             workoutActions = noWorkoutActions,
             now = noNow,
         )
@@ -2065,6 +2102,7 @@ class BybbAppTest {
             today = today,
             dark = dark,
             workout = noWorkout,
+            exerciseNotes = noWorkoutActions.notesFlow,
             workoutActions = noWorkoutActions,
             now = noNow,
         )
@@ -2086,6 +2124,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -2140,6 +2179,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -2190,6 +2230,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -2236,6 +2277,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -2283,6 +2325,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -2364,6 +2407,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -2409,6 +2453,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -2458,6 +2503,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -2516,6 +2562,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -2557,6 +2604,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -2639,6 +2687,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -2724,6 +2773,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -2803,6 +2853,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -2873,6 +2924,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -2907,6 +2959,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -2962,6 +3015,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -3025,6 +3079,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -3070,6 +3125,7 @@ class BybbAppTest {
             today = today,
             dark = false,
             workout = noWorkout,
+            exerciseNotes = noWorkoutActions.notesFlow,
             workoutActions = noWorkoutActions,
             now = noNow,
         )
@@ -3530,6 +3586,7 @@ class BybbAppTest {
             today = today,
             dark = dark,
             workout = noWorkout,
+            exerciseNotes = noWorkoutActions.notesFlow,
             workoutActions = noWorkoutActions,
             now = noNow,
         )
@@ -3559,6 +3616,7 @@ class BybbAppTest {
             today = today,
             dark = dark,
             workout = noWorkout,
+            exerciseNotes = noWorkoutActions.notesFlow,
             workoutActions = noWorkoutActions,
             now = noNow,
         )
@@ -3591,6 +3649,7 @@ class BybbAppTest {
             today = today,
             dark = dark,
             workout = noWorkout,
+            exerciseNotes = noWorkoutActions.notesFlow,
             workoutActions = noWorkoutActions,
             now = noNow,
         )
@@ -3640,6 +3699,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -3694,6 +3754,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -3761,6 +3822,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
                 workoutActions = noWorkoutActions,
                 now = noNow,
             )
@@ -3858,6 +3920,7 @@ class BybbAppTest {
 
     private class FakeWorkoutActions(
         val workoutFlow: MutableStateFlow<Workout?> = MutableStateFlow(null),
+        val notesFlow: MutableStateFlow<Map<String, String>> = MutableStateFlow(emptyMap()),
     ) : WorkoutActions {
         var startCalls = 0
         var startGate: CompletableDeferred<Unit>? = null
@@ -3866,6 +3929,28 @@ class BybbAppTest {
         var deferStartEmit = false
         var startedProgram: String? = null
         var newWorkout: ((String, String) -> Workout)? = null
+
+        var now: Instant = Instant.parse("2026-12-24T18:24:00Z")
+        var deferEmits = false
+        private var pending: Workout? = null
+        private var nextSet = 0
+
+        private fun current(): Workout? = pending ?: workoutFlow.value
+
+        private fun publish(workout: Workout?) {
+            if (deferEmits) {
+                pending = workout
+            } else {
+                pending = null
+                workoutFlow.value = workout
+            }
+        }
+
+        fun deliver() {
+            val value = pending ?: return
+            pending = null
+            workoutFlow.value = value
+        }
 
         override suspend fun start(programId: String): String {
             startCalls += 1
@@ -3890,12 +3975,18 @@ class BybbAppTest {
         var finishCalls = 0
         var finishGate: CompletableDeferred<Unit>? = null
         var finishError: Exception? = null
+        var finishedWorkout: Workout? = null
 
         override suspend fun finish(id: String) {
             finishCalls += 1
             finishGate?.await()
             finishError?.let { throw it }
-            if (workoutFlow.value?.id == id) workoutFlow.value = null
+            val running = current()
+            if (running?.id == id) {
+                finishedWorkout = running
+                pending = null
+                workoutFlow.value = null
+            }
         }
 
         var cancelCalls = 0
@@ -3906,7 +3997,147 @@ class BybbAppTest {
             cancelCalls += 1
             cancelGate?.await()
             cancelError?.let { throw it }
-            if (workoutFlow.value?.id == id) workoutFlow.value = null
+            if (workoutFlow.value?.id == id) {
+                pending = null
+                workoutFlow.value = null
+            }
+        }
+
+        var logCalls = 0
+        var logGate: CompletableDeferred<Unit>? = null
+        var logError: Exception? = null
+
+        override suspend fun logSet(
+            itemId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ): String {
+            logCalls += 1
+            logGate?.await()
+            logError?.let { throw it }
+            val workout = current() ?: throw IllegalArgumentException("No running workout")
+            val item = workout.items.firstOrNull { it.id == itemId }
+                ?: throw IllegalArgumentException("No item $itemId")
+            val setId = "set-${nextSet++}"
+            val set = WorkoutSet(id = setId, values = normalized(kind, values), warmUp = warmUp)
+            publish(
+                workout.copy(
+                    items = workout.items.map {
+                        if (it.id == itemId) it.copy(sets = it.sets + set, done = false) else it
+                    },
+                    rest = RestTimer().start(now, item.restSeconds ?: 0),
+                ),
+            )
+            return setId
+        }
+
+        var correctCalls = 0
+        var correctGate: CompletableDeferred<Unit>? = null
+        var correctError: Exception? = null
+
+        override suspend fun correctSet(
+            setId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ) {
+            correctCalls += 1
+            correctGate?.await()
+            correctError?.let { throw it }
+            val workout = current() ?: throw IllegalArgumentException("No running workout")
+            var found = false
+            val items = workout.items.map { item ->
+                val sets = item.sets.map { set ->
+                    if (set.id == setId) {
+                        found = true
+                        set.copy(values = normalized(kind, values), warmUp = warmUp)
+                    } else {
+                        set
+                    }
+                }
+                if (sets != item.sets) {
+                    item.copy(
+                        sets = sets,
+                        done = if (sets.any { !it.warmUp }) item.done else false,
+                    )
+                } else {
+                    item
+                }
+            }
+            if (!found) throw IllegalArgumentException("No set $setId")
+            publish(workout.copy(items = items))
+        }
+
+        var doneCalls = 0
+        var doneGate: CompletableDeferred<Unit>? = null
+        var doneError: Exception? = null
+
+        override suspend fun setDone(itemId: String, done: Boolean) {
+            doneCalls += 1
+            doneGate?.await()
+            doneError?.let { throw it }
+            val workout = current() ?: throw IllegalArgumentException("No running workout")
+            val item = workout.items.firstOrNull { it.id == itemId }
+                ?: throw IllegalArgumentException("No item $itemId")
+            if (done && item.sets.none { !it.warmUp }) {
+                throw IllegalArgumentException("No working sets")
+            }
+            publish(
+                workout.copy(
+                    items = workout.items.map {
+                        if (it.id == itemId) it.copy(done = done) else it
+                    },
+                ),
+            )
+        }
+
+        var extendCalls = 0
+        var extendError: Exception? = null
+
+        override suspend fun extendRest(workoutId: String) {
+            extendCalls += 1
+            extendError?.let { throw it }
+            val workout = current()?.takeIf { it.id == workoutId }
+                ?: throw IllegalArgumentException("No running workout $workoutId")
+            val rest = workout.rest
+            val endsAt = rest.endsAt
+            if (endsAt != null && rest.isRunning(now)) {
+                publish(workout.copy(rest = rest.extend()))
+            }
+        }
+
+        var skipCalls = 0
+        var skipError: Exception? = null
+
+        override suspend fun skipRest(workoutId: String) {
+            skipCalls += 1
+            skipError?.let { throw it }
+            val workout = current()?.takeIf { it.id == workoutId }
+                ?: throw IllegalArgumentException("No running workout $workoutId")
+            publish(workout.copy(rest = RestTimer(null)))
+        }
+
+        var noteCalls = 0
+        var noteGate: CompletableDeferred<Unit>? = null
+        var noteError: Exception? = null
+        val savedNotes = mutableListOf<Pair<String, String>>()
+
+        override suspend fun setExerciseNote(exerciseId: String, note: String) {
+            noteCalls += 1
+            noteGate?.await()
+            noteError?.let { throw it }
+            savedNotes += exerciseId to note
+            val map = notesFlow.value.toMutableMap()
+            if (note.isBlank()) map.remove(exerciseId) else map[exerciseId] = note
+            notesFlow.value = map
+        }
+
+        private fun normalized(kind: SetKind, values: SetValues): SetValues = when (kind) {
+            SetKind.WEIGHT_REPS -> SetValues(weightGrams = values.weightGrams, reps = values.reps)
+            SetKind.REPS -> SetValues(reps = values.reps)
+            SetKind.TIME -> SetValues(seconds = values.seconds)
+            SetKind.DISTANCE_TIME -> SetValues(seconds = values.seconds, meters = values.meters)
         }
     }
 
@@ -3933,16 +4164,19 @@ class BybbAppTest {
         exerciseId: String,
         sets: List<WorkoutSet> = emptyList(),
         done: Boolean = false,
+        restSeconds: Int? = null,
+        weightStepGrams: Int? = null,
+        last: LastResult? = null,
     ) = WorkoutItem(
         id = id,
         exerciseId = exerciseId,
-        restSeconds = null,
-        weightStepGrams = null,
+        restSeconds = restSeconds,
+        weightStepGrams = weightStepGrams,
         prepSeconds = null,
         plannedMinutes = null,
         done = done,
         sets = sets,
-        last = null,
+        last = last,
     )
 
     private fun fakeWeightSet(id: String, grams: Int, reps: Int) = WorkoutSet(
@@ -3983,6 +4217,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
                 workoutActions = workoutActions,
                 now = { workoutNow },
             )
@@ -4031,6 +4266,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
                 workoutActions = workoutActions,
                 now = { workoutNow },
             )
@@ -4074,6 +4310,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
                 workoutActions = workoutActions,
                 now = { workoutNow },
             )
@@ -4114,6 +4351,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
                 workoutActions = workoutActions,
                 now = { workoutNow },
             )
@@ -4190,6 +4428,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
                 workoutActions = workoutActions,
                 now = { workoutNow },
             )
@@ -4261,6 +4500,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
                 workoutActions = workoutActions,
                 now = { workoutNow },
             )
@@ -4320,6 +4560,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
                 workoutActions = workoutActions,
                 now = { workoutNow },
             )
@@ -4365,6 +4606,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
                 workoutActions = workoutActions,
                 now = { workoutNow },
             )
@@ -4421,6 +4663,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
                 workoutActions = workoutActions,
                 now = { workoutNow },
             )
@@ -4468,6 +4711,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
                 workoutActions = workoutActions,
                 now = { workoutNow },
             )
@@ -4521,6 +4765,7 @@ class BybbAppTest {
                 today = today,
                 dark = false,
                 workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
                 workoutActions = workoutActions,
                 now = { workoutNow },
             )
@@ -4553,6 +4798,814 @@ class BybbAppTest {
         } finally {
             scene.close()
         }
+    }
+
+    private fun openLogScene(
+        state: AppState,
+        workoutActions: FakeWorkoutActions,
+        actions: FakeActions = FakeActions(MutableStateFlow(emptyList())),
+        now: () -> Instant = { workoutNow },
+    ): Pair<ImageComposeScene, Clock> {
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = actions.flow,
+                ownExercises = noOwn,
+                workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
+                actions = actions,
+                createExercise = noCreateExercise,
+                workoutActions = workoutActions,
+                today = today,
+                dark = false,
+                now = now,
+            )
+        }
+        return scene to clock
+    }
+
+    private fun ImageComposeScene.noteFieldText(): String {
+        val node = nodeByDescription("Заметка к упражнению")
+        return node.config.valueOrNull(SemanticsProperties.EditableText)?.text ?: ""
+    }
+
+    private fun ImageComposeScene.setNoteText(text: String) {
+        val node = nodeByDescription("Заметка к упражнению")
+        val action = node.config[SemanticsActions.SetText]
+        val result = action.action?.invoke(AnnotatedString(text))
+        assertTrue(result == true, "Could not set the note text")
+    }
+
+    @Test
+    fun logFullWorkoutPath() = withLocale(ru) {
+        val flow = MutableStateFlow(
+            listOf(
+                program(
+                    "Ноги",
+                    items = listOf(ProgramItem("i-row", "row", null, 2500, null, null)),
+                ),
+            ),
+        )
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions().apply {
+            newWorkout = { id, programId ->
+                fakeWorkout(
+                    id = id,
+                    programId = programId,
+                    name = "Ноги",
+                    items = listOf(
+                        fakeWorkoutItem(
+                            id = "i-row",
+                            exerciseId = "row",
+                            restSeconds = null,
+                            weightStepGrams = 2500,
+                        ),
+                    ),
+                )
+            }
+        }
+        val state = AppState()
+        val (scene, clock) = openLogScene(state, workoutActions, actions)
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+
+            clickNode(scene, clock, scene.nodeByText("Начать тренировку"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Workout }
+            clock.settle(scene)
+
+            clickNode(scene, clock, scene.nodeContaining("Тяга штанги в наклоне"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Log }
+            clock.settle(scene)
+            assertEquals(AppScreen.Log, state.screen)
+            scene.nodeByText("Записать подход 1")
+
+            // Warm-up set.
+            clock.click(scene, scene.nodeByText("Разминка").center().x, scene.nodeByText("Разминка").center().y)
+            clock.render(scene)
+            assertTrue(state.log?.warmUp == true)
+            clickNode(scene, clock, scene.nodeByText("Записать разминку"))
+            waitUntil(clock, scene) { workoutActions.logCalls == 1 }
+            waitUntil(clock, scene) { workoutActions.workoutFlow.value?.items?.single()?.sets?.size == 1 }
+            repeat(5) { clock.render(scene) }
+
+            // First working set: 60 kg x 8.
+            state.log = state.log!!.copy(values = SetValues(weightGrams = 60_000, reps = 8))
+            clock.render(scene)
+            scene.nodeByText("Записать подход 1")
+            clickNode(scene, clock, scene.nodeByText("Записать подход 1"))
+            waitUntil(clock, scene) { workoutActions.logCalls == 2 }
+            waitUntil(clock, scene) { workoutActions.workoutFlow.value?.items?.single()?.sets?.size == 2 }
+            repeat(5) { clock.render(scene) }
+            assertEquals(SetValues(weightGrams = 60_000, reps = 8), state.log?.values)
+
+            // Second working set: step the weight up by 2.5 kg.
+            clickNode(scene, clock, scene.nodeByDescription("Вес, кг: Больше"))
+            clock.render(scene)
+            assertEquals(62_500, state.log?.values?.weightGrams)
+            scene.nodeByText("Записать подход 2")
+            clickNode(scene, clock, scene.nodeByText("Записать подход 2"))
+            waitUntil(clock, scene) { workoutActions.logCalls == 3 }
+            waitUntil(clock, scene) { workoutActions.workoutFlow.value?.items?.single()?.sets?.size == 3 }
+            repeat(5) { clock.render(scene) }
+
+            // Third working set, then correct it.
+            clickNode(scene, clock, scene.nodeByText("Записать подход 3"))
+            waitUntil(clock, scene) { workoutActions.logCalls == 4 }
+            waitUntil(clock, scene) { workoutActions.workoutFlow.value?.items?.single()?.sets?.size == 4 }
+            repeat(5) { clock.render(scene) }
+            val restBefore = workoutActions.workoutFlow.value?.rest
+
+            clickNode(scene, clock, scene.nodeByText("Исправить прошлый"))
+            clock.render(scene)
+            assertEquals("set-3", state.log?.correction?.setId)
+            clickNode(scene, clock, scene.nodeByDescription("Повторы: Меньше"))
+            clock.render(scene)
+            assertEquals(7, state.log?.values?.reps)
+            clickNode(scene, clock, scene.nodeByText("Сохранить исправление"))
+            waitUntil(clock, scene) { workoutActions.correctCalls == 1 }
+            repeat(5) { clock.render(scene) }
+            assertNull(state.log?.correction)
+            assertEquals(restBefore, workoutActions.workoutFlow.value?.rest)
+            val corrected = workoutActions.workoutFlow.value?.items?.single()?.sets?.last()
+            assertEquals(SetValues(weightGrams = 62_500, reps = 7), corrected?.values)
+
+            // Finish the exercise and return to the workout.
+            clickNode(scene, clock, scene.nodeByText("Закончить упражнение"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Workout }
+            clock.settle(scene)
+            assertEquals(1, workoutActions.doneCalls)
+            assertTrue(workoutActions.workoutFlow.value?.items?.single()?.done == true)
+
+            // Finish the workout; the stored sets are kept without loss or doubling.
+            clickNode(scene, clock, scene.nodeByText("Завершить тренировку"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Home }
+            repeat(3) { clock.render(scene) }
+            assertEquals(1, workoutActions.finishCalls)
+            assertEquals(4, workoutActions.logCalls)
+            val stored = workoutActions.finishedWorkout
+            assertNotNull(stored)
+            val sets = stored.items.single().sets
+            assertEquals(4, sets.size)
+            assertEquals(
+                listOf(
+                    Triple(SetValues(weightGrams = 20_000, reps = 10), true, "set-0"),
+                    Triple(SetValues(weightGrams = 60_000, reps = 8), false, "set-1"),
+                    Triple(SetValues(weightGrams = 62_500, reps = 8), false, "set-2"),
+                    Triple(SetValues(weightGrams = 62_500, reps = 7), false, "set-3"),
+                ),
+                sets.map { Triple(it.values, it.warmUp, it.id) },
+            )
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun loggingInDoneExerciseMakesItNotDone() = withLocale(ru) {
+        val item = fakeWorkoutItem(
+            "i-row",
+            "row",
+            sets = listOf(fakeWeightSet("s1", 60_000, 8)),
+            done = true,
+            weightStepGrams = 2500,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            assertEquals(true, workoutActions.workoutFlow.value?.items?.single()?.done)
+            clickNode(scene, clock, scene.nodeByText("Записать подход 2"))
+            waitUntil(clock, scene) { workoutActions.logCalls == 1 }
+            waitUntil(clock, scene) { workoutActions.workoutFlow.value?.items?.single()?.sets?.size == 2 }
+            repeat(3) { clock.render(scene) }
+            assertEquals(false, workoutActions.workoutFlow.value?.items?.single()?.done)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun doubleTapLogsOneSetWithLateFlow() = withLocale(ru) {
+        val item = fakeWorkoutItem("i-row", "row", restSeconds = 90, weightStepGrams = 2500)
+        val workoutActions = FakeWorkoutActions().apply {
+            deferEmits = true
+            logGate = CompletableDeferred()
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            val logButton = scene.nodeByText("Записать подход 1")
+            clickNode(scene, clock, logButton)
+            clickNode(scene, clock, logButton)
+            assertEquals(1, workoutActions.logCalls, "Double tap logged more than one set")
+            assertEquals(0, workoutActions.workoutFlow.value?.items?.single()?.sets?.size)
+
+            workoutActions.logGate?.complete(Unit)
+            repeat(5) { clock.render(scene) }
+            assertEquals(1, workoutActions.logCalls)
+            // The flow is still late, but the prepared number is already the next one.
+            scene.nodeByText("Записать подход 2")
+            assertEquals(0, workoutActions.workoutFlow.value?.items?.single()?.sets?.size)
+
+            workoutActions.deliver()
+            repeat(5) { clock.render(scene) }
+            assertEquals(1, workoutActions.workoutFlow.value?.items?.single()?.sets?.size)
+            scene.nodeByText("Записать подход 2")
+            assertEquals(1, workoutActions.logCalls)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun failedLogAndCorrectionShowMessageAndKeepDraft() = withLocale(ru) {
+        val item = fakeWorkoutItem(
+            "i-row",
+            "row",
+            sets = listOf(fakeWeightSet("s1", 60_000, 8)),
+            weightStepGrams = 2500,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+            logError = IllegalStateException("Write failed")
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            val before = state.log
+            clickNode(scene, clock, scene.nodeByText("Записать подход 2"))
+            repeat(3) { clock.render(scene) }
+            assertEquals(1, workoutActions.logCalls)
+            assertEquals(before, state.log)
+            assertEquals(AppScreen.Log, state.screen)
+            assertTrue(clock.render(scene).hasMessageBar(), "Log error message is not shown")
+
+            workoutActions.logError = null
+            clickNode(scene, clock, scene.nodeByText("Записать подход 2"))
+            waitUntil(clock, scene) { workoutActions.logCalls == 2 }
+            waitUntil(clock, scene) { workoutActions.workoutFlow.value?.items?.single()?.sets?.size == 2 }
+            repeat(5) { clock.render(scene) }
+
+            // A failed correction keeps the correction draft open.
+            clickNode(scene, clock, scene.nodeByText("Исправить прошлый"))
+            clock.render(scene)
+            assertEquals("set-0", state.log?.correction?.setId)
+            workoutActions.correctError = IllegalStateException("Correct failed")
+            clickNode(scene, clock, scene.nodeByText("Сохранить исправление"))
+            repeat(3) { clock.render(scene) }
+            assertEquals(1, workoutActions.correctCalls)
+            assertEquals("set-0", state.log?.correction?.setId)
+            assertEquals(AppScreen.Log, state.screen)
+            assertTrue(clock.render(scene).hasMessageBar(), "Correction error message is not shown")
+
+            workoutActions.correctError = null
+            clickNode(scene, clock, scene.nodeByText("Сохранить исправление"))
+            waitUntil(clock, scene) { workoutActions.correctCalls == 2 }
+            repeat(5) { clock.render(scene) }
+            assertNull(state.log?.correction)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun lateFlowDoesNotJumpAndKeepsTypedValues() = withLocale(ru) {
+        val item = fakeWorkoutItem("i-row", "row", weightStepGrams = 2500)
+        val workoutActions = FakeWorkoutActions().apply {
+            deferEmits = true
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            state.log = state.log!!.copy(values = SetValues(weightGrams = 60_000, reps = 8))
+            clock.render(scene)
+            clickNode(scene, clock, scene.nodeByText("Записать подход 1"))
+            waitUntil(clock, scene) { workoutActions.logCalls == 1 }
+            repeat(5) { clock.render(scene) }
+            assertEquals(SetValues(weightGrams = 60_000, reps = 8), state.log?.values)
+            scene.nodeByText("Записать подход 2")
+            assertEquals(0, workoutActions.workoutFlow.value?.items?.single()?.sets?.size)
+
+            // Type a new weight before the flow delivers the logged set.
+            clickNode(scene, clock, scene.nodeByText("60"))
+            clock.render(scene)
+            assertEquals(LogField.FIRST, state.log?.field)
+            clickNode(scene, clock, scene.nodeByText("7"))
+            clickNode(scene, clock, scene.nodeByText("0"))
+            clock.render(scene)
+            assertEquals(70_000, state.log?.values?.weightGrams)
+            scene.nodeByText("70")
+
+            workoutActions.deliver()
+            repeat(8) { clock.render(scene) }
+            assertEquals(1, workoutActions.workoutFlow.value?.items?.single()?.sets?.size)
+            assertEquals(70_000, state.log?.values?.weightGrams)
+            assertEquals(LogField.FIRST, state.log?.field)
+            assertNotNull(state.log?.input)
+            scene.nodeByText("70")
+            scene.nodeByText("Записать подход 2")
+            assertEquals(
+                1,
+                scene.nodes().count { node ->
+                    node.text() == "60×8" && node.boundsInRoot.width > 0f
+                },
+                "The delivered set is shown twice",
+            )
+
+            clickNode(scene, clock, scene.nodeByText("Записать подход 2"))
+            waitUntil(clock, scene) { workoutActions.logCalls == 2 }
+            workoutActions.deliver()
+            repeat(5) { clock.render(scene) }
+            val sets = workoutActions.workoutFlow.value?.items?.single()?.sets.orEmpty()
+            assertEquals(2, sets.size)
+            assertEquals(
+                listOf(
+                    SetValues(weightGrams = 60_000, reps = 8),
+                    SetValues(weightGrams = 70_000, reps = 8),
+                ),
+                sets.map { it.values },
+            )
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun keypadAndSystemBackOrderOnLog() = withLocale(ru) {
+        val item = fakeWorkoutItem(
+            "i-row",
+            "row",
+            sets = listOf(fakeWeightSet("s1", 60_000, 8)),
+            weightStepGrams = 2500,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeByText("60"))
+            clock.render(scene)
+            assertEquals(LogField.FIRST, state.log?.field)
+
+            // System back closes the keypad first.
+            state.back()
+            clock.render(scene)
+            assertEquals(AppScreen.Log, state.screen)
+            assertNull(state.log?.field)
+            assertNull(state.log?.input)
+
+            // Then back cancels the correction.
+            clickNode(scene, clock, scene.nodeByText("Исправить прошлый"))
+            clock.render(scene)
+            assertNotNull(state.log?.correction)
+            state.back()
+            clock.render(scene)
+            assertEquals(AppScreen.Log, state.screen)
+            assertNull(state.log?.correction)
+            assertEquals(SetValues(weightGrams = 60_000, reps = 8), state.log?.values)
+
+            // And only then leaves the screen.
+            state.back()
+            clock.render(scene)
+            assertEquals(AppScreen.Workout, state.screen)
+            assertNull(state.log)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun draftSurvivesCardFromLog() = withLocale(ru) {
+        val item = fakeWorkoutItem(
+            "i-row",
+            "row",
+            sets = listOf(fakeWeightSet("s1", 60_000, 8)),
+            weightStepGrams = 2500,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", "p1", "Ноги", listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            val draft = state.log!!.copy(
+                values = SetValues(weightGrams = 62_500, reps = 8),
+                warmUp = true,
+            )
+            state.log = draft
+            clock.render(scene)
+
+            clickNode(scene, clock, scene.nodeByDescription("Как делать"))
+            clock.settle(scene)
+            assertEquals(AppScreen.Card, state.screen)
+            assertEquals("row", state.cardId)
+            assertTrue(state.cardFromSheet)
+            assertEquals(draft, state.log)
+            assertTrue(
+                scene.nodes().none { it.text() == "Добавить в программу" },
+                "The card opened from the log must not offer Add",
+            )
+            assertTrue(
+                scene.nodes().any { it.text() == "Тяга штанги в наклоне" },
+                "The card back title must name the exercise",
+            )
+            assertTrue(scene.nodes().none { it.text() == "Упражнения" })
+
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Log, state.screen)
+            assertNull(state.cardId)
+            assertFalse(state.cardFromSheet)
+            assertEquals(draft, state.log)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun restBarFollowsWorkoutAndSurvivesLeavingAndRestart() = withLocale(ru) {
+        var currentTime = Instant.parse("2026-12-24T18:24:00Z")
+        val item = fakeWorkoutItem(
+            "i-row",
+            "row",
+            restSeconds = 90,
+            weightStepGrams = 2500,
+        )
+        val workoutFlow = MutableStateFlow<Workout?>(
+            fakeWorkout("w1", items = listOf(item)),
+        )
+        val workoutActions = FakeWorkoutActions(workoutFlow).apply { now = currentTime }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions, now = { currentTime })
+        try {
+            repeat(5) { clock.render(scene) }
+            state.log = state.log!!.copy(values = SetValues(weightGrams = 60_000, reps = 8))
+            clock.render(scene)
+            clickNode(scene, clock, scene.nodeByText("Записать подход 1"))
+            waitUntil(clock, scene) { workoutActions.logCalls == 1 }
+            repeat(5) { clock.render(scene) }
+            scene.nodeByText("Отдых")
+            scene.nodeByText("1:30")
+
+            // Leaving the log screen and coming back keeps the rest.
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Workout, state.screen)
+            assertTrue(scene.nodes().none { it.text() == "Отдых" }, "Workout has a rest bar")
+            clickNode(scene, clock, scene.nodeContaining("Тяга штанги в наклоне"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Log }
+            repeat(5) { clock.render(scene) }
+            scene.nodeByText("Отдых")
+            scene.nodeByText("1:30")
+        } finally {
+            scene.close()
+        }
+
+        // A fresh AppState and scene see the same rest from the workout flow.
+        val restarted = AppState().apply { openWorkout("w1") }
+        val (secondScene, secondClock) = openLogScene(restarted, workoutActions, now = { currentTime })
+        try {
+            repeat(5) { secondClock.render(secondScene) }
+            clickNode(secondScene, secondClock, secondScene.nodeContaining("Тяга штанги в наклоне"))
+            waitUntil(secondClock, secondScene) { restarted.screen == AppScreen.Log }
+            secondClock.settle(secondScene)
+            secondScene.nodeByText("1:30")
+
+            // The clock ticks with a changing now.
+            currentTime = Instant.parse("2026-12-24T18:24:30Z")
+            workoutActions.now = currentTime
+            repeat(5) { secondClock.render(secondScene) }
+            secondScene.nodeByText("1:00")
+
+            clickNode(secondScene, secondClock, secondScene.nodeByText("+30 с"))
+            waitUntil(secondClock, secondScene) { workoutActions.extendCalls == 1 }
+            repeat(5) { secondClock.render(secondScene) }
+            assertEquals(
+                RestTimer(Instant.parse("2026-12-24T18:26:00Z")),
+                workoutActions.workoutFlow.value?.rest,
+            )
+            secondScene.nodeByText("1:30")
+
+            clickNode(secondScene, secondClock, secondScene.nodeByText("Дальше"))
+            waitUntil(secondClock, secondScene) { workoutActions.skipCalls == 1 }
+            repeat(5) { secondClock.render(secondScene) }
+            assertTrue(secondScene.nodes().none { it.text() == "Отдых" })
+            assertTrue(secondScene.nodes().any { it.text() == "Закончить упражнение" })
+        } finally {
+            secondScene.close()
+        }
+    }
+
+    @Test
+    fun noteIsTypedDelayedSavedOnLeavingAndIgnoresLateFlow() = withLocale(ru) {
+        val item = fakeWorkoutItem("i-row", "row", weightStepGrams = 2500)
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            assertEquals("", scene.noteFieldText())
+
+            // A late note from the flow fills the empty field.
+            workoutActions.notesFlow.value = mapOf("row" to "Из базы")
+            repeat(3) { clock.render(scene) }
+            assertEquals("Из базы", scene.noteFieldText())
+
+            // Typing is kept when the flow arrives late again.
+            scene.setNoteText("Локти")
+            clock.render(scene)
+            workoutActions.notesFlow.value = mapOf("row" to "Другое")
+            repeat(3) { clock.render(scene) }
+            assertEquals("Локти", scene.noteFieldText())
+            assertEquals(0, workoutActions.noteCalls)
+
+            // It is saved about 500 ms after the last change.
+            repeat(10) { clock.render(scene) }
+            assertEquals(0, workoutActions.noteCalls, "Note was saved too early")
+            repeat(40) { clock.render(scene) }
+            assertEquals(1, workoutActions.noteCalls)
+            assertEquals("row" to "Локти", workoutActions.savedNotes.last())
+
+            // Leaving the screen saves at once without waiting for the delay.
+            scene.setNoteText("Спина")
+            clock.render(scene)
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Workout, state.screen)
+            assertEquals(2, workoutActions.noteCalls)
+            assertEquals("row" to "Спина", workoutActions.savedNotes.last())
+
+            // Opening the card from the log also saves the typed note and keeps it.
+            clickNode(scene, clock, scene.nodeContaining("Тяга штанги в наклоне"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Log }
+            clock.settle(scene)
+            assertEquals("Спина", scene.noteFieldText())
+            scene.setNoteText("Ноги")
+            clock.render(scene)
+            clickNode(scene, clock, scene.nodeByDescription("Как делать"))
+            clock.settle(scene)
+            assertEquals(AppScreen.Card, state.screen)
+            assertEquals(3, workoutActions.noteCalls)
+            assertEquals("row" to "Ноги", workoutActions.savedNotes.last())
+
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Log, state.screen)
+            assertEquals("Ноги", scene.noteFieldText())
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun lateCorrectionShowsCorrectedSlotAndPreparesFromCorrectedSet() = withLocale(ru) {
+        val item = fakeWorkoutItem("i-row", "row", weightStepGrams = 2500)
+        val workoutActions = FakeWorkoutActions().apply {
+            deferEmits = true
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            state.log = state.log!!.copy(values = SetValues(weightGrams = 600_000, reps = 8))
+            clock.render(scene)
+            clickNode(scene, clock, scene.nodeByText("Записать подход 1"))
+            waitUntil(clock, scene) { workoutActions.logCalls == 1 }
+            repeat(5) { clock.render(scene) }
+            scene.nodeByText("600×8")
+
+            // Correct 600 kg into 60 kg while the workout flow is still late.
+            clickNode(scene, clock, scene.nodeByText("Исправить прошлый"))
+            clock.render(scene)
+            assertEquals("set-0", state.log?.correction?.setId)
+            state.log = state.log!!.copy(values = SetValues(weightGrams = 60_000, reps = 8))
+            clock.render(scene)
+            clickNode(scene, clock, scene.nodeByText("Сохранить исправление"))
+            waitUntil(clock, scene) { workoutActions.correctCalls == 1 }
+            repeat(5) { clock.render(scene) }
+            assertNull(state.log?.correction)
+            assertEquals(SetValues(weightGrams = 60_000, reps = 8), state.log?.values)
+            scene.nodeByText("60×8")
+            assertTrue(scene.nodes().none { it.text() == "600×8" })
+            assertEquals(0, workoutActions.workoutFlow.value?.items?.single()?.sets?.size)
+
+            workoutActions.deliver()
+            repeat(8) { clock.render(scene) }
+            val sets = workoutActions.workoutFlow.value?.items?.single()?.sets.orEmpty()
+            assertEquals(1, sets.size)
+            assertEquals(SetValues(weightGrams = 60_000, reps = 8), sets.single().values)
+            assertEquals(
+                1,
+                scene.nodes().count { node -> node.text() == "60×8" && node.boundsInRoot.width > 0f },
+                "The corrected set is shown twice",
+            )
+            assertEquals(SetValues(weightGrams = 60_000, reps = 8), state.log?.values)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun noteTypedAndSceneClosedBeforeDelayIsSavedOnce() = withLocale(ru) {
+        val item = fakeWorkoutItem("i-row", "row", weightStepGrams = 2500)
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        var closed = false
+        try {
+            repeat(5) { clock.render(scene) }
+            scene.setNoteText("Локти")
+            clock.render(scene)
+            assertEquals(0, workoutActions.noteCalls)
+            scene.close()
+            closed = true
+            assertEquals(1, workoutActions.noteCalls, "The note was not saved on dispose")
+            assertEquals("row" to "Локти", workoutActions.savedNotes.last())
+        } finally {
+            if (!closed) scene.close()
+        }
+    }
+
+    @Test
+    fun suspendedLogSetCompletesAfterSceneIsClosed() = withLocale(ru) {
+        val item = fakeWorkoutItem("i-row", "row", weightStepGrams = 2500)
+        val gate = CompletableDeferred<Unit>()
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+            logGate = gate
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        var closed = false
+        try {
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeByText("Записать подход 1"))
+            assertEquals(1, workoutActions.logCalls)
+            scene.close()
+            closed = true
+            gate.complete(Unit)
+
+            var completed = false
+            repeat(100) {
+                if (workoutActions.workoutFlow.value?.items?.single()?.sets?.size == 1) {
+                    completed = true
+                    return@repeat
+                }
+                Thread.sleep(5)
+            }
+            assertTrue(completed, "logSet did not complete after the scene was closed")
+            assertEquals(1, workoutActions.logCalls)
+        } finally {
+            if (!closed) scene.close()
+        }
+    }
+
+    @Test
+    fun activityRowShowsNotReady() = withLocale(ru) {
+        val item = fakeWorkoutItem("i-yoga", "yoga")
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply { openWorkout("w1") }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeContaining("Йога"))
+            repeat(3) { clock.render(scene) }
+            assertEquals(AppScreen.Workout, state.screen)
+            assertNull(state.log)
+            assertTrue(clock.render(scene).hasMessageBar(), "Activity message is not shown")
+            assertTrue(scene.nodes().any { it.text() == "Этот экран ещё не готов" })
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun removedItemReturnsFromLogToWorkout() = withLocale(ru) {
+        val item = fakeWorkoutItem("i-row", "row", weightStepGrams = 2500)
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            assertEquals(AppScreen.Log, state.screen)
+            workoutActions.workoutFlow.value = fakeWorkout("w1", items = emptyList())
+            repeat(8) { clock.render(scene) }
+            assertEquals(AppScreen.Workout, state.screen)
+            assertNull(state.log)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun appLogRu() = screenshots("app-log-ru", screens = listOf(TestScreen.NORMAL)) {
+        val dark = BybbTheme.colors == DarkBybbColors
+        val item = WorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            restSeconds = 90,
+            weightStepGrams = 2500,
+            prepSeconds = null,
+            plannedMinutes = null,
+            done = false,
+            sets = listOf(
+                WorkoutSet("s1", SetValues(weightGrams = 60_000, reps = 8), warmUp = false),
+                WorkoutSet("s2", SetValues(weightGrams = 60_000, reps = 8), warmUp = false),
+            ),
+            last = LastResult(
+                date = LocalDate(2026, 12, 21),
+                sets = listOf(
+                    WorkoutSet("l1", SetValues(weightGrams = 60_000, reps = 8), warmUp = false),
+                ),
+            ),
+        )
+        val flow = remember { MutableStateFlow(emptyList<Program>()) }
+        val actions = remember { FakeActions(flow) }
+        val workoutActions = remember {
+            FakeWorkoutActions().apply {
+                now = Instant.parse("2026-12-24T18:34:00Z")
+                workoutFlow.value = fakeWorkout("w1", name = "Спина и ноги", items = listOf(item))
+            }
+        }
+        val state = remember {
+            AppState().apply {
+                openWorkout("w1")
+                openLog(item, SetKind.WEIGHT_REPS)
+            }
+        }
+        BybbApp(
+            state = state,
+            programs = flow,
+            ownExercises = noOwn,
+            exerciseNotes = workoutActions.notesFlow,
+            actions = actions,
+            createExercise = noCreateExercise,
+            today = today,
+            dark = dark,
+            workout = workoutActions.workoutFlow,
+            workoutActions = workoutActions,
+            now = { Instant.parse("2026-12-24T18:34:00Z") },
+        )
     }
 
     private fun collectText(content: @Composable () -> String): String {
