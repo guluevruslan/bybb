@@ -6,6 +6,12 @@ import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
+import io.github.guluevruslan.bybb.ui.schedule.ReminderChoice
+import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
+import io.github.guluevruslan.bybb.ui.schedule.ScheduleMode
+import io.github.guluevruslan.bybb.ui.schedule.ScheduleSheet
+import io.github.guluevruslan.bybb.ui.schedule.ScheduleSheetState
+import kotlinx.datetime.DayOfWeek
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -946,6 +952,263 @@ class AppStateTest {
         assertEquals(AppScreen.EditProgram, restored.screen)
         restored.back()
         assertEquals(AppScreen.Program, restored.screen)
+    }
+
+    @Test
+    fun saverKeepsScheduleDraftsAndSheet() {
+        val state = AppState()
+        val formDraft = ScheduleDraft(
+            mode = ScheduleMode.MONTH,
+            dates = setOf(1, 15, 31),
+            timed = false,
+            reminder = ReminderChoice.OWN,
+            ownTime = 420,
+            ownDayBefore = true,
+        )
+        val editDraft = ScheduleDraft(
+            mode = ScheduleMode.WEEK,
+            days = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY),
+            everyDays = 5,
+            dates = setOf(3, 17),
+            timed = true,
+            minutes = 600,
+            perDay = true,
+            dayMinutes = mapOf(DayOfWeek.MONDAY to 540, DayOfWeek.FRIDAY to 720),
+            reminder = ReminderChoice.OWN,
+            ownLead = 45,
+            ownTime = 450,
+            ownDayBefore = true,
+        )
+        state.openProgram("p1")
+        state.openSchedule(editDraft)
+        state.schedule = formDraft
+        state.scheduleSheet = ScheduleSheetState.time(DayOfWeek.WEDNESDAY)
+
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+
+        assertEquals(AppScreen.Schedule, restored.screen)
+        assertTrue(restored.scheduleForProgram)
+        assertEquals("p1", restored.programId)
+        assertEquals(formDraft, restored.schedule)
+        assertEquals(editDraft, restored.scheduleEdit)
+        assertEquals(ScheduleSheetState.time(DayOfWeek.WEDNESDAY), restored.scheduleSheet)
+
+        restored.scheduleSheet = ScheduleSheetState.None
+        restored.finishSchedule(restored.scheduleId)
+        assertEquals(AppScreen.Program, restored.screen)
+    }
+
+    @Test
+    fun backFromScheduleClosesSheetsThenReturnsWithoutSaving() {
+        val state = AppState()
+        state.openNewProgram()
+        val formDraft = ScheduleDraft(
+            mode = ScheduleMode.EVERY,
+            everyDays = 2,
+            timed = true,
+            minutes = 480,
+        )
+        state.openSchedule(formDraft)
+        state.saveSchedule()
+        assertEquals(formDraft, state.schedule)
+        assertEquals(AppScreen.NewProgram, state.screen)
+
+        state.openSchedule(ScheduleDraft(mode = ScheduleMode.WEEK, days = setOf(DayOfWeek.TUESDAY)))
+        state.scheduleEdit = state.scheduleEdit.withReminder(ReminderChoice.OWN)
+        state.scheduleSheet = ScheduleSheetState.OwnReminder
+
+        state.back()
+        assertEquals(AppScreen.Schedule, state.screen)
+        assertEquals(ScheduleSheet.REMINDER, state.scheduleSheet.sheet)
+
+        state.back()
+        assertEquals(AppScreen.Schedule, state.screen)
+        assertEquals(ScheduleSheet.NONE, state.scheduleSheet.sheet)
+
+        state.scheduleSheet = ScheduleSheetState.time(DayOfWeek.MONDAY)
+        state.back()
+        assertEquals(AppScreen.Schedule, state.screen)
+        assertEquals(ScheduleSheet.NONE, state.scheduleSheet.sheet)
+
+        state.scheduleSheet = ScheduleSheetState.Reminder
+        state.back()
+        assertEquals(AppScreen.Schedule, state.screen)
+        assertEquals(ScheduleSheet.NONE, state.scheduleSheet.sheet)
+
+        state.back()
+        assertEquals(AppScreen.NewProgram, state.screen)
+        assertEquals(formDraft, state.schedule)
+        assertEquals(ScheduleDraft(), state.scheduleEdit)
+        assertEquals(ScheduleSheet.NONE, state.scheduleSheet.sheet)
+    }
+
+    @Test
+    fun openScheduleOnlyFromNewProgramOrCleanProgram() {
+        val draft = ScheduleDraft(mode = ScheduleMode.EVERY, everyDays = 2)
+        val state = AppState()
+        state.openSchedule(draft)
+        assertEquals(AppScreen.Home, state.screen)
+
+        state.openProgram("p1")
+        state.openMenu()
+        state.openSchedule(draft)
+        assertEquals(AppScreen.Program, state.screen)
+        assertEquals(0, state.scheduleId)
+        state.closeMenu()
+
+        state.openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
+        state.openSchedule(draft)
+        assertEquals(AppScreen.Program, state.screen)
+        assertEquals(0, state.scheduleId)
+        state.back()
+        assertNull(state.sheet)
+
+        val draftIdBefore = state.draftId
+        state.openSchedule(draft)
+        assertEquals(AppScreen.Schedule, state.screen)
+        assertTrue(state.scheduleForProgram)
+        assertEquals(draft, state.scheduleEdit)
+        assertEquals(1, state.scheduleId)
+        assertEquals(draftIdBefore, state.draftId)
+
+        // A second call does not push another screen.
+        state.openSchedule(ScheduleDraft())
+        assertEquals(AppScreen.Schedule, state.screen)
+        assertEquals(draft, state.scheduleEdit)
+        state.back()
+        assertEquals(AppScreen.Program, state.screen)
+
+        // EditProgram does not open the schedule.
+        state.openEditProgram("Push", ProgramColor.MAIN[1], emptyList())
+        state.openSchedule(draft)
+        assertEquals(AppScreen.EditProgram, state.screen)
+        state.back()
+
+        // Picker does not open the schedule.
+        state.openPicker()
+        state.openSchedule(draft)
+        assertEquals(AppScreen.Picker, state.screen)
+        state.back()
+        state.back()
+        assertEquals(AppScreen.Home, state.screen)
+
+        // The form opens the schedule without changing draftId.
+        state.openNewProgram()
+        val formDraftId = state.draftId
+        val formDraft = ScheduleDraft(mode = ScheduleMode.EVERY, everyDays = 4)
+        state.openSchedule(formDraft)
+        assertEquals(AppScreen.Schedule, state.screen)
+        assertFalse(state.scheduleForProgram)
+        assertEquals(formDraftId, state.draftId)
+        assertEquals(formDraft, state.scheduleEdit)
+        state.back()
+        assertEquals(AppScreen.NewProgram, state.screen)
+        assertFalse(state.scheduleForProgram)
+    }
+
+    @Test
+    fun saveScheduleForFormOnlyWithValidDraft() {
+        val state = AppState()
+        state.openNewProgram()
+        state.openSchedule(ScheduleDraft(mode = ScheduleMode.WEEK))
+        state.saveSchedule()
+        assertEquals(AppScreen.Schedule, state.screen)
+        assertEquals(ScheduleDraft(), state.schedule)
+
+        val valid = ScheduleDraft(mode = ScheduleMode.EVERY, everyDays = 3, timed = true, minutes = 600)
+        state.scheduleEdit = valid
+        state.saveSchedule()
+        assertEquals(AppScreen.NewProgram, state.screen)
+        assertEquals(valid, state.schedule)
+
+        // On the program schedule saveSchedule does nothing.
+        state.back()
+        state.openProgram("p1")
+        state.openSchedule(ScheduleDraft(mode = ScheduleMode.EVERY, everyDays = 2))
+        val programDraft = state.scheduleEdit
+        state.saveSchedule()
+        assertEquals(AppScreen.Schedule, state.screen)
+        assertEquals(programDraft, state.scheduleEdit)
+        assertEquals(valid, state.schedule)
+    }
+
+    @Test
+    fun finishScheduleClosesOnlyItsOwnOpening() {
+        val state = AppState()
+        state.openProgram("p1")
+        state.openSchedule(ScheduleDraft(mode = ScheduleMode.EVERY))
+        val first = state.scheduleId
+        state.back()
+        assertEquals(AppScreen.Program, state.screen)
+
+        state.openSchedule(ScheduleDraft(mode = ScheduleMode.EVERY))
+        val second = state.scheduleId
+        assertTrue(second != first)
+        state.scheduleSheet = ScheduleSheetState.OwnReminder
+        state.finishSchedule(first)
+        assertEquals(AppScreen.Schedule, state.screen)
+        assertEquals(ScheduleSheet.OWN_REMINDER, state.scheduleSheet.sheet)
+
+        state.finishSchedule(second)
+        assertEquals(AppScreen.Program, state.screen)
+        assertEquals(ScheduleSheet.NONE, state.scheduleSheet.sheet)
+        assertEquals(ScheduleDraft(), state.scheduleEdit)
+
+        // On Program any completion is ignored.
+        state.finishSchedule(second)
+        assertEquals(AppScreen.Program, state.screen)
+
+        // On the form schedule any completion is ignored.
+        state.back()
+        state.openNewProgram()
+        state.openSchedule(ScheduleDraft())
+        state.finishSchedule(state.scheduleId)
+        assertEquals(AppScreen.Schedule, state.screen)
+    }
+
+    @Test
+    fun openNewProgramResetsSchedule() {
+        val state = AppState()
+        state.openNewProgram()
+        state.openSchedule(ScheduleDraft(mode = ScheduleMode.EVERY, everyDays = 3))
+        state.saveSchedule()
+        state.scheduleSheet = ScheduleSheetState.Reminder
+        assertEquals(ScheduleMode.EVERY, state.schedule.mode)
+        state.back()
+
+        state.openNewProgram()
+
+        assertEquals(ScheduleDraft(), state.schedule)
+        assertEquals(ScheduleDraft(), state.scheduleEdit)
+        assertEquals(ScheduleSheet.NONE, state.scheduleSheet.sheet)
+    }
+
+    @Test
+    fun leavingProgramOrFinishingFormClearsScheduleState() {
+        val state = AppState()
+        state.openProgram("p1")
+        state.openSchedule(ScheduleDraft(mode = ScheduleMode.EVERY, everyDays = 2))
+        state.schedule = ScheduleDraft(mode = ScheduleMode.EVERY, everyDays = 5)
+
+        state.leaveProgram("p1")
+
+        assertEquals(AppScreen.Home, state.screen)
+        assertEquals(ScheduleDraft(), state.schedule)
+        assertEquals(ScheduleDraft(), state.scheduleEdit)
+        assertEquals(ScheduleSheet.NONE, state.scheduleSheet.sheet)
+
+        state.openNewProgram()
+        state.openSchedule(ScheduleDraft(mode = ScheduleMode.EVERY, everyDays = 3))
+        state.saveSchedule()
+        assertEquals(ScheduleMode.EVERY, state.schedule.mode)
+        state.scheduleSheet = ScheduleSheetState.Reminder
+
+        state.finishNewProgram(state.draftId, "p2")
+
+        assertEquals(AppScreen.Program, state.screen)
+        assertEquals(ScheduleDraft(), state.schedule)
+        assertEquals(ScheduleDraft(), state.scheduleEdit)
+        assertEquals(ScheduleSheet.NONE, state.scheduleSheet.sheet)
     }
 
     private fun save(state: AppState): Any? =

@@ -17,6 +17,13 @@ import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
 import io.github.guluevruslan.bybb.ui.item.itemKind
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
+import io.github.guluevruslan.bybb.ui.schedule.ReminderChoice
+import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
+import io.github.guluevruslan.bybb.ui.schedule.ScheduleMode
+import io.github.guluevruslan.bybb.ui.schedule.ScheduleSheet
+import io.github.guluevruslan.bybb.ui.schedule.ScheduleSheetState
+import io.github.guluevruslan.bybb.ui.schedule.dayIndex
+import io.github.guluevruslan.bybb.ui.schedule.weekDays
 
 enum class AppScreen {
     Home,
@@ -24,6 +31,7 @@ enum class AppScreen {
     EditProgram,
     Program,
     Picker,
+    Schedule,
 }
 
 enum class ProgramMenu {
@@ -47,6 +55,10 @@ class AppState internal constructor(
     programId: String? = null,
     menu: ProgramMenu = ProgramMenu.NONE,
     sheetIsNew: Boolean = false,
+    schedule: ScheduleDraft = ScheduleDraft(),
+    scheduleEdit: ScheduleDraft = ScheduleDraft(),
+    scheduleSheet: ScheduleSheetState = ScheduleSheetState.None,
+    scheduleId: Int = 0,
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -96,8 +108,20 @@ class AppState internal constructor(
     var menu: ProgramMenu by mutableStateOf(menu)
         private set
 
+    var schedule by mutableStateOf(schedule)
+
+    var scheduleEdit by mutableStateOf(scheduleEdit)
+
+    var scheduleSheet by mutableStateOf(scheduleSheet)
+
+    var scheduleId: Int = scheduleId
+
     val pickerForProgram: Boolean
         get() = stack.lastOrNull() == AppScreen.Picker &&
+            stack.dropLast(1).lastOrNull() == AppScreen.Program
+
+    val scheduleForProgram: Boolean
+        get() = stack.lastOrNull() == AppScreen.Schedule &&
             stack.dropLast(1).lastOrNull() == AppScreen.Program
 
     val editsProgramDirectly: Boolean
@@ -118,6 +142,9 @@ class AppState internal constructor(
         sheet = null
         sheetIsNew = false
         menu = ProgramMenu.NONE
+        schedule = ScheduleDraft()
+        scheduleEdit = ScheduleDraft()
+        scheduleSheet = ScheduleSheetState.None
         stack.add(AppScreen.NewProgram)
     }
 
@@ -148,6 +175,32 @@ class AppState internal constructor(
 
     fun moveItem(from: Int, to: Int) {
         items = items.moved(from, to)
+    }
+
+    fun openSchedule(draft: ScheduleDraft) {
+        val allowed = screen == AppScreen.NewProgram ||
+            (screen == AppScreen.Program && menu == ProgramMenu.NONE && sheet == null)
+        if (!allowed) return
+        scheduleEdit = draft
+        scheduleSheet = ScheduleSheetState.None
+        scheduleId += 1
+        stack.add(AppScreen.Schedule)
+    }
+
+    fun saveSchedule() {
+        if (screen != AppScreen.Schedule || scheduleForProgram) return
+        if (scheduleEdit.problem != null) return
+        schedule = scheduleEdit
+        scheduleEdit = ScheduleDraft()
+        scheduleSheet = ScheduleSheetState.None
+        stack.removeAt(stack.lastIndex)
+    }
+
+    fun finishSchedule(token: Int) {
+        if (screen != AppScreen.Schedule || !scheduleForProgram || scheduleId != token) return
+        scheduleEdit = ScheduleDraft()
+        scheduleSheet = ScheduleSheetState.None
+        stack.removeAt(stack.lastIndex)
     }
 
     fun removeItem(exerciseId: String) {
@@ -272,6 +325,9 @@ class AppState internal constructor(
         name = ""
         color = ProgramColor.MAIN.first()
         items = emptyList()
+        schedule = ScheduleDraft()
+        scheduleEdit = ScheduleDraft()
+        scheduleSheet = ScheduleSheetState.None
     }
 
     fun back() {
@@ -282,6 +338,18 @@ class AppState internal constructor(
             }
             colorSheet -> colorSheet = false
             menu != ProgramMenu.NONE -> menu = ProgramMenu.NONE
+            screen == AppScreen.Schedule -> {
+                when (scheduleSheet.sheet) {
+                    ScheduleSheet.NONE -> {
+                        scheduleEdit = ScheduleDraft()
+                        scheduleSheet = ScheduleSheetState.None
+                        stack.removeAt(stack.lastIndex)
+                    }
+                    ScheduleSheet.OWN_REMINDER ->
+                        scheduleSheet = ScheduleSheetState(ScheduleSheet.REMINDER)
+                    else -> scheduleSheet = ScheduleSheetState.None
+                }
+            }
             stack.size > 1 -> {
                 val leaving = stack.removeAt(stack.lastIndex)
                 if (leaving == AppScreen.Program) {
@@ -309,6 +377,9 @@ class AppState internal constructor(
         sheetIsNew = false
         menu = ProgramMenu.NONE
         items = emptyList()
+        schedule = ScheduleDraft()
+        scheduleEdit = ScheduleDraft()
+        scheduleSheet = ScheduleSheetState.None
         this.programId = programId
         stack[stack.lastIndex] = AppScreen.Program
     }
@@ -347,7 +418,14 @@ class AppState internal constructor(
                     state.programId ?: "",
                     state.menu.name,
                     state.sheetIsNew,
-                )
+                ) +
+                    draftValues(state.schedule) +
+                    draftValues(state.scheduleEdit) +
+                    listOf(
+                        state.scheduleSheet.sheet.name,
+                        state.scheduleSheet.timeDay?.let { dayIndex(it) } ?: -1,
+                        state.scheduleId,
+                    )
             },
             restore = { values ->
                 val screens = (values[0] as String)
@@ -403,9 +481,62 @@ class AppState internal constructor(
                     programId = savedProgramId.ifEmpty { null },
                     menu = ProgramMenu.valueOf(values[26] as String),
                     sheetIsNew = values[27] as Boolean,
+                    schedule = draftAt(values, 28),
+                    scheduleEdit = draftAt(values, 41),
+                    scheduleSheet = ScheduleSheetState(
+                        sheet = ScheduleSheet.valueOf(values[54] as String),
+                        timeDay = (values[55] as Int).let { index ->
+                            if (index < 0) null else weekDays[index]
+                        },
+                    ),
+                    scheduleId = values[56] as Int,
                 )
             },
         )
+
+        private fun draftValues(draft: ScheduleDraft): List<Any> {
+            val dayMinutes = draft.dayMinutes
+            val minuteDays = dayMinutes.keys.sortedBy { dayIndex(it) }
+            return listOf(
+                draft.mode.name,
+                draft.days.map { dayIndex(it) }.sorted(),
+                draft.everyDays,
+                draft.dates.sorted(),
+                draft.timed,
+                draft.minutes,
+                draft.perDay,
+                minuteDays.map { dayIndex(it) },
+                minuteDays.map { dayMinutes.getValue(it) },
+                draft.reminder.name,
+                draft.ownLead,
+                draft.ownTime,
+                draft.ownDayBefore,
+            )
+        }
+
+        private fun draftAt(values: List<Any?>, start: Int): ScheduleDraft {
+            val days = values[start + 1] as List<*>
+            val dates = values[start + 3] as List<*>
+            val minuteDays = values[start + 7] as List<*>
+            val minuteValues = values[start + 8] as List<*>
+            val dayMinutes = minuteDays.indices.associate { index ->
+                weekDays[minuteDays[index] as Int] to (minuteValues[index] as Int)
+            }
+            return ScheduleDraft(
+                mode = ScheduleMode.valueOf(values[start] as String),
+                days = days.map { weekDays[it as Int] }.toSet(),
+                everyDays = values[start + 2] as Int,
+                dates = dates.map { it as Int }.toSet(),
+                timed = values[start + 4] as Boolean,
+                minutes = values[start + 5] as Int,
+                perDay = values[start + 6] as Boolean,
+                dayMinutes = dayMinutes,
+                reminder = ReminderChoice.valueOf(values[start + 9] as String),
+                ownLead = values[start + 10] as Int,
+                ownTime = values[start + 11] as Int,
+                ownDayBefore = values[start + 12] as Boolean,
+            )
+        }
     }
 }
 

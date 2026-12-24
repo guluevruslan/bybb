@@ -86,6 +86,8 @@ import io.github.guluevruslan.bybb.ui.program.ProgramStart
 import io.github.guluevruslan.bybb.ui.program.ProgramState
 import io.github.guluevruslan.bybb.ui.program.countText
 import io.github.guluevruslan.bybb.ui.program.scheduleText
+import io.github.guluevruslan.bybb.ui.schedule.ScheduleScreen
+import io.github.guluevruslan.bybb.ui.schedule.toDraft
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -144,6 +146,7 @@ fun BybbApp(
             state.menu,
             state.sheet?.exerciseId,
             state.colorSheet,
+            state.scheduleSheet,
         )
         var settledLayer by remember { mutableStateOf(layer) }
         val blocked = settledLayer != layer
@@ -207,6 +210,7 @@ fun BybbApp(
         val focusManager = LocalFocusManager.current
         var creating by remember { mutableStateOf(false) }
         var savingEdit by remember { mutableStateOf(false) }
+        var savingSchedule by remember { mutableStateOf(false) }
         val writes = remember { Mutex() }
 
         fun changeItems(change: (List<ProgramItem>) -> List<ProgramItem>) {
@@ -251,10 +255,11 @@ fun BybbApp(
                     }
 
                     AppScreen.NewProgram -> {
+                        val chosenSchedule = state.schedule.toSchedule()
                         val formState = NewProgramState(
                             name = state.name,
                             color = state.color,
-                            scheduleText = null,
+                            scheduleText = if (chosenSchedule != null) scheduleText(chosenSchedule) else null,
                             items = state.items.mapNotNull { draft ->
                                 val entry = Catalog.byId(draft.exerciseId) ?: return@mapNotNull null
                                 NewProgramItem(
@@ -275,7 +280,10 @@ fun BybbApp(
                                 if (open) focusManager.clearFocus()
                                 state.colorSheet = open
                             },
-                            onSchedule = { showMessage(notReady) },
+                            onSchedule = {
+                                focusManager.clearFocus()
+                                state.openSchedule(state.schedule)
+                            },
                             onAddItem = {
                                 focusManager.clearFocus()
                                 state.openPicker()
@@ -292,7 +300,7 @@ fun BybbApp(
                                     val draft = NewProgram(
                                         name = state.name.trim(),
                                         color = state.color,
-                                        schedule = null,
+                                        schedule = state.schedule.toSchedule(),
                                         items = state.items.map { it.toProgramItem() },
                                     )
                                     scope.launch {
@@ -399,13 +407,63 @@ fun BybbApp(
                                         items = program.items.mapNotNull { it.toDraft(separator) },
                                     )
                                 },
-                                onSchedule = { showMessage(notReady) },
+                                onSchedule = { state.openSchedule(program.schedule.toDraft()) },
                                 onStart = { showMessage(notReady) },
                                 onResume = { showMessage(notReady) },
                                 onRemoveItem = ::removeItem,
                                 onMessage = showMessage,
                                 focusManager = focusManager,
                                 scope = scope,
+                            )
+                        }
+                    }
+
+                    AppScreen.Schedule -> {
+                        if (state.scheduleForProgram) {
+                            if (program != null) {
+                                ScheduleScreen(
+                                    draft = state.scheduleEdit,
+                                    sheet = state.scheduleSheet,
+                                    backTitle = program.name,
+                                    programName = program.name,
+                                    onBack = state::back,
+                                    onDraft = { state.scheduleEdit = it },
+                                    onSheet = { state.scheduleSheet = it },
+                                    onSave = {
+                                        focusManager.clearFocus()
+                                        if (!savingSchedule) {
+                                            savingSchedule = true
+                                            val token = state.scheduleId
+                                            val id = program.id
+                                            val schedule = state.scheduleEdit.toSchedule()
+                                            scope.launch {
+                                                try {
+                                                    writes.withLock {
+                                                        actions.setSchedule(id, schedule)
+                                                    }
+                                                    state.finishSchedule(token)
+                                                } catch (error: CancellationException) {
+                                                    throw error
+                                                } catch (_: Exception) {
+                                                    showMessage(saveChangesFailed)
+                                                } finally {
+                                                    savingSchedule = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                )
+                            }
+                        } else {
+                            ScheduleScreen(
+                                draft = state.scheduleEdit,
+                                sheet = state.scheduleSheet,
+                                backTitle = stringResource(Res.string.new_program),
+                                programName = state.name,
+                                onBack = state::back,
+                                onDraft = { state.scheduleEdit = it },
+                                onSheet = { state.scheduleSheet = it },
+                                onSave = state::saveSchedule,
                             )
                         }
                     }

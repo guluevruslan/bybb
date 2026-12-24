@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.Catalog
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
@@ -27,6 +28,9 @@ import io.github.guluevruslan.bybb.ui.item.ItemKind
 import io.github.guluevruslan.bybb.ui.item.catalogDetails
 import io.github.guluevruslan.bybb.ui.item.itemDetails
 import io.github.guluevruslan.bybb.ui.item.toDraft
+import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
+import io.github.guluevruslan.bybb.ui.schedule.ScheduleMode
+import io.github.guluevruslan.bybb.ui.schedule.toDraft
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
 import io.github.guluevruslan.bybb.ui.theme.LightBybbColors
@@ -169,6 +173,23 @@ class BybbAppTest {
                 if (it.id == id) it.copy(name = name, color = color, items = items) else it
             }
             publish()
+        }
+
+        var scheduleCalls = 0
+        var scheduleGate: CompletableDeferred<Unit>? = null
+        var scheduleError: Exception? = null
+        var deferScheduleDelivery = false
+        val schedules = mutableListOf<Pair<String, Schedule?>>()
+
+        override suspend fun setSchedule(id: String, schedule: Schedule?) {
+            scheduleCalls += 1
+            scheduleGate?.await()
+            scheduleError?.let { throw it }
+            val program = stored.firstOrNull { it.id == id }
+                ?: throw IllegalArgumentException("Program $id does not exist")
+            schedules += id to schedule
+            stored = stored.map { if (it.id == id) it.copy(schedule = schedule) else it }
+            if (!deferScheduleDelivery) publish()
         }
 
         override suspend fun copy(id: String, name: String): String {
@@ -1758,6 +1779,432 @@ class BybbAppTest {
         )
     }
 
+    @Test
+    fun scheduleFromProgramScreenIsSavedAndShown() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("Спина")))
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+
+            val row = scene.nodeContaining("Не задано")
+            clock.click(scene, row.center().x, row.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.Schedule, state.screen)
+            assertTrue(state.scheduleForProgram)
+            assertTrue(scene.nodes().any { it.text() == "Для программы «Спина»" })
+
+            val every = scene.nodeContaining("Раз в несколько дней")
+            clock.click(scene, every.center().x, every.center().y)
+            clock.render(scene)
+            assertEquals(ScheduleMode.EVERY, state.scheduleEdit.mode)
+
+            val save = scene.nodeContaining("Сохранить")
+            clock.click(scene, save.center().x, save.center().y)
+            repeat(10) { clock.render(scene) }
+
+            val expected = ScheduleDraft(mode = ScheduleMode.EVERY).toSchedule()
+            assertEquals(1, actions.scheduleCalls)
+            assertEquals("id-Спина", actions.schedules.single().first)
+            assertEquals(expected, actions.schedules.single().second)
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals(expected, flow.value.single().schedule)
+            assertTrue(scene.nodes().any { "Каждые 3 дня" in it.text() })
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun lateProgramListStillShowsSavedSchedule() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("Спина")))
+        val actions = FakeActions(flow).apply { deferScheduleDelivery = true }
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            val row = scene.nodeContaining("Не задано")
+            clock.click(scene, row.center().x, row.center().y)
+            clock.settle(scene)
+            val every = scene.nodeContaining("Раз в несколько дней")
+            clock.click(scene, every.center().x, every.center().y)
+            clock.render(scene)
+            val save = scene.nodeContaining("Сохранить")
+            clock.click(scene, save.center().x, save.center().y)
+            repeat(10) { clock.render(scene) }
+
+            val expected = ScheduleDraft(mode = ScheduleMode.EVERY).toSchedule()
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals(1, actions.scheduleCalls)
+            assertEquals(expected, actions.stored.single().schedule)
+            assertNull(flow.value.single().schedule)
+
+            actions.deliverStored()
+            repeat(10) { clock.render(scene) }
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals(expected, flow.value.single().schedule)
+            assertTrue(scene.nodes().any { "Каждые 3 дня" in it.text() })
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun scheduleBackWithoutSavingChangesNothing() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("Спина")))
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            val row = scene.nodeContaining("Не задано")
+            clock.click(scene, row.center().x, row.center().y)
+            clock.settle(scene)
+            val every = scene.nodeContaining("Раз в несколько дней")
+            clock.click(scene, every.center().x, every.center().y)
+            clock.render(scene)
+            assertEquals(ScheduleMode.EVERY, state.scheduleEdit.mode)
+
+            clock.click(scene, 15f, 34f)
+            clock.settle(scene)
+
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals(0, actions.scheduleCalls)
+            assertNull(flow.value.single().schedule)
+            assertEquals(ScheduleDraft(), state.scheduleEdit)
+            assertTrue(scene.nodes().any { "Не задано" in it.text() })
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun noScheduleSavesNull() = withLocale(ru) {
+        val current = ScheduleDraft(mode = ScheduleMode.EVERY).toSchedule()
+        val flow = MutableStateFlow(listOf(program("Спина").copy(schedule = current)))
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            val row = scene.nodeContaining("Каждые 3 дня")
+            clock.click(scene, row.center().x, row.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.Schedule, state.screen)
+            assertTrue(scene.nodes().any { it.text() == "Каждые 3 дня" })
+
+            val none = scene.nodeContaining("Без расписания")
+            clock.click(scene, none.center().x, none.center().y)
+            clock.render(scene)
+            val save = scene.nodeContaining("Сохранить")
+            clock.click(scene, save.center().x, save.center().y)
+            repeat(10) { clock.render(scene) }
+
+            assertEquals(1, actions.scheduleCalls)
+            assertNull(actions.schedules.single().second)
+            assertEquals(AppScreen.Program, state.screen)
+            assertNull(flow.value.single().schedule)
+            assertTrue(scene.nodes().any { "Не задано" in it.text() })
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun formKeepsScheduleAfterPickerAndPassesItToCreate() = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 195f, 492f)
+            clock.settle(scene)
+            assertEquals(AppScreen.NewProgram, state.screen)
+            state.name = "Ноги дома"
+            clock.render(scene)
+
+            val placeholder = scene.nodeContaining("По желанию: дни, время, напоминания")
+            clock.click(scene, placeholder.center().x, placeholder.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.Schedule, state.screen)
+            assertTrue(scene.nodes().any { it.text() == "Для программы «Ноги дома»" })
+            assertTrue(scene.nodes().any { it.text() == "Новая программа" })
+
+            val every = scene.nodeContaining("Раз в несколько дней")
+            clock.click(scene, every.center().x, every.center().y)
+            clock.render(scene)
+            val save = scene.nodeContaining("Сохранить")
+            clock.click(scene, save.center().x, save.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.NewProgram, state.screen)
+            val expected = assertNotNull(ScheduleDraft(mode = ScheduleMode.EVERY).toSchedule())
+            assertEquals(ScheduleDraft(mode = ScheduleMode.EVERY), state.schedule)
+            scene.nodeContaining("Каждые 3 дня")
+
+            val choose = scene.nodeContaining("Выбрать")
+            clock.click(scene, choose.center().x, choose.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+            clock.click(scene, 15f, 34f)
+            clock.settle(scene)
+            assertEquals(AppScreen.NewProgram, state.screen)
+            assertEquals(ScheduleDraft(mode = ScheduleMode.EVERY), state.schedule)
+            scene.nodeContaining("Каждые 3 дня")
+
+            state.name = "Ноги"
+            clock.render(scene)
+            val create = scene.nodeContaining("Создать программу")
+            clock.click(scene, create.center().x, create.center().y)
+            repeat(10) { clock.render(scene) }
+
+            assertEquals(1, actions.created.size)
+            assertEquals("Ноги", actions.created.single().name)
+            assertEquals(expected, actions.created.single().schedule)
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals(expected, flow.value.single().schedule)
+            clock.settle(scene)
+
+            val row = scene.nodeContaining("Каждые 3 дня")
+            clock.click(scene, row.center().x, row.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.Schedule, state.screen)
+            assertEquals(expected.toDraft(), state.scheduleEdit)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun failingScheduleSaveShowsMessageAndStays() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("Спина")))
+        val actions = FakeActions(flow).apply {
+            scheduleError = IllegalStateException("Save failed")
+        }
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            val row = scene.nodeContaining("Не задано")
+            clock.click(scene, row.center().x, row.center().y)
+            clock.settle(scene)
+            val every = scene.nodeContaining("Раз в несколько дней")
+            clock.click(scene, every.center().x, every.center().y)
+            clock.render(scene)
+            val save = scene.nodeContaining("Сохранить")
+            clock.click(scene, save.center().x, save.center().y)
+            repeat(3) { clock.render(scene) }
+
+            assertEquals(1, actions.scheduleCalls)
+            assertEquals(AppScreen.Schedule, state.screen)
+            assertEquals(ScheduleMode.EVERY, state.scheduleEdit.mode)
+            assertNull(flow.value.single().schedule)
+            assertTrue(clock.render(scene).hasMessageBar(), "Save error message is not shown")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun doubleTapOnScheduleSaveWritesOnce() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("Спина")))
+        val gate = CompletableDeferred<Unit>()
+        val actions = FakeActions(flow).apply { scheduleGate = gate }
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            val row = scene.nodeContaining("Не задано")
+            clock.click(scene, row.center().x, row.center().y)
+            clock.settle(scene)
+            val every = scene.nodeContaining("Раз в несколько дней")
+            clock.click(scene, every.center().x, every.center().y)
+            clock.render(scene)
+            val save = scene.nodeContaining("Сохранить")
+            clock.click(scene, save.center().x, save.center().y)
+            clock.click(scene, save.center().x, save.center().y)
+            assertEquals(1, actions.scheduleCalls)
+            assertEquals(AppScreen.Schedule, state.screen)
+
+            gate.complete(Unit)
+            for (frame in 0 until 20) {
+                clock.render(scene)
+                if (state.screen == AppScreen.Program) break
+            }
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals(1, actions.scheduleCalls)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun staleScheduleSaveDoesNotCloseAnotherSchedule() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("Спина")))
+        val gate = CompletableDeferred<Unit>()
+        val actions = FakeActions(flow).apply { scheduleGate = gate }
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            val row = scene.nodeContaining("Не задано")
+            clock.click(scene, row.center().x, row.center().y)
+            clock.settle(scene)
+            val every = scene.nodeContaining("Раз в несколько дней")
+            clock.click(scene, every.center().x, every.center().y)
+            clock.render(scene)
+            val save = scene.nodeContaining("Сохранить")
+            clock.click(scene, save.center().x, save.center().y)
+            assertEquals(1, actions.scheduleCalls)
+            assertEquals(AppScreen.Schedule, state.screen)
+
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+
+            val reopened = scene.nodeContaining("Не задано")
+            clock.click(scene, reopened.center().x, reopened.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.Schedule, state.screen)
+            val secondEdit = state.scheduleEdit
+            val secondToken = state.scheduleId
+
+            gate.complete(Unit)
+            repeat(20) { clock.render(scene) }
+
+            assertEquals(AppScreen.Schedule, state.screen)
+            assertEquals(secondToken, state.scheduleId)
+            assertEquals(secondEdit, state.scheduleEdit)
+            assertEquals(1, actions.scheduleCalls)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun programDeletedWhileScheduleOpenLeadsHome() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("Спина")))
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            val row = scene.nodeContaining("Не задано")
+            clock.click(scene, row.center().x, row.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.Schedule, state.screen)
+
+            actions.replaceStored(emptyList())
+            repeat(10) { clock.render(scene) }
+
+            assertEquals(AppScreen.Home, state.screen)
+            assertNull(state.programId)
+            assertFalse(state.canGoBack)
+            assertEquals(ScheduleDraft(), state.scheduleEdit)
+        } finally {
+            scene.close()
+        }
+    }
+
     private val screenshotItems = listOf(
         ProgramItem("i-pullup", "pullup", 120, null, null, null),
         ProgramItem("i-row", "row", 120, 2500, null, null),
@@ -1919,6 +2366,11 @@ class BybbAppTest {
         val rect = boundsInRoot
         return Offset(rect.center.x, rect.center.y)
     }
+
+    private fun ImageComposeScene.nodeContaining(text: String): SemanticsNode =
+        nodes().firstOrNull { node ->
+            text in node.text() && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+        } ?: error("Node containing '$text' was not found")
 
     private fun ImageComposeScene.nodeByText(text: String, prefix: Boolean = false): SemanticsNode =
         nodes().firstOrNull { node ->
