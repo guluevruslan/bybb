@@ -44,7 +44,9 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
 - Warm-up sets are marked and excluded from statistics and records.
 - Rest timer with a notification.
 - Last result, a note for each exercise, correction of the previous set.
-- Exercise catalogue with muscle groups, search and the user's own exercises. The first release has 100 to 150 exercises.
+- Exercise catalogue with muscle groups and the user's own exercises. It opens on all groups. Search works in every
+  app language at once (a Russian interface also finds English names), tolerates typos and the wrong keyboard layout,
+  and knows synonyms. The first release has 100 to 150 exercises.
 - History with a calendar. Past workouts can be edited and deleted.
 - Summary with records after a workout.
 - Export, and import of the FitBot history.
