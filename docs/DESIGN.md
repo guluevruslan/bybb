@@ -96,7 +96,15 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
 - With no programs, Workouts shows one card with "Create program". With no workouts, History shows the calendar and one
   line of explanation, without the export button.
 - Summary with records after a workout.
-- Export. The FitBot history is not imported (user's decision).
+- Export: one Markdown file for a month, three months or all time, in the same format as FitBot (current programs, then
+  workouts from oldest to newest, without the open one). The screen shows the number of workouts and a preview, and offers
+  to send the file or to save it. With no workouts in the period there are no buttons. The FitBot history is not imported
+  (user's decision).
+- Backup screen. The system backup is only described: Android runs it by itself about once a day on Wi-Fi while the phone
+  is idle, and an app cannot start it. The time shown is when our backup agent last ran. A file holds the whole diary
+  without a password, which the screen says. Restoring compares the file with the phone and replaces everything after a
+  confirmation that also offers to save the current data first. It is not possible during a workout. It is offered on the
+  first launch too. A wrong or damaged file changes nothing and is reported.
 
 Later: supersets, planned sets and reps, RPE, estimated one-rep maximum, weight suggestions, plate calculator.
 
@@ -184,8 +192,8 @@ theme value; only black is shown differently in the dark theme.
 
 ## Open questions
 
-- Backup details to check before implementation: the size limit of the system backup (progress photos will need another
-  way), its encryption, and whether the app can show the time of the last backup as in the mockup.
+- System backup facts (developer.android.com, December 2026): at most 25 MB per app, above that nothing is uploaded, so
+  progress photos will need another way; end-to-end encrypted from Android 9 when the phone has a screen lock.
 - Reminders, to check before implementation: the notification permission is asked when the first reminder is switched on,
   not at launch; whether an exact alarm is needed or a few minutes of delay are fine; reminders must be set again after a
   reboot and a time zone change; behaviour on ColorOS, which limits background work.
