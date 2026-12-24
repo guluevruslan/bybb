@@ -107,7 +107,9 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
   then with the system request. A refusal is not repeated; they can be switched on in the settings. During rest a
   notification shows the time left with +30 s and skip; at the end it signals the next set; a reminder offers to start or
   to be reminded in 30 minutes.
-- The order of exercises in a program or a workout is changed with up and down buttons on its own screen.
+- The order of exercises in a program or a workout is changed on its own screen by dragging a row by the
+  handle on its right. The list scrolls when a row is dragged to its edge. For screen readers the handle has "move up" and
+  "move down" actions.
 - The start time of the current workout can be corrected on the time wheels, but not into the future. A workout has a note,
   which goes into its summary, and an exercise has a note on technique, shown on its card.
 - Units of weight: kilograms or pounds. The database always stores grams, only the display changes.
