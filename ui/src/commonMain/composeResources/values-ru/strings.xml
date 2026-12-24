@@ -51,4 +51,18 @@
     <string name="status_last_today">Была сегодня</string>
     <string name="status_last_yesterday">Была вчера</string>
     <string name="status_last_date">Была %1$s</string>
+    <string name="untitled">Без названия</string>
+    <string name="name">Название</string>
+    <string name="name_placeholder">Например, спина или ноги</string>
+    <string name="color_label">Цвет</string>
+    <string name="another_color">Другой цвет</string>
+    <string name="color_number">Цвет %1$d</string>
+    <string name="color_hint">Этим цветом тренировки отмечены в календаре.</string>
+    <string name="schedule">Расписание</string>
+    <string name="schedule_placeholder">По желанию: дни, время, напоминания</string>
+    <string name="exercises_section">Упражнения и занятия</string>
+    <string name="choose_exercise">Выбрать</string>
+    <string name="add_more">Добавить ещё</string>
+    <string name="enter_name">Введите название</string>
+    <string name="close">Закрыть</string>
 </resources>

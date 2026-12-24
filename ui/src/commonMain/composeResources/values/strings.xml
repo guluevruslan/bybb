@@ -49,4 +49,18 @@
     <string name="status_last_today">Last today</string>
     <string name="status_last_yesterday">Last yesterday</string>
     <string name="status_last_date">Last on %1$s</string>
+    <string name="untitled">Untitled</string>
+    <string name="name">Name</string>
+    <string name="name_placeholder">For example, back or legs</string>
+    <string name="color_label">Color</string>
+    <string name="another_color">Another color</string>
+    <string name="color_number">Color %1$d</string>
+    <string name="color_hint">This color marks the workouts in the calendar.</string>
+    <string name="schedule">Schedule</string>
+    <string name="schedule_placeholder">Optional: days, time, reminders</string>
+    <string name="exercises_section">Exercises and activities</string>
+    <string name="choose_exercise">Choose</string>
+    <string name="add_more">Add more</string>
+    <string name="enter_name">Enter a name</string>
+    <string name="close">Close</string>
 </resources>

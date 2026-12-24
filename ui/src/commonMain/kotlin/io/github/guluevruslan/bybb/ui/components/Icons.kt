@@ -28,6 +28,8 @@ enum class BybbIconKind(val path: String) {
     PLUS("M12 5 V19 M5 12 H19"),
     BARBELL("M4 9 V15 M8 6 V18 M16 6 V18 M20 9 V15 M8 12 H16"),
     CLOCK("M12 4 A8 8 0 1 0 12 20 A8 8 0 1 0 12 4 M12 8 V12 L15 14"),
+    BACK("M15 5 L8 12 L15 19"),
+    NEXT("M9 5 L16 12 L9 19"),
 }
 
 @Composable
