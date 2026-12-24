@@ -58,8 +58,11 @@ Later: supersets, planned sets and reps, RPE, estimated one-rep maximum, weight 
 
 ## Screens
 
-Workouts, Program, Workout in progress, Set logging, Workout summary, Exercises, Exercise card, New exercise,
-New program, History, Settings.
+Workouts, Program, Workout in progress, Set logging, Workout summary, Exercise picker, Exercise card, New
+exercise, New program, History, Settings.
+
+The bottom bar has two tabs, Workouts and History. The exercise catalogue is not a tab: it opens as a picker from a
+program or a workout in progress.
 The mockups are awaiting the user's review.
 
 ## Open questions
