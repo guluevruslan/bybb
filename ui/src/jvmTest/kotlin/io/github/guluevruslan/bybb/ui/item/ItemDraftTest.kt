@@ -1,0 +1,144 @@
+package io.github.guluevruslan.bybb.ui.item
+
+import io.github.guluevruslan.bybb.core.model.CatalogSection
+import io.github.guluevruslan.bybb.core.model.SetKind
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ItemDraftTest {
+    private fun draft(kind: ItemKind = ItemKind.WEIGHT) = ItemDraft(exerciseId = "row", kind = kind)
+
+    @Test
+    fun itemKindMapping() {
+        assertEquals(ItemKind.ACTIVITY, itemKind(CatalogSection.ACTIVITY, SetKind.TIME))
+        assertEquals(ItemKind.ACTIVITY, itemKind(CatalogSection.ACTIVITY, SetKind.WEIGHT_REPS))
+        assertEquals(ItemKind.ACTIVITY, itemKind(CatalogSection.ACTIVITY, SetKind.REPS))
+        assertEquals(ItemKind.ACTIVITY, itemKind(CatalogSection.ACTIVITY, SetKind.DISTANCE_TIME))
+        assertEquals(ItemKind.WEIGHT, itemKind(CatalogSection.EXERCISE, SetKind.WEIGHT_REPS))
+        assertEquals(ItemKind.REPS, itemKind(CatalogSection.EXERCISE, SetKind.REPS))
+        assertEquals(ItemKind.TIMED, itemKind(CatalogSection.EXERCISE, SetKind.TIME))
+        assertEquals(ItemKind.TIMED, itemKind(CatalogSection.EXERCISE, SetKind.DISTANCE_TIME))
+    }
+
+    @Test
+    fun defaults() {
+        val d = draft()
+        assertEquals(90, d.restSeconds)
+        assertEquals(2500, d.stepGrams)
+        assertNull(d.ownStep)
+        assertEquals(5, d.prepSeconds)
+        assertEquals(30, d.minutes)
+        assertEquals(listOf(500, 1000, 1250, 2500, 5000), ItemDraft.STEPS)
+    }
+
+    @Test
+    fun restLimits() {
+        assertEquals(120, draft().restBy(15).restBy(15).restSeconds)
+        assertEquals(75, draft().restBy(-15).restSeconds)
+        assertEquals(0, draft().restBy(-1000).restSeconds)
+        assertEquals(600, draft().restBy(1000).restSeconds)
+        assertEquals(0, draft().restSeconds(0).restBy(-15).restSeconds)
+        assertEquals(600, draft().restSeconds(600).restBy(15).restSeconds)
+    }
+
+    @Test
+    fun prepLimits() {
+        assertEquals(6, draft().prepBy(1).prepSeconds)
+        assertEquals(4, draft().prepBy(-1).prepSeconds)
+        assertEquals(0, draft().prepBy(-100).prepSeconds)
+        assertEquals(60, draft().prepBy(100).prepSeconds)
+        assertEquals(0, draft().prepSeconds(0).prepBy(-1).prepSeconds)
+        assertEquals(60, draft().prepSeconds(60).prepBy(1).prepSeconds)
+    }
+
+    @Test
+    fun minutesLimits() {
+        assertEquals(35, draft().minutesBy(5).minutes)
+        assertEquals(25, draft().minutesBy(-5).minutes)
+        assertEquals(5, draft().minutesBy(-100).minutes)
+        assertEquals(600, draft().minutesBy(1000).minutes)
+        assertEquals(5, draft().minutes(10).minutesBy(-5).minutes)
+        assertEquals(600, draft().minutes(595).minutesBy(5).minutes)
+    }
+
+    @Test
+    fun stepsAndOwnStepSelection() {
+        val stepped = draft().withStep(5000)
+        assertEquals(5000, stepped.stepGrams)
+        assertNull(stepped.ownStep)
+        assertEquals(5000, stepped.weightStepGrams)
+
+        val own = draft().withOwnStep("1,5")
+        assertEquals("1,5", own.ownStep)
+        assertEquals(1500, own.weightStepGrams)
+
+        val back = own.withStep(1250)
+        assertNull(back.ownStep)
+        assertEquals(1250, back.weightStepGrams)
+    }
+
+    @Test
+    fun ownStepValidExamples() {
+        assertEquals(1500, draft().withOwnStep("1,5").weightStepGrams)
+        assertEquals(1500, draft().withOwnStep("1.5").weightStepGrams)
+        assertEquals(750, draft().withOwnStep("0.75").weightStepGrams)
+        assertEquals(750, draft().withOwnStep("0,75").weightStepGrams)
+        assertEquals(100, draft().withOwnStep("0,1").weightStepGrams)
+        assertEquals(100, draft().withOwnStep("0.10").weightStepGrams)
+        assertEquals(1000, draft().withOwnStep("1").weightStepGrams)
+        assertEquals(50_000, draft().withOwnStep("50").weightStepGrams)
+        assertEquals(50_000, draft().withOwnStep("50,0").weightStepGrams)
+        assertEquals(12_340, draft().withOwnStep("12,34").weightStepGrams)
+    }
+
+    @Test
+    fun ownStepInvalidExamples() {
+        assertNull(draft().withOwnStep("0,05").weightStepGrams)
+        assertNull(draft().withOwnStep("50,01").weightStepGrams)
+        assertNull(draft().withOwnStep("").weightStepGrams)
+        assertNull(draft().withOwnStep("1,").weightStepGrams)
+        assertNull(draft().withOwnStep("1.").weightStepGrams)
+        assertNull(draft().withOwnStep(",5").weightStepGrams)
+        assertNull(draft().withOwnStep("1,555").weightStepGrams)
+        assertNull(draft().withOwnStep("123").weightStepGrams)
+        assertNull(draft().withOwnStep("0").weightStepGrams)
+        assertNull(draft().withOwnStep("51").weightStepGrams)
+        assertNull(draft().withOwnStep("1,2,3").weightStepGrams)
+        assertNull(draft().withOwnStep("abc").weightStepGrams)
+        assertNull(draft().withOwnStep(" 1,5").weightStepGrams)
+    }
+
+    @Test
+    fun weightStepOnlyForWeight() {
+        for (kind in listOf(ItemKind.REPS, ItemKind.TIMED, ItemKind.ACTIVITY)) {
+            assertNull(draft(kind).weightStepGrams)
+            assertNull(draft(kind).withOwnStep("abc").weightStepGrams)
+            assertNull(draft(kind).withOwnStep("1,5").weightStepGrams)
+        }
+    }
+
+    @Test
+    fun canSaveForEachKind() {
+        assertTrue(draft(ItemKind.WEIGHT).canSave)
+        assertTrue(draft(ItemKind.WEIGHT).withOwnStep("1,5").canSave)
+        assertTrue(draft(ItemKind.WEIGHT).withOwnStep("50").canSave)
+        assertFalse(draft(ItemKind.WEIGHT).withOwnStep("").canSave)
+        assertFalse(draft(ItemKind.WEIGHT).withOwnStep("0,05").canSave)
+        assertFalse(draft(ItemKind.WEIGHT).withOwnStep("50,01").canSave)
+        assertFalse(draft(ItemKind.WEIGHT).withOwnStep("1,").canSave)
+        assertTrue(draft(ItemKind.REPS).canSave)
+        assertTrue(draft(ItemKind.REPS).withOwnStep("").canSave)
+        assertTrue(draft(ItemKind.TIMED).canSave)
+        assertTrue(draft(ItemKind.ACTIVITY).canSave)
+        assertTrue(draft(ItemKind.ACTIVITY).withOwnStep("bad").canSave)
+    }
+
+    private fun ItemDraft.restSeconds(value: Int): ItemDraft = copy(restSeconds = value)
+
+    private fun ItemDraft.prepSeconds(value: Int): ItemDraft = copy(prepSeconds = value)
+
+    private fun ItemDraft.minutes(value: Int): ItemDraft = copy(minutes = value)
+}

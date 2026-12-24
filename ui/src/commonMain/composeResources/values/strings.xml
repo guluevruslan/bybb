@@ -84,4 +84,21 @@
     <string name="create_own_activity">Create your own activity</string>
     <string name="picker_done">Done, chosen: %1$d</string>
     <string name="picker_done_short">Done: %1$d</string>
+    <string name="rest_between_sets">Rest between sets</string>
+    <string name="rest_less">Rest 15 seconds less</string>
+    <string name="rest_more">Rest 15 seconds more</string>
+    <string name="prep_label">Preparation before the timer, seconds</string>
+    <string name="prep_less">Preparation one second less</string>
+    <string name="prep_more">Preparation one second more</string>
+    <string name="minutes_label">How many minutes</string>
+    <string name="minutes_less">5 minutes less</string>
+    <string name="minutes_more">5 minutes more</string>
+    <string name="minutes_hint">This is a plan. When the activity ends, the real time is saved.</string>
+    <string name="weight_step_label">Weight step, kg</string>
+    <string name="step_own">Own</string>
+    <string name="step_own_description">Your own weight step in kilograms</string>
+    <string name="step_own_placeholder">1.5</string>
+    <string name="step_own_hint">From 0.1 to 50 kg</string>
+    <string name="how_to">How to do it</string>
+    <string name="decimal_separator">.</string>
 </resources>

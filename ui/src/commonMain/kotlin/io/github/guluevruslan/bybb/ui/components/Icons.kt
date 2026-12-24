@@ -26,6 +26,7 @@ import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 enum class BybbIconKind(val path: String) {
     GEAR("M4 7 H20 M4 17 H20 M9 4 V10 M15 14 V20"),
     PLUS("M12 5 V19 M5 12 H19"),
+    MINUS("M5 12 H19"),
     BARBELL("M4 9 V15 M8 6 V18 M16 6 V18 M20 9 V15 M8 12 H16"),
     CLOCK("M12 4 A8 8 0 1 0 12 20 A8 8 0 1 0 12 4 M12 8 V12 L15 14"),
     BACK("M15 5 L8 12 L15 19"),
