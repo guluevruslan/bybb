@@ -14,7 +14,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -293,12 +296,13 @@ class ProgramRepositoryTest {
             )
             val second = repository.create(NewProgram("Pull", color, null, emptyList()))
             val third = repository.create(NewProgram("Legs", color, null, emptyList()))
-            assertEquals(listOf(0, 1, 2), listOf(first, second, third).map { dao.byId(it)!!.position })
+            assertEquals(listOf(0, -1, -2), listOf(first, second, third).map { dao.byId(it)!!.position })
+            assertEquals(listOf(third, second, first), repository.programs.first().map { it.id })
 
             repository.delete(second)
             val fourth = repository.create(NewProgram("Core", color, null, emptyList()))
-            assertEquals(3, dao.byId(fourth)!!.position)
-            assertEquals(listOf(first, third, fourth), repository.programs.first().map { it.id })
+            assertEquals(-3, dao.byId(fourth)!!.position)
+            assertEquals(listOf(fourth, third, first), repository.programs.first().map { it.id })
 
             val push = assertNotNull(repository.program(first).first())
             assertEquals("Push", push.name)
@@ -484,6 +488,10 @@ class ProgramRepositoryTest {
             val repository = ProgramRepository(db)
             val workoutDao = db.workoutDao()
             val color = ProgramColor(0x1F3FD6)
+            val emissions = Channel<List<Program>>(Channel.UNLIMITED)
+            backgroundScope.launch { repository.programs.collect { emissions.send(it) } }
+            val flow = emissions.receiveAsFlow()
+
             val id = repository.create(
                 NewProgram(
                     name = "Push",
@@ -492,21 +500,20 @@ class ProgramRepositoryTest {
                     items = listOf(item(exerciseId = "e1"), item(exerciseId = "e2")),
                 ),
             )
-            val initial = assertNotNull(repository.program(id).first())
+            val initial = flow.first { list -> list.any { it.id == id } }.single { it.id == id }
             assertEquals(listOf("e1", "e2"), initial.items.map { it.exerciseId })
             assertNull(initial.lastWorkout)
 
             val ids = initial.items.map { it.id }
             repository.reorderItems(id, ids.reversed())
-            assertEquals(
-                listOf("e2", "e1"),
-                assertNotNull(repository.program(id).first()).items.map { it.exerciseId },
-            )
+            val reordered = flow.first { list ->
+                list.singleOrNull { it.id == id }?.items?.map { it.exerciseId } == listOf("e2", "e1")
+            }.single { it.id == id }
+            assertEquals(listOf("e2", "e1"), reordered.items.map { it.exerciseId })
+            assertNull(reordered.lastWorkout)
 
             val started = Instant.parse("2026-03-10T12:00:00Z").toEpochMilliseconds()
             workoutDao.insert(workout("w1", programId = id, startedAt = started, finishedAt = null, offsetSeconds = 0))
-            assertNull(repository.program(id).first()?.lastWorkout)
-
             workoutDao.update(
                 workout(
                     id = "w1",
@@ -516,7 +523,305 @@ class ProgramRepositoryTest {
                     offsetSeconds = 0,
                 ),
             )
-            assertEquals(LocalDate(2026, 3, 10), repository.program(id).first()?.lastWorkout)
+            val finished = flow.first { list ->
+                list.singleOrNull { it.id == id }?.lastWorkout == LocalDate(2026, 3, 10)
+            }.single { it.id == id }
+            assertEquals(LocalDate(2026, 3, 10), finished.lastWorkout)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun editRenamesRecolorsReordersAddsRemovesAndChangesFieldsInOneStep() = runTest {
+        val db = open()
+        try {
+            val dao = db.programDao()
+            val workoutDao = db.workoutDao()
+            var counter = 0
+            val repository = ProgramRepository(db) { "gen-${counter++}" }
+            val oldColor = ProgramColor(0x1F3FD6)
+            val newColor = ProgramColor(0xC4232A)
+            val schedule = Schedule(Repeat.EveryDays(2, LocalTime(9, 0)), Reminder.Before(30))
+            val id = repository.create(
+                NewProgram(
+                    name = "Push",
+                    color = oldColor,
+                    schedule = schedule,
+                    items = listOf(
+                        item(exerciseId = "e1", restSeconds = 60),
+                        item(exerciseId = "e2", weightStepGrams = 1_000),
+                        item(exerciseId = "e3", prepSeconds = 15, plannedMinutes = 30),
+                    ),
+                ),
+            )
+            val started = Instant.parse("2026-03-10T12:00:00Z").toEpochMilliseconds()
+            workoutDao.insert(
+                workout(id = "w1", programId = id, startedAt = started, finishedAt = started + 60_000),
+            )
+            val before = assertNotNull(repository.program(id).first())
+            val (first, second, third) = before.items
+            val keptBefore = dao.itemsNow(id)
+            val otherId = repository.create(
+                NewProgram(
+                    name = "Pull",
+                    color = oldColor,
+                    schedule = null,
+                    items = listOf(item(exerciseId = "e9")),
+                ),
+            )
+            val otherBefore = assertNotNull(repository.program(otherId).first())
+            val idBefore = dao.byId(id)!!.position
+            counter = 100
+
+            repository.edit(
+                id = id,
+                name = "  Push hard  ",
+                color = newColor,
+                items = listOf(
+                    first.copy(
+                        restSeconds = 120,
+                        weightStepGrams = 2_500,
+                        prepSeconds = 30,
+                        plannedMinutes = 45,
+                    ),
+                    item(id = "new-placeholder", exerciseId = "e4", plannedMinutes = 20),
+                    third.copy(exerciseId = "e3b", restSeconds = null),
+                ),
+            )
+
+            val after = assertNotNull(repository.program(id).first())
+            assertEquals("Push hard", after.name)
+            assertEquals(newColor, after.color)
+            assertEquals(schedule, after.schedule)
+            assertEquals(LocalDate(2026, 3, 10), after.lastWorkout)
+            assertEquals(idBefore, dao.byId(id)!!.position)
+            assertEquals(listOf("e1", "e4", "e3b"), after.items.map { it.exerciseId })
+            assertEquals(listOf(0, 1, 2), dao.itemsNow(id).map { it.position })
+
+            val keptFirst = after.items[0]
+            assertEquals(first.id, keptFirst.id)
+            assertEquals(120, keptFirst.restSeconds)
+            assertEquals(2_500, keptFirst.weightStepGrams)
+            assertEquals(30, keptFirst.prepSeconds)
+            assertEquals(45, keptFirst.plannedMinutes)
+
+            val added = after.items[1]
+            assertNotEquals(first.id, added.id)
+            assertNotEquals(second.id, added.id)
+            assertNotEquals(third.id, added.id)
+            assertNotEquals("new-placeholder", added.id)
+            assertEquals("gen-100", added.id)
+            assertEquals(20, added.plannedMinutes)
+
+            val keptThird = after.items[2]
+            assertEquals(third.id, keptThird.id)
+            assertEquals("e3b", keptThird.exerciseId)
+            assertNull(keptThird.restSeconds)
+            assertEquals(15, keptThird.prepSeconds)
+            assertEquals(30, keptThird.plannedMinutes)
+
+            assertNull(dao.item(second.id))
+            // Kept rows were updated in place, not deleted and re-inserted.
+            assertEquals(
+                keptBefore.filter { it.id == first.id || it.id == third.id }.map { it.id }.toSet(),
+                dao.itemsNow(id).map { it.id }.toSet() - added.id,
+            )
+            assertTrue(dao.itemsNow(id).size == 3)
+
+            val otherAfter = assertNotNull(repository.program(otherId).first())
+            assertEquals(otherBefore, otherAfter)
+            assertEquals(listOf(otherBefore.items.single().id), dao.itemsNow(otherId).map { it.id })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun editRenamesAndRecolorsOnly() = runTest {
+        val db = open()
+        try {
+            val repository = ProgramRepository(db)
+            val color = ProgramColor(0x1F3FD6)
+            val id = repository.create(
+                NewProgram(
+                    name = "Push",
+                    color = color,
+                    schedule = null,
+                    items = listOf(item(exerciseId = "e1", restSeconds = 60), item(exerciseId = "e2")),
+                ),
+            )
+            val before = assertNotNull(repository.program(id).first())
+            repository.edit(id, "Pull", ProgramColor(0x0B7A53), before.items)
+            val after = assertNotNull(repository.program(id).first())
+            assertEquals("Pull", after.name)
+            assertEquals(ProgramColor(0x0B7A53), after.color)
+            assertEquals(before.items, after.items)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun editReordersAndRemovesAndAddsSeparately() = runTest {
+        val db = open()
+        try {
+            val repository = ProgramRepository(db)
+            val color = ProgramColor(0x1F3FD6)
+            val id = repository.create(
+                NewProgram(
+                    name = "Push",
+                    color = color,
+                    schedule = null,
+                    items = listOf(item(exerciseId = "e1"), item(exerciseId = "e2"), item(exerciseId = "e3")),
+                ),
+            )
+            val initial = assertNotNull(repository.program(id).first())
+            val (a, b, c) = initial.items
+
+            repository.edit(id, "Push", color, listOf(c, a, b))
+            val reordered = assertNotNull(repository.program(id).first())
+            assertEquals(listOf(c.id, a.id, b.id), reordered.items.map { it.id })
+            assertEquals(listOf("e3", "e1", "e2"), reordered.items.map { it.exerciseId })
+
+            repository.edit(id, "Push", color, listOf(b))
+            val removed = assertNotNull(repository.program(id).first())
+            assertEquals(listOf(b.id), removed.items.map { it.id })
+
+            repository.edit(
+                id,
+                "Push",
+                color,
+                listOf(b, item(exerciseId = "new", restSeconds = 45, weightStepGrams = 1_500, prepSeconds = 10, plannedMinutes = 25)),
+            )
+            val added = assertNotNull(repository.program(id).first())
+            assertEquals(b.id, added.items[0].id)
+            assertNotEquals(b.id, added.items[1].id)
+            assertEquals("new", added.items[1].exerciseId)
+            assertEquals(45, added.items[1].restSeconds)
+            assertEquals(1_500, added.items[1].weightStepGrams)
+            assertEquals(10, added.items[1].prepSeconds)
+            assertEquals(25, added.items[1].plannedMinutes)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun editRejectsRepeatedStoredIdBlankNameAndUnknownProgramAtomically() = runTest {
+        val db = open()
+        try {
+            val dao = db.programDao()
+            val repository = ProgramRepository(db)
+            val color = ProgramColor(0x1F3FD6)
+            val otherColor = ProgramColor(0x0B7A53)
+            val schedule = Schedule(Repeat.Weekly(mapOf(DayOfWeek.MONDAY to LocalTime(8, 0))), Reminder.AtStart)
+            val id = repository.create(
+                NewProgram(
+                    name = "Push",
+                    color = color,
+                    schedule = schedule,
+                    items = listOf(
+                        item(exerciseId = "e1", restSeconds = 60),
+                        item(exerciseId = "e2", weightStepGrams = 1_000),
+                    ),
+                ),
+            )
+            val before = assertNotNull(repository.program(id).first())
+            val entityBefore = dao.byId(id)
+            val rowsBefore = dao.itemsNow(id)
+            val (a, b) = before.items
+
+            assertFailsWith<IllegalArgumentException> {
+                repository.edit(
+                    id,
+                    "Changed",
+                    otherColor,
+                    listOf(a.copy(exerciseId = "x"), a.copy(exerciseId = "y"), item(exerciseId = "n")),
+                )
+            }
+            assertFailsWith<IllegalArgumentException> {
+                repository.edit(id, "   ", otherColor, listOf(a.copy(exerciseId = "x")))
+            }
+            assertFailsWith<IllegalArgumentException> {
+                repository.edit("missing", "Name", otherColor, listOf(item(exerciseId = "x")))
+            }
+
+            assertEquals(before, repository.program(id).first())
+            assertEquals(entityBefore, dao.byId(id))
+            assertEquals(rowsBefore, dao.itemsNow(id))
+            assertTrue(repository.programs.first().none { it.name == "Name" })
+            assertTrue(dao.itemsNow(id).none { it.exerciseId == "n" || it.exerciseId == "x" })
+            assertNotNull(b.id)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun editTreatsIdOfAnotherProgramAsNewAndLeavesOtherProgramUnchanged() = runTest {
+        val db = open()
+        try {
+            val dao = db.programDao()
+            var counter = 0
+            val repository = ProgramRepository(db) { "gen-${counter++}" }
+            val color = ProgramColor(0x1F3FD6)
+            val first = repository.create(
+                NewProgram(
+                    name = "Push",
+                    color = color,
+                    schedule = null,
+                    items = listOf(item(exerciseId = "e1", restSeconds = 60)),
+                ),
+            )
+            val second = repository.create(
+                NewProgram(
+                    name = "Pull",
+                    color = ProgramColor(0xC4232A),
+                    schedule = null,
+                    items = listOf(item(exerciseId = "e2", prepSeconds = 15)),
+                ),
+            )
+            val firstProgram = assertNotNull(repository.program(first).first())
+            val secondProgram = assertNotNull(repository.program(second).first())
+            val otherItem = secondProgram.items.single()
+            counter = 100
+
+            repository.edit(
+                first,
+                "Push",
+                color,
+                listOf(
+                    firstProgram.items.single(),
+                    ProgramItem(
+                        id = otherItem.id,
+                        exerciseId = "stolen",
+                        restSeconds = 90,
+                        weightStepGrams = 500,
+                        prepSeconds = 5,
+                        plannedMinutes = 10,
+                    ),
+                ),
+            )
+
+            val edited = assertNotNull(repository.program(first).first())
+            assertEquals(listOf(firstProgram.items.single().id), edited.items.take(1).map { it.id })
+            val copied = edited.items[1]
+            assertNotEquals(otherItem.id, copied.id)
+            assertEquals("gen-100", copied.id)
+            assertEquals("stolen", copied.exerciseId)
+            assertEquals(90, copied.restSeconds)
+            assertEquals(500, copied.weightStepGrams)
+            assertEquals(5, copied.prepSeconds)
+            assertEquals(10, copied.plannedMinutes)
+            assertEquals(listOf(0, 1), dao.itemsNow(first).map { it.position })
+
+            assertEquals(secondProgram, repository.program(second).first())
+            val otherRows = dao.itemsNow(second)
+            assertEquals(1, otherRows.size)
+            assertEquals(otherItem.id, otherRows.single().id)
+            assertEquals("e2", otherRows.single().exerciseId)
+            assertEquals(15, otherRows.single().prepSeconds)
         } finally {
             db.close()
         }
