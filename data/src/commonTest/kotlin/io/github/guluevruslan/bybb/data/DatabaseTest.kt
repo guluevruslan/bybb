@@ -1,0 +1,432 @@
+package io.github.guluevruslan.bybb.data
+
+import androidx.room3.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.github.guluevruslan.bybb.core.model.CatalogSection
+import io.github.guluevruslan.bybb.core.model.MuscleGroup
+import io.github.guluevruslan.bybb.core.model.SetKind
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class DatabaseTest {
+    private fun open(): BybbDatabase =
+        Room.inMemoryDatabaseBuilder<BybbDatabase>()
+            .setDriver(BundledSQLiteDriver())
+            .build()
+
+    private fun program(
+        id: String = "p1",
+        name: String = "Push",
+        position: Int = 0,
+    ) = ProgramEntity(id = id, name = name, color = 0x1F3FD6, position = position)
+
+    private fun workout(
+        id: String,
+        programId: String? = null,
+        startedAt: Long = 1_000,
+        finishedAt: Long? = null,
+        name: String = "Push",
+    ) = WorkoutEntity(
+        id = id,
+        programId = programId,
+        name = name,
+        color = 0x1F3FD6,
+        startedAt = startedAt,
+        offsetSeconds = 10_800,
+        finishedAt = finishedAt,
+    )
+
+    private fun item(
+        id: String,
+        workoutId: String,
+        exerciseId: String = "e1",
+        position: Int = 0,
+    ) = WorkoutItemEntity(
+        id = id,
+        workoutId = workoutId,
+        exerciseId = exerciseId,
+        position = position,
+    )
+
+    private fun set(
+        id: String,
+        itemId: String,
+        position: Int = 0,
+        weight: Int? = 60_000,
+    ) = WorkoutSetEntity(
+        id = id,
+        workoutItemId = itemId,
+        position = position,
+        weightGrams = weight,
+        reps = 8,
+        loggedAt = 1_000,
+    )
+
+    @Test
+    fun exerciseRoundTripStoresEnumsByName() = runTest {
+        val db = open()
+        try {
+            val dao = db.exerciseDao()
+            val exercise = ExerciseEntity(
+                id = "e1",
+                name = "Bench press",
+                section = CatalogSection.EXERCISE,
+                muscleGroup = MuscleGroup.CHEST,
+                kind = SetKind.WEIGHT_REPS,
+                figure = "bench",
+                color = 0x1F3FD6,
+                archived = false,
+            )
+            dao.insert(exercise)
+            assertEquals(exercise, dao.byId("e1"))
+
+            dao.update(exercise.copy(name = "Incline press", archived = true))
+            assertEquals("Incline press", dao.byId("e1")?.name)
+            assertTrue(dao.byId("e1")!!.archived)
+
+            dao.putNote(ExerciseNoteEntity("e1", "Elbows in"))
+            assertEquals("Elbows in", dao.note("e1")?.note)
+            dao.deleteNote("e1")
+            assertNull(dao.note("e1"))
+
+            dao.delete(exercise)
+            assertNull(dao.byId("e1"))
+            assertTrue(dao.all().first().isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun settingsRoundTrip() = runTest {
+        val db = open()
+        try {
+            val dao = db.settingDao()
+            dao.put(SettingEntity("rest", "90"))
+            dao.put(SettingEntity("units", "kg"))
+            dao.put(SettingEntity("rest", "120"))
+            assertEquals("120", dao.value("rest"))
+            assertEquals(2, dao.all().first().size)
+            dao.delete("rest")
+            assertNull(dao.get("rest"))
+            assertEquals("kg", dao.value("units"))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun programsAndItemsAreOrdered() = runTest {
+        val db = open()
+        try {
+            val dao = db.programDao()
+            dao.insert(program("p2", "Pull", position = 1))
+            dao.insert(program("p1", "Push", position = 0))
+            dao.insertItem(ProgramItemEntity("i2", "p1", "e2", position = 1))
+            dao.insertItem(ProgramItemEntity("i1", "p1", "e1", position = 0))
+
+            assertEquals(listOf("p1", "p2"), dao.all().first().map { it.id })
+            assertEquals(listOf("i1", "i2"), dao.items("p1").first().map { it.id })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun deletingProgramKeepsWorkoutAndSetsProgramIdToNull() = runTest {
+        val db = open()
+        try {
+            val programDao = db.programDao()
+            val workoutDao = db.workoutDao()
+            programDao.insert(program())
+            programDao.insertItem(ProgramItemEntity("pi1", "p1", "e1", position = 0))
+            workoutDao.insert(workout("w1", programId = "p1", startedAt = 1_000))
+            workoutDao.insertItem(item("wi1", "w1"))
+            workoutDao.insertSet(set("s1", "wi1"))
+
+            programDao.delete(program())
+
+            assertNull(programDao.byId("p1"))
+            assertTrue(programDao.items("p1").first().isEmpty())
+            val kept = assertNotNull(workoutDao.byId("w1"))
+            assertNull(kept.programId)
+            assertNotNull(workoutDao.item("wi1"))
+            assertNotNull(workoutDao.set("s1"))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun deletingWorkoutDeletesItemsAndSets() = runTest {
+        val db = open()
+        try {
+            val dao = db.workoutDao()
+            dao.start(workout("w1"), listOf(item("wi1", "w1"), item("wi2", "w1", position = 1)))
+            dao.insertSets(listOf(set("s1", "wi1"), set("s2", "wi1", position = 1)))
+
+            dao.delete(workout("w1"))
+
+            assertNull(dao.byId("w1"))
+            assertNull(dao.item("wi1"))
+            assertNull(dao.item("wi2"))
+            assertNull(dao.set("s1"))
+            assertNull(dao.set("s2"))
+            assertTrue(dao.sets("wi1").first().isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun changingProgramDoesNotChangeStartedWorkout() = runTest {
+        val db = open()
+        try {
+            val programDao = db.programDao()
+            val workoutDao = db.workoutDao()
+            programDao.insert(program())
+            programDao.insertItem(
+                ProgramItemEntity(
+                    id = "pi1",
+                    programId = "p1",
+                    exerciseId = "e1",
+                    position = 0,
+                    restSeconds = 60,
+                    weightStepGrams = 1_000,
+                ),
+            )
+            val copied = item("wi1", "w1").copy(restSeconds = 60, weightStepGrams = 1_000)
+            workoutDao.start(workout("w1", programId = "p1", name = "Push"), listOf(copied))
+
+            programDao.update(program(name = "Push 2"))
+            programDao.updateItem(
+                ProgramItemEntity(
+                    id = "pi1",
+                    programId = "p1",
+                    exerciseId = "e2",
+                    position = 0,
+                    restSeconds = 120,
+                    weightStepGrams = 2_500,
+                ),
+            )
+
+            assertEquals("Push", workoutDao.byId("w1")?.name)
+            assertEquals("e1", workoutDao.item("wi1")?.exerciseId)
+            assertEquals(60, workoutDao.item("wi1")?.restSeconds)
+            assertEquals(1_000, workoutDao.item("wi1")?.weightStepGrams)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun previousSetsReturnsLatestEarlierFinishedWorkoutSetsForExercise() = runTest {
+        val db = open()
+        try {
+            val dao = db.workoutDao()
+            // Older finished workout.
+            dao.insert(workout("w1", startedAt = 1_000, finishedAt = 1_500))
+            dao.insertItem(item("wi11", "w1", exerciseId = "e1"))
+            dao.insertSet(set("old", "wi11", weight = 50_000))
+
+            // Latest finished workout before the current one.
+            dao.insert(workout("w2", startedAt = 2_000, finishedAt = 2_500))
+            dao.insertItem(item("wi21", "w2", exerciseId = "e1"))
+            dao.insertSet(set("b", "wi21", position = 1, weight = 62_500))
+            dao.insertSet(set("a", "wi21", position = 0, weight = 60_000))
+            dao.insertItem(item("wi22", "w2", exerciseId = "e2", position = 1))
+            dao.insertSet(set("other", "wi22", weight = 99_000))
+
+            // Active workout after w2 but before the current one: must be ignored.
+            dao.insert(workout("w3", startedAt = 3_000, finishedAt = null))
+            dao.insertItem(item("wi31", "w3", exerciseId = "e1"))
+            dao.insertSet(set("active", "wi31", weight = 70_000))
+
+            // Current workout.
+            dao.insert(workout("w4", startedAt = 4_000, finishedAt = null))
+
+            val previous = dao.previousSets("e1", "w4")
+            assertEquals(listOf("a", "b"), previous.map { it.id })
+            assertEquals(listOf(60_000, 62_500), previous.map { it.weightGrams })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun previousSetsIsEmptyWithoutEarlierFinishedWorkout() = runTest {
+        val db = open()
+        try {
+            val dao = db.workoutDao()
+            dao.insert(workout("w1", startedAt = 1_000, finishedAt = null))
+            dao.insertItem(item("wi1", "w1", exerciseId = "e1"))
+            dao.insertSet(set("s1", "wi1"))
+
+            assertTrue(dao.previousSets("e1", "w1").isEmpty())
+            assertTrue(dao.previousSets("e1", "missing").isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun previousSetsSkipsFinishedWorkoutWithoutSets() = runTest {
+        val db = open()
+        try {
+            val dao = db.workoutDao()
+            dao.insert(workout("w1", startedAt = 1_000, finishedAt = 1_500))
+            dao.insertItem(item("wi11", "w1", exerciseId = "e1"))
+            dao.insertSet(set("old", "wi11", weight = 50_000))
+
+            // Later finished workout that contains the exercise but has no sets.
+            dao.insert(workout("w2", startedAt = 2_000, finishedAt = 2_500))
+            dao.insertItem(item("wi21", "w2", exerciseId = "e1"))
+
+            dao.insert(workout("w3", startedAt = 3_000, finishedAt = null))
+
+            assertEquals(listOf("old"), dao.previousSets("e1", "w3").map { it.id })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun insertingWorkoutWithExistingIdFailsAndKeepsSets() = runTest {
+        val db = open()
+        try {
+            val dao = db.workoutDao()
+            dao.start(workout("w1"), listOf(item("wi1", "w1")))
+            dao.insertSet(set("s1", "wi1"))
+
+            assertFails {
+                dao.insert(workout("w1", name = "Other"))
+            }
+            assertEquals("Push", dao.byId("w1")?.name)
+            assertEquals("wi1", dao.item("wi1")?.id)
+            assertEquals("s1", dao.set("s1")?.id)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun startFailsWhileAnotherWorkoutIsActive() = runTest {
+        val db = open()
+        try {
+            val dao = db.workoutDao()
+            dao.start(workout("w1", startedAt = 1_000), listOf(item("wi1", "w1")))
+            assertEquals("w1", dao.active().first()?.id)
+            assertEquals(1, dao.activeCount())
+
+            assertFailsWith<IllegalStateException> {
+                dao.start(workout("w2", startedAt = 2_000), listOf(item("wi2", "w2")))
+            }
+            assertNull(dao.byId("w2"))
+            assertNull(dao.item("wi2"))
+            assertEquals("w1", dao.active().first()?.id)
+
+            dao.update(workout("w1", startedAt = 1_000, finishedAt = 1_500))
+            assertNull(dao.active().first())
+
+            dao.start(workout("w2", startedAt = 2_000), listOf(item("wi2", "w2")))
+            assertEquals("w2", dao.active().first()?.id)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun replaceScheduleLeavesNoOldDays() = runTest {
+        val db = open()
+        try {
+            val dao = db.programDao()
+            dao.insert(program())
+            dao.replaceSchedule(
+                program(),
+                listOf(
+                    ProgramDayEntity("p1", day = 1, timeMinutes = 480),
+                    ProgramDayEntity("p1", day = 3, timeMinutes = 600),
+                ),
+            )
+            assertEquals(listOf(1, 3), dao.days("p1").first().map { it.day })
+
+            dao.replaceSchedule(
+                program(name = "Push 2"),
+                listOf(ProgramDayEntity("p1", day = 5, timeMinutes = null)),
+            )
+
+            val days = dao.days("p1").first()
+            assertEquals(listOf(5), days.map { it.day })
+            assertNull(days.single().timeMinutes)
+            assertEquals("Push 2", dao.byId("p1")?.name)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun replaceScheduleWithNoDaysClearsSchedule() = runTest {
+        val db = open()
+        try {
+            val dao = db.programDao()
+            dao.insert(program())
+            dao.replaceSchedule(program(), listOf(ProgramDayEntity("p1", day = 2)))
+            dao.replaceSchedule(program(), emptyList())
+            assertTrue(dao.days("p1").first().isEmpty())
+            assertNotNull(dao.byId("p1"))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun replaceScheduleKeepsItemsAndLinkedWorkout() = runTest {
+        val db = open()
+        try {
+            val programDao = db.programDao()
+            val workoutDao = db.workoutDao()
+            programDao.insert(program())
+            programDao.insertItem(ProgramItemEntity("pi1", "p1", "e1", position = 0))
+            programDao.insertItem(ProgramItemEntity("pi2", "p1", "e2", position = 1))
+            workoutDao.insert(workout("w1", programId = "p1", startedAt = 1_000, finishedAt = 1_500))
+
+            programDao.replaceSchedule(
+                program(name = "Push 2"),
+                listOf(ProgramDayEntity("p1", day = 1, timeMinutes = 480)),
+            )
+
+            assertEquals(listOf("pi1", "pi2"), programDao.items("p1").first().map { it.id })
+            assertEquals("p1", workoutDao.byId("w1")?.programId)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun finishedWorkoutsAreNewestFirstAndLastFinishedByProgram() = runTest {
+        val db = open()
+        try {
+            val dao = db.workoutDao()
+            db.programDao().insert(program("p1", "Push"))
+            db.programDao().insert(program("p2", "Pull", position = 1))
+            dao.insert(workout("w1", programId = "p1", startedAt = 1_000, finishedAt = 1_500))
+            dao.insert(workout("w2", programId = "p1", startedAt = 2_000, finishedAt = 2_500))
+            dao.insert(workout("w3", programId = "p2", startedAt = 2_100, finishedAt = 2_400))
+            dao.insert(workout("w4", startedAt = 3_000, finishedAt = null))
+
+            assertEquals(listOf("w3", "w2", "w1"), dao.finished().first().map { it.id })
+            assertEquals("w2", dao.lastFinished("p1")?.id)
+            assertEquals("w3", dao.lastFinished("p2")?.id)
+            assertNull(dao.lastFinished("missing"))
+        } finally {
+            db.close()
+        }
+    }
+}

@@ -1,0 +1,39 @@
+package io.github.guluevruslan.bybb.data
+
+import androidx.room3.ColumnTypeConverters
+import androidx.room3.ConstructedBy
+import androidx.room3.Database
+import androidx.room3.RoomDatabase
+import androidx.room3.RoomDatabaseConstructor
+
+@Database(
+    entities = [
+        ExerciseEntity::class,
+        ExerciseNoteEntity::class,
+        ProgramEntity::class,
+        ProgramDayEntity::class,
+        ProgramItemEntity::class,
+        WorkoutEntity::class,
+        WorkoutItemEntity::class,
+        WorkoutSetEntity::class,
+        SettingEntity::class,
+    ],
+    version = 1,
+    exportSchema = true,
+)
+@ColumnTypeConverters(Converters::class)
+@ConstructedBy(BybbDatabaseConstructor::class)
+abstract class BybbDatabase : RoomDatabase() {
+    abstract fun exerciseDao(): ExerciseDao
+
+    abstract fun programDao(): ProgramDao
+
+    abstract fun workoutDao(): WorkoutDao
+
+    abstract fun settingDao(): SettingDao
+}
+
+@Suppress("NO_ACTUAL_FOR_EXPECT")
+expect object BybbDatabaseConstructor : RoomDatabaseConstructor<BybbDatabase> {
+    override fun initialize(): BybbDatabase
+}
