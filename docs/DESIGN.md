@@ -28,13 +28,32 @@ supplements, the menstrual cycle, activity and sleep.
 
 1. Workouts
 2. Body state: weight, height, measurements, body fat, muscle, water
-3. Health Connect: energy, steps, sleep (the Google Fit API reaches end of service at the end of 2026)
+3. Health Connect: energy, steps, distance, heart rate, sleep (the Google Fit API reaches end of service at the end of
+   2026)
 4. Food diary and supplements
 5. Menstrual cycle
 6. Lab results
 
 Export and statistics grow with every step. Goals and links between metrics in statistics are planned. The "Today"
 screen is under discussion. Water, wellbeing, progress photos and reminders come later.
+
+## Ideas for the later sections
+
+Agreed as plans on 24 December 2026, not designed yet.
+
+- **Phone health data.** Android: Health Connect. iOS: HealthKit, the storage behind the Health and Fitness apps. Read
+  steps, distance, heart rate, sleep and weight; write our workouts there. Every kind of data has its own permission and
+  the app works without any of them. Shared logic and screens, only the reading is written per platform. Steps come first.
+- **Flexible notifications.** The user chooses exactly which notifications to get: each kind (rest timer, workout
+  reminders, pills, water and so on) is switched separately, with its own time and sound where that makes sense.
+- **Menstrual cycle, optional.** Off by default, switched on in the settings; while it is off, nothing about it is shown
+  anywhere.
+  - Contraceptive courses: the user creates a course and gets reminders to take the pill.
+  - Ready schemes for the common regimens and a custom one with the user's own number of days with and without pills.
+  - The cycle calendar takes the course into account.
+  - The text of these reminders is neutral on the lock screen.
+  - To design: a missed pill (the app points to the leaflet and the doctor and gives no medical advice), other forms than
+    pills, a break between courses, time zone changes.
 
 ## Workouts, first version
 
@@ -240,4 +259,6 @@ Later: an animation, for example at launch, in which the letters turn back and l
 - Reminders, to check before implementation: the notification permission is asked when the first reminder is switched on,
   not at launch; whether an exact alarm is needed or a few minutes of delay are fine; reminders must be set again after a
   reboot and a time zone change; behaviour on ColorOS, which limits background work.
+- Before the health sections: a privacy policy and the health data forms of Google Play and the App Store. Apple does not
+  allow personal health information in iCloud, so the iOS backup of such data needs another way (check the current rules).
 - Main navigation once the other sections exist.
