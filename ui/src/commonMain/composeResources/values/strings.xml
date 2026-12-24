@@ -1,0 +1,52 @@
+<resources>
+    <string name="title_workouts">Workouts</string>
+    <string name="settings">Settings</string>
+    <string name="history">History</string>
+    <plurals name="minutes_in">
+        <item quantity="one">%1$d minute in</item>
+        <item quantity="other">%1$d minutes in</item>
+    </plurals>
+    <string name="done_count">%1$d of %2$d done</string>
+    <string name="continue_workout">Continue workout</string>
+    <string name="my_programs">My programs</string>
+    <string name="new_program">New program</string>
+    <string name="idle_hint">Open a program to start a workout.</string>
+    <string name="first_title">Build a program</string>
+    <string name="first_body">A program is a set of exercises for one workout, such as Back or Legs. You enter weight and reps later, at the gym.</string>
+    <string name="create_program">Create program</string>
+    <string name="restore_file">Restore from a file</string>
+    <string name="status_running">In progress</string>
+    <string name="status_never">Not done yet</string>
+    <string name="status_today">Today</string>
+    <string name="status_tomorrow">Tomorrow</string>
+    <string-array name="weekdays_planned">
+        <item>On Monday</item>
+        <item>On Tuesday</item>
+        <item>On Wednesday</item>
+        <item>On Thursday</item>
+        <item>On Friday</item>
+        <item>On Saturday</item>
+        <item>On Sunday</item>
+    </string-array>
+    <string-array name="months">
+        <item>January</item>
+        <item>February</item>
+        <item>March</item>
+        <item>April</item>
+        <item>May</item>
+        <item>June</item>
+        <item>July</item>
+        <item>August</item>
+        <item>September</item>
+        <item>October</item>
+        <item>November</item>
+        <item>December</item>
+    </string-array>
+    <string name="date_day_month">%2$s %1$d</string>
+    <string name="date_day_month_year">%2$s %1$d, %3$d</string>
+    <string name="planned_time">%1$s at %2$s</string>
+    <string name="time_hm">%1$d:%2$s</string>
+    <string name="status_last_today">Last today</string>
+    <string name="status_last_yesterday">Last yesterday</string>
+    <string name="status_last_date">Last on %1$s</string>
+</resources>

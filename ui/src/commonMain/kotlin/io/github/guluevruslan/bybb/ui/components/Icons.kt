@@ -1,0 +1,67 @@
+package io.github.guluevruslan.bybb.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+
+/**
+ * The line icons used on the home screen. Paths are 24x24 with a 2.2 stroke.
+ */
+enum class BybbIconKind(val path: String) {
+    GEAR("M4 7 H20 M4 17 H20 M9 4 V10 M15 14 V20"),
+    PLUS("M12 5 V19 M5 12 H19"),
+    BARBELL("M4 9 V15 M8 6 V18 M16 6 V18 M20 9 V15 M8 12 H16"),
+    CLOCK("M12 4 A8 8 0 1 0 12 20 A8 8 0 1 0 12 4 M12 8 V12 L15 14"),
+}
+
+@Composable
+fun BybbIcon(
+    icon: BybbIconKind,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    size: Dp = 24.dp,
+    color: Color = Color.Unspecified,
+) {
+    val tint = if (color == Color.Unspecified) BybbTheme.colors.text else color
+    val path = remember(icon) {
+        PathParser().parsePathString(icon.path).toPath()
+    }
+    val semanticsModifier = if (contentDescription != null) {
+        Modifier.semantics {
+            this.contentDescription = contentDescription
+            role = Role.Image
+        }
+    } else {
+        Modifier
+    }
+    Canvas(modifier = modifier.size(size).then(semanticsModifier)) {
+        val scale = this.size.minDimension / 24f
+        withTransform({ scale(scale, scale, pivot = Offset.Zero) }) {
+            drawPath(
+                path = path,
+                color = tint,
+                style = Stroke(
+                    width = 2.2f,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                ),
+            )
+        }
+    }
+}
