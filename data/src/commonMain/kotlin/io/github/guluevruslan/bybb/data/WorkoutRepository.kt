@@ -137,6 +137,23 @@ class WorkoutRepository(
         )
     }
 
+    suspend fun addItem(
+        workoutId: String,
+        exerciseId: String,
+        restSeconds: Int?,
+        weightStepGrams: Int?,
+        prepSeconds: Int?,
+        plannedMinutes: Int?,
+    ): String = workoutDao.addWorkoutItem(
+        workoutId = workoutId,
+        exerciseId = exerciseId,
+        restSeconds = restSeconds,
+        weightStepGrams = weightStepGrams,
+        prepSeconds = prepSeconds,
+        plannedMinutes = plannedMinutes,
+        newId = newId,
+    )
+
     suspend fun removeItem(itemId: String) {
         workoutDao.removeWorkoutItem(itemId)
     }

@@ -163,6 +163,9 @@
         <item>Вс</item>
     </string-array>
     <string name="picker_for_program">Для программы «%1$s»</string>
+    <string name="picker_for_workout">Для тренировки «%1$s»</string>
+    <string name="add_to_workout">Добавить в тренировку</string>
+    <string name="exercise_has_sets">В упражнении уже есть подходы</string>
     <string name="menu_program_title">Программа «%1$s»</string>
     <string name="make_copy">Создать копию</string>
     <string name="copy_name">%1$s, копия</string>

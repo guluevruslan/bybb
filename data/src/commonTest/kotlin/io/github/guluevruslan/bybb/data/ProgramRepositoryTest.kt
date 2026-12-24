@@ -15,6 +15,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -485,13 +486,12 @@ class ProgramRepositoryTest {
     @Test
     fun programsEmitsAgainAfterReorderAndFinishedWorkout() = runTest {
         val db = open()
+        val repository = ProgramRepository(db)
+        val emissions = collectInBackground(repository.programs)
         try {
-            val repository = ProgramRepository(db)
             val workoutDao = db.workoutDao()
             val color = ProgramColor(0x1F3FD6)
-            val emissions = Channel<List<Program>>(Channel.UNLIMITED)
-            backgroundScope.launch { repository.programs.collect { emissions.send(it) } }
-            val flow = emissions.receiveAsFlow()
+            val flow = emissions.channel.receiveAsFlow()
 
             val id = repository.create(
                 NewProgram(
@@ -529,6 +529,7 @@ class ProgramRepositoryTest {
             }.single { it.id == id }
             assertEquals(LocalDate(2026, 3, 10), finished.lastWorkout)
         } finally {
+            emissions.stop()
             db.close()
         }
     }
@@ -979,8 +980,16 @@ class ProgramRepositoryTest {
     @Test
     fun everyEmissionIsACompleteProgramSnapshot() = runTest {
         val db = open()
+        val repository = ProgramRepository(db)
+        val seen = mutableListOf<List<Program>>()
+        val tick = Channel<Unit>(Channel.UNLIMITED)
+        val collector = backgroundScope.launch {
+            repository.programs.collect { list ->
+                seen += list
+                tick.send(Unit)
+            }
+        }
         try {
-            val repository = ProgramRepository(db)
             val color = ProgramColor(0x1F3FD6)
             val schedule = Schedule(
                 Repeat.Weekly(mapOf(DayOfWeek.MONDAY to LocalTime(8, 0), DayOfWeek.THURSDAY to LocalTime(18, 30))),
@@ -989,14 +998,6 @@ class ProgramRepositoryTest {
             val exercises = listOf("e1", "e2", "e3")
             val items = exercises.map { item(exerciseId = it, restSeconds = 60) }
 
-            val seen = mutableListOf<List<Program>>()
-            val tick = Channel<Unit>(Channel.UNLIMITED)
-            backgroundScope.launch {
-                repository.programs.collect { list ->
-                    seen += list
-                    tick.send(Unit)
-                }
-            }
             tick.receive()
             suspend fun awaitState(predicate: (List<Program>) -> Boolean) {
                 while (!predicate(seen.lastOrNull().orEmpty())) {
@@ -1058,6 +1059,7 @@ class ProgramRepositoryTest {
                 }
             }
         } finally {
+            collector.cancelAndJoin()
             db.close()
         }
     }

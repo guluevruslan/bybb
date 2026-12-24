@@ -23,6 +23,7 @@ import io.github.guluevruslan.bybb.ui.testing.onUiThread
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDate
@@ -30,6 +31,8 @@ import kotlinx.datetime.UtcOffset
 import java.io.File
 import java.nio.file.Files
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import javax.swing.SwingUtilities
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
@@ -184,6 +187,22 @@ class WorkoutIntegrationTest {
                 repository.setStart(workoutId, at)
             }
 
+            override suspend fun addItem(
+                workoutId: String,
+                exerciseId: String,
+                restSeconds: Int?,
+                weightStepGrams: Int?,
+                prepSeconds: Int?,
+                plannedMinutes: Int?,
+            ): String = repository.addItem(
+                workoutId,
+                exerciseId,
+                restSeconds,
+                weightStepGrams,
+                prepSeconds,
+                plannedMinutes,
+            )
+
             override suspend fun removeItem(itemId: String) {
                 repository.removeItem(itemId)
             }
@@ -197,10 +216,26 @@ class WorkoutIntegrationTest {
             }
         }
 
+    // Tracks the four LaunchedEffect collectors inside BybbApp. A scene must be
+    // closed and its collectors finished before the database is closed.
+    private class SceneFlows {
+        private val pending = CountDownLatch(4)
+
+        fun <T> track(flow: Flow<T>): Flow<T> = flow.onCompletion { pending.countDown() }
+
+        fun awaitCollected() {
+            assertTrue(
+                pending.await(10, TimeUnit.SECONDS),
+                "Scene flow collectors did not finish before the database closed",
+            )
+        }
+    }
+
     private fun openScene(
         state: AppState,
         db: BybbDatabase,
         now: () -> Instant = { workoutNow },
+        flows: SceneFlows = SceneFlows(),
     ): ImageComposeScene {
         val programs = ProgramRepository(db)
         val exercises = ExerciseRepository(db)
@@ -219,14 +254,14 @@ class WorkoutIntegrationTest {
         ) {
             BybbApp(
                 state = state,
-                programs = programs.programs,
-                ownExercises = exercises.own,
+                programs = flows.track(programs.programs),
+                ownExercises = flows.track(exercises.own),
                 actions = actions,
                 createExercise = exercises::create,
                 today = today,
                 dark = false,
-                workout = workouts.running,
-                exerciseNotes = workouts.exerciseNotes,
+                workout = flows.track(workouts.running),
+                exerciseNotes = flows.track(workouts.exerciseNotes),
                 workoutActions = workoutActions,
                 now = now,
             )
@@ -241,6 +276,7 @@ class WorkoutIntegrationTest {
         val path = File(dir, "bybb.db").absolutePath
         var db: BybbDatabase? = null
         var scene: ImageComposeScene? = null
+        var sceneFlows: SceneFlows? = null
         var frameTime = 0L
         var currentTime = workoutNow
         try {
@@ -346,7 +382,9 @@ class WorkoutIntegrationTest {
                 }
 
             val state = AppState()
-            onUiThread { scene = openScene(state, firstDb, now = { currentTime }) }
+            val firstFlows = SceneFlows()
+            sceneFlows = firstFlows
+            onUiThread { scene = openScene(state, firstDb, now = { currentTime }, flows = firstFlows) }
             waitUntil("home program card") {
                 nodes().any { it.boundsInRoot.width > 0f && textOf(it).isNotEmpty() }
             }
@@ -388,6 +426,8 @@ class WorkoutIntegrationTest {
             assertNotNull(saved)
             onUiThread { scene!!.close() }
             scene = null
+            sceneFlows.awaitCollected()
+            sceneFlows = null
             firstDb.close()
             db = null
 
@@ -399,7 +439,9 @@ class WorkoutIntegrationTest {
                 now = { currentTime },
                 offset = { offset },
             ).running
-            onUiThread { scene = openScene(restored, secondDb, now = { currentTime }) }
+            val secondFlows = SceneFlows()
+            sceneFlows = secondFlows
+            onUiThread { scene = openScene(restored, secondDb, now = { currentTime }, flows = secondFlows) }
             onUiThread { restored.openWorkout(workoutId) }
             waitUntil("resumed workout") {
                 nodes().any { textOf(it).contains("Идёт таймер") && it.boundsInRoot.width > 0f }
@@ -460,6 +502,7 @@ class WorkoutIntegrationTest {
             assertEquals(0, runBlocking { secondDb.workoutDao().activeCount() })
         } finally {
             scene?.let { current -> onUiThread { runCatching { current.close() } } }
+            sceneFlows?.awaitCollected()
             runCatching { db?.close() }
             dir.deleteRecursively()
             Locale.setDefault(previousLocale)
@@ -474,6 +517,7 @@ class WorkoutIntegrationTest {
         val path = File(dir, "bybb.db").absolutePath
         var db: BybbDatabase? = null
         var scene: ImageComposeScene? = null
+        var sceneFlows: SceneFlows? = null
         var frameTime = 0L
         try {
             db = openDb(path)
@@ -595,7 +639,9 @@ class WorkoutIntegrationTest {
                 offset = { offset },
             ).running
             val state = AppState()
-            onUiThread { scene = openScene(state, firstDb) }
+            val firstFlows = SceneFlows()
+            sceneFlows = firstFlows
+            onUiThread { scene = openScene(state, firstDb, flows = firstFlows) }
             waitUntil("home program card") {
                 nodes().any {
                     descriptionOf(it) == "Ноги" && it.boundsInRoot.width > 0f
@@ -647,6 +693,8 @@ class WorkoutIntegrationTest {
             }
             onUiThread { scene!!.close() }
             scene = null
+            sceneFlows.awaitCollected()
+            sceneFlows = null
             firstDb.close()
             db = null
 
@@ -660,7 +708,9 @@ class WorkoutIntegrationTest {
                 now = { workoutNow },
                 offset = { offset },
             ).running
-            onUiThread { scene = openScene(restored, secondDb) }
+            val secondFlows = SceneFlows()
+            sceneFlows = secondFlows
+            onUiThread { scene = openScene(restored, secondDb, flows = secondFlows) }
             waitUntil("restored log screen") {
                 nodes().any { textOf(it) == "Записать подход 3" && it.boundsInRoot.width > 0f }
             }
@@ -732,6 +782,7 @@ class WorkoutIntegrationTest {
             assertNotNull(runBlocking { secondDb.programDao().byId(programId) })
         } finally {
             scene?.let { current -> onUiThread { runCatching { current.close() } } }
+            sceneFlows?.awaitCollected()
             runCatching { db?.close() }
             dir.deleteRecursively()
             Locale.setDefault(previousLocale)
@@ -746,6 +797,7 @@ class WorkoutIntegrationTest {
         val path = File(dir, "bybb.db").absolutePath
         var db: BybbDatabase? = null
         var scene: ImageComposeScene? = null
+        var sceneFlows: SceneFlows? = null
         var frameTime = 0L
         var currentTime = workoutNow
         try {
@@ -851,7 +903,9 @@ class WorkoutIntegrationTest {
                 }
 
             val state = AppState()
-            onUiThread { scene = openScene(state, firstDb, now = { currentTime }) }
+            val firstFlows = SceneFlows()
+            sceneFlows = firstFlows
+            onUiThread { scene = openScene(state, firstDb, now = { currentTime }, flows = firstFlows) }
             waitUntil("home program card") {
                 nodes().any { it.boundsInRoot.width > 0f && textOf(it).isNotEmpty() }
             }
@@ -890,6 +944,8 @@ class WorkoutIntegrationTest {
             assertNotNull(saved)
             onUiThread { scene!!.close() }
             scene = null
+            sceneFlows.awaitCollected()
+            sceneFlows = null
             firstDb.close()
             db = null
 
@@ -903,7 +959,9 @@ class WorkoutIntegrationTest {
                 now = { currentTime },
                 offset = { offset },
             ).running
-            onUiThread { scene = openScene(restored, secondDb, now = { currentTime }) }
+            val secondFlows = SceneFlows()
+            sceneFlows = secondFlows
+            onUiThread { scene = openScene(restored, secondDb, now = { currentTime }, flows = secondFlows) }
             waitUntil("restored activity screen") {
                 nodes().any { textOf(it) == "0:25" && it.boundsInRoot.width > 0f }
             }
@@ -938,6 +996,7 @@ class WorkoutIntegrationTest {
             assertEquals(workoutId, finished.id)
         } finally {
             scene?.let { current -> onUiThread { runCatching { current.close() } } }
+            sceneFlows?.awaitCollected()
             runCatching { db?.close() }
             dir.deleteRecursively()
             Locale.setDefault(previousLocale)

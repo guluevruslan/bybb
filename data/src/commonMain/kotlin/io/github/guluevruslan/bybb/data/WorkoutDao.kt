@@ -642,6 +642,36 @@ interface WorkoutDao {
     }
 
     @Transaction
+    suspend fun addWorkoutItem(
+        workoutId: String,
+        exerciseId: String,
+        restSeconds: Int?,
+        weightStepGrams: Int?,
+        prepSeconds: Int?,
+        plannedMinutes: Int?,
+        newId: () -> String,
+    ): String {
+        runningWorkout(workoutId)
+            ?: throw IllegalArgumentException("Running workout $workoutId does not exist")
+        val stored = itemsNow(workoutId)
+        stored.firstOrNull { it.exerciseId == exerciseId }?.let { return it.id }
+        val itemId = newId()
+        insertItem(
+            WorkoutItemEntity(
+                id = itemId,
+                workoutId = workoutId,
+                exerciseId = exerciseId,
+                position = (stored.maxOfOrNull { it.position } ?: -1) + 1,
+                restSeconds = restSeconds,
+                weightStepGrams = weightStepGrams,
+                prepSeconds = prepSeconds,
+                plannedMinutes = plannedMinutes,
+            ),
+        )
+        return itemId
+    }
+
+    @Transaction
     suspend fun removeWorkoutItem(itemId: String) {
         val item = item(itemId)
             ?: throw IllegalArgumentException("Workout item $itemId does not exist")
