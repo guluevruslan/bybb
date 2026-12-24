@@ -104,7 +104,7 @@ data class SetEditor private constructor(
         val logged = sets + LoggedSet(preparedValues, preparedWarmUp)
         return copy(
             sets = logged,
-            preparedValues = preferredValues(logged, lastTimeSets, workingCount(logged) + 1),
+            preparedValues = preparedValues(kind, logged, lastTimeSets),
             preparedWarmUp = false,
             correction = null,
         )
@@ -164,7 +164,7 @@ data class SetEditor private constructor(
         val recomputed = if (deleted.warmUp) {
             null
         } else {
-            preferredValues(remaining, lastTimeSets, workingCount(remaining) + 1)
+            preparedValues(kind, remaining, lastTimeSets)
         }
         val active = base.correction
         return when {
@@ -199,23 +199,78 @@ data class SetEditor private constructor(
             settings = settings,
             sets = sets,
             lastTimeSets = lastTimeSets,
-            preparedValues = preferredValues(sets, lastTimeSets, workingCount(sets) + 1),
+            preparedValues = preparedValues(kind, sets, lastTimeSets),
             preparedWarmUp = false,
             correction = null,
         )
 
+        const val DEFAULT_WEIGHT_GRAMS = 20_000
+        const val DEFAULT_REPS = 10
+        const val DEFAULT_TIME_SECONDS = 60
+        const val DEFAULT_DISTANCE_METERS = 500
+        const val DEFAULT_DISTANCE_SECONDS = 120
+
         private fun workingCount(sets: List<LoggedSet>): Int = sets.count { !it.warmUp }
 
-        private fun preferredValues(
+        /**
+         * Values offered for the next set of [kind].
+         *
+         * Weight and metres prefer the last working set of today, so a weight
+         * raised today stays for the next sets; reps and seconds prefer the
+         * working set with the same number of the last time. Both fall back to
+         * the last working set of the last time, the last warm-up of today and
+         * finally the defaults. Only the fields of [kind] are filled.
+         */
+        fun preparedValues(
+            kind: SetKind,
             sets: List<LoggedSet>,
             lastTimeSets: List<LoggedSet>,
-            number: Int,
         ): SetValues {
-            val fromLastTime = lastTimeSets.filter { !it.warmUp }
-                .getOrNull(number - 1)
-                ?.values
-            if (fromLastTime != null) return fromLastTime
-            return sets.lastOrNull()?.values ?: SetValues()
+            val number = workingCount(sets) + 1
+            val todayWorking = sets.filter { !it.warmUp }
+            val lastTimeWorking = lastTimeSets.filter { !it.warmUp }
+            val sameNumberLastTime = lastTimeWorking.getOrNull(number - 1)?.values
+            val lastTodayWorking = todayWorking.lastOrNull()?.values
+            val lastLastTimeWorking = lastTimeWorking.lastOrNull()?.values
+            val lastWarmUpToday = sets.lastOrNull { it.warmUp }?.values
+
+            fun weight(): Int =
+                lastTodayWorking?.weightGrams
+                    ?: sameNumberLastTime?.weightGrams
+                    ?: lastLastTimeWorking?.weightGrams
+                    ?: lastWarmUpToday?.weightGrams
+                    ?: DEFAULT_WEIGHT_GRAMS
+
+            fun meters(): Int =
+                lastTodayWorking?.meters
+                    ?: sameNumberLastTime?.meters
+                    ?: lastLastTimeWorking?.meters
+                    ?: lastWarmUpToday?.meters
+                    ?: DEFAULT_DISTANCE_METERS
+
+            fun reps(): Int =
+                sameNumberLastTime?.reps
+                    ?: lastTodayWorking?.reps
+                    ?: lastLastTimeWorking?.reps
+                    ?: lastWarmUpToday?.reps
+                    ?: DEFAULT_REPS
+
+            fun seconds(default: Int): Int =
+                sameNumberLastTime?.seconds
+                    ?: lastTodayWorking?.seconds
+                    ?: lastLastTimeWorking?.seconds
+                    ?: lastWarmUpToday?.seconds
+                    ?: default
+
+            return when (kind) {
+                SetKind.WEIGHT_REPS -> SetValues(weightGrams = weight(), reps = reps())
+                SetKind.REPS -> SetValues(reps = reps())
+                SetKind.TIME -> SetValues(seconds = seconds(DEFAULT_TIME_SECONDS))
+                SetKind.DISTANCE_TIME -> SetValues(
+                    seconds = seconds(DEFAULT_DISTANCE_SECONDS),
+                    meters = meters(),
+                )
+            }
         }
     }
 }

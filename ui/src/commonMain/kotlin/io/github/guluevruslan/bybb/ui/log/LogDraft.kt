@@ -1,0 +1,313 @@
+package io.github.guluevruslan.bybb.ui.log
+
+import io.github.guluevruslan.bybb.core.format.Format
+import io.github.guluevruslan.bybb.core.input.DurationDraft
+import io.github.guluevruslan.bybb.core.input.NumberDraft
+import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.workout.LoggedSet
+import io.github.guluevruslan.bybb.core.workout.SetEditor
+import io.github.guluevruslan.bybb.data.WorkoutSet
+
+/** The two value fields of a set: weight or metres, then reps or seconds. */
+enum class LogField {
+    FIRST,
+    SECOND,
+}
+
+/** The keypad draft of the field that is being typed. */
+sealed interface LogInput {
+    data class Number(val draft: NumberDraft) : LogInput
+    data class Duration(val draft: DurationDraft) : LogInput
+}
+
+/** The set being corrected and the values that were prepared before it. */
+data class LogCorrection(
+    val setId: String,
+    val savedValues: SetValues,
+    val savedWarmUp: Boolean,
+)
+
+/**
+ * Immutable state of the log screen's values and keypad. Every action returns
+ * a new draft, so the screen stays a pure function of its state.
+ */
+data class LogDraft(
+    val itemId: String,
+    val kind: SetKind,
+    val weightStepGrams: Int?,
+    val values: SetValues,
+    val warmUp: Boolean = false,
+    val field: LogField? = null,
+    val input: LogInput? = null,
+    val correction: LogCorrection? = null,
+) {
+    private val hasFirst: Boolean
+        get() = kind == SetKind.WEIGHT_REPS || kind == SetKind.DISTANCE_TIME
+
+    private fun hasField(field: LogField): Boolean = field == LogField.SECOND || hasFirst
+
+    private fun isWeight(field: LogField): Boolean =
+        field == LogField.FIRST && kind == SetKind.WEIGHT_REPS
+
+    private fun isMetres(field: LogField): Boolean =
+        field == LogField.FIRST && kind == SetKind.DISTANCE_TIME
+
+    private fun isReps(field: LogField): Boolean =
+        field == LogField.SECOND && (kind == SetKind.WEIGHT_REPS || kind == SetKind.REPS)
+
+    private fun isSeconds(field: LogField): Boolean =
+        field == LogField.SECOND && (kind == SetKind.TIME || kind == SetKind.DISTANCE_TIME)
+
+    private fun valueOf(field: LogField): Int? = when {
+        isWeight(field) -> values.weightGrams
+        isMetres(field) -> values.meters
+        isReps(field) -> values.reps
+        isSeconds(field) -> values.seconds
+        else -> null
+    }
+
+    private fun valuesWith(field: LogField, value: Int?): SetValues = when {
+        isWeight(field) -> values.copy(weightGrams = value)
+        isMetres(field) -> values.copy(meters = value)
+        isReps(field) -> values.copy(reps = value)
+        isSeconds(field) -> values.copy(seconds = value)
+        else -> values
+    }
+
+    private fun isValid(field: LogField): Boolean {
+        val value = valueOf(field) ?: return false
+        return when {
+            isWeight(field) -> value in 0..SetValues.MAX_WEIGHT_GRAMS
+            isMetres(field) -> value in 1..SetValues.MAX_METERS
+            isReps(field) -> value in 1..SetValues.MAX_REPS
+            isSeconds(field) -> value in 1..SetValues.MAX_SECONDS
+            else -> true
+        }
+    }
+
+    /** The first field whose value is not valid, or null when the set can be logged. */
+    val problem: LogField?
+        get() = when {
+            hasFirst && !isValid(LogField.FIRST) -> LogField.FIRST
+            !isValid(LogField.SECOND) -> LogField.SECOND
+            else -> null
+        }
+
+    /** Steps the field down, discarding typed input. */
+    fun minus(field: LogField): LogDraft = step(field, up = false)
+
+    /** Steps the field up, discarding typed input. */
+    fun plus(field: LogField): LogDraft = step(field, up = true)
+
+    private fun step(field: LogField, up: Boolean): LogDraft {
+        if (!hasField(field)) return this
+        val next: Int = when {
+            isWeight(field) -> {
+                val step = weightStepGrams ?: DEFAULT_WEIGHT_STEP_GRAMS
+                val draft = NumberDraft.weight(values.weightGrams)
+                val stepped = if (up) draft.plus(step) else draft.minus(step)
+                stepped.value ?: 0
+            }
+
+            isReps(field) -> {
+                val draft = NumberDraft.reps(values.reps)
+                val stepped = if (up) draft.plus(1) else draft.minus(1)
+                stepped.value ?: 1
+            }
+
+            isSeconds(field) -> {
+                val draft = DurationDraft.of(values.seconds)
+                val stepped = if (up) draft.plus(SECONDS_STEP) else draft.minus(SECONDS_STEP)
+                stepped.value ?: 1
+            }
+
+            isMetres(field) -> stepMetres(values.meters, up)
+            else -> return this
+        }
+        return copy(values = valuesWith(field, next), input = null)
+    }
+
+    private fun stepMetres(current: Int?, up: Boolean): Int {
+        val value = current ?: 0
+        val next = if (up) {
+            ((value / METERS_STEP) + 1L) * METERS_STEP
+        } else {
+            (((value - 1L).coerceAtLeast(0L)) / METERS_STEP) * METERS_STEP
+        }
+        return next.coerceIn(1L, SetValues.MAX_METERS.toLong()).toInt()
+    }
+
+    /** Opens the keypad for [field]; opening the open field again closes it. */
+    fun open(field: LogField): LogDraft {
+        if (!hasField(field)) return this
+        return if (this.field == field) {
+            copy(field = null, input = null)
+        } else {
+            copy(field = field, input = null)
+        }
+    }
+
+    /** Moves from the first field to the second; from the second closes the keypad. */
+    fun next(): LogDraft = when (field) {
+        null -> this
+        LogField.FIRST -> if (hasField(LogField.SECOND)) {
+            copy(field = LogField.SECOND, input = null)
+        } else {
+            copy(field = null, input = null)
+        }
+
+        LogField.SECOND -> copy(field = null, input = null)
+    }
+
+    fun digit(c: Char): LogDraft {
+        val currentField = field ?: return this
+        if (!hasField(currentField)) return this
+        if (isSeconds(currentField)) {
+            val draft = (input as? LogInput.Duration)?.draft ?: DurationDraft.of(values.seconds)
+            val next = draft.digit(c)
+            return copy(
+                values = valuesWith(currentField, next.value),
+                input = LogInput.Duration(next),
+            )
+        }
+        val draft = (input as? LogInput.Number)?.draft ?: numberDraftFor(currentField)
+        val next = draft.digit(c)
+        return copy(
+            values = valuesWith(currentField, next.value),
+            input = LogInput.Number(next),
+        )
+    }
+
+    /** Adds the decimal separator; only the weight field accepts it. */
+    fun separator(): LogDraft {
+        val currentField = field ?: return this
+        if (!isWeight(currentField)) return this
+        val draft = (input as? LogInput.Number)?.draft ?: numberDraftFor(currentField)
+        val next = draft.separator()
+        return copy(
+            values = valuesWith(currentField, next.value),
+            input = LogInput.Number(next),
+        )
+    }
+
+    fun erase(): LogDraft {
+        val currentField = field ?: return this
+        if (!hasField(currentField)) return this
+        if (isSeconds(currentField)) {
+            val draft = (input as? LogInput.Duration)?.draft ?: DurationDraft.of(values.seconds)
+            val next = draft.erase()
+            return copy(
+                values = valuesWith(currentField, next.value),
+                input = LogInput.Duration(next),
+            )
+        }
+        val draft = (input as? LogInput.Number)?.draft ?: numberDraftFor(currentField)
+        val next = draft.erase()
+        return copy(
+            values = valuesWith(currentField, next.value),
+            input = LogInput.Number(next),
+        )
+    }
+
+    private fun numberDraftFor(field: LogField): NumberDraft = when {
+        isWeight(field) -> NumberDraft.weight(values.weightGrams)
+        isMetres(field) -> NumberDraft.meters(values.meters)
+        isReps(field) -> NumberDraft.reps(values.reps)
+        else -> NumberDraft.reps(values.reps)
+    }
+
+    /** The big number in a value block. */
+    fun text(field: LogField, decimalSeparator: Char = '.'): String {
+        if (!hasField(field)) return "0"
+        if (this.field == field && input != null) {
+            return when (val typed = input) {
+                is LogInput.Number -> {
+                    val text = typed.draft.text.ifEmpty { "0" }
+                    if (decimalSeparator == '.') text else text.replace('.', decimalSeparator)
+                }
+
+                is LogInput.Duration -> typed.draft.text
+            }
+        }
+        return when {
+            isWeight(field) -> Format.weight(values.weightGrams ?: 0, decimalSeparator)
+            isMetres(field) -> (values.meters ?: 0).toString()
+            isReps(field) -> (values.reps ?: 0).toString()
+            isSeconds(field) -> Format.duration(values.seconds ?: 0)
+            else -> "0"
+        }
+    }
+
+    fun toggleWarmUp(): LogDraft = copy(warmUp = !warmUp, field = null, input = null)
+
+    /** Starts correcting [set]: its values fill the fields, the old ones are saved. */
+    fun startCorrection(set: WorkoutSet): LogDraft {
+        if (correction != null) return copy(field = null, input = null)
+        return copy(
+            values = set.values,
+            warmUp = set.warmUp,
+            correction = LogCorrection(
+                setId = set.id,
+                savedValues = values,
+                savedWarmUp = warmUp,
+            ),
+            field = null,
+            input = null,
+        )
+    }
+
+    /** Leaves the corrected set as it was and restores the saved values. */
+    fun cancelCorrection(): LogDraft = restoreCorrection()
+
+    /** Called after saving a correction: the saved values and warm-up mark return. */
+    fun afterCorrection(): LogDraft = restoreCorrection()
+
+    private fun restoreCorrection(): LogDraft {
+        val saved = correction
+        return if (saved == null) {
+            copy(field = null, input = null)
+        } else {
+            copy(
+                values = saved.savedValues,
+                warmUp = saved.savedWarmUp,
+                correction = null,
+                field = null,
+                input = null,
+            )
+        }
+    }
+
+    /**
+     * Called after a set is logged: a warm-up flag resets and the prepared
+     * values follow the rule with the just logged set counted. After a
+     * correction the saved values return instead.
+     */
+    fun afterLog(sets: List<WorkoutSet>, last: List<WorkoutSet>): LogDraft {
+        val saved = correction
+        if (saved != null) {
+            return copy(
+                values = saved.savedValues,
+                warmUp = saved.savedWarmUp,
+                correction = null,
+                field = null,
+                input = null,
+            )
+        }
+        val today = sets.map { LoggedSet(it.values, it.warmUp) }
+        val lastTime = last.map { LoggedSet(it.values, it.warmUp) }
+        return copy(
+            values = SetEditor.preparedValues(kind, today, lastTime),
+            warmUp = false,
+            correction = null,
+            field = null,
+            input = null,
+        )
+    }
+
+    companion object {
+        const val DEFAULT_WEIGHT_STEP_GRAMS = 2500
+        const val SECONDS_STEP = 5
+        const val METERS_STEP = 50
+    }
+}

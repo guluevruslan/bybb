@@ -37,6 +37,7 @@ enum class BybbIconKind(val path: String) {
     PEN("M4 20 L5 15.5 L16.5 4 L20 7.5 L8.5 19 Z"),
     BIN("M4 7 H20 M9 7 V4 H15 V7 M6 7 L7 20 H17 L18 7"),
     GRIP("M5 8 H19 M5 12 H19 M5 16 H19"),
+    ERASE("M9 5 H21 V19 H9 L3 12 Z M12 9 L18 15 M18 9 L12 15"),
 }
 
 @Composable
