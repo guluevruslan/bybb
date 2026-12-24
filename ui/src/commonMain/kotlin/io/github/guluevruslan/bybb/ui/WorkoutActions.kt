@@ -3,6 +3,7 @@ package io.github.guluevruslan.bybb.ui
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.data.WorkoutSet
+import kotlin.time.Instant
 
 interface WorkoutActions {
     suspend fun start(programId: String): String
@@ -24,4 +25,8 @@ interface WorkoutActions {
     suspend fun pauseActivity(itemId: String)
     suspend fun addActivityMinutes(itemId: String, minutes: Int)
     suspend fun logActivity(itemId: String): WorkoutSet?
+    suspend fun setStart(workoutId: String, at: Instant)
+    suspend fun removeItem(itemId: String)
+    suspend fun moveItem(itemId: String, toIndex: Int)
+    suspend fun setNote(workoutId: String, note: String)
 }

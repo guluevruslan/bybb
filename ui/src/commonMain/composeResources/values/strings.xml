@@ -341,4 +341,16 @@
     <string name="notifications_body">The end of a rest is signalled even when the screen is off. Workout reminders also come as notifications.</string>
     <string name="notifications_enable">Turn on</string>
     <string name="notifications_later">Not now</string>
+    <string name="edit_workout">Edit workout</string>
+    <string name="workout_start">Start</string>
+    <string name="workout_note_row">Note</string>
+    <string name="note_none">None</string>
+    <string name="start_time_title">Start of the workout</string>
+    <string name="start_in_future">The start cannot be in the future</string>
+    <string name="workout_note_title">Workout note</string>
+    <string name="workout_note_placeholder">How the workout is going</string>
+    <plurals name="sets_count">
+        <item quantity="one">%1$d set</item>
+        <item quantity="other">%1$d sets</item>
+    </plurals>
 </resources>

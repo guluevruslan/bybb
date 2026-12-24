@@ -48,6 +48,7 @@ import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Reminder
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
+import io.github.guluevruslan.bybb.core.workout.correctedStart
 import io.github.guluevruslan.bybb.data.NewExercise
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
@@ -146,7 +147,9 @@ import io.github.guluevruslan.bybb.ui.schedule.ScheduleScreen
 import io.github.guluevruslan.bybb.ui.schedule.toDraft
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.workout.AskNotificationsSheet
+import io.github.guluevruslan.bybb.ui.workout.EditWorkoutScreen
 import io.github.guluevruslan.bybb.ui.workout.WorkoutScreen
+import io.github.guluevruslan.bybb.ui.workout.editWorkoutState
 import io.github.guluevruslan.bybb.ui.workout.setText
 import io.github.guluevruslan.bybb.ui.workout.workoutState
 import kotlin.time.Duration.Companion.seconds
@@ -161,6 +164,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
 
 private const val MessageDurationNanos = 3_000_000_000L
@@ -186,6 +191,7 @@ fun BybbApp(
     onNotificationsAnswer: (Boolean) -> Unit = {},
     startProgramId: String? = null,
     onStartProgramHandled: () -> Unit = {},
+    zone: TimeZone = TimeZone.currentSystemDefault(),
 ) {
     BybbTheme(dark = dark) {
         val colors = BybbTheme.colors
@@ -958,7 +964,7 @@ fun BybbApp(
                                 state = screenState,
                                 onBack = state::back,
                                 onMenu = state::openMenu,
-                                onEdit = { showMessage(notReady) },
+                                onEdit = state::openEditWorkout,
                                 onRow = row@{ itemId ->
                                     val item = workout.items.firstOrNull { it.id == itemId } ?: return@row
                                     val entry = library.byId(item.exerciseId) ?: return@row
@@ -1025,6 +1031,145 @@ fun BybbApp(
                                     onClose = state::closeMenu,
                                 )
                             }
+                        }
+                    }
+
+                    AppScreen.EditWorkout -> {
+                        val workout = currentWorkout?.takeIf { it.id == state.workoutId }
+                        if (workout != null) {
+                            val storedIds = workout.items.map { it.id }
+                            var order by remember(workout.id) { mutableStateOf<List<String>?>(null) }
+                            var startError by remember(workout.id) { mutableStateOf(false) }
+                            var noteWasOpen by remember(workout.id) {
+                                mutableStateOf(state.editNoteOpen)
+                            }
+                            val itemIds = (order ?: storedIds).filter { it in storedIds }
+                            val baseState = editWorkoutState(
+                                workout = workout,
+                                library = library,
+                                language = language,
+                                pendingSets = pendingSets,
+                                hiddenSetIds = hiddenSets.keys,
+                                order = itemIds,
+                                zone = zone,
+                            )
+                            val editState = baseState.copy(
+                                startSheet = state.editStartSheet,
+                                startError = startError,
+                                noteOpen = state.editNoteOpen,
+                                noteDraft = state.editNoteDraft,
+                            )
+                            LaunchedEffect(state.editNoteOpen) {
+                                if (state.editNoteOpen) {
+                                    noteWasOpen = true
+                                } else if (noteWasOpen) {
+                                    noteWasOpen = false
+                                    val draft = state.editNoteDraft.trim()
+                                    if (draft != workout.note) {
+                                        val workoutId = workout.id
+                                        scope.launch {
+                                            try {
+                                                writes.withLock {
+                                                    withContext(NonCancellable) {
+                                                        workoutActions.setNote(workoutId, draft)
+                                                    }
+                                                }
+                                            } catch (error: CancellationException) {
+                                                throw error
+                                            } catch (_: Exception) {
+                                                showMessage(saveChangesFailed)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            EditWorkoutScreen(
+                                state = editState,
+                                onBack = state::back,
+                                onStart = {
+                                    startError = false
+                                    state.openEditStart()
+                                },
+                                onStartDone = { hour, minute ->
+                                    val at = correctedStart(LocalTime(hour, minute), now(), zone)
+                                    if (at == null) {
+                                        startError = true
+                                    } else {
+                                        startError = false
+                                        state.closeEditStart()
+                                        val workoutId = workout.id
+                                        scope.launch {
+                                            try {
+                                                writes.withLock {
+                                                    withContext(NonCancellable) {
+                                                        workoutActions.setStart(workoutId, at)
+                                                    }
+                                                }
+                                            } catch (error: CancellationException) {
+                                                throw error
+                                            } catch (_: Exception) {
+                                                showMessage(saveChangesFailed)
+                                            }
+                                        }
+                                    }
+                                },
+                                onStartCancel = state::closeEditStart,
+                                onNote = {
+                                    noteWasOpen = true
+                                    state.openEditNote(workout.note)
+                                },
+                                onNoteDraft = { state.editNoteDraft = it },
+                                onNoteClose = state::closeEditNote,
+                                onMoveItem = { itemId, delta ->
+                                    val ids = (order ?: storedIds).filter { it in storedIds }
+                                    val current = ids.indexOf(itemId)
+                                    if (current >= 0) {
+                                        val target = (current + delta).coerceIn(0, ids.lastIndex)
+                                        if (target != current) {
+                                            val moved = ids.toMutableList().also {
+                                                it.removeAt(current)
+                                                it.add(target, itemId)
+                                            }
+                                            order = moved
+                                            scope.launch {
+                                                try {
+                                                    writes.withLock {
+                                                        withContext(NonCancellable) {
+                                                            workoutActions.moveItem(itemId, target)
+                                                        }
+                                                    }
+                                                } catch (error: CancellationException) {
+                                                    throw error
+                                                } catch (_: Exception) {
+                                                    order = null
+                                                    showMessage(saveChangesFailed)
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                onRemove = { itemId ->
+                                    val ids = (order ?: storedIds).filter { it in storedIds }
+                                    if (itemId in ids) {
+                                        order = ids.filterNot { it == itemId }
+                                        scope.launch {
+                                            try {
+                                                writes.withLock {
+                                                    withContext(NonCancellable) {
+                                                        workoutActions.removeItem(itemId)
+                                                    }
+                                                }
+                                            } catch (error: CancellationException) {
+                                                throw error
+                                            } catch (_: Exception) {
+                                                order = null
+                                                showMessage(saveChangesFailed)
+                                            }
+                                        }
+                                    }
+                                },
+                                onAdd = { showMessage(notReady) },
+                            )
                         }
                     }
 

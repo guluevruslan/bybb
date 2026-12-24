@@ -45,6 +45,7 @@ enum class AppScreen {
     Card,
     OwnExercise,
     Workout,
+    EditWorkout,
     Activity,
     Log,
 }
@@ -89,6 +90,9 @@ class AppState internal constructor(
     notificationsAnswered: Boolean = false,
     notificationsAnswer: Boolean? = null,
     handledStartId: String? = null,
+    editStartSheet: Boolean = false,
+    editNoteOpen: Boolean = false,
+    editNoteDraft: String = "",
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -187,6 +191,14 @@ class AppState internal constructor(
     var handledStartId: String? by mutableStateOf(handledStartId)
         private set
 
+    var editStartSheet: Boolean by mutableStateOf(editStartSheet)
+        private set
+
+    var editNoteOpen: Boolean by mutableStateOf(editNoteOpen)
+        private set
+
+    var editNoteDraft: String by mutableStateOf(editNoteDraft)
+
     private val belowCard: List<AppScreen>
         get() = if (screen == AppScreen.Card && stack.size > 1) {
             stack.subList(0, stack.size - 1)
@@ -221,6 +233,7 @@ class AppState internal constructor(
                     AppScreen.Card -> "Card:${cardId.orEmpty()}"
                     AppScreen.OwnExercise -> "Own:$ownId"
                     AppScreen.Workout -> "Workout:${workoutId.orEmpty()}"
+                    AppScreen.EditWorkout -> "EditWorkout:${workoutId.orEmpty()}"
                     AppScreen.Activity -> "Activity:$activityId"
                     AppScreen.Log -> "Log:${log?.itemId.orEmpty()}"
                 }
@@ -540,8 +553,38 @@ class AppState internal constructor(
         log = null
         prepDraft = null
         activityItemId = null
+        editStartSheet = false
+        editNoteOpen = false
+        editNoteDraft = ""
         workoutId = null
         resetProgram()
+    }
+
+    fun openEditWorkout() {
+        if (screen != AppScreen.Workout || menu != ProgramMenu.NONE) return
+        editStartSheet = false
+        editNoteOpen = false
+        editNoteDraft = ""
+        stack.add(AppScreen.EditWorkout)
+    }
+
+    fun openEditStart() {
+        if (screen != AppScreen.EditWorkout) return
+        editStartSheet = true
+    }
+
+    fun closeEditStart() {
+        editStartSheet = false
+    }
+
+    fun openEditNote(note: String) {
+        if (screen != AppScreen.EditWorkout) return
+        editNoteDraft = note
+        editNoteOpen = true
+    }
+
+    fun closeEditNote() {
+        editNoteOpen = false
     }
 
     fun openActivity(itemId: String) {
@@ -606,12 +649,17 @@ class AppState internal constructor(
         section = CatalogSection.EXERCISE
         group = PickerGroup.ALL
         notificationsSheet = false
+        editStartSheet = false
+        editNoteOpen = false
+        editNoteDraft = ""
     }
 
     fun back() {
         when {
             notificationsSheet -> answerNotifications(false)
             restSheet -> restSheet = false
+            screen == AppScreen.EditWorkout && editNoteOpen -> editNoteOpen = false
+            screen == AppScreen.EditWorkout && editStartSheet -> editStartSheet = false
             screen == AppScreen.Card && cardFromSheet -> {
                 stack.removeAt(stack.lastIndex)
                 cardId = null
@@ -681,6 +729,10 @@ class AppState internal constructor(
                     workoutId = null
                     activityItemId = null
                     resetProgram()
+                } else if (leaving == AppScreen.EditWorkout) {
+                    editStartSheet = false
+                    editNoteOpen = false
+                    editNoteDraft = ""
                 }
             }
         }
@@ -767,6 +819,9 @@ class AppState internal constructor(
                         state.notificationsAnswered,
                         state.notificationsAnswer?.let { if (it) 1 else 0 } ?: -1,
                         state.handledStartId ?: "",
+                        state.editStartSheet,
+                        state.editNoteOpen,
+                        state.editNoteDraft,
                     )
             },
             restore = { values ->
@@ -868,6 +923,9 @@ class AppState internal constructor(
                         }
                     },
                     handledStartId = (values.getOrNull(98) as? String)?.ifEmpty { null },
+                    editStartSheet = values.getOrNull(99) as? Boolean ?: false,
+                    editNoteOpen = values.getOrNull(100) as? Boolean ?: false,
+                    editNoteDraft = values.getOrNull(101) as? String ?: "",
                 )
             },
         )

@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.move_down
 import io.github.guluevruslan.bybb.ui.generated.resources.move_up
@@ -62,6 +63,9 @@ import org.jetbrains.compose.resources.stringResource
 data class ReorderItem(
     val id: String,
     val name: String,
+    val details: String = "",
+    val move: FigureMove? = null,
+    val removable: Boolean = true,
 )
 
 private class DragSession {
@@ -85,6 +89,7 @@ fun ReorderList(
     scrollState: ScrollState,
     viewport: () -> LayoutCoordinates?,
     modifier: Modifier = Modifier,
+    onMoveItem: ((id: String, delta: Int) -> Unit)? = null,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -96,6 +101,7 @@ fun ReorderList(
     val handleCoordinates = remember { mutableMapOf<String, LayoutCoordinates>() }
     val currentItems by rememberUpdatedState(items)
     val currentOnMove by rememberUpdatedState(onMove)
+    val currentOnMoveItem by rememberUpdatedState(onMoveItem)
     val currentOnRemove by rememberUpdatedState(onRemove)
     val currentViewport by rememberUpdatedState(viewport)
 
@@ -136,7 +142,15 @@ fun ReorderList(
             reorder.cancel()
         } else {
             val move = reorder.drop()
-            if (move != null) currentOnMove(move.first, move.second)
+            if (move != null) {
+                val itemId = currentItems.getOrNull(move.first)?.id
+                val byItem = currentOnMoveItem
+                if (byItem != null && itemId != null) {
+                    byItem(itemId, move.second - move.first)
+                } else {
+                    currentOnMove(move.first, move.second)
+                }
+            }
         }
     }
 
@@ -199,32 +213,52 @@ fun ReorderList(
                         maxLines = 1,
                         softWrap = false,
                     )
-                    Text(
-                        text = item.name,
+                    if (item.move != null) {
+                        ExerciseTile(move = item.move)
+                    }
+                    Column(
                         modifier = Modifier
                             .weight(1f)
                             .padding(vertical = 6.dp),
-                        style = TextStyle(
-                            fontFamily = typography.bodyFont,
-                            fontWeight = FontWeight.W600,
-                            fontSize = 16.sp,
-                            lineHeight = 21.6.sp,
-                        ),
-                        color = colors.text,
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(width = 44.dp, height = 48.dp)
-                            .clickable(role = Role.Button) { currentOnRemove(item.id) }
-                            .semantics { contentDescription = removeLabel },
-                        contentAlignment = Alignment.Center,
                     ) {
-                        BybbIcon(
-                            icon = BybbIconKind.BIN,
-                            contentDescription = null,
-                            size = 22.dp,
-                            color = colors.destructiveText,
+                        Text(
+                            text = item.name,
+                            style = TextStyle(
+                                fontFamily = typography.bodyFont,
+                                fontWeight = FontWeight.W600,
+                                fontSize = 16.sp,
+                                lineHeight = 21.6.sp,
+                            ),
+                            color = colors.text,
                         )
+                        if (item.details.isNotEmpty()) {
+                            Text(
+                                text = item.details,
+                                style = TextStyle(
+                                    fontFamily = typography.bodyFont,
+                                    fontWeight = FontWeight.W400,
+                                    fontSize = 14.sp,
+                                    lineHeight = 19.sp,
+                                ),
+                                color = colors.secondaryText,
+                            )
+                        }
+                    }
+                    if (item.removable) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 44.dp, height = 48.dp)
+                                .clickable(role = Role.Button) { currentOnRemove(item.id) }
+                                .semantics { contentDescription = removeLabel },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BybbIcon(
+                                icon = BybbIconKind.BIN,
+                                contentDescription = null,
+                                size = 22.dp,
+                                color = colors.destructiveText,
+                            )
+                        }
                     }
                     if (showHandles) {
                         val positionLabel = stringResource(
@@ -247,9 +281,14 @@ fun ReorderList(
                                         if (canMoveUp) {
                                             add(
                                                 CustomAccessibilityAction(moveUpLabel) {
-                                                    val current = currentIndex
-                                                    if (current > 0) {
-                                                        currentOnMove(current, current - 1)
+                                                    val byItem = currentOnMoveItem
+                                                    if (byItem != null) {
+                                                        byItem(item.id, -1)
+                                                    } else {
+                                                        val current = currentIndex
+                                                        if (current > 0) {
+                                                            currentOnMove(current, current - 1)
+                                                        }
                                                     }
                                                     true
                                                 },
@@ -258,9 +297,14 @@ fun ReorderList(
                                         if (canMoveDown) {
                                             add(
                                                 CustomAccessibilityAction(moveDownLabel) {
-                                                    val current = currentIndex
-                                                    if (current < currentItems.lastIndex) {
-                                                        currentOnMove(current, current + 1)
+                                                    val byItem = currentOnMoveItem
+                                                    if (byItem != null) {
+                                                        byItem(item.id, 1)
+                                                    } else {
+                                                        val current = currentIndex
+                                                        if (current < currentItems.lastIndex) {
+                                                            currentOnMove(current, current + 1)
+                                                        }
                                                     }
                                                     true
                                                 },

@@ -179,6 +179,22 @@ class WorkoutIntegrationTest {
 
             override suspend fun logActivity(itemId: String): io.github.guluevruslan.bybb.data.WorkoutSet? =
                 repository.logActivity(itemId)
+
+            override suspend fun setStart(workoutId: String, at: Instant) {
+                repository.setStart(workoutId, at)
+            }
+
+            override suspend fun removeItem(itemId: String) {
+                repository.removeItem(itemId)
+            }
+
+            override suspend fun moveItem(itemId: String, toIndex: Int) {
+                repository.moveItem(itemId, toIndex)
+            }
+
+            override suspend fun setNote(workoutId: String, note: String) {
+                repository.setNote(workoutId, note)
+            }
         }
 
     private fun openScene(

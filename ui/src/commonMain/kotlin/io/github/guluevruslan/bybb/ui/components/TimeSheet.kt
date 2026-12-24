@@ -100,6 +100,7 @@ fun TimeSheet(
     dayBefore: Boolean? = null,
     onClear: (() -> Unit)? = null,
     clearText: String = "",
+    errorText: String? = null,
     modifier: Modifier = Modifier,
 ) {
     var chosenFirst by rememberSaveable { mutableStateOf(WheelMath.wrap(first, kind.firstSize)) }
@@ -128,6 +129,22 @@ fun TimeSheet(
                 onFirst = { chosenFirst = it },
                 onSecond = { chosenSecond = it },
             )
+            if (errorText != null) {
+                val colors = BybbTheme.colors
+                val typography = BybbTheme.typography
+                Text(
+                    text = errorText,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W600,
+                        fontSize = 15.sp,
+                        lineHeight = 20.sp,
+                    ),
+                    color = colors.destructiveText,
+                    textAlign = TextAlign.Center,
+                )
+            }
             SheetButtons(
                 onCancel = onCancel,
                 onDone = { onDone(chosenFirst, chosenSecond, chosenDayBefore) },
@@ -140,7 +157,7 @@ fun TimeSheet(
 }
 
 @Composable
-private fun SheetTitle(title: String) {
+internal fun SheetTitle(title: String) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     Text(
