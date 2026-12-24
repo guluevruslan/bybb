@@ -174,4 +174,14 @@
     <string name="reorder_position">%1$s: место %2$d из %3$d</string>
     <string name="move_up">Переместить выше</string>
     <string name="move_down">Переместить ниже</string>
+    <string name="hours_label">Часы</string>
+    <string name="minutes_wheel_label">Минуты</string>
+    <string name="wheel_more">Больше на один</string>
+    <string name="wheel_less">Меньше на один</string>
+    <string name="time_sheet_on_day">В тот же день</string>
+    <string name="time_sheet_day_before">Накануне</string>
+    <string name="time_sheet_cancel">Отмена</string>
+    <string name="time_sheet_done">Готово</string>
+    <string name="duration_hours_short">ч</string>
+    <string name="duration_minutes_short">мин</string>
 </resources>

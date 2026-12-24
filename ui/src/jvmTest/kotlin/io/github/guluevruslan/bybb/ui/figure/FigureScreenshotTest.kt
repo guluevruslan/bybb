@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.ui.testing.onUiThread
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.skia.Bitmap
@@ -35,7 +36,8 @@ class FigureScreenshotTest {
     @Test
     fun figuresDark() = renderSheet(dark = true, fileName = "figures-dark.png")
 
-    private fun renderSheet(dark: Boolean, fileName: String) {
+    // Scenes must run on the AWT event thread, see onUiThread in Screens.kt.
+    private fun renderSheet(dark: Boolean, fileName: String) = onUiThread {
         val scene = testScene(width = 1024, height = 2000, density = Density(1f)) {
             Sheet(dark)
         }

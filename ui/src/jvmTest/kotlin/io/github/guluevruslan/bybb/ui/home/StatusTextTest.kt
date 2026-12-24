@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.ui.home
 
+import io.github.guluevruslan.bybb.ui.testing.onUiThread
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import kotlinx.datetime.LocalDate
@@ -65,7 +66,8 @@ class StatusTextTest {
         }
     }
 
-    private fun collect(status: ProgramStatus): String {
+    // Scenes must run on the AWT event thread, see onUiThread in Screens.kt.
+    private fun collect(status: ProgramStatus): String = onUiThread {
         var result: String? = null
         val scene = testScene(width = 1, height = 1) {
             result = statusText(status, today)
@@ -75,6 +77,6 @@ class StatusTextTest {
         } finally {
             scene.close()
         }
-        return requireNotNull(result) { "statusText did not run for $status" }
+        requireNotNull(result) { "statusText did not run for $status" }
     }
 }
