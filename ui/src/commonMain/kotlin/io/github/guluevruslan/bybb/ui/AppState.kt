@@ -32,6 +32,7 @@ enum class AppScreen {
     Program,
     Picker,
     Schedule,
+    Card,
 }
 
 enum class ProgramMenu {
@@ -59,6 +60,8 @@ class AppState internal constructor(
     scheduleEdit: ScheduleDraft = ScheduleDraft(),
     scheduleSheet: ScheduleSheetState = ScheduleSheetState.None,
     scheduleId: Int = 0,
+    cardId: String? = null,
+    cardFromSheet: Boolean = false,
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -116,9 +119,22 @@ class AppState internal constructor(
 
     var scheduleId: Int = scheduleId
 
+    var cardId: String? by mutableStateOf(cardId)
+        private set
+
+    var cardFromSheet: Boolean by mutableStateOf(cardFromSheet)
+        private set
+
+    private val belowCard: List<AppScreen>
+        get() = if (screen == AppScreen.Card && stack.size > 1) {
+            stack.subList(0, stack.size - 1)
+        } else {
+            stack
+        }
+
     val pickerForProgram: Boolean
-        get() = stack.lastOrNull() == AppScreen.Picker &&
-            stack.dropLast(1).lastOrNull() == AppScreen.Program
+        get() = belowCard.lastOrNull() == AppScreen.Picker &&
+            belowCard.dropLast(1).lastOrNull() == AppScreen.Program
 
     val scheduleForProgram: Boolean
         get() = stack.lastOrNull() == AppScreen.Schedule &&
@@ -145,6 +161,8 @@ class AppState internal constructor(
         schedule = ScheduleDraft()
         scheduleEdit = ScheduleDraft()
         scheduleSheet = ScheduleSheetState.None
+        cardId = null
+        cardFromSheet = false
         stack.add(AppScreen.NewProgram)
     }
 
@@ -214,6 +232,8 @@ class AppState internal constructor(
         sheetIsNew = false
         menu = ProgramMenu.NONE
         items = emptyList()
+        cardId = null
+        cardFromSheet = false
         stack.removeAt(stack.lastIndex)
     }
 
@@ -271,6 +291,23 @@ class AppState internal constructor(
         sheetIsNew = isNew
     }
 
+    fun openCard(id: String) {
+        if (screen != AppScreen.Picker || sheet != null) return
+        if (Catalog.byId(id) == null) return
+        cardId = id
+        cardFromSheet = false
+        stack.add(AppScreen.Card)
+    }
+
+    fun openCardFromSheet() {
+        if (screen == AppScreen.Card) return
+        val current = sheet ?: return
+        if (Catalog.byId(current.exerciseId) == null) return
+        cardId = current.exerciseId
+        cardFromSheet = true
+        stack.add(AppScreen.Card)
+    }
+
     fun changeSheet(draft: ItemDraft) {
         val current = sheet ?: return
         if (current.exerciseId != draft.exerciseId) return
@@ -322,6 +359,8 @@ class AppState internal constructor(
         sheet = null
         sheetIsNew = false
         colorSheet = false
+        cardId = null
+        cardFromSheet = false
         name = ""
         color = ProgramColor.MAIN.first()
         items = emptyList()
@@ -332,6 +371,11 @@ class AppState internal constructor(
 
     fun back() {
         when {
+            screen == AppScreen.Card && cardFromSheet -> {
+                stack.removeAt(stack.lastIndex)
+                cardId = null
+                cardFromSheet = false
+            }
             sheet != null -> {
                 sheet = null
                 sheetIsNew = false
@@ -357,6 +401,8 @@ class AppState internal constructor(
                     menu = ProgramMenu.NONE
                     sheet = null
                     sheetIsNew = false
+                    cardId = null
+                    cardFromSheet = false
                 } else if (leaving == AppScreen.EditProgram) {
                     name = ""
                     color = ProgramColor.MAIN.first()
@@ -365,6 +411,11 @@ class AppState internal constructor(
                     sheet = null
                     sheetIsNew = false
                     menu = ProgramMenu.NONE
+                    cardId = null
+                    cardFromSheet = false
+                } else if (leaving == AppScreen.Card) {
+                    cardId = null
+                    cardFromSheet = false
                 }
             }
         }
@@ -380,6 +431,8 @@ class AppState internal constructor(
         schedule = ScheduleDraft()
         scheduleEdit = ScheduleDraft()
         scheduleSheet = ScheduleSheetState.None
+        cardId = null
+        cardFromSheet = false
         this.programId = programId
         stack[stack.lastIndex] = AppScreen.Program
     }
@@ -425,6 +478,8 @@ class AppState internal constructor(
                         state.scheduleSheet.sheet.name,
                         state.scheduleSheet.timeDay?.let { dayIndex(it) } ?: -1,
                         state.scheduleId,
+                        state.cardId ?: "",
+                        state.cardFromSheet,
                     )
             },
             restore = { values ->
@@ -490,6 +545,8 @@ class AppState internal constructor(
                         },
                     ),
                     scheduleId = values[56] as Int,
+                    cardId = (values[57] as String).ifEmpty { null },
+                    cardFromSheet = values[58] as Boolean,
                 )
             },
         )

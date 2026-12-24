@@ -44,9 +44,11 @@ fun ScreenHeader(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onMenu: (() -> Unit)? = null,
+    color: Color? = null,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
+    val contentColor = color ?: colors.text
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -71,7 +73,7 @@ fun ScreenHeader(
                     icon = BybbIconKind.BACK,
                     contentDescription = null,
                     size = 24.dp,
-                    color = colors.text,
+                    color = contentColor,
                 )
             }
             Text(
@@ -83,7 +85,7 @@ fun ScreenHeader(
                     fontSize = 16.sp,
                     lineHeight = 21.6.sp,
                 ),
-                color = colors.text,
+                color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -101,7 +103,7 @@ fun ScreenHeader(
                     icon = BybbIconKind.MORE,
                     contentDescription = null,
                     size = 24.dp,
-                    color = colors.text,
+                    color = contentColor,
                     strokeWidth = 3.4f,
                 )
             }

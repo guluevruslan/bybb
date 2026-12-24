@@ -238,4 +238,8 @@
         <item>суббота</item>
         <item>воскресенье</item>
     </string-array>
+    <string name="card_exercises">Упражнения</string>
+    <string name="card_activities">Занятия</string>
+    <string name="card_added">Добавлено</string>
+    <string name="card_done">Готово</string>
 </resources>

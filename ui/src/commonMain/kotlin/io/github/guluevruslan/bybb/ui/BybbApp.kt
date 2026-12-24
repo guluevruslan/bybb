@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,16 +33,23 @@ import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.catalog.Catalog
+import io.github.guluevruslan.bybb.core.catalog.Equipment
+import io.github.guluevruslan.bybb.core.catalog.ExerciseGuides
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
+import io.github.guluevruslan.bybb.ui.card.CardAction
+import io.github.guluevruslan.bybb.ui.card.ExerciseCardScreen
+import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
 import io.github.guluevruslan.bybb.ui.components.MenuAction
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
 import io.github.guluevruslan.bybb.ui.components.ReorderItem
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_program
+import io.github.guluevruslan.bybb.ui.generated.resources.card_activities
+import io.github.guluevruslan.bybb.ui.generated.resources.card_exercises
 import io.github.guluevruslan.bybb.ui.generated.resources.copy_name
 import io.github.guluevruslan.bybb.ui.generated.resources.decimal_separator
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_confirm
@@ -49,6 +57,10 @@ import io.github.guluevruslan.bybb.ui.generated.resources.delete_program
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_program_note
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_program_question
 import io.github.guluevruslan.bybb.ui.generated.resources.edit_program
+import io.github.guluevruslan.bybb.ui.generated.resources.equipment_barbell
+import io.github.guluevruslan.bybb.ui.generated.resources.equipment_bodyweight
+import io.github.guluevruslan.bybb.ui.generated.resources.equipment_dumbbells
+import io.github.guluevruslan.bybb.ui.generated.resources.equipment_machine
 import io.github.guluevruslan.bybb.ui.generated.resources.make_copy
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_program_title
 import io.github.guluevruslan.bybb.ui.generated.resources.new_program
@@ -147,6 +159,7 @@ fun BybbApp(
             state.sheet?.exerciseId,
             state.colorSheet,
             state.scheduleSheet,
+            state.cardId,
         )
         var settledLayer by remember { mutableStateOf(layer) }
         val blocked = settledLayer != layer
@@ -178,6 +191,22 @@ fun BybbApp(
 
         val programId = state.programId
         val program = programId?.let { id -> programList?.firstOrNull { it.id == id } }
+
+        // While the program list is late, a card or picker can still show "Add" for an
+        // exercise that was just added; reopening its sheet must keep the saved values.
+        val pendingDrafts = remember { mutableStateMapOf<String, ItemDraft>() }
+        LaunchedEffect(programList, programId) {
+            val items = program?.items
+            if (programId == null || items == null) {
+                pendingDrafts.clear()
+            } else {
+                pendingDrafts.keys.toList().forEach { exerciseId ->
+                    if (items.any { it.exerciseId == exerciseId }) {
+                        pendingDrafts.remove(exerciseId)
+                    }
+                }
+            }
+        }
 
         LaunchedEffect(programList, programId, pendingId) {
             if (programId == null) {
@@ -231,6 +260,10 @@ fun BybbApp(
         fun removeItem(exerciseId: String) {
             changeItems { it.without(exerciseId) }
         }
+
+        val sheetDraft = state.sheet
+        val sheetShown = sheetDraft != null &&
+            !(state.screen == AppScreen.Card && state.cardFromSheet)
 
         Box(
             modifier = Modifier
@@ -468,6 +501,93 @@ fun BybbApp(
                         }
                     }
 
+                    AppScreen.Card -> {
+                        val entry = state.cardId?.let { Catalog.byId(it) }
+                        if (entry != null && (!state.pickerForProgram || program != null)) {
+                            val activity = entry.section == CatalogSection.ACTIVITY
+                            val guide = ExerciseGuides.byId(entry.id)
+                            val muscles = if (activity) null else guide?.muscles(language)
+                            val equipment = if (activity) null else equipmentLabel(entry.equipment)
+                            val steps = if (activity) emptyList() else guide?.steps(language).orEmpty()
+                            val separator = stringResource(Res.string.decimal_separator).first()
+                            var action: CardAction = CardAction.None
+                            var onAdd: () -> Unit = {}
+                            var onEdit: () -> Unit = {}
+                            if (!state.cardFromSheet) {
+                                if (state.pickerForProgram) {
+                                    val item = program?.items?.firstOrNull { it.exerciseId == entry.id }
+                                    val draft = item?.toDraft(separator)
+                                    if (draft != null) {
+                                        action = CardAction.Added(itemDetails(draft))
+                                        onEdit = {
+                                            focusManager.clearFocus()
+                                            state.openSheet(draft, isNew = false)
+                                        }
+                                    } else {
+                                        action = CardAction.Add(stringResource(Res.string.add_to_program))
+                                        val fresh = ItemDraft(
+                                            exerciseId = entry.id,
+                                            kind = itemKind(entry.section, entry.kind),
+                                        )
+                                        onAdd = {
+                                            focusManager.clearFocus()
+                                            state.openSheet(
+                                                draft = pendingDrafts[entry.id] ?: fresh,
+                                                isNew = true,
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    val saved = state.items.firstOrNull { it.exerciseId == entry.id }
+                                    if (saved != null) {
+                                        action = CardAction.Added(itemDetails(saved))
+                                        onEdit = {
+                                            focusManager.clearFocus()
+                                            state.openItem(entry.id)
+                                        }
+                                    } else {
+                                        action = CardAction.Add(stringResource(Res.string.add_to_program))
+                                        onAdd = {
+                                            focusManager.clearFocus()
+                                            state.toggle(entry.id)
+                                        }
+                                    }
+                                }
+                            }
+                            val sectionTitle = stringResource(
+                                if (activity) Res.string.card_activities else Res.string.card_exercises,
+                            )
+                            val below = state.screens.dropLast(1).lastOrNull()
+                            val backTitle = when (below) {
+                                AppScreen.Picker -> sectionTitle
+                                AppScreen.Program -> program?.name ?: ""
+                                AppScreen.NewProgram -> stringResource(Res.string.new_program)
+                                AppScreen.EditProgram -> stringResource(Res.string.edit_program)
+                                else -> sectionTitle
+                            }
+                            ExerciseCardScreen(
+                                state = ExerciseCardState(
+                                    name = entry.name(language),
+                                    move = figureMove(entry.move),
+                                    muscles = muscles,
+                                    equipment = equipment,
+                                    steps = steps,
+                                    action = action,
+                                ),
+                                backTitle = backTitle,
+                                onBack = state::back,
+                                onAdd = onAdd,
+                                onEdit = onEdit,
+                                onDone = state::back,
+                                modifier = if (sheetShown) {
+                                    Modifier.clearAndSetSemantics {}
+                                } else {
+                                    Modifier
+                                },
+                            )
+                        }
+                    }
+
                     AppScreen.Picker -> {
                         val ids = remember(search, state.query, state.section, state.group) {
                             pickerIds(search, state.query, state.section, state.group)
@@ -498,7 +618,10 @@ fun BybbApp(
                                     onQuery = { state.query = it },
                                     onSection = state::chooseSection,
                                     onGroup = { state.group = it },
-                                    onOpen = { showMessage(notReady) },
+                                    onOpen = { exerciseId ->
+                                        focusManager.clearFocus()
+                                        state.openCard(exerciseId)
+                                    },
                                     onToggle = { exerciseId ->
                                         focusManager.clearFocus()
                                         if (program.items.any { it.exerciseId == exerciseId }) {
@@ -560,7 +683,10 @@ fun BybbApp(
                                 onQuery = { state.query = it },
                                 onSection = state::chooseSection,
                                 onGroup = { state.group = it },
-                                onOpen = { showMessage(notReady) },
+                                onOpen = { exerciseId ->
+                                    focusManager.clearFocus()
+                                    state.openCard(exerciseId)
+                                },
                                 onToggle = { exerciseId ->
                                     focusManager.clearFocus()
                                     state.toggle(exerciseId)
@@ -577,8 +703,7 @@ fun BybbApp(
                 }
             }
 
-            val sheetDraft = state.sheet
-            if (sheetDraft != null) {
+            if (sheetShown && sheetDraft != null) {
                 val entry = Catalog.byId(sheetDraft.exerciseId)
                 if (entry != null) {
                     val sheetInProgram = state.editsProgramDirectly
@@ -589,11 +714,23 @@ fun BybbApp(
                         saveText = stringResource(
                             if (state.sheetIsNew) Res.string.add_to_program else Res.string.save,
                         ),
+                        onHow = if (
+                            entry.section == CatalogSection.EXERCISE &&
+                            state.screen != AppScreen.Card
+                        ) {
+                            state::openCardFromSheet
+                        } else {
+                            null
+                        },
                         onDraft = state::changeSheet,
                         onSave = {
                             if (sheetInProgram) {
+                                val wasNew = state.sheetIsNew
                                 val draft = state.takeSheet()
                                 if (draft != null) {
+                                    if (wasNew && state.programId != null) {
+                                        pendingDrafts[draft.exerciseId] = draft
+                                    }
                                     changeItems { it.withDraft(draft) }
                                 }
                             } else {
@@ -661,6 +798,15 @@ fun BybbApp(
             }
         }
     }
+}
+
+@Composable
+private fun equipmentLabel(equipment: Equipment): String? = when (equipment) {
+    Equipment.BARBELL -> stringResource(Res.string.equipment_barbell)
+    Equipment.DUMBBELL -> stringResource(Res.string.equipment_dumbbells)
+    Equipment.MACHINE -> stringResource(Res.string.equipment_machine)
+    Equipment.BODYWEIGHT -> stringResource(Res.string.equipment_bodyweight)
+    Equipment.NONE -> null
 }
 
 @Composable
