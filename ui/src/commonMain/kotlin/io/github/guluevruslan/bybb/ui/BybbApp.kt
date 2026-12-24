@@ -93,6 +93,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.save_program_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.screen_not_ready
 import io.github.guluevruslan.bybb.ui.generated.resources.start_workout_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
+import io.github.guluevruslan.bybb.ui.generated.resources.workout_cancelled
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_saved
 import io.github.guluevruslan.bybb.ui.home.HomeScreen
 import io.github.guluevruslan.bybb.ui.home.figureMove
@@ -177,6 +178,7 @@ fun BybbApp(
         val saveActivityFailed = stringResource(Res.string.save_activity_failed)
         val startFailed = stringResource(Res.string.start_workout_failed)
         val workoutSaved = stringResource(Res.string.workout_saved)
+        val workoutCancelled = stringResource(Res.string.workout_cancelled)
         val titleWorkouts = stringResource(Res.string.title_workouts)
         val language = Locale.current.language
 
@@ -456,6 +458,40 @@ fun BybbApp(
             changeItems { it.without(exerciseId) }
         }
 
+        // Cancels the workout under the writes mutex. When guardSets is set, it
+        // checks once more that no set exists (a pending or writing one counts),
+        // and then cancels nothing.
+        fun cancelWorkout(id: String, guardSets: Boolean) {
+            if (finishingWorkout) return
+            finishingWorkout = true
+            scope.launch {
+                try {
+                    var cancelled = false
+                    writes.withLock {
+                        val delivered = workoutValue.value
+                            ?.takeIf { it.id == id }
+                            ?.items
+                            ?.any { it.sets.isNotEmpty() } == true
+                        val pending = pendingSets.values.any { it.isNotEmpty() }
+                        if (!guardSets || !(delivered || pending || logBusy)) {
+                            workoutActions.cancel(id)
+                            cancelled = true
+                        }
+                    }
+                    if (cancelled) {
+                        state.leaveWorkout(id)
+                        showMessage(workoutCancelled)
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    showMessage(saveChangesFailed)
+                } finally {
+                    finishingWorkout = false
+                }
+            }
+        }
+
         val sheetDraft = state.sheet
         val sheetShown = sheetDraft != null &&
             !state.restSheet &&
@@ -661,7 +697,14 @@ fun BybbApp(
                     AppScreen.Workout -> {
                         val workout = currentWorkout?.takeIf { it.id == state.workoutId }
                         if (workout != null) {
-                            val screenState = workoutState(workout, titleWorkouts, library, language)
+                            val screenState = workoutState(
+                                workout = workout,
+                                backTitle = titleWorkouts,
+                                library = library,
+                                language = language,
+                                pendingSets = pendingSets,
+                                writing = logBusy,
+                            )
                             WorkoutScreen(
                                 state = screenState,
                                 onBack = state::back,
@@ -696,6 +739,7 @@ fun BybbApp(
                                         }
                                     }
                                 },
+                                onCancel = { cancelWorkout(workout.id, guardSets = true) },
                                 now = now,
                                 modifier = if (state.menu != ProgramMenu.NONE) {
                                     Modifier.clearAndSetSemantics {}
@@ -717,24 +761,15 @@ fun BybbApp(
                                     note = note,
                                     confirm = confirm,
                                     asking = state.menu == ProgramMenu.ASK_DELETE,
-                                    onAsk = state::askDelete,
-                                    onConfirm = {
-                                        if (!finishingWorkout) {
-                                            finishingWorkout = true
-                                            val id = workout.id
-                                            scope.launch {
-                                                try {
-                                                    workoutActions.cancel(id)
-                                                    state.leaveWorkout(id)
-                                                } catch (error: CancellationException) {
-                                                    throw error
-                                                } catch (_: Exception) {
-                                                    showMessage(saveChangesFailed)
-                                                } finally {
-                                                    finishingWorkout = false
-                                                }
-                                            }
+                                    onAsk = {
+                                        if (screenState.canFinish) {
+                                            state.askDelete()
+                                        } else {
+                                            cancelWorkout(workout.id, guardSets = true)
                                         }
+                                    },
+                                    onConfirm = {
+                                        cancelWorkout(workout.id, guardSets = false)
                                     },
                                     onClose = state::closeMenu,
                                 )
@@ -880,7 +915,7 @@ fun BybbApp(
                                                 }
                                             } else {
                                                 val setId = writes.withLock {
-                                                    withContext(NonCancellable) {
+                                                    val id = withContext(NonCancellable) {
                                                         workoutActions.logSet(
                                                             itemId,
                                                             kind,
@@ -888,6 +923,16 @@ fun BybbApp(
                                                             warmUp,
                                                         )
                                                     }
+                                                    if (knownNow.none { it.id == id }) {
+                                                        val added = WorkoutSet(
+                                                            id = id,
+                                                            values = normalizedSetValues(kind, values),
+                                                            warmUp = warmUp,
+                                                        )
+                                                        pendingSets[itemId] =
+                                                            pendingSets[itemId].orEmpty() + added
+                                                    }
+                                                    id
                                                 }
                                                 val newSet = WorkoutSet(
                                                     id = setId,
@@ -898,10 +943,6 @@ fun BybbApp(
                                                     knownNow
                                                 } else {
                                                     knownNow + newSet
-                                                }
-                                                if (knownNow.none { it.id == setId }) {
-                                                    pendingSets[itemId] =
-                                                        pendingSets[itemId].orEmpty() + newSet
                                                 }
                                                 val current = state.log
                                                 if (

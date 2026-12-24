@@ -4241,7 +4241,8 @@ class BybbAppTest {
             assertEquals(flow.value.single().id, workoutActions.startedProgram)
             assertEquals("w1", state.workoutId)
             assertEquals(listOf("Home", "Home/Workout:w1"), state.screenPaths)
-            assertTrue(scene.nodes().any { it.text() == "Завершить тренировку" })
+            assertTrue(scene.nodes().any { it.text() == "Отменить тренировку" })
+            assertFalse(scene.nodes().any { it.text() == "Завершить тренировку" })
             assertTrue(scene.nodes().any { it.text() == "Ноги" })
             assertTrue(
                 scene.nodes().any { it.text() == "Тренировки" },
@@ -4639,7 +4640,7 @@ class BybbAppTest {
 
             assertEquals(AppScreen.Workout, state.screen)
             assertFalse(isBackgroundOnly(clock.render(scene)))
-            assertTrue(scene.nodes().any { it.text() == "Завершить тренировку" })
+            assertTrue(scene.nodes().any { it.text() == "Отменить тренировку" })
         } finally {
             scene.close()
         }
@@ -4847,7 +4848,13 @@ class BybbAppTest {
                 id = "w1",
                 programId = flow.value.single().id,
                 name = "Ноги",
-                items = listOf(fakeWorkoutItem("i-row", "row")),
+                items = listOf(
+                    fakeWorkoutItem(
+                        "i-row",
+                        "row",
+                        sets = listOf(fakeWeightSet("s1", 60_000, 8)),
+                    ),
+                ),
             )
         }
         val state = AppState().apply { openWorkout("w1") }
@@ -4888,6 +4895,207 @@ class BybbAppTest {
             assertEquals(1, workoutActions.cancelCalls)
             assertNull(state.workoutId)
             assertEquals(ProgramMenu.NONE, state.menu)
+            assertTrue(scene.nodes().any { it.text() == "Тренировка отменена" })
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun cancelWorkoutWithoutSetsCancelsAtOnce() = withLocale(ru) {
+        val flow = MutableStateFlow(
+            listOf(program("Ноги", items = listOf(ProgramItem("i-row", "row", null, null, null, null)))),
+        )
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout(
+                id = "w1",
+                programId = flow.value.single().id,
+                name = "Ноги",
+                items = listOf(fakeWorkoutItem("i-row", "row")),
+            )
+        }
+        val state = AppState().apply { openWorkout("w1") }
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
+                workoutActions = workoutActions,
+                now = { workoutNow },
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeByText("Отменить тренировку"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Home }
+            repeat(3) { clock.render(scene) }
+
+            assertEquals(1, workoutActions.cancelCalls)
+            assertNull(state.workoutId)
+            assertEquals(ProgramMenu.NONE, state.menu)
+            assertTrue(scene.nodes().any { it.text() == "Тренировка отменена" })
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun doubleTapCancelWorkoutWithoutSetsCancelsOnce() = withLocale(ru) {
+        val flow = MutableStateFlow(
+            listOf(program("Ноги", items = listOf(ProgramItem("i-row", "row", null, null, null, null)))),
+        )
+        val actions = FakeActions(flow)
+        val gate = CompletableDeferred<Unit>()
+        val workoutActions = FakeWorkoutActions().apply {
+            cancelGate = gate
+            workoutFlow.value = fakeWorkout(
+                id = "w1",
+                programId = flow.value.single().id,
+                name = "Ноги",
+                items = listOf(fakeWorkoutItem("i-row", "row")),
+            )
+        }
+        val state = AppState().apply { openWorkout("w1") }
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
+                workoutActions = workoutActions,
+                now = { workoutNow },
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            repeat(5) { clock.render(scene) }
+            val cancel = scene.nodeByText("Отменить тренировку")
+            clickNode(scene, clock, cancel)
+            clickNode(scene, clock, cancel)
+            assertEquals(1, workoutActions.cancelCalls, "Double tap cancelled more than once")
+            assertEquals(AppScreen.Workout, state.screen)
+
+            gate.complete(Unit)
+            waitUntil(clock, scene) { state.screen == AppScreen.Home }
+            repeat(3) { clock.render(scene) }
+            assertEquals(1, workoutActions.cancelCalls)
+            assertNull(state.workoutId)
+            assertTrue(scene.nodes().any { it.text() == "Тренировка отменена" })
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun cancelWorkoutErrorKeepsWorkoutAndShowsMessage() = withLocale(ru) {
+        val flow = MutableStateFlow(
+            listOf(program("Ноги", items = listOf(ProgramItem("i-row", "row", null, null, null, null)))),
+        )
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions().apply {
+            cancelError = IllegalStateException("Cancel failed")
+            workoutFlow.value = fakeWorkout(
+                id = "w1",
+                programId = flow.value.single().id,
+                name = "Ноги",
+                items = listOf(fakeWorkoutItem("i-row", "row")),
+            )
+        }
+        val state = AppState().apply { openWorkout("w1") }
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
+                workoutActions = workoutActions,
+                now = { workoutNow },
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeByText("Отменить тренировку"))
+            repeat(5) { clock.render(scene) }
+
+            assertEquals(1, workoutActions.cancelCalls)
+            assertEquals(AppScreen.Workout, state.screen)
+            assertEquals("w1", state.workoutId)
+            assertTrue(clock.render(scene).hasMessageBar(), "Cancel error message is not shown")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun pendingSetLateDeliveryShowsFinishAndMenuAsks() = withLocale(ru) {
+        val flow = MutableStateFlow(
+            listOf(program("Ноги", items = listOf(ProgramItem("i-row", "row", null, 2500, null, null)))),
+        )
+        val actions = FakeActions(flow)
+        val item = fakeWorkoutItem("i-row", "row", weightStepGrams = 2500)
+        val workoutActions = FakeWorkoutActions().apply {
+            deferEmits = true
+            workoutFlow.value = fakeWorkout(
+                id = "w1",
+                programId = flow.value.single().id,
+                name = "Ноги",
+                items = listOf(item),
+            )
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions, actions)
+        try {
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeByText("Записать подход 1"))
+            waitUntil(clock, scene) { workoutActions.logCalls == 1 }
+            repeat(3) { clock.render(scene) }
+            assertEquals(emptyList(), workoutActions.workoutFlow.value?.items?.single()?.sets)
+
+            // Back to the workout: the pending set shows as a set, not as an empty workout.
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Workout, state.screen)
+            assertTrue(scene.nodes().any { it.text() == "Завершить тренировку" })
+            assertFalse(scene.nodes().any { it.text() == "Отменить тренировку" })
+
+            // Cancelling through the menu asks instead of cancelling at once.
+            clickNode(scene, clock, scene.nodeByDescription("Меню"))
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByText("Отменить тренировку"))
+            clock.settle(scene)
+            assertEquals(ProgramMenu.ASK_DELETE, state.menu)
+            assertTrue(scene.nodes().any { it.text() == "Отменить тренировку?" })
+            assertEquals(0, workoutActions.cancelCalls)
+
+            // Even if it is confirmed, nothing is lost while the set is pending.
+            workoutActions.deferEmits = false
+            workoutActions.deliver()
+            repeat(5) { clock.render(scene) }
         } finally {
             scene.close()
         }

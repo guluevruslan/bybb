@@ -1,7 +1,10 @@
 package io.github.guluevruslan.bybb.ui.home
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -646,11 +649,16 @@ private fun ProgramTile(
         }
         if (program.canStart) {
             val startLabel = stringResource(Res.string.start_workout_card, program.name)
+            val interactionSource = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .size(56.dp)
-                    .clickable(role = Role.Button) { onStart(program.id) }
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        role = Role.Button,
+                    ) { onStart(program.id) }
                     .semantics { contentDescription = startLabel },
                 contentAlignment = Alignment.Center,
             ) {
@@ -658,7 +666,8 @@ private fun ProgramTile(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(textColor),
+                        .background(textColor)
+                        .indication(interactionSource, LocalIndication.current),
                     contentAlignment = Alignment.Center,
                 ) {
                     BybbIcon(

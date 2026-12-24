@@ -45,9 +45,9 @@ import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.card_done
 import io.github.guluevruslan.bybb.ui.generated.resources.exercise_or_activity
-import io.github.guluevruslan.bybb.ui.generated.resources.finish_hint
 import io.github.guluevruslan.bybb.ui.generated.resources.finish_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.status_running
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_done_count
@@ -69,6 +69,7 @@ fun WorkoutScreen(
     onRow: (String) -> Unit,
     onAdd: () -> Unit,
     onFinish: () -> Unit,
+    onCancel: () -> Unit,
     now: () -> Instant,
     modifier: Modifier = Modifier,
 ) {
@@ -134,11 +135,11 @@ fun WorkoutScreen(
                             )
                         }
                         if (!pinButton) {
-                            FinishButton(state, onFinish)
+                            BottomButton(state, onFinish, onCancel)
                         }
                     }
                     if (pinButton) {
-                        FinishButton(state, onFinish)
+                        BottomButton(state, onFinish, onCancel)
                     }
                 }
             }
@@ -186,16 +187,21 @@ private fun WorkoutHeading(state: WorkoutState, now: () -> Instant) {
         if (fitsOneRow) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
                     text = state.name,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).alignByBaseline(),
                     style = nameStyle,
                     color = colors.text,
                 )
-                WorkoutClock(state.startedAt, now, clockStyle, colors.text)
+                WorkoutClock(
+                    startedAt = state.startedAt,
+                    now = now,
+                    style = clockStyle,
+                    color = colors.text,
+                    modifier = Modifier.alignByBaseline(),
+                )
             }
         } else {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -368,15 +374,14 @@ private fun WorkoutRowItem(row: WorkoutRow, onClick: () -> Unit) {
 }
 
 @Composable
-private fun FinishButton(state: WorkoutState, onFinish: () -> Unit) {
+private fun BottomButton(state: WorkoutState, onFinish: () -> Unit, onCancel: () -> Unit) {
     val colors = BybbTheme.colors
+    val finish = state.canFinish
     PrimaryButton(
-        text = stringResource(Res.string.finish_workout),
-        onClick = onFinish,
-        enabled = state.canFinish,
-        hint = if (state.canFinish) null else stringResource(Res.string.finish_hint),
-        background = colors.text,
-        textColor = colors.background,
+        text = stringResource(if (finish) Res.string.finish_workout else Res.string.cancel_workout),
+        onClick = if (finish) onFinish else onCancel,
+        background = if (finish) colors.text else colors.field,
+        textColor = if (finish) colors.background else colors.destructiveText,
         modifier = Modifier
             .widthIn(max = 600.dp)
             .fillMaxWidth()

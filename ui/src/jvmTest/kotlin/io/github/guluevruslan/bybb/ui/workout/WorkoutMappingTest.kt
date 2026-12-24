@@ -71,11 +71,20 @@ class WorkoutMappingTest {
         locale: Locale,
         backTitle: String = "Тренировки",
         language: String = if (locale == ru) "ru" else "en",
+        pendingSets: Map<String, List<WorkoutSet>> = emptyMap(),
+        writing: Boolean = false,
     ): WorkoutState {
         var result: WorkoutState? = null
         withLocale(locale) {
             val scene = testScene(width = 1, height = 1) {
-                result = workoutState(workout, backTitle, library, language)
+                result = workoutState(
+                    workout = workout,
+                    backTitle = backTitle,
+                    library = library,
+                    language = language,
+                    pendingSets = pendingSets,
+                    writing = writing,
+                )
             }
             try {
                 scene.render()
@@ -230,6 +239,25 @@ class WorkoutMappingTest {
         assertEquals(0, state.done)
         assertTrue(state.rows.isEmpty())
         assertFalse(state.canFinish)
+    }
+
+    @Test
+    fun pendingAndWritingSetsCountAsSets() {
+        val pending = map(
+            workout(listOf(item("row", "row"))),
+            ru,
+            pendingSets = mapOf("row" to listOf(weightSet("p1", 60_000, 8))),
+        )
+        assertTrue(pending.canFinish)
+        assertEquals(WorkoutRowStatus.CURRENT, pending.rows.single().status)
+        assertEquals("60×8, идёт подход 2", pending.rows.single().details)
+
+        val writing = map(
+            workout(listOf(item("row", "row"))),
+            ru,
+            writing = true,
+        )
+        assertTrue(writing.canFinish)
     }
 
     @Test
