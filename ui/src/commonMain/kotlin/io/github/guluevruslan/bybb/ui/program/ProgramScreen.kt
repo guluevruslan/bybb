@@ -23,14 +23,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.color.fill
@@ -41,6 +45,7 @@ import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScheduleRow
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.TextAction
+import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.add_exercise_first
 import io.github.guluevruslan.bybb.ui.generated.resources.continue_workout
@@ -156,17 +161,35 @@ fun ProgramScreen(
 private fun ProgramTitle(name: String) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    Text(
-        text = name,
-        modifier = Modifier.fillMaxWidth(),
-        style = TextStyle(
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val density = LocalDensity.current
+        val textMeasurer = rememberTextMeasurer()
+        val widthPx = with(density) { maxWidth.roundToPx() }
+        val baseStyle = TextStyle(
             fontFamily = typography.headingFont,
             fontWeight = FontWeight.W800,
-            fontSize = 52.sp,
-            lineHeight = 52.sp,
-        ),
-        color = colors.text,
-    )
+            lineHeight = 1.em,
+        )
+        val fitted = remember(name, widthPx, baseStyle, textMeasurer) {
+            fitTextStyle(
+                textMeasurer = textMeasurer,
+                text = name,
+                widthPx = widthPx,
+                maxHeightPx = Int.MAX_VALUE,
+                style = baseStyle,
+                minFontSize = 32.sp,
+                maxFontSize = 52.sp,
+                maxLines = Int.MAX_VALUE,
+                keepWordsWhole = true,
+            )
+        }
+        Text(
+            text = name,
+            modifier = Modifier.fillMaxWidth(),
+            style = fitted.style,
+            color = colors.text,
+        )
+    }
 }
 
 @Composable

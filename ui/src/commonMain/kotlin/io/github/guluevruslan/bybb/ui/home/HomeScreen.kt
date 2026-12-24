@@ -37,15 +37,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -54,6 +50,7 @@ import io.github.guluevruslan.bybb.core.color.figureColors as coreFigureColors
 import io.github.guluevruslan.bybb.core.color.fill
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
@@ -655,68 +652,6 @@ private fun ProgramTile(
             )
         }
     }
-}
-
-private data class FittedText(
-    val style: TextStyle,
-    val heightPx: Int,
-)
-
-private fun fitTextStyle(
-    textMeasurer: TextMeasurer,
-    text: String,
-    widthPx: Int,
-    maxHeightPx: Int,
-    style: TextStyle,
-    minFontSize: TextUnit,
-    maxFontSize: TextUnit,
-    maxLines: Int,
-    keepWordsWhole: Boolean,
-): FittedText {
-    val words = if (keepWordsWhole) {
-        text.split(Regex("\\s+")).filter { it.isNotEmpty() }
-    } else {
-        listOf(text)
-    }
-    val minSp = minFontSize.value
-    val sizes = buildList {
-        var size = maxFontSize.value
-        while (size > minSp) {
-            add(size)
-            size -= 1f
-        }
-        add(minSp)
-    }
-    for (size in sizes) {
-        val candidate = style.copy(fontSize = size.sp)
-        val wordsFit = words.all { word ->
-            textMeasurer.measure(
-                text = AnnotatedString(word),
-                style = candidate,
-                maxLines = 1,
-                softWrap = false,
-                constraints = Constraints(),
-            ).size.width <= widthPx
-        }
-        if (!wordsFit) continue
-        val layout = textMeasurer.measure(
-            text = AnnotatedString(text),
-            style = candidate,
-            maxLines = maxLines,
-            constraints = Constraints(maxWidth = widthPx),
-        )
-        if (layout.hasVisualOverflow) continue
-        if (layout.size.height > maxHeightPx) continue
-        return FittedText(candidate, layout.size.height)
-    }
-    val fallback = style.copy(fontSize = minFontSize)
-    val layout = textMeasurer.measure(
-        text = AnnotatedString(text),
-        style = fallback,
-        maxLines = maxLines,
-        constraints = Constraints(maxWidth = widthPx),
-    )
-    return FittedText(fallback, layout.size.height)
 }
 
 @Composable
