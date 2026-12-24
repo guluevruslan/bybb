@@ -9,11 +9,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -129,6 +132,22 @@ fun BybbApp(
         val saveChangesFailed = stringResource(Res.string.save_changes_failed)
         val language = Locale.current.language
         val search = remember { Catalog.search() }
+
+        val saveableStates = rememberSaveableStateHolder()
+        val screenPaths = state.screenPaths
+        val screenKey = screenPaths.last()
+        var knownPaths by rememberSaveable { mutableStateOf(emptyList<String>()) }
+        SideEffect {
+            val keep = screenPaths.toSet()
+            val stale = knownPaths.filterNot { it in keep }
+            if (stale.isNotEmpty()) {
+                stale.forEach(saveableStates::removeState)
+                knownPaths = knownPaths.filter { it in keep }
+            }
+            if (screenPaths.any { it !in knownPaths }) {
+                knownPaths = (knownPaths + screenPaths).distinct()
+            }
+        }
 
         var message by remember { mutableStateOf<String?>(null) }
         var messageToken by remember { mutableStateOf(0) }
@@ -271,6 +290,7 @@ fun BybbApp(
                 .background(colors.background),
         ) {
             if (programList != null) {
+                saveableStates.SaveableStateProvider(screenKey) {
                 when (state.screen) {
                     AppScreen.Home -> {
                         val home = remember(programList, today) {
@@ -700,6 +720,7 @@ fun BybbApp(
                             )
                         }
                     }
+                }
                 }
             }
 

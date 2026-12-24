@@ -25,6 +25,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -217,8 +221,20 @@ fun PickerScreen(
             }
         }
     }
+    var lastSection by rememberSaveable { mutableStateOf(state.section.name) }
+    var lastGroup by rememberSaveable { mutableStateOf(state.group.name) }
+    var lastQuery by rememberSaveable { mutableStateOf(state.query) }
     LaunchedEffect(state.section, state.group, state.query) {
-        listState.scrollToItem(0)
+        if (
+            lastSection != state.section.name ||
+            lastGroup != state.group.name ||
+            lastQuery != state.query
+        ) {
+            lastSection = state.section.name
+            lastGroup = state.group.name
+            lastQuery = state.query
+            listState.scrollToItem(0)
+        }
     }
 }
 

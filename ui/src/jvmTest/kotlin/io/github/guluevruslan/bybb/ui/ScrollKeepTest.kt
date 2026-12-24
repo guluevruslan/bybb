@@ -1,0 +1,392 @@
+package io.github.guluevruslan.bybb.ui
+
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.unit.Density
+import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.schedule.Schedule
+import io.github.guluevruslan.bybb.data.NewProgram
+import io.github.guluevruslan.bybb.data.Program
+import io.github.guluevruslan.bybb.data.ProgramItem
+import io.github.guluevruslan.bybb.ui.picker.PickerGroup
+import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.withLocale
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
+import org.jetbrains.skia.Image
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class ScrollKeepTest {
+    private val today = LocalDate(2026, 12, 24)
+    private val ru = Locale.forLanguageTag("ru")
+
+    private val exercises = listOf(
+        "row",
+        "squat",
+        "bench",
+        "pullup",
+        "deadlift",
+        "press",
+        "curl",
+        "pulldown",
+        "cablerow",
+        "plank",
+    )
+
+    private fun items() = exercises.mapIndexed { index, exerciseId ->
+        ProgramItem(
+            id = "item-$index",
+            exerciseId = exerciseId,
+            restSeconds = null,
+            weightStepGrams = null,
+            prepSeconds = null,
+            plannedMinutes = null,
+        )
+    }
+
+    private fun program(
+        id: String,
+        name: String,
+        items: List<ProgramItem> = emptyList(),
+    ) = Program(
+        id = id,
+        name = name,
+        color = ProgramColor.MAIN.first(),
+        schedule = null,
+        items = items,
+        lastWorkout = null,
+    )
+
+    private class FakeActions(
+        val flow: MutableStateFlow<List<Program>>,
+    ) : ProgramActions {
+        private var nextId = 0
+
+        override suspend fun create(new: NewProgram): String = error("Not used")
+
+        override suspend fun changeItems(id: String, change: (List<ProgramItem>) -> List<ProgramItem>) {
+            error("Not used")
+        }
+
+        override suspend fun change(
+            id: String,
+            name: String,
+            color: ProgramColor,
+            change: (List<ProgramItem>) -> List<ProgramItem>,
+        ) {
+            error("Not used")
+        }
+
+        override suspend fun setSchedule(id: String, schedule: Schedule?) {
+            error("Not used")
+        }
+
+        override suspend fun copy(id: String, name: String): String {
+            val source = flow.value.first { it.id == id }
+            val copyId = "copy-${nextId++}"
+            val copy = source.copy(
+                id = copyId,
+                name = name,
+                items = source.items.mapIndexed { index, item ->
+                    item.copy(id = "$copyId-item-$index")
+                },
+            )
+            flow.value = flow.value + copy
+            return copyId
+        }
+
+        override suspend fun delete(id: String) {
+            error("Not used")
+        }
+    }
+
+    private class Clock {
+        var time = 0L
+            private set
+
+        fun render(scene: ImageComposeScene, stepNanos: Long = FRAME_NANOS): Image {
+            time += stepNanos
+            return scene.render(time)
+        }
+
+        // Renders frames for 300 ms so that a layer change settles.
+        fun settle(scene: ImageComposeScene) {
+            repeat(20) { render(scene) }
+        }
+    }
+
+    private fun openScene(
+        state: AppState,
+        flow: MutableStateFlow<List<Program>>,
+        actions: FakeActions,
+        height: Int = 500,
+    ): Pair<ImageComposeScene, Clock> {
+        val clock = Clock()
+        val scene = testScene(width = 390, height = height, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        repeat(20) { clock.render(scene) }
+        return scene to clock
+    }
+
+    private fun ImageComposeScene.scrollDown(clock: Clock, x: Float, y: Float, times: Int = 40) {
+        repeat(times) {
+            sendPointerEvent(
+                eventType = PointerEventType.Scroll,
+                position = Offset(x, y),
+                scrollDelta = Offset(0f, 10f),
+            )
+            clock.render(this)
+        }
+    }
+
+    private fun ImageComposeScene.nodes(): List<SemanticsNode> {
+        val result = mutableListOf<SemanticsNode>()
+        fun visit(node: SemanticsNode) {
+            result += node
+            node.children.forEach(::visit)
+        }
+        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+        return result
+    }
+
+    private fun SemanticsNode.hasText(text: String): Boolean {
+        val values = if (SemanticsProperties.Text in config) {
+            config[SemanticsProperties.Text]
+        } else {
+            null
+        }
+        return values?.any { it.text == text } == true
+    }
+
+    private fun SemanticsNode.description(): String {
+        val values = if (SemanticsProperties.ContentDescription in config) {
+            config[SemanticsProperties.ContentDescription]
+        } else {
+            null
+        }
+        return values?.joinToString(" ") ?: ""
+    }
+
+    private fun ImageComposeScene.topOfText(text: String): Float =
+        nodes().firstOrNull { node ->
+            node.hasText(text) && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+        }?.boundsInRoot?.top ?: error("Node with text '$text' was not found")
+
+    private fun ImageComposeScene.topOfDescription(text: String): Float =
+        nodes().firstOrNull { node ->
+            node.description() == text && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+        }?.boundsInRoot?.top ?: error("Node with description '$text' was not found")
+
+    private fun assertSameTop(expected: Float, actual: Float, what: String) {
+        assertTrue(
+            abs(expected - actual) <= 1f,
+            "$what: expected top $expected but was $actual",
+        )
+    }
+
+    @Test
+    fun pickerKeepsPositionAfterCardBack() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("p1", "Спина")))
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val (scene, clock) = openScene(state, flow, actions)
+        try {
+            state.openProgram("p1")
+            clock.settle(scene)
+            state.openPicker()
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+
+            val firstTop = scene.topOfText("Тяга штанги в наклоне")
+            scene.scrollDown(clock, x = 195f, y = 350f)
+            val plankTop = scene.topOfText("Планка")
+            assertTrue(
+                abs(plankTop - firstTop) > 1f,
+                "Picker did not scroll: first row top $firstTop, plank top $plankTop",
+            )
+
+            state.openCard("plank")
+            clock.settle(scene)
+            assertEquals(AppScreen.Card, state.screen)
+
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+            assertSameTop(plankTop, scene.topOfText("Планка"), "Picker position after card back")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun changingGroupScrollsPickerToTop() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("p1", "Спина")))
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val (scene, clock) = openScene(state, flow, actions)
+        try {
+            state.openProgram("p1")
+            clock.settle(scene)
+            state.openPicker()
+            clock.settle(scene)
+
+            val firstTop = scene.topOfText("Тяга штанги в наклоне")
+            scene.scrollDown(clock, x = 195f, y = 350f)
+            val plankTop = scene.topOfText("Планка")
+            assertTrue(
+                abs(plankTop - firstTop) > 1f,
+                "Picker did not scroll: first row top $firstTop, plank top $plankTop",
+            )
+
+            state.group = PickerGroup.ABS
+            clock.settle(scene)
+            val freshTop = scene.topOfText("Планка")
+            assertSameTop(firstTop, freshTop, "Group change did not scroll to top")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun reopeningPickerStartsAtTop() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("p1", "Спина")))
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val (scene, clock) = openScene(state, flow, actions)
+        try {
+            state.openProgram("p1")
+            clock.settle(scene)
+            state.openPicker()
+            clock.settle(scene)
+
+            val firstTop = scene.topOfText("Тяга штанги в наклоне")
+            scene.scrollDown(clock, x = 195f, y = 350f)
+            val plankTop = scene.topOfText("Планка")
+            assertTrue(
+                abs(plankTop - firstTop) > 1f,
+                "Picker did not scroll: first row top $firstTop, plank top $plankTop",
+            )
+
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+
+            state.openPicker()
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+            assertSameTop(firstTop, scene.topOfText("Тяга штанги в наклоне"), "Reopened picker")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun longProgramKeepsPositionAfterPickerBack() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("p1", "Спина", items())))
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val (scene, clock) = openScene(state, flow, actions, height = 450)
+        try {
+            state.openProgram("p1")
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+
+            val firstTop = scene.topOfText("Тяга штанги в наклоне")
+            scene.scrollDown(clock, x = 195f, y = 250f)
+            val plankTop = scene.topOfText("Планка")
+            assertTrue(
+                abs(plankTop - firstTop) > 1f,
+                "Program did not scroll: first row top $firstTop, plank top $plankTop",
+            )
+
+            state.openPicker()
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+            assertSameTop(plankTop, scene.topOfText("Планка"), "Program position after picker back")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun programCopyOpensAtTop() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("p1", "Спина", items())))
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val (scene, clock) = openScene(state, flow, actions, height = 450)
+        try {
+            state.openProgram("p1")
+            clock.settle(scene)
+            val firstTop = scene.topOfText("Тяга штанги в наклоне")
+            scene.scrollDown(clock, x = 195f, y = 250f)
+            val plankTop = scene.topOfText("Планка")
+            assertTrue(
+                abs(plankTop - firstTop) > 1f,
+                "Program did not scroll: first row top $firstTop, plank top $plankTop",
+            )
+
+            val copyId = runBlocking { actions.copy("p1", "Копия") }
+            clock.settle(scene)
+            state.showCopy("p1", copyId)
+            clock.settle(scene)
+
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals(copyId, state.programId)
+            assertSameTop(firstTop, scene.topOfText("Тяга штанги в наклоне"), "Copied program")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun homeKeepsPositionAfterProgramBack() = withLocale(ru) {
+        val programs = (1..8).map { index -> program("p$index", "Программа $index") }
+        val flow = MutableStateFlow(programs)
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val (scene, clock) = openScene(state, flow, actions, height = 450)
+        try {
+            val firstTop = scene.topOfDescription("Программа 1")
+            scene.scrollDown(clock, x = 195f, y = 250f)
+            val lastTop = scene.topOfDescription("Программа 8")
+            assertTrue(
+                abs(lastTop - firstTop) > 1f,
+                "Home did not scroll: first tile top $firstTop, last tile top $lastTop",
+            )
+
+            state.openProgram("p8")
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Home, state.screen)
+            assertSameTop(lastTop, scene.topOfDescription("Программа 8"), "Home position after program back")
+        } finally {
+            scene.close()
+        }
+    }
+
+    private companion object {
+        const val FRAME_NANOS = 16_000_000L
+    }
+}

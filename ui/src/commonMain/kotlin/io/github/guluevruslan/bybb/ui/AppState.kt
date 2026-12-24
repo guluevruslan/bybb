@@ -145,6 +145,27 @@ class AppState internal constructor(
 
     internal val screens: List<AppScreen> get() = stack
 
+    // Full path keys of the stack, one per screen from the bottom to the top.
+    internal val screenPaths: List<String>
+        get() {
+            val tokens = stack.map { screen ->
+                when (screen) {
+                    AppScreen.Home -> "Home"
+                    AppScreen.NewProgram -> "NewProgram:$draftId"
+                    AppScreen.EditProgram -> "EditProgram:$draftId"
+                    AppScreen.Program -> "Program:${programId.orEmpty()}"
+                    AppScreen.Picker -> "Picker"
+                    AppScreen.Schedule -> "Schedule:$scheduleId"
+                    AppScreen.Card -> "Card:${cardId.orEmpty()}"
+                }
+            }
+            var path = ""
+            return tokens.map { token ->
+                path = if (path.isEmpty()) token else "$path/$token"
+                path
+            }
+        }
+
     fun openNewProgram() {
         if (screen == AppScreen.NewProgram) return
         draftId += 1
