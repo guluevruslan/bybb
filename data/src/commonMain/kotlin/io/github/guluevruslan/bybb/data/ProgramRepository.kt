@@ -1,0 +1,157 @@
+package io.github.guluevruslan.bybb.data
+
+import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.schedule.Schedule
+import kotlin.time.Instant
+import kotlin.uuid.Uuid
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.UtcOffset
+import kotlinx.datetime.asTimeZone
+import kotlinx.datetime.toLocalDateTime
+
+data class ProgramItem(
+    val id: String,
+    val exerciseId: String,
+    val restSeconds: Int?,
+    val weightStepGrams: Int?,
+    val prepSeconds: Int?,
+    val plannedMinutes: Int?,
+)
+
+data class Program(
+    val id: String,
+    val name: String,
+    val color: ProgramColor,
+    val schedule: Schedule?,
+    val items: List<ProgramItem>,
+    val lastWorkout: LocalDate?,
+)
+
+data class NewProgram(
+    val name: String,
+    val color: ProgramColor,
+    val schedule: Schedule?,
+    val items: List<ProgramItem>,
+)
+
+class ProgramRepository(
+    database: BybbDatabase,
+    private val newId: () -> String = { Uuid.random().toString() },
+) {
+    private val programDao = database.programDao()
+    private val workoutDao = database.workoutDao()
+
+    val programs: Flow<List<Program>> = combine(
+        programDao.all(),
+        programDao.allDays(),
+        programDao.allItems(),
+        workoutDao.lastFinishedByProgram(),
+    ) { programs, days, items, lastWorkouts ->
+        val daysByProgram = days.groupBy { it.programId }
+        val itemsByProgram = items.groupBy { it.programId }
+        val lastByProgram = lastWorkouts.associateBy { it.programId }
+        programs.map { entity ->
+            Program(
+                id = entity.id,
+                name = entity.name,
+                color = ProgramColor(entity.color),
+                schedule = scheduleFrom(entity, daysByProgram[entity.id].orEmpty()),
+                items = itemsByProgram[entity.id].orEmpty().map { it.toProgramItem() },
+                lastWorkout = lastByProgram[entity.id]?.let(::lastWorkoutDate),
+            )
+        }
+    }.distinctUntilChanged()
+
+    fun program(id: String): Flow<Program?> =
+        programs.map { list -> list.firstOrNull { it.id == id } }.distinctUntilChanged()
+
+    suspend fun create(new: NewProgram): String {
+        val name = cleanName(new.name)
+        val id = newId()
+        val columns = scheduleColumns(new.schedule)
+        val program = ProgramEntity(
+            id = id,
+            name = name,
+            color = new.color.rgb,
+            position = 0,
+            repeatKind = columns.repeatKind,
+            everyDays = columns.everyDays,
+            timeMinutes = columns.timeMinutes,
+            reminderKind = columns.reminderKind,
+            reminderMinutes = columns.reminderMinutes,
+            reminderDayBefore = columns.reminderDayBefore,
+        )
+        val days = scheduleDays(id, new.schedule)
+        val items = new.items.mapIndexed { index, item ->
+            ProgramItemEntity(
+                id = newId(),
+                programId = id,
+                exerciseId = item.exerciseId,
+                position = index,
+                restSeconds = item.restSeconds,
+                weightStepGrams = item.weightStepGrams,
+                prepSeconds = item.prepSeconds,
+                plannedMinutes = item.plannedMinutes,
+            )
+        }
+        programDao.create(program, days, items)
+        return id
+    }
+
+    suspend fun rename(id: String, name: String, color: ProgramColor) {
+        programDao.rename(id, cleanName(name), color.rgb)
+    }
+
+    suspend fun setSchedule(id: String, schedule: Schedule?) {
+        val columns = scheduleColumns(schedule)
+        programDao.setSchedule(
+            id = id,
+            repeatKind = columns.repeatKind,
+            everyDays = columns.everyDays,
+            timeMinutes = columns.timeMinutes,
+            reminderKind = columns.reminderKind,
+            reminderMinutes = columns.reminderMinutes,
+            reminderDayBefore = columns.reminderDayBefore,
+            days = scheduleDays(id, schedule),
+        )
+    }
+
+    suspend fun copy(id: String, name: String): String {
+        val cleaned = cleanName(name)
+        val copyId = newId()
+        return programDao.copy(id, copyId, cleaned) { newId() }
+    }
+
+    suspend fun delete(id: String) {
+        programDao.deleteById(id)
+    }
+
+    suspend fun reorderItems(id: String, itemIds: List<String>) {
+        programDao.reorderItems(id, itemIds)
+    }
+
+    private fun cleanName(name: String): String {
+        val trimmed = name.trim()
+        require(trimmed.isNotEmpty()) { "Program name must not be blank" }
+        return trimmed
+    }
+}
+
+private fun ProgramItemEntity.toProgramItem(): ProgramItem = ProgramItem(
+    id = id,
+    exerciseId = exerciseId,
+    restSeconds = restSeconds,
+    weightStepGrams = weightStepGrams,
+    prepSeconds = prepSeconds,
+    plannedMinutes = plannedMinutes,
+)
+
+private fun lastWorkoutDate(row: LastWorkoutRow): LocalDate {
+    val instant = Instant.fromEpochMilliseconds(row.startedAt)
+    val offset = UtcOffset(seconds = row.offsetSeconds)
+    return instant.toLocalDateTime(offset.asTimeZone()).date
+}

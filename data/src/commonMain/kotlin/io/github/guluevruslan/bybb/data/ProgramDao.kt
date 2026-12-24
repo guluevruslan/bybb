@@ -19,6 +19,75 @@ interface ProgramDao {
     @Delete
     suspend fun delete(program: ProgramEntity)
 
+    @Query("DELETE FROM program WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Transaction
+    suspend fun create(program: ProgramEntity, days: List<ProgramDayEntity>, items: List<ProgramItemEntity>) {
+        val position = (maxPosition() ?: -1) + 1
+        insert(program.copy(position = position))
+        if (days.isNotEmpty()) {
+            insertDays(days)
+        }
+        if (items.isNotEmpty()) {
+            insertItems(items)
+        }
+    }
+
+    @Transaction
+    suspend fun rename(id: String, name: String, color: Int) {
+        val existing = byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
+        update(existing.copy(name = name, color = color))
+    }
+
+    @Transaction
+    suspend fun setSchedule(
+        id: String,
+        repeatKind: RepeatKind?,
+        everyDays: Int?,
+        timeMinutes: Int?,
+        reminderKind: ReminderKind?,
+        reminderMinutes: Int?,
+        reminderDayBefore: Boolean,
+        days: List<ProgramDayEntity>,
+    ) {
+        val existing = byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
+        update(
+            existing.copy(
+                repeatKind = repeatKind,
+                everyDays = everyDays,
+                timeMinutes = timeMinutes,
+                reminderKind = reminderKind,
+                reminderMinutes = reminderMinutes,
+                reminderDayBefore = reminderDayBefore,
+            ),
+        )
+        deleteDays(id)
+        if (days.isNotEmpty()) {
+            insertDays(days)
+        }
+    }
+
+    @Transaction
+    suspend fun copy(id: String, newId: String, name: String, newItemId: () -> String): String {
+        val source = byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
+        val position = (maxPosition() ?: -1) + 1
+        insert(source.copy(id = newId, name = name, position = position))
+        val items = itemsNow(id)
+        if (items.isNotEmpty()) {
+            insertItems(
+                items.mapIndexed { index, item ->
+                    item.copy(id = newItemId(), programId = newId, position = index)
+                },
+            )
+        }
+        val days = daysNow(id)
+        if (days.isNotEmpty()) {
+            insertDays(days.map { it.copy(programId = newId) })
+        }
+        return newId
+    }
+
     @Query("SELECT * FROM program WHERE id = :id")
     suspend fun byId(id: String): ProgramEntity?
 
@@ -27,6 +96,15 @@ interface ProgramDao {
 
     @Query("SELECT * FROM program_day WHERE program_id = :programId ORDER BY day")
     fun days(programId: String): Flow<List<ProgramDayEntity>>
+
+    @Query("SELECT * FROM program_day ORDER BY program_id, day")
+    fun allDays(): Flow<List<ProgramDayEntity>>
+
+    @Query("SELECT * FROM program_day WHERE program_id = :programId ORDER BY day")
+    suspend fun daysNow(programId: String): List<ProgramDayEntity>
+
+    @Query("SELECT MAX(position) FROM program")
+    suspend fun maxPosition(): Int?
 
     @Insert
     suspend fun insertDays(days: List<ProgramDayEntity>)
@@ -58,6 +136,12 @@ interface ProgramDao {
 
     @Query("SELECT * FROM program_item WHERE program_id = :programId ORDER BY position")
     fun items(programId: String): Flow<List<ProgramItemEntity>>
+
+    @Query("SELECT * FROM program_item ORDER BY program_id, position")
+    fun allItems(): Flow<List<ProgramItemEntity>>
+
+    @Query("SELECT * FROM program_item WHERE program_id = :programId ORDER BY position")
+    suspend fun itemsNow(programId: String): List<ProgramItemEntity>
 
     @Query("UPDATE program_item SET position = :position WHERE id = :id")
     suspend fun setItemPosition(id: String, position: Int)
