@@ -12,7 +12,7 @@
     <string name="continue_workout">Продолжить тренировку</string>
     <string name="my_programs">Мои программы</string>
     <string name="new_program">Новая программа</string>
-    <string name="idle_hint">Откройте программу, чтобы начать тренировку.</string>
+    <string name="start_workout_card">%1$s: начать тренировку</string>
     <string name="first_title">Составьте программу</string>
     <string name="first_body">В программе собраны упражнения на одну тренировку, например «Спина» или «Ноги». Вес и повторы запишете уже в зале.</string>
     <string name="create_program">Создать программу</string>

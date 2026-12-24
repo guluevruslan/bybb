@@ -9,8 +9,10 @@ import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.schedule.Repeat
 import io.github.guluevruslan.bybb.core.schedule.Schedule
+import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
+import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -18,6 +20,7 @@ import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Instant
 
 class HomeMappingTest {
     private val library = ExerciseLibrary()
@@ -155,6 +158,31 @@ class HomeMappingTest {
             listOf(FigureMove.PRESS, FigureMove.PRESS),
             state.programs.map { it.move },
         )
+    }
+
+    @Test
+    fun canStartNeedsNoRunningWorkoutAndAKnownItem() {
+        val programs = listOf(
+            program("ready", items = listOf(item("squat"))),
+            program("empty", items = emptyList()),
+            program("unknown", items = listOf(item("unknown-id"))),
+            program("mixed", items = listOf(item("unknown-id"), item("row"))),
+        )
+        val idle = homeState(programs, today, library)
+        assertEquals(listOf(true, false, false, true), idle.programs.map { it.canStart })
+
+        val running = Workout(
+            id = "w1",
+            programId = "ready",
+            name = "ready",
+            color = ProgramColor.MAIN.first(),
+            startedAt = Instant.parse("2026-12-24T18:00:00Z"),
+            note = "",
+            rest = RestTimer(),
+            items = emptyList(),
+        )
+        val busy = homeState(programs, today, library, running = running)
+        assertEquals(listOf(false, false, false, false), busy.programs.map { it.canStart })
     }
 
     @Test

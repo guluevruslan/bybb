@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -61,12 +62,12 @@ import io.github.guluevruslan.bybb.ui.generated.resources.done_count
 import io.github.guluevruslan.bybb.ui.generated.resources.first_body
 import io.github.guluevruslan.bybb.ui.generated.resources.first_title
 import io.github.guluevruslan.bybb.ui.generated.resources.history
-import io.github.guluevruslan.bybb.ui.generated.resources.idle_hint
 import io.github.guluevruslan.bybb.ui.generated.resources.minutes_in
 import io.github.guluevruslan.bybb.ui.generated.resources.my_programs
 import io.github.guluevruslan.bybb.ui.generated.resources.new_program
 import io.github.guluevruslan.bybb.ui.generated.resources.restore_file
 import io.github.guluevruslan.bybb.ui.generated.resources.settings
+import io.github.guluevruslan.bybb.ui.generated.resources.start_workout_card
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
@@ -94,6 +95,7 @@ fun HomeScreen(
     onCreate: () -> Unit,
     onRestore: () -> Unit,
     onProgram: (String) -> Unit,
+    onStart: (String) -> Unit,
     onHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -170,23 +172,8 @@ fun HomeScreen(
                 }
             } else {
                 ProgramsHeader(onCreate)
-                if (state.running == null) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(Res.string.idle_hint),
-                        style = TextStyle(
-                            fontFamily = typography.bodyFont,
-                            fontWeight = FontWeight.W400,
-                            fontSize = 16.sp,
-                            lineHeight = 21.6.sp,
-                        ),
-                        color = colors.secondaryText,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                } else {
-                    Spacer(Modifier.height(10.dp))
-                }
-                ProgramGrid(state.programs, state.today, dark, onProgram)
+                Spacer(Modifier.height(10.dp))
+                ProgramGrid(state.programs, state.today, dark, onProgram, onStart)
             }
         }
 
@@ -519,6 +506,7 @@ private fun ProgramGrid(
     today: LocalDate,
     dark: Boolean,
     onProgram: (String) -> Unit,
+    onStart: (String) -> Unit,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val columns = maxOf(2, (maxWidth.value / 180f).toInt())
@@ -534,6 +522,7 @@ private fun ProgramGrid(
                             today = today,
                             dark = dark,
                             onProgram = onProgram,
+                            onStart = onStart,
                             modifier = Modifier
                                 .weight(1f)
                                 .aspectRatio(1f),
@@ -558,6 +547,7 @@ private fun ProgramTile(
     today: LocalDate,
     dark: Boolean,
     onProgram: (String) -> Unit,
+    onStart: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val typography = BybbTheme.typography
@@ -583,76 +573,109 @@ private fun ProgramTile(
         lineHeight = (19f / 14f).em,
         color = textColor,
     )
-    BoxWithConstraints(modifier = modifier) {
-        val density = LocalDensity.current
-        val textMeasurer = rememberTextMeasurer()
-        val innerWidthPx = with(density) { (maxWidth - 28.dp).roundToPx() }
-        val figureMinHeightPx = with(density) { 40.dp.roundToPx() }
-        val gapsHeightPx = with(density) { 12.dp.roundToPx() }
-        val nameMinFontSize = with(density) { 16.dp.toSp() }
-        val statusMinFontSize = with(density) { 10.dp.toSp() }
+    Box(modifier = modifier) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val density = LocalDensity.current
+            val textMeasurer = rememberTextMeasurer()
+            val innerWidthPx = with(density) { (maxWidth - 28.dp).roundToPx() }
+            val figureMinHeightPx = with(density) { 40.dp.roundToPx() }
+            val gapsHeightPx = with(density) { 12.dp.roundToPx() }
+            val nameMinFontSize = with(density) { 16.dp.toSp() }
+            val statusMinFontSize = with(density) { 10.dp.toSp() }
 
-        val fittedStatus = remember(statusLabel, innerWidthPx, statusStyle, statusMinFontSize, textMeasurer) {
-            fitTextStyle(
-                textMeasurer = textMeasurer,
-                text = statusLabel,
-                widthPx = innerWidthPx,
-                maxHeightPx = Int.MAX_VALUE,
-                style = statusStyle,
-                minFontSize = statusMinFontSize,
-                maxFontSize = 14.sp,
-                maxLines = 1,
-                keepWordsWhole = false,
-            )
-        }
-        val nameBudgetPx = innerWidthPx - figureMinHeightPx - gapsHeightPx - fittedStatus.heightPx
-        val fittedName = remember(program.name, innerWidthPx, nameBudgetPx, nameStyle, nameMinFontSize, textMeasurer) {
-            fitTextStyle(
-                textMeasurer = textMeasurer,
-                text = program.name,
-                widthPx = innerWidthPx,
-                maxHeightPx = nameBudgetPx,
-                style = nameStyle,
-                minFontSize = nameMinFontSize,
-                maxFontSize = 28.sp,
-                maxLines = 2,
-                keepWordsWhole = true,
-            )
-        }
+            val fittedStatus = remember(statusLabel, innerWidthPx, statusStyle, statusMinFontSize, textMeasurer) {
+                fitTextStyle(
+                    textMeasurer = textMeasurer,
+                    text = statusLabel,
+                    widthPx = innerWidthPx,
+                    maxHeightPx = Int.MAX_VALUE,
+                    style = statusStyle,
+                    minFontSize = statusMinFontSize,
+                    maxFontSize = 14.sp,
+                    maxLines = 1,
+                    keepWordsWhole = false,
+                )
+            }
+            val nameBudgetPx = innerWidthPx - figureMinHeightPx - gapsHeightPx - fittedStatus.heightPx
+            val fittedName = remember(program.name, innerWidthPx, nameBudgetPx, nameStyle, nameMinFontSize, textMeasurer) {
+                fitTextStyle(
+                    textMeasurer = textMeasurer,
+                    text = program.name,
+                    widthPx = innerWidthPx,
+                    maxHeightPx = nameBudgetPx,
+                    style = nameStyle,
+                    minFontSize = nameMinFontSize,
+                    maxFontSize = 28.sp,
+                    maxLines = 2,
+                    keepWordsWhole = true,
+                )
+            }
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(20.dp))
-                .background(background)
-                .clickable(role = Role.Button) { onProgram(program.id) }
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Figure(
-                move = program.move,
-                colors = figureColors,
-                animated = false,
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-            )
-            BasicText(
-                text = program.name,
-                modifier = Modifier.clearAndSetSemantics { contentDescription = program.name },
-                style = fittedName.style,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            BasicText(
-                text = statusLabel,
-                style = fittedStatus.style,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(background)
+                    .clickable(role = Role.Button) { onProgram(program.id) }
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Figure(
+                    move = program.move,
+                    colors = figureColors,
+                    animated = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(end = if (program.canStart) PlayFigureInset else 0.dp),
+                )
+                BasicText(
+                    text = program.name,
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = program.name },
+                    style = fittedName.style,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                BasicText(
+                    text = statusLabel,
+                    style = fittedStatus.style,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (program.canStart) {
+            val startLabel = stringResource(Res.string.start_workout_card, program.name)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(56.dp)
+                    .clickable(role = Role.Button) { onStart(program.id) }
+                    .semantics { contentDescription = startLabel },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(textColor),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BybbIcon(
+                        icon = BybbIconKind.PLAY,
+                        contentDescription = null,
+                        size = 20.dp,
+                        color = background,
+                    )
+                }
+            }
         }
     }
 }
+
+// The play button covers the top right 56 dp of the card, 14 dp of which is
+// the card padding: the figure stays clear of the rest.
+private val PlayFigureInset = 42.dp
 
 @Composable
 private fun RowScope.BottomTab(

@@ -4339,6 +4339,256 @@ class BybbAppTest {
     }
 
     @Test
+    fun homePlayButtonStartsWorkoutWithoutOpeningProgram() = withLocale(ru) {
+        val flow = MutableStateFlow(
+            listOf(program("Ноги", items = listOf(ProgramItem("i-row", "row", null, null, null, null)))),
+        )
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions()
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
+                workoutActions = workoutActions,
+                now = { workoutNow },
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clickNode(scene, clock, scene.nodeByDescription("Ноги: начать тренировку"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Workout }
+
+            assertEquals(1, workoutActions.startCalls)
+            assertEquals(flow.value.single().id, workoutActions.startedProgram)
+            assertEquals("w1", state.workoutId)
+            assertNull(state.programId)
+            assertEquals(listOf("Home", "Home/Workout:w1"), state.screenPaths)
+
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Home, state.screen)
+            assertNull(state.workoutId)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun doubleTapOnHomePlayStartsOneWorkout() = withLocale(ru) {
+        val flow = MutableStateFlow(
+            listOf(program("Ноги", items = listOf(ProgramItem("i-row", "row", null, null, null, null)))),
+        )
+        val gate = CompletableDeferred<Unit>()
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions().apply { startGate = gate }
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
+                workoutActions = workoutActions,
+                now = { workoutNow },
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            val play = scene.nodeByDescription("Ноги: начать тренировку")
+            clickNode(scene, clock, play)
+            clickNode(scene, clock, play)
+            assertEquals(1, workoutActions.startCalls, "Double tap started more than one workout")
+            assertEquals(AppScreen.Home, state.screen)
+
+            gate.complete(Unit)
+            waitUntil(clock, scene) { state.screen == AppScreen.Workout }
+            assertEquals(1, workoutActions.startCalls)
+            assertEquals("w1", state.workoutId)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun tapsOnTwoHomeCardsStartOneWorkout() = withLocale(ru) {
+        val flow = MutableStateFlow(
+            listOf(
+                program("Ноги", items = listOf(ProgramItem("i-row", "row", null, null, null, null))),
+                program("Спина", items = listOf(ProgramItem("i-squat", "squat", null, null, null, null))),
+            ),
+        )
+        val gate = CompletableDeferred<Unit>()
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions().apply { startGate = gate }
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
+                workoutActions = workoutActions,
+                now = { workoutNow },
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clickNode(scene, clock, scene.nodeByDescription("Ноги: начать тренировку"))
+            clickNode(scene, clock, scene.nodeByDescription("Спина: начать тренировку"))
+            assertEquals(1, workoutActions.startCalls, "Two cards started more than one workout")
+            assertEquals(AppScreen.Home, state.screen)
+
+            gate.complete(Unit)
+            waitUntil(clock, scene) { state.screen == AppScreen.Workout }
+            assertEquals(1, workoutActions.startCalls)
+            assertEquals(flow.value[0].id, workoutActions.startedProgram)
+            assertEquals("w1", state.workoutId)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun failingHomeStartShowsMessageAndStaysOnHome() = withLocale(ru) {
+        val flow = MutableStateFlow(
+            listOf(program("Ноги", items = listOf(ProgramItem("i-row", "row", null, null, null, null)))),
+        )
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions().apply { startError = IllegalStateException("Start failed") }
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
+                workoutActions = workoutActions,
+                now = { workoutNow },
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clickNode(scene, clock, scene.nodeByDescription("Ноги: начать тренировку"))
+            repeat(5) { clock.render(scene) }
+
+            assertEquals(1, workoutActions.startCalls)
+            assertEquals(AppScreen.Home, state.screen)
+            assertNull(state.workoutId)
+            assertTrue(clock.render(scene).hasMessageBar(), "Start error message is not shown")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun tapOnHomeCardStillOpensProgram() = withLocale(ru) {
+        val flow = MutableStateFlow(
+            listOf(program("Ноги", items = listOf(ProgramItem("i-row", "row", null, null, null, null)))),
+        )
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions()
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
+                workoutActions = workoutActions,
+                now = { workoutNow },
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals(flow.value.single().id, state.programId)
+            assertEquals(0, workoutActions.startCalls)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun noPlayButtonWhileWorkoutRuns() = withLocale(ru) {
+        val flow = MutableStateFlow(
+            listOf(program("Ноги", items = listOf(ProgramItem("i-row", "row", null, null, null, null)))),
+        )
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout(
+                id = "w1",
+                programId = flow.value.single().id,
+                name = "Ноги",
+                items = listOf(fakeWorkoutItem("i-row", "row")),
+            )
+        }
+        val state = AppState().apply { openWorkout("w1") }
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
+                workoutActions = workoutActions,
+                now = { workoutNow },
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Home, state.screen)
+
+            assertTrue(scene.nodes().any { it.description() == "Ноги: начать тренировку" }.not(), "Play button shown while a workout runs")
+            assertTrue(scene.nodes().any { it.text() == "Сейчас идёт" })
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
     fun lateWorkoutFlowShowsNothingUntilItArrives() = withLocale(ru) {
         val flow = MutableStateFlow(
             listOf(program("Ноги", items = listOf(ProgramItem("i-row", "row", null, null, null, null)))),
