@@ -116,8 +116,7 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
 - On the edit screen exercises are added, removed, and reordered by dragging a row by the handle on its right. The list
   scrolls when a row is dragged to its edge. For screen readers the handle has "move up" and "move down" actions. During
   a workout an exercise that already has sets cannot be removed. The remove icon is red.
-- The start time of the current workout can be corrected on the time wheels, but not into the future. A workout has a note,
-  which goes into its summary, and an exercise has a note on technique, shown on its card.
+- The start time of the current workout can be corrected on the time wheels, but not into the future.
 - Units of weight: kilograms or pounds. The database always stores grams, only the display changes.
 - Backup screen. The system backup is only described: Android runs it by itself about once a day on Wi-Fi while the phone
   is idle, and an app cannot start it. The time shown is when our backup agent last ran. A file holds the whole diary. By
