@@ -54,6 +54,8 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
   - a reminder: with a time 1 hour before, 30 minutes before or at the start; with a day only at 9:00 that day or at
     20:00 the day before; the user's own choice (any lead time up to 23 h 59 min, or any time that day or the day
     before); or none. No reminder if the program was already done that day.
+  The screen stays light: time and reminder are one row each with the current value, and the choice opens in a bottom
+  sheet. With a separate time for each day there is one row per chosen day.
   Time is chosen by scrolling wheels of hours and minutes that open on tap, as is usual on Android, not by plus and minus.
   The home screen shows the next planned day on the program. A schedule never blocks starting a workout on another day.
 - Besides exercises a program can hold **activities**: yoga, meditation, stretching, running, walking, cycling, swimming
@@ -107,7 +109,8 @@ export) and App (lock, language, theme).
 - Finishing shows the summary, then Workouts. A summary opened from History returns to History.
 - An exercise can be removed from a program or a workout, but not from a workout where it already has sets.
 
-The bottom bar has two tabs, Workouts and History. The exercise catalogue is not a tab: it opens as a picker from a
+The bottom bar has two tabs, Workouts and History. History also has the back row with
+"Workouts", like every screen except the home screen; back from History leads home. The exercise catalogue is not a tab: it opens as a picker from a
 program or a workout in progress.
 The style, the exercise animations, the workout screens and the navigation are approved by the user (24 December 2026).
 Only small corrections are expected from here.
