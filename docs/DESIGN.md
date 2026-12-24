@@ -120,6 +120,8 @@ Agreed as plans on 24 December 2026, not designed yet.
   sets is not shown in the summary. The last set cannot be removed; the whole workout is deleted instead.
 - A round play button on a program card starts its workout at once; the rest of the card opens the program. The button is
   hidden while a workout runs and for a program without exercises.
+- While a workout has no sets, its bottom button is "Cancel workout" and works at once. From the first set it is "Finish
+  workout", and cancelling moves to the menu and asks, because it deletes the sets.
 - Program cards on Workouts are always square, with any name length and font size. The name takes up to two lines and the
   status one line; their text gets smaller to fit, and the figure takes the space that is left.
 - With no programs, Workouts shows one card with "Create program". With no workouts, History shows the calendar and one
