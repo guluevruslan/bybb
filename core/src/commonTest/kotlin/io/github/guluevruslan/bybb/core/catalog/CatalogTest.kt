@@ -14,7 +14,7 @@ class CatalogTest {
         "yoga", "meditation", "stretch", "run", "walk", "bike", "swim",
     )
 
-    private val search = Catalog.search()
+    private val search = ExerciseLibrary().search
 
     @Test
     fun idsAreUniqueAndInOrder() {

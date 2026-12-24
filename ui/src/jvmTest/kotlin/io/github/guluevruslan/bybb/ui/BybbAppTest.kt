@@ -12,7 +12,13 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.Catalog
+import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
+import io.github.guluevruslan.bybb.core.catalog.Equipment
+import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.model.CatalogSection
+import io.github.guluevruslan.bybb.core.model.MuscleGroup
+import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
@@ -241,6 +247,41 @@ class BybbAppTest {
         // Renders frames for 300 ms so that a layer change settles before the next tap.
         fun settle(scene: ImageComposeScene) {
             repeat(20) { render(scene) }
+        }
+    }
+
+    @Test
+    fun ownExercisesArrivingLateKeepContentHidden() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("Ноги")))
+        val ownFlow = MutableSharedFlow<List<CatalogExercise>>(replay = 1)
+        val actions = FakeActions(flow)
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = AppState(),
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+                ownExercises = ownFlow,
+            )
+        }
+        try {
+            var image = clock.render(scene)
+            repeat(3) { image = clock.render(scene) }
+            assertTrue(
+                isBackgroundOnly(image),
+                "Expected only the background before the first own exercise list value",
+            )
+
+            ownFlow.tryEmit(emptyList())
+            var sawContent = false
+            repeat(20) {
+                if (!isBackgroundOnly(clock.render(scene))) sawContent = true
+            }
+            assertTrue(sawContent, "Home did not appear after the own exercise list arrived")
+        } finally {
+            scene.close()
         }
     }
 
@@ -685,7 +726,7 @@ class BybbAppTest {
             clock.settle(scene)
             assertEquals(AppScreen.Picker, state.screen)
             state.name = "Ноги"
-            state.toggle("row")
+            state.toggle(requireNotNull(Catalog.byId("row")))
             state.saveSheet()
             clock.render(scene)
             assertEquals(listOf("row"), state.items.map { it.exerciseId })
@@ -762,7 +803,7 @@ class BybbAppTest {
             clock.settle(scene)
             state.openPicker()
             clock.render(scene)
-            state.toggle("row")
+            state.toggle(requireNotNull(Catalog.byId("row")))
             clock.render(scene)
             state.saveSheet()
             clock.render(scene)
@@ -1339,7 +1380,7 @@ class BybbAppTest {
             AppState().apply {
                 openNewProgram()
                 openPicker()
-                toggle("row")
+                toggle(requireNotNull(Catalog.byId("row")))
             }
         }
         val flow = remember { MutableStateFlow(emptyList<Program>()) }
@@ -1364,7 +1405,7 @@ class BybbAppTest {
             AppState().apply {
                 openNewProgram()
                 openPicker()
-                toggle("row")
+                toggle(requireNotNull(Catalog.byId("row")))
             }
         }
         val flow = remember { MutableStateFlow(emptyList<Program>()) }
@@ -1386,7 +1427,7 @@ class BybbAppTest {
                 openNewProgram()
                 name = "Ноги дома"
                 for (id in listOf("row", "plank", "yoga")) {
-                    toggle(id)
+                    toggle(requireNotNull(Catalog.byId(id)))
                     saveSheet()
                 }
             }
@@ -1414,7 +1455,7 @@ class BybbAppTest {
                 openNewProgram()
                 name = "Legs at home"
                 for (id in listOf("row", "plank", "yoga")) {
-                    toggle(id)
+                    toggle(requireNotNull(Catalog.byId(id)))
                     saveSheet()
                 }
             }
@@ -1734,7 +1775,7 @@ class BybbAppTest {
                 openEditProgram(
                     "Спина",
                     ProgramColor(0x1F3FD6),
-                    screenshotItems.mapNotNull { it.toDraft(',') },
+                    screenshotItems.mapNotNull { it.toDraft(ExerciseLibrary(), ',') },
                 )
             }
         }
@@ -1766,7 +1807,7 @@ class BybbAppTest {
                 openEditProgram(
                     "Back",
                     ProgramColor(0x1F3FD6),
-                    screenshotItems.mapNotNull { it.toDraft('.') },
+                    screenshotItems.mapNotNull { it.toDraft(ExerciseLibrary(), '.') },
                 )
             }
         }
@@ -2686,6 +2727,212 @@ class BybbAppTest {
         )
     }
 
+    private fun ownExercise(
+        id: String = "own:1",
+        name: String = "Своя тяга",
+        section: CatalogSection = CatalogSection.EXERCISE,
+        group: MuscleGroup? = MuscleGroup.BACK,
+        move: String = if (section == CatalogSection.ACTIVITY) "yoga" else "row",
+    ) = CatalogExercise(
+        id = id,
+        section = section,
+        group = group,
+        kind = if (section == CatalogSection.ACTIVITY) SetKind.TIME else SetKind.WEIGHT_REPS,
+        equipment = Equipment.NONE,
+        move = move,
+        nameEn = name,
+        nameRu = name,
+        synonyms = emptyList(),
+        own = true,
+    )
+
+    private fun ownPickerScene(
+        own: List<CatalogExercise>,
+        query: String = "",
+        section: CatalogSection = CatalogSection.EXERCISE,
+    ): Pair<ImageComposeScene, AppState> {
+        val state = AppState().apply {
+            openNewProgram()
+            openPicker()
+            this.query = query
+            this.section = section
+        }
+        val flow = MutableStateFlow(emptyList<Program>())
+        val ownFlow = MutableStateFlow(own)
+        val actions = FakeActions(flow)
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+                ownExercises = ownFlow,
+            )
+        }
+        waitForContent(scene, clock)
+        return scene to state
+    }
+
+    @Test
+    fun ownExerciseListedSearchedAddedAndShownOnProgramAndCard() = withLocale(ru) {
+        val own = ownExercise()
+        val activity = ownExercise(id = "own:2", name = "Дыхание", section = CatalogSection.ACTIVITY, group = null)
+        val allOwn = listOf(own, activity)
+
+        val (ruScene, _) = ownPickerScene(allOwn)
+        try {
+            assertTrue(ruScene.nodes().any { it.text() == "Своя тяга Спина, своё" })
+        } finally {
+            ruScene.close()
+        }
+        val (ruSearch, _) = ownPickerScene(allOwn, query = "своя")
+        try {
+            assertTrue(ruSearch.nodes().any { it.text() == "Своя тяга Спина, своё" })
+        } finally {
+            ruSearch.close()
+        }
+        val (ruTypoLayout, _) = ownPickerScene(allOwn, query = "тяга")
+        try {
+            assertTrue(ruTypoLayout.nodes().any { it.text() == "Своя тяга Спина, своё" })
+        } finally {
+            ruTypoLayout.close()
+        }
+        val (ruActivity, _) = ownPickerScene(allOwn, section = CatalogSection.ACTIVITY)
+        try {
+            assertTrue(ruActivity.nodes().any { it.text() == "Дыхание Занятие, своё" })
+        } finally {
+            ruActivity.close()
+        }
+
+        val flow = MutableStateFlow(emptyList<Program>())
+        val ownFlow = MutableStateFlow(allOwn)
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+                ownExercises = ownFlow,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 195f, 492f)
+            clock.settle(scene)
+            clock.click(scene, 195f, 647f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+
+            state.openCard(own.id)
+            clock.settle(scene)
+            assertEquals(AppScreen.Card, state.screen)
+            assertTrue(scene.nodes().any { it.text() == "Своя тяга" })
+            assertTrue(scene.nodes().any { it.text() == "Спина" })
+            assertFalse(scene.nodes().any { it.text() == "1." })
+            assertFalse(scene.nodes().any { it.text() == "Штанга" })
+            state.back()
+            clock.settle(scene)
+
+            state.toggle(own)
+            clock.settle(scene)
+            assertFalse(scene.nodes().any { it.text() == "Как делать" })
+            clock.click(scene, 195f, 795f)
+            clock.settle(scene)
+            assertEquals(listOf(own.id), state.items.map { it.exerciseId })
+            clock.click(scene, 195f, 795f)
+            clock.settle(scene)
+            assertEquals(AppScreen.NewProgram, state.screen)
+            assertTrue(scene.nodes().any { "Своя тяга" in it.text() })
+
+            state.name = "Ноги"
+            clock.render(scene)
+            clock.click(scene, 195f, 795f)
+            repeat(5) { clock.render(scene) }
+            assertEquals(listOf(own.id), actions.created.single().items.map { it.exerciseId })
+            assertEquals(AppScreen.Program, state.screen)
+            assertTrue(scene.nodes().any { "Своя тяга" in it.text() })
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun unknownCardIdShowsNothingUntilTheLibraryDeliversIt() = withLocale(ru) {
+        val own = ownExercise()
+        val flow = MutableStateFlow(emptyList<Program>())
+        val ownFlow = MutableStateFlow(emptyList<CatalogExercise>())
+        val actions = FakeActions(flow)
+        val state = AppState().apply {
+            openNewProgram()
+            openPicker()
+            openCard(own.id)
+        }
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+                ownExercises = ownFlow,
+            )
+        }
+        try {
+            repeat(10) { clock.render(scene) }
+            assertEquals(AppScreen.Card, state.screen)
+            assertFalse(scene.nodes().any { "Своя тяга" in it.text() })
+
+            ownFlow.value = listOf(own)
+            var shown = false
+            repeat(20) {
+                clock.render(scene)
+                if (scene.nodes().any { it.text() == "Своя тяга" }) shown = true
+            }
+            assertTrue(shown, "The card did not appear when the own exercise arrived")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun ownExerciseFoundAndShownInEnglishInterface() = withLocale(Locale.ENGLISH) {
+        val own = ownExercise(name = "My cable row")
+        val activity = ownExercise(id = "own:2", name = "Breathing", section = CatalogSection.ACTIVITY, group = null)
+        val allOwn = listOf(own, activity)
+
+        val (list, _) = ownPickerScene(allOwn)
+        try {
+            assertTrue(list.nodes().any { it.text() == "My cable row Back, own" })
+        } finally {
+            list.close()
+        }
+        val (search, _) = ownPickerScene(allOwn, query = "cable")
+        try {
+            assertTrue(search.nodes().any { it.text() == "My cable row Back, own" })
+        } finally {
+            search.close()
+        }
+        val (activitySearch, _) = ownPickerScene(allOwn, query = "breathing")
+        try {
+            assertTrue(activitySearch.nodes().any { it.text() == "Breathing Activity, own" })
+        } finally {
+            activitySearch.close()
+        }
+        val (activities, _) = ownPickerScene(allOwn, section = CatalogSection.ACTIVITY)
+        try {
+            assertTrue(activities.nodes().any { it.text() == "Breathing Activity, own" })
+        } finally {
+            activities.close()
+        }
+    }
+
     @Test
     fun itemTextsFollowLocale() {
         val row = requireNotNull(Catalog.byId("row"))
@@ -2701,6 +2948,10 @@ class BybbAppTest {
             )
             assertEquals("Back, barbell", collectText { catalogDetails(row, "", "en") })
             assertEquals("Activity, by time", collectText { catalogDetails(yoga, "", "en") })
+            val own = ownExercise()
+            val ownActivity = ownExercise(id = "own:2", name = "Breathing", section = CatalogSection.ACTIVITY, group = null)
+            assertEquals("Back, own", collectText { catalogDetails(own, "", "en") })
+            assertEquals("Activity, own", collectText { catalogDetails(ownActivity, "", "en") })
         }
         withLocale(ru) {
             assertEquals(
@@ -2713,6 +2964,10 @@ class BybbAppTest {
             )
             assertEquals("Спина, штанга", collectText { catalogDetails(row, "", "ru") })
             assertEquals("Занятие, по времени", collectText { catalogDetails(yoga, "", "ru") })
+            val own = ownExercise()
+            val ownActivity = ownExercise(id = "own:2", name = "Дыхание", section = CatalogSection.ACTIVITY, group = null)
+            assertEquals("Спина, своё", collectText { catalogDetails(own, "", "ru") })
+            assertEquals("Занятие, своё", collectText { catalogDetails(ownActivity, "", "ru") })
             assertEquals(
                 "Bent-over barbell row",
                 collectText { catalogDetails(row, "row", "ru") },

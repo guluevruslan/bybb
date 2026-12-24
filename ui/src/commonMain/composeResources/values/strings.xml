@@ -112,6 +112,8 @@
     <string name="equipment_machine">machine</string>
     <string name="equipment_bodyweight">bodyweight</string>
     <string name="activity_by_time">Activity, by time</string>
+    <string name="own_details">own</string>
+    <string name="own_activity">Activity, own</string>
     <string name="picker_for_new_program">For the new program</string>
     <string name="add_to_program">Add to the program</string>
     <string name="save">Save</string>

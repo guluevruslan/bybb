@@ -1,10 +1,9 @@
 package io.github.guluevruslan.bybb.core.catalog
 
+import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
-import io.github.guluevruslan.bybb.core.search.ExerciseSearch
-import io.github.guluevruslan.bybb.core.search.SearchEntry
 
 enum class Equipment {
     BARBELL,
@@ -24,6 +23,8 @@ data class CatalogExercise(
     val nameEn: String,
     val nameRu: String,
     val synonyms: List<String>,
+    val own: Boolean = false,
+    val color: ProgramColor? = null,
 ) {
     fun name(language: String): String = if (language == "ru") nameRu else nameEn
 
@@ -91,16 +92,4 @@ object Catalog {
     private val entriesById: Map<String, CatalogExercise> = all.associateBy { it.id }
 
     fun byId(id: String): CatalogExercise? = entriesById[id]
-
-    fun search(): ExerciseSearch = ExerciseSearch(
-        all.map { item ->
-            SearchEntry(
-                id = item.id,
-                names = listOf(item.nameRu, item.nameEn),
-                synonyms = item.synonyms,
-                group = item.group,
-                section = item.section,
-            )
-        },
-    )
 }

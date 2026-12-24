@@ -9,7 +9,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import io.github.guluevruslan.bybb.core.catalog.Catalog
+import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.ui.components.moved
@@ -287,15 +287,14 @@ class AppState internal constructor(
         group = PickerGroup.ALL
     }
 
-    fun toggle(exerciseId: String) {
-        if (items.any { it.exerciseId == exerciseId }) {
-            items = items.filterNot { it.exerciseId == exerciseId }
+    fun toggle(entry: CatalogExercise) {
+        if (items.any { it.exerciseId == entry.id }) {
+            items = items.filterNot { it.exerciseId == entry.id }
             return
         }
-        val entry = Catalog.byId(exerciseId) ?: return
         openSheet(
             draft = ItemDraft(
-                exerciseId = exerciseId,
+                exerciseId = entry.id,
                 kind = itemKind(entry.section, entry.kind),
             ),
             isNew = true,
@@ -314,7 +313,6 @@ class AppState internal constructor(
 
     fun openCard(id: String) {
         if (screen != AppScreen.Picker || sheet != null) return
-        if (Catalog.byId(id) == null) return
         cardId = id
         cardFromSheet = false
         stack.add(AppScreen.Card)
@@ -323,7 +321,6 @@ class AppState internal constructor(
     fun openCardFromSheet() {
         if (screen == AppScreen.Card) return
         val current = sheet ?: return
-        if (Catalog.byId(current.exerciseId) == null) return
         cardId = current.exerciseId
         cardFromSheet = true
         stack.add(AppScreen.Card)

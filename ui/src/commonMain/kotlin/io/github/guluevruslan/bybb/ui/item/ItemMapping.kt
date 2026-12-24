@@ -1,6 +1,6 @@
 package io.github.guluevruslan.bybb.ui.item
 
-import io.github.guluevruslan.bybb.core.catalog.Catalog
+import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.format.Format
 import io.github.guluevruslan.bybb.data.ProgramItem
 
@@ -13,8 +13,8 @@ fun ItemDraft.toProgramItem(): ProgramItem = ProgramItem(
     plannedMinutes = if (kind == ItemKind.ACTIVITY) minutes else null,
 )
 
-fun ProgramItem.toDraft(decimalSeparator: Char): ItemDraft? {
-    val entry = Catalog.byId(exerciseId) ?: return null
+fun ProgramItem.toDraft(library: ExerciseLibrary, decimalSeparator: Char): ItemDraft? {
+    val entry = library.byId(exerciseId) ?: return null
     val kind = itemKind(entry.section, entry.kind)
     val step = weightStepGrams ?: 2500
     val knownStep = step in ItemDraft.STEPS
@@ -39,7 +39,7 @@ fun List<ProgramItem>.withDraft(draft: ItemDraft): List<ProgramItem> {
     }
 }
 
-fun List<ProgramItem>.withDrafts(drafts: List<ItemDraft>): List<ProgramItem> {
+fun List<ProgramItem>.withDrafts(drafts: List<ItemDraft>, library: ExerciseLibrary): List<ProgramItem> {
     val ids = mutableMapOf<String, String>()
     forEach { item ->
         if (item.exerciseId !in ids) ids[item.exerciseId] = item.id
@@ -47,7 +47,8 @@ fun List<ProgramItem>.withDrafts(drafts: List<ItemDraft>): List<ProgramItem> {
     val known = drafts.map { draft ->
         draft.toProgramItem().copy(id = ids[draft.exerciseId] ?: "")
     }
-    val unknown = filter { Catalog.byId(it.exerciseId) == null }
+    val draftIds = drafts.map { it.exerciseId }.toSet()
+    val unknown = filter { it.exerciseId !in draftIds && library.byId(it.exerciseId) == null }
     return known + unknown
 }
 

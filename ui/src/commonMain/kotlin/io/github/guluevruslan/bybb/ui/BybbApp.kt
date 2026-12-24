@@ -35,8 +35,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.guluevruslan.bybb.core.catalog.Catalog
+import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.catalog.Equipment
+import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.catalog.ExerciseGuides
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.data.NewProgram
@@ -82,6 +83,7 @@ import io.github.guluevruslan.bybb.ui.item.ItemSheet
 import io.github.guluevruslan.bybb.ui.item.catalogDetails
 import io.github.guluevruslan.bybb.ui.item.itemDetails
 import io.github.guluevruslan.bybb.ui.item.itemKind
+import io.github.guluevruslan.bybb.ui.item.muscleGroupLabel
 import io.github.guluevruslan.bybb.ui.item.toDraft
 import io.github.guluevruslan.bybb.ui.item.toProgramItem
 import io.github.guluevruslan.bybb.ui.item.withDraft
@@ -107,6 +109,7 @@ import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -123,6 +126,7 @@ fun BybbApp(
     actions: ProgramActions,
     today: LocalDate,
     dark: Boolean,
+    ownExercises: Flow<List<CatalogExercise>> = flowOf(emptyList()),
 ) {
     BybbTheme(dark = dark) {
         val colors = BybbTheme.colors
@@ -131,7 +135,6 @@ fun BybbApp(
         val saveFailed = stringResource(Res.string.save_program_failed)
         val saveChangesFailed = stringResource(Res.string.save_changes_failed)
         val language = Locale.current.language
-        val search = remember { Catalog.search() }
 
         val saveableStates = rememberSaveableStateHolder()
         val screenPaths = state.screenPaths
@@ -199,6 +202,13 @@ fun BybbApp(
             programs.collect { programsState.value = it }
         }
         val programList = programsState.value
+
+        val ownState = remember(ownExercises) { mutableStateOf<List<CatalogExercise>?>(null) }
+        LaunchedEffect(ownExercises) {
+            ownExercises.collect { ownState.value = it }
+        }
+        val ownList = ownState.value
+        val library = remember(ownList) { ownList?.let { ExerciseLibrary(it) } }
 
         var pendingId by remember { mutableStateOf<String?>(null) }
         var pendingSeen by remember { mutableStateOf(false) }
@@ -289,12 +299,12 @@ fun BybbApp(
                 .fillMaxSize()
                 .background(colors.background),
         ) {
-            if (programList != null) {
+            if (programList != null && library != null) {
                 saveableStates.SaveableStateProvider(screenKey) {
                 when (state.screen) {
                     AppScreen.Home -> {
-                        val home = remember(programList, today) {
-                            homeState(programList, today)
+                        val home = remember(programList, today, library) {
+                            homeState(programList, today, library)
                         }
                         HomeScreen(
                             state = home,
@@ -314,7 +324,7 @@ fun BybbApp(
                             color = state.color,
                             scheduleText = if (chosenSchedule != null) scheduleText(chosenSchedule) else null,
                             items = state.items.mapNotNull { draft ->
-                                val entry = Catalog.byId(draft.exerciseId) ?: return@mapNotNull null
+                                val entry = library.byId(draft.exerciseId) ?: return@mapNotNull null
                                 NewProgramItem(
                                     id = draft.exerciseId,
                                     name = entry.name(language),
@@ -385,10 +395,10 @@ fun BybbApp(
                                 name = state.name,
                                 color = state.color,
                                 move = state.items.firstNotNullOfOrNull { draft ->
-                                    Catalog.byId(draft.exerciseId)?.let { figureMove(it.move) }
+                                    library.byId(draft.exerciseId)?.let { figureMove(it.move) }
                                 } ?: FigureMove.PRESS,
                                 items = state.items.mapNotNull { draft ->
-                                    val entry = Catalog.byId(draft.exerciseId) ?: return@mapNotNull null
+                                    val entry = library.byId(draft.exerciseId) ?: return@mapNotNull null
                                     ReorderItem(id = draft.exerciseId, name = entry.name(language))
                                 },
                                 colorSheet = state.colorSheet,
@@ -421,7 +431,7 @@ fun BybbApp(
                                         scope.launch {
                                             try {
                                                 writes.withLock {
-                                                    actions.change(id, name, color) { it.withDrafts(drafts) }
+                                                    actions.change(id, name, color) { it.withDrafts(drafts, library) }
                                                 }
                                                 state.finishEditProgram(draftId)
                                             } catch (error: CancellationException) {
@@ -450,6 +460,7 @@ fun BybbApp(
                                 state = state,
                                 program = program,
                                 actions = actions,
+                                library = library,
                                 language = language,
                                 saveChangesFailed = saveChangesFailed,
                                 onPending = markPending,
@@ -457,7 +468,7 @@ fun BybbApp(
                                     state.openEditProgram(
                                         name = program.name,
                                         color = program.color,
-                                        items = program.items.mapNotNull { it.toDraft(separator) },
+                                        items = program.items.mapNotNull { it.toDraft(library, separator) },
                                     )
                                 },
                                 onSchedule = { state.openSchedule(program.schedule.toDraft()) },
@@ -522,11 +533,15 @@ fun BybbApp(
                     }
 
                     AppScreen.Card -> {
-                        val entry = state.cardId?.let { Catalog.byId(it) }
+                        val entry = state.cardId?.let { library.byId(it) }
                         if (entry != null && (!state.pickerForProgram || program != null)) {
                             val activity = entry.section == CatalogSection.ACTIVITY
                             val guide = ExerciseGuides.byId(entry.id)
-                            val muscles = if (activity) null else guide?.muscles(language)
+                            val muscles = when {
+                                activity -> null
+                                guide != null -> guide.muscles(language)
+                                else -> entry.group?.let { muscleGroupLabel(it) }
+                            }
                             val equipment = if (activity) null else equipmentLabel(entry.equipment)
                             val steps = if (activity) emptyList() else guide?.steps(language).orEmpty()
                             val separator = stringResource(Res.string.decimal_separator).first()
@@ -536,7 +551,7 @@ fun BybbApp(
                             if (!state.cardFromSheet) {
                                 if (state.pickerForProgram) {
                                     val item = program?.items?.firstOrNull { it.exerciseId == entry.id }
-                                    val draft = item?.toDraft(separator)
+                                    val draft = item?.toDraft(library, separator)
                                     if (draft != null) {
                                         action = CardAction.Added(itemDetails(draft))
                                         onEdit = {
@@ -569,7 +584,7 @@ fun BybbApp(
                                         action = CardAction.Add(stringResource(Res.string.add_to_program))
                                         onAdd = {
                                             focusManager.clearFocus()
-                                            state.toggle(entry.id)
+                                            state.toggle(entry)
                                         }
                                     }
                                 }
@@ -609,8 +624,8 @@ fun BybbApp(
                     }
 
                     AppScreen.Picker -> {
-                        val ids = remember(search, state.query, state.section, state.group) {
-                            pickerIds(search, state.query, state.section, state.group)
+                        val ids = remember(library, state.query, state.section, state.group) {
+                            pickerIds(library, state.query, state.section, state.group)
                         }
                         if (state.pickerForProgram) {
                             if (program != null) {
@@ -621,7 +636,7 @@ fun BybbApp(
                                     section = state.section,
                                     group = state.group,
                                     items = ids.mapNotNull { id ->
-                                        val entry = Catalog.byId(id) ?: return@mapNotNull null
+                                        val entry = library.byId(id) ?: return@mapNotNull null
                                         PickerItem(
                                             id = entry.id,
                                             name = entry.name(language),
@@ -647,7 +662,7 @@ fun BybbApp(
                                         if (program.items.any { it.exerciseId == exerciseId }) {
                                             removeItem(exerciseId)
                                         } else {
-                                            val entry = Catalog.byId(exerciseId)
+                                            val entry = library.byId(exerciseId)
                                             if (entry != null) {
                                                 state.openSheet(
                                                     draft = ItemDraft(
@@ -686,7 +701,7 @@ fun BybbApp(
                                 section = state.section,
                                 group = state.group,
                                 items = ids.mapNotNull { id ->
-                                    val entry = Catalog.byId(id) ?: return@mapNotNull null
+                                    val entry = library.byId(id) ?: return@mapNotNull null
                                     PickerItem(
                                         id = entry.id,
                                         name = entry.name(language),
@@ -709,7 +724,7 @@ fun BybbApp(
                                 },
                                 onToggle = { exerciseId ->
                                     focusManager.clearFocus()
-                                    state.toggle(exerciseId)
+                                    library.byId(exerciseId)?.let(state::toggle)
                                 },
                                 onCreateOwn = { showMessage(notReady) },
                                 modifier = if (state.sheet != null) {
@@ -725,7 +740,7 @@ fun BybbApp(
             }
 
             if (sheetShown && sheetDraft != null) {
-                val entry = Catalog.byId(sheetDraft.exerciseId)
+                val entry = library?.byId(sheetDraft.exerciseId)
                 if (entry != null) {
                     val sheetInProgram = state.editsProgramDirectly
                     ItemSheet(
@@ -737,6 +752,7 @@ fun BybbApp(
                         ),
                         onHow = if (
                             entry.section == CatalogSection.EXERCISE &&
+                            ExerciseGuides.byId(entry.id) != null &&
                             state.screen != AppScreen.Card
                         ) {
                             state::openCardFromSheet
@@ -835,6 +851,7 @@ private fun AppProgram(
     state: AppState,
     program: Program,
     actions: ProgramActions,
+    library: ExerciseLibrary,
     language: String,
     saveChangesFailed: String,
     onPending: (String) -> Unit,
@@ -850,13 +867,13 @@ private fun AppProgram(
     var busy by remember { mutableStateOf(false) }
     val separator = stringResource(Res.string.decimal_separator).first()
     val known = program.items.mapNotNull { item ->
-        val entry = Catalog.byId(item.exerciseId) ?: return@mapNotNull null
+        val entry = library.byId(item.exerciseId) ?: return@mapNotNull null
         entry to item
     }
     val exercises = known.count { it.first.section == CatalogSection.EXERCISE }
     val activities = known.count { it.first.section == CatalogSection.ACTIVITY }
     val screenItems = known.mapNotNull { (entry, item) ->
-        val draft = item.toDraft(separator) ?: return@mapNotNull null
+        val draft = item.toDraft(library, separator) ?: return@mapNotNull null
         NewProgramItem(
             id = item.exerciseId,
             name = entry.name(language),
@@ -881,7 +898,7 @@ private fun AppProgram(
             onSchedule = onSchedule,
             onItem = { exerciseId ->
                 val item = program.items.firstOrNull { it.exerciseId == exerciseId }
-                val draft = item?.toDraft(separator)
+                val draft = item?.toDraft(library, separator)
                 if (draft != null) state.openSheet(draft, isNew = false)
             },
             onAddItem = {

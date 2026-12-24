@@ -1,6 +1,8 @@
 package io.github.guluevruslan.bybb.ui
 
 import androidx.compose.runtime.saveable.SaverScope
+import io.github.guluevruslan.bybb.core.catalog.Catalog
+import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
@@ -232,11 +234,7 @@ class AppStateTest {
         state.openNewProgram()
         state.openPicker()
 
-        state.toggle("missing")
-        assertNull(state.sheet)
-        assertTrue(state.items.isEmpty())
-
-        state.toggle("row")
+        state.toggle(entry("row"))
         assertEquals(ItemDraft(exerciseId = "row", kind = ItemKind.WEIGHT), state.sheet)
         assertTrue(state.sheetIsNew)
         assertTrue(state.items.isEmpty())
@@ -244,24 +242,24 @@ class AppStateTest {
         assertEquals(listOf("row"), state.items.map { it.exerciseId })
         assertNull(state.sheet)
 
-        state.toggle("plank")
+        state.toggle(entry("plank"))
         assertEquals(ItemKind.TIMED, state.sheet?.kind)
         state.saveSheet()
-        state.toggle("yoga")
+        state.toggle(entry("yoga"))
         assertEquals(ItemKind.ACTIVITY, state.sheet?.kind)
         state.saveSheet()
-        state.toggle("pullup")
+        state.toggle(entry("pullup"))
         assertEquals(ItemKind.REPS, state.sheet?.kind)
         state.saveSheet()
         assertEquals(listOf("row", "plank", "yoga", "pullup"), state.items.map { it.exerciseId })
 
         // A chosen exercise is removed at once, without a sheet.
-        state.toggle("plank")
+        state.toggle(entry("plank"))
         assertEquals(listOf("row", "yoga", "pullup"), state.items.map { it.exerciseId })
         assertNull(state.sheet)
 
         // Adding it again opens a new sheet that is not saved yet.
-        state.toggle("plank")
+        state.toggle(entry("plank"))
         assertNotNull(state.sheet)
         assertTrue(state.sheetIsNew)
         assertEquals(listOf("row", "yoga", "pullup"), state.items.map { it.exerciseId })
@@ -278,7 +276,7 @@ class AppStateTest {
         state.openItem("missing")
         assertNull(state.sheet)
 
-        state.toggle("row")
+        state.toggle(entry("row"))
         val first = state.sheet!!
         state.saveSheet()
         assertNull(state.sheet)
@@ -312,7 +310,7 @@ class AppStateTest {
         val state = AppState()
         state.openNewProgram()
         state.openPicker()
-        state.toggle("row")
+        state.toggle(entry("row"))
         val draft = state.sheet!!.withOwnStep("1,")
         state.changeSheet(draft)
         assertFalse(draft.canSave)
@@ -328,11 +326,11 @@ class AppStateTest {
         val state = AppState()
         state.openNewProgram()
         state.openPicker()
-        state.toggle("row")
+        state.toggle(entry("row"))
         state.saveSheet()
-        state.toggle("squat")
+        state.toggle(entry("squat"))
         state.saveSheet()
-        state.toggle("yoga")
+        state.toggle(entry("yoga"))
         state.saveSheet()
         assertEquals(listOf("row", "squat", "yoga"), state.items.map { it.exerciseId })
 
@@ -349,11 +347,11 @@ class AppStateTest {
     fun removeSheetItemRemovesAndCloses() {
         val state = AppState()
         state.openNewProgram()
-        state.toggle("row")
+        state.toggle(entry("row"))
         state.saveSheet()
-        state.toggle("squat")
+        state.toggle(entry("squat"))
         state.saveSheet()
-        state.toggle("yoga")
+        state.toggle(entry("yoga"))
         state.saveSheet()
 
         state.openItem("squat")
@@ -371,7 +369,7 @@ class AppStateTest {
         val state = AppState()
         state.openNewProgram()
         state.openPicker()
-        state.toggle("row")
+        state.toggle(entry("row"))
         state.colorSheet = true
 
         state.back()
@@ -397,7 +395,7 @@ class AppStateTest {
         val state = AppState()
         state.openNewProgram()
         state.openPicker()
-        state.toggle("row")
+        state.toggle(entry("row"))
         state.saveSheet()
         state.back()
         assertEquals(AppScreen.NewProgram, state.screen)
@@ -412,9 +410,9 @@ class AppStateTest {
         assertEquals(CatalogSection.EXERCISE, state.section)
         assertEquals(PickerGroup.ALL, state.group)
 
-        state.toggle("squat")
+        state.toggle(entry("squat"))
         state.saveSheet()
-        state.toggle("yoga")
+        state.toggle(entry("yoga"))
         val wrongDraft = state.draftId - 1
         state.finishNewProgram(wrongDraft, "p1")
         assertEquals(AppScreen.NewProgram, state.screen)
@@ -441,10 +439,10 @@ class AppStateTest {
         state.openPicker()
         state.query = "жим, \"test\""
         state.group = PickerGroup.LEGS
-        state.toggle("row")
+        state.toggle(entry("row"))
         state.changeSheet(state.sheet!!.withOwnStep("1,5"))
         state.saveSheet()
-        state.toggle("squat")
+        state.toggle(entry("squat"))
         state.saveSheet()
         state.openItem("row")
         state.changeSheet(state.sheet!!.withOwnStep("1,"))
@@ -626,7 +624,7 @@ class AppStateTest {
         val state = AppState()
         state.openNewProgram()
         state.openPicker()
-        state.toggle("row")
+        state.toggle(entry("row"))
         assertTrue(state.sheetIsNew)
         val opened = state.sheet
         assertNotNull(opened)
@@ -847,11 +845,11 @@ class AppStateTest {
         assertFalse(state.pickerForProgram)
         assertFalse(state.editsProgramDirectly)
 
-        state.toggle("squat")
+        state.toggle(entry("squat"))
         assertEquals("squat", state.sheet?.exerciseId)
         state.saveSheet()
         assertEquals(listOf("row", "squat"), state.items.map { it.exerciseId })
-        state.toggle("row")
+        state.toggle(entry("row"))
         assertEquals(listOf("squat"), state.items.map { it.exerciseId })
 
         state.back()
@@ -881,7 +879,7 @@ class AppStateTest {
         state.openProgram("p1")
         state.openEditProgram("Push", ProgramColor.MAIN[1], listOf(ItemDraft("row", ItemKind.WEIGHT)))
         state.openPicker()
-        state.toggle("squat")
+        state.toggle(entry("squat"))
         assertEquals(AppScreen.Picker, state.screen)
 
         state.leaveProgram("p1")
@@ -931,7 +929,7 @@ class AppStateTest {
         state.openProgram("p1")
         state.openEditProgram("Ноги", ProgramColor.MAIN[2], listOf(ItemDraft("row", ItemKind.WEIGHT)))
         state.openPicker()
-        state.toggle("squat")
+        state.toggle(entry("squat"))
         state.changeSheet(state.sheet!!.withOwnStep("1,5"))
 
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
@@ -1224,10 +1222,13 @@ class AppStateTest {
 
         state.openPicker()
         state.openCard("missing")
+        assertEquals(AppScreen.Card, state.screen)
+        assertEquals("missing", state.cardId)
+        state.back()
         assertEquals(AppScreen.Picker, state.screen)
         assertNull(state.cardId)
 
-        state.toggle("row")
+        state.toggle(entry("row"))
         state.openCard("row")
         assertEquals(AppScreen.Picker, state.screen)
         assertNull(state.cardId)
@@ -1260,7 +1261,7 @@ class AppStateTest {
         state.openCardFromSheet()
         assertEquals(AppScreen.Picker, state.screen)
 
-        state.toggle("row")
+        state.toggle(entry("row"))
         state.changeSheet(state.sheet!!.restBy(15))
         state.openCardFromSheet()
 
@@ -1383,7 +1384,7 @@ class AppStateTest {
         assertEquals(AppScreen.NewProgram, restored.screen)
 
         state.back()
-        state.toggle("squat")
+        state.toggle(entry("squat"))
         state.changeSheet(state.sheet!!.restBy(15))
         state.openCardFromSheet()
         val kept = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
@@ -1397,6 +1398,8 @@ class AppStateTest {
         assertEquals(105, kept.sheet?.restSeconds)
         assertNull(kept.cardId)
     }
+
+    private fun entry(id: String): CatalogExercise = requireNotNull(Catalog.byId(id))
 
     private fun save(state: AppState): Any? =
         with(AppState.Saver) {

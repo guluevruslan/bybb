@@ -116,6 +116,8 @@
     <string name="equipment_machine">тренажёр</string>
     <string name="equipment_bodyweight">свой вес</string>
     <string name="activity_by_time">Занятие, по времени</string>
+    <string name="own_details">своё</string>
+    <string name="own_activity">Занятие, своё</string>
     <string name="picker_for_new_program">Для новой программы</string>
     <string name="add_to_program">Добавить в программу</string>
     <string name="save">Сохранить</string>

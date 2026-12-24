@@ -157,12 +157,12 @@ class ProgramRepository(
     suspend fun reorderItems(id: String, itemIds: List<String>) {
         programDao.reorderItems(id, itemIds)
     }
+}
 
-    private fun cleanName(name: String): String {
-        val trimmed = name.trim()
-        require(trimmed.isNotEmpty()) { "Program name must not be blank" }
-        return trimmed
-    }
+internal fun cleanName(name: String): String {
+    val trimmed = name.trim()
+    require(trimmed.isNotEmpty()) { "Name must not be blank" }
+    return trimmed
 }
 
 private fun ProgramItem.toEntity(programId: String): ProgramItemEntity = ProgramItemEntity(
