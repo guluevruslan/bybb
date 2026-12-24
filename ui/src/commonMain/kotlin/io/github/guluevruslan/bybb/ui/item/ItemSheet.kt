@@ -2,34 +2,28 @@ package io.github.guluevruslan.bybb.ui.item
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -44,13 +38,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.format.Format
+import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.ExerciseTile
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
-import io.github.guluevruslan.bybb.ui.generated.resources.close
 import io.github.guluevruslan.bybb.ui.generated.resources.decimal_separator
 import io.github.guluevruslan.bybb.ui.generated.resources.how_to
 import io.github.guluevruslan.bybb.ui.generated.resources.minutes_hint
@@ -71,8 +65,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.weight_step_label
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.compose.resources.stringResource
 
-private val SheetDim = Color(0xFF17181A).copy(alpha = 0.6f)
-
 @Composable
 fun ItemSheet(
     name: String,
@@ -88,115 +80,84 @@ fun ItemSheet(
     onRemove: () -> Unit = {},
 ) {
     val colors = BybbTheme.colors
-    val closeLabel = stringResource(Res.string.close)
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .background(SheetDim),
+    BottomSheet(
+        onClose = onClose,
+        modifier = modifier,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 20.dp),
+        spacing = 18.dp,
     ) {
-        val maxSheetHeight = (maxHeight - 48.dp).coerceAtLeast(0.dp)
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .clickable(role = Role.Button, onClick = onClose)
-                .semantics { contentDescription = closeLabel },
-        )
+        SheetHeader(name = name, move = move, onHow = onHow)
+        if (draft.kind != ItemKind.ACTIVITY) {
+            NumberRow(
+                label = stringResource(Res.string.rest_between_sets),
+                value = Format.duration(draft.restSeconds),
+                lessDescription = stringResource(Res.string.rest_less),
+                moreDescription = stringResource(Res.string.rest_more),
+                onLess = {
+                    if (draft.restSeconds > 0) onDraft(draft.restBy(-15))
+                },
+                onMore = {
+                    if (draft.restSeconds < 600) onDraft(draft.restBy(15))
+                },
+            )
+            if (draft.kind == ItemKind.TIMED) {
+                NumberRow(
+                    label = stringResource(Res.string.prep_label),
+                    value = draft.prepSeconds.toString(),
+                    lessDescription = stringResource(Res.string.prep_less),
+                    moreDescription = stringResource(Res.string.prep_more),
+                    onLess = {
+                        if (draft.prepSeconds > 0) onDraft(draft.prepBy(-1))
+                    },
+                    onMore = {
+                        if (draft.prepSeconds < 60) onDraft(draft.prepBy(1))
+                    },
+                )
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                NumberRow(
+                    label = stringResource(Res.string.minutes_label),
+                    value = draft.minutes.toString(),
+                    lessDescription = stringResource(Res.string.minutes_less),
+                    moreDescription = stringResource(Res.string.minutes_more),
+                    onLess = {
+                        if (draft.minutes > 5) onDraft(draft.minutesBy(-5))
+                    },
+                    onMore = {
+                        if (draft.minutes < 600) onDraft(draft.minutesBy(5))
+                    },
+                )
+                Text(
+                    text = stringResource(Res.string.minutes_hint),
+                    style = TextStyle(
+                        fontFamily = BybbTheme.typography.bodyFont,
+                        fontWeight = FontWeight.W400,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                    ),
+                    color = colors.secondaryText,
+                )
+            }
+        }
+        if (draft.kind == ItemKind.WEIGHT) {
+            WeightStepSection(
+                draft = draft,
+                onDraft = onDraft,
+                decimalSeparator = stringResource(Res.string.decimal_separator).first(),
+            )
+        }
         Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .heightIn(max = maxSheetHeight)
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .background(colors.sheet)
-                .pointerInput(Unit) {
-                    detectTapGestures { }
-                }
-                .navigationBarsPadding()
-                .imePadding(),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 600.dp)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                SheetHeader(name = name, move = move, onHow = onHow)
-                if (draft.kind != ItemKind.ACTIVITY) {
-                    NumberRow(
-                        label = stringResource(Res.string.rest_between_sets),
-                        value = Format.duration(draft.restSeconds),
-                        lessDescription = stringResource(Res.string.rest_less),
-                        moreDescription = stringResource(Res.string.rest_more),
-                        onLess = {
-                            if (draft.restSeconds > 0) onDraft(draft.restBy(-15))
-                        },
-                        onMore = {
-                            if (draft.restSeconds < 600) onDraft(draft.restBy(15))
-                        },
-                    )
-                    if (draft.kind == ItemKind.TIMED) {
-                        NumberRow(
-                            label = stringResource(Res.string.prep_label),
-                            value = draft.prepSeconds.toString(),
-                            lessDescription = stringResource(Res.string.prep_less),
-                            moreDescription = stringResource(Res.string.prep_more),
-                            onLess = {
-                                if (draft.prepSeconds > 0) onDraft(draft.prepBy(-1))
-                            },
-                            onMore = {
-                                if (draft.prepSeconds < 60) onDraft(draft.prepBy(1))
-                            },
-                        )
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumberRow(
-                            label = stringResource(Res.string.minutes_label),
-                            value = draft.minutes.toString(),
-                            lessDescription = stringResource(Res.string.minutes_less),
-                            moreDescription = stringResource(Res.string.minutes_more),
-                            onLess = {
-                                if (draft.minutes > 5) onDraft(draft.minutesBy(-5))
-                            },
-                            onMore = {
-                                if (draft.minutes < 600) onDraft(draft.minutesBy(5))
-                            },
-                        )
-                        Text(
-                            text = stringResource(Res.string.minutes_hint),
-                            style = TextStyle(
-                                fontFamily = BybbTheme.typography.bodyFont,
-                                fontWeight = FontWeight.W400,
-                                fontSize = 14.sp,
-                                lineHeight = 19.sp,
-                            ),
-                            color = colors.secondaryText,
-                        )
-                    }
-                }
-                if (draft.kind == ItemKind.WEIGHT) {
-                    WeightStepSection(
-                        draft = draft,
-                        onDraft = onDraft,
-                        decimalSeparator = stringResource(Res.string.decimal_separator).first(),
-                    )
-                }
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    PrimaryButton(
-                        text = saveText,
-                        enabled = draft.canSave,
-                        onClick = onSave,
-                    )
-                    if (removeText != null) {
-                        RemoveButton(text = removeText, onClick = onRemove)
-                    }
-                }
+            PrimaryButton(
+                text = saveText,
+                enabled = draft.canSave,
+                onClick = onSave,
+            )
+            if (removeText != null) {
+                RemoveButton(text = removeText, onClick = onRemove)
             }
         }
     }

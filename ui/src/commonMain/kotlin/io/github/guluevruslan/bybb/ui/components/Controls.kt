@@ -33,13 +33,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.menu
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ScreenHeader(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onMenu: (() -> Unit)? = null,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -47,35 +51,60 @@ fun ScreenHeader(
         modifier = modifier
             .fillMaxWidth()
             .padding(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 6.dp)
-            .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClick = onBack),
+            .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(
-            modifier = Modifier.size(48.dp),
-            contentAlignment = Alignment.Center,
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClick = onBack),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            BybbIcon(
-                icon = BybbIconKind.BACK,
-                contentDescription = null,
-                size = 24.dp,
+            Box(
+                modifier = Modifier.size(48.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                BybbIcon(
+                    icon = BybbIconKind.BACK,
+                    contentDescription = null,
+                    size = 24.dp,
+                    color = colors.text,
+                )
+            }
+            Text(
+                text = title,
+                modifier = Modifier.weight(1f),
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W600,
+                    fontSize = 16.sp,
+                    lineHeight = 21.6.sp,
+                ),
                 color = colors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W600,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = colors.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (onMenu != null) {
+            val menuLabel = stringResource(Res.string.menu)
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clickable(role = Role.Button, onClick = onMenu)
+                    .semantics { contentDescription = menuLabel },
+                contentAlignment = Alignment.Center,
+            ) {
+                BybbIcon(
+                    icon = BybbIconKind.MORE,
+                    contentDescription = null,
+                    size = 24.dp,
+                    color = colors.text,
+                )
+            }
+        }
     }
 }
 
@@ -86,6 +115,7 @@ fun PrimaryButton(
     enabled: Boolean = true,
     hint: String? = null,
     modifier: Modifier = Modifier,
+    hintWhenEnabled: Boolean = false,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -93,7 +123,7 @@ fun PrimaryButton(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (!enabled && hint != null) {
+        if (hint != null && (!enabled || hintWhenEnabled)) {
             Text(
                 text = hint,
                 modifier = Modifier.padding(bottom = 10.dp),
