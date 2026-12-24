@@ -34,6 +34,7 @@ object SignalNotifications {
     const val CHANNEL_REST_END = "rest_end"
     const val CHANNEL_TIMER_GOAL = "timer_goal"
     const val CHANNEL_ACTIVITY_PLAN = "activity_plan"
+    const val CHANNEL_WORKOUT_REMINDER = "workout_reminder"
 
     const val ACTION_EXTEND = "io.github.guluevruslan.bybb.action.EXTEND_REST"
     const val ACTION_SKIP = "io.github.guluevruslan.bybb.action.SKIP_REST"
@@ -60,6 +61,7 @@ object SignalNotifications {
         createAlertChannel(manager, context, CHANNEL_REST_END, R.string.channel_rest_end)
         createAlertChannel(manager, context, CHANNEL_TIMER_GOAL, R.string.channel_timer_goal)
         createAlertChannel(manager, context, CHANNEL_ACTIVITY_PLAN, R.string.channel_activity_plan)
+        createAlertChannel(manager, context, CHANNEL_WORKOUT_REMINDER, R.string.channel_workout_reminder)
     }
 
     private fun createAlertChannel(

@@ -6,6 +6,15 @@
     <string name="channel_rest_end">Конец отдыха</string>
     <string name="channel_timer_goal">Цель таймера</string>
     <string name="channel_activity_plan">План занятия</string>
+    <string name="channel_workout_reminder">Напоминания о тренировках</string>
+    <string name="notification_reminder_today_at">Тренировка в %1$s</string>
+    <string name="notification_reminder_today">Сегодня тренировка</string>
+    <string name="notification_reminder_tomorrow_at">Завтра тренировка в %1$s</string>
+    <string name="notification_reminder_tomorrow">Завтра тренировка</string>
+    <string name="notification_reminder_now">Пора на тренировку</string>
+    <string name="notification_reminder_text">%1$s, %2$s</string>
+    <string name="notification_reminder_start">Начать</string>
+    <string name="notification_reminder_snooze">Через 30 минут</string>
     <string name="notification_workout_in_progress">Идёт тренировка</string>
     <string name="notification_rest_title">Отдых</string>
     <string name="notification_rest_text">%1$s, подход %2$d</string>
@@ -34,5 +43,11 @@
         <item quantity="few">%1$d раза</item>
         <item quantity="many">%1$d раз</item>
         <item quantity="other">%1$d раза</item>
+    </plurals>
+    <plurals name="notification_exercises">
+        <item quantity="one">%1$d упражнение</item>
+        <item quantity="few">%1$d упражнения</item>
+        <item quantity="many">%1$d упражнений</item>
+        <item quantity="other">%1$d упражнения</item>
     </plurals>
 </resources>

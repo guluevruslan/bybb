@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import io.github.guluevruslan.bybb.app.reminder.ReminderNotifications
 import io.github.guluevruslan.bybb.app.signal.SignalService
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.SetKind
@@ -49,6 +50,7 @@ class MainActivity : ComponentActivity() {
     private var today by mutableStateOf(currentDate())
     private var notificationsAsked by mutableStateOf(true)
     private var notificationsPermission by mutableStateOf(false)
+    private var startProgramId by mutableStateOf<String?>(null)
     private var signalJob: Job? = null
 
     private val notificationPermission = registerForActivityResult(
@@ -65,6 +67,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) {
+            readStartProgram(intent)
+        }
         notificationsPermission = hasNotificationsPermission()
         enableEdgeToEdge()
         setContent {
@@ -239,8 +244,27 @@ class MainActivity : ComponentActivity() {
                         notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 },
+                startProgramId = startProgramId,
+                onStartProgramHandled = {
+                    startProgramId = null
+                    intent?.removeExtra(ReminderNotifications.EXTRA_START_PROGRAM_ID)
+                },
             )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readStartProgram(intent)
+    }
+
+    private fun readStartProgram(intent: Intent?) {
+        if (intent == null) return
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val programId = intent.getStringExtra(ReminderNotifications.EXTRA_START_PROGRAM_ID) ?: return
+        startProgramId = programId
+        ReminderNotifications.cancel(this, programId)
     }
 
     override fun onStart() {

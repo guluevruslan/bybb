@@ -1,6 +1,8 @@
 package io.github.guluevruslan.bybb.app
 
 import android.app.Application
+import io.github.guluevruslan.bybb.app.reminder.ReminderNotifications
+import io.github.guluevruslan.bybb.app.reminder.Reminders
 import io.github.guluevruslan.bybb.app.signal.SignalNotifications
 import io.github.guluevruslan.bybb.app.signal.SignalSchedule
 import io.github.guluevruslan.bybb.data.BybbDatabase
@@ -9,6 +11,10 @@ import io.github.guluevruslan.bybb.data.ProgramRepository
 import io.github.guluevruslan.bybb.data.SettingRepository
 import io.github.guluevruslan.bybb.data.WorkoutRepository
 import io.github.guluevruslan.bybb.data.openDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class BybbApplication : Application() {
     private val database: BybbDatabase by lazy { openDatabase(this) }
@@ -21,6 +27,11 @@ class BybbApplication : Application() {
 
     val settings: SettingRepository by lazy { SettingRepository(database) }
 
+    /** The process scope used by reminder broadcasts and flows. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    val reminders: Reminders by lazy { Reminders(this) }
+
     /** One schedule for the whole process, so a signal fires once across service restarts. */
     val signals = SignalSchedule()
 
@@ -31,6 +42,19 @@ class BybbApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         SignalNotifications.createChannels(this)
+        scope.launch {
+            programs.programs.collect {
+                reminders.check()
+            }
+        }
+        scope.launch {
+            workouts.running.collect { workout ->
+                val programId = workout?.programId
+                if (programId != null) {
+                    ReminderNotifications.cancel(this@BybbApplication, programId)
+                }
+            }
+        }
     }
 
     fun onActivityStarted() {

@@ -1,0 +1,92 @@
+package io.github.guluevruslan.bybb.app.reminder
+
+import io.github.guluevruslan.bybb.app.BybbApplication
+import io.github.guluevruslan.bybb.data.Program
+import io.github.guluevruslan.bybb.data.nextReminderAt
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+
+/**
+ * Checks due workout reminders and keeps the single alarm for the next one.
+ * The programs of the last check stay in memory to tell a late reminder of an
+ * unchanged program from a reminder of a new or changed schedule.
+ */
+class Reminders(private val app: BybbApplication) {
+    private val mutex = Mutex()
+    private var known: List<Program>? = null
+
+    suspend fun check() {
+        mutex.withLock {
+            try {
+                val programs = app.programs.programs.first()
+                val workoutRunning = app.workouts.running.first() != null
+                val checkedAt = app.settings.remindersCheckedAt()
+                val now = Clock.System.now()
+                val zone = TimeZone.currentSystemDefault()
+                val due = ReminderPlanner.due(
+                    programs = programs,
+                    known = known,
+                    checkedAt = checkedAt,
+                    now = now,
+                    zone = zone,
+                    workoutRunning = workoutRunning,
+                )
+                for (reminder in due) {
+                    ReminderNotifications.show(app, reminder)
+                }
+                app.settings.setRemindersCheckedAt(now)
+                known = programs
+                val next = programs.nextReminderAt(now, zone)
+                if (next != null) {
+                    ReminderAlarms.setCheck(app, next)
+                } else {
+                    ReminderAlarms.cancelCheck(app)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // A broadcast must never crash the process.
+            }
+        }
+    }
+
+    suspend fun snooze(programId: String, day: LocalDate) {
+        mutex.withLock {
+            try {
+                ReminderNotifications.cancel(app, programId)
+                ReminderAlarms.setSnooze(app, programId, day, Clock.System.now() + 30.minutes)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // A broadcast must never crash the process.
+            }
+        }
+    }
+
+    suspend fun showSnoozed(programId: String, day: LocalDate) {
+        mutex.withLock {
+            try {
+                val programs = app.programs.programs.first()
+                val workoutRunning = app.workouts.running.first() != null
+                val reminder = ReminderPlanner.snoozed(
+                    programs = programs,
+                    programId = programId,
+                    day = day,
+                    now = Clock.System.now(),
+                    workoutRunning = workoutRunning,
+                ) ?: return@withLock
+                ReminderNotifications.show(app, reminder)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // A broadcast must never crash the process.
+            }
+        }
+    }
+}
