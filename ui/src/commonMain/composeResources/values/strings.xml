@@ -101,4 +101,19 @@
     <string name="step_own_hint">From 0.1 to 50 kg</string>
     <string name="how_to">How to do it</string>
     <string name="decimal_separator">.</string>
+    <string name="item_rest">Rest %1$s</string>
+    <string name="item_rest_step">Rest %1$s, step %2$s kg</string>
+    <plurals name="minutes_count">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="equipment_barbell">barbell</string>
+    <string name="equipment_dumbbells">dumbbells</string>
+    <string name="equipment_machine">machine</string>
+    <string name="equipment_bodyweight">bodyweight</string>
+    <string name="activity_by_time">Activity, by time</string>
+    <string name="picker_for_new_program">For the new program</string>
+    <string name="add_to_program">Add to the program</string>
+    <string name="save">Save</string>
+    <string name="remove_from_program">Remove from the program</string>
 </resources>

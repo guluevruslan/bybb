@@ -1,0 +1,81 @@
+package io.github.guluevruslan.bybb.ui.item
+
+import androidx.compose.runtime.Composable
+import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
+import io.github.guluevruslan.bybb.core.catalog.Equipment
+import io.github.guluevruslan.bybb.core.format.Format
+import io.github.guluevruslan.bybb.core.model.CatalogSection
+import io.github.guluevruslan.bybb.core.model.MuscleGroup
+import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.activity_by_time
+import io.github.guluevruslan.bybb.ui.generated.resources.decimal_separator
+import io.github.guluevruslan.bybb.ui.generated.resources.equipment_barbell
+import io.github.guluevruslan.bybb.ui.generated.resources.equipment_bodyweight
+import io.github.guluevruslan.bybb.ui.generated.resources.equipment_dumbbells
+import io.github.guluevruslan.bybb.ui.generated.resources.equipment_machine
+import io.github.guluevruslan.bybb.ui.generated.resources.group_abs
+import io.github.guluevruslan.bybb.ui.generated.resources.group_arms
+import io.github.guluevruslan.bybb.ui.generated.resources.group_back
+import io.github.guluevruslan.bybb.ui.generated.resources.group_cardio
+import io.github.guluevruslan.bybb.ui.generated.resources.group_chest
+import io.github.guluevruslan.bybb.ui.generated.resources.group_legs
+import io.github.guluevruslan.bybb.ui.generated.resources.group_shoulders
+import io.github.guluevruslan.bybb.ui.generated.resources.item_rest
+import io.github.guluevruslan.bybb.ui.generated.resources.item_rest_step
+import io.github.guluevruslan.bybb.ui.generated.resources.minutes_count
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+fun itemDetails(draft: ItemDraft): String {
+    val separator = stringResource(Res.string.decimal_separator).first()
+    return when (draft.kind) {
+        ItemKind.ACTIVITY -> pluralStringResource(
+            Res.plurals.minutes_count,
+            draft.minutes,
+            draft.minutes,
+        )
+        ItemKind.WEIGHT -> stringResource(
+            Res.string.item_rest_step,
+            Format.duration(draft.restSeconds),
+            Format.weight(draft.weightStepGrams ?: draft.stepGrams, separator),
+        )
+        ItemKind.REPS, ItemKind.TIMED -> stringResource(
+            Res.string.item_rest,
+            Format.duration(draft.restSeconds),
+        )
+    }
+}
+
+@Composable
+fun catalogDetails(item: CatalogExercise, query: String, language: String): String {
+    val latin = query.any { it in 'a'..'z' || it in 'A'..'Z' }
+    if (language == "ru" && latin) return item.nameEn
+    if (item.section == CatalogSection.ACTIVITY) {
+        return stringResource(Res.string.activity_by_time)
+    }
+    val group = item.group?.label?.let { stringResource(it) }
+    val equipment = item.equipment.label?.let { stringResource(it) }
+    return listOfNotNull(group, equipment).joinToString(", ")
+}
+
+private val MuscleGroup.label: StringResource
+    get() = when (this) {
+        MuscleGroup.BACK -> Res.string.group_back
+        MuscleGroup.CHEST -> Res.string.group_chest
+        MuscleGroup.LEGS -> Res.string.group_legs
+        MuscleGroup.SHOULDERS -> Res.string.group_shoulders
+        MuscleGroup.ARMS -> Res.string.group_arms
+        MuscleGroup.ABS -> Res.string.group_abs
+        MuscleGroup.CARDIO -> Res.string.group_cardio
+    }
+
+private val Equipment.label: StringResource?
+    get() = when (this) {
+        Equipment.BARBELL -> Res.string.equipment_barbell
+        Equipment.DUMBBELL -> Res.string.equipment_dumbbells
+        Equipment.MACHINE -> Res.string.equipment_machine
+        Equipment.BODYWEIGHT -> Res.string.equipment_bodyweight
+        Equipment.NONE -> null
+    }
