@@ -51,13 +51,14 @@ class SetEditorTest {
     }
 
     @Test
-    fun nextValuesComeFromLastTimeSameNumberBeforePreviousSetToday() {
+    fun nextValuesUseLastTodayWeightAndSameNumberLastTimeReps() {
         val lastTime = listOf(LoggedSet(values(60, 8)), LoggedSet(values(65, 6)))
         var editor = SetEditor.create(kind, settings, lastTimeSets = lastTime)
         editor = editor.logSet()
-        assertEquals(values(65, 6), editor.preparedValues)
+        // Weight raised today stays; reps come from set 2 of the last time.
+        assertEquals(values(60, 6), editor.preparedValues)
         assertEquals(2, editor.nextSetNumber)
-        // No third set last time: fall back to the previous set today.
+        // No third set last time: reps fall back to the previous set today.
         editor = editor.withPreparedValues(values(70, 5)).logSet()
         assertEquals(values(70, 5), editor.preparedValues)
         assertEquals(3, editor.nextSetNumber)
@@ -75,9 +76,9 @@ class SetEditorTest {
     }
 
     @Test
-    fun emptyWorkoutStartsWithEmptyValues() {
+    fun emptyWorkoutStartsWithDefaults() {
         val editor = SetEditor.create(kind, settings)
-        assertEquals(SetValues(), editor.preparedValues)
+        assertEquals(values(20, 10), editor.preparedValues)
         assertEquals(ExerciseStatus.PENDING, editor.status)
     }
 
@@ -90,19 +91,19 @@ class SetEditorTest {
         // First working set.
         editor = editor.logSet()
         assertEquals(2, editor.nextSetNumber)
-        assertEquals(values(65, 6), editor.preparedValues)
+        assertEquals(values(60, 6), editor.preparedValues)
 
         // Warm-up set before the second working set.
         editor = editor.toggleWarmUp().logSet()
         assertEquals(2, editor.nextSetNumber)
-        assertEquals(values(65, 6), editor.preparedValues)
+        assertEquals(values(60, 6), editor.preparedValues)
         assertFalse(editor.preparedWarmUp)
         assertTrue(editor.sets.last().warmUp)
 
         // Second working set still gets number 2, and the third still gets 3.
         editor = editor.logSet()
         assertEquals(3, editor.nextSetNumber)
-        assertEquals(values(70, 5), editor.preparedValues)
+        assertEquals(values(60, 5), editor.preparedValues)
     }
 
     @Test
@@ -120,7 +121,7 @@ class SetEditorTest {
         val lastTime = listOf(LoggedSet(values(60, 8)), LoggedSet(values(65, 6)))
         var editor = SetEditor.create(kind, settings, lastTimeSets = lastTime)
         editor = editor.withPreparedValues(values(61, 8)).logSet()
-        assertEquals(values(65, 6), editor.preparedValues)
+        assertEquals(values(61, 6), editor.preparedValues)
         editor = editor.withWarmUp(true)
         assertTrue(editor.preparedWarmUp)
 
@@ -132,7 +133,7 @@ class SetEditorTest {
         editor = editor.withPreparedValues(values(62, 9)).saveCorrection()
         assertFalse(editor.isCorrecting)
         assertEquals(listOf(LoggedSet(values(62, 9), warmUp = false)), editor.sets)
-        assertEquals(values(65, 6), editor.preparedValues)
+        assertEquals(values(61, 6), editor.preparedValues)
         assertTrue(editor.preparedWarmUp)
     }
 
@@ -202,7 +203,7 @@ class SetEditorTest {
         val editor = SetEditor.create(kind, settings, lastTimeSets = lastTime)
         assertEquals(values(60, 8), editor.preparedValues)
         assertEquals(2, editor.logSet().nextSetNumber)
-        assertEquals(values(65, 6), editor.logSet().preparedValues)
+        assertEquals(values(60, 6), editor.logSet().preparedValues)
     }
 
     @Test
@@ -224,8 +225,8 @@ class SetEditorTest {
     }
 
     @Test
-    fun emptyEditorCannotSave() {
-        val editor = SetEditor.create(kind, settings)
+    fun invalidPreparedValuesCannotSave() {
+        val editor = SetEditor.create(kind, settings).withPreparedValues(SetValues(weightGrams = 60_000))
         assertFalse(editor.canSave)
         assertFailsWith<IllegalArgumentException> { editor.logSet() }
     }
@@ -259,7 +260,7 @@ class SetEditorTest {
         val lastTime = listOf(LoggedSet(values(60, 8)), LoggedSet(values(65, 6)))
         var editor = SetEditor.create(kind, settings, lastTimeSets = lastTime)
         editor = editor.logSet()
-        assertEquals(values(65, 6), editor.preparedValues)
+        assertEquals(values(60, 6), editor.preparedValues)
 
         editor = editor.deleteSet(0)
         assertEquals(1, editor.nextSetNumber)
@@ -294,7 +295,7 @@ class SetEditorTest {
         assertTrue(editor.isCorrecting)
         assertEquals(values(62, 8), editor.preparedValues)
         assertEquals(listOf(LoggedSet(values(70, 5))), editor.sets)
-        assertEquals(values(65, 6), editor.cancelCorrection().preparedValues)
+        assertEquals(values(70, 6), editor.cancelCorrection().preparedValues)
     }
 
     @Test
@@ -308,7 +309,7 @@ class SetEditorTest {
         editor = editor.deleteSet(1)
         assertFalse(editor.isCorrecting)
         assertEquals(listOf(LoggedSet(values(60, 8))), editor.sets)
-        assertEquals(values(65, 6), editor.preparedValues)
+        assertEquals(values(60, 6), editor.preparedValues)
     }
 
     @Test
@@ -323,5 +324,142 @@ class SetEditorTest {
         assertTrue(editor.isCorrecting)
         assertEquals(values(62, 8), editor.preparedValues)
         assertEquals(values(61, 8), editor.cancelCorrection().preparedValues)
+    }
+
+    @Test
+    fun preparedWeightComesFromLastWorkingSetToday() {
+        val lastTime = listOf(LoggedSet(values(60, 8)), LoggedSet(values(65, 6)))
+        val today = listOf(LoggedSet(values(70, 5)), LoggedSet(values(72, 4)))
+        val prepared = SetEditor.preparedValues(kind, today, lastTime)
+        // Number 3 has no match last time; weight is today's last working set.
+        assertEquals(72_000, prepared.weightGrams)
+        // Reps fall back to today's last working set too.
+        assertEquals(4, prepared.reps)
+    }
+
+    @Test
+    fun preparedWeightUsesSameNumberLastTimeWhenNoWorkingSetToday() {
+        val lastTime = listOf(LoggedSet(values(60, 8)), LoggedSet(values(65, 6)))
+        assertEquals(
+            SetValues(weightGrams = 60_000, reps = 8),
+            SetEditor.preparedValues(kind, emptyList(), lastTime),
+        )
+        // Warm-ups today are not working sets.
+        val warmOnly = listOf(LoggedSet(values(40, 10), warmUp = true))
+        assertEquals(
+            SetValues(weightGrams = 60_000, reps = 8),
+            SetEditor.preparedValues(kind, warmOnly, lastTime),
+        )
+    }
+
+    @Test
+    fun preparedWeightUsesLastWorkingSetLastTimeWhenNumberMissing() {
+        val lastTime = listOf(LoggedSet(values(60, 8)))
+        val today = listOf(LoggedSet(values(70, 5)), LoggedSet(values(72, 4)))
+        // Number 3 is missing last time; weight comes from today, reps from today.
+        val prepared = SetEditor.preparedValues(kind, today, lastTime)
+        assertEquals(72_000, prepared.weightGrams)
+        assertEquals(4, prepared.reps)
+
+        // For reps and seconds, last working last time is used when today is empty.
+        val noToday = SetEditor.preparedValues(kind, emptyList(), lastTime)
+        assertEquals(8, noToday.reps)
+        assertEquals(60_000, noToday.weightGrams)
+    }
+
+    @Test
+    fun preparedRepsPreferSameNumberLastTimeOverLastWorkingToday() {
+        val lastTime = listOf(LoggedSet(values(60, 8)), LoggedSet(values(65, 6)))
+        val today = listOf(LoggedSet(values(70, 9)))
+        val prepared = SetEditor.preparedValues(kind, today, lastTime)
+        assertEquals(70_000, prepared.weightGrams)
+        assertEquals(6, prepared.reps)
+    }
+
+    @Test
+    fun preparedSecondsPreferSameNumberLastTimeOverLastWorkingToday() {
+        val lastTime = listOf(
+            LoggedSet(SetValues(seconds = 60)),
+            LoggedSet(SetValues(seconds = 90)),
+        )
+        val today = listOf(LoggedSet(SetValues(seconds = 120)))
+        // Next is number 2: same number last time is 90 s, not today's 120 s.
+        assertEquals(SetValues(seconds = 90), SetEditor.preparedValues(SetKind.TIME, today, lastTime))
+
+        val noMatch = SetEditor.preparedValues(
+            SetKind.TIME,
+            listOf(LoggedSet(SetValues(seconds = 120)), LoggedSet(SetValues(seconds = 130))),
+            lastTime,
+        )
+        assertEquals(SetValues(seconds = 130), noMatch)
+
+        val fallbackLastTime = SetEditor.preparedValues(SetKind.TIME, emptyList(), lastTime)
+        assertEquals(SetValues(seconds = 60), fallbackLastTime)
+    }
+
+    @Test
+    fun preparedDistanceUsesMetresLikeWeightAndSecondsLikeReps() {
+        val lastTime = listOf(
+            LoggedSet(SetValues(meters = 500, seconds = 120)),
+            LoggedSet(SetValues(meters = 600, seconds = 130)),
+        )
+        val today = listOf(LoggedSet(SetValues(meters = 700, seconds = 140)))
+        val prepared = SetEditor.preparedValues(SetKind.DISTANCE_TIME, today, lastTime)
+        // Metres: last working set today. Seconds: same number last time.
+        assertEquals(SetValues(meters = 700, seconds = 130), prepared)
+
+        val defaultValues = SetEditor.preparedValues(SetKind.DISTANCE_TIME, emptyList(), emptyList())
+        assertEquals(SetValues(meters = 500, seconds = 120), defaultValues)
+    }
+
+    @Test
+    fun preparedValuesFallBackToLastWarmUpTodayThenDefaults() {
+        val warmOnly = listOf(
+            LoggedSet(values(30, 12), warmUp = true),
+            LoggedSet(values(40, 15), warmUp = true),
+        )
+        assertEquals(
+            SetValues(weightGrams = 40_000, reps = 15),
+            SetEditor.preparedValues(kind, warmOnly, emptyList()),
+        )
+
+        val lastTimeWarmOnly = listOf(LoggedSet(values(50, 20), warmUp = true))
+        // Last time warm-ups are not working sets and are not used.
+        assertEquals(
+            SetValues(weightGrams = 40_000, reps = 15),
+            SetEditor.preparedValues(kind, warmOnly, lastTimeWarmOnly),
+        )
+
+        val warmSeconds = listOf(LoggedSet(SetValues(seconds = 45), warmUp = true))
+        assertEquals(SetValues(seconds = 45), SetEditor.preparedValues(SetKind.TIME, warmSeconds, emptyList()))
+        assertEquals(SetValues(seconds = 60), SetEditor.preparedValues(SetKind.TIME, emptyList(), emptyList()))
+
+        val warmMeters = listOf(
+            LoggedSet(SetValues(meters = 300, seconds = 90), warmUp = true),
+        )
+        assertEquals(
+            SetValues(meters = 300, seconds = 90),
+            SetEditor.preparedValues(SetKind.DISTANCE_TIME, warmMeters, emptyList()),
+        )
+    }
+
+    @Test
+    fun preparedValuesFillOnlyFieldsOfKind() {
+        assertEquals(
+            SetValues(weightGrams = 20_000, reps = 10),
+            SetEditor.preparedValues(SetKind.WEIGHT_REPS, emptyList(), emptyList()),
+        )
+        assertEquals(
+            SetValues(reps = 10),
+            SetEditor.preparedValues(SetKind.REPS, emptyList(), emptyList()),
+        )
+        assertEquals(
+            SetValues(seconds = 60),
+            SetEditor.preparedValues(SetKind.TIME, emptyList(), emptyList()),
+        )
+        assertEquals(
+            SetValues(seconds = 120, meters = 500),
+            SetEditor.preparedValues(SetKind.DISTANCE_TIME, emptyList(), emptyList()),
+        )
     }
 }

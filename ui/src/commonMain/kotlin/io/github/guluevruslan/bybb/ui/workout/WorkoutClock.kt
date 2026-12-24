@@ -1,0 +1,44 @@
+package io.github.guluevruslan.bybb.ui.workout
+
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import io.github.guluevruslan.bybb.core.format.Format
+import kotlin.time.Instant
+import kotlinx.coroutines.delay
+
+/** The workout clock: elapsed time from [startedAt], updated every second. */
+@Composable
+internal fun WorkoutClock(
+    startedAt: Instant,
+    now: () -> Instant,
+    style: TextStyle,
+    color: Color,
+) {
+    var seconds by remember(startedAt) {
+        mutableStateOf(elapsedSeconds(startedAt, now()))
+    }
+    LaunchedEffect(startedAt) {
+        while (true) {
+            val current = now()
+            seconds = elapsedSeconds(startedAt, current)
+            val elapsedMs = (current - startedAt).inWholeMilliseconds.coerceAtLeast(0)
+            delay(1000L - elapsedMs % 1000L)
+        }
+    }
+    Text(
+        text = Format.duration(seconds),
+        style = style,
+        color = color,
+        maxLines = 1,
+    )
+}
+
+private fun elapsedSeconds(startedAt: Instant, now: Instant): Int =
+    (now - startedAt).inWholeSeconds.coerceAtLeast(0).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()

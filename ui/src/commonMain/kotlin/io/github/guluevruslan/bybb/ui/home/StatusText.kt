@@ -57,13 +57,13 @@ fun statusText(status: ProgramStatus, today: LocalDate): String = when (status) 
 }
 
 @Composable
-private fun formatDayMonth(date: LocalDate): String {
+internal fun formatDayMonth(date: LocalDate): String {
     val month = stringArrayResource(Res.array.months)[date.month.ordinal]
     return stringResource(Res.string.date_day_month, date.day, month)
 }
 
 @Composable
-private fun formatDate(date: LocalDate, today: LocalDate): String {
+internal fun formatDate(date: LocalDate, today: LocalDate): String {
     val month = stringArrayResource(Res.array.months)[date.month.ordinal]
     return if (date.year != today.year) {
         stringResource(Res.string.date_day_month_year, date.day, month, date.year)

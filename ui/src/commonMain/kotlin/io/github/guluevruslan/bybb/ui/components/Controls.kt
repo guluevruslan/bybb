@@ -46,6 +46,7 @@ fun ScreenHeader(
     modifier: Modifier = Modifier,
     onMenu: (() -> Unit)? = null,
     color: Color? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -108,6 +109,9 @@ fun ScreenHeader(
                     strokeWidth = 3.4f,
                 )
             }
+        }
+        if (trailing != null) {
+            trailing()
         }
     }
 }

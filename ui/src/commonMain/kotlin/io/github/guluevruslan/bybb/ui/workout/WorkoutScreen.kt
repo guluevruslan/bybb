@@ -22,11 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.guluevruslan.bybb.core.format.Format
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.EditPill
@@ -58,7 +53,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.status_running
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_done_count
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlin.time.Instant
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
 private val RunningFigureBody = Color.White
@@ -217,35 +211,6 @@ private fun WorkoutHeading(state: WorkoutState, now: () -> Instant) {
         }
     }
 }
-
-@Composable
-private fun WorkoutClock(
-    startedAt: Instant,
-    now: () -> Instant,
-    style: TextStyle,
-    color: Color,
-) {
-    var seconds by remember(startedAt) {
-        mutableStateOf(elapsedSeconds(startedAt, now()))
-    }
-    LaunchedEffect(startedAt) {
-        while (true) {
-            val current = now()
-            seconds = elapsedSeconds(startedAt, current)
-            val elapsedMs = (current - startedAt).inWholeMilliseconds.coerceAtLeast(0)
-            delay(1000L - elapsedMs % 1000L)
-        }
-    }
-    Text(
-        text = Format.duration(seconds),
-        style = style,
-        color = color,
-        maxLines = 1,
-    )
-}
-
-private fun elapsedSeconds(startedAt: Instant, now: Instant): Int =
-    (now - startedAt).inWholeSeconds.coerceAtLeast(0).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
 @Composable
 private fun WorkoutMeta(state: WorkoutState, onEdit: () -> Unit) {
