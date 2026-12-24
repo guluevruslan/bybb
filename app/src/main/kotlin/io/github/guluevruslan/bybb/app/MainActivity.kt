@@ -1,67 +1,79 @@
 package io.github.guluevruslan.bybb.app
 
-import android.media.AudioManager
-import android.media.ToneGenerator
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.os.VibrationEffect
-import android.os.Vibrator
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.lifecycleScope
+import io.github.guluevruslan.bybb.app.signal.SignalService
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.ProgramItem
+import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutSet
+import io.github.guluevruslan.bybb.data.signals
 import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.BybbApp
 import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.WorkoutActions
 import io.github.guluevruslan.bybb.ui.rememberAppState
 import kotlin.time.Clock
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
 class MainActivity : ComponentActivity() {
     private var today by mutableStateOf(currentDate())
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private var notificationsAsked by mutableStateOf(true)
+    private var notificationsPermission by mutableStateOf(false)
+    private var signalJob: Job? = null
 
-    private fun signalTimerGoal() {
-        var tone: ToneGenerator? = null
-        try {
-            tone = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
-            tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 600)
-            val playing = tone
-            mainHandler.postDelayed({ playing.release() }, 1000L)
-        } catch (_: RuntimeException) {
-            tone?.release()
+    private val notificationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        notificationsPermission = granted
+        if (granted) {
+            val app = application as BybbApplication
+            lifecycleScope.launch {
+                startServiceIfSignals(app, app.workouts.running.first())
+            }
         }
-        val vibrator = getSystemService(Vibrator::class.java)
-        vibrator?.vibrate(
-            VibrationEffect.createOneShot(400L, VibrationEffect.DEFAULT_AMPLITUDE),
-        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        notificationsPermission = hasNotificationsPermission()
         enableEdgeToEdge()
         setContent {
             val app = application as BybbApplication
+            LaunchedEffect(Unit) {
+                app.settings.notificationsAsked.collect { asked ->
+                    notificationsAsked = asked
+                }
+            }
             val state = rememberAppState()
             val actions = remember {
                 object : ProgramActions {
@@ -208,7 +220,6 @@ class MainActivity : ComponentActivity() {
                 exerciseNotes = app.workouts.exerciseNotes,
                 workoutActions = workoutActions,
                 now = Clock.System::now,
-                onTimerGoal = ::signalTimerGoal,
                 onKeepScreenOn = { keep ->
                     if (keep) {
                         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -216,14 +227,60 @@ class MainActivity : ComponentActivity() {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     }
                 },
+                askNotifications = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    !notificationsPermission &&
+                    !notificationsAsked,
+                onNotificationsAnswer = { enable ->
+                    notificationsAsked = true
+                    lifecycleScope.launch {
+                        app.settings.setNotificationsAsked()
+                    }
+                    if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                },
             )
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val app = application as BybbApplication
+        notificationsPermission = hasNotificationsPermission()
+        app.onActivityStarted()
+        signalJob?.cancel()
+        signalJob = lifecycleScope.launch {
+            app.workouts.running.collect { workout ->
+                startServiceIfSignals(app, workout)
+            }
+        }
+    }
+
+    private fun startServiceIfSignals(app: BybbApplication, workout: Workout?) {
+        if (workout != null && workout.signals(Clock.System.now()).isNotEmpty()) {
+            ContextCompat.startForegroundService(
+                this,
+                Intent(this, SignalService::class.java),
+            )
+        }
+    }
+
+    override fun onStop() {
+        signalJob?.cancel()
+        signalJob = null
+        (application as BybbApplication).onActivityStopped()
+        super.onStop()
     }
 
     override fun onResume() {
         super.onResume()
         today = currentDate()
     }
+
+    private fun hasNotificationsPermission(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
 }
 
 private fun currentDate(): LocalDate =

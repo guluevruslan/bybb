@@ -69,4 +69,6 @@ dependencies {
     implementation(project(":data"))
     implementation(libs.compose.foundation)
     implementation(libs.androidx.activity.compose)
+    testImplementation(kotlin("test"))
+    testImplementation(libs.junit)
 }
