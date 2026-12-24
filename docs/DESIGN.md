@@ -80,7 +80,7 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
   timer: the value is the goal, prefilled from the last time; start gives 5 seconds to get ready, then the time counts
   up, a signal sounds at the goal and the count goes on, and stop logs the real time and starts the rest. The timer
   keeps running on other screens. The time can also be logged without the timer. Distance with time shows metres, by 50,
-  and time; such sets do not count as weight or records.
+  and time, with an optional timer button next to the log button; stop logs the entered distance with the measured time; such sets do not count as weight or records.
 - Correcting the previous set replaces it in place and then restores the values prepared for the next set.
 - Last result and a note for each exercise.
 - Exercise catalogue with muscle groups and the user's own exercises. It opens on all groups. Search works in every
