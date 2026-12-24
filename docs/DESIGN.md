@@ -60,7 +60,8 @@ Agreed as plans on 24 December 2026, not designed yet.
 
 - Programs with an ordered list of exercises. During a workout, exercises are done in any order.
 - One open workout at a time. It survives closing the app.
-- A set is weight and reps, prefilled from the last time. Plus and minus change them by a step; tapping the number opens
+- A set is weight and reps, prefilled from the last time. A weight or distance changed today stays for the next sets of the
+  exercise, while reps and time come from the same set of the last time; the user can always correct them. Plus and minus change them by a step; tapping the number opens
   a keypad for an exact value (weight with up to two decimals). Other exercise types: body
   weight, time, distance with time.
 - Creating an exercise: name, a similar movement for the picture, muscle group, what is logged in a set, and a color for
