@@ -337,4 +337,8 @@
     <string name="plan_done_running">The plan of %1$s is done, the time goes on</string>
     <string name="plan_done_paused">The plan of %1$s is done</string>
     <string name="workout_paused">Paused, %1$s</string>
+    <string name="notifications_question">Turn on notifications?</string>
+    <string name="notifications_body">The end of a rest is signalled even when the screen is off. Workout reminders also come as notifications.</string>
+    <string name="notifications_enable">Turn on</string>
+    <string name="notifications_later">Not now</string>
 </resources>

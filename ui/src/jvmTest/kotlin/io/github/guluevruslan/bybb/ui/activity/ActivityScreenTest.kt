@@ -262,6 +262,35 @@ class ActivityScreenTest {
     }
 
     @Test
+    fun landscapeHeaderAndContentShareEdgesAndStayVisible() = withLocale(ru) {
+        val scene = sceneOf(
+            state(timer = ActivityTimer(runningSince = nowAt - 754.seconds)),
+            width = 844,
+            height = 390,
+        ).also { render(it) }
+        try {
+            val header = scene.nodes().first { it.config.valueOrNull(SemanticsProperties.TestTag) == "ActivityHeader" }
+            val content = scene.nodes().first { it.config.valueOrNull(SemanticsProperties.TestTag) == "ActivityContent" }
+            val headerRect = header.boundsInRoot
+            val contentRect = content.boundsInRoot
+            assertEquals(headerRect.left, contentRect.left, 0.5f)
+            assertEquals(headerRect.right, contentRect.right, 0.5f)
+            assertEquals(760f, headerRect.width, 0.5f)
+
+            for (text in listOf("Спина и ноги", "Йога", "34:12", "План: 30 минут", "Записать 13 минут")) {
+                val node = scene.nodeByText(text)
+                val rect = node.boundsInRoot
+                assertTrue(rect.left >= 0f && rect.top >= 0f, "$text outside at $rect")
+                assertTrue(rect.right <= 844f && rect.bottom <= 390f, "$text outside at $rect")
+            }
+            val pause = scene.nodeByText("Пауза")
+            assertTrue(pause.boundsInRoot.bottom <= 390f && pause.boundsInRoot.height >= 44f)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
     fun clockTicksWhileRunningAndStopsWhenPaused() = withLocale(ru) {
         var current = nowAt
         val timerState = mutableStateOf(

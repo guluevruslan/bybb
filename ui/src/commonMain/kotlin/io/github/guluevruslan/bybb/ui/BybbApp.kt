@@ -144,6 +144,7 @@ import io.github.guluevruslan.bybb.ui.program.scheduleText
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleScreen
 import io.github.guluevruslan.bybb.ui.schedule.toDraft
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import io.github.guluevruslan.bybb.ui.workout.AskNotificationsSheet
 import io.github.guluevruslan.bybb.ui.workout.WorkoutScreen
 import io.github.guluevruslan.bybb.ui.workout.setText
 import io.github.guluevruslan.bybb.ui.workout.workoutState
@@ -180,6 +181,8 @@ fun BybbApp(
     now: () -> Instant,
     onTimerGoal: () -> Unit = {},
     onKeepScreenOn: (Boolean) -> Unit = {},
+    askNotifications: Boolean = false,
+    onNotificationsAnswer: (Boolean) -> Unit = {},
 ) {
     BybbTheme(dark = dark) {
         val colors = BybbTheme.colors
@@ -246,6 +249,7 @@ fun BybbApp(
             state.log?.itemId,
             state.activityItemId,
             state.prepDraft != null,
+            state.notificationsSheet,
         )
         var settledLayer by remember { mutableStateOf(layer) }
         val blocked = settledLayer != layer
@@ -284,6 +288,26 @@ fun BybbApp(
         }
         val workoutReady = workoutLoaded.value
         val currentWorkout = workoutValue.value
+
+        val notificationsContext = state.screen == AppScreen.Workout &&
+            state.menu == ProgramMenu.NONE &&
+            currentWorkout != null &&
+            currentWorkout.id == state.workoutId
+        LaunchedEffect(askNotifications, notificationsContext, state.notificationsAnswered) {
+            when {
+                !notificationsContext -> state.hideNotifications()
+                askNotifications && !state.notificationsAnswered -> state.showNotifications()
+                else -> state.hideNotifications()
+            }
+        }
+        val pendingNotificationsAnswer = state.notificationsAnswer
+        val currentOnNotificationsAnswer by rememberUpdatedState(onNotificationsAnswer)
+        LaunchedEffect(pendingNotificationsAnswer) {
+            if (pendingNotificationsAnswer != null) {
+                state.consumeNotificationsAnswer()
+                currentOnNotificationsAnswer(pendingNotificationsAnswer)
+            }
+        }
 
         val activeTimers = currentWorkout?.items.orEmpty().mapNotNull { item ->
             item.timer?.let { item.id to it }
@@ -925,12 +949,20 @@ fun BybbApp(
                                 },
                                 onCancel = { cancelWorkout(workout.id, guardSets = true) },
                                 now = now,
-                                modifier = if (state.menu != ProgramMenu.NONE) {
+                                modifier = if (
+                                    state.menu != ProgramMenu.NONE || state.notificationsSheet
+                                ) {
                                     Modifier.clearAndSetSemantics {}
                                 } else {
                                     Modifier
                                 },
                             )
+                            if (state.notificationsSheet && state.menu == ProgramMenu.NONE) {
+                                AskNotificationsSheet(
+                                    onEnable = { state.answerNotifications(true) },
+                                    onLater = { state.answerNotifications(false) },
+                                )
+                            }
                             if (state.menu != ProgramMenu.NONE) {
                                 val menuTitle = stringResource(Res.string.menu_workout_title, workout.name)
                                 val dangerText = stringResource(Res.string.cancel_workout)

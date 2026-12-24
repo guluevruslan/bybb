@@ -85,6 +85,9 @@ class AppState internal constructor(
     prepDraft: Int? = null,
     activityItemId: String? = null,
     activityId: Int = 0,
+    notificationsSheet: Boolean = false,
+    notificationsAnswered: Boolean = false,
+    notificationsAnswer: Boolean? = null,
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -169,6 +172,15 @@ class AppState internal constructor(
         private set
 
     var activityId: Int = activityId
+        private set
+
+    var notificationsSheet: Boolean by mutableStateOf(notificationsSheet)
+        private set
+
+    var notificationsAnswered: Boolean by mutableStateOf(notificationsAnswered)
+        private set
+
+    var notificationsAnswer: Boolean? by mutableStateOf(notificationsAnswer)
         private set
 
     private val belowCard: List<AppScreen>
@@ -324,6 +336,27 @@ class AppState internal constructor(
 
     fun closeMenu() {
         menu = ProgramMenu.NONE
+    }
+
+    fun showNotifications() {
+        if (notificationsAnswered || notificationsSheet) return
+        if (screen != AppScreen.Workout || menu != ProgramMenu.NONE) return
+        notificationsSheet = true
+    }
+
+    fun hideNotifications() {
+        notificationsSheet = false
+    }
+
+    fun answerNotifications(enable: Boolean) {
+        if (!notificationsSheet) return
+        notificationsSheet = false
+        notificationsAnswered = true
+        notificationsAnswer = enable
+    }
+
+    fun consumeNotificationsAnswer() {
+        notificationsAnswer = null
     }
 
     fun openPicker() {
@@ -545,10 +578,12 @@ class AppState internal constructor(
         query = ""
         section = CatalogSection.EXERCISE
         group = PickerGroup.ALL
+        notificationsSheet = false
     }
 
     fun back() {
         when {
+            notificationsSheet -> answerNotifications(false)
             restSheet -> restSheet = false
             screen == AppScreen.Card && cardFromSheet -> {
                 stack.removeAt(stack.lastIndex)
@@ -701,6 +736,9 @@ class AppState internal constructor(
                         state.log?.correction?.afterStop ?: false,
                         state.activityItemId ?: "",
                         state.activityId,
+                        state.notificationsSheet,
+                        state.notificationsAnswered,
+                        state.notificationsAnswer?.let { if (it) 1 else 0 } ?: -1,
                     )
             },
             restore = { values ->
@@ -792,6 +830,15 @@ class AppState internal constructor(
                     prepDraft = (values[91] as Int).takeIf { it >= 0 },
                     activityItemId = (values[93] as String).ifEmpty { null },
                     activityId = values[94] as Int,
+                    notificationsSheet = values[95] as Boolean,
+                    notificationsAnswered = values[96] as Boolean,
+                    notificationsAnswer = (values[97] as Int).let { value ->
+                        when (value) {
+                            1 -> true
+                            0 -> false
+                            else -> null
+                        }
+                    },
                 )
             },
         )
