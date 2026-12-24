@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.ui
 
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.ProgramItem
 
@@ -13,6 +14,7 @@ interface ProgramActions {
         color: ProgramColor,
         change: (List<ProgramItem>) -> List<ProgramItem>,
     )
+    suspend fun setSchedule(id: String, schedule: Schedule?)
     suspend fun copy(id: String, name: String): String
     suspend fun delete(id: String)
 }

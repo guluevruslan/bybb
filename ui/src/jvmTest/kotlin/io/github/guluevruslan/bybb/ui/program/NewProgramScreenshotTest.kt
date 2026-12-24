@@ -59,6 +59,20 @@ class NewProgramScreenshotTest {
         colorSheet = true,
     )
 
+    private val scheduleRuState = NewProgramState(
+        name = "Ноги дома",
+        color = ProgramColor(0xFFC61A),
+        scheduleText = "Вт, Сб в 19:00",
+        items = emptyList(),
+    )
+
+    private val scheduleEnState = NewProgramState(
+        name = "Home legs",
+        color = ProgramColor(0xFFC61A),
+        scheduleText = "Tue, Sat at 19:00",
+        items = emptyList(),
+    )
+
     @Composable
     private fun NewProgramContent(state: NewProgramState) {
         NewProgramScreen(
@@ -96,6 +110,23 @@ class NewProgramScreenshotTest {
         screens = listOf(TestScreen.NORMAL),
     ) {
         NewProgramContent(emptyState)
+    }
+
+    @Test
+    fun newProgramScheduleRu() = screenshots(
+        name = "new-program-schedule-ru",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        NewProgramContent(scheduleRuState)
+    }
+
+    @Test
+    fun newProgramScheduleEn() = screenshots(
+        name = "new-program-schedule-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        NewProgramContent(scheduleEnState)
     }
 
     @Test
