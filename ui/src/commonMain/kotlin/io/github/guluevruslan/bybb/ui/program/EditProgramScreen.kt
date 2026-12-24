@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
-import io.github.guluevruslan.bybb.ui.components.BybbTextField
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ReorderItem
 import io.github.guluevruslan.bybb.ui.components.ReorderList
@@ -32,8 +31,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.add_more
 import io.github.guluevruslan.bybb.ui.generated.resources.edit_program
 import io.github.guluevruslan.bybb.ui.generated.resources.enter_name
 import io.github.guluevruslan.bybb.ui.generated.resources.exercises_section
-import io.github.guluevruslan.bybb.ui.generated.resources.name
-import io.github.guluevruslan.bybb.ui.generated.resources.name_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.reorder_hint
 import io.github.guluevruslan.bybb.ui.generated.resources.save
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -90,17 +87,11 @@ fun EditProgramScreen(
         modifier = modifier,
         content = {
             ProgramFormTitle(stringResource(Res.string.edit_program))
-            ProgramPreviewCard(
+            ProgramNameCard(
                 name = state.name,
+                onName = onName,
                 color = state.color,
                 move = state.move,
-                enabled = state.canSave,
-            )
-            BybbTextField(
-                value = state.name,
-                onValueChange = onName,
-                placeholder = stringResource(Res.string.name_placeholder),
-                label = stringResource(Res.string.name),
             )
             ProgramColorBlock(
                 selected = state.color,

@@ -739,7 +739,8 @@ class BybbAppTest {
             assertEquals(AppScreen.NewProgram, state.screen)
 
             // Choose in the empty form.
-            clock.click(scene, 195f, 647f)
+            val choose = scene.nodeByText("Выбрать")
+            clock.click(scene, choose.center().x, choose.center().y)
             clock.settle(scene)
             assertEquals(AppScreen.Picker, state.screen)
 
@@ -811,7 +812,8 @@ class BybbAppTest {
             // Home -> create -> Choose -> plus -> Add -> Done.
             clock.click(scene, 195f, 492f)
             clock.settle(scene)
-            clock.click(scene, 195f, 647f)
+            val choose = scene.nodeByText("Выбрать")
+            clock.click(scene, choose.center().x, choose.center().y)
             clock.settle(scene)
             clock.click(scene, 350f, 357f)
             clock.settle(scene)
@@ -825,7 +827,8 @@ class BybbAppTest {
 
             // Open the item in the form.
             clock.render(scene)
-            clock.click(scene, 195f, 636f)
+            val item = scene.nodeContaining("Тяга штанги в наклоне")
+            clock.click(scene, item.center().x, item.center().y)
             clock.settle(scene)
             assertEquals("row", state.sheet?.exerciseId)
             assertFalse(state.sheetIsNew)
@@ -866,7 +869,8 @@ class BybbAppTest {
             waitForContent(scene, clock)
             clock.click(scene, 195f, 492f)
             clock.settle(scene)
-            clock.click(scene, 195f, 647f)
+            val choose = scene.nodeByText("Выбрать")
+            clock.click(scene, choose.center().x, choose.center().y)
             clock.settle(scene)
             assertEquals(AppScreen.Picker, state.screen)
             state.name = "Ноги"
@@ -916,7 +920,8 @@ class BybbAppTest {
             waitForContent(scene, clock)
             clock.click(scene, 195f, 492f)
             clock.settle(scene)
-            clock.click(scene, 195f, 647f)
+            val choose = scene.nodeByText("Выбрать")
+            clock.click(scene, choose.center().x, choose.center().y)
             clock.settle(scene)
             clock.click(scene, 350f, 357f)
             clock.settle(scene)
@@ -3763,7 +3768,8 @@ class BybbAppTest {
             waitForContent(scene, clock)
             clock.click(scene, 195f, 492f)
             clock.settle(scene)
-            clock.click(scene, 195f, 647f)
+            val choose = scene.nodeByText("Выбрать")
+            clock.click(scene, choose.center().x, choose.center().y)
             clock.settle(scene)
             assertEquals(AppScreen.Picker, state.screen)
 

@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
-import io.github.guluevruslan.bybb.ui.components.BybbTextField
 import io.github.guluevruslan.bybb.ui.components.ItemRow
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScheduleRow
@@ -26,8 +25,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.add_more
 import io.github.guluevruslan.bybb.ui.generated.resources.create_program
 import io.github.guluevruslan.bybb.ui.generated.resources.enter_name
 import io.github.guluevruslan.bybb.ui.generated.resources.exercises_section
-import io.github.guluevruslan.bybb.ui.generated.resources.name
-import io.github.guluevruslan.bybb.ui.generated.resources.name_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.new_program
 import io.github.guluevruslan.bybb.ui.generated.resources.schedule_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
@@ -70,17 +67,11 @@ fun NewProgramScreen(
         modifier = modifier,
         content = {
             ProgramFormTitle(stringResource(Res.string.new_program))
-            ProgramPreviewCard(
+            ProgramNameCard(
                 name = state.name,
+                onName = onName,
                 color = state.color,
                 move = state.items.firstOrNull()?.move ?: FigureMove.PRESS,
-                enabled = state.canCreate,
-            )
-            BybbTextField(
-                value = state.name,
-                onValueChange = onName,
-                placeholder = stringResource(Res.string.name_placeholder),
-                label = stringResource(Res.string.name),
             )
             ProgramColorBlock(
                 selected = state.color,

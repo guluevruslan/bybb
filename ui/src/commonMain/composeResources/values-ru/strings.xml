@@ -53,7 +53,7 @@
     <string name="status_last_date">Была %1$s</string>
     <string name="untitled">Без названия</string>
     <string name="name">Название</string>
-    <string name="name_placeholder">Например, спина или ноги</string>
+    <string name="program_name">Название программы</string>
     <string name="color_label">Цвет</string>
     <string name="another_color">Другой цвет</string>
     <string name="color_number">Цвет %1$d</string>
