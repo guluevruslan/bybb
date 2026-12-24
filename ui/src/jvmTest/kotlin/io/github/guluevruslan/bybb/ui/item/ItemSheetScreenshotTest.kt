@@ -225,14 +225,14 @@ class ItemSheetScreenshotTest {
         } finally {
             first.scene.close()
         }
-        assertEquals(105, draft.value.restSeconds, "Rest plus should add 15 seconds")
+        assertEquals(100, draft.value.restSeconds, "Rest plus should go to the next 10 seconds")
         val second = itemScene(draft, fired)
         try {
             second.tap(345, 627, LightBybbColors.text.toArgb(), "Rest plus icon")
         } finally {
             second.scene.close()
         }
-        assertEquals(120, draft.value.restSeconds, "Rest plus twice should give 120 seconds")
+        assertEquals(110, draft.value.restSeconds, "Rest plus twice should give 110 seconds")
     }
 
     @Test

@@ -36,32 +36,75 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.duration_hours_short
 import io.github.guluevruslan.bybb.ui.generated.resources.duration_minutes_short
+import io.github.guluevruslan.bybb.ui.generated.resources.duration_seconds_short
 import io.github.guluevruslan.bybb.ui.generated.resources.hours_label
 import io.github.guluevruslan.bybb.ui.generated.resources.minutes_wheel_label
+import io.github.guluevruslan.bybb.ui.generated.resources.seconds_wheel_label
 import io.github.guluevruslan.bybb.ui.generated.resources.time_sheet_cancel
 import io.github.guluevruslan.bybb.ui.generated.resources.time_sheet_day_before
 import io.github.guluevruslan.bybb.ui.generated.resources.time_sheet_done
 import io.github.guluevruslan.bybb.ui.generated.resources.time_sheet_on_day
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-enum class TimeSheetKind { CLOCK, DURATION }
+enum class TimeSheetKind(
+    val firstSize: Int,
+    val secondSize: Int,
+    val firstTwoDigits: Boolean,
+    val secondTwoDigits: Boolean,
+    val firstLabel: StringResource,
+    val secondLabel: StringResource,
+    val middleLabel: StringResource?,
+    val endLabel: StringResource?,
+) {
+    CLOCK(
+        firstSize = 24,
+        secondSize = 60,
+        firstTwoDigits = true,
+        secondTwoDigits = true,
+        firstLabel = Res.string.hours_label,
+        secondLabel = Res.string.minutes_wheel_label,
+        middleLabel = null,
+        endLabel = null,
+    ),
+    DURATION(
+        firstSize = 24,
+        secondSize = 60,
+        firstTwoDigits = false,
+        secondTwoDigits = false,
+        firstLabel = Res.string.hours_label,
+        secondLabel = Res.string.minutes_wheel_label,
+        middleLabel = Res.string.duration_hours_short,
+        endLabel = Res.string.duration_minutes_short,
+    ),
+    MINUTES(
+        firstSize = 11,
+        secondSize = 60,
+        firstTwoDigits = false,
+        secondTwoDigits = true,
+        firstLabel = Res.string.minutes_wheel_label,
+        secondLabel = Res.string.seconds_wheel_label,
+        middleLabel = Res.string.duration_minutes_short,
+        endLabel = Res.string.duration_seconds_short,
+    ),
+}
 
 @Composable
 fun TimeSheet(
     title: String,
-    hours: Int,
-    minutes: Int,
+    first: Int,
+    second: Int,
     kind: TimeSheetKind,
     onCancel: () -> Unit,
-    onDone: (hours: Int, minutes: Int, dayBefore: Boolean) -> Unit,
+    onDone: (first: Int, second: Int, dayBefore: Boolean) -> Unit,
     dayBefore: Boolean? = null,
     onClear: (() -> Unit)? = null,
     clearText: String = "",
     modifier: Modifier = Modifier,
 ) {
-    var chosenHours by rememberSaveable { mutableStateOf(WheelMath.wrap(hours, 24)) }
-    var chosenMinutes by rememberSaveable { mutableStateOf(WheelMath.wrap(minutes, 60)) }
+    var chosenFirst by rememberSaveable { mutableStateOf(WheelMath.wrap(first, kind.firstSize)) }
+    var chosenSecond by rememberSaveable { mutableStateOf(WheelMath.wrap(second, kind.secondSize)) }
     var chosenDayBefore by rememberSaveable { mutableStateOf(dayBefore ?: false) }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -80,15 +123,15 @@ fun TimeSheet(
             }
             WheelRow(
                 kind = kind,
-                hours = chosenHours,
-                minutes = chosenMinutes,
+                first = chosenFirst,
+                second = chosenSecond,
                 visibleRows = visibleRows,
-                onHours = { chosenHours = it },
-                onMinutes = { chosenMinutes = it },
+                onFirst = { chosenFirst = it },
+                onSecond = { chosenSecond = it },
             )
             SheetButtons(
                 onCancel = onCancel,
-                onDone = { onDone(chosenHours, chosenMinutes, chosenDayBefore) },
+                onDone = { onDone(chosenFirst, chosenSecond, chosenDayBefore) },
             )
             if (onClear != null) {
                 ClearButton(text = clearText, onClick = onClear)
@@ -174,21 +217,16 @@ private fun ChoiceChip(
 @Composable
 private fun WheelRow(
     kind: TimeSheetKind,
-    hours: Int,
-    minutes: Int,
+    first: Int,
+    second: Int,
     visibleRows: Int,
-    onHours: (Int) -> Unit,
-    onMinutes: (Int) -> Unit,
+    onFirst: (Int) -> Unit,
+    onSecond: (Int) -> Unit,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    val clock = kind == TimeSheetKind.CLOCK
-    val middle = if (clock) {
-        ":"
-    } else {
-        stringResource(Res.string.duration_hours_short)
-    }
-    val end = if (clock) null else stringResource(Res.string.duration_minutes_short)
+    val middle = kind.middleLabel?.let { stringResource(it) } ?: ":"
+    val end = kind.endLabel?.let { stringResource(it) }
     val separatorStyle = TextStyle(
         fontFamily = typography.bodyFont,
         fontWeight = FontWeight.W700,
@@ -213,21 +251,21 @@ private fun WheelRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             NumberWheel(
-                value = hours,
-                size = 24,
-                onValue = onHours,
-                label = stringResource(Res.string.hours_label),
-                twoDigits = clock,
+                value = first,
+                size = kind.firstSize,
+                onValue = onFirst,
+                label = stringResource(kind.firstLabel),
+                twoDigits = kind.firstTwoDigits,
                 visibleRows = visibleRows,
                 modifier = Modifier.weight(1f),
             )
             SeparatorBox(text = middle, style = separatorStyle)
             NumberWheel(
-                value = minutes,
-                size = 60,
-                onValue = onMinutes,
-                label = stringResource(Res.string.minutes_wheel_label),
-                twoDigits = clock,
+                value = second,
+                size = kind.secondSize,
+                onValue = onSecond,
+                label = stringResource(kind.secondLabel),
+                twoDigits = kind.secondTwoDigits,
                 visibleRows = visibleRows,
                 modifier = Modifier.weight(1f),
             )
