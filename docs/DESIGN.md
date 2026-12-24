@@ -1,6 +1,7 @@
 # Design
 
-Status: the look of the workout part is approved, implementation has not started.
+Status: the look of the workout part is approved, the foundation (logic, theme,
+figures, database) is implemented, the screens are not.
 
 ## Goal
 
@@ -74,12 +75,19 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
   programs. Both are asked when the exercise is added, from the picker or from the exercise card, prefilled with the defaults from the settings, and can be changed
   later from the program. Changing a default does not affect exercises already added. Exercises without weight have no step.
   The step is one of 0.5, 1, 1.25, 2.5 and 5 kg or the user's own value from 0.1 to 50 kg with up to two decimals.
+- Sets without weight use the same screen. Body weight shows only reps. Time is shown as minutes and seconds; typed digits
+  fill it from the right (130 is 1:30) and plus and minus change it by 5 seconds. Distance with time shows metres, by 50,
+  and time; such sets do not count as weight or records.
 - Correcting the previous set replaces it in place and then restores the values prepared for the next set.
 - Last result and a note for each exercise.
 - Exercise catalogue with muscle groups and the user's own exercises. It opens on all groups. Search works in every
   app language at once (a Russian interface also finds English names), tolerates typos and the wrong keyboard layout,
   and knows synonyms. The first release has 100 to 150 exercises.
-- History with a calendar. Past workouts can be edited and deleted.
+- History with a calendar. Past workouts can be deleted and corrected: duration, any set, warm-up mark, new and removed
+  sets, a forgotten exercise. Every change is saved at once, and totals and records are recalculated. An exercise with no
+  sets is not shown in the summary. The last set cannot be removed; the whole workout is deleted instead.
+- With no programs, Workouts shows one card with "Create program". With no workouts, History shows the calendar and one
+  line of explanation, without the export button.
 - Summary with records after a workout.
 - Export. The FitBot history is not imported (user's decision).
 
