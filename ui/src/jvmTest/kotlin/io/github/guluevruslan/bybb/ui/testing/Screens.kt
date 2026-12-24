@@ -11,7 +11,9 @@ import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import java.io.File
+import java.lang.reflect.InvocationTargetException
 import java.util.Locale
+import javax.swing.SwingUtilities
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertTrue
 
@@ -29,18 +31,38 @@ class TestThreadDispatcher : CoroutineDispatcher() {
     }
 }
 
+// Compose's RectManager posts delayed callbacks to Skiko's main dispatcher (the AWT event
+// thread) and mutates the same RectList that rendering touches. Running scenes on the test
+// thread races with those callbacks ('LayoutNode N not found in RectList'), so every scene
+// is created and rendered on the AWT event thread.
+fun <T> onUiThread(block: () -> T): T {
+    if (SwingUtilities.isEventDispatchThread()) return block()
+    var result: Result<T>? = null
+    try {
+        SwingUtilities.invokeAndWait { result = runCatching(block) }
+    } catch (error: InvocationTargetException) {
+        throw error.cause ?: error
+    }
+    return result!!.getOrThrow()
+}
+
 fun testScene(
     width: Int,
     height: Int,
     density: Density = Density(1f),
     content: @Composable () -> Unit,
-): ImageComposeScene = ImageComposeScene(
-    width = width,
-    height = height,
-    density = density,
-    coroutineContext = TestThreadDispatcher(),
-    content = content,
-)
+): ImageComposeScene {
+    check(SwingUtilities.isEventDispatchThread()) {
+        "testScene must be created on the AWT event thread; use onUiThread or withLocale"
+    }
+    return ImageComposeScene(
+        width = width,
+        height = height,
+        density = density,
+        coroutineContext = TestThreadDispatcher(),
+        content = content,
+    )
+}
 
 private val RuLocale = Locale.forLanguageTag("ru")
 
@@ -166,10 +188,10 @@ fun ImageComposeScene.click(
     render(this)
 }
 
-fun <T> withLocale(locale: Locale, block: () -> T): T {
+fun <T> withLocale(locale: Locale, block: () -> T): T = onUiThread {
     val previous = Locale.getDefault()
     Locale.setDefault(locale)
-    return try {
+    try {
         block()
     } finally {
         Locale.setDefault(previous)

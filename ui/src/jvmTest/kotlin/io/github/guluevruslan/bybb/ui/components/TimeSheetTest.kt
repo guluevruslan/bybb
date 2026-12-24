@@ -1,0 +1,311 @@
+package io.github.guluevruslan.bybb.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsConfiguration
+import androidx.compose.ui.unit.Density
+import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.withLocale
+import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class TimeSheetTest {
+    private val english = Locale.ENGLISH
+
+    private inner class Controller(
+        initialHours: Int,
+        initialMinutes: Int,
+        kind: TimeSheetKind = TimeSheetKind.CLOCK,
+        dayBefore: Boolean? = null,
+        clearText: String? = null,
+        previewState: Map<String, List<Any?>>? = null,
+        width: Int = 390,
+        height: Int = 844,
+    ) {
+        val done = mutableListOf<Triple<Int, Int, Boolean>>()
+        var cancels = 0
+        var clears = 0
+        private var time = 1_000_000_000L
+        private var pointerTime = 1_000L
+        val registry: SaveableStateRegistry = SaveableStateRegistry(previewState) { true }
+
+        val scene: ImageComposeScene = testScene(width, height, Density(1f)) {
+            BybbTheme(dark = false) {
+                CompositionLocalProvider(LocalSaveableStateRegistry provides registry) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(BybbTheme.colors.background),
+                    ) {
+                        TimeSheet(
+                            title = "Workout time",
+                            hours = initialHours,
+                            minutes = initialMinutes,
+                            kind = kind,
+                            onCancel = { cancels++ },
+                            onDone = { h, m, before -> done += Triple(h, m, before) },
+                            dayBefore = dayBefore,
+                            onClear = clearText?.let { { clears++ } },
+                            clearText = clearText ?: "",
+                        )
+                    }
+                }
+            }
+        }
+
+        init {
+            repeat(3) { scene.render(time) }
+        }
+
+        fun frame(stepNanos: Long = 16_000_000L) {
+            time += stepNanos
+            scene.render(time)
+        }
+
+        fun settle(frames: Int = 60) {
+            repeat(frames) { frame() }
+        }
+
+        fun press(position: Offset, waitMs: Long = 50) {
+            pointerTime += waitMs
+            scene.sendPointerEvent(
+                eventType = PointerEventType.Press,
+                position = position,
+                timeMillis = pointerTime,
+            )
+            scene.render(time)
+        }
+
+        fun move(position: Offset, waitMs: Long = 100) {
+            pointerTime += waitMs
+            scene.sendPointerEvent(
+                eventType = PointerEventType.Move,
+                position = position,
+                timeMillis = pointerTime,
+            )
+            scene.render(time)
+        }
+
+        fun release(position: Offset, waitMs: Long = 100) {
+            pointerTime += waitMs
+            scene.sendPointerEvent(
+                eventType = PointerEventType.Release,
+                position = position,
+                timeMillis = pointerTime,
+            )
+            scene.render(time)
+        }
+
+        fun click(position: Offset) {
+            press(position)
+            release(position, waitMs = 10)
+            repeat(2) { frame() }
+        }
+
+        fun clickText(text: String) {
+            val node = nodeWithText(text) ?: error("Text was not found: $text")
+            click(node.boundsInRoot.center)
+        }
+
+        fun dragWheel(label: String, rows: Float) {
+            val bounds = wheelNode(label).boundsInRoot
+            val start = bounds.center
+            val end = Offset(start.x, start.y - rows * 48f)
+            press(start)
+            val steps = kotlin.math.max(2, kotlin.math.round(kotlin.math.abs(rows) * 2f).toInt())
+            for (step in 1..steps) {
+                val fraction = step.toFloat() / steps
+                move(Offset(start.x, start.y + (end.y - start.y) * fraction), waitMs = 100)
+            }
+            move(end, waitMs = 300)
+            release(end, waitMs = 200)
+            settle(10)
+        }
+
+        fun nodeWithText(text: String): SemanticsNode? =
+            scene.allNodes().firstOrNull { node ->
+                node.config.valueOrNull(SemanticsProperties.Text)
+                    ?.joinToString(" ") { it.text } == text
+            }
+
+        fun wheelNode(label: String): SemanticsNode =
+            scene.allNodes().firstOrNull { node ->
+                node.config.valueOrNull(SemanticsProperties.ContentDescription)
+                    ?.joinToString(" ") == label
+            } ?: error("Wheel was not found: $label")
+
+        fun stateOf(label: String): String? =
+            wheelNode(label).config.valueOrNull(SemanticsProperties.StateDescription)
+
+        fun close() = scene.close()
+    }
+
+    private fun ImageComposeScene.allNodes(): List<SemanticsNode> {
+        val result = mutableListOf<SemanticsNode>()
+        fun visit(node: SemanticsNode) {
+            result += node
+            node.children.forEach(::visit)
+        }
+        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+        return result
+    }
+
+    private fun <T> SemanticsConfiguration.valueOrNull(key: SemanticsPropertyKey<T>): T? =
+        if (key in this) this[key] else null
+
+    @Test
+    fun doneReturnsTurnedValues() = withLocale(english) {
+        val controller = Controller(initialHours = 7, initialMinutes = 5)
+        try {
+            controller.dragWheel("Hours", rows = 1f)
+            controller.dragWheel("Minutes", rows = 2f)
+            assertEquals("8", controller.stateOf("Hours"))
+            assertEquals("7", controller.stateOf("Minutes"))
+            controller.clickText("Done")
+            assertEquals(listOf(Triple(8,7,false)), controller.done)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun doneDuringFlingReturnsMiddleNumber() = withLocale(english) {
+        val controller = Controller(initialHours = 7, initialMinutes = 5)
+        try {
+            val hours = controller.wheelNode("Hours").boundsInRoot
+            val start = hours.center
+            controller.press(start)
+            controller.move(Offset(start.x, start.y - 48f), waitMs = 16)
+            controller.release(Offset(start.x, start.y - 48f), waitMs = 0)
+            repeat(4) { controller.frame() }
+            assertTrue(controller.stateOf("Hours") != "8", "Fling finished too early")
+
+            val shown = controller.stateOf("Hours")?.toIntOrNull()
+            assertNotNull(shown)
+            controller.clickText("Done")
+            assertEquals(listOf(Triple(shown, 5, false)), controller.done)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun cancelButtonAndDimmedAreaCallCancel() = withLocale(english) {
+        val controller = Controller(initialHours = 7, initialMinutes = 5)
+        try {
+            controller.clickText("Cancel")
+            assertEquals(1, controller.cancels)
+            assertTrue(controller.done.isEmpty(), "Done fired on cancel")
+            controller.click(Offset(195f, 40f))
+            assertEquals(2, controller.cancels)
+            assertTrue(controller.done.isEmpty(), "Done fired on the dimmed area")
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun clearButtonCallsOnClear() = withLocale(english) {
+        val controller = Controller(
+            initialHours = 19,
+            initialMinutes = 0,
+            clearText = "Clear time",
+        )
+        try {
+            controller.clickText("Clear time")
+            assertEquals(1, controller.clears)
+            assertTrue(controller.done.isEmpty(), "Done fired on clear")
+            assertEquals(0, controller.cancels, "Cancel fired on clear")
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun dayChoiceIsReturnedByDone() = withLocale(english) {
+        val controller = Controller(initialHours = 8, initialMinutes = 0, dayBefore = false)
+        try {
+            controller.clickText("The day before")
+            controller.clickText("Done")
+            assertEquals(listOf(Triple(8, 0, true)), controller.done)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    @Suppress("UNCHECKED_CAST")
+    fun chosenValuesAreRestoredFromSavedState() = withLocale(english) {
+        val first = Controller(
+            initialHours = 7,
+            initialMinutes = 5,
+            dayBefore = false,
+            clearText = "Clear time",
+        )
+        val saved: Map<String, List<Any?>>
+        try {
+            first.dragWheel("Hours", rows = 2f)
+            first.dragWheel("Minutes", rows = 3f)
+            first.clickText("The day before")
+            assertEquals("9", first.stateOf("Hours"))
+            assertEquals("8", first.stateOf("Minutes"))
+            saved = first.registry.performSave()
+        } finally {
+            first.close()
+        }
+        assertTrue(saved.isNotEmpty(), "Nothing was saved")
+
+        val second = Controller(
+            initialHours = 0,
+            initialMinutes = 0,
+            dayBefore = false,
+            clearText = "Clear time",
+            previewState = saved,
+            width = 390,
+            height = 844,
+        )
+        try {
+            assertEquals("9", second.stateOf("Hours"))
+            assertEquals("8", second.stateOf("Minutes"))
+            second.clickText("Done")
+            assertEquals(listOf(Triple(9, 8, true)), second.done)
+        } finally {
+            second.close()
+        }
+    }
+
+    @Test
+    fun landscapeButtonsAreVisibleWithoutScrolling() = withLocale(english) {
+        val controller = Controller(
+            initialHours = 19,
+            initialMinutes = 0,
+            width = 844,
+            height = 390,
+        )
+        try {
+            val doneNode = controller.nodeWithText("Done")
+            assertNotNull(doneNode)
+            val bounds = doneNode.boundsInRoot
+            assertTrue(bounds.top >= 0f && bounds.bottom <= 390f, "Done button is outside the screen: $bounds")
+            controller.clickText("Done")
+            assertEquals(listOf(Triple(19, 0, false)), controller.done)
+        } finally {
+            controller.close()
+        }
+    }
+}

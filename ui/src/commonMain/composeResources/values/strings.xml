@@ -164,4 +164,14 @@
     <string name="reorder_position">%1$s: position %2$d of %3$d</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
+    <string name="hours_label">Hours</string>
+    <string name="minutes_wheel_label">Minutes</string>
+    <string name="wheel_more">One more</string>
+    <string name="wheel_less">One less</string>
+    <string name="time_sheet_on_day">On the day</string>
+    <string name="time_sheet_day_before">The day before</string>
+    <string name="time_sheet_cancel">Cancel</string>
+    <string name="time_sheet_done">Done</string>
+    <string name="duration_hours_short">h</string>
+    <string name="duration_minutes_short">min</string>
 </resources>
