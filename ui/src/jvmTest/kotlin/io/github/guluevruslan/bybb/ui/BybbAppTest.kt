@@ -1,16 +1,28 @@
 package io.github.guluevruslan.bybb.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
+import io.github.guluevruslan.bybb.core.catalog.Catalog
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
-import io.github.guluevruslan.bybb.ui.theme.LightBybbColors
+import io.github.guluevruslan.bybb.data.ProgramItem
+import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.saveStableScreenshot
+import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
+import io.github.guluevruslan.bybb.ui.item.ItemDraft
+import io.github.guluevruslan.bybb.ui.item.ItemKind
+import io.github.guluevruslan.bybb.ui.item.catalogDetails
+import io.github.guluevruslan.bybb.ui.item.itemDetails
+import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
+import io.github.guluevruslan.bybb.ui.theme.LightBybbColors
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +65,11 @@ class BybbAppTest {
 
         fun click(scene: ImageComposeScene, x: Float, y: Float) {
             scene.click(x, y) { render(it) }
+        }
+
+        // Renders frames for 300 ms so that a layer change settles before the next tap.
+        fun settle(scene: ImageComposeScene) {
+            repeat(20) { render(scene) }
         }
     }
 
@@ -110,6 +127,7 @@ class BybbAppTest {
         try {
             waitForContent(scene, clock)
             clock.click(scene, 195f, 492f)
+            clock.settle(scene)
             assertEquals(AppScreen.NewProgram, state.screen)
             assertTrue(state.canGoBack)
 
@@ -134,6 +152,7 @@ class BybbAppTest {
             saveStableScreenshot("app-home-after-create-ru.png") { clock.renderSameTime(scene) }
 
             // The program card is on the home screen and opens only the message for now.
+            clock.settle(scene)
             clock.click(scene, 100f, 250f)
             assertTrue(clock.render(scene).hasMessageBar(), "Program card tap did not show the message")
         } finally {
@@ -164,6 +183,7 @@ class BybbAppTest {
         try {
             waitForContent(scene, clock)
             clock.click(scene, 195f, 492f)
+            clock.settle(scene)
             state.name = "Ноги"
             clock.render(scene)
 
@@ -208,6 +228,7 @@ class BybbAppTest {
         try {
             waitForContent(scene, clock)
             clock.click(scene, 195f, 492f)
+            clock.settle(scene)
             state.name = "Ноги"
             clock.render(scene)
             clock.click(scene, 195f, 795f)
@@ -254,6 +275,7 @@ class BybbAppTest {
         try {
             waitForContent(scene, clock)
             clock.click(scene, 195f, 492f)
+            clock.settle(scene)
             state.name = "Ноги"
             clock.render(scene)
             clock.click(scene, 195f, 795f)
@@ -300,6 +322,7 @@ class BybbAppTest {
         try {
             waitForContent(scene, clock)
             clock.click(scene, 195f, 492f)
+            clock.settle(scene)
             state.name = "  Ноги  "
             clock.render(scene)
 
@@ -350,6 +373,391 @@ class BybbAppTest {
         } finally {
             scene.close()
         }
+    }
+
+    @Test
+    fun createProgramWithChosenExercise() = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val created = mutableListOf<NewProgram>()
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                createProgram = { draft ->
+                    created += draft
+                    flow.value = flow.value + program(draft.name, draft.color)
+                },
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+
+            // Home -> create.
+            clock.click(scene, 195f, 492f)
+            clock.settle(scene)
+            assertEquals(AppScreen.NewProgram, state.screen)
+
+            // Choose in the empty form.
+            clock.click(scene, 195f, 647f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+
+            // Plus at the first row opens the sheet.
+            clock.click(scene, 350f, 357f)
+            clock.settle(scene)
+            assertEquals("row", state.sheet?.exerciseId)
+            assertTrue(state.sheetIsNew)
+            clock.render(scene)
+
+            // Add to the program.
+            clock.click(scene, 195f, 795f)
+            clock.settle(scene)
+            assertNull(state.sheet)
+            assertEquals(listOf("row"), state.items.map { it.exerciseId })
+
+            // Done returns to the form.
+            clock.click(scene, 195f, 795f)
+            clock.settle(scene)
+            assertEquals(AppScreen.NewProgram, state.screen)
+
+            state.name = "Ноги"
+            clock.render(scene)
+            clock.click(scene, 195f, 795f)
+            repeat(5) { clock.render(scene) }
+
+            assertEquals(1, created.size)
+            assertEquals("Ноги", created.single().name)
+            assertEquals(
+                listOf(ProgramItem("", "row", 90, 2500, null, null)),
+                created.single().items,
+            )
+            assertEquals(AppScreen.Home, state.screen)
+            assertTrue(state.items.isEmpty())
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun itemOpenedInFormCanBeRemoved() = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                createProgram = {},
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+
+            // Home -> create -> Choose -> plus -> Add -> Done.
+            clock.click(scene, 195f, 492f)
+            clock.settle(scene)
+            clock.click(scene, 195f, 647f)
+            clock.settle(scene)
+            clock.click(scene, 350f, 357f)
+            clock.settle(scene)
+            clock.render(scene)
+            clock.click(scene, 195f, 795f)
+            clock.settle(scene)
+            clock.click(scene, 195f, 795f)
+            clock.settle(scene)
+            assertEquals(AppScreen.NewProgram, state.screen)
+            assertEquals(listOf("row"), state.items.map { it.exerciseId })
+
+            // Open the item in the form.
+            clock.render(scene)
+            clock.click(scene, 195f, 636f)
+            clock.settle(scene)
+            assertEquals("row", state.sheet?.exerciseId)
+            assertFalse(state.sheetIsNew)
+            clock.render(scene)
+
+            // Remove it.
+            clock.click(scene, 195f, 800f)
+            assertNull(state.sheet)
+            assertTrue(state.items.isEmpty())
+            assertEquals(AppScreen.NewProgram, state.screen)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun pickerDoneDoubleTapDoesNotCreateProgram() = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val created = mutableListOf<NewProgram>()
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                createProgram = { draft ->
+                    created += draft
+                    flow.value = flow.value + program(draft.name, draft.color)
+                },
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 195f, 492f)
+            clock.settle(scene)
+            clock.click(scene, 195f, 647f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+            state.name = "Ноги"
+            state.toggle("row")
+            state.saveSheet()
+            clock.render(scene)
+            assertEquals(listOf("row"), state.items.map { it.exerciseId })
+
+            clock.click(scene, 195f, 795f)
+            clock.click(scene, 195f, 795f)
+            assertEquals(AppScreen.NewProgram, state.screen)
+            assertTrue(created.isEmpty(), "Double tap on Done created a program")
+
+            clock.settle(scene)
+            clock.click(scene, 195f, 795f)
+            repeat(5) { clock.render(scene) }
+            assertEquals(1, created.size)
+            assertEquals("Ноги", created.single().name)
+            assertEquals(AppScreen.Home, state.screen)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun addDoubleTapKeepsPickerOpen() = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                createProgram = {},
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 195f, 492f)
+            clock.settle(scene)
+            clock.click(scene, 195f, 647f)
+            clock.settle(scene)
+            clock.click(scene, 350f, 357f)
+            clock.settle(scene)
+            assertEquals("row", state.sheet?.exerciseId)
+
+            clock.click(scene, 195f, 795f)
+            clock.click(scene, 195f, 795f)
+            assertNull(state.sheet)
+            assertEquals(listOf("row"), state.items.map { it.exerciseId })
+            assertEquals(AppScreen.Picker, state.screen)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun failingCreateKeepsItems() = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        var calls = 0
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                createProgram = {
+                    calls += 1
+                    error("Save failed")
+                },
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 195f, 492f)
+            clock.settle(scene)
+            state.openPicker()
+            clock.render(scene)
+            state.toggle("row")
+            clock.render(scene)
+            state.saveSheet()
+            clock.render(scene)
+            state.back()
+            clock.render(scene)
+            clock.settle(scene)
+            state.name = "Ноги"
+            clock.render(scene)
+
+            clock.click(scene, 195f, 795f)
+            repeat(2) { clock.render(scene) }
+
+            assertEquals(1, calls)
+            assertEquals(AppScreen.NewProgram, state.screen)
+            assertEquals(listOf("row"), state.items.map { it.exerciseId })
+            assertTrue(clock.render(scene).hasMessageBar(), "Save error message is not shown")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun appPickerSheetRu() = screenshots("app-picker-sheet-ru") {
+        val dark = BybbTheme.colors == DarkBybbColors
+        val state = remember {
+            AppState().apply {
+                openNewProgram()
+                openPicker()
+                toggle("row")
+            }
+        }
+        val flow = remember { MutableStateFlow(emptyList<Program>()) }
+        BybbApp(
+            state = state,
+            programs = flow,
+            createProgram = {},
+            today = today,
+            dark = dark,
+        )
+    }
+
+    @Test
+    fun appPickerSheetEn() = screenshots(
+        name = "app-picker-sheet-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        val dark = BybbTheme.colors == DarkBybbColors
+        val state = remember {
+            AppState().apply {
+                openNewProgram()
+                openPicker()
+                toggle("row")
+            }
+        }
+        val flow = remember { MutableStateFlow(emptyList<Program>()) }
+        BybbApp(
+            state = state,
+            programs = flow,
+            createProgram = {},
+            today = today,
+            dark = dark,
+        )
+    }
+
+    @Test
+    fun appFormItemsRu() = screenshots("app-form-items-ru") {
+        val dark = BybbTheme.colors == DarkBybbColors
+        val state = remember {
+            AppState().apply {
+                openNewProgram()
+                name = "Ноги дома"
+                for (id in listOf("row", "plank", "yoga")) {
+                    toggle(id)
+                    saveSheet()
+                }
+            }
+        }
+        val flow = remember { MutableStateFlow(emptyList<Program>()) }
+        BybbApp(
+            state = state,
+            programs = flow,
+            createProgram = {},
+            today = today,
+            dark = dark,
+        )
+    }
+
+    @Test
+    fun appFormItemsEn() = screenshots(
+        name = "app-form-items-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        val dark = BybbTheme.colors == DarkBybbColors
+        val state = remember {
+            AppState().apply {
+                openNewProgram()
+                name = "Legs at home"
+                for (id in listOf("row", "plank", "yoga")) {
+                    toggle(id)
+                    saveSheet()
+                }
+            }
+        }
+        val flow = remember { MutableStateFlow(emptyList<Program>()) }
+        BybbApp(
+            state = state,
+            programs = flow,
+            createProgram = {},
+            today = today,
+            dark = dark,
+        )
+    }
+
+    @Test
+    fun itemTextsFollowLocale() {
+        val row = requireNotNull(Catalog.byId("row"))
+        val yoga = requireNotNull(Catalog.byId("yoga"))
+        withLocale(Locale.ENGLISH) {
+            assertEquals(
+                "Rest 1:30, step 2.5 kg",
+                collectText { itemDetails(ItemDraft("row", ItemKind.WEIGHT)) },
+            )
+            assertEquals(
+                "30 minutes",
+                collectText { itemDetails(ItemDraft("yoga", ItemKind.ACTIVITY)) },
+            )
+            assertEquals("Back, barbell", collectText { catalogDetails(row, "", "en") })
+            assertEquals("Activity, by time", collectText { catalogDetails(yoga, "", "en") })
+        }
+        withLocale(ru) {
+            assertEquals(
+                "Отдых 1:30, шаг 2,5 кг",
+                collectText { itemDetails(ItemDraft("row", ItemKind.WEIGHT)) },
+            )
+            assertEquals(
+                "30 минут",
+                collectText { itemDetails(ItemDraft("yoga", ItemKind.ACTIVITY)) },
+            )
+            assertEquals("Спина, штанга", collectText { catalogDetails(row, "", "ru") })
+            assertEquals("Занятие, по времени", collectText { catalogDetails(yoga, "", "ru") })
+            assertEquals(
+                "Bent-over barbell row",
+                collectText { catalogDetails(row, "row", "ru") },
+            )
+        }
+    }
+
+    private fun collectText(content: @Composable () -> String): String {
+        var result: String? = null
+        val scene = testScene(width = 1, height = 1) {
+            result = content()
+        }
+        try {
+            scene.render()
+        } finally {
+            scene.close()
+        }
+        return requireNotNull(result) { "Text was not composed" }
     }
 
     private fun waitForContent(scene: ImageComposeScene, clock: Clock) {

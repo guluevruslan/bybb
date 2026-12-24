@@ -4,6 +4,7 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.schedule.Repeat
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.Program
+import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -22,13 +23,23 @@ class HomeMappingTest {
         color: ProgramColor = ProgramColor.MAIN.first(),
         schedule: Schedule? = null,
         lastWorkout: LocalDate? = null,
+        items: List<ProgramItem> = emptyList(),
     ) = Program(
         id = id,
         name = name,
         color = color,
         schedule = schedule,
-        items = emptyList(),
+        items = items,
         lastWorkout = lastWorkout,
+    )
+
+    private fun item(exerciseId: String) = ProgramItem(
+        id = "item-$exerciseId",
+        exerciseId = exerciseId,
+        restSeconds = null,
+        weightStepGrams = null,
+        prepSeconds = null,
+        plannedMinutes = null,
     )
 
     @Test
@@ -102,5 +113,36 @@ class HomeMappingTest {
     fun emptyListGivesEmptyHomeState() {
         val state = homeState(emptyList(), today)
         assertEquals(HomeState(today = today, running = null, programs = emptyList()), state)
+    }
+
+    @Test
+    fun cardFigureIsTheMoveOfTheFirstItem() {
+        val state = homeState(
+            listOf(
+                program("legs", items = listOf(item("squat"), item("row"))),
+                program("arms", items = listOf(item("curl"))),
+                program("activity", items = listOf(item("yoga"))),
+            ),
+            today,
+        )
+        assertEquals(
+            listOf(FigureMove.SQUAT, FigureMove.CURL, FigureMove.YOGA),
+            state.programs.map { it.move },
+        )
+    }
+
+    @Test
+    fun cardFigureFallsBackToPressForUnknownOrMissingItem() {
+        val state = homeState(
+            listOf(
+                program("unknown", items = listOf(item("unknown-id"), item("squat"))),
+                program("missing", items = emptyList()),
+            ),
+            today,
+        )
+        assertEquals(
+            listOf(FigureMove.PRESS, FigureMove.PRESS),
+            state.programs.map { it.move },
+        )
     }
 }

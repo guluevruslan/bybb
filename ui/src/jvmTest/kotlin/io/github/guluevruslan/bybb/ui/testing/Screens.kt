@@ -72,6 +72,7 @@ fun screenshots(
                 height = screen.height,
                 fontScale = screen.fontScale,
                 dark = screen.dark,
+                locale = locale,
                 content = content,
             )
         }
