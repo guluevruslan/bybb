@@ -4,6 +4,7 @@ import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.schedule.nextDay
 import io.github.guluevruslan.bybb.core.schedule.timeOn
 import io.github.guluevruslan.bybb.data.Program
+import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import kotlinx.datetime.LocalDate
 
@@ -14,17 +15,40 @@ fun homeState(
     programs: List<Program>,
     today: LocalDate,
     library: ExerciseLibrary,
+    running: Workout? = null,
+    runningMinutes: Int = 0,
 ): HomeState = HomeState(
     today = today,
-    running = null,
+    running = running?.let { workout ->
+        val known = workout.items.mapNotNull { item ->
+            val entry = library.byId(item.exerciseId) ?: return@mapNotNull null
+            entry to item
+        }
+        val current = known.firstOrNull { (_, item) -> !item.done && item.sets.isNotEmpty() }?.second
+        val figureItem = current
+            ?: known.firstOrNull { (_, item) -> !item.done }?.second
+            ?: known.firstOrNull()?.second
+        val move = figureItem?.let { library.byId(it.exerciseId)?.move }
+        RunningWorkout(
+            name = workout.name,
+            minutes = runningMinutes.coerceAtLeast(0),
+            done = known.count { it.second.done },
+            total = known.size,
+            move = figureMove(move),
+        )
+    },
     programs = programs.map { program ->
         val schedule = program.schedule
-        val status = if (schedule != null) {
-            val date = nextDay(schedule, today, program.lastWorkout)
-            ProgramStatus.Planned(date, schedule.timeOn(date))
-        } else {
-            val last = program.lastWorkout
-            if (last != null) ProgramStatus.Last(last) else ProgramStatus.Never
+        val status = when {
+            running != null && program.id == running.programId -> ProgramStatus.Running
+            schedule != null -> {
+                val date = nextDay(schedule, today, program.lastWorkout)
+                ProgramStatus.Planned(date, schedule.timeOn(date))
+            }
+            else -> {
+                val last = program.lastWorkout
+                if (last != null) ProgramStatus.Last(last) else ProgramStatus.Never
+            }
         }
         val firstExercise = program.items.firstOrNull()?.exerciseId?.let(library::byId)
         ProgramCard(

@@ -254,4 +254,28 @@
     <string name="choose_muscle_group">Choose a muscle group</string>
     <string name="save_exercise_failed">Could not save the exercise</string>
     <string name="save_activity_failed">Could not save the activity</string>
+    <string name="workout_done_count">Done %1$d of %2$d</string>
+    <string name="finish_workout">Finish workout</string>
+    <string name="finish_hint">Log at least one set</string>
+    <string name="set_distance">%1$s in %2$s</string>
+    <string name="unit_meters">%1$d m</string>
+    <string name="unit_kilometers">%1$s km</string>
+    <string name="duration_seconds">%1$d s</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="result_reps">%1$s %2$s</string>
+    <plurals name="reps_word">
+        <item quantity="one">rep</item>
+        <item quantity="other">reps</item>
+    </plurals>
+    <string name="plan_minutes">Plan: %1$s</string>
+    <string name="set_in_progress">%1$s, set %2$d in progress</string>
+    <string name="warmup_in_progress">Warm-up, set %1$d in progress</string>
+    <string name="last_time">Last time %1$s</string>
+    <string name="start_workout_failed">Could not start the workout</string>
+    <string name="workout_saved">Workout saved</string>
+    <string name="menu_workout_title">Workout “%1$s”</string>
+    <string name="cancel_workout">Cancel workout</string>
+    <string name="cancel_workout_question">Cancel the workout?</string>
+    <string name="cancel_workout_note">All sets logged in this workout will be deleted. To keep them, finish the workout.</string>
+    <string name="cancel_workout_confirm">Delete the sets and leave</string>
 </resources>

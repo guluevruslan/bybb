@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.edit
 import io.github.guluevruslan.bybb.ui.generated.resources.menu
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.compose.resources.stringResource
@@ -119,6 +120,8 @@ fun PrimaryButton(
     hint: String? = null,
     modifier: Modifier = Modifier,
     hintWhenEnabled: Boolean = false,
+    background: Color? = null,
+    textColor: Color? = null,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -145,7 +148,7 @@ fun PrimaryButton(
                 .fillMaxWidth()
                 .heightIn(min = 58.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .background(if (enabled) colors.primaryFill else colors.field)
+                .background(if (enabled) background ?: colors.primaryFill else colors.field)
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
@@ -158,10 +161,50 @@ fun PrimaryButton(
                     fontSize = 18.sp,
                     lineHeight = 24.3.sp,
                 ),
-                color = if (enabled) MaterialTheme.colorScheme.onPrimary else colors.secondaryText,
+                color = if (enabled) {
+                    textColor ?: MaterialTheme.colorScheme.onPrimary
+                } else {
+                    colors.secondaryText
+                },
                 textAlign = TextAlign.Center,
             )
         }
+    }
+}
+
+@Composable
+fun EditPill(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Row(
+        modifier = modifier
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.field)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        BybbIcon(
+            icon = BybbIconKind.PEN,
+            contentDescription = null,
+            size = 18.dp,
+            color = colors.text,
+        )
+        Text(
+            text = stringResource(Res.string.edit),
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W700,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = colors.text,
+        )
     }
 }
 

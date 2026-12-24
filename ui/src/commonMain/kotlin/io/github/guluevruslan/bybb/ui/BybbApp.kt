@@ -44,6 +44,7 @@ import io.github.guluevruslan.bybb.data.NewExercise
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
+import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.ui.card.CardAction
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardScreen
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
@@ -55,6 +56,10 @@ import io.github.guluevruslan.bybb.ui.components.TimeSheetKind
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_program
+import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout
+import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout_confirm
+import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout_note
+import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout_question
 import io.github.guluevruslan.bybb.ui.generated.resources.card_activities
 import io.github.guluevruslan.bybb.ui.generated.resources.card_exercises
 import io.github.guluevruslan.bybb.ui.generated.resources.copy_name
@@ -70,6 +75,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.equipment_dumbbells
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_machine
 import io.github.guluevruslan.bybb.ui.generated.resources.make_copy
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_program_title
+import io.github.guluevruslan.bybb.ui.generated.resources.menu_workout_title
 import io.github.guluevruslan.bybb.ui.generated.resources.new_program
 import io.github.guluevruslan.bybb.ui.generated.resources.picker_for_new_program
 import io.github.guluevruslan.bybb.ui.generated.resources.picker_for_program
@@ -81,6 +87,9 @@ import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.save_exercise_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.save_program_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.screen_not_ready
+import io.github.guluevruslan.bybb.ui.generated.resources.start_workout_failed
+import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
+import io.github.guluevruslan.bybb.ui.generated.resources.workout_saved
 import io.github.guluevruslan.bybb.ui.home.HomeScreen
 import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.home.homeState
@@ -113,8 +122,12 @@ import io.github.guluevruslan.bybb.ui.program.scheduleText
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleScreen
 import io.github.guluevruslan.bybb.ui.schedule.toDraft
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import io.github.guluevruslan.bybb.ui.workout.WorkoutScreen
+import io.github.guluevruslan.bybb.ui.workout.workoutState
+import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -130,10 +143,13 @@ fun BybbApp(
     state: AppState,
     programs: Flow<List<Program>>,
     ownExercises: Flow<List<CatalogExercise>>,
+    workout: Flow<Workout?>,
     actions: ProgramActions,
     createExercise: suspend (NewExercise) -> String,
+    workoutActions: WorkoutActions,
     today: LocalDate,
     dark: Boolean,
+    now: () -> Instant,
 ) {
     BybbTheme(dark = dark) {
         val colors = BybbTheme.colors
@@ -143,6 +159,9 @@ fun BybbApp(
         val saveChangesFailed = stringResource(Res.string.save_changes_failed)
         val saveExerciseFailed = stringResource(Res.string.save_exercise_failed)
         val saveActivityFailed = stringResource(Res.string.save_activity_failed)
+        val startFailed = stringResource(Res.string.start_workout_failed)
+        val workoutSaved = stringResource(Res.string.workout_saved)
+        val titleWorkouts = stringResource(Res.string.title_workouts)
         val language = Locale.current.language
 
         val saveableStates = rememberSaveableStateHolder()
@@ -221,6 +240,24 @@ fun BybbApp(
         val ownList = ownState.value
         val library = remember(ownList) { ownList?.let { ExerciseLibrary(it) } }
 
+        val workoutLoaded = remember(workout) { mutableStateOf(false) }
+        val workoutValue = remember(workout) { mutableStateOf<Workout?>(null) }
+        LaunchedEffect(workout) {
+            workout.collect {
+                workoutValue.value = it
+                workoutLoaded.value = true
+            }
+        }
+        val workoutReady = workoutLoaded.value
+        val currentWorkout = workoutValue.value
+
+        var pendingWorkoutId by remember { mutableStateOf<String?>(null) }
+        var pendingWorkoutSeen by remember { mutableStateOf(false) }
+        val markWorkoutPending: (String) -> Unit = { id ->
+            pendingWorkoutId = id
+            pendingWorkoutSeen = false
+        }
+
         var pendingId by remember { mutableStateOf<String?>(null) }
         var pendingSeen by remember { mutableStateOf(false) }
 
@@ -275,12 +312,42 @@ fun BybbApp(
             }
         }
 
+        val openWorkoutId = state.workoutId
+        LaunchedEffect(workoutReady, currentWorkout, openWorkoutId, pendingWorkoutId) {
+            if (openWorkoutId == null) {
+                if (pendingWorkoutId != null) {
+                    pendingWorkoutId = null
+                    pendingWorkoutSeen = false
+                }
+                return@LaunchedEffect
+            }
+            val found = currentWorkout?.id == openWorkoutId
+            if (found) {
+                if (pendingWorkoutId == openWorkoutId) {
+                    pendingWorkoutSeen = true
+                } else if (pendingWorkoutId != null) {
+                    pendingWorkoutId = null
+                    pendingWorkoutSeen = false
+                }
+                return@LaunchedEffect
+            }
+            if (!workoutReady) return@LaunchedEffect
+            if (pendingWorkoutId == openWorkoutId && !pendingWorkoutSeen) return@LaunchedEffect
+            state.leaveWorkout(openWorkoutId)
+            if (pendingWorkoutId == openWorkoutId) {
+                pendingWorkoutId = null
+                pendingWorkoutSeen = false
+            }
+        }
+
         val scope = rememberCoroutineScope()
         val focusManager = LocalFocusManager.current
         var creating by remember { mutableStateOf(false) }
         var creatingOwn by remember { mutableStateOf(false) }
         var savingEdit by remember { mutableStateOf(false) }
         var savingSchedule by remember { mutableStateOf(false) }
+        var startingWorkout by remember { mutableStateOf(false) }
+        var finishingWorkout by remember { mutableStateOf(false) }
         val writes = remember { Mutex() }
 
         fun changeItems(change: (List<ProgramItem>) -> List<ProgramItem>) {
@@ -312,17 +379,21 @@ fun BybbApp(
                 .fillMaxSize()
                 .background(colors.background),
         ) {
-            if (programList != null && library != null) {
+            if (programList != null && library != null && workoutReady) {
                 saveableStates.SaveableStateProvider(screenKey) {
                 when (state.screen) {
                     AppScreen.Home -> {
-                        val home = remember(programList, today, library) {
-                            homeState(programList, today, library)
+                        val runningMinutes = rememberRunningMinutes(currentWorkout?.startedAt, now)
+                        val home = remember(programList, today, library, currentWorkout, runningMinutes) {
+                            homeState(programList, today, library, currentWorkout, runningMinutes)
                         }
                         HomeScreen(
                             state = home,
                             onSettings = { showMessage(notReady) },
-                            onResume = { showMessage(notReady) },
+                            onResume = {
+                                val id = currentWorkout?.id
+                                if (id != null) state.openWorkout(id)
+                            },
                             onCreate = state::openNewProgram,
                             onRestore = { showMessage(notReady) },
                             onProgram = state::openProgram,
@@ -485,13 +556,111 @@ fun BybbApp(
                                     )
                                 },
                                 onSchedule = { state.openSchedule(program.schedule.toDraft()) },
-                                onStart = { showMessage(notReady) },
-                                onResume = { showMessage(notReady) },
+                                onStart = {
+                                    if (!startingWorkout) {
+                                        startingWorkout = true
+                                        val id = program.id
+                                        scope.launch {
+                                            try {
+                                                val newId = workoutActions.start(id)
+                                                state.openWorkout(newId)
+                                                markWorkoutPending(newId)
+                                            } catch (error: CancellationException) {
+                                                throw error
+                                            } catch (_: Exception) {
+                                                showMessage(startFailed)
+                                            } finally {
+                                                startingWorkout = false
+                                            }
+                                        }
+                                    }
+                                },
+                                onResume = {
+                                    val running = currentWorkout
+                                    if (running != null) state.openWorkout(running.id)
+                                },
                                 onRemoveItem = ::removeItem,
                                 onMessage = showMessage,
                                 focusManager = focusManager,
                                 scope = scope,
+                                workout = currentWorkout,
                             )
+                        }
+                    }
+
+                    AppScreen.Workout -> {
+                        val workout = currentWorkout?.takeIf { it.id == state.workoutId }
+                        if (workout != null) {
+                            val screenState = workoutState(workout, titleWorkouts, library, language)
+                            WorkoutScreen(
+                                state = screenState,
+                                onBack = state::back,
+                                onMenu = state::openMenu,
+                                onEdit = { showMessage(notReady) },
+                                onRow = { showMessage(notReady) },
+                                onAdd = { showMessage(notReady) },
+                                onFinish = {
+                                    if (!finishingWorkout) {
+                                        finishingWorkout = true
+                                        val id = workout.id
+                                        scope.launch {
+                                            try {
+                                                workoutActions.finish(id)
+                                                state.leaveWorkout(id)
+                                                showMessage(workoutSaved)
+                                            } catch (error: CancellationException) {
+                                                throw error
+                                            } catch (_: Exception) {
+                                                showMessage(saveChangesFailed)
+                                            } finally {
+                                                finishingWorkout = false
+                                            }
+                                        }
+                                    }
+                                },
+                                now = now,
+                                modifier = if (state.menu != ProgramMenu.NONE) {
+                                    Modifier.clearAndSetSemantics {}
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            if (state.menu != ProgramMenu.NONE) {
+                                val menuTitle = stringResource(Res.string.menu_workout_title, workout.name)
+                                val dangerText = stringResource(Res.string.cancel_workout)
+                                val question = stringResource(Res.string.cancel_workout_question)
+                                val note = stringResource(Res.string.cancel_workout_note)
+                                val confirm = stringResource(Res.string.cancel_workout_confirm)
+                                MenuSheet(
+                                    title = menuTitle,
+                                    actions = emptyList(),
+                                    danger = dangerText,
+                                    question = question,
+                                    note = note,
+                                    confirm = confirm,
+                                    asking = state.menu == ProgramMenu.ASK_DELETE,
+                                    onAsk = state::askDelete,
+                                    onConfirm = {
+                                        if (!finishingWorkout) {
+                                            finishingWorkout = true
+                                            val id = workout.id
+                                            scope.launch {
+                                                try {
+                                                    workoutActions.cancel(id)
+                                                    state.leaveWorkout(id)
+                                                } catch (error: CancellationException) {
+                                                    throw error
+                                                } catch (_: Exception) {
+                                                    showMessage(saveChangesFailed)
+                                                } finally {
+                                                    finishingWorkout = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onClose = state::closeMenu,
+                                )
+                            }
                         }
                     }
 
@@ -912,6 +1081,26 @@ fun BybbApp(
 }
 
 @Composable
+private fun rememberRunningMinutes(startedAt: Instant?, now: () -> Instant): Int {
+    var minutes by remember(startedAt) {
+        mutableStateOf(if (startedAt == null) 0 else minutesSince(startedAt, now()))
+    }
+    LaunchedEffect(startedAt) {
+        val start = startedAt ?: return@LaunchedEffect
+        while (true) {
+            val current = now()
+            minutes = minutesSince(start, current)
+            val elapsedMs = (current - start).inWholeMilliseconds.coerceAtLeast(0)
+            delay(60_000L - elapsedMs % 60_000L)
+        }
+    }
+    return minutes
+}
+
+private fun minutesSince(startedAt: Instant, now: Instant): Int =
+    (now - startedAt).inWholeMinutes.coerceAtLeast(0).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
+@Composable
 private fun equipmentLabel(equipment: Equipment): String? = when (equipment) {
     Equipment.BARBELL -> stringResource(Res.string.equipment_barbell)
     Equipment.DUMBBELL -> stringResource(Res.string.equipment_dumbbells)
@@ -937,6 +1126,7 @@ private fun AppProgram(
     onMessage: (String) -> Unit,
     focusManager: FocusManager,
     scope: CoroutineScope,
+    workout: Workout?,
 ) {
     var busy by remember { mutableStateOf(false) }
     val separator = stringResource(Res.string.decimal_separator).first()
@@ -955,13 +1145,19 @@ private fun AppProgram(
             move = figureMove(entry.move),
         )
     }
+    val start = when {
+        workout == null -> if (screenItems.isEmpty()) ProgramStart.EMPTY else ProgramStart.READY
+        workout.programId == program.id -> ProgramStart.RUNNING_THIS
+        else -> ProgramStart.RUNNING_OTHER
+    }
     val programState = ProgramState(
         name = program.name,
         color = program.color,
         countText = countText(exercises, activities),
         scheduleText = scheduleText(program.schedule),
         items = screenItems,
-        start = if (screenItems.isEmpty()) ProgramStart.EMPTY else ProgramStart.READY,
+        start = start,
+        runningName = workout?.name ?: "",
     )
     Box(modifier = Modifier.fillMaxSize()) {
         ProgramScreen(

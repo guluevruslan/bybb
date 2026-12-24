@@ -1761,6 +1761,131 @@ class AppStateTest {
         assertEquals(ItemDraft("own:2", ItemKind.ACTIVITY), restoredActivity.sheet)
     }
 
+    @Test
+    fun openWorkoutResetsProgramAndPickerState() {
+        val state = AppState()
+        state.openNewProgram()
+        state.name = "Ноги"
+        state.color = ProgramColor.MAIN[2]
+        state.colorSheet = true
+        state.openPicker()
+        state.query = "присед"
+        state.section = CatalogSection.ACTIVITY
+        state.group = PickerGroup.LEGS
+        state.toggle(entry("row"))
+        state.saveSheet()
+        state.openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
+        state.restSheet = true
+
+        state.openWorkout("w1")
+
+        assertEquals(AppScreen.Workout, state.screen)
+        assertTrue(state.canGoBack)
+        assertEquals(listOf(AppScreen.Home, AppScreen.Workout), state.screens)
+        assertEquals(listOf("Home", "Home/Workout:w1"), state.screenPaths)
+        assertEquals("w1", state.workoutId)
+        assertNull(state.programId)
+        assertEquals(ProgramMenu.NONE, state.menu)
+        assertNull(state.sheet)
+        assertFalse(state.sheetIsNew)
+        assertFalse(state.restSheet)
+        assertFalse(state.colorSheet)
+        assertTrue(state.items.isEmpty())
+        assertEquals("", state.name)
+        assertEquals(ProgramColor.MAIN.first(), state.color)
+        assertEquals("", state.query)
+        assertEquals(CatalogSection.EXERCISE, state.section)
+        assertEquals(PickerGroup.ALL, state.group)
+    }
+
+    @Test
+    fun openWorkoutReplacesStackAndKeepsOneWorkout() {
+        val state = AppState()
+        state.openProgram("p1")
+        state.openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
+        state.openWorkout("w1")
+        assertEquals(listOf(AppScreen.Home, AppScreen.Workout), state.screens)
+        assertNull(state.programId)
+
+        state.openWorkout("w1")
+        assertEquals(listOf(AppScreen.Home, AppScreen.Workout), state.screens)
+        assertEquals("w1", state.workoutId)
+
+        state.openWorkout("w2")
+        assertEquals(listOf(AppScreen.Home, AppScreen.Workout), state.screens)
+        assertEquals("w2", state.workoutId)
+        assertEquals("Home/Workout:w2", state.screenPaths.last())
+    }
+
+    @Test
+    fun leaveWorkoutOnlyWhenMatching() {
+        val state = AppState()
+        state.openWorkout("w1")
+        state.openMenu()
+
+        state.leaveWorkout("w2")
+        assertEquals(AppScreen.Workout, state.screen)
+        assertEquals("w1", state.workoutId)
+        assertEquals(ProgramMenu.MAIN, state.menu)
+
+        state.leaveWorkout("w1")
+        assertEquals(AppScreen.Home, state.screen)
+        assertFalse(state.canGoBack)
+        assertNull(state.workoutId)
+        assertEquals(ProgramMenu.NONE, state.menu)
+
+        // On Home it does nothing.
+        state.leaveWorkout("w1")
+        assertEquals(AppScreen.Home, state.screen)
+    }
+
+    @Test
+    fun workoutMenuAndBackOrder() {
+        val state = AppState()
+        state.openWorkout("w1")
+        state.openMenu()
+        assertEquals(ProgramMenu.MAIN, state.menu)
+        state.askDelete()
+        assertEquals(ProgramMenu.ASK_DELETE, state.menu)
+
+        state.back()
+        assertEquals(AppScreen.Workout, state.screen)
+        assertEquals(ProgramMenu.NONE, state.menu)
+
+        state.openMenu()
+        state.closeMenu()
+        assertEquals(ProgramMenu.NONE, state.menu)
+
+        state.back()
+        assertEquals(AppScreen.Home, state.screen)
+        assertFalse(state.canGoBack)
+        assertNull(state.workoutId)
+        assertEquals(ProgramMenu.NONE, state.menu)
+    }
+
+    @Test
+    fun saverKeepsWorkoutScreenAndMenu() {
+        val state = AppState()
+        state.openWorkout("w1")
+        state.openMenu()
+        state.askDelete()
+
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+
+        assertEquals(AppScreen.Workout, restored.screen)
+        assertEquals("w1", restored.workoutId)
+        assertEquals(ProgramMenu.ASK_DELETE, restored.menu)
+        assertEquals("Home/Workout:w1", restored.screenPaths.last())
+
+        restored.back()
+        assertEquals(AppScreen.Workout, restored.screen)
+        assertEquals(ProgramMenu.NONE, restored.menu)
+        restored.back()
+        assertEquals(AppScreen.Home, restored.screen)
+        assertNull(restored.workoutId)
+        assertFalse(restored.canGoBack)
+    }
+
     private fun entry(id: String): CatalogExercise = requireNotNull(Catalog.byId(id))
 
     private fun save(state: AppState): Any? =

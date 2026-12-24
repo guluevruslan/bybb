@@ -13,6 +13,7 @@ import io.github.guluevruslan.bybb.data.NewExercise
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
+import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
@@ -25,11 +26,19 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class ScrollKeepTest {
     private val today = LocalDate(2026, 12, 24)
     private val ru = Locale.forLanguageTag("ru")
     private val noOwn = MutableStateFlow(emptyList<CatalogExercise>())
+    private val noWorkout = MutableStateFlow<Workout?>(null)
+    private val noNow: () -> Instant = { Instant.parse("2026-12-24T18:00:00Z") }
+    private val noWorkoutActions = object : WorkoutActions {
+        override suspend fun start(programId: String): String = error("Not used")
+        override suspend fun finish(id: String) = error("Not used")
+        override suspend fun cancel(id: String) = error("Not used")
+    }
     private val noCreateExercise: suspend (NewExercise) -> String = { error("Not used") }
 
     private val exercises = listOf(
@@ -143,6 +152,9 @@ class ScrollKeepTest {
                 createExercise = noCreateExercise,
                 today = today,
                 dark = false,
+                workout = noWorkout,
+                workoutActions = noWorkoutActions,
+                now = noNow,
             )
         }
         repeat(20) { clock.render(scene) }
