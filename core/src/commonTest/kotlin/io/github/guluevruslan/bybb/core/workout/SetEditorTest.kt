@@ -21,6 +21,8 @@ class SetEditorTest {
     fun exerciseSettingsAcceptsValidValues() {
         assertEquals(0, ExerciseSettings(0, null).restSeconds)
         assertEquals(600, ExerciseSettings(600, 50_000).restSeconds)
+        assertEquals(10, ExerciseSettings(10, 500).restSeconds)
+        assertEquals(91, ExerciseSettings(91, 500).restSeconds)
         assertEquals(100, ExerciseSettings(15, 100).weightStepGrams)
         for (preset in listOf(500, 1000, 1250, 2500, 5000)) {
             assertEquals(preset, ExerciseSettings(60, preset).weightStepGrams)
@@ -31,9 +33,8 @@ class SetEditorTest {
 
     @Test
     fun exerciseSettingsRejectsInvalidValues() {
-        assertFailsWith<IllegalArgumentException> { ExerciseSettings(-15, 500) }
-        assertFailsWith<IllegalArgumentException> { ExerciseSettings(615, 500) }
-        assertFailsWith<IllegalArgumentException> { ExerciseSettings(10, 500) }
+        assertFailsWith<IllegalArgumentException> { ExerciseSettings(-1, 500) }
+        assertFailsWith<IllegalArgumentException> { ExerciseSettings(601, 500) }
         assertFailsWith<IllegalArgumentException> { ExerciseSettings(60, 90) }
         assertFailsWith<IllegalArgumentException> { ExerciseSettings(60, 50_010) }
         assertFailsWith<IllegalArgumentException> { ExerciseSettings(60, 125) }

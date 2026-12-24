@@ -298,6 +298,56 @@ class DatabaseTest {
     }
 
     @Test
+    fun previousSetsIgnoresFinishedWorkoutWithOnlyWarmUpSetsOfExercise() = runTest {
+        val db = open()
+        try {
+            val dao = db.workoutDao()
+            dao.insert(workout("w1", startedAt = 1_000, finishedAt = 1_500))
+            dao.insertItem(item("wi11", "w1", exerciseId = "e1"))
+            dao.insertSet(set("old", "wi11", weight = 50_000))
+
+            // Later finished workout with only a warm-up set of e1.
+            dao.insert(workout("w2", startedAt = 2_000, finishedAt = 2_500))
+            dao.insertItem(item("wi21", "w2", exerciseId = "e1"))
+            dao.insertSet(set("warm", "wi21", weight = 40_000).copy(warmUp = true))
+            // Warm-up set of another exercise does not make this workout count for e1 either.
+            dao.insertItem(item("wi22", "w2", exerciseId = "e2", position = 1))
+            dao.insertSet(set("other", "wi22", weight = 30_000).copy(warmUp = true))
+
+            dao.insert(workout("w3", startedAt = 3_000, finishedAt = null))
+
+            val previous = dao.previousSets("e1", "w3")
+            assertEquals(listOf("old"), previous.map { it.id })
+            assertEquals("w1", dao.previousWorkout("e1", "w3")?.id)
+            assertNull(dao.previousWorkout("missing", "w3"))
+            assertNull(dao.previousWorkout("e1", "missing"))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun previousSetsOfChosenWorkoutKeepItsWarmUpAndWorkingSets() = runTest {
+        val db = open()
+        try {
+            val dao = db.workoutDao()
+            dao.insert(workout("w1", startedAt = 1_000, finishedAt = 1_500))
+            dao.insertItem(item("wi11", "w1", exerciseId = "e1"))
+            dao.insertSet(set("warm", "wi11", position = 0, weight = 40_000).copy(warmUp = true))
+            dao.insertSet(set("work", "wi11", position = 1, weight = 60_000))
+
+            dao.insert(workout("w2", startedAt = 2_000, finishedAt = null))
+
+            val previous = dao.previousSets("e1", "w2")
+            assertEquals(listOf("warm", "work"), previous.map { it.id })
+            assertTrue(previous.first().warmUp)
+            assertEquals("w1", dao.previousWorkout("e1", "w2")?.id)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun insertingWorkoutWithExistingIdFailsAndKeepsSets() = runTest {
         val db = open()
         try {
