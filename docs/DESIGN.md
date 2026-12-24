@@ -118,6 +118,8 @@ Agreed as plans on 24 December 2026, not designed yet.
 - History with a calendar. Past workouts can be deleted and corrected: duration, any set, warm-up mark, new and removed
   sets, a forgotten exercise. Every change is saved at once, and totals and records are recalculated. An exercise with no
   sets is not shown in the summary. The last set cannot be removed; the whole workout is deleted instead.
+- A round play button on a program card starts its workout at once; the rest of the card opens the program. The button is
+  hidden while a workout runs and for a program without exercises.
 - Program cards on Workouts are always square, with any name length and font size. The name takes up to two lines and the
   status one line; their text gets smaller to fit, and the figure takes the space that is left.
 - With no programs, Workouts shows one card with "Create program". With no workouts, History shows the calendar and one
