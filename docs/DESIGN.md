@@ -146,6 +146,9 @@ Agreed as plans on 24 December 2026, not designed yet.
   Signals of a workout (end of a rest, goal of a timer, plan of an activity) come from a foreground service of the type
   `health`, which runs only while one of them is ahead; exact alarms are not used, because Android 14 denies them by
   default. With the app open the signal is a sound and a vibration, otherwise a notification of its own channel.
+  Workout reminders use an ordinary alarm that also works in Doze and may come a few minutes late; it needs no permission.
+  One alarm is set for the nearest reminder and set again after a reboot, an app update and a change of time or time zone.
+  There is no reminder while a workout is running.
 - There are two kinds of notes. A workout note is written during the workout or in its summary. An exercise note belongs
   to the exercise: the same text is shown on the set screen of every workout and on the exercise card.
 - A past workout also has an "Edit" button, above the list of what was done; its menu keeps only deleting.
@@ -272,9 +275,7 @@ Later: an animation, for example at launch, in which the letters turn back and l
 
 - System backup facts (developer.android.com, December 2026): at most 25 MB per app, above that nothing is uploaded, so
   progress photos will need another way; end-to-end encrypted from Android 9 when the phone has a screen lock.
-- Reminders, to check before implementation: the notification permission is asked when the first reminder is switched on,
-  not at launch; whether an exact alarm is needed or a few minutes of delay are fine; reminders must be set again after a
-  reboot and a time zone change; behaviour on ColorOS, which limits background work.
+- Behaviour of reminders and workout signals on ColorOS, which limits background work: to check on the phone.
 - Before the health sections: a privacy policy and the health data forms of Google Play and the App Store. Apple does not
   allow personal health information in iCloud, so the iOS backup of such data needs another way (check the current rules).
 - Main navigation once the other sections exist.
