@@ -65,7 +65,8 @@ Agreed as plans on 24 December 2026, not designed yet.
   a keypad for an exact value (weight with up to two decimals). Other exercise types: body
   weight, time, distance with time.
 - Creating an exercise: name, a similar movement for the picture, muscle group, what is logged in a set, and a color for
-  the picture. Creating a program: name, color and exercises. The program color marks its workouts in the calendar.
+  the picture. Creating a program: name, color and exercises. The name
+  is typed right in the coloured card, there is no separate field. The program color marks its workouts in the calendar.
   Both forms open empty; the create button works once the required fields are filled (name, and muscle group for an
   exercise). The exercise picker opens with nothing chosen.
   An exercise added from the list or from its card is marked in the list right away, with its rest and step.
