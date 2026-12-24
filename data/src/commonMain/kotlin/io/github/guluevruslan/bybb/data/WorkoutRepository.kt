@@ -1,0 +1,201 @@
+package io.github.guluevruslan.bybb.data
+
+import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.workout.RestTimer
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlin.uuid.Uuid
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.UtcOffset
+import kotlinx.datetime.asTimeZone
+import kotlinx.datetime.toLocalDateTime
+
+data class WorkoutSet(
+    val id: String,
+    val values: SetValues,
+    val warmUp: Boolean,
+)
+
+/** Sets of this exercise from the latest finished workout that has a working set of it. */
+data class LastResult(
+    val date: LocalDate,
+    val sets: List<WorkoutSet>,
+)
+
+data class WorkoutItem(
+    val id: String,
+    val exerciseId: String,
+    val restSeconds: Int?,
+    val weightStepGrams: Int?,
+    val prepSeconds: Int?,
+    val plannedMinutes: Int?,
+    val done: Boolean,
+    val sets: List<WorkoutSet>,
+    val last: LastResult?,
+)
+
+data class Workout(
+    val id: String,
+    val programId: String?,
+    val name: String,
+    val color: ProgramColor,
+    val startedAt: Instant,
+    val note: String,
+    val rest: RestTimer,
+    val items: List<WorkoutItem>,
+)
+
+class WorkoutRepository(
+    database: BybbDatabase,
+    private val now: () -> Instant = { Clock.System.now() },
+    private val offset: (Instant) -> UtcOffset = { instant ->
+        TimeZone.currentSystemDefault().offsetAt(instant)
+    },
+    private val newId: () -> String = { Uuid.random().toString() },
+) {
+    private val workoutDao = database.workoutDao()
+    private val exerciseDao = database.exerciseDao()
+
+    /**
+     * The workout, its items and its sets are loaded by one joined SQL query,
+     * which SQLite runs as one consistent snapshot, and Room re-runs it after
+     * any change of the three tables. Combining separate flows of the workout,
+     * items and sets could emit a short state where an item or its sets are
+     * still missing.
+     */
+    val running: Flow<Workout?> = workoutDao.runningRows()
+        .map { rows -> toWorkout(rows) }
+        .distinctUntilChanged()
+
+    val exerciseNotes: Flow<Map<String, String>> = exerciseDao.allNotes()
+        .map { rows -> rows.associate { it.exerciseId to it.note } }
+        .distinctUntilChanged()
+
+    suspend fun start(programId: String): String {
+        val at = now()
+        return workoutDao.startWorkout(
+            programId = programId,
+            newId = newId,
+            nowMillis = at.toEpochMilliseconds(),
+            offsetSeconds = offset(at).totalSeconds,
+        )
+    }
+
+    suspend fun logSet(itemId: String, kind: SetKind, values: SetValues, warmUp: Boolean): String =
+        workoutDao.logWorkoutSet(itemId, kind, values, warmUp, newId, now().toEpochMilliseconds())
+
+    suspend fun correctSet(setId: String, kind: SetKind, values: SetValues, warmUp: Boolean) {
+        workoutDao.correctWorkoutSet(setId, kind, values, warmUp)
+    }
+
+    suspend fun deleteSet(setId: String) {
+        workoutDao.deleteWorkoutSet(setId)
+    }
+
+    suspend fun setDone(itemId: String, done: Boolean) {
+        workoutDao.markItemDone(itemId, done)
+    }
+
+    suspend fun extendRest(workoutId: String) {
+        workoutDao.extendWorkoutRest(workoutId, now().toEpochMilliseconds())
+    }
+
+    suspend fun skipRest(workoutId: String) {
+        workoutDao.skipWorkoutRest(workoutId)
+    }
+
+    suspend fun changeItems(
+        workoutId: String,
+        change: (List<WorkoutItem>) -> List<WorkoutItem>,
+    ) {
+        workoutDao.changeWorkoutItems(workoutId, newId, change)
+    }
+
+    suspend fun setNote(workoutId: String, note: String) {
+        workoutDao.setWorkoutNote(workoutId, note)
+    }
+
+    suspend fun finish(workoutId: String) {
+        workoutDao.finishWorkout(workoutId, now().toEpochMilliseconds())
+    }
+
+    suspend fun cancel(workoutId: String) {
+        workoutDao.cancelWorkout(workoutId)
+    }
+
+    suspend fun setExerciseNote(exerciseId: String, note: String) {
+        if (note.isBlank()) {
+            exerciseDao.deleteNote(exerciseId)
+        } else {
+            exerciseDao.putNote(ExerciseNoteEntity(exerciseId, note))
+        }
+    }
+
+    private suspend fun toWorkout(rows: List<RunningWorkoutRow>): Workout? {
+        val first = rows.firstOrNull() ?: return null
+        val items = rows
+            .filter { it.itemId != null }
+            .groupBy { it.itemId!! }
+            .values
+            .map { itemRows ->
+                val head = itemRows.first()
+                val itemId = head.itemId!!
+                val exerciseId = head.exerciseId!!
+                val sets = itemRows
+                    .filter { it.setId != null }
+                    .map { row ->
+                        WorkoutSet(
+                            id = row.setId!!,
+                            values = SetValues(
+                                weightGrams = row.weightGrams,
+                                reps = row.reps,
+                                seconds = row.seconds,
+                                meters = row.meters,
+                            ),
+                            warmUp = row.warmUp ?: false,
+                        )
+                    }
+                val previous = workoutDao.previousWorkout(exerciseId, first.workoutId)
+                val last = previous?.let { workout ->
+                    val previousSets = workoutDao.previousSets(exerciseId, first.workoutId)
+                    LastResult(
+                        date = localDateOf(workout),
+                        sets = previousSets.map { it.toWorkoutSet() },
+                    )
+                }
+                WorkoutItem(
+                    id = itemId,
+                    exerciseId = exerciseId,
+                    restSeconds = head.restSeconds,
+                    weightStepGrams = head.weightStepGrams,
+                    prepSeconds = head.prepSeconds,
+                    plannedMinutes = head.plannedMinutes,
+                    done = head.done ?: false,
+                    sets = sets,
+                    last = last,
+                )
+            }
+        return Workout(
+            id = first.workoutId,
+            programId = first.programId,
+            name = first.name,
+            color = ProgramColor(first.color),
+            startedAt = Instant.fromEpochMilliseconds(first.startedAt),
+            note = first.note,
+            rest = RestTimer(first.restEndsAt?.let(Instant::fromEpochMilliseconds)),
+            items = items,
+        )
+    }
+}
+
+private fun localDateOf(workout: WorkoutEntity): LocalDate {
+    val instant = Instant.fromEpochMilliseconds(workout.startedAt)
+    val offset = UtcOffset(seconds = workout.offsetSeconds)
+    return instant.toLocalDateTime(offset.asTimeZone()).date
+}

@@ -12,8 +12,8 @@ data class ExerciseSettings(
     val weightStepGrams: Int?,
 ) {
     init {
-        require(restSeconds in 0..MAX_REST_SECONDS && restSeconds % REST_STEP_SECONDS == 0) {
-            "restSeconds must be 0..$MAX_REST_SECONDS in steps of $REST_STEP_SECONDS, was $restSeconds"
+        require(restSeconds in 0..MAX_REST_SECONDS) {
+            "restSeconds must be 0..$MAX_REST_SECONDS, was $restSeconds"
         }
         require(
             weightStepGrams == null ||
@@ -27,7 +27,6 @@ data class ExerciseSettings(
 
     companion object {
         const val MAX_REST_SECONDS = 600
-        const val REST_STEP_SECONDS = 15
         const val MIN_STEP_GRAMS = 100
         const val MAX_STEP_GRAMS = 50_000
         const val STEP_GRANULARITY_GRAMS = 10

@@ -34,6 +34,9 @@ interface ExerciseDao {
     @Query("SELECT * FROM exercise_note WHERE exercise_id = :exerciseId")
     suspend fun note(exerciseId: String): ExerciseNoteEntity?
 
+    @Query("SELECT * FROM exercise_note ORDER BY exercise_id")
+    fun allNotes(): Flow<List<ExerciseNoteEntity>>
+
     @Query("DELETE FROM exercise_note WHERE exercise_id = :exerciseId")
     suspend fun deleteNote(exerciseId: String)
 }
