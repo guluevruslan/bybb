@@ -19,24 +19,24 @@ data class Point(val x: Float, val y: Float)
 
 data class ViewBox(val x: Float, val y: Float, val width: Float, val height: Float)
 
-enum class FigureMove(val key: String, val displayName: String) {
-    ROW("row", "Тяга штанги в наклоне"),
-    SQUAT("squat", "Приседание со штангой"),
-    PULLUP("pullup", "Подтягивание"),
-    BENCH("bench", "Жим лёжа"),
-    CURL("curl", "Сгибание на бицепс"),
-    PLANK("plank", "Планка"),
-    PULLDOWN("pulldown", "Тяга верхнего блока"),
-    CABLEROW("cablerow", "Тяга нижнего блока"),
-    DEADLIFT("deadlift", "Становая тяга"),
-    PRESS("press", "Жим стоя"),
-    YOGA("yoga", "Йога"),
-    MEDITATION("meditation", "Медитация"),
-    STRETCH("stretch", "Растяжка"),
-    RUN("run", "Бег"),
-    WALK("walk", "Ходьба"),
-    BIKE("bike", "Велосипед"),
-    SWIM("swim", "Плавание"),
+enum class FigureMove(val key: String) {
+    ROW("row"),
+    SQUAT("squat"),
+    PULLUP("pullup"),
+    BENCH("bench"),
+    CURL("curl"),
+    PLANK("plank"),
+    PULLDOWN("pulldown"),
+    CABLEROW("cablerow"),
+    DEADLIFT("deadlift"),
+    PRESS("press"),
+    YOGA("yoga"),
+    MEDITATION("meditation"),
+    STRETCH("stretch"),
+    RUN("run"),
+    WALK("walk"),
+    BIKE("bike"),
+    SWIM("swim"),
 }
 
 sealed interface FigurePathCommand
@@ -80,7 +80,9 @@ data class FigureGeometry(
 
 private enum class HotPart { BACK, CHEST, BELLY, THIGH, UARM }
 
-private val defaultRig = "M30 190 L170 190"
+private val rigToken = Regex("[MLQTA]|[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?")
+
+private val defaultRig = parseFigurePath("M30 190 L170 190")
 
 private data class Movement(
     val viewBox: ViewBox,
@@ -96,7 +98,7 @@ private data class Movement(
     val plateRadius: Float = 0f,
     val bar: Boolean = false,
     val hot: List<HotPart> = emptyList(),
-    val rig: String? = null,
+    val rig: List<FigurePathCommand>? = null,
     val cable: Point? = null,
 )
 
@@ -137,7 +139,7 @@ private val movements: Map<FigureMove, Movement> = mapOf(
         hand = same(100, 22),
         legs = p(-30, 52),
         hot = listOf(HotPart.BACK),
-        rig = "M60 22 L140 22",
+        rig = parseFigurePath("M60 22 L140 22"),
     ),
     FigureMove.BENCH to Movement(
         viewBox = viewBox(10, 40, 164, 154),
@@ -147,7 +149,7 @@ private val movements: Map<FigureMove, Movement> = mapOf(
         foot = same(152, 180),
         plateRadius = 22f,
         hot = listOf(HotPart.CHEST),
-        rig = "M42 141 L134 141 M56 141 L56 186 M120 141 L120 186",
+        rig = parseFigurePath("M42 141 L134 141 M56 141 L56 186 M120 141 L120 186"),
     ),
     FigureMove.CURL to Movement(
         viewBox = viewBox(10, 10, 184, 184),
@@ -174,7 +176,7 @@ private val movements: Map<FigureMove, Movement> = mapOf(
         foot = same(124, 180),
         hot = listOf(HotPart.BACK),
         cable = p(104, -20),
-        rig = "M66 154 L104 154 M84 154 L84 186",
+        rig = parseFigurePath("M66 154 L104 154 M84 154 L84 186"),
     ),
     FigureMove.CABLEROW to Movement(
         viewBox = viewBox(36, 50, 162, 144),
@@ -184,7 +186,7 @@ private val movements: Map<FigureMove, Movement> = mapOf(
         foot = same(138, 156),
         hot = listOf(HotPart.BACK),
         cable = p(192, 110),
-        rig = "M44 160 L104 160 M56 160 L56 186 M150 134 L150 178",
+        rig = parseFigurePath("M44 160 L104 160 M56 160 L56 186 M150 134 L150 178"),
     ),
     FigureMove.DEADLIFT to Movement(
         viewBox = viewBox(10, 10, 184, 184),
@@ -256,9 +258,11 @@ private val movements: Map<FigureMove, Movement> = mapOf(
         foot = pair(98, 172, 102, 142),
         foot2 = pair(102, 142, 98, 172),
         hot = listOf(HotPart.THIGH),
-        rig = "M20 164 A26 26 0 1 0 72 164 A26 26 0 1 0 20 164 " +
-            "M128 164 A26 26 0 1 0 180 164 A26 26 0 1 0 128 164 " +
-            "M46 164 L74 112 L136 112 L100 158 L46 164 M142 98 L154 164 M66 110 L84 110",
+        rig = parseFigurePath(
+            "M20 164 A26 26 0 1 0 72 164 A26 26 0 1 0 20 164 " +
+                "M128 164 A26 26 0 1 0 180 164 A26 26 0 1 0 128 164 " +
+                "M46 164 L74 112 L136 112 L100 158 L46 164 M142 98 L154 164 M66 110 L84 110",
+        ),
     ),
     FigureMove.SWIM to Movement(
         viewBox = viewBox(-16, 56, 232, 100),
@@ -267,7 +271,7 @@ private val movements: Map<FigureMove, Movement> = mapOf(
         hand = pair(186, 86, 118, 140),
         legs = p(-78, 6),
         hot = listOf(HotPart.BACK),
-        rig = "M-12 136 Q8 126 28 136 T60 136 T92 136 T124 136 T156 136 T188 136 T204 136",
+        rig = parseFigurePath("M-12 136 Q8 126 28 136 T60 136 T92 136 T124 136 T156 136 T188 136 T204 136"),
     ),
 )
 
@@ -369,7 +373,7 @@ fun figureGeometry(move: FigureMove, t: Float): FigureGeometry {
         }
     }
 
-    val rig = parseFigurePath(m.rig ?: defaultRig).toMutableList()
+    val rig = (m.rig ?: defaultRig).toMutableList()
     m.cable?.let { cable ->
         rig += MoveTo(cable.x, cable.y)
         rig += LineTo(arm[2].x, arm[2].y)
@@ -403,8 +407,6 @@ fun figureGeometry(move: FigureMove, t: Float): FigureGeometry {
         hotArm = hotArm,
     )
 }
-
-private val rigToken = Regex("[MLQTA]|[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?")
 
 internal fun parseFigurePath(d: String): List<FigurePathCommand> {
     val tokens = rigToken.findAll(d).map { it.value }.toList()

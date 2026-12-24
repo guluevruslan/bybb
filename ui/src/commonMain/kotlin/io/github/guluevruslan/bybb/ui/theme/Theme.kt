@@ -35,6 +35,7 @@ data class BybbColors(
     val destructiveFill: Color,
     val destructiveText: Color,
     val workingMuscle: Color,
+    val figureFar: Color,
 )
 
 val LightBybbColors = BybbColors(
@@ -51,6 +52,7 @@ val LightBybbColors = BybbColors(
     destructiveFill = Color(0xFFC4232A),
     destructiveText = Color(0xFFC4232A),
     workingMuscle = Color(0xFFD8292F),
+    figureFar = Color(0xFF8A8C92),
 )
 
 val DarkBybbColors = BybbColors(
@@ -67,6 +69,7 @@ val DarkBybbColors = BybbColors(
     destructiveFill = Color(0xFFC4232A),
     destructiveText = Color(0xFFFF8A80),
     workingMuscle = Color(0xFFFF5A4F),
+    figureFar = Color(0xFF8A8C92),
 )
 
 @Immutable

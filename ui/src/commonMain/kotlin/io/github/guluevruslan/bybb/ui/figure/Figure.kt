@@ -8,8 +8,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -18,36 +18,34 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import kotlin.math.min
 
 data class FigureColors(
-    val body: Color = Color(0xFF17181A),
-    val far: Color = Color(0xFF7C7E84),
-    val accent: Color = Color(0xFFD8292F),
-    val plate: Color = Color(0xFFFFC61A),
-) {
-    companion object {
-        val Default = FigureColors()
-    }
-}
+    val body: Color,
+    val far: Color,
+    val accent: Color,
+    val plate: Color,
+)
 
 @Composable
 fun Figure(
     move: FigureMove,
-    colors: FigureColors = FigureColors.Default,
+    colors: FigureColors,
     animated: Boolean = true,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     t: Float? = null,
 ) {
-    val description = contentDescription ?: move.displayName
     if (!animated || t != null) {
-        FigureCanvas(move, colors, t ?: 0f, description, modifier)
+        val phase = t ?: 0f
+        FigureCanvas(move, colors, contentDescription, modifier) { phase }
     } else {
         val transition = rememberInfiniteTransition(label = "figure")
-        val phase by transition.animateFloat(
+        val phase = transition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -56,7 +54,7 @@ fun Figure(
             ),
             label = "figure phase",
         )
-        FigureCanvas(move, colors, cosineEase(phase), description, modifier)
+        FigureCanvas(move, colors, contentDescription, modifier) { cosineEase(phase.value) }
     }
 }
 
@@ -64,16 +62,24 @@ fun Figure(
 private fun FigureCanvas(
     move: FigureMove,
     colors: FigureColors,
-    t: Float,
-    description: String,
+    description: String?,
     modifier: Modifier,
+    phase: () -> Float,
 ) {
-    val geometry = figureGeometry(move, t)
-    Canvas(
-        modifier = modifier.semantics {
+    val semanticsModifier = if (description != null) {
+        Modifier.semantics {
             this.contentDescription = description
-        },
+            role = Role.Image
+        }
+    } else {
+        Modifier
+    }
+    Canvas(
+        modifier = modifier
+            .then(semanticsModifier)
+            .clipToBounds(),
     ) {
+        val geometry = figureGeometry(move, phase())
         drawFigure(geometry, colors)
     }
 }

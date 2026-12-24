@@ -75,7 +75,7 @@ private fun Sheet(dark: Boolean) {
         val typography = BybbTheme.typography
         val figureColors = FigureColors(
             body = colors.text,
-            far = colors.secondaryText,
+            far = colors.figureFar,
             accent = colors.workingMuscle,
             plate = colors.restTimer,
         )
@@ -95,6 +95,17 @@ private fun Sheet(dark: Boolean) {
                     color = colors.text,
                 ),
             )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Съешь ещё этих мягких французских булок",
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W400,
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
+                    color = colors.text,
+                ),
+            )
             Spacer(Modifier.height(16.dp))
             FigureMove.entries.chunked(2).forEach { row ->
                 Row(
@@ -110,7 +121,7 @@ private fun Sheet(dark: Boolean) {
                                 .padding(12.dp),
                         ) {
                             Text(
-                                text = move.displayName,
+                                text = move.key,
                                 style = TextStyle(
                                     fontFamily = typography.bodyFont,
                                     fontWeight = FontWeight.W600,
@@ -125,7 +136,6 @@ private fun Sheet(dark: Boolean) {
                                     Box(
                                         modifier = Modifier
                                             .size(130.dp)
-                                            .clip(RoundedCornerShape(12.dp))
                                             .background(colors.field),
                                     ) {
                                         Figure(
@@ -133,7 +143,7 @@ private fun Sheet(dark: Boolean) {
                                             colors = figureColors,
                                             animated = false,
                                             modifier = Modifier.fillMaxSize(),
-                                            contentDescription = "${move.displayName} $phase",
+                                            contentDescription = "${move.key} $phase",
                                             t = phase,
                                         )
                                     }
