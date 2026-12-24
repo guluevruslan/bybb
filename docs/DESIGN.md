@@ -77,12 +77,14 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
   The step is one of 0.5, 1, 1.25, 2.5 and 5 kg or the user's own value from 0.1 to 50 kg with up to two decimals.
 - Sets without weight use the same screen. Body weight shows only reps. Time is shown as minutes and seconds; typed digits
   fill it from the right (130 is 1:30) and plus and minus change it by 5 seconds. An exercise on time is done with a
-  timer: the value is the goal, prefilled from the last time; start gives 5 seconds to get ready, then the time counts
+  timer: the value is the goal, prefilled from the last time; start gives some seconds to get ready, then the time counts
   up, a signal sounds at the goal and the count goes on, and stop logs the real time and starts the rest. The timer
   keeps running on other screens. After stop the set is already saved and the
   rest runs, and the time stays open for correction by 1 second or from the keypad, in case the user reached for the phone
   late; leaving the screen keeps the correction. The time can also be logged without the timer. Distance with time shows metres, by 50,
   and time, with an optional timer button next to the log button; stop logs the entered distance with the measured time; such sets do not count as weight or records.
+- The preparation before the timer is 0 to 60 seconds, 5 by default. The default is in the settings; each exercise on time
+  or distance keeps its own value, like rest, changed in its sheet or right on the set screen.
 - Correcting the previous set replaces it in place and then restores the values prepared for the next set.
 - Last result and a note for each exercise.
 - Exercise catalogue with muscle groups and the user's own exercises. It opens on all groups. Search works in every
@@ -103,7 +105,7 @@ Later: supersets, planned sets and reps, RPE, estimated one-rep maximum, weight 
 Workouts, Program, Workout in progress, Set logging, Workout summary, Exercise picker, Exercise card, New
 exercise, New program, Schedule, History, Settings.
 
-Settings open three sections, each on its own screen: Exercises (default rest, default weight step, units), Data (backup,
+Settings open three sections, each on its own screen: Exercises (default rest, default weight step, default preparation before the timer, units), Data (backup,
 export) and App (lock, language, theme).
 
 ### Navigation
