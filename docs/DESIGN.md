@@ -192,7 +192,8 @@ A person built from the letters of the name, all turned by the same angle: the h
 legs a turned `y`, the arms two more `b`, one raised and one lowered. The shared stroke of `b` and `y` is split along its
 length, yellow on the left and white on the right. Background `#1F3FD6`, arms `#8FD0FF` and `#FF8A7A`.
 The drawing shows the visible 72 dp of an adaptive icon; the figure stays inside the 66 dp safe circle.
-Later: an animation, for example at launch, in which the letters turn back and line up into the name `bybb`.
+Later: an animation, for example at launch, in which the letters turn back and line up into the name `bybb`, with
+`Build Your Beautiful Body` under it. The caption is not a part of the icon: it cannot be read at that size.
 
 ## Architecture
 
