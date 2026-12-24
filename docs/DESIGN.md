@@ -76,7 +76,10 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
   later from the program. Changing a default does not affect exercises already added. Exercises without weight have no step.
   The step is one of 0.5, 1, 1.25, 2.5 and 5 kg or the user's own value from 0.1 to 50 kg with up to two decimals.
 - Sets without weight use the same screen. Body weight shows only reps. Time is shown as minutes and seconds; typed digits
-  fill it from the right (130 is 1:30) and plus and minus change it by 5 seconds. Distance with time shows metres, by 50,
+  fill it from the right (130 is 1:30) and plus and minus change it by 5 seconds. An exercise on time is done with a
+  timer: the value is the goal, prefilled from the last time; start gives 5 seconds to get ready, then the time counts
+  up, a signal sounds at the goal and the count goes on, and stop logs the real time and starts the rest. The timer
+  keeps running on other screens. The time can also be logged without the timer. Distance with time shows metres, by 50,
   and time; such sets do not count as weight or records.
 - Correcting the previous set replaces it in place and then restores the values prepared for the next set.
 - Last result and a note for each exercise.
