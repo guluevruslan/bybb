@@ -24,6 +24,9 @@ kotlin {
                 }
             }
             minSdk = 29
+            androidResources {
+                enable = true
+            }
         }
     }
 
@@ -34,10 +37,18 @@ kotlin {
             implementation(compose.foundation)
             implementation(compose.material3)
             implementation(compose.ui)
+            implementation(libs.compose.components.resources)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
         }
         jvmTest.dependencies {
             implementation(kotlin("test"))
             implementation(compose.desktop.currentOs)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "io.github.guluevruslan.bybb.ui.generated.resources"
 }

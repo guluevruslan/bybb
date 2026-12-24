@@ -45,6 +45,17 @@ jobs:
             done
           fi
 
+      - name: Check bundled fonts in APK
+        shell: bash
+        run: |
+          listing="$(unzip -l app/build/outputs/apk/debug/app-debug.apk)"
+          for font in onest.ttf sofia_sans_extra_condensed.ttf; do
+            if ! grep -q "$font" <<< "$listing"; then
+              echo "::error::Missing font $font in app-debug.apk"
+              exit 1
+            fi
+          done
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
         with:
