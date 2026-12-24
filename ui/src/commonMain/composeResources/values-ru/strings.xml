@@ -67,4 +67,23 @@
     <string name="close">Закрыть</string>
     <string name="screen_not_ready">Этот экран ещё не готов</string>
     <string name="save_program_failed">Не удалось сохранить программу</string>
+    <string name="picker_search_hint">Название на русском или английском</string>
+    <string name="picker_find">Найти упражнение</string>
+    <string name="section_exercises">Упражнения</string>
+    <string name="section_activities">Занятия</string>
+    <string name="group_all">Все</string>
+    <string name="group_back">Спина</string>
+    <string name="group_chest">Грудь</string>
+    <string name="group_legs">Ноги</string>
+    <string name="group_shoulders">Плечи</string>
+    <string name="group_arms">Руки</string>
+    <string name="group_abs">Пресс</string>
+    <string name="group_cardio">Кардио</string>
+    <string name="add_named">Добавить: %1$s</string>
+    <string name="remove_named">Убрать: %1$s</string>
+    <string name="picker_none">Такого упражнения нет</string>
+    <string name="create_own_exercise">Создать своё упражнение</string>
+    <string name="create_own_activity">Создать своё занятие</string>
+    <string name="picker_done">Готово, выбрано: %1$d</string>
+    <string name="picker_done_short">Готово: %1$d</string>
 </resources>

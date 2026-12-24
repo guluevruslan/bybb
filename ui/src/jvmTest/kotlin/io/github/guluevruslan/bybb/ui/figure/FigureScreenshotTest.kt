@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.TextStyle
@@ -21,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
@@ -36,7 +36,7 @@ class FigureScreenshotTest {
     fun figuresDark() = renderSheet(dark = true, fileName = "figures-dark.png")
 
     private fun renderSheet(dark: Boolean, fileName: String) {
-        val scene = ImageComposeScene(width = 1024, height = 2000, density = Density(1f)) {
+        val scene = testScene(width = 1024, height = 2000, density = Density(1f)) {
             Sheet(dark)
         }
         val image = try {

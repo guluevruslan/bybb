@@ -6,14 +6,41 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import java.io.File
 import java.util.Locale
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertTrue
 
 const val FRAME_NANO = 1_000_000_000L
+
+// Compose keeps its own task queue and runs it in the next render,
+// and the tests use no real delays.
+class TestThreadDispatcher : CoroutineDispatcher() {
+    private val owner = Thread.currentThread()
+
+    override fun isDispatchNeeded(context: CoroutineContext): Boolean =
+        Thread.currentThread() !== owner
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+    }
+}
+
+fun testScene(
+    width: Int,
+    height: Int,
+    density: Density = Density(1f),
+    content: @Composable () -> Unit,
+): ImageComposeScene = ImageComposeScene(
+    width = width,
+    height = height,
+    density = density,
+    coroutineContext = TestThreadDispatcher(),
+    content = content,
+)
 
 private val RuLocale = Locale.forLanguageTag("ru")
 
@@ -61,7 +88,7 @@ fun screenshot(
     content: @Composable () -> Unit,
 ) {
     withLocale(locale) {
-        val scene = ImageComposeScene(
+        val scene = testScene(
             width = width,
             height = height,
             density = Density(1f, fontScale),

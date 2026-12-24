@@ -9,6 +9,7 @@ import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.ui.theme.LightBybbColors
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.saveStableScreenshot
+import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -59,7 +60,7 @@ class BybbAppTest {
     fun beforeFirstValueOnlyBackgroundIsShown() = withLocale(ru) {
         val flow = MutableSharedFlow<List<Program>>(replay = 1)
         val clock = Clock()
-        val scene = ImageComposeScene(width = 390, height = 844, density = Density(1f)) {
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = AppState(),
                 programs = flow,
@@ -94,7 +95,7 @@ class BybbAppTest {
         val created = mutableListOf<NewProgram>()
         val state = AppState()
         val clock = Clock()
-        val scene = ImageComposeScene(width = 390, height = 844, density = Density(1f)) {
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = state,
                 programs = flow,
@@ -147,7 +148,7 @@ class BybbAppTest {
         var calls = 0
         val state = AppState()
         val clock = Clock()
-        val scene = ImageComposeScene(width = 390, height = 844, density = Density(1f)) {
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = state,
                 programs = flow,
@@ -191,7 +192,7 @@ class BybbAppTest {
         var calls = 0
         val state = AppState()
         val clock = Clock()
-        val scene = ImageComposeScene(width = 390, height = 844, density = Density(1f)) {
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = state,
                 programs = flow,
@@ -237,7 +238,7 @@ class BybbAppTest {
         var calls = 0
         val state = AppState()
         val clock = Clock()
-        val scene = ImageComposeScene(width = 390, height = 844, density = Density(1f)) {
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = state,
                 programs = flow,
@@ -284,7 +285,7 @@ class BybbAppTest {
         var calls = 0
         val state = AppState()
         val clock = Clock()
-        val scene = ImageComposeScene(width = 390, height = 844, density = Density(1f)) {
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = state,
                 programs = flow,
@@ -331,7 +332,7 @@ class BybbAppTest {
         val flow = MutableStateFlow(listOf(program("Ноги")))
         val state = AppState()
         val clock = Clock()
-        val scene = ImageComposeScene(width = 390, height = 844, density = Density(1f)) {
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = state,
                 programs = flow,

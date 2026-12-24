@@ -1,0 +1,37 @@
+package io.github.guluevruslan.bybb.ui.picker
+
+import io.github.guluevruslan.bybb.core.model.CatalogSection
+import io.github.guluevruslan.bybb.core.model.MuscleGroup
+import io.github.guluevruslan.bybb.ui.figure.FigureMove
+
+enum class PickerGroup(val muscle: MuscleGroup?) {
+    ALL(null),
+    BACK(MuscleGroup.BACK),
+    CHEST(MuscleGroup.CHEST),
+    LEGS(MuscleGroup.LEGS),
+    SHOULDERS(MuscleGroup.SHOULDERS),
+    ARMS(MuscleGroup.ARMS),
+    ABS(MuscleGroup.ABS),
+    CARDIO(MuscleGroup.CARDIO),
+}
+
+data class PickerItem(
+    val id: String,
+    val name: String,
+    val details: String,
+    val move: FigureMove,
+    val chosen: Boolean,
+)
+
+data class PickerState(
+    val backTitle: String,
+    val purpose: String,
+    val query: String,
+    val section: CatalogSection,
+    val group: PickerGroup,
+    val items: List<PickerItem>,
+    val chosenCount: Int,
+)
+
+val PickerState.searching: Boolean
+    get() = query.any { it.isLetterOrDigit() }

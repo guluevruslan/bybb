@@ -12,6 +12,7 @@ import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.screenshots
+import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.LightBybbColors
@@ -255,7 +256,7 @@ class NewProgramScreenshotTest {
         fired: MutableList<String>,
         width: Int = 390,
         height: Int = 844,
-    ): ImageComposeScene = ImageComposeScene(
+    ): ImageComposeScene = testScene(
         width = width,
         height = height,
         density = Density(1f),

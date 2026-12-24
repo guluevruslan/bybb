@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -43,6 +42,7 @@ import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.BybbTextField
 import io.github.guluevruslan.bybb.ui.components.ColorRow
 import io.github.guluevruslan.bybb.ui.components.ColorSheet
+import io.github.guluevruslan.bybb.ui.components.ExerciseTile
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.TextAction
@@ -417,25 +417,7 @@ private fun ItemRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(60.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(colors.field)
-                    .padding(4.dp),
-            ) {
-                Figure(
-                    move = item.move,
-                    colors = FigureColors(
-                        body = colors.text,
-                        far = colors.figureFar,
-                        accent = colors.workingMuscle,
-                        plate = colors.restTimer,
-                    ),
-                    animated = false,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+            ExerciseTile(move = item.move)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.name,
