@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.data
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Dao
 import androidx.room3.Delete
 import androidx.room3.Insert
@@ -7,6 +8,12 @@ import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Update
 import kotlinx.coroutines.flow.Flow
+
+data class LastWorkoutRow(
+    @ColumnInfo(name = "program_id") val programId: String,
+    @ColumnInfo(name = "started_at") val startedAt: Long,
+    @ColumnInfo(name = "offset_seconds") val offsetSeconds: Int,
+)
 
 @Dao
 interface WorkoutDao {
@@ -36,6 +43,13 @@ interface WorkoutDao {
             "ORDER BY finished_at DESC, started_at DESC LIMIT 1",
     )
     suspend fun lastFinished(programId: String): WorkoutEntity?
+
+    @Query(
+        "SELECT program_id, MAX(started_at) AS started_at, offset_seconds FROM workout " +
+            "WHERE finished_at IS NOT NULL AND program_id IS NOT NULL " +
+            "GROUP BY program_id",
+    )
+    fun lastFinishedByProgram(): Flow<List<LastWorkoutRow>>
 
     @Insert
     suspend fun insertItems(items: List<WorkoutItemEntity>)
