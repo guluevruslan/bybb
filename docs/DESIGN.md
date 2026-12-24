@@ -87,6 +87,8 @@ Agreed as plans on 24 December 2026, not designed yet.
   with start and pause; minutes can be added or removed by 5, so it also works without the timer. The timer keeps
   running when the user leaves the screen. What is logged is the real time. If the workout is finished while an activity
   has time but was not logged, it is logged automatically. Activities do not count as sets, weight or records.
+  A signal sounds when the planned minutes are reached and the time goes on. A logged activity can be continued and
+  logged again; it always has one result.
 - The picker has two parts, Exercises and Activities. Search looks in both.
 - Colors: six main ones and a simple palette of 24 more. The text and figure colors on it are chosen automatically so
   that they stay readable.
