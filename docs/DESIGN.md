@@ -36,7 +36,8 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
 
 - Programs with an ordered list of exercises. During a workout, exercises are done in any order.
 - One open workout at a time. It survives closing the app.
-- A set is weight and reps, prefilled from the last time and changed with plus and minus. Other exercise types: body
+- A set is weight and reps, prefilled from the last time. Plus and minus change them by a step; tapping the number opens
+  a keypad for an exact value (weight with up to two decimals). Other exercise types: body
   weight, time, distance with time.
 - Warm-up sets are marked and excluded from statistics and records.
 - Rest timer with a notification.
