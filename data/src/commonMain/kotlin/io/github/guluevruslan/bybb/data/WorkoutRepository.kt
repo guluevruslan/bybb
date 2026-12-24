@@ -53,6 +53,7 @@ data class Workout(
     val note: String,
     val rest: RestTimer,
     val items: List<WorkoutItem>,
+    val lastLoggedItemId: String? = null,
 )
 
 class WorkoutRepository(
@@ -221,6 +222,13 @@ class WorkoutRepository(
                     activity = head.toActivityTimer(),
                 )
             }
+        val lastLoggedItemId = rows
+            .filter { it.itemId != null && it.setId != null && it.loggedAt != null }
+            .maxWithOrNull(
+                compareBy<RunningWorkoutRow> { it.loggedAt!! }
+                    .thenBy { it.itemPosition ?: -1 },
+            )
+            ?.itemId
         return Workout(
             id = first.workoutId,
             programId = first.programId,
@@ -230,6 +238,7 @@ class WorkoutRepository(
             note = first.note,
             rest = RestTimer(first.restEndsAt?.let(Instant::fromEpochMilliseconds)),
             items = items,
+            lastLoggedItemId = lastLoggedItemId,
         )
     }
 }

@@ -2,11 +2,11 @@ package io.github.guluevruslan.bybb.ui.log
 
 import androidx.compose.runtime.Composable
 import io.github.guluevruslan.bybb.core.model.SetKind
-import io.github.guluevruslan.bybb.core.workout.LoggedSet
-import io.github.guluevruslan.bybb.core.workout.SetEditor
 import io.github.guluevruslan.bybb.data.LastResult
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
+import io.github.guluevruslan.bybb.data.nextWorkingSetNumber as sharedNextWorkingSetNumber
+import io.github.guluevruslan.bybb.data.preparedSetValues
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.log_last_time
 import io.github.guluevruslan.bybb.ui.home.formatDate
@@ -50,21 +50,16 @@ fun buildLogSlots(
 }
 
 /** The next working set number of an exercise after [sets] are logged. */
-fun nextWorkingSetNumber(sets: List<WorkoutSet>): Int =
-    sets.count { !it.warmUp } + 1
+fun nextWorkingSetNumber(sets: List<WorkoutSet>): Int = sharedNextWorkingSetNumber(sets)
 
 /** A fresh draft prepared by the rules of core for the next set of [item]. */
-fun preparedDraft(item: WorkoutItem, kind: SetKind): LogDraft {
-    val today = item.sets.map { LoggedSet(it.values, it.warmUp) }
-    val lastTime = item.last?.sets?.map { LoggedSet(it.values, it.warmUp) }.orEmpty()
-    return LogDraft(
-        itemId = item.id,
-        kind = kind,
-        weightStepGrams = item.weightStepGrams,
-        values = SetEditor.preparedValues(kind, today, lastTime),
-        warmUp = false,
-    )
-}
+fun preparedDraft(item: WorkoutItem, kind: SetKind): LogDraft = LogDraft(
+    itemId = item.id,
+    kind = kind,
+    weightStepGrams = item.weightStepGrams,
+    values = item.preparedSetValues(kind),
+    warmUp = false,
+)
 
 /** Text of the previous result: its date and the working sets. */
 @Composable

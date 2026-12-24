@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -125,6 +126,7 @@ fun ActivityScreen(
                 ActivityTop(
                     state = state,
                     figureHeight = figureHeight,
+                    wide = landscape,
                     onBack = onBack,
                     onCard = onCard,
                     now = now,
@@ -133,13 +135,14 @@ fun ActivityScreen(
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .widthIn(max = 760.dp)
-                            .fillMaxWidth()
                             .windowInsetsPadding(
                                 WindowInsets.safeDrawing.only(
                                     WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
                                 ),
                             )
+                            .widthIn(max = 760.dp)
+                            .fillMaxWidth()
+                            .testTag("ActivityContent")
                             .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
@@ -239,6 +242,7 @@ private fun rememberActivityNow(timer: ActivityTimer, now: () -> Instant): Mutab
 private fun ActivityTop(
     state: ActivityState,
     figureHeight: Dp,
+    wide: Boolean,
     onBack: () -> Unit,
     onCard: () -> Unit,
     now: () -> Instant,
@@ -264,8 +268,9 @@ private fun ActivityTop(
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 600.dp)
+                .widthIn(max = if (wide) 760.dp else 600.dp)
                 .fillMaxWidth()
+                .testTag("ActivityHeader")
                 .padding(bottom = 14.dp),
         ) {
             ScreenHeader(
