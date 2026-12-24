@@ -5,7 +5,6 @@ import io.github.guluevruslan.bybb.core.schedule.Schedule
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
@@ -43,28 +42,16 @@ class ProgramRepository(
     private val newId: () -> String = { Uuid.random().toString() },
 ) {
     private val programDao = database.programDao()
-    private val workoutDao = database.workoutDao()
+    private val invalidations = database.invalidationTracker.createFlow(
+        "program",
+        "program_day",
+        "program_item",
+        "workout",
+    )
 
-    val programs: Flow<List<Program>> = combine(
-        programDao.all(),
-        programDao.allDays(),
-        programDao.allItems(),
-        workoutDao.lastFinishedByProgram(),
-    ) { programs, days, items, lastWorkouts ->
-        val daysByProgram = days.groupBy { it.programId }
-        val itemsByProgram = items.groupBy { it.programId }
-        val lastByProgram = lastWorkouts.associateBy { it.programId }
-        programs.map { entity ->
-            Program(
-                id = entity.id,
-                name = entity.name,
-                color = ProgramColor(entity.color),
-                schedule = scheduleFrom(entity, daysByProgram[entity.id].orEmpty()),
-                items = itemsByProgram[entity.id].orEmpty().map { it.toProgramItem() },
-                lastWorkout = lastByProgram[entity.id]?.let(::lastWorkoutDate),
-            )
-        }
-    }.distinctUntilChanged()
+    val programs: Flow<List<Program>> = invalidations
+        .map { programDao.snapshot().toPrograms() }
+        .distinctUntilChanged()
 
     fun program(id: String): Flow<Program?> =
         programs.map { list -> list.firstOrNull { it.id == id } }.distinctUntilChanged()
@@ -163,6 +150,22 @@ internal fun cleanName(name: String): String {
     val trimmed = name.trim()
     require(trimmed.isNotEmpty()) { "Name must not be blank" }
     return trimmed
+}
+
+private fun ProgramSnapshot.toPrograms(): List<Program> {
+    val daysByProgram = days.groupBy { it.programId }
+    val itemsByProgram = items.groupBy { it.programId }
+    val lastByProgram = lastWorkouts.associateBy { it.programId }
+    return programs.map { entity ->
+        Program(
+            id = entity.id,
+            name = entity.name,
+            color = ProgramColor(entity.color),
+            schedule = scheduleFrom(entity, daysByProgram[entity.id].orEmpty()),
+            items = itemsByProgram[entity.id].orEmpty().map { it.toProgramItem() },
+            lastWorkout = lastByProgram[entity.id]?.let(::lastWorkoutDate),
+        )
+    }
 }
 
 private fun ProgramItem.toEntity(programId: String): ProgramItemEntity = ProgramItemEntity(

@@ -8,6 +8,13 @@ import androidx.room3.Transaction
 import androidx.room3.Update
 import kotlinx.coroutines.flow.Flow
 
+data class ProgramSnapshot(
+    val programs: List<ProgramEntity>,
+    val days: List<ProgramDayEntity>,
+    val items: List<ProgramItemEntity>,
+    val lastWorkouts: List<LastWorkoutRow>,
+)
+
 @Dao
 interface ProgramDao {
     @Insert
@@ -157,11 +164,17 @@ interface ProgramDao {
     @Query("SELECT * FROM program ORDER BY position")
     fun all(): Flow<List<ProgramEntity>>
 
+    @Query("SELECT * FROM program ORDER BY position")
+    suspend fun allNow(): List<ProgramEntity>
+
     @Query("SELECT * FROM program_day WHERE program_id = :programId ORDER BY day")
     fun days(programId: String): Flow<List<ProgramDayEntity>>
 
     @Query("SELECT * FROM program_day ORDER BY program_id, day")
     fun allDays(): Flow<List<ProgramDayEntity>>
+
+    @Query("SELECT * FROM program_day ORDER BY program_id, day")
+    suspend fun allDaysNow(): List<ProgramDayEntity>
 
     @Query("SELECT * FROM program_day WHERE program_id = :programId ORDER BY day")
     suspend fun daysNow(programId: String): List<ProgramDayEntity>
@@ -208,6 +221,24 @@ interface ProgramDao {
 
     @Query("SELECT * FROM program_item ORDER BY program_id, position")
     fun allItems(): Flow<List<ProgramItemEntity>>
+
+    @Query("SELECT * FROM program_item ORDER BY program_id, position")
+    suspend fun allItemsNow(): List<ProgramItemEntity>
+
+    @Query(
+        "SELECT program_id, MAX(started_at) AS started_at, offset_seconds FROM workout " +
+            "WHERE finished_at IS NOT NULL AND program_id IS NOT NULL " +
+            "GROUP BY program_id",
+    )
+    suspend fun lastFinishedByProgramNow(): List<LastWorkoutRow>
+
+    @Transaction
+    suspend fun snapshot(): ProgramSnapshot = ProgramSnapshot(
+        programs = allNow(),
+        days = allDaysNow(),
+        items = allItemsNow(),
+        lastWorkouts = lastFinishedByProgramNow(),
+    )
 
     @Query("SELECT * FROM program_item WHERE program_id = :programId ORDER BY position")
     suspend fun itemsNow(programId: String): List<ProgramItemEntity>
