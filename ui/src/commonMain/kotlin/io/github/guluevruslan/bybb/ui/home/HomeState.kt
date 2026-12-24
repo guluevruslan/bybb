@@ -25,6 +25,7 @@ data class ProgramCard(
     val color: ProgramColor,
     val move: FigureMove,
     val status: ProgramStatus,
+    val canStart: Boolean = false,
 )
 
 sealed interface ProgramStatus {

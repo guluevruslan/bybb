@@ -85,6 +85,7 @@ class HomeScreenshotTest {
                 color = ProgramColor(0xC4232A),
                 move = FigureMove.BENCH,
                 status = ProgramStatus.Last(LocalDate(2026, 12, 20)),
+                canStart = true,
             ),
             ProgramCard(
                 id = "legs",
@@ -92,6 +93,7 @@ class HomeScreenshotTest {
                 color = ProgramColor(0xFFC61A),
                 move = FigureMove.SQUAT,
                 status = ProgramStatus.Planned(LocalDate(2026, 12, 26), LocalTime(11, 0)),
+                canStart = true,
             ),
             ProgramCard(
                 id = "recovery",
@@ -99,6 +101,7 @@ class HomeScreenshotTest {
                 color = ProgramColor(0x17181A),
                 move = FigureMove.CURL,
                 status = ProgramStatus.Planned(LocalDate(2026, 12, 27), LocalTime(11, 0)),
+                canStart = true,
             ),
             ProgramCard(
                 id = "long",
@@ -106,6 +109,7 @@ class HomeScreenshotTest {
                 color = ProgramColor(0x1F3FD6),
                 move = FigureMove.PULLUP,
                 status = ProgramStatus.Planned(LocalDate(2026, 12, 27), LocalTime(11, 0)),
+                canStart = true,
             ),
         ),
     )
@@ -119,6 +123,7 @@ class HomeScreenshotTest {
             onCreate = {},
             onRestore = {},
             onProgram = {},
+            onStart = {},
             onHistory = {},
         )
     }
@@ -169,6 +174,7 @@ class HomeScreenshotTest {
                     onCreate = { fired += "create" },
                     onRestore = { fired += "restore" },
                     onProgram = { fired += "program:$it" },
+                    onStart = { fired += "start:$it" },
                     onHistory = { fired += "history" },
                 )
             }
@@ -200,6 +206,7 @@ class HomeScreenshotTest {
                     onCreate = { firstFired += "create" },
                     onRestore = { firstFired += "restore" },
                     onProgram = {},
+                    onStart = {},
                     onHistory = {},
                 )
             }

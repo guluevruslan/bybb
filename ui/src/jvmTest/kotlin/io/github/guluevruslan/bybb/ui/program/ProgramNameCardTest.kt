@@ -1,12 +1,15 @@
 package io.github.guluevruslan.bybb.ui.program
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -32,6 +35,19 @@ import kotlin.test.assertTrue
 class ProgramNameCardTest {
     private val ru = Locale.forLanguageTag("ru")
     private val description = "Название программы"
+
+    private class FakeKeyboardController : SoftwareKeyboardController {
+        var showCalls = 0
+        var hideCalls = 0
+
+        override fun show() {
+            showCalls += 1
+        }
+
+        override fun hide() {
+            hideCalls += 1
+        }
+    }
 
     @Composable
     private fun NewProgramHost(
@@ -122,6 +138,36 @@ class ProgramNameCardTest {
             assertTrue(insert.action!!.invoke(AnnotatedString("!")) == true)
             renderFrames(scene)
             assertEquals(listOf("Ноги дома!"), fired)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun tapOnTheFigureWhenAlreadyFocusedShowsTheKeyboard() = withLocale(ru) {
+        val keyboard = FakeKeyboardController()
+        val scene = testScene(390, 844, Density(1f)) {
+            CompositionLocalProvider(LocalSoftwareKeyboardController provides keyboard) {
+                NewProgramHost(initialName = "Ноги дома", onName = {}, onCreate = {})
+            }
+        }
+        try {
+            renderFrames(scene)
+            val first = scene.nodeByDescription(description).boundsInRoot
+            val figureX = first.right + 60f
+            scene.click(figureX, first.center.y)
+            renderFrames(scene)
+            assertTrue(keyboard.showCalls >= 1, "Tap on the figure did not show the keyboard")
+            val afterFirst = keyboard.showCalls
+
+            // The field is focused now; the user hid the keyboard and taps the figure again.
+            val second = scene.nodeByDescription(description).boundsInRoot
+            scene.click(figureX, second.center.y)
+            renderFrames(scene)
+            assertTrue(
+                keyboard.showCalls > afterFirst,
+                "Tap on the figure with the field focused did not show the keyboard",
+            )
         } finally {
             scene.close()
         }

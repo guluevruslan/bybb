@@ -10,7 +10,7 @@
     <string name="continue_workout">Continue workout</string>
     <string name="my_programs">My programs</string>
     <string name="new_program">New program</string>
-    <string name="idle_hint">Open a program to start a workout.</string>
+    <string name="start_workout_card">%1$s: start the workout</string>
     <string name="first_title">Build a program</string>
     <string name="first_body">A program is a set of exercises for one workout, such as Back or Legs. You enter weight and reps later, at the gym.</string>
     <string name="create_program">Create program</string>

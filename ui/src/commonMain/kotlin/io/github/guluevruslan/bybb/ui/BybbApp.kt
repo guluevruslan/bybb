@@ -418,6 +418,25 @@ fun BybbApp(
         var restBusy by remember { mutableStateOf(false) }
         val writes = remember { Mutex() }
 
+        fun startWorkout(programId: String) {
+            if (!startingWorkout) {
+                startingWorkout = true
+                scope.launch {
+                    try {
+                        val newId = workoutActions.start(programId)
+                        state.openWorkout(newId)
+                        markWorkoutPending(newId)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        showMessage(startFailed)
+                    } finally {
+                        startingWorkout = false
+                    }
+                }
+            }
+        }
+
         fun changeItems(change: (List<ProgramItem>) -> List<ProgramItem>) {
             val id = state.programId ?: return
             scope.launch {
@@ -465,6 +484,7 @@ fun BybbApp(
                             onCreate = state::openNewProgram,
                             onRestore = { showMessage(notReady) },
                             onProgram = state::openProgram,
+                            onStart = ::startWorkout,
                             onHistory = { showMessage(notReady) },
                         )
                     }
@@ -624,25 +644,7 @@ fun BybbApp(
                                     )
                                 },
                                 onSchedule = { state.openSchedule(program.schedule.toDraft()) },
-                                onStart = {
-                                    if (!startingWorkout) {
-                                        startingWorkout = true
-                                        val id = program.id
-                                        scope.launch {
-                                            try {
-                                                val newId = workoutActions.start(id)
-                                                state.openWorkout(newId)
-                                                markWorkoutPending(newId)
-                                            } catch (error: CancellationException) {
-                                                throw error
-                                            } catch (_: Exception) {
-                                                showMessage(startFailed)
-                                            } finally {
-                                                startingWorkout = false
-                                            }
-                                        }
-                                    }
-                                },
+                                onStart = { startWorkout(program.id) },
                                 onResume = {
                                     val running = currentWorkout
                                     if (running != null) state.openWorkout(running.id)

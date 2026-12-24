@@ -51,12 +51,14 @@ fun homeState(
             }
         }
         val firstExercise = program.items.firstOrNull()?.exerciseId?.let(library::byId)
+        val hasKnownItem = program.items.any { library.byId(it.exerciseId) != null }
         ProgramCard(
             id = program.id,
             name = program.name,
             color = program.color,
             move = figureMove(firstExercise?.move),
             status = status,
+            canStart = running == null && hasKnownItem,
         )
     },
 )

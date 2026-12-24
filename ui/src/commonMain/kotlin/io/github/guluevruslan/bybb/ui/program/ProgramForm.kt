@@ -46,6 +46,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -227,6 +228,7 @@ internal fun ProgramNameCard(
     val placeholder = stringResource(Res.string.name)
     val description = stringResource(Res.string.program_name)
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     var value by remember {
@@ -248,13 +250,14 @@ internal fun ProgramNameCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
             .background(color.fill(dark).toFormColor())
-            .pointerInput(Unit) {
+            .pointerInput(keyboardController) {
                 detectTapGestures {
                     value = value.copy(
                         selection = TextRange(value.text.length),
                         composition = null,
                     )
                     focusRequester.requestFocus()
+                    keyboardController?.show()
                 }
             }
             .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 14.dp),
