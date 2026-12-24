@@ -1,0 +1,449 @@
+package io.github.guluevruslan.bybb.ui
+
+import androidx.compose.runtime.saveable.SaverScope
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.unit.Density
+import androidx.room3.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.schedule.Schedule
+import io.github.guluevruslan.bybb.data.BybbDatabase
+import io.github.guluevruslan.bybb.data.ExerciseRepository
+import io.github.guluevruslan.bybb.data.NewProgram
+import io.github.guluevruslan.bybb.data.ProgramItem
+import io.github.guluevruslan.bybb.data.ProgramRepository
+import io.github.guluevruslan.bybb.data.WorkoutRepository
+import io.github.guluevruslan.bybb.ui.testing.onUiThread
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.UtcOffset
+import java.io.File
+import java.nio.file.Files
+import java.util.Locale
+import javax.swing.SwingUtilities
+import kotlin.coroutines.CoroutineContext
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+class WorkoutIntegrationTest {
+    private val ru = Locale.forLanguageTag("ru")
+    private val workoutNow = Instant.parse("2026-12-24T18:00:00Z")
+    private val offset = UtcOffset(seconds = 10_800)
+    private val today = LocalDate(2026, 12, 26)
+
+    // Runs continuations on the AWT event thread, where the scene renders and
+    // the composition lives, even when a room query resumes on its own thread.
+    private class SwingDispatcher : CoroutineDispatcher() {
+        override fun isDispatchNeeded(context: CoroutineContext): Boolean =
+            !SwingUtilities.isEventDispatchThread()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            SwingUtilities.invokeLater(block)
+        }
+    }
+
+    private fun openDb(path: String): BybbDatabase =
+        Room.databaseBuilder<BybbDatabase>(name = path)
+            .setDriver(BundledSQLiteDriver())
+            .build()
+
+    private fun programActions(repository: ProgramRepository): ProgramActions =
+        object : ProgramActions {
+            override suspend fun create(new: NewProgram): String = repository.create(new)
+
+            override suspend fun changeItems(
+                id: String,
+                change: (List<ProgramItem>) -> List<ProgramItem>,
+            ) {
+                repository.changeItems(id, change)
+            }
+
+            override suspend fun change(
+                id: String,
+                name: String,
+                color: ProgramColor,
+                change: (List<ProgramItem>) -> List<ProgramItem>,
+            ) {
+                repository.change(id, name, color, change)
+            }
+
+            override suspend fun setSchedule(id: String, schedule: Schedule?) {
+                repository.setSchedule(id, schedule)
+            }
+
+            override suspend fun copy(id: String, name: String): String = repository.copy(id, name)
+
+            override suspend fun delete(id: String) {
+                repository.delete(id)
+            }
+        }
+
+    private fun workoutActions(repository: WorkoutRepository): WorkoutActions =
+        object : WorkoutActions {
+            override suspend fun start(programId: String): String = repository.start(programId)
+
+            override suspend fun finish(id: String) {
+                repository.finish(id)
+            }
+
+            override suspend fun cancel(id: String) {
+                repository.cancel(id)
+            }
+
+            override suspend fun logSet(
+                itemId: String,
+                kind: SetKind,
+                values: SetValues,
+                warmUp: Boolean,
+            ): String = repository.logSet(itemId, kind, values, warmUp)
+
+            override suspend fun correctSet(
+                setId: String,
+                kind: SetKind,
+                values: SetValues,
+                warmUp: Boolean,
+            ) {
+                repository.correctSet(setId, kind, values, warmUp)
+            }
+
+            override suspend fun setDone(itemId: String, done: Boolean) {
+                repository.setDone(itemId, done)
+            }
+
+            override suspend fun extendRest(workoutId: String) {
+                repository.extendRest(workoutId)
+            }
+
+            override suspend fun skipRest(workoutId: String) {
+                repository.skipRest(workoutId)
+            }
+
+            override suspend fun setExerciseNote(exerciseId: String, note: String) {
+                repository.setExerciseNote(exerciseId, note)
+            }
+        }
+
+    private fun openScene(
+        state: AppState,
+        db: BybbDatabase,
+    ): ImageComposeScene {
+        val programs = ProgramRepository(db)
+        val exercises = ExerciseRepository(db)
+        val workouts = WorkoutRepository(
+            database = db,
+            now = { workoutNow },
+            offset = { offset },
+        )
+        val actions = programActions(programs)
+        val workoutActions = workoutActions(workouts)
+        return ImageComposeScene(
+            width = 390,
+            height = 844,
+            density = Density(1f),
+            coroutineContext = SwingDispatcher(),
+        ) {
+            BybbApp(
+                state = state,
+                programs = programs.programs,
+                ownExercises = exercises.own,
+                actions = actions,
+                createExercise = exercises::create,
+                today = today,
+                dark = false,
+                workout = workouts.running,
+                exerciseNotes = workouts.exerciseNotes,
+                workoutActions = workoutActions,
+                now = { workoutNow },
+            )
+        }
+    }
+
+    @Test
+    fun fullWorkoutWithRealRepositorySurvivesRestart() {
+        val previousLocale = Locale.getDefault()
+        Locale.setDefault(ru)
+        val dir = Files.createTempDirectory("bybb-it").toFile()
+        val path = File(dir, "bybb.db").absolutePath
+        var db: BybbDatabase? = null
+        var scene: ImageComposeScene? = null
+        var frameTime = 0L
+        try {
+            db = openDb(path)
+            val firstDb = db
+            val programId = runBlocking {
+                ProgramRepository(firstDb).create(
+                    NewProgram(
+                        name = "Ноги",
+                        color = ProgramColor.MAIN.first(),
+                        schedule = null,
+                        items = listOf(
+                            ProgramItem(
+                                id = "",
+                                exerciseId = "row",
+                                restSeconds = null,
+                                weightStepGrams = 2500,
+                                prepSeconds = null,
+                                plannedMinutes = null,
+                            ),
+                        ),
+                    ),
+                )
+            }
+
+            fun render() {
+                onUiThread {
+                    frameTime += FRAME_NANOS
+                    scene!!.render(frameTime)
+                }
+            }
+
+            fun settle() {
+                repeat(25) { render() }
+            }
+
+            fun nodes(): List<SemanticsNode> {
+                val current = scene!!
+                val result = mutableListOf<SemanticsNode>()
+                fun visit(node: SemanticsNode) {
+                    result += node
+                    node.children.forEach(::visit)
+                }
+                current.semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+                return result
+            }
+
+            fun textOf(node: SemanticsNode): String {
+                val values = if (SemanticsProperties.Text in node.config) {
+                    node.config[SemanticsProperties.Text]
+                } else {
+                    null
+                }
+                return values?.joinToString(" ") { it.text } ?: ""
+            }
+
+            fun descriptionOf(node: SemanticsNode): String {
+                val values = if (SemanticsProperties.ContentDescription in node.config) {
+                    node.config[SemanticsProperties.ContentDescription]
+                } else {
+                    null
+                }
+                return values?.joinToString(" ") ?: ""
+            }
+
+            fun visibleNode(text: String): SemanticsNode {
+                val visible = nodes().filter { node ->
+                    node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+                }
+                return visible.firstOrNull { textOf(it) == text }
+                    ?: visible.firstOrNull { textOf(it).contains(text) }
+                    ?: error("Node '$text' was not found")
+            }
+
+            fun waitUntil(what: String, timeoutMs: Long = 10_000, condition: () -> Boolean) {
+                val deadline = System.currentTimeMillis() + timeoutMs
+                while (true) {
+                    if (onUiThread {
+                            frameTime += FRAME_NANOS
+                            scene!!.render(frameTime)
+                            condition()
+                        }
+                    ) {
+                        return
+                    }
+                    if (System.currentTimeMillis() > deadline) {
+                        val seen = onUiThread {
+                            nodes().filter { it.boundsInRoot.width > 0f }.map {
+                                textOf(it) + "|" + descriptionOf(it)
+                            }
+                        }
+                        error("Timed out waiting for $what; visible: $seen")
+                    }
+                    Thread.sleep(2)
+                }
+            }
+
+            fun clickText(text: String) {
+                onUiThread {
+                    val node = visibleNode(text)
+                    val center: Offset = node.boundsInRoot.center
+                    scene!!.sendPointerEvent(PointerEventType.Press, center)
+                    frameTime += FRAME_NANOS
+                    scene!!.render(frameTime)
+                    scene!!.sendPointerEvent(PointerEventType.Release, center)
+                    frameTime += FRAME_NANOS
+                    scene!!.render(frameTime)
+                }
+            }
+
+            fun <T> awaitFlow(what: String, flow: Flow<T>, predicate: (T) -> Boolean): T =
+                runBlocking {
+                    withTimeout(10_000) { flow.first(predicate) }
+                }
+
+            // Session 1: start the workout and log two sets.
+            val running = WorkoutRepository(
+                database = firstDb,
+                now = { workoutNow },
+                offset = { offset },
+            ).running
+            val state = AppState()
+            onUiThread { scene = openScene(state, firstDb) }
+            waitUntil("home program card") {
+                nodes().any {
+                    descriptionOf(it) == "Ноги" && it.boundsInRoot.width > 0f
+                }
+            }
+            onUiThread { state.openProgram(programId) }
+            settle()
+            clickText("Начать тренировку")
+            waitUntil("workout screen") { state.screen == AppScreen.Workout }
+            waitUntil("workout row") {
+                nodes().any { textOf(it).contains("Тяга штанги в наклоне") && it.boundsInRoot.width > 0f }
+            }
+            settle()
+            clickText("Тяга штанги в наклоне")
+            waitUntil("log screen") { state.screen == AppScreen.Log }
+            settle()
+            waitUntil("first log button") {
+                nodes().any { textOf(it) == "Записать подход 1" && it.boundsInRoot.width > 0f }
+            }
+
+            onUiThread {
+                state.log = state.log!!.copy(values = SetValues(weightGrams = 60_000, reps = 8))
+            }
+            render()
+            clickText("Записать подход 1")
+            awaitFlow("stored first set", running) { workout ->
+                workout?.items?.singleOrNull()?.sets?.size == 1
+            }
+            waitUntil("second log button") {
+                nodes().any { textOf(it) == "Записать подход 2" && it.boundsInRoot.width > 0f }
+            }
+            onUiThread {
+                state.log = state.log!!.copy(values = SetValues(weightGrams = 60_000, reps = 8))
+            }
+            render()
+            clickText("Записать подход 2")
+            awaitFlow("stored second set", running) { workout ->
+                workout?.items?.singleOrNull()?.sets?.size == 2
+            }
+            waitUntil("third log button") {
+                nodes().any { textOf(it) == "Записать подход 3" && it.boundsInRoot.width > 0f }
+            }
+
+            // Close the scene and the database, restore the state from the Saver.
+            val saved = onUiThread {
+                with(AppState.Saver) {
+                    with(SaverScope { true }) { save(state) }
+                }
+            }
+            onUiThread { scene!!.close() }
+            scene = null
+            firstDb.close()
+            db = null
+
+            // Session 2: reopen the same database and the restored state.
+            val secondDb = openDb(path)
+            db = secondDb
+            val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+            assertEquals(AppScreen.Log, restored.screen)
+            val runningAgain = WorkoutRepository(
+                database = secondDb,
+                now = { workoutNow },
+                offset = { offset },
+            ).running
+            onUiThread { scene = openScene(restored, secondDb) }
+            waitUntil("restored log screen") {
+                nodes().any { textOf(it) == "Записать подход 3" && it.boundsInRoot.width > 0f }
+            }
+
+            onUiThread {
+                restored.log = restored.log!!.copy(values = SetValues(weightGrams = 62_500, reps = 8))
+            }
+            render()
+            clickText("Записать подход 3")
+            awaitFlow("stored third set", runningAgain) { workout ->
+                workout?.items?.singleOrNull()?.sets?.size == 3
+            }
+            waitUntil("correct previous") {
+                nodes().any { textOf(it) == "Исправить прошлый" && it.boundsInRoot.width > 0f }
+            }
+
+            clickText("Исправить прошлый")
+            waitUntil("correction draft") { restored.log?.correction != null }
+            onUiThread {
+                restored.log = restored.log!!.copy(values = SetValues(weightGrams = 61_000, reps = 8))
+            }
+            render()
+            clickText("Сохранить исправление")
+            awaitFlow("corrected set", runningAgain) { workout ->
+                val sets = workout?.items?.singleOrNull()?.sets.orEmpty()
+                sets.size == 3 && sets.last().values.weightGrams == 61_000
+            }
+            waitUntil("correction saved") { restored.log?.correction == null }
+
+            // Finish the exercise and return to the workout.
+            waitUntil("finish exercise button") {
+                nodes().any { textOf(it) == "Закончить упражнение" && it.boundsInRoot.width > 0f }
+            }
+            clickText("Закончить упражнение")
+            waitUntil("workout screen again") { restored.screen == AppScreen.Workout }
+            awaitFlow("done item", runningAgain) { workout ->
+                workout?.items?.singleOrNull()?.done == true
+            }
+            settle()
+
+            // Finish the workout and return home.
+            clickText("Завершить тренировку")
+            waitUntil("home screen") { restored.screen == AppScreen.Home }
+            awaitFlow("finished workout", runningAgain) { it == null }
+            waitUntil("home last workout date") {
+                nodes().any { textOf(it) == "Была 24 декабря" && it.boundsInRoot.width > 0f }
+            }
+
+            // The stored data: three sets, no running workout.
+            val workoutDao = secondDb.workoutDao()
+            val finished = runBlocking { workoutDao.lastFinished(programId) }
+            assertNotNull(finished)
+            assertEquals(false, finished.finishedAt == null)
+            val items = runBlocking { workoutDao.itemsNow(finished.id) }
+            assertEquals(1, items.size)
+            assertTrue(items.single().done)
+            val sets = runBlocking { workoutDao.setsNow(items.single().id) }
+            assertEquals(3, sets.size)
+            assertEquals(
+                listOf(
+                    Triple(60_000, 8, false),
+                    Triple(60_000, 8, false),
+                    Triple(61_000, 8, false),
+                ),
+                sets.map { Triple(it.weightGrams, it.reps, it.warmUp) },
+            )
+            assertEquals(0, runBlocking { workoutDao.activeCount() })
+            assertTrue(runBlocking { workoutDao.active().first() } == null)
+            assertNotNull(runBlocking { secondDb.programDao().byId(programId) })
+        } finally {
+            scene?.let { current -> onUiThread { runCatching { current.close() } } }
+            runCatching { db?.close() }
+            dir.deleteRecursively()
+            Locale.setDefault(previousLocale)
+        }
+    }
+
+    private companion object {
+        const val FRAME_NANOS = 16_000_000L
+    }
+}

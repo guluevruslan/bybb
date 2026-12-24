@@ -21,11 +21,16 @@ sealed interface LogInput {
     data class Duration(val draft: DurationDraft) : LogInput
 }
 
-/** The set being corrected and the values that were prepared before it. */
+/**
+ * The set being corrected, its stored values and the values that were
+ * prepared before the correction started.
+ */
 data class LogCorrection(
     val setId: String,
     val savedValues: SetValues,
     val savedWarmUp: Boolean,
+    val originalValues: SetValues = SetValues(),
+    val originalWarmUp: Boolean = false,
 )
 
 /**
@@ -251,6 +256,8 @@ data class LogDraft(
                 setId = set.id,
                 savedValues = values,
                 savedWarmUp = warmUp,
+                originalValues = set.values,
+                originalWarmUp = set.warmUp,
             ),
             field = null,
             input = null,
@@ -281,13 +288,34 @@ data class LogDraft(
     /**
      * Called after a set is logged: a warm-up flag resets and the prepared
      * values follow the rule with the just logged set counted. After a
-     * correction the saved values return instead.
+     * correction [sets] are the sets with the corrected one already replaced:
+     * if the saved values were still the prepared ones, they are prepared anew
+     * from these sets; if the user had changed them, the saved values return.
      */
     fun afterLog(sets: List<WorkoutSet>, last: List<WorkoutSet>): LogDraft {
         val saved = correction
         if (saved != null) {
+            val lastTime = last.map { LoggedSet(it.values, it.warmUp) }
+            val before = sets.map { set ->
+                val original = if (set.id == saved.setId) {
+                    set.copy(values = saved.originalValues, warmUp = saved.originalWarmUp)
+                } else {
+                    set
+                }
+                LoggedSet(original.values, original.warmUp)
+            }
+            val preparedBefore = SetEditor.preparedValues(kind, before, lastTime)
+            val nextValues = if (saved.savedValues == preparedBefore) {
+                SetEditor.preparedValues(
+                    kind,
+                    sets.map { LoggedSet(it.values, it.warmUp) },
+                    lastTime,
+                )
+            } else {
+                saved.savedValues
+            }
             return copy(
-                values = saved.savedValues,
+                values = nextValues,
                 warmUp = saved.savedWarmUp,
                 correction = null,
                 field = null,

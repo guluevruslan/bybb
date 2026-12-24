@@ -18,6 +18,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -28,13 +34,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
@@ -150,12 +159,18 @@ fun LogScreen(
     val nowTime = restNow.value
     val keypadOpen = state.draft.field != null
     val restRunning = state.rest.isRunning(nowTime)
+    var noteFocused by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
+    val typingNote = noteFocused && imeVisible
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(colors.background),
     ) {
+        // BoxWithConstraints measures the full window so that the landscape
+        // check and the figure height do not change when the keyboard opens.
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val landscape = maxHeight < 480.dp
             val figureHeight = when {
@@ -164,8 +179,8 @@ fun LogScreen(
                 else -> 138.dp
             }
             val scroll = rememberScrollState()
-            LaunchedEffect(keypadOpen, scroll.maxValue) {
-                if (keypadOpen && scroll.maxValue > 0) {
+            LaunchedEffect(keypadOpen, typingNote, scroll.maxValue) {
+                if ((keypadOpen || typingNote) && scroll.maxValue > 0) {
                     scroll.scrollTo(scroll.maxValue)
                 }
             }
@@ -186,7 +201,12 @@ fun LogScreen(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(
+                                WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
+                            ),
+                        ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Column(
@@ -248,19 +268,24 @@ fun LogScreen(
                                         onDraft = onDraft,
                                         onCorrect = onCorrect,
                                     )
-                                    NoteField(state.note, onNote)
+                                    NoteField(
+                                        note = state.note,
+                                        onNote = onNote,
+                                        onFocus = { noteFocused = it },
+                                    )
                                 }
                             }
                         }
                     }
-                    if (!keypadOpen && restRunning) {
+                    val bottomBarVisible = !keypadOpen && !typingNote
+                    if (bottomBarVisible && restRunning) {
                         RestBar(
                             rest = state.rest,
                             nowState = restNow,
                             onExtend = onExtend,
                             onSkip = onSkip,
                         )
-                    } else if (!keypadOpen && state.canFinish) {
+                    } else if (bottomBarVisible && state.canFinish) {
                         FinishButton(onFinish)
                     }
                 }
@@ -321,7 +346,8 @@ private fun LogTop(
         modifier = Modifier
             .fillMaxWidth()
             .background(colors.primaryFill)
-            .statusBarsPadding(),
+            .statusBarsPadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
@@ -335,24 +361,27 @@ private fun LogTop(
                 onBack = onBack,
                 color = onPrimary,
                 trailing = {
-                    if (keypadOpen && restRunning) {
-                        Text(
-                            text = stringResource(
-                                Res.string.log_rest,
-                                Format.duration(remainingSeconds(state.rest, nowTime)),
-                            ),
-                            style = clockStyle,
-                            color = onPrimary,
-                            maxLines = 1,
-                            modifier = Modifier.padding(end = 8.dp),
-                        )
-                    } else {
-                        WorkoutClock(
-                            startedAt = state.header.startedAt,
-                            now = now,
-                            style = clockStyle,
-                            color = onPrimary,
-                        )
+                    // ScreenHeader has 8 dp end padding; another 8 dp put the
+                    // trailing text on the 16 dp line of the content below.
+                    Box(modifier = Modifier.padding(end = 8.dp)) {
+                        if (keypadOpen && restRunning) {
+                            Text(
+                                text = stringResource(
+                                    Res.string.log_rest,
+                                    Format.duration(remainingSeconds(state.rest, nowTime)),
+                                ),
+                                style = clockStyle,
+                                color = onPrimary,
+                                maxLines = 1,
+                            )
+                        } else {
+                            WorkoutClock(
+                                startedAt = state.header.startedAt,
+                                now = now,
+                                style = clockStyle,
+                                color = onPrimary,
+                            )
+                        }
                     }
                 },
             )
@@ -909,7 +938,7 @@ private fun StepRow(
 }
 
 @Composable
-private fun NoteField(note: String, onNote: (String) -> Unit) {
+private fun NoteField(note: String, onNote: (String) -> Unit, onFocus: (Boolean) -> Unit) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     val label = stringResource(Res.string.log_note)
@@ -927,6 +956,7 @@ private fun NoteField(note: String, onNote: (String) -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 44.dp)
+                .onFocusChanged { onFocus(it.isFocused) }
                 .semantics { contentDescription = label },
             textStyle = textStyle,
             singleLine = false,

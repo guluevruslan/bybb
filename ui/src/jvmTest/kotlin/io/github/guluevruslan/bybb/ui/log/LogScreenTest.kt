@@ -504,6 +504,31 @@ class LogScreenTest {
         }
     }
 
+    @Test
+    fun headerClockAndRestTextEndOnTheContentRightLine() = withLocale(ru) {
+        val host = Host(draft = mutableStateOf(draft()), at = mutableStateOf(nowAt))
+        val scene = scene(host)
+        try {
+            val clock = scene.nodeByText("0:34").boundsInRoot
+            assertEquals(374f, clock.right, 1f)
+        } finally {
+            scene.close()
+        }
+
+        val restHost = Host(
+            draft = mutableStateOf(draft().open(LogField.FIRST)),
+            rest = mutableStateOf(RestTimer(nowAt + 72.seconds)),
+            at = mutableStateOf(nowAt),
+        )
+        val restScene = scene(restHost)
+        try {
+            val rest = restScene.nodeByText("Отдых 1:12").boundsInRoot
+            assertEquals(374f, rest.right, 1f)
+        } finally {
+            restScene.close()
+        }
+    }
+
     private fun sizedScene(width: Int, height: Int, fontScale: Float, host: Host): ImageComposeScene =
         testScene(
             width = width,

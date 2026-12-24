@@ -7,8 +7,13 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.data.LastResult
+import io.github.guluevruslan.bybb.data.WorkoutItem
+import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
+import io.github.guluevruslan.bybb.ui.log.LogField
 import io.github.guluevruslan.bybb.ui.own.OwnDraft
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
 import io.github.guluevruslan.bybb.ui.schedule.ReminderChoice
@@ -17,6 +22,7 @@ import io.github.guluevruslan.bybb.ui.schedule.ScheduleMode
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleSheet
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleSheetState
 import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -1884,6 +1890,219 @@ class AppStateTest {
         assertEquals(AppScreen.Home, restored.screen)
         assertNull(restored.workoutId)
         assertFalse(restored.canGoBack)
+    }
+
+    private fun logItem(
+        id: String = "i-row",
+        sets: List<WorkoutSet> = emptyList(),
+        last: LastResult? = null,
+    ) = WorkoutItem(
+        id = id,
+        exerciseId = "row",
+        restSeconds = null,
+        weightStepGrams = 2500,
+        prepSeconds = null,
+        plannedMinutes = null,
+        done = false,
+        sets = sets,
+        last = last,
+    )
+
+    @Test
+    fun openLogWorksOnlyFromCleanWorkoutAndPreparesDraft() {
+        val state = AppState()
+        val item = logItem(
+            last = LastResult(
+                date = LocalDate(2026, 12, 21),
+                sets = listOf(
+                    WorkoutSet("l1", SetValues(weightGrams = 60_000, reps = 9), warmUp = false),
+                ),
+            ),
+        )
+        state.openLog(item, SetKind.WEIGHT_REPS)
+        assertEquals(AppScreen.Home, state.screen)
+        assertNull(state.log)
+
+        state.openWorkout("w1")
+        state.openMenu()
+        state.openLog(item, SetKind.WEIGHT_REPS)
+        assertEquals(AppScreen.Workout, state.screen)
+        assertNull(state.log)
+        state.closeMenu()
+
+        state.openLog(item, SetKind.WEIGHT_REPS)
+        assertEquals(AppScreen.Log, state.screen)
+        assertEquals("Home/Workout:w1/Log:i-row", state.screenPaths.last())
+        val draft = assertNotNull(state.log)
+        assertEquals("i-row", draft.itemId)
+        assertEquals(SetKind.WEIGHT_REPS, draft.kind)
+        assertEquals(2500, draft.weightStepGrams)
+        assertEquals(SetValues(weightGrams = 60_000, reps = 9), draft.values)
+        assertFalse(draft.warmUp)
+        assertNull(draft.field)
+        assertNull(draft.correction)
+        val token = state.logId
+
+        // A second call on the log screen does nothing.
+        state.openLog(logItem(id = "i-squat"), SetKind.WEIGHT_REPS)
+        assertEquals(AppScreen.Log, state.screen)
+        assertEquals(token, state.logId)
+        assertEquals("i-row", state.log?.itemId)
+
+        // Back leaves the log; the next open prepares the draft again.
+        state.back()
+        assertEquals(AppScreen.Workout, state.screen)
+        assertNull(state.log)
+        val changed = logItem(
+            sets = listOf(WorkoutSet("s1", SetValues(weightGrams = 70_000, reps = 5), warmUp = false)),
+        )
+        state.openLog(changed, SetKind.WEIGHT_REPS)
+        assertEquals(SetValues(weightGrams = 70_000, reps = 5), state.log?.values)
+        assertTrue(state.logId != token)
+    }
+
+    @Test
+    fun backFromLogClosesKeypadThenCancelsCorrectionThenLeaves() {
+        val state = AppState()
+        state.openWorkout("w1")
+        state.openLog(logItem(), SetKind.WEIGHT_REPS)
+        val original = assertNotNull(state.log)
+        val set = WorkoutSet("s1", SetValues(weightGrams = 50_000, reps = 10), warmUp = true)
+        state.log = original
+            .startCorrection(set)
+            .open(LogField.FIRST)
+            .digit('7')
+        assertEquals(LogField.FIRST, state.log?.field)
+        assertNotNull(state.log?.correction)
+
+        state.back()
+        assertEquals(AppScreen.Log, state.screen)
+        assertNull(state.log?.field)
+        assertNull(state.log?.input)
+        assertNotNull(state.log?.correction)
+        assertEquals(7000, state.log?.values?.weightGrams)
+
+        state.back()
+        assertEquals(AppScreen.Log, state.screen)
+        assertNull(state.log?.correction)
+        assertEquals(original.values, state.log?.values)
+        assertFalse(state.log?.warmUp ?: true)
+
+        state.back()
+        assertEquals(AppScreen.Workout, state.screen)
+        assertNull(state.log)
+        assertTrue(state.canGoBack)
+    }
+
+    @Test
+    fun cardFromLogKeepsDraftAndBackReturnsToLog() {
+        val state = AppState()
+        state.openCardFromLog("row")
+        assertEquals(AppScreen.Home, state.screen)
+
+        state.openWorkout("w1")
+        state.openLog(logItem(), SetKind.WEIGHT_REPS)
+        val draft = assertNotNull(state.log).copy(
+            values = SetValues(weightGrams = 61_250, reps = 8),
+            warmUp = true,
+        )
+        state.log = draft
+
+        state.openCardFromLog("row")
+        assertEquals(AppScreen.Card, state.screen)
+        assertEquals("row", state.cardId)
+        assertTrue(state.cardFromSheet)
+        assertEquals(draft, state.log)
+        assertEquals("Home/Workout:w1/Log:i-row/Card:row", state.screenPaths.last())
+
+        // A second call on the card does nothing.
+        state.openCardFromLog("squat")
+        assertEquals("row", state.cardId)
+
+        state.back()
+        assertEquals(AppScreen.Log, state.screen)
+        assertNull(state.cardId)
+        assertFalse(state.cardFromSheet)
+        assertEquals(draft, state.log)
+
+        state.back()
+        assertEquals(AppScreen.Workout, state.screen)
+        assertNull(state.log)
+    }
+
+    @Test
+    fun leaveWorkoutAndOpenWorkoutResetLog() {
+        val state = AppState()
+        state.openWorkout("w1")
+        state.openLog(logItem(), SetKind.WEIGHT_REPS)
+        assertNotNull(state.log)
+
+        state.leaveWorkout("w1")
+        assertEquals(AppScreen.Home, state.screen)
+        assertNull(state.log)
+
+        state.openWorkout("w1")
+        state.openLog(logItem(), SetKind.WEIGHT_REPS)
+        assertNotNull(state.log)
+        state.openWorkout("w2")
+        assertEquals(AppScreen.Workout, state.screen)
+        assertEquals(listOf(AppScreen.Home, AppScreen.Workout), state.screens)
+        assertNull(state.log)
+    }
+
+    @Test
+    fun saverKeepsLogDraftValuesFieldAndCorrection() {
+        val state = AppState()
+        state.openWorkout("w1")
+        state.openLog(logItem(), SetKind.WEIGHT_REPS)
+        val original = assertNotNull(state.log)
+        val set = WorkoutSet("s1", SetValues(weightGrams = 50_000, reps = 10), warmUp = true)
+        state.log = original
+            .startCorrection(set)
+            .open(LogField.FIRST)
+            .digit('7')
+            .digit('5')
+            .separator()
+        val token = state.logId
+        val before = assertNotNull(state.log)
+
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+
+        assertEquals(AppScreen.Log, restored.screen)
+        assertEquals("Home/Workout:w1/Log:i-row", restored.screenPaths.last())
+        assertEquals(token, restored.logId)
+        val draft = assertNotNull(restored.log)
+        assertEquals(before.values, draft.values)
+        assertTrue(draft.warmUp)
+        assertEquals(LogField.FIRST, draft.field)
+        assertNull(draft.input)
+        val correction = assertNotNull(draft.correction)
+        assertEquals("s1", correction.setId)
+        assertEquals(original.values, correction.savedValues)
+        assertFalse(correction.savedWarmUp)
+        assertEquals(SetValues(weightGrams = 50_000, reps = 10), correction.originalValues)
+        assertTrue(correction.originalWarmUp)
+
+        restored.back()
+        assertEquals(AppScreen.Log, restored.screen)
+        assertNull(restored.log?.field)
+        assertNotNull(restored.log?.correction)
+        restored.back()
+        assertEquals(AppScreen.Log, restored.screen)
+        assertNull(restored.log?.correction)
+        assertEquals(original.values, restored.log?.values)
+        restored.back()
+        assertEquals(AppScreen.Workout, restored.screen)
+        assertNull(restored.log)
+    }
+
+    @Test
+    fun saverWithoutLogKeepsWorkoutScreen() {
+        val state = AppState()
+        state.openWorkout("w1")
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+        assertEquals(AppScreen.Workout, restored.screen)
+        assertNull(restored.log)
     }
 
     private fun entry(id: String): CatalogExercise = requireNotNull(Catalog.byId(id))
