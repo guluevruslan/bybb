@@ -42,8 +42,9 @@ import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.BybbTextField
 import io.github.guluevruslan.bybb.ui.components.ColorRow
 import io.github.guluevruslan.bybb.ui.components.ColorSheet
-import io.github.guluevruslan.bybb.ui.components.ExerciseTile
+import io.github.guluevruslan.bybb.ui.components.ItemRow
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
+import io.github.guluevruslan.bybb.ui.components.ScheduleRow
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.figure.Figure
@@ -59,7 +60,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.exercises_section
 import io.github.guluevruslan.bybb.ui.generated.resources.name
 import io.github.guluevruslan.bybb.ui.generated.resources.name_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.new_program
-import io.github.guluevruslan.bybb.ui.generated.resources.schedule
 import io.github.guluevruslan.bybb.ui.generated.resources.schedule_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
 import io.github.guluevruslan.bybb.ui.generated.resources.untitled
@@ -260,55 +260,6 @@ private fun PreviewCard(state: NewProgramState) {
 }
 
 @Composable
-private fun ScheduleRow(
-    text: String,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 62.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(colors.field)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(Res.string.schedule),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W600,
-                    fontSize = 16.sp,
-                    lineHeight = 21.6.sp,
-                ),
-                color = colors.text,
-            )
-            Text(
-                text = text,
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W400,
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
-                ),
-                color = colors.secondaryText,
-            )
-        }
-        BybbIcon(
-            icon = BybbIconKind.NEXT,
-            contentDescription = null,
-            size = 22.dp,
-            color = colors.text,
-        )
-    }
-}
-
-@Composable
 private fun ExercisesSection(
     items: List<NewProgramItem>,
     onAddItem: () -> Unit,
@@ -336,7 +287,9 @@ private fun ExercisesSection(
             Column(modifier = Modifier.fillMaxWidth()) {
                 items.forEach { item ->
                     ItemRow(
-                        item = item,
+                        name = item.name,
+                        details = item.details,
+                        move = item.move,
                         onClick = { onItem(item.id) },
                     )
                 }
@@ -398,60 +351,5 @@ private fun ChooseButton(onClick: () -> Unit) {
                 color = colors.primaryText,
             )
         }
-    }
-}
-
-@Composable
-private fun ItemRow(
-    item: NewProgramItem,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            ExerciseTile(move = item.move)
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.name,
-                    style = TextStyle(
-                        fontFamily = typography.bodyFont,
-                        fontWeight = FontWeight.W600,
-                        fontSize = 16.sp,
-                        lineHeight = 21.6.sp,
-                    ),
-                    color = colors.text,
-                )
-                Text(
-                    text = item.details,
-                    style = TextStyle(
-                        fontFamily = typography.bodyFont,
-                        fontWeight = FontWeight.W400,
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                    ),
-                    color = colors.secondaryText,
-                )
-            }
-            BybbIcon(
-                icon = BybbIconKind.NEXT,
-                contentDescription = null,
-                size = 22.dp,
-                color = colors.text,
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(colors.line),
-        )
     }
 }

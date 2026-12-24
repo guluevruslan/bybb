@@ -120,4 +120,43 @@
     <string name="add_to_program">Добавить в программу</string>
     <string name="save">Сохранить</string>
     <string name="remove_from_program">Убрать из программы</string>
+    <string name="menu">Меню</string>
+    <string name="edit">Изменить</string>
+    <string name="exercise_or_activity">Упражнение или занятие</string>
+    <string name="start_workout">Начать тренировку</string>
+    <string name="add_exercise_first">Сначала добавьте упражнение или занятие</string>
+    <string name="running_this">Тренировка по этой программе уже идёт</string>
+    <string name="running_other">Сейчас идёт «%1$s», сначала завершите её</string>
+    <string name="keep">Оставить</string>
+    <string name="no_exercises">Упражнений пока нет</string>
+    <string name="schedule_none">Не задано</string>
+    <string name="every_day">Каждый день</string>
+    <string name="every_month">Каждый месяц: %1$s</string>
+    <plurals name="exercises_count">
+        <item quantity="one">%1$d упражнение</item>
+        <item quantity="few">%1$d упражнения</item>
+        <item quantity="many">%1$d упражнений</item>
+        <item quantity="other">%1$d упражнения</item>
+    </plurals>
+    <plurals name="activities_count">
+        <item quantity="one">%1$d занятие</item>
+        <item quantity="few">%1$d занятия</item>
+        <item quantity="many">%1$d занятий</item>
+        <item quantity="other">%1$d занятия</item>
+    </plurals>
+    <plurals name="every_days">
+        <item quantity="one">Каждый %1$d день</item>
+        <item quantity="few">Каждые %1$d дня</item>
+        <item quantity="many">Каждые %1$d дней</item>
+        <item quantity="other">Каждые %1$d дня</item>
+    </plurals>
+    <string-array name="weekdays_short">
+        <item>Пн</item>
+        <item>Вт</item>
+        <item>Ср</item>
+        <item>Чт</item>
+        <item>Пт</item>
+        <item>Сб</item>
+        <item>Вс</item>
+    </string-array>
 </resources>
