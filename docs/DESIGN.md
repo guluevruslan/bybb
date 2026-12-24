@@ -11,8 +11,9 @@ supplements, the menstrual cycle, activity and sleep.
 ## Decisions
 
 - **Data stays on the device.** No account, no server of our own. The app works fully offline.
-- **Backup is required.** The user can restore everything on a new phone through their own Google (Android) or Apple
-  (iOS) storage, and can also save a backup to a file. The exact mechanism and its encryption are open.
+- **Backup is required.** On Android it is the system backup to the user's own Google account plus manual saving to a file
+  and restoring from it. No separate sign-in. On iOS the same role goes to the user's iCloud.
+- **Minimum Android version:** Android 10 (API 29).
 - **Kotlin Multiplatform from the first day**, with shared logic and Compose Multiplatform UI.
 - **Languages:** Russian and English in the first version, more later. No text is hard-coded.
 - **App lock** by fingerprint or face.
@@ -43,6 +44,8 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
   weight, time, distance with time.
 - Creating an exercise: name, a similar movement for the picture, muscle group, what is logged in a set, and a color for
   the picture. Creating a program: name, color and exercises. The program color marks its workouts in the calendar.
+  Both forms open empty; the create button works once the required fields are filled (name, and muscle group for an
+  exercise). The exercise picker opens with nothing chosen.
 - Warm-up sets are marked and excluded from statistics and records.
 - Rest timer with a notification. Only logging a new set starts it, and only the user's +30 s or skip changes it.
   Correcting a set, typing numbers, leaving the screen or closing the app does not affect it. While the keypad covers
@@ -127,7 +130,6 @@ in the dark theme), light `#E4E4E0`. The database stores the name of the color, 
 
 ## Open questions
 
-- Minimum Android version. Proposal: Android 10 (API 29).
-- Backup. Proposal: Android system backup to the user's Google account plus manual export to a file. System backup has a
-  size limit, so progress photos will need another way. To be checked before implementation.
+- Backup details to check before implementation: the size limit of the system backup (progress photos will need another
+  way), its encryption, and whether the app can show the time of the last backup as in the mockup.
 - Main navigation once the other sections exist.
