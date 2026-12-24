@@ -1,6 +1,6 @@
 package io.github.guluevruslan.bybb.ui.home
 
-import androidx.compose.ui.ImageComposeScene
+import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -67,7 +67,7 @@ class StatusTextTest {
 
     private fun collect(status: ProgramStatus): String {
         var result: String? = null
-        val scene = ImageComposeScene(width = 1, height = 1) {
+        val scene = testScene(width = 1, height = 1) {
             result = statusText(status, today)
         }
         try {

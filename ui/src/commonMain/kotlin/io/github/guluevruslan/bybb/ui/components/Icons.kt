@@ -30,6 +30,8 @@ enum class BybbIconKind(val path: String) {
     CLOCK("M12 4 A8 8 0 1 0 12 20 A8 8 0 1 0 12 4 M12 8 V12 L15 14"),
     BACK("M15 5 L8 12 L15 19"),
     NEXT("M9 5 L16 12 L9 19"),
+    SEARCH("M11 4 A7 7 0 1 0 11 18 A7 7 0 1 0 11 4 M16 16 L20 20"),
+    CHECK("M5 12.5 L10 17.5 L19 7"),
 }
 
 @Composable

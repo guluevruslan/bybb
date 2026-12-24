@@ -65,4 +65,23 @@
     <string name="close">Close</string>
     <string name="screen_not_ready">This screen is not ready yet</string>
     <string name="save_program_failed">Could not save the program</string>
+    <string name="picker_search_hint">Name in English or Russian</string>
+    <string name="picker_find">Find an exercise</string>
+    <string name="section_exercises">Exercises</string>
+    <string name="section_activities">Activities</string>
+    <string name="group_all">All</string>
+    <string name="group_back">Back</string>
+    <string name="group_chest">Chest</string>
+    <string name="group_legs">Legs</string>
+    <string name="group_shoulders">Shoulders</string>
+    <string name="group_arms">Arms</string>
+    <string name="group_abs">Abs</string>
+    <string name="group_cardio">Cardio</string>
+    <string name="add_named">Add: %1$s</string>
+    <string name="remove_named">Remove: %1$s</string>
+    <string name="picker_none">There is no such exercise</string>
+    <string name="create_own_exercise">Create your own exercise</string>
+    <string name="create_own_activity">Create your own activity</string>
+    <string name="picker_done">Done, chosen: %1$d</string>
+    <string name="picker_done_short">Done: %1$d</string>
 </resources>

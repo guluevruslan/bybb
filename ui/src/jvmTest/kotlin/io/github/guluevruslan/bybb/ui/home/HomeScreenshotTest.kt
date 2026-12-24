@@ -1,7 +1,6 @@
 package io.github.guluevruslan.bybb.ui.home
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
@@ -10,6 +9,7 @@ import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.screenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
+import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.datetime.LocalDate
@@ -160,7 +160,7 @@ class HomeScreenshotTest {
     @Test
     fun callbacksFire() = withLocale(Locale.forLanguageTag("ru")) {
         val fired = mutableSetOf<String>()
-        val scene = ImageComposeScene(width = 390, height = 844, density = Density(1f)) {
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbTheme(dark = false) {
                 HomeScreen(
                     state = runningState,
@@ -191,7 +191,7 @@ class HomeScreenshotTest {
         assertTrue("history" in fired, "History did not fire: $fired")
 
         val firstFired = mutableSetOf<String>()
-        val firstScene = ImageComposeScene(width = 390, height = 844, density = Density(1f)) {
+        val firstScene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbTheme(dark = false) {
                 HomeScreen(
                     state = firstState,
