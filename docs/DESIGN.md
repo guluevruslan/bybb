@@ -52,8 +52,18 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
     plan), or on chosen dates of each month (a date missing in a short month means its last day);
   - a day only, or a day and a time; on weekdays the time can differ by day;
   - a reminder: with a time 1 hour before, 30 minutes before or at the start; with a day only at 9:00 that day or at
-    20:00 the day before; or none. No reminder if the program was already done that day.
+    20:00 the day before; the user's own choice (any lead time up to 23 h 59 min, or any time that day or the day
+    before); or none. No reminder if the program was already done that day.
+  Time is chosen by scrolling wheels of hours and minutes that open on tap, as is usual on Android, not by plus and minus.
   The home screen shows the next planned day on the program. A schedule never blocks starting a workout on another day.
+- Besides exercises a program can hold **activities**: yoga, meditation, stretching, running, walking, cycling, swimming
+  and the user's own. An activity has planned minutes instead of sets, rest and weight. During a workout it has a timer
+  with start and pause; minutes can be added or removed by 5, so it also works without the timer. The timer keeps
+  running when the user leaves the screen. What is logged is the real time. If the workout is finished while an activity
+  has time but was not logged, it is logged automatically. Activities do not count as sets, weight or records.
+- The picker has two parts, Exercises and Activities. Search looks in both.
+- Colors: six main ones and a simple palette of 24 more. The text and figure colors on it are chosen automatically so
+  that they stay readable.
 - Warm-up sets are marked and excluded from statistics and records.
 - Rest timer with a notification. Only logging a new set starts it, and only the user's +30 s or skip changes it.
   Correcting a set, typing numbers, leaving the screen or closing the app does not affect it. While the keypad covers
