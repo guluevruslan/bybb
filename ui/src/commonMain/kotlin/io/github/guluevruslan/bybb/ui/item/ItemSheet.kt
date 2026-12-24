@@ -55,6 +55,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.prep_label
 import io.github.guluevruslan.bybb.ui.generated.resources.prep_less
 import io.github.guluevruslan.bybb.ui.generated.resources.prep_more
 import io.github.guluevruslan.bybb.ui.generated.resources.rest_between_sets
+import io.github.guluevruslan.bybb.ui.generated.resources.rest_change
 import io.github.guluevruslan.bybb.ui.generated.resources.rest_less
 import io.github.guluevruslan.bybb.ui.generated.resources.rest_more
 import io.github.guluevruslan.bybb.ui.generated.resources.step_own
@@ -78,6 +79,7 @@ fun ItemSheet(
     onHow: (() -> Unit)? = null,
     removeText: String? = null,
     onRemove: () -> Unit = {},
+    onRest: () -> Unit = {},
 ) {
     val colors = BybbTheme.colors
     BottomSheet(
@@ -88,17 +90,20 @@ fun ItemSheet(
     ) {
         SheetHeader(name = name, move = move, onHow = onHow)
         if (draft.kind != ItemKind.ACTIVITY) {
+            val restText = Format.duration(draft.restSeconds)
             NumberRow(
                 label = stringResource(Res.string.rest_between_sets),
-                value = Format.duration(draft.restSeconds),
+                value = restText,
                 lessDescription = stringResource(Res.string.rest_less),
                 moreDescription = stringResource(Res.string.rest_more),
                 onLess = {
-                    if (draft.restSeconds > 0) onDraft(draft.restBy(-15))
+                    if (draft.restSeconds > 0) onDraft(draft.restBy(-10))
                 },
                 onMore = {
-                    if (draft.restSeconds < 600) onDraft(draft.restBy(15))
+                    if (draft.restSeconds < 600) onDraft(draft.restBy(10))
                 },
+                changeDescription = stringResource(Res.string.rest_change, restText),
+                onChange = onRest,
             )
             if (draft.kind == ItemKind.TIMED) {
                 NumberRow(
@@ -219,6 +224,8 @@ private fun NumberRow(
     moreDescription: String,
     onLess: () -> Unit,
     onMore: () -> Unit,
+    changeDescription: String? = null,
+    onChange: (() -> Unit)? = null,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -247,21 +254,51 @@ private fun NumberRow(
                     description = lessDescription,
                     onClick = onLess,
                 )
-                Text(
-                    text = value,
-                    modifier = Modifier
-                        .widthIn(min = 62.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite },
-                    style = TextStyle(
-                        fontFamily = typography.headingFont,
-                        fontWeight = FontWeight.W800,
-                        fontSize = 34.sp,
-                        lineHeight = 34.sp,
-                    ),
-                    color = colors.text,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                )
+                if (onChange != null && changeDescription != null) {
+                    Box(
+                        modifier = Modifier
+                            .widthIn(min = 76.dp)
+                            .heightIn(min = 52.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.field)
+                            .clickable(role = Role.Button, onClick = onChange)
+                            .semantics {
+                                contentDescription = changeDescription
+                                liveRegion = LiveRegionMode.Polite
+                            }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = value,
+                            style = TextStyle(
+                                fontFamily = typography.headingFont,
+                                fontWeight = FontWeight.W800,
+                                fontSize = 34.sp,
+                                lineHeight = 34.sp,
+                            ),
+                            color = colors.text,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                        )
+                    }
+                } else {
+                    Text(
+                        text = value,
+                        modifier = Modifier
+                            .widthIn(min = 62.dp)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                        style = TextStyle(
+                            fontFamily = typography.headingFont,
+                            fontWeight = FontWeight.W800,
+                            fontSize = 34.sp,
+                            lineHeight = 34.sp,
+                        ),
+                        color = colors.text,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                    )
+                }
                 StepButton(
                     icon = BybbIconKind.PLUS,
                     description = moreDescription,

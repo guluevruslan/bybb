@@ -50,8 +50,8 @@ class TimeSheetScreenshotTest {
         OnBackground {
             TimeSheet(
                 title = "Время тренировки",
-                hours = 19,
-                minutes = 0,
+                first = 19,
+                second = 0,
                 kind = TimeSheetKind.CLOCK,
                 onCancel = {},
                 onDone = { _, _, _ -> },
@@ -66,8 +66,8 @@ class TimeSheetScreenshotTest {
         OnBackground {
             TimeSheet(
                 title = "Когда напомнить",
-                hours = 8,
-                minutes = 0,
+                first = 8,
+                second = 0,
                 kind = TimeSheetKind.CLOCK,
                 onCancel = {},
                 onDone = { _, _, _ -> },
@@ -84,8 +84,8 @@ class TimeSheetScreenshotTest {
         OnBackground {
             TimeSheet(
                 title = "Длительность",
-                hours = 1,
-                minutes = 30,
+                first = 1,
+                second = 30,
                 kind = TimeSheetKind.DURATION,
                 onCancel = {},
                 onDone = { _, _, _ -> },
@@ -102,13 +102,45 @@ class TimeSheetScreenshotTest {
         OnBackground {
             TimeSheet(
                 title = "Workout time",
-                hours = 19,
-                minutes = 0,
+                first = 19,
+                second = 0,
                 kind = TimeSheetKind.CLOCK,
                 onCancel = {},
                 onDone = { _, _, _ -> },
                 onClear = {},
                 clearText = "Clear time",
+            )
+        }
+    }
+
+    @Test
+    fun restSheetRu() = screenshots("rest-sheet-ru") {
+        OnBackground {
+            TimeSheet(
+                title = "Отдых между подходами",
+                first = 1,
+                second = 30,
+                kind = TimeSheetKind.MINUTES,
+                onCancel = {},
+                onDone = { _, _, _ -> },
+            )
+        }
+    }
+
+    @Test
+    fun restSheetEn() = screenshots(
+        name = "rest-sheet-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        OnBackground {
+            TimeSheet(
+                title = "Rest between sets",
+                first = 1,
+                second = 30,
+                kind = TimeSheetKind.MINUTES,
+                onCancel = {},
+                onDone = { _, _, _ -> },
             )
         }
     }

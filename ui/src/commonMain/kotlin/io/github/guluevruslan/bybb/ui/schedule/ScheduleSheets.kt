@@ -196,8 +196,8 @@ internal fun ScheduleWorkoutTimeSheet(
     val clearable = day == null && draft.timed
     TimeSheet(
         title = title,
-        hours = minutes / 60,
-        minutes = minutes % 60,
+        first = minutes / 60,
+        second = minutes % 60,
         kind = TimeSheetKind.CLOCK,
         onCancel = onClose,
         onDone = { hours, mins, _ ->
@@ -227,8 +227,8 @@ internal fun OwnReminderSheet(
         val lead = draft.ownLead.coerceIn(1, ScheduleDraft.MINUTES_IN_DAY - 1)
         TimeSheet(
             title = stringResource(Res.string.how_long_before),
-            hours = lead / 60,
-            minutes = lead % 60,
+            first = lead / 60,
+            second = lead % 60,
             kind = TimeSheetKind.DURATION,
             onCancel = onCancel,
             onDone = { hours, mins, _ ->
@@ -239,8 +239,8 @@ internal fun OwnReminderSheet(
         val time = draft.ownTime.coerceIn(0, ScheduleDraft.MINUTES_IN_DAY - 1)
         TimeSheet(
             title = stringResource(Res.string.when_to_remind),
-            hours = time / 60,
-            minutes = time % 60,
+            first = time / 60,
+            second = time % 60,
             kind = TimeSheetKind.CLOCK,
             dayBefore = draft.ownDayBefore,
             onCancel = onCancel,

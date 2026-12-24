@@ -87,8 +87,9 @@
     <string name="picker_done">Готово, выбрано: %1$d</string>
     <string name="picker_done_short">Готово: %1$d</string>
     <string name="rest_between_sets">Отдых между подходами</string>
-    <string name="rest_less">Отдых меньше на 15 секунд</string>
-    <string name="rest_more">Отдых больше на 15 секунд</string>
+    <string name="rest_less">Отдых меньше на 10 секунд</string>
+    <string name="rest_more">Отдых больше на 10 секунд</string>
+    <string name="rest_change">Отдых %1$s, изменить</string>
     <string name="prep_label">Подготовка перед таймером, секунд</string>
     <string name="prep_less">Подготовка меньше на секунду</string>
     <string name="prep_more">Подготовка больше на секунду</string>
@@ -178,6 +179,7 @@
     <string name="move_down">Переместить ниже</string>
     <string name="hours_label">Часы</string>
     <string name="minutes_wheel_label">Минуты</string>
+    <string name="seconds_wheel_label">Секунды</string>
     <string name="wheel_more">Больше на один</string>
     <string name="wheel_less">Меньше на один</string>
     <string name="time_sheet_on_day">В тот же день</string>
@@ -186,6 +188,7 @@
     <string name="time_sheet_done">Готово</string>
     <string name="duration_hours_short">ч</string>
     <string name="duration_minutes_short">мин</string>
+    <string name="duration_seconds_short">с</string>
     <string name="repeat_label">Повторять</string>
     <string name="repeat_none">Без расписания</string>
     <string name="repeat_week">По дням недели</string>

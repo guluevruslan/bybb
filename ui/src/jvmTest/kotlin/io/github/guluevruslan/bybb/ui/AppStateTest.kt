@@ -282,7 +282,7 @@ class AppStateTest {
         assertNull(state.sheet)
 
         // With no open sheet the change is ignored.
-        val changed = first.restBy(15).withStep(5000)
+        val changed = first.restBy(10).withStep(5000)
         state.changeSheet(changed)
         assertNull(state.sheet)
 
@@ -335,11 +335,11 @@ class AppStateTest {
         assertEquals(listOf("row", "squat", "yoga"), state.items.map { it.exerciseId })
 
         state.openItem("squat")
-        state.changeSheet(state.sheet!!.restBy(15))
+        state.changeSheet(state.sheet!!.restBy(10))
         state.saveSheet()
 
         assertEquals(listOf("row", "squat", "yoga"), state.items.map { it.exerciseId })
-        assertEquals(105, state.items[1].restSeconds)
+        assertEquals(100, state.items[1].restSeconds)
         assertNull(state.items[1].ownStep)
     }
 
@@ -1262,23 +1262,23 @@ class AppStateTest {
         assertEquals(AppScreen.Picker, state.screen)
 
         state.toggle(entry("row"))
-        state.changeSheet(state.sheet!!.restBy(15))
+        state.changeSheet(state.sheet!!.restBy(10))
         state.openCardFromSheet()
 
         assertEquals(AppScreen.Card, state.screen)
         assertEquals("row", state.cardId)
         assertTrue(state.cardFromSheet)
-        assertEquals(105, state.sheet?.restSeconds)
+        assertEquals(100, state.sheet?.restSeconds)
         assertTrue(state.sheetIsNew)
 
         // On the card the call does nothing.
         state.openCardFromSheet()
-        assertEquals(105, state.sheet?.restSeconds)
+        assertEquals(100, state.sheet?.restSeconds)
 
         // Back leaves the card and keeps the entered sheet.
         state.back()
         assertEquals(AppScreen.Picker, state.screen)
-        assertEquals(105, state.sheet?.restSeconds)
+        assertEquals(100, state.sheet?.restSeconds)
         assertNull(state.cardId)
         assertFalse(state.cardFromSheet)
 
@@ -1298,7 +1298,7 @@ class AppStateTest {
         assertEquals(AppScreen.Card, state.screen)
 
         state.openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = true)
-        state.changeSheet(state.sheet!!.restBy(15))
+        state.changeSheet(state.sheet!!.restBy(10))
         state.back()
         assertEquals(AppScreen.Card, state.screen)
         assertNull(state.sheet)
@@ -1385,18 +1385,105 @@ class AppStateTest {
 
         state.back()
         state.toggle(entry("squat"))
-        state.changeSheet(state.sheet!!.restBy(15))
+        state.changeSheet(state.sheet!!.restBy(10))
         state.openCardFromSheet()
         val kept = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
         assertEquals(AppScreen.Card, kept.screen)
         assertEquals("squat", kept.cardId)
         assertTrue(kept.cardFromSheet)
-        assertEquals(105, kept.sheet?.restSeconds)
+        assertEquals(100, kept.sheet?.restSeconds)
         assertTrue(kept.sheetIsNew)
         kept.back()
         assertEquals(AppScreen.Picker, kept.screen)
-        assertEquals(105, kept.sheet?.restSeconds)
+        assertEquals(100, kept.sheet?.restSeconds)
         assertNull(kept.cardId)
+    }
+
+    @Test
+    fun restSheetClosesBeforeItemSheetAndResetsWithIt() {
+        val state = AppState()
+        state.openNewProgram()
+        state.openPicker()
+        state.toggle(entry("row"))
+        val draft = assertNotNull(state.sheet)
+        state.restSheet = true
+
+        // Back closes the wheels first and keeps the item sheet draft.
+        state.back()
+        assertFalse(state.restSheet)
+        assertEquals(draft, state.sheet)
+        assertEquals(AppScreen.Picker, state.screen)
+
+        // Saving the item sheet closes the wheels too.
+        state.restSheet = true
+        state.changeSheet(draft.withRest(125))
+        state.saveSheet()
+        assertFalse(state.restSheet)
+        assertNull(state.sheet)
+        assertEquals(125, state.items.single().restSeconds)
+
+        // Reopening or replacing the sheet resets the wheels.
+        state.openItem("row")
+        state.restSheet = true
+        state.openSheet(draft, isNew = false)
+        assertFalse(state.restSheet)
+        state.restSheet = true
+        state.removeSheetItem()
+        assertFalse(state.restSheet)
+        assertNull(state.sheet)
+
+        state.openSheet(draft, isNew = false)
+        state.restSheet = true
+        state.back()
+        assertFalse(state.restSheet)
+        assertEquals(draft, state.sheet)
+        state.restSheet = true
+        state.takeSheet()
+        assertFalse(state.restSheet)
+        assertNull(state.sheet)
+
+        state.openSheet(draft, isNew = false)
+        state.restSheet = true
+        state.openSheet(draft.withRest(60), isNew = true)
+        assertFalse(state.restSheet)
+        assertTrue(state.sheetIsNew)
+
+        state.back()
+        state.back()
+        assertEquals(AppScreen.NewProgram, state.screen)
+        state.openSheet(draft, isNew = false)
+        state.restSheet = true
+        state.finishNewProgram(state.draftId, "p1")
+        assertFalse(state.restSheet)
+        assertNull(state.sheet)
+
+        val programState = AppState()
+        programState.openProgram("p1")
+        programState.openSheet(draft, isNew = false)
+        programState.restSheet = true
+        programState.leaveProgram("p1")
+        assertFalse(programState.restSheet)
+        assertNull(programState.sheet)
+    }
+
+    @Test
+    fun saverKeepsRestSheet() {
+        val state = AppState()
+        state.openNewProgram()
+        state.openPicker()
+        state.toggle(entry("row"))
+        state.changeSheet(state.sheet!!.withRest(125))
+        state.restSheet = true
+
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+
+        assertTrue(restored.restSheet)
+        assertEquals(125, restored.sheet?.restSeconds)
+        restored.back()
+        assertFalse(restored.restSheet)
+        assertEquals(125, restored.sheet?.restSeconds)
+        restored.back()
+        assertNull(restored.sheet)
     }
 
     private fun entry(id: String): CatalogExercise = requireNotNull(Catalog.byId(id))

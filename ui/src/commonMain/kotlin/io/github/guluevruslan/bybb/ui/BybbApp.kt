@@ -49,6 +49,8 @@ import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
 import io.github.guluevruslan.bybb.ui.components.MenuAction
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
 import io.github.guluevruslan.bybb.ui.components.ReorderItem
+import io.github.guluevruslan.bybb.ui.components.TimeSheet
+import io.github.guluevruslan.bybb.ui.components.TimeSheetKind
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_program
@@ -71,6 +73,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.new_program
 import io.github.guluevruslan.bybb.ui.generated.resources.picker_for_new_program
 import io.github.guluevruslan.bybb.ui.generated.resources.picker_for_program
 import io.github.guluevruslan.bybb.ui.generated.resources.remove_from_program
+import io.github.guluevruslan.bybb.ui.generated.resources.rest_between_sets
 import io.github.guluevruslan.bybb.ui.generated.resources.save
 import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.save_program_failed
@@ -179,6 +182,7 @@ fun BybbApp(
             state.programId,
             state.menu,
             state.sheet?.exerciseId,
+            state.restSheet,
             state.colorSheet,
             state.scheduleSheet,
             state.cardId,
@@ -292,6 +296,7 @@ fun BybbApp(
 
         val sheetDraft = state.sheet
         val sheetShown = sheetDraft != null &&
+            !state.restSheet &&
             !(state.screen == AppScreen.Card && state.cardFromSheet)
 
         Box(
@@ -760,6 +765,7 @@ fun BybbApp(
                             null
                         },
                         onDraft = state::changeSheet,
+                        onRest = { state.restSheet = true },
                         onSave = {
                             if (sheetInProgram) {
                                 val wasNew = state.sheetIsNew
@@ -791,6 +797,20 @@ fun BybbApp(
                         },
                     )
                 }
+            }
+
+            if (state.restSheet && sheetDraft != null) {
+                TimeSheet(
+                    title = stringResource(Res.string.rest_between_sets),
+                    first = sheetDraft.restSeconds / 60,
+                    second = sheetDraft.restSeconds % 60,
+                    kind = TimeSheetKind.MINUTES,
+                    onCancel = state::back,
+                    onDone = { first, second, _ ->
+                        state.changeSheet(sheetDraft.withRest(first * 60 + second))
+                        state.restSheet = false
+                    },
+                )
             }
 
             if (blocked) {

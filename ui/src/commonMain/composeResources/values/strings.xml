@@ -85,8 +85,9 @@
     <string name="picker_done">Done, chosen: %1$d</string>
     <string name="picker_done_short">Done: %1$d</string>
     <string name="rest_between_sets">Rest between sets</string>
-    <string name="rest_less">Rest 15 seconds less</string>
-    <string name="rest_more">Rest 15 seconds more</string>
+    <string name="rest_less">Rest 10 seconds less</string>
+    <string name="rest_more">Rest 10 seconds more</string>
+    <string name="rest_change">Rest %1$s, change</string>
     <string name="prep_label">Preparation before the timer, seconds</string>
     <string name="prep_less">Preparation one second less</string>
     <string name="prep_more">Preparation one second more</string>
@@ -168,6 +169,7 @@
     <string name="move_down">Move down</string>
     <string name="hours_label">Hours</string>
     <string name="minutes_wheel_label">Minutes</string>
+    <string name="seconds_wheel_label">Seconds</string>
     <string name="wheel_more">One more</string>
     <string name="wheel_less">One less</string>
     <string name="time_sheet_on_day">On the day</string>
@@ -176,6 +178,7 @@
     <string name="time_sheet_done">Done</string>
     <string name="duration_hours_short">h</string>
     <string name="duration_minutes_short">min</string>
+    <string name="duration_seconds_short">sec</string>
     <string name="repeat_label">Repeat</string>
     <string name="repeat_none">No schedule</string>
     <string name="repeat_week">Days of the week</string>

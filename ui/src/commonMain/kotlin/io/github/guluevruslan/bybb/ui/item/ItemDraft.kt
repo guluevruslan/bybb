@@ -26,8 +26,21 @@ data class ItemDraft(
     val prepSeconds: Int = 5,
     val minutes: Int = 30,
 ) {
-    fun restBy(delta: Int): ItemDraft = copy(
-        restSeconds = (restSeconds + delta).coerceIn(0, MAX_REST_SECONDS),
+    fun restBy(direction: Int): ItemDraft {
+        val next = when {
+            direction > 0 -> ((restSeconds / REST_STEP_SECONDS) + 1) * REST_STEP_SECONDS
+            direction < 0 -> if (restSeconds <= 0) {
+                0
+            } else {
+                ((restSeconds - 1) / REST_STEP_SECONDS) * REST_STEP_SECONDS
+            }
+            else -> restSeconds
+        }
+        return copy(restSeconds = next.coerceIn(0, MAX_REST_SECONDS))
+    }
+
+    fun withRest(seconds: Int): ItemDraft = copy(
+        restSeconds = seconds.coerceIn(0, MAX_REST_SECONDS),
     )
 
     fun prepBy(delta: Int): ItemDraft = copy(
@@ -56,6 +69,7 @@ data class ItemDraft(
         val STEPS = listOf(500, 1000, 1250, 2500, 5000)
 
         private const val MAX_REST_SECONDS = 600
+        private const val REST_STEP_SECONDS = 10
         private const val MAX_PREP_SECONDS = 60
         private const val MIN_MINUTES = 5
         private const val MAX_MINUTES = 600

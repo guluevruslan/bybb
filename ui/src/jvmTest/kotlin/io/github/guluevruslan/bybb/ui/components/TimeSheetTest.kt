@@ -28,8 +28,8 @@ class TimeSheetTest {
     private val english = Locale.ENGLISH
 
     private inner class Controller(
-        initialHours: Int,
-        initialMinutes: Int,
+        initialFirst: Int,
+        initialSecond: Int,
         kind: TimeSheetKind = TimeSheetKind.CLOCK,
         dayBefore: Boolean? = null,
         clearText: String? = null,
@@ -54,8 +54,8 @@ class TimeSheetTest {
                     ) {
                         TimeSheet(
                             title = "Workout time",
-                            hours = initialHours,
-                            minutes = initialMinutes,
+                            first = initialFirst,
+                            second = initialSecond,
                             kind = kind,
                             onCancel = { cancels++ },
                             onDone = { h, m, before -> done += Triple(h, m, before) },
@@ -170,7 +170,7 @@ class TimeSheetTest {
 
     @Test
     fun doneReturnsTurnedValues() = withLocale(english) {
-        val controller = Controller(initialHours = 7, initialMinutes = 5)
+        val controller = Controller(initialFirst = 7, initialSecond = 5)
         try {
             controller.dragWheel("Hours", rows = 1f)
             controller.dragWheel("Minutes", rows = 2f)
@@ -185,7 +185,7 @@ class TimeSheetTest {
 
     @Test
     fun doneDuringFlingReturnsMiddleNumber() = withLocale(english) {
-        val controller = Controller(initialHours = 7, initialMinutes = 5)
+        val controller = Controller(initialFirst = 7, initialSecond = 5)
         try {
             val hours = controller.wheelNode("Hours").boundsInRoot
             val start = hours.center
@@ -206,7 +206,7 @@ class TimeSheetTest {
 
     @Test
     fun cancelButtonAndDimmedAreaCallCancel() = withLocale(english) {
-        val controller = Controller(initialHours = 7, initialMinutes = 5)
+        val controller = Controller(initialFirst = 7, initialSecond = 5)
         try {
             controller.clickText("Cancel")
             assertEquals(1, controller.cancels)
@@ -222,8 +222,8 @@ class TimeSheetTest {
     @Test
     fun clearButtonCallsOnClear() = withLocale(english) {
         val controller = Controller(
-            initialHours = 19,
-            initialMinutes = 0,
+            initialFirst = 19,
+            initialSecond = 0,
             clearText = "Clear time",
         )
         try {
@@ -238,7 +238,7 @@ class TimeSheetTest {
 
     @Test
     fun dayChoiceIsReturnedByDone() = withLocale(english) {
-        val controller = Controller(initialHours = 8, initialMinutes = 0, dayBefore = false)
+        val controller = Controller(initialFirst = 8, initialSecond = 0, dayBefore = false)
         try {
             controller.clickText("The day before")
             controller.clickText("Done")
@@ -252,8 +252,8 @@ class TimeSheetTest {
     @Suppress("UNCHECKED_CAST")
     fun chosenValuesAreRestoredFromSavedState() = withLocale(english) {
         val first = Controller(
-            initialHours = 7,
-            initialMinutes = 5,
+            initialFirst = 7,
+            initialSecond = 5,
             dayBefore = false,
             clearText = "Clear time",
         )
@@ -271,8 +271,8 @@ class TimeSheetTest {
         assertTrue(saved.isNotEmpty(), "Nothing was saved")
 
         val second = Controller(
-            initialHours = 0,
-            initialMinutes = 0,
+            initialFirst = 0,
+            initialSecond = 0,
             dayBefore = false,
             clearText = "Clear time",
             previewState = saved,
@@ -292,8 +292,8 @@ class TimeSheetTest {
     @Test
     fun landscapeButtonsAreVisibleWithoutScrolling() = withLocale(english) {
         val controller = Controller(
-            initialHours = 19,
-            initialMinutes = 0,
+            initialFirst = 19,
+            initialSecond = 0,
             width = 844,
             height = 390,
         )
@@ -304,6 +304,62 @@ class TimeSheetTest {
             assertTrue(bounds.top >= 0f && bounds.bottom <= 390f, "Done button is outside the screen: $bounds")
             controller.clickText("Done")
             assertEquals(listOf(Triple(19, 0, false)), controller.done)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun minutesKindShowsMinutesAndSecondsWithUnits() = withLocale(english) {
+        val controller = Controller(
+            initialFirst = 10,
+            initialSecond = 5,
+            kind = TimeSheetKind.MINUTES,
+        )
+        try {
+            assertEquals("10", controller.stateOf("Minutes"))
+            assertEquals("5", controller.stateOf("Seconds"))
+            assertNotNull(controller.nodeWithText("min"))
+            assertNotNull(controller.nodeWithText("sec"))
+            Unit
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun minutesKindWheelsTurnAndReturnValues() = withLocale(english) {
+        val controller = Controller(
+            initialFirst = 1,
+            initialSecond = 30,
+            kind = TimeSheetKind.MINUTES,
+        )
+        try {
+            controller.dragWheel("Minutes", rows = 1f)
+            controller.dragWheel("Seconds", rows = 2f)
+            assertEquals("2", controller.stateOf("Minutes"))
+            assertEquals("32", controller.stateOf("Seconds"))
+            controller.clickText("Done")
+            assertEquals(listOf(Triple(2, 32, false)), controller.done)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun minutesKindWheelsWrapAtBounds() = withLocale(english) {
+        val controller = Controller(
+            initialFirst = 10,
+            initialSecond = 59,
+            kind = TimeSheetKind.MINUTES,
+        )
+        try {
+            controller.dragWheel("Minutes", rows = 1f)
+            assertEquals("0", controller.stateOf("Minutes"))
+            controller.dragWheel("Minutes", rows = -1f)
+            assertEquals("10", controller.stateOf("Minutes"))
+            controller.dragWheel("Seconds", rows = 1f)
+            assertEquals("0", controller.stateOf("Seconds"))
         } finally {
             controller.close()
         }

@@ -36,12 +36,35 @@ class ItemDraftTest {
 
     @Test
     fun restLimits() {
-        assertEquals(120, draft().restBy(15).restBy(15).restSeconds)
-        assertEquals(75, draft().restBy(-15).restSeconds)
-        assertEquals(0, draft().restBy(-1000).restSeconds)
-        assertEquals(600, draft().restBy(1000).restSeconds)
-        assertEquals(0, draft().restSeconds(0).restBy(-15).restSeconds)
-        assertEquals(600, draft().restSeconds(600).restBy(15).restSeconds)
+        assertEquals(100, draft().restBy(10).restSeconds)
+        assertEquals(110, draft().restBy(10).restBy(10).restSeconds)
+        assertEquals(80, draft().restBy(-10).restSeconds)
+        assertEquals(80, draft().restBy(-1000).restSeconds)
+        assertEquals(100, draft().restBy(1000).restSeconds)
+        assertEquals(0, draft().restSeconds(0).restBy(-10).restSeconds)
+        assertEquals(600, draft().restSeconds(600).restBy(10).restSeconds)
+    }
+
+    @Test
+    fun restChangesByTenSeconds() {
+        assertEquals(100, draft().restSeconds(95).restBy(1).restSeconds)
+        assertEquals(90, draft().restSeconds(95).restBy(-1).restSeconds)
+        assertEquals(100, draft().restSeconds(90).restBy(1).restSeconds)
+        assertEquals(80, draft().restSeconds(90).restBy(-1).restSeconds)
+        assertEquals(10, draft().restSeconds(0).restBy(1).restSeconds)
+        assertEquals(0, draft().restSeconds(5).restBy(-1).restSeconds)
+        assertEquals(600, draft().restSeconds(595).restBy(1).restSeconds)
+        assertEquals(590, draft().restSeconds(600).restBy(-1).restSeconds)
+        assertEquals(95, draft().restSeconds(95).restBy(0).restSeconds)
+    }
+
+    @Test
+    fun withRestLimits() {
+        assertEquals(0, draft().withRest(-5).restSeconds)
+        assertEquals(0, draft().withRest(0).restSeconds)
+        assertEquals(95, draft().withRest(95).restSeconds)
+        assertEquals(600, draft().withRest(600).restSeconds)
+        assertEquals(600, draft().withRest(999).restSeconds)
     }
 
     @Test

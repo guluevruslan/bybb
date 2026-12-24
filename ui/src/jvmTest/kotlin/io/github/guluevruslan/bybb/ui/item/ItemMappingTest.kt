@@ -34,13 +34,13 @@ class ItemMappingTest {
     @Test
     fun weightDraftUsesOwnStepAndChangedRest() {
         val draft = ItemDraft(exerciseId = "row", kind = ItemKind.WEIGHT)
-            .restBy(15)
+            .restBy(10)
             .withOwnStep("1,25")
         assertEquals(
             ProgramItem(
                 id = "",
                 exerciseId = "row",
-                restSeconds = 105,
+                restSeconds = 100,
                 weightStepGrams = 1250,
                 prepSeconds = null,
                 plannedMinutes = null,
