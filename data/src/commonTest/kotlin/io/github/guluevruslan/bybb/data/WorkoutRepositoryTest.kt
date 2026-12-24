@@ -992,15 +992,17 @@ class WorkoutRepositoryTest {
             assertEquals(workoutId, running.id)
             assertEquals(SetTimer(60, null, true, t0), running.items.single().timer)
 
-            val setId = assertNotNull(h.repository.stopTimer(itemId))
+            val loggedSet = assertNotNull(h.repository.stopTimer(itemId))
             val logged = assertNotNull(h.repository.running.first())
-            assertEquals(listOf(setId), logged.items.single().sets.map { it.id })
-            assertEquals(SetValues(seconds = 12), logged.items.single().sets.single().values)
+            assertEquals(listOf(loggedSet.id), logged.items.single().sets.map { it.id })
+            assertEquals(SetValues(seconds = 12), loggedSet.values)
+            assertEquals(WorkoutSet(id = loggedSet.id, values = SetValues(seconds = 12), warmUp = true), loggedSet)
+            assertEquals(logged.items.single().sets.single(), loggedSet)
             assertTrue(logged.items.single().sets.single().warmUp)
             assertFalse(logged.items.single().done)
             assertNull(logged.items.single().timer)
             assertEquals(t0 + 12.seconds + 60.seconds, logged.rest.endsAt)
-            assertNull(second.workoutDao().set(setId)?.meters)
+            assertNull(second.workoutDao().set(loggedSet.id)?.meters)
             assertNull(second.workoutDao().item(itemId)?.timerGoalSeconds)
             assertNull(second.workoutDao().item(itemId)?.timerRunningSince)
         } finally {
@@ -1118,10 +1120,11 @@ class WorkoutRepositoryTest {
             assertNull(running.rest.endsAt)
 
             h.now = t0 + 2.seconds
-            val setId = assertNotNull(h.repository.stopTimer(timed.id))
+            val stoppedSet = assertNotNull(h.repository.stopTimer(timed.id))
             running = assertNotNull(h.repository.running.first())
             assertNull(running.items[0].timer)
-            val set = assertNotNull(db.workoutDao().set(setId))
+            val set = assertNotNull(db.workoutDao().set(stoppedSet.id))
+            assertEquals(WorkoutSet(set.id, SetValues(seconds = 2), warmUp = true), stoppedSet)
             assertEquals(0, set.position)
             assertTrue(set.warmUp)
             assertEquals(SetValues(seconds = 2), set.toValues())
@@ -1143,7 +1146,7 @@ class WorkoutRepositoryTest {
             h.repository.skipTimerPrep(prepared.id)
             h.now = t0 + 8.seconds
             val prepSet = assertNotNull(h.repository.stopTimer(prepared.id))
-            assertEquals(SetValues(seconds = 1), db.workoutDao().set(prepSet)?.toValues())
+            assertEquals(SetValues(seconds = 1), prepSet.values)
             assertNull(assertNotNull(h.repository.running.first()).rest.endsAt)
 
             // Distance timer stores seconds and metres; position follows logged sets.
@@ -1160,9 +1163,9 @@ class WorkoutRepositoryTest {
             h.now = t0 + 20.seconds
             h.repository.startTimer(distance.id, goalSeconds = 300, meters = 1000, warmUp = false)
             h.now = t0 + 25.seconds
-            val distanceSetId = assertNotNull(h.repository.stopTimer(distance.id))
-            val distanceSet = assertNotNull(db.workoutDao().set(distanceSetId))
-            assertEquals(SetValues(seconds = 5, meters = 1000), distanceSet.toValues())
+            val distanceSet = assertNotNull(h.repository.stopTimer(distance.id))
+            assertEquals(WorkoutSet(distanceSet.id, SetValues(seconds = 5, meters = 1000), warmUp = false), distanceSet)
+            assertEquals(distanceSet, db.workoutDao().set(distanceSet.id)?.toWorkoutSet())
             assertNull(assertNotNull(h.repository.running.first()).items[2].timer)
         } finally {
             db.close()
@@ -1210,7 +1213,8 @@ class WorkoutRepositoryTest {
 
             // Stopping one item leaves the other running and logs at the timer's own clock.
             val stopped = assertNotNull(h.repository.stopTimer(second.id))
-            assertEquals(SetValues(seconds = 1), db.workoutDao().set(stopped)?.toValues())
+            assertEquals(SetValues(seconds = 1), stopped.values)
+            assertEquals(SetValues(seconds = 1), db.workoutDao().set(stopped.id)?.toValues())
             running = assertNotNull(h.repository.running.first())
             assertEquals(SetTimer(60, null, false, t0), running.items[0].timer)
             assertNull(running.items[1].timer)
@@ -1385,9 +1389,9 @@ class WorkoutRepositoryTest {
             assertEquals(SetTimer(60, null, false, t0 + 3.seconds), skipped.items.single().timer)
 
             h.now = t0 + 5.seconds
-            val setId = assertNotNull(h.repository.stopTimer(itemId))
+            val stoppedSet = assertNotNull(h.repository.stopTimer(itemId))
             val stopped = assertNotNull(emissions.await { it?.items?.singleOrNull()?.timer == null })
-            assertEquals(listOf(setId), stopped.items.single().sets.map { it.id })
+            assertEquals(listOf(stoppedSet.id), stopped.items.single().sets.map { it.id })
             assertEquals(SetValues(seconds = 2), stopped.items.single().sets.single().values)
             assertEquals(t0 + 5.seconds + 60.seconds, stopped.rest.endsAt)
 
@@ -1398,6 +1402,73 @@ class WorkoutRepositoryTest {
             val cancelled = assertNotNull(emissions.await { it?.items?.singleOrNull()?.timer == null })
             assertEquals(1, cancelled.items.single().sets.size)
             assertNull(cancelled.rest.endsAt)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun setPrepUpdatesSameExerciseInProgramAndNextWorkoutButNotOtherPrograms() = runTest {
+        val db = open()
+        try {
+            seedProgram(
+                db,
+                id = "p1",
+                items = listOf(
+                    programItem("pi1", exerciseId = "e1", prepSeconds = 10),
+                    programItem("pi2", exerciseId = "e1", prepSeconds = 10),
+                    programItem("pi3", exerciseId = "e2", prepSeconds = 20),
+                ),
+            )
+            seedProgram(
+                db,
+                id = "p2",
+                name = "Pull",
+                items = listOf(programItem("pi4", exerciseId = "e1", prepSeconds = 30)),
+            )
+            val h = Harness(db)
+            val workoutId = h.repository.start("p1")
+            val item = assertNotNull(h.repository.running.first()).items.first { it.exerciseId == "e1" }
+            h.repository.setPrep(item.id, 42)
+
+            assertEquals(42, assertNotNull(h.repository.running.first()).items.first { it.id == item.id }.prepSeconds)
+            val p1 = db.programDao().itemsNow("p1").associate { it.id to it.prepSeconds }
+            assertEquals(mapOf("pi1" to 42, "pi2" to 42, "pi3" to 20), p1)
+            assertEquals(listOf(30), db.programDao().itemsNow("p2").map { it.prepSeconds })
+
+            // The next workout of the same program starts with the changed value.
+            h.repository.cancel(workoutId)
+            h.repository.start("p1")
+            val next = assertNotNull(h.repository.running.first())
+            assertEquals(
+                listOf(42, 42, 20),
+                next.items.map { it.prepSeconds },
+            )
+
+            // A workout without a program changes only its own item.
+            h.repository.cancel(next.id)
+            db.workoutDao().start(
+                WorkoutEntity(
+                    id = "solo",
+                    programId = null,
+                    name = "Solo",
+                    color = 0x1F3FD6,
+                    startedAt = h.now.toEpochMilliseconds(),
+                    offsetSeconds = 0,
+                ),
+                listOf(
+                    WorkoutItemEntity(
+                        id = "solo-item",
+                        workoutId = "solo",
+                        exerciseId = "e1",
+                        position = 0,
+                        prepSeconds = 5,
+                    ),
+                ),
+            )
+            h.repository.setPrep("solo-item", 7)
+            assertEquals(7, db.workoutDao().item("solo-item")?.prepSeconds)
+            assertEquals(listOf(42, 42, 20), db.programDao().itemsNow("p1").map { it.prepSeconds })
         } finally {
             db.close()
         }

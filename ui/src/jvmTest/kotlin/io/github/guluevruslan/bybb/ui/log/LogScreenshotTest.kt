@@ -378,4 +378,30 @@ class LogScreenshotTest {
             ),
         )
     }
+
+    @Test
+    fun logPrepRu() = screenshots("log-prep-ru") {
+        PrepSheet(
+            name = "Планка",
+            seconds = 5,
+            onSeconds = {},
+            onDone = {},
+            onClose = {},
+        )
+    }
+
+    @Test
+    fun logPrepEn() = screenshots(
+        name = "log-prep-en",
+        screens = listOf(TestScreen.NORMAL),
+        locale = java.util.Locale.ENGLISH,
+    ) {
+        PrepSheet(
+            name = "Plank",
+            seconds = 5,
+            onSeconds = {},
+            onDone = {},
+            onClose = {},
+        )
+    }
 }

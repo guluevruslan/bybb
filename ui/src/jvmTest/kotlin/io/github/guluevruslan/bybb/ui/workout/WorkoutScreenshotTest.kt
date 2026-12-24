@@ -171,6 +171,36 @@ class WorkoutScreenshotTest {
     }
 
     @Test
+    fun workoutTimerRu() = screenshots(
+        name = "workout-timer-ru",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        WorkoutContent(
+            sampleState(
+                rows = listOf(
+                    WorkoutRow(
+                        id = "plank",
+                        name = "Планка",
+                        details = "Идёт таймер",
+                        move = FigureMove.PLANK,
+                        status = WorkoutRowStatus.CURRENT,
+                    ),
+                    WorkoutRow(
+                        id = "bench",
+                        name = "Жим лёжа",
+                        details = "Прошлый раз 60×8",
+                        move = FigureMove.BENCH,
+                        status = WorkoutRowStatus.PENDING,
+                    ),
+                ),
+                done = 0,
+                total = 2,
+                canFinish = true,
+            ),
+        )
+    }
+
+    @Test
     fun workoutCancelRu() = screenshot(
         fileName = "workout-cancel-ru-normal.png",
         width = TestScreen.NORMAL.width,

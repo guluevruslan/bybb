@@ -139,7 +139,7 @@ class WorkoutRepository(
         workoutDao.cancelItemTimer(itemId)
     }
 
-    suspend fun stopTimer(itemId: String): String? =
+    suspend fun stopTimer(itemId: String): WorkoutSet? =
         workoutDao.stopItemTimer(itemId, newId, now().toEpochMilliseconds())
 
     suspend fun setPrep(itemId: String, seconds: Int) {
