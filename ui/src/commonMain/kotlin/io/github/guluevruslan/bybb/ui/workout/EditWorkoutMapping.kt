@@ -41,7 +41,9 @@ fun editWorkoutState(
     val ordered = if (order == null) {
         stored
     } else {
-        order.mapNotNull { id -> stored.firstOrNull { it.id == id } }
+        val known = order.mapNotNull { id -> stored.firstOrNull { it.id == id } }
+        val knownIds = known.map { it.id }.toSet()
+        known + stored.filter { it.id !in knownIds }
     }
     val items = ordered.mapNotNull { item ->
         val entry = library.byId(item.exerciseId) ?: return@mapNotNull null

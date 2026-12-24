@@ -4460,6 +4460,15 @@ class BybbAppTest {
             publish(workout.copy(startedAt = at))
         }
 
+        override suspend fun addItem(
+            workoutId: String,
+            exerciseId: String,
+            restSeconds: Int?,
+            weightStepGrams: Int?,
+            prepSeconds: Int?,
+            plannedMinutes: Int?,
+        ): String = error("Not used")
+
         override suspend fun removeItem(itemId: String) {
             val workout = current() ?: throw IllegalArgumentException("No running workout")
             val item = workout.items.firstOrNull { it.id == itemId }

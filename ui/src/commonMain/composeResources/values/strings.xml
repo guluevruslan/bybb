@@ -153,6 +153,9 @@
         <item>Sun</item>
     </string-array>
     <string name="picker_for_program">For the program “%1$s”</string>
+    <string name="picker_for_workout">For the workout “%1$s”</string>
+    <string name="add_to_workout">Add to the workout</string>
+    <string name="exercise_has_sets">This exercise already has sets</string>
     <string name="menu_program_title">Program “%1$s”</string>
     <string name="make_copy">Make a copy</string>
     <string name="copy_name">%1$s, copy</string>

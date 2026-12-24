@@ -206,9 +206,21 @@ class AppState internal constructor(
             stack
         }
 
+    private val pickerOwner: AppScreen?
+        get() = if (belowCard.lastOrNull() == AppScreen.Picker) {
+            belowCard.dropLast(1).lastOrNull()
+        } else {
+            null
+        }
+
     val pickerForProgram: Boolean
-        get() = belowCard.lastOrNull() == AppScreen.Picker &&
-            belowCard.dropLast(1).lastOrNull() == AppScreen.Program
+        get() = pickerOwner == AppScreen.Program
+
+    val pickerForWorkout: Boolean
+        get() = pickerOwner == AppScreen.Workout || pickerOwner == AppScreen.EditWorkout
+
+    val pickerForEditWorkout: Boolean
+        get() = pickerOwner == AppScreen.EditWorkout
 
     val scheduleForProgram: Boolean
         get() = stack.lastOrNull() == AppScreen.Schedule &&
@@ -391,9 +403,12 @@ class AppState internal constructor(
     }
 
     fun openPicker() {
-        if (screen != AppScreen.NewProgram && screen != AppScreen.Program && screen != AppScreen.EditProgram) {
-            return
+        val allowed = when (screen) {
+            AppScreen.NewProgram, AppScreen.Program, AppScreen.EditProgram, AppScreen.EditWorkout -> true
+            AppScreen.Workout -> menu == ProgramMenu.NONE
+            else -> false
         }
+        if (!allowed) return
         query = ""
         section = CatalogSection.EXERCISE
         group = PickerGroup.ALL

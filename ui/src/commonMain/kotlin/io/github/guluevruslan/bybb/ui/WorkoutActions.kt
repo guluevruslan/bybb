@@ -26,6 +26,14 @@ interface WorkoutActions {
     suspend fun addActivityMinutes(itemId: String, minutes: Int)
     suspend fun logActivity(itemId: String): WorkoutSet?
     suspend fun setStart(workoutId: String, at: Instant)
+    suspend fun addItem(
+        workoutId: String,
+        exerciseId: String,
+        restSeconds: Int?,
+        weightStepGrams: Int?,
+        prepSeconds: Int?,
+        plannedMinutes: Int?,
+    ): String
     suspend fun removeItem(itemId: String)
     suspend fun moveItem(itemId: String, toIndex: Int)
     suspend fun setNote(workoutId: String, note: String)

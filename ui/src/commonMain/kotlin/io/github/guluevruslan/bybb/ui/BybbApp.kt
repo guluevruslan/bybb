@@ -70,6 +70,7 @@ import io.github.guluevruslan.bybb.ui.components.TimeSheetKind
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_program
+import io.github.guluevruslan.bybb.ui.generated.resources.add_to_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout_confirm
 import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout_note
@@ -83,16 +84,19 @@ import io.github.guluevruslan.bybb.ui.generated.resources.delete_program
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_program_note
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_program_question
 import io.github.guluevruslan.bybb.ui.generated.resources.edit_program
+import io.github.guluevruslan.bybb.ui.generated.resources.edit_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_barbell
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_bodyweight
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_dumbbells
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_machine
+import io.github.guluevruslan.bybb.ui.generated.resources.exercise_has_sets
 import io.github.guluevruslan.bybb.ui.generated.resources.make_copy
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_program_title
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_workout_title
 import io.github.guluevruslan.bybb.ui.generated.resources.new_program
 import io.github.guluevruslan.bybb.ui.generated.resources.picker_for_new_program
 import io.github.guluevruslan.bybb.ui.generated.resources.picker_for_program
+import io.github.guluevruslan.bybb.ui.generated.resources.picker_for_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.remove_from_program
 import io.github.guluevruslan.bybb.ui.generated.resources.rest_between_sets
 import io.github.guluevruslan.bybb.ui.generated.resources.save
@@ -151,11 +155,14 @@ import io.github.guluevruslan.bybb.ui.workout.EditWorkoutScreen
 import io.github.guluevruslan.bybb.ui.workout.WorkoutScreen
 import io.github.guluevruslan.bybb.ui.workout.editWorkoutState
 import io.github.guluevruslan.bybb.ui.workout.setText
+import io.github.guluevruslan.bybb.ui.workout.toItemDraft
 import io.github.guluevruslan.bybb.ui.workout.workoutState
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -171,6 +178,11 @@ import org.jetbrains.compose.resources.stringResource
 private const val MessageDurationNanos = 3_000_000_000L
 private const val LayerSettleNanos = 250_000_000L
 private const val NoteSaveNanos = 500_000_000L
+
+private class PendingAdd(val draft: ItemDraft) {
+    val result = CompletableDeferred<String?>()
+    var itemId: String? = null
+}
 
 @Composable
 fun BybbApp(
@@ -201,6 +213,7 @@ fun BybbApp(
         val saveChangesFailed = stringResource(Res.string.save_changes_failed)
         val saveExerciseFailed = stringResource(Res.string.save_exercise_failed)
         val saveActivityFailed = stringResource(Res.string.save_activity_failed)
+        val exerciseHasSets = stringResource(Res.string.exercise_has_sets)
         val startFailed = stringResource(Res.string.start_workout_failed)
         val workoutSaved = stringResource(Res.string.workout_saved)
         val workoutCancelled = stringResource(Res.string.workout_cancelled)
@@ -367,14 +380,29 @@ fun BybbApp(
         // delivered ones until the flow carries the same values.
         val pendingSets = remember { mutableStateMapOf<String, List<WorkoutSet>>() }
         val hiddenSets = remember { mutableStateMapOf<String, Boolean>() }
+        val pendingAdds = remember(currentWorkout?.id) { mutableStateMapOf<String, PendingAdd>() }
+        val pendingRemoves = remember(currentWorkout?.id) { mutableStateMapOf<String, Boolean>() }
         LaunchedEffect(currentWorkout) {
             val running = currentWorkout
             if (running == null) {
                 pendingSets.clear()
                 hiddenSets.clear()
+                pendingAdds.clear()
+                pendingRemoves.clear()
             } else {
                 val itemIds = running.items.map { it.id }.toSet()
                 pendingSets.keys.filterNot { it in itemIds }.forEach(pendingSets::remove)
+                pendingAdds.keys.toList().forEach { exerciseId ->
+                    val add = pendingAdds[exerciseId] ?: return@forEach
+                    val id = add.itemId
+                    if (add.result.isCompleted && id != null && id in itemIds) {
+                        pendingAdds.remove(exerciseId)
+                    }
+                }
+                val exerciseIds = running.items.map { it.exerciseId }.toSet()
+                pendingRemoves.keys.toList().forEach { exerciseId ->
+                    if (exerciseId !in exerciseIds) pendingRemoves.remove(exerciseId)
+                }
                 val deliveredIds = running.items
                     .flatMap { item -> item.sets.map { it.id } }
                     .toSet()
@@ -523,13 +551,15 @@ fun BybbApp(
             state.workoutId,
             workoutReady,
             currentWorkout,
+            library,
         ) {
             if (state.screen != AppScreen.Activity) return@LaunchedEffect
             val itemId = state.activityItemId ?: return@LaunchedEffect
             val running = currentWorkout ?: return@LaunchedEffect
             if (!workoutReady || running.id != state.workoutId) return@LaunchedEffect
+            val loaded = library ?: return@LaunchedEffect
             val item = running.items.firstOrNull { it.id == itemId }
-            val entry = item?.let { library?.byId(it.exerciseId) }
+            val entry = item?.let { loaded.byId(it.exerciseId) }
             if (item == null || entry == null || entry.section != CatalogSection.ACTIVITY) {
                 state.closeActivity()
             }
@@ -547,6 +577,92 @@ fun BybbApp(
         var activityLogBusy by remember { mutableStateOf(false) }
         var restBusy by remember { mutableStateOf(false) }
         val writes = remember { Mutex() }
+
+        fun workoutSelectedIds(workout: Workout): Set<String> =
+            (workout.items.map { it.exerciseId } + pendingAdds.keys).toSet() - pendingRemoves.keys
+
+        fun addWorkoutItem(draft: ItemDraft) {
+            val workoutId = state.workoutId ?: return
+            val exerciseId = draft.exerciseId
+            val pending = PendingAdd(draft)
+            pendingAdds[exerciseId] = pending
+            pendingRemoves.remove(exerciseId)
+            val item = draft.toProgramItem()
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    val id = writes.withLock {
+                        val id = withContext(NonCancellable) {
+                            workoutActions.addItem(
+                                workoutId = workoutId,
+                                exerciseId = exerciseId,
+                                restSeconds = item.restSeconds,
+                                weightStepGrams = item.weightStepGrams,
+                                prepSeconds = item.prepSeconds,
+                                plannedMinutes = item.plannedMinutes,
+                            )
+                        }
+                        pending.itemId = id
+                        id
+                    }
+                    pending.result.complete(id)
+                    val delivered = workoutValue.value
+                        ?.takeIf { it.id == workoutId }
+                        ?.items
+                        ?.any { it.id == id } == true
+                    if (delivered && pendingAdds[exerciseId] === pending) {
+                        pendingAdds.remove(exerciseId)
+                    }
+                } catch (error: CancellationException) {
+                    pending.result.complete(null)
+                    if (pendingAdds[exerciseId] === pending) pendingAdds.remove(exerciseId)
+                    throw error
+                } catch (_: Exception) {
+                    pending.result.complete(null)
+                    if (pendingAdds[exerciseId] === pending) pendingAdds.remove(exerciseId)
+                    showMessage(saveChangesFailed)
+                }
+            }
+        }
+
+        fun removeWorkoutExercise(exerciseId: String) {
+            val workout = currentWorkout?.takeIf { it.id == state.workoutId } ?: return
+            val item = workout.items.firstOrNull { it.exerciseId == exerciseId }
+            val pending = pendingAdds[exerciseId]
+            if (item == null && pending == null) return
+            if (item != null) {
+                val sets = effectiveSetsOf(item, pendingSets[item.id].orEmpty(), emptySet())
+                if (sets.isNotEmpty()) {
+                    showMessage(exerciseHasSets)
+                    return
+                }
+            }
+            pendingRemoves[exerciseId] = true
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    var removedPending = false
+                    writes.withLock {
+                        val itemId = item?.id ?: pending?.itemId
+                        if (itemId != null) {
+                            withContext(NonCancellable) {
+                                workoutActions.removeItem(itemId)
+                            }
+                            if (item == null) removedPending = true
+                        }
+                    }
+                    if (removedPending && pending != null) {
+                        if (pendingAdds[exerciseId] === pending) pendingAdds.remove(exerciseId)
+                    } else if (item == null) {
+                        pendingRemoves.remove(exerciseId)
+                    }
+                } catch (error: CancellationException) {
+                    pendingRemoves.remove(exerciseId)
+                    throw error
+                } catch (_: Exception) {
+                    pendingRemoves.remove(exerciseId)
+                    showMessage(saveChangesFailed)
+                }
+            }
+        }
 
         fun startWorkout(programId: String) {
             if (!startingWorkout) {
@@ -974,7 +1090,10 @@ fun BybbApp(
                                         state.openLog(item, entry.kind)
                                     }
                                 },
-                                onAdd = { showMessage(notReady) },
+                                onAdd = {
+                                    focusManager.clearFocus()
+                                    state.openPicker()
+                                },
                                 onFinish = {
                                     if (!finishingWorkout) {
                                         finishingWorkout = true
@@ -1039,13 +1158,31 @@ fun BybbApp(
                         if (workout != null) {
                             val storedIds = workout.items.map { it.id }
                             var order by remember(workout.id) { mutableStateOf<List<String>?>(null) }
+                            val removedLocally = remember(workout.id) { mutableStateMapOf<String, Boolean>() }
+                            LaunchedEffect(storedIds) {
+                                removedLocally.keys
+                                    .filterNot { it in storedIds }
+                                    .forEach(removedLocally::remove)
+                            }
                             var startError by remember(workout.id) { mutableStateOf(false) }
                             var noteWasOpen by remember(workout.id) {
                                 mutableStateOf(state.editNoteOpen)
                             }
-                            val itemIds = (order ?: storedIds).filter { it in storedIds }
+                            fun currentOrder(): List<String> {
+                                val base = order ?: storedIds
+                                val known = base.filter { it in storedIds }
+                                val knownIds = known.toSet()
+                                val appended = storedIds.filterNot {
+                                    it in knownIds || it in removedLocally
+                                }
+                                return (known + appended).filterNot { it in removedLocally }
+                            }
+                            val itemIds = currentOrder()
+                            val visibleWorkout = workout.copy(
+                                items = workout.items.filterNot { it.id in removedLocally },
+                            )
                             val baseState = editWorkoutState(
-                                workout = workout,
+                                workout = visibleWorkout,
                                 library = library,
                                 language = language,
                                 pendingSets = pendingSets,
@@ -1121,7 +1258,7 @@ fun BybbApp(
                                 onNoteDraft = { state.editNoteDraft = it },
                                 onNoteClose = state::closeEditNote,
                                 onMoveItem = { itemId, delta ->
-                                    val ids = (order ?: storedIds).filter { it in storedIds }
+                                    val ids = currentOrder()
                                     val current = ids.indexOf(itemId)
                                     if (current >= 0) {
                                         val target = (current + delta).coerceIn(0, ids.lastIndex)
@@ -1149,9 +1286,10 @@ fun BybbApp(
                                     }
                                 },
                                 onRemove = { itemId ->
-                                    val ids = (order ?: storedIds).filter { it in storedIds }
+                                    val ids = currentOrder()
                                     if (itemId in ids) {
                                         order = ids.filterNot { it == itemId }
+                                        removedLocally[itemId] = true
                                         scope.launch {
                                             try {
                                                 writes.withLock {
@@ -1163,12 +1301,16 @@ fun BybbApp(
                                                 throw error
                                             } catch (_: Exception) {
                                                 order = null
+                                                removedLocally.remove(itemId)
                                                 showMessage(saveChangesFailed)
                                             }
                                         }
                                     }
                                 },
-                                onAdd = { showMessage(notReady) },
+                                onAdd = {
+                                    focusManager.clearFocus()
+                                    state.openPicker()
+                                },
                             )
                         }
                     }
@@ -1840,7 +1982,12 @@ fun BybbApp(
 
                     AppScreen.Card -> {
                         val entry = state.cardId?.let { library.byId(it) }
-                        if (entry != null && (!state.pickerForProgram || program != null)) {
+                        val workout = currentWorkout?.takeIf { it.id == state.workoutId }
+                        if (
+                            entry != null &&
+                            (!state.pickerForProgram || program != null) &&
+                            (!state.pickerForWorkout || workout != null)
+                        ) {
                             val activity = entry.section == CatalogSection.ACTIVITY
                             val guide = ExerciseGuides.byId(entry.id)
                             val muscles = when {
@@ -1876,6 +2023,28 @@ fun BybbApp(
                                                 draft = pendingDrafts[entry.id] ?: fresh,
                                                 isNew = true,
                                             )
+                                        }
+                                    }
+                                } else if (state.pickerForWorkout) {
+                                    val selected = workout?.let { workoutSelectedIds(it) }.orEmpty()
+                                    if (entry.id in selected) {
+                                        val draft = workout?.items
+                                            ?.firstOrNull { it.exerciseId == entry.id }
+                                            ?.toItemDraft(library, separator)
+                                            ?: pendingAdds[entry.id]?.draft
+                                        action = CardAction.Added(
+                                            draft?.let { itemDetails(it) }.orEmpty(),
+                                        )
+                                        onEdit = state::back
+                                    } else {
+                                        action = CardAction.Add(stringResource(Res.string.add_to_workout))
+                                        val fresh = ItemDraft(
+                                            exerciseId = entry.id,
+                                            kind = itemKind(entry.section, entry.kind),
+                                        )
+                                        onAdd = {
+                                            focusManager.clearFocus()
+                                            state.openSheet(fresh, isNew = true)
                                         }
                                     }
                                 } else {
@@ -1975,7 +2144,71 @@ fun BybbApp(
                         val ids = remember(library, state.query, state.section, state.group) {
                             pickerIds(library, state.query, state.section, state.group)
                         }
-                        if (state.pickerForProgram) {
+                        if (state.pickerForWorkout) {
+                            val workout = currentWorkout?.takeIf { it.id == state.workoutId }
+                            if (workout != null) {
+                                val selected = workoutSelectedIds(workout)
+                                val pickerState = PickerState(
+                                    backTitle = if (state.pickerForEditWorkout) {
+                                        stringResource(Res.string.edit_workout)
+                                    } else {
+                                        workout.name
+                                    },
+                                    purpose = stringResource(Res.string.picker_for_workout, workout.name),
+                                    query = state.query,
+                                    section = state.section,
+                                    group = state.group,
+                                    items = ids.mapNotNull { id ->
+                                        val entry = library.byId(id) ?: return@mapNotNull null
+                                        PickerItem(
+                                            id = entry.id,
+                                            name = entry.name(language),
+                                            details = catalogDetails(entry, state.query, language),
+                                            move = figureMove(entry.move),
+                                            chosen = entry.id in selected,
+                                        )
+                                    },
+                                    chosenCount = selected.size,
+                                )
+                                PickerScreen(
+                                    state = pickerState,
+                                    onBack = state::back,
+                                    onQuery = { state.query = it },
+                                    onSection = state::chooseSection,
+                                    onGroup = { state.group = it },
+                                    onOpen = { exerciseId ->
+                                        focusManager.clearFocus()
+                                        state.openCard(exerciseId)
+                                    },
+                                    onToggle = { exerciseId ->
+                                        focusManager.clearFocus()
+                                        if (exerciseId in selected) {
+                                            removeWorkoutExercise(exerciseId)
+                                        } else {
+                                            val entry = library.byId(exerciseId)
+                                            if (entry != null) {
+                                                state.openSheet(
+                                                    draft = ItemDraft(
+                                                        exerciseId = exerciseId,
+                                                        kind = itemKind(entry.section, entry.kind),
+                                                    ),
+                                                    isNew = true,
+                                                )
+                                            }
+                                        }
+                                    },
+                                    onCreateOwn = {
+                                        focusManager.clearFocus()
+                                        state.openOwn()
+                                    },
+                                    modifier = if (state.sheet != null) {
+                                        Modifier.clearAndSetSemantics {}
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                            }
+                        } else if (state.pickerForProgram) {
                             if (program != null) {
                                 val pickerState = PickerState(
                                     backTitle = program.name,
@@ -2104,12 +2337,17 @@ fun BybbApp(
                 val entry = library?.byId(sheetDraft.exerciseId)
                 if (entry != null) {
                     val sheetInProgram = state.editsProgramDirectly
+                    val sheetInWorkout = state.pickerForWorkout
                     ItemSheet(
                         name = entry.name(language),
                         move = figureMove(entry.move),
                         draft = sheetDraft,
                         saveText = stringResource(
-                            if (state.sheetIsNew) Res.string.add_to_program else Res.string.save,
+                            when {
+                                sheetInWorkout && state.sheetIsNew -> Res.string.add_to_workout
+                                state.sheetIsNew -> Res.string.add_to_program
+                                else -> Res.string.save
+                            },
                         ),
                         onHow = if (
                             entry.section == CatalogSection.EXERCISE &&
@@ -2123,7 +2361,10 @@ fun BybbApp(
                         onDraft = state::changeSheet,
                         onRest = { state.restSheet = true },
                         onSave = {
-                            if (sheetInProgram) {
+                            if (sheetInWorkout) {
+                                val draft = state.takeSheet()
+                                if (draft != null) addWorkoutItem(draft)
+                            } else if (sheetInProgram) {
                                 val wasNew = state.sheetIsNew
                                 val draft = state.takeSheet()
                                 if (draft != null) {
@@ -2137,7 +2378,7 @@ fun BybbApp(
                             }
                         },
                         onClose = state::back,
-                        removeText = if (state.sheetIsNew) {
+                        removeText = if (state.sheetIsNew || sheetInWorkout) {
                             null
                         } else {
                             stringResource(Res.string.remove_from_program)

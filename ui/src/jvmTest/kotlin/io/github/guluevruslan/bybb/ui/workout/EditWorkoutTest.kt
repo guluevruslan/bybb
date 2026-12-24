@@ -106,6 +106,15 @@ class EditWorkoutTest {
             }
         }
 
+        override suspend fun addItem(
+            workoutId: String,
+            exerciseId: String,
+            restSeconds: Int?,
+            weightStepGrams: Int?,
+            prepSeconds: Int?,
+            plannedMinutes: Int?,
+        ): String = error("Not used")
+
         override suspend fun removeItem(itemId: String) {
             removed += itemId
             removeGate?.await()

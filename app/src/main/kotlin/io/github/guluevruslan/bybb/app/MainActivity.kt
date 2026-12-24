@@ -204,6 +204,22 @@ class MainActivity : ComponentActivity() {
                         app.workouts.setStart(workoutId, at)
                     }
 
+                    override suspend fun addItem(
+                        workoutId: String,
+                        exerciseId: String,
+                        restSeconds: Int?,
+                        weightStepGrams: Int?,
+                        prepSeconds: Int?,
+                        plannedMinutes: Int?,
+                    ): String = app.workouts.addItem(
+                        workoutId,
+                        exerciseId,
+                        restSeconds,
+                        weightStepGrams,
+                        prepSeconds,
+                        plannedMinutes,
+                    )
+
                     override suspend fun removeItem(itemId: String) {
                         app.workouts.removeItem(itemId)
                     }

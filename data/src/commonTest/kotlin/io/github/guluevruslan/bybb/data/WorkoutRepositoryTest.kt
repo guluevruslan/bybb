@@ -22,11 +22,8 @@ import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.UtcOffset
@@ -90,15 +87,11 @@ class WorkoutRepositoryTest {
 
     private fun kotlinx.coroutines.test.TestScope.collect(
         repository: WorkoutRepository,
-    ): ReceiveChannel<Workout?> {
-        val channel = Channel<Workout?>(Channel.UNLIMITED)
-        backgroundScope.launch { repository.running.collect { channel.send(it) } }
-        return channel
-    }
+    ): CollectedFlow<Workout?> = collectInBackground(repository.running)
 
-    private suspend fun ReceiveChannel<Workout?>.await(predicate: (Workout?) -> Boolean): Workout? {
+    private suspend fun <T> CollectedFlow<T>.await(predicate: (T) -> Boolean): T {
         while (true) {
-            val value = receive()
+            val value = channel.receive()
             if (predicate(value)) return value
         }
     }
@@ -787,10 +780,10 @@ class WorkoutRepositoryTest {
     @Test
     fun flowEmitsAfterEveryWriteWithoutLosingSets() = runTest {
         val db = open()
+        val h = Harness(db)
+        val emissions = collect(h.repository)
         try {
             seedProgram(db, items = listOf(programItem("pi1", exerciseId = "e1", restSeconds = 60)))
-            val h = Harness(db)
-            val emissions = collect(h.repository)
             assertNull(emissions.await { it == null })
 
             val workoutId = h.repository.start("p1")
@@ -839,6 +832,7 @@ class WorkoutRepositoryTest {
             emissions.await { it == null }
             assertTrue(second.items.isNotEmpty())
         } finally {
+            emissions.stop()
             db.close()
         }
     }
@@ -1365,10 +1359,10 @@ class WorkoutRepositoryTest {
     @Test
     fun flowEmitsTimerStartSkipStopAndRemoval() = runTest {
         val db = open()
+        val h = Harness(db)
+        val emissions = collect(h.repository)
         try {
             seedProgram(db, items = listOf(programItem("pi1", prepSeconds = 5, restSeconds = 60)))
-            val h = Harness(db)
-            val emissions = collect(h.repository)
             assertNull(emissions.await { it == null })
             val workoutId = h.repository.start("p1")
             val started = assertNotNull(emissions.await { it?.id == workoutId })
@@ -1404,6 +1398,7 @@ class WorkoutRepositoryTest {
             assertEquals(1, cancelled.items.single().sets.size)
             assertNull(cancelled.rest.endsAt)
         } finally {
+            emissions.stop()
             db.close()
         }
     }

@@ -73,6 +73,14 @@ class ScrollKeepTest {
         override suspend fun logActivity(itemId: String): io.github.guluevruslan.bybb.data.WorkoutSet? =
             error("Not used")
         override suspend fun setStart(workoutId: String, at: Instant) = error("Not used")
+        override suspend fun addItem(
+            workoutId: String,
+            exerciseId: String,
+            restSeconds: Int?,
+            weightStepGrams: Int?,
+            prepSeconds: Int?,
+            plannedMinutes: Int?,
+        ): String = error("Not used")
         override suspend fun removeItem(itemId: String) = error("Not used")
         override suspend fun moveItem(itemId: String, toIndex: Int) = error("Not used")
         override suspend fun setNote(workoutId: String, note: String) = error("Not used")

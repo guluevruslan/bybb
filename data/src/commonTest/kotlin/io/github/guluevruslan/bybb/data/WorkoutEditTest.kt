@@ -221,6 +221,139 @@ class WorkoutEditTest {
     }
 
     @Test
+    fun addItemAppendsOnceKeepsTimersRestAndProgramAndRejectsFinishedWorkout() = runTest {
+        val db = open()
+        try {
+            val programId = seed(db, listOf("e1", "e2"))
+            val h = Harness(db)
+            val workoutId = h.repository.start(programId)
+            val running = assertNotNull(h.repository.running.first())
+            val (a, b) = running.items
+            h.repository.startTimer(a.id, 60, null, warmUp = false)
+            h.repository.startActivity(b.id)
+            val restEnd = h.now + 90.seconds
+            db.workoutDao().setRestEndsAt(workoutId, restEnd.toEpochMilliseconds())
+            val programBefore = db.workoutDao().programItemsNow(programId)
+            val aBefore = assertNotNull(db.workoutDao().item(a.id))
+            val bBefore = assertNotNull(db.workoutDao().item(b.id))
+
+            val newId = h.repository.addItem(
+                workoutId = workoutId,
+                exerciseId = "e3",
+                restSeconds = 75,
+                weightStepGrams = 5000,
+                prepSeconds = 8,
+                plannedMinutes = null,
+            )
+
+            val after = assertNotNull(h.repository.running.first())
+            assertEquals(listOf(a.id, b.id, newId), after.items.map { it.id })
+            val added = after.items.last()
+            assertEquals("e3", added.exerciseId)
+            assertEquals(75, added.restSeconds)
+            assertEquals(5000, added.weightStepGrams)
+            assertEquals(8, added.prepSeconds)
+            assertNull(added.plannedMinutes)
+            assertFalse(added.done)
+            assertTrue(added.sets.isEmpty())
+            assertEquals(listOf(0, 1, 2), db.workoutDao().itemsNow(workoutId).map { it.position })
+            assertEquals(aBefore, db.workoutDao().item(a.id))
+            assertEquals(bBefore, db.workoutDao().item(b.id))
+            assertEquals(restEnd.toEpochMilliseconds(), db.workoutDao().byId(workoutId)?.restEndsAt)
+            assertEquals(programBefore, db.workoutDao().programItemsNow(programId))
+
+            // A double tap returns the present id and changes nothing.
+            val secondId = h.repository.addItem(
+                workoutId = workoutId,
+                exerciseId = "e3",
+                restSeconds = 10,
+                weightStepGrams = 1000,
+                prepSeconds = 1,
+                plannedMinutes = 20,
+            )
+            assertEquals(newId, secondId)
+            val duplicate = assertNotNull(h.repository.running.first())
+            assertEquals(3, duplicate.items.size)
+            assertEquals(75, duplicate.items.last().restSeconds)
+
+            assertFailsWith<IllegalArgumentException> {
+                h.repository.addItem("missing", "e4", null, null, null, null)
+            }
+            h.repository.logSet(a.id, SetKind.REPS, SetValues(reps = 5), warmUp = false)
+            h.repository.finish(workoutId)
+            assertFailsWith<IllegalArgumentException> {
+                h.repository.addItem(workoutId, "e4", null, null, null, null)
+            }
+            assertEquals(3, db.workoutDao().itemsNow(workoutId).size)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun addItemLoadsTheLastResultOfTheNewExercise() = runTest {
+        val db = open()
+        try {
+            val programId = seed(db, listOf("e1", "e2"))
+            val h = Harness(db)
+            val firstWorkoutId = h.repository.start(programId)
+            val firstItems = assertNotNull(h.repository.running.first()).items
+            val e2 = firstItems.first { it.exerciseId == "e2" }
+            h.repository.logSet(
+                e2.id,
+                SetKind.WEIGHT_REPS,
+                SetValues(weightGrams = 60_000, reps = 8),
+                warmUp = false,
+            )
+            h.repository.logSet(
+                firstItems.first { it.exerciseId == "e1" }.id,
+                SetKind.REPS,
+                SetValues(reps = 5),
+                warmUp = false,
+            )
+            h.repository.finish(firstWorkoutId)
+
+            val programs = db.programDao()
+            programs.insert(ProgramEntity(id = "p2", name = "Second", color = 0x1F3FD6, position = 1))
+            programs.insertItems(
+                listOf(
+                    ProgramItemEntity(
+                        id = "p2-item",
+                        programId = "p2",
+                        exerciseId = "e1",
+                        position = 0,
+                        restSeconds = 60,
+                    ),
+                ),
+            )
+            h.now = Instant.parse("2026-12-25T18:00:00Z")
+            h.offset = UtcOffset(seconds = 10_800)
+            val secondWorkoutId = h.repository.start("p2")
+            val addedId = h.repository.addItem(
+                workoutId = secondWorkoutId,
+                exerciseId = "e2",
+                restSeconds = 90,
+                weightStepGrams = 2500,
+                prepSeconds = null,
+                plannedMinutes = null,
+            )
+
+            val added = assertNotNull(h.repository.running.first())
+                .items
+                .first { it.id == addedId }
+            val last = assertNotNull(added.last)
+            assertEquals(kotlinx.datetime.LocalDate(2026, 12, 24), last.date)
+            assertEquals(
+                listOf(SetValues(weightGrams = 60_000, reps = 8)),
+                last.sets.map { it.values },
+            )
+            assertFalse(last.sets.single().warmUp)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun removeActivityStopsItsTimerAndSetNoteIsTrimmed() = runTest {
         val db = open()
         try {

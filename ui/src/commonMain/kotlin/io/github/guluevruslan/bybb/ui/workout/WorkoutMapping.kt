@@ -29,10 +29,28 @@ import io.github.guluevruslan.bybb.ui.activity.activityElapsedSeconds
 import io.github.guluevruslan.bybb.ui.activity.activityLogged
 import io.github.guluevruslan.bybb.ui.activity.activityUnloggedSeconds
 import io.github.guluevruslan.bybb.ui.home.figureMove
+import io.github.guluevruslan.bybb.ui.item.ItemDraft
+import io.github.guluevruslan.bybb.ui.item.itemKind
 import kotlin.time.Clock
 import kotlin.time.Instant
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+
+fun WorkoutItem.toItemDraft(library: ExerciseLibrary, decimalSeparator: Char): ItemDraft? {
+    val entry = library.byId(exerciseId) ?: return null
+    val kind = itemKind(entry.section, entry.kind)
+    val step = weightStepGrams ?: 2500
+    val knownStep = step in ItemDraft.STEPS
+    return ItemDraft(
+        exerciseId = exerciseId,
+        kind = kind,
+        restSeconds = restSeconds ?: 90,
+        stepGrams = if (knownStep) step else 2500,
+        ownStep = if (knownStep) null else Format.weight(step, decimalSeparator),
+        prepSeconds = prepSeconds ?: 5,
+        minutes = plannedMinutes ?: 30,
+    )
+}
 
 @Composable
 fun workoutState(

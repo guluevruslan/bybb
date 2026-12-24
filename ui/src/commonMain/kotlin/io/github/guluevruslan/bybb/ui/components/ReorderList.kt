@@ -214,7 +214,10 @@ fun ReorderList(
                         softWrap = false,
                     )
                     if (item.move != null) {
-                        ExerciseTile(move = item.move)
+                        ExerciseTile(
+                            move = item.move,
+                            modifier = Modifier.padding(end = 4.dp),
+                        )
                     }
                     Column(
                         modifier = Modifier
