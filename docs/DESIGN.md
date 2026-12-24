@@ -143,6 +143,9 @@ Agreed as plans on 24 December 2026, not designed yet.
   then with the system request. A refusal is not repeated; they can be switched on in the settings. During rest a
   notification shows the time left with +30 s and skip; at the end it signals the next set; a reminder offers to start or
   to be reminded in 30 minutes.
+  Signals of a workout (end of a rest, goal of a timer, plan of an activity) come from a foreground service of the type
+  `health`, which runs only while one of them is ahead; exact alarms are not used, because Android 14 denies them by
+  default. With the app open the signal is a sound and a vibration, otherwise a notification of its own channel.
 - There are two kinds of notes. A workout note is written during the workout or in its summary. An exercise note belongs
   to the exercise: the same text is shown on the set screen of every workout and on the exercise card.
 - A past workout also has an "Edit" button, above the list of what was done; its menu keeps only deleting.
