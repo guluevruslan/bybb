@@ -39,6 +39,8 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
 - A set is weight and reps, prefilled from the last time. Plus and minus change them by a step; tapping the number opens
   a keypad for an exact value (weight with up to two decimals). Other exercise types: body
   weight, time, distance with time.
+- Creating an exercise: name, a similar movement for the picture, muscle group, what is logged in a set, and a color for
+  the picture. Creating a program: name, color and exercises. The program color marks its workouts in the calendar.
 - Warm-up sets are marked and excluded from statistics and records.
 - Rest timer with a notification.
 - Last result, a note for each exercise, correction of the previous set.
@@ -51,7 +53,8 @@ Later: supersets, planned sets and reps, RPE, estimated one-rep maximum, weight 
 
 ## Screens
 
-Workouts, Program, Workout in progress, Set logging, Workout summary, Exercises, Exercise card, History, Settings.
+Workouts, Program, Workout in progress, Set logging, Workout summary, Exercises, Exercise card, New exercise,
+New program, History, Settings.
 The mockups are awaiting the user's review.
 
 ## Open questions
