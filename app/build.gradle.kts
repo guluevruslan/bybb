@@ -67,6 +67,6 @@ kotlin {
 dependencies {
     implementation(project(":ui"))
     implementation(project(":data"))
-    implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
+    implementation(libs.compose.foundation)
     implementation(libs.androidx.activity.compose)
 }

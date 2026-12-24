@@ -1,22 +1,21 @@
 package io.github.guluevruslan.bybb.ui
 
 import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.ui.theme.LightBybbColors
+import io.github.guluevruslan.bybb.ui.testing.click
+import io.github.guluevruslan.bybb.ui.testing.saveStableScreenshot
+import io.github.guluevruslan.bybb.ui.testing.withLocale
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.datetime.LocalDate
 import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
-import java.io.File
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -52,10 +51,7 @@ class BybbAppTest {
         fun renderSameTime(scene: ImageComposeScene): Image = scene.render(time)
 
         fun click(scene: ImageComposeScene, x: Float, y: Float) {
-            scene.sendPointerEvent(PointerEventType.Press, Offset(x, y))
-            render(scene)
-            scene.sendPointerEvent(PointerEventType.Release, Offset(x, y))
-            render(scene)
+            scene.click(x, y) { render(it) }
         }
     }
 
@@ -134,7 +130,7 @@ class BybbAppTest {
                 homeImage.hasColor(TileBlue, 16..190, 80..420),
                 "Created program tile is not visible on the home screen",
             )
-            saveStableScreenshot(scene, clock, "app-home-after-create-ru.png")
+            saveStableScreenshot("app-home-after-create-ru.png") { clock.renderSameTime(scene) }
 
             // The program card is on the home screen and opens only the message for now.
             clock.click(scene, 100f, 250f)
@@ -349,7 +345,7 @@ class BybbAppTest {
             clock.click(scene, 358f, 40f)
             repeat(3) { clock.render(scene) }
             assertTrue(clock.renderSameTime(scene).hasMessageBar(), "Not ready message is not shown")
-            saveStableScreenshot(scene, clock, "app-message-ru.png")
+            saveStableScreenshot("app-message-ru.png") { clock.renderSameTime(scene) }
         } finally {
             scene.close()
         }
@@ -392,8 +388,6 @@ class BybbAppTest {
         return colors.size == 1 && BackgroundColor in colors
     }
 
-    private fun hasManyColors(image: Image): Boolean = sampledColors(image).size > 10
-
     private fun sampledColors(image: Image): Set<Int> {
         val bitmap = Bitmap.makeFromImage(image)
         val colors = mutableSetOf<Int>()
@@ -407,47 +401,6 @@ class BybbAppTest {
             y += 2
         }
         return colors
-    }
-
-    private fun saveStableScreenshot(scene: ImageComposeScene, clock: Clock, fileName: String) {
-        var last: ByteArray? = null
-        var bytes: ByteArray? = null
-        var stable = false
-        var colored = false
-        for (frameIndex in 1..50) {
-            val image = clock.renderSameTime(scene)
-            val data = requireNotNull(image.encodeToData(EncodedImageFormat.PNG)) {
-                "Failed to encode the image to PNG"
-            }
-            val frameBytes = data.bytes
-            colored = hasManyColors(image)
-            if (colored && last != null && frameBytes.contentEquals(last)) {
-                stable = true
-                bytes = frameBytes
-                break
-            }
-            last = frameBytes
-            bytes = frameBytes
-        }
-        assertTrue(
-            stable,
-            "Screenshot $fileName did not finish loading after 50 frames (has content: $colored)",
-        )
-        val data = requireNotNull(bytes) { "No frame was rendered for $fileName" }
-        val file = File("build/screenshots/$fileName")
-        file.parentFile.mkdirs()
-        file.writeBytes(data)
-        assertTrue(file.length() > 0, "Screenshot file is empty")
-    }
-
-    private fun <T> withLocale(locale: Locale, block: () -> T): T {
-        val previous = Locale.getDefault()
-        Locale.setDefault(locale)
-        return try {
-            block()
-        } finally {
-            Locale.setDefault(previous)
-        }
     }
 
     private companion object {

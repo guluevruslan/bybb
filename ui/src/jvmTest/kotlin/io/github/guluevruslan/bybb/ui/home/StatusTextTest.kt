@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.ui.home
 
 import androidx.compose.ui.ImageComposeScene
+import io.github.guluevruslan.bybb.ui.testing.withLocale
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import java.util.Locale
@@ -57,14 +58,10 @@ class StatusTextTest {
     }
 
     private fun checkAll(locale: Locale, expected: Map<ProgramStatus, String>) {
-        val previous = Locale.getDefault()
-        Locale.setDefault(locale)
-        try {
+        withLocale(locale) {
             expected.forEach { (status, text) ->
                 assertEquals(text, collect(status), "Wrong text for $status in $locale")
             }
-        } finally {
-            Locale.setDefault(previous)
         }
     }
 

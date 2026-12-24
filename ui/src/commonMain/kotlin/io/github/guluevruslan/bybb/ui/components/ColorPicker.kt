@@ -13,10 +13,14 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -200,11 +204,12 @@ fun ColorSheet(
             )
         }
     }
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(SheetDim),
     ) {
+        val maxSheetHeight = (maxHeight - 48.dp).coerceAtLeast(0.dp)
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -215,44 +220,53 @@ fun ColorSheet(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .heightIn(max = maxSheetHeight)
                 .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                 .background(colors.sheet)
                 .pointerInput(Unit) {
                     detectTapGestures { }
                 }
-                .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 26.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                text = stringResource(Res.string.another_color),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W700,
-                    fontSize = 20.sp,
-                    lineHeight = 27.sp,
-                ),
-                color = colors.text,
-            )
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val fits = maxWidth >= 54.dp * 6
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    sheetItems.forEach { row ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = if (fits) {
-                                Arrangement.SpaceBetween
-                            } else {
-                                Arrangement.spacedBy(8.dp)
-                            },
-                        ) {
-                            row.forEach { item ->
-                                SwatchCell(
-                                    item = item,
-                                    maxDiameter = 54.dp,
-                                    touchHeight = 54.dp,
-                                    weighted = !fits,
-                                )
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.another_color),
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W700,
+                        fontSize = 20.sp,
+                        lineHeight = 27.sp,
+                    ),
+                    color = colors.text,
+                )
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val fits = maxWidth >= 54.dp * 6
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        sheetItems.forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = if (fits) {
+                                    Arrangement.SpaceBetween
+                                } else {
+                                    Arrangement.spacedBy(8.dp)
+                                },
+                            ) {
+                                row.forEach { item ->
+                                    SwatchCell(
+                                        item = item,
+                                        maxDiameter = 54.dp,
+                                        touchHeight = 54.dp,
+                                        weighted = !fits,
+                                    )
+                                }
                             }
                         }
                     }

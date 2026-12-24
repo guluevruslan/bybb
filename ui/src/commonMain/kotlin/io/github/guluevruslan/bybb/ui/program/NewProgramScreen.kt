@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -91,63 +93,80 @@ fun NewProgramScreen(
                 .fillMaxSize()
                 .safeDrawingPadding()
                 .then(if (state.colorSheet) Modifier.clearAndSetSemantics {} else Modifier),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             ScreenHeader(
                 title = stringResource(Res.string.title_workouts),
                 onBack = onBack,
             )
-            Column(
+            BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                    .fillMaxWidth(),
             ) {
-                ScreenTitle()
-                PreviewCard(state)
-                BybbTextField(
-                    value = state.name,
-                    onValueChange = onName,
-                    placeholder = stringResource(Res.string.name_placeholder),
-                    label = stringResource(Res.string.name),
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ColorRow(
-                        selected = state.color,
-                        onSelect = onColor,
-                        onMore = { onColorSheet(true) },
-                    )
-                    Text(
-                        text = stringResource(Res.string.color_hint),
-                        style = TextStyle(
-                            fontFamily = BybbTheme.typography.bodyFont,
-                            fontWeight = FontWeight.W400,
-                            fontSize = 14.sp,
-                            lineHeight = 19.sp,
-                        ),
-                        color = colors.secondaryText,
-                    )
+                val pinButton = maxHeight >= 480.dp
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = 600.dp)
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(18.dp),
+                        ) {
+                            ScreenTitle()
+                            PreviewCard(state)
+                            BybbTextField(
+                                value = state.name,
+                                onValueChange = onName,
+                                placeholder = stringResource(Res.string.name_placeholder),
+                                label = stringResource(Res.string.name),
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                ColorRow(
+                                    selected = state.color,
+                                    onSelect = onColor,
+                                    onMore = { onColorSheet(true) },
+                                )
+                                Text(
+                                    text = stringResource(Res.string.color_hint),
+                                    style = TextStyle(
+                                        fontFamily = BybbTheme.typography.bodyFont,
+                                        fontWeight = FontWeight.W400,
+                                        fontSize = 14.sp,
+                                        lineHeight = 19.sp,
+                                    ),
+                                    color = colors.secondaryText,
+                                )
+                            }
+                            ScheduleRow(
+                                text = state.scheduleText ?: stringResource(Res.string.schedule_placeholder),
+                                onClick = onSchedule,
+                            )
+                            ExercisesSection(
+                                items = state.items,
+                                onAddItem = onAddItem,
+                                onItem = onItem,
+                            )
+                        }
+                        if (!pinButton) {
+                            CreateButton(state, onCreate)
+                        }
+                    }
+                    if (pinButton) {
+                        CreateButton(state, onCreate)
+                    }
                 }
-                ScheduleRow(
-                    text = state.scheduleText ?: stringResource(Res.string.schedule_placeholder),
-                    onClick = onSchedule,
-                )
-                ExercisesSection(
-                    items = state.items,
-                    onAddItem = onAddItem,
-                    onItem = onItem,
-                )
             }
-            PrimaryButton(
-                text = stringResource(Res.string.create_program),
-                onClick = { if (state.canCreate) onCreate() },
-                enabled = state.canCreate,
-                hint = if (state.canCreate) null else stringResource(Res.string.enter_name),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 20.dp),
-            )
         }
         if (state.colorSheet) {
             ColorSheet(
@@ -160,6 +179,23 @@ fun NewProgramScreen(
             )
         }
     }
+}
+
+@Composable
+private fun CreateButton(
+    state: NewProgramState,
+    onCreate: () -> Unit,
+) {
+    PrimaryButton(
+        text = stringResource(Res.string.create_program),
+        onClick = { if (state.canCreate) onCreate() },
+        enabled = state.canCreate,
+        hint = if (state.canCreate) null else stringResource(Res.string.enter_name),
+        modifier = Modifier
+            .widthIn(max = 600.dp)
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 20.dp),
+    )
 }
 
 @Composable
