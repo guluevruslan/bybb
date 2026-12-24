@@ -10,6 +10,7 @@ import androidx.room3.Update
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.workout.RestTimer
+import io.github.guluevruslan.bybb.core.workout.SetTimer
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 
@@ -35,6 +36,10 @@ data class RunningWorkoutRow(
     @ColumnInfo(name = "weight_step_grams") val weightStepGrams: Int?,
     @ColumnInfo(name = "prep_seconds") val prepSeconds: Int?,
     @ColumnInfo(name = "planned_minutes") val plannedMinutes: Int?,
+    @ColumnInfo(name = "timer_running_since") val timerRunningSince: Long?,
+    @ColumnInfo(name = "timer_goal_seconds") val timerGoalSeconds: Int?,
+    @ColumnInfo(name = "timer_meters") val timerMeters: Int?,
+    @ColumnInfo(name = "timer_warm_up") val timerWarmUp: Boolean?,
     @ColumnInfo(name = "done") val done: Boolean?,
     @ColumnInfo(name = "set_id") val setId: String?,
     @ColumnInfo(name = "set_position") val setPosition: Int?,
@@ -69,7 +74,9 @@ interface WorkoutDao {
             "w.rest_ends_at AS rest_ends_at, w.note AS note, " +
             "wi.id AS item_id, wi.exercise_id AS exercise_id, wi.position AS item_position, " +
             "wi.rest_seconds AS rest_seconds, wi.weight_step_grams AS weight_step_grams, " +
-            "wi.prep_seconds AS prep_seconds, wi.planned_minutes AS planned_minutes, wi.done AS done, " +
+            "wi.prep_seconds AS prep_seconds, wi.planned_minutes AS planned_minutes, " +
+            "wi.timer_running_since AS timer_running_since, wi.timer_goal_seconds AS timer_goal_seconds, " +
+            "wi.timer_meters AS timer_meters, wi.timer_warm_up AS timer_warm_up, wi.done AS done, " +
             "ws.id AS set_id, ws.position AS set_position, ws.warm_up AS warm_up, " +
             "ws.weight_grams AS weight_grams, ws.reps AS reps, ws.seconds AS seconds, " +
             "ws.meters AS meters, ws.logged_at AS logged_at " +
@@ -194,6 +201,30 @@ interface WorkoutDao {
     @Query("UPDATE workout_item SET done = :done WHERE id = :id")
     suspend fun setItemDone(id: String, done: Boolean)
 
+    @Query(
+        "UPDATE workout_item SET timer_goal_seconds = :goalSeconds, timer_meters = :meters, " +
+            "timer_warm_up = :warmUp, timer_running_since = :runningSince WHERE id = :id",
+    )
+    suspend fun setItemTimerColumns(
+        id: String,
+        goalSeconds: Int,
+        meters: Int?,
+        warmUp: Boolean,
+        runningSince: Long,
+    )
+
+    @Query("UPDATE workout_item SET timer_running_since = :runningSince WHERE id = :id")
+    suspend fun setItemTimerRunningSince(id: String, runningSince: Long)
+
+    @Query(
+        "UPDATE workout_item SET timer_goal_seconds = NULL, timer_meters = NULL, " +
+            "timer_warm_up = 0, timer_running_since = NULL WHERE id = :id",
+    )
+    suspend fun clearItemTimerColumns(id: String)
+
+    @Query("UPDATE workout_item SET prep_seconds = :seconds WHERE id = :id")
+    suspend fun setItemPrepSeconds(id: String, seconds: Int)
+
     @Transaction
     suspend fun start(workout: WorkoutEntity, items: List<WorkoutItemEntity> = emptyList()) {
         if (activeCount() > 0) {
@@ -264,24 +295,89 @@ interface WorkoutDao {
             ?: throw IllegalArgumentException("Workout item $itemId does not exist")
         val workout = runningWorkout(item.workoutId)
             ?: throw IllegalArgumentException("Workout item $itemId does not belong to a running workout")
-        val setId = newId()
-        insertSet(
-            WorkoutSetEntity(
-                id = setId,
-                workoutItemId = itemId,
-                position = (maxSetPosition(itemId) ?: -1) + 1,
-                warmUp = warmUp,
-                weightGrams = values.weightGramsOf(kind),
-                reps = values.repsOf(kind),
-                seconds = values.secondsOf(kind),
-                meters = values.metersOf(kind),
-                loggedAt = nowMillis,
-            ),
+        return insertLoggedSet(item, workout, kind, values, warmUp, newId, nowMillis)
+    }
+
+    @Transaction
+    suspend fun startItemTimer(
+        itemId: String,
+        goalSeconds: Int,
+        meters: Int?,
+        warmUp: Boolean,
+        nowMillis: Long,
+    ) {
+        val item = item(itemId)
+            ?: throw IllegalArgumentException("Workout item $itemId does not exist")
+        val workout = runningWorkout(item.workoutId)
+            ?: throw IllegalArgumentException("Workout item $itemId does not belong to a running workout")
+        if (item.toSetTimer() != null) return
+        val timer = SetTimer.start(
+            now = Instant.fromEpochMilliseconds(nowMillis),
+            prepSeconds = item.prepSeconds ?: SetTimer.DEFAULT_PREP_SECONDS,
+            goalSeconds = goalSeconds,
+            meters = meters,
+            warmUp = warmUp,
         )
-        setItemDone(itemId, false)
-        val rest = RestTimer().start(Instant.fromEpochMilliseconds(nowMillis), item.restSeconds ?: 0)
-        setRestEndsAt(workout.id, rest.endsAt?.toEpochMilliseconds())
+        setItemTimerColumns(
+            id = itemId,
+            goalSeconds = timer.goalSeconds,
+            meters = timer.meters,
+            warmUp = timer.warmUp,
+            runningSince = timer.countsFrom.toEpochMilliseconds(),
+        )
+        setRestEndsAt(workout.id, null)
+    }
+
+    @Transaction
+    suspend fun skipItemTimerPrep(itemId: String, nowMillis: Long) {
+        val item = item(itemId)
+            ?: throw IllegalArgumentException("Workout item $itemId does not exist")
+        runningWorkout(item.workoutId)
+            ?: throw IllegalArgumentException("Workout item $itemId does not belong to a running workout")
+        val timer = item.toSetTimer() ?: return
+        val skipped = timer.skipPrep(Instant.fromEpochMilliseconds(nowMillis))
+        if (skipped != timer) {
+            setItemTimerRunningSince(itemId, skipped.countsFrom.toEpochMilliseconds())
+        }
+    }
+
+    @Transaction
+    suspend fun cancelItemTimer(itemId: String) {
+        val item = item(itemId)
+            ?: throw IllegalArgumentException("Workout item $itemId does not exist")
+        runningWorkout(item.workoutId)
+            ?: throw IllegalArgumentException("Workout item $itemId does not belong to a running workout")
+        if (item.toSetTimer() == null) return
+        clearItemTimerColumns(itemId)
+    }
+
+    @Transaction
+    suspend fun stopItemTimer(
+        itemId: String,
+        newId: () -> String,
+        nowMillis: Long,
+    ): String? {
+        val item = item(itemId)
+            ?: throw IllegalArgumentException("Workout item $itemId does not exist")
+        val workout = runningWorkout(item.workoutId)
+            ?: throw IllegalArgumentException("Workout item $itemId does not belong to a running workout")
+        val timer = item.toSetTimer() ?: return null
+        val values = timer.values(Instant.fromEpochMilliseconds(nowMillis)) ?: return null
+        val setId = insertLoggedSet(item, workout, timer.kind, values, timer.warmUp, newId, nowMillis)
+        clearItemTimerColumns(itemId)
         return setId
+    }
+
+    @Transaction
+    suspend fun setItemPrep(itemId: String, seconds: Int) {
+        require(seconds in 0..SetTimer.MAX_PREP_SECONDS) {
+            "Prep seconds must be in 0..${SetTimer.MAX_PREP_SECONDS}, was $seconds"
+        }
+        val item = item(itemId)
+            ?: throw IllegalArgumentException("Workout item $itemId does not exist")
+        runningWorkout(item.workoutId)
+            ?: throw IllegalArgumentException("Workout item $itemId does not belong to a running workout")
+        setItemPrepSeconds(itemId, seconds)
     }
 
     @Transaction
@@ -377,6 +473,7 @@ interface WorkoutDao {
                 done = entity.done,
                 sets = setsNow(entity.id).map { it.toWorkoutSet() },
                 last = null,
+                timer = entity.toSetTimer(),
             )
         }
         val updated = change(current)
@@ -391,6 +488,7 @@ interface WorkoutDao {
         updated.forEachIndexed { index, item ->
             val existing = storedById[item.id]
             if (existing != null) {
+                val keepsTimer = item.exerciseId == existing.exerciseId
                 updateItem(
                     existing.copy(
                         exerciseId = item.exerciseId,
@@ -399,6 +497,10 @@ interface WorkoutDao {
                         weightStepGrams = item.weightStepGrams,
                         prepSeconds = item.prepSeconds,
                         plannedMinutes = item.plannedMinutes,
+                        timerGoalSeconds = if (keepsTimer) existing.timerGoalSeconds else null,
+                        timerMeters = if (keepsTimer) existing.timerMeters else null,
+                        timerWarmUp = if (keepsTimer) existing.timerWarmUp else false,
+                        timerRunningSince = if (keepsTimer) existing.timerRunningSince else null,
                     ),
                 )
             } else {
@@ -426,9 +528,18 @@ interface WorkoutDao {
     }
 
     @Transaction
-    suspend fun finishWorkout(workoutId: String, nowMillis: Long) {
+    suspend fun finishWorkout(workoutId: String, newId: () -> String, nowMillis: Long) {
         val workout = runningWorkout(workoutId)
             ?: throw IllegalArgumentException("Running workout $workoutId does not exist")
+        val now = Instant.fromEpochMilliseconds(nowMillis)
+        for (item in itemsNow(workoutId)) {
+            val timer = item.toSetTimer() ?: continue
+            val values = timer.values(now)
+            if (values != null) {
+                insertLoggedSet(item, workout, timer.kind, values, timer.warmUp, newId, nowMillis)
+            }
+            clearItemTimerColumns(item.id)
+        }
         if (workoutSetCount(workoutId) == 0) {
             throw IllegalArgumentException("Workout $workoutId has no sets")
         }
@@ -495,6 +606,58 @@ private fun SetValues.secondsOf(kind: SetKind): Int? = when (kind) {
 
 private fun SetValues.metersOf(kind: SetKind): Int? =
     if (kind == SetKind.DISTANCE_TIME) meters else null
+
+internal fun WorkoutItemEntity.toSetTimer(): SetTimer? {
+    val goal = timerGoalSeconds ?: return null
+    val since = timerRunningSince ?: return null
+    return SetTimer(
+        goalSeconds = goal,
+        meters = timerMeters,
+        warmUp = timerWarmUp,
+        countsFrom = Instant.fromEpochMilliseconds(since),
+    )
+}
+
+internal fun RunningWorkoutRow.toSetTimer(): SetTimer? {
+    val goal = timerGoalSeconds ?: return null
+    val since = timerRunningSince ?: return null
+    return SetTimer(
+        goalSeconds = goal,
+        meters = timerMeters,
+        warmUp = timerWarmUp ?: false,
+        countsFrom = Instant.fromEpochMilliseconds(since),
+    )
+}
+
+private suspend fun WorkoutDao.insertLoggedSet(
+    item: WorkoutItemEntity,
+    workout: WorkoutEntity,
+    kind: SetKind,
+    values: SetValues,
+    warmUp: Boolean,
+    newId: () -> String,
+    nowMillis: Long,
+): String {
+    require(values.isValid(kind)) { "Values $values are not valid for $kind" }
+    val setId = newId()
+    insertSet(
+        WorkoutSetEntity(
+            id = setId,
+            workoutItemId = item.id,
+            position = (maxSetPosition(item.id) ?: -1) + 1,
+            warmUp = warmUp,
+            weightGrams = values.weightGramsOf(kind),
+            reps = values.repsOf(kind),
+            seconds = values.secondsOf(kind),
+            meters = values.metersOf(kind),
+            loggedAt = nowMillis,
+        ),
+    )
+    setItemDone(item.id, false)
+    val rest = RestTimer().start(Instant.fromEpochMilliseconds(nowMillis), item.restSeconds ?: 0)
+    setRestEndsAt(workout.id, rest.endsAt?.toEpochMilliseconds())
+    return setId
+}
 
 internal fun WorkoutSetEntity.toWorkoutSet(): WorkoutSet = WorkoutSet(
     id = id,

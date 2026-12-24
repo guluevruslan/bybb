@@ -174,6 +174,9 @@ data class WorkoutItemEntity(
     @ColumnInfo(name = "planned_minutes") val plannedMinutes: Int? = null,
     @ColumnInfo(name = "timer_seconds") val timerSeconds: Int = 0,
     @ColumnInfo(name = "timer_running_since") val timerRunningSince: Long? = null,
+    @ColumnInfo(name = "timer_goal_seconds") val timerGoalSeconds: Int? = null,
+    @ColumnInfo(name = "timer_meters") val timerMeters: Int? = null,
+    @ColumnInfo(name = "timer_warm_up") val timerWarmUp: Boolean = false,
     val done: Boolean = false,
 )
 
