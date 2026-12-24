@@ -24,13 +24,54 @@ interface ProgramDao {
 
     @Transaction
     suspend fun create(program: ProgramEntity, days: List<ProgramDayEntity>, items: List<ProgramItemEntity>) {
-        val position = (maxPosition() ?: -1) + 1
+        val position = (minPosition() ?: 1) - 1
         insert(program.copy(position = position))
         if (days.isNotEmpty()) {
             insertDays(days)
         }
         if (items.isNotEmpty()) {
             insertItems(items)
+        }
+    }
+
+    @Transaction
+    suspend fun edit(
+        id: String,
+        name: String,
+        color: Int,
+        items: List<ProgramItemEntity>,
+        newItemId: () -> String,
+    ) {
+        val existing = byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
+        val stored = itemsNow(id).associateBy { it.id }
+        val seenStored = mutableSetOf<String>()
+        val toUpdate = mutableListOf<ProgramItemEntity>()
+        val toInsert = mutableListOf<ProgramItemEntity>()
+        items.forEachIndexed { index, item ->
+            val isStored = item.id in stored
+            if (isStored && !seenStored.add(item.id)) {
+                throw IllegalArgumentException("Repeated item id ${item.id}")
+            }
+            val entity = ProgramItemEntity(
+                id = if (isStored) item.id else newItemId(),
+                programId = id,
+                exerciseId = item.exerciseId,
+                position = index,
+                restSeconds = item.restSeconds,
+                weightStepGrams = item.weightStepGrams,
+                prepSeconds = item.prepSeconds,
+                plannedMinutes = item.plannedMinutes,
+            )
+            if (isStored) toUpdate.add(entity) else toInsert.add(entity)
+        }
+        val keptIds = items.map { it.id }.toSet()
+        stored.values.filter { it.id !in keptIds }.forEach { deleteItem(it) }
+        update(existing.copy(name = name, color = color))
+        if (toUpdate.isNotEmpty()) {
+            updateItems(toUpdate)
+        }
+        if (toInsert.isNotEmpty()) {
+            insertItems(toInsert)
         }
     }
 
@@ -106,6 +147,9 @@ interface ProgramDao {
     @Query("SELECT MAX(position) FROM program")
     suspend fun maxPosition(): Int?
 
+    @Query("SELECT MIN(position) FROM program")
+    suspend fun minPosition(): Int?
+
     @Insert
     suspend fun insertDays(days: List<ProgramDayEntity>)
 
@@ -127,6 +171,9 @@ interface ProgramDao {
 
     @Update
     suspend fun updateItem(item: ProgramItemEntity)
+
+    @Update
+    suspend fun updateItems(items: List<ProgramItemEntity>)
 
     @Delete
     suspend fun deleteItem(item: ProgramItemEntity)
