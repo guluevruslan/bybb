@@ -97,9 +97,10 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
   line of explanation, without the export button.
 - Summary with records after a workout.
 - Export: one Markdown file for a month, three months or all time, in the same format as FitBot (current programs, then
-  workouts from oldest to newest, without the open one). The screen shows the number of workouts and a preview, and offers
-  to send the file or to save it. With no workouts in the period there are no buttons. The FitBot history is not imported
-  (user's decision).
+  workouts from oldest to newest, without the open one). The screen shows the number of workouts, a preview and
+  one standard "Share" button, which opens the system share sheet. Not every phone offers saving to a file there, so the
+  app adds its own "Save to phone" item to the sheet. With no workouts in the period there is no button. The FitBot
+  history is not imported (user's decision).
 - App lock is off by default: at every entry, or 5 minutes after leaving. It uses the fingerprint, face or phone code.
   With the lock on, notifications on the phone's lock screen do not show names of exercises and programs.
 - Notifications are asked for with our own explanation when the first workout starts or the first reminder is switched on,
