@@ -1,0 +1,54 @@
+<resources>
+    <string name="title_workouts">Тренировки</string>
+    <string name="settings">Настройки</string>
+    <string name="history">История</string>
+    <plurals name="minutes_in">
+        <item quantity="one">Идёт %1$d минуту</item>
+        <item quantity="few">Идёт %1$d минуты</item>
+        <item quantity="many">Идёт %1$d минут</item>
+        <item quantity="other">Идёт %1$d минуты</item>
+    </plurals>
+    <string name="done_count">Готово %1$d из %2$d</string>
+    <string name="continue_workout">Продолжить тренировку</string>
+    <string name="my_programs">Мои программы</string>
+    <string name="new_program">Новая программа</string>
+    <string name="idle_hint">Откройте программу, чтобы начать тренировку.</string>
+    <string name="first_title">Составьте программу</string>
+    <string name="first_body">В программе собраны упражнения на одну тренировку, например «Спина» или «Ноги». Вес и повторы запишете уже в зале.</string>
+    <string name="create_program">Создать программу</string>
+    <string name="restore_file">Восстановить из файла</string>
+    <string name="status_running">Сейчас идёт</string>
+    <string name="status_never">Ещё не было</string>
+    <string name="status_today">Сегодня</string>
+    <string name="status_tomorrow">Завтра</string>
+    <string-array name="weekdays_planned">
+        <item>В понедельник</item>
+        <item>Во вторник</item>
+        <item>В среду</item>
+        <item>В четверг</item>
+        <item>В пятницу</item>
+        <item>В субботу</item>
+        <item>В воскресенье</item>
+    </string-array>
+    <string-array name="months">
+        <item>января</item>
+        <item>февраля</item>
+        <item>марта</item>
+        <item>апреля</item>
+        <item>мая</item>
+        <item>июня</item>
+        <item>июля</item>
+        <item>августа</item>
+        <item>сентября</item>
+        <item>октября</item>
+        <item>ноября</item>
+        <item>декабря</item>
+    </string-array>
+    <string name="date_day_month">%1$d %2$s</string>
+    <string name="date_day_month_year">%1$d %2$s %3$d</string>
+    <string name="planned_time">%1$s в %2$s</string>
+    <string name="time_hm">%1$d:%2$s</string>
+    <string name="status_last_today">Была сегодня</string>
+    <string name="status_last_yesterday">Была вчера</string>
+    <string name="status_last_date">Была %1$s</string>
+</resources>
