@@ -102,6 +102,20 @@ class HomeScreenshotTest {
                 move = FigureMove.SQUAT,
                 status = ProgramStatus.Planned(LocalDate(2026, 12, 26), LocalTime(11, 0)),
             ),
+            ProgramCard(
+                id = "recovery",
+                name = "Восстановительная",
+                color = ProgramColor(0x17181A),
+                move = FigureMove.CURL,
+                status = ProgramStatus.Planned(LocalDate(2026, 12, 27), LocalTime(11, 0)),
+            ),
+            ProgramCard(
+                id = "long",
+                name = "Очень длинное название программы на понедельник и четверг",
+                color = ProgramColor(0x1F3FD6),
+                move = FigureMove.PULLUP,
+                status = ProgramStatus.Planned(LocalDate(2026, 12, 27), LocalTime(11, 0)),
+            ),
         ),
     )
 
@@ -160,6 +174,24 @@ class HomeScreenshotTest {
         state = longState,
         fileName = "home-long-ru.png",
         fontScale = 1.5f,
+    )
+
+    @Test
+    fun homeLongNormalRu() = screenshot(
+        dark = false,
+        locale = Locale.forLanguageTag("ru"),
+        state = longState,
+        fileName = "home-long-normal-ru.png",
+        fontScale = 1f,
+    )
+
+    @Test
+    fun homeLongMaxRu() = screenshot(
+        dark = false,
+        locale = Locale.forLanguageTag("ru"),
+        state = longState,
+        fileName = "home-long-max-ru.png",
+        fontScale = 2f,
     )
 
     @Test
