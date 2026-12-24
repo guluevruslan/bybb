@@ -47,7 +47,8 @@ Agreed as plans on 24 December 2026, not designed yet.
 - **Flexible notifications.** The user chooses exactly which notifications to get: each kind (rest timer, workout
   reminders, pills, water and so on) is switched separately, with its own time and sound where that makes sense.
 - **Menstrual cycle, optional.** Off by default, switched on in the settings; while it is off, nothing about it is shown
-  anywhere.
+  anywhere. The app does not ask about sex to decide it: anyone can switch the section on or off at any time. Switching it
+  off stops its reminders and hides the section; the records are kept unless the user deletes them.
   - Contraceptive courses: the user creates a course and gets reminders to take the pill.
   - Ready schemes for the common regimens and a custom one with the user's own number of days with and without pills.
   - The cycle calendar takes the course into account.
