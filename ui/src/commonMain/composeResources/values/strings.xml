@@ -302,4 +302,25 @@
     <string name="log_first_time">First time with this exercise</string>
     <string name="log_less">Less</string>
     <string name="log_more">More</string>
+    <string name="log_goal">Goal</string>
+    <string name="log_result">Result</string>
+    <string name="log_start_timer">Start the timer</string>
+    <string name="log_without_timer">Without the timer</string>
+    <string name="log_without_timer_description">Log %1$s without the timer</string>
+    <string name="log_prep_seconds">Get ready: %1$d s</string>
+    <string name="log_prep_none">No preparation</string>
+    <string name="log_prep_change">Get ready: %1$d s, change</string>
+    <string name="log_prep_none_change">No preparation, change</string>
+    <string name="log_delete_set">Delete the set</string>
+    <string name="log_after_stop">The set is logged. If you stopped late, correct the time.</string>
+    <string name="log_timer_preparing">Get ready</string>
+    <string name="log_timer_set">Set %1$d is running</string>
+    <string name="log_timer_warm_up">Warm-up is running</string>
+    <string name="log_timer_set_distance">Set %1$d is running, %2$s</string>
+    <string name="log_timer_warm_up_distance">Warm-up is running, %1$s</string>
+    <string name="log_timer_goal">Goal %1$s, with a sound</string>
+    <string name="log_timer_goal_reached">Goal %1$s reached, the time goes on</string>
+    <string name="log_start_now">Start now</string>
+    <string name="log_stop_and_log">Stop and log</string>
+    <string name="log_cancel">Cancel</string>
 </resources>

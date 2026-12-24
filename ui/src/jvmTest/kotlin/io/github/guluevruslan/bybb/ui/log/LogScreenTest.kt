@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.workout.RestTimer
+import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
@@ -30,6 +31,7 @@ import kotlin.time.Instant
 
 class LogScreenTest {
     private val ru = Locale.forLanguageTag("ru")
+    private val en = Locale.ENGLISH
     private val startedAt = Instant.parse("2026-12-24T18:00:00Z")
     private val nowAt = startedAt + 34.seconds
 
@@ -59,6 +61,8 @@ class LogScreenTest {
         val rest: MutableState<RestTimer> = mutableStateOf(RestTimer()),
         val canCorrect: MutableState<Boolean> = mutableStateOf(true),
         val canFinish: MutableState<Boolean> = mutableStateOf(true),
+        val timer: MutableState<SetTimer?> = mutableStateOf(null),
+        val prepSeconds: Int = 5,
         val at: MutableState<Instant>,
         val fired: MutableList<String> = mutableListOf(),
     )
@@ -83,6 +87,8 @@ class LogScreenTest {
                     note = host.note.value,
                     rest = host.rest.value,
                     canFinish = host.canFinish.value,
+                    timer = host.timer.value,
+                    prepSeconds = host.prepSeconds,
                 ),
                 onBack = { host.fired += "back" },
                 onCard = { host.fired += "card" },
@@ -99,6 +105,12 @@ class LogScreenTest {
                 onExtend = { host.fired += "extend" },
                 onSkip = { host.fired += "skip" },
                 onFinish = { host.fired += "finish" },
+                onStartTimer = { host.fired += "startTimer" },
+                onStopTimer = { host.fired += "stopTimer" },
+                onSkipPrep = { host.fired += "skipPrep" },
+                onCancelTimer = { host.fired += "cancelTimer" },
+                onPrep = { host.fired += "prep" },
+                onDeleteStopped = { host.fired += "deleteStopped" },
                 now = { host.at.value },
             )
         }
@@ -422,6 +434,12 @@ class LogScreenTest {
                         onExtend = {},
                         onSkip = {},
                         onFinish = {},
+                        onStartTimer = {},
+                        onStopTimer = {},
+                        onSkipPrep = {},
+                        onCancelTimer = {},
+                        onPrep = {},
+                        onDeleteStopped = {},
                         now = { nowAt },
                     )
                 }
@@ -529,6 +547,445 @@ class LogScreenTest {
         }
     }
 
+    @Test
+    fun timeControlsAndWrongValueOpensTheField() = withLocale(ru) {
+        val timed = draft(kind = SetKind.TIME, values = SetValues(seconds = 75))
+        val host = Host(draft = mutableStateOf(timed), at = mutableStateOf(nowAt))
+        val scene = scene(host)
+        try {
+            assertTrue(scene.nodes().any { it.text() == "Цель" })
+            assertTrue(scene.nodes().any { it.text() == "Запустить таймер" })
+            assertTrue(scene.nodes().any { it.text() == "Без таймера" })
+            assertTrue(scene.nodes().any { it.text() == "Подготовка 5 с" })
+            assertEquals("Записать 1:15 без таймера", scene.nodeByDescription("Записать 1:15 без таймера").description())
+
+            scene.clickNode(scene.nodeByDescription("Записать 1:15 без таймера"))
+            assertTrue("log" in host.fired)
+            scene.clickNode(scene.nodeByText("Запустить таймер"))
+            assertTrue("startTimer" in host.fired)
+            scene.clickNode(scene.nodeByDescription("Подготовка 5 с: изменить"))
+            assertTrue("prep" in host.fired)
+        } finally {
+            scene.close()
+        }
+
+        val wrongHost = Host(
+            draft = mutableStateOf(draft(kind = SetKind.TIME, values = SetValues(seconds = null))),
+            at = mutableStateOf(nowAt),
+        )
+        val wrongScene = scene(wrongHost)
+        try {
+            wrongScene.clickNode(wrongScene.nodeByText("Запустить таймер"))
+            assertEquals(LogField.SECOND, wrongHost.draft.value.field)
+            assertFalse("startTimer" in wrongHost.fired)
+        } finally {
+            wrongScene.close()
+        }
+
+        val distance = draft(
+            kind = SetKind.DISTANCE_TIME,
+            values = SetValues(meters = 500, seconds = 120),
+        )
+        val distanceHost = Host(draft = mutableStateOf(distance), at = mutableStateOf(nowAt), prepSeconds = 0)
+        val distanceScene = scene(distanceHost)
+        try {
+            assertTrue(distanceScene.nodes().any { it.text() == "Записать подход 3" })
+            assertTrue(distanceScene.nodes().any { it.text() == "Запустить таймер" })
+            assertTrue(distanceScene.nodes().any { it.text() == "Без подготовки" })
+            assertEquals(
+                "Без подготовки: изменить",
+                distanceScene.nodeByDescription("Без подготовки: изменить").description(),
+            )
+            distanceScene.clickNode(distanceScene.nodeByText("Запустить таймер"))
+            assertTrue("startTimer" in distanceHost.fired)
+        } finally {
+            distanceScene.close()
+        }
+
+        val wrongDistance = Host(
+            draft = mutableStateOf(
+                draft(
+                    kind = SetKind.DISTANCE_TIME,
+                    values = SetValues(meters = null, seconds = 120),
+                ),
+            ),
+            at = mutableStateOf(nowAt),
+        )
+        val wrongDistanceScene = scene(wrongDistance)
+        try {
+            wrongDistanceScene.clickNode(wrongDistanceScene.nodeByText("Запустить таймер"))
+            assertEquals(LogField.FIRST, wrongDistance.draft.value.field)
+            assertFalse("startTimer" in wrongDistance.fired)
+        } finally {
+            wrongDistanceScene.close()
+        }
+    }
+
+    @Test
+    fun preparationCountsDownAndTurnsIntoCountingAtTheGoal() = withLocale(ru) {
+        val start = startedAt
+        val timer = SetTimer.start(
+            now = start,
+            prepSeconds = 5,
+            goalSeconds = 75,
+            meters = null,
+            warmUp = false,
+        )
+        val host = Host(
+            draft = mutableStateOf(draft(kind = SetKind.TIME, values = SetValues(seconds = 75))),
+            rest = mutableStateOf(RestTimer(start + 72.seconds)),
+            timer = mutableStateOf(timer),
+            at = mutableStateOf(start),
+        )
+        val scene = scene(host)
+        try {
+            assertTrue(scene.nodes().any { it.text() == "Приготовьтесь" })
+            assertTrue(scene.nodes().any { it.text() == "5" })
+            assertTrue(scene.nodes().any { it.text() == "Цель 1:15, на ней будет сигнал" })
+            assertTrue(scene.nodes().any { it.text() == "Начать сразу" })
+            assertTrue(scene.nodes().any { it.text() == "Отменить" })
+            assertEquals("5", scene.nodeByDescription("5").description())
+            // The note, value blocks and the bottom bar are hidden while running.
+            assertFalse(scene.nodes().any { it.text() == "Заметка к упражнению" })
+            assertFalse(scene.nodes().any { it.text() == "Цель" && it.boundsInRoot.height > 0f })
+            assertFalse(scene.nodes().any { it.text() == "Отдых" })
+            assertFalse(scene.nodes().any { it.text() == "Закончить упражнение" })
+
+            host.at.value = start + 2.seconds
+            render(scene)
+            assertTrue(scene.nodes().any { it.text() == "3" }, "Preparation did not tick")
+
+            host.at.value = start + 5.seconds
+            render(scene)
+            assertTrue(scene.nodes().any { it.text() == "Идёт подход 3" })
+            assertTrue(scene.nodes().any { it.text() == "0:00" })
+            assertTrue(scene.nodes().any { it.text() == "Стоп и записать" })
+            assertFalse(scene.nodes().any { it.text() == "Начать сразу" })
+
+            host.at.value = start + 5.seconds + 42.seconds
+            render(scene)
+            assertTrue(scene.nodes().any { it.text() == "0:42" })
+            assertTrue(scene.nodes().any { it.text() == "Цель 1:15, на ней будет сигнал" })
+            assertEquals("0:42", scene.nodeByDescription("0:42").description())
+
+            host.at.value = start + 5.seconds + 74.seconds
+            render(scene)
+            assertTrue(scene.nodes().any { it.text() == "1:14" })
+            assertTrue(scene.nodes().any { it.text() == "Цель 1:15, на ней будет сигнал" })
+            assertFalse(scene.nodes().any { it.text() == "Цель 1:15 достигнута, время идёт дальше" })
+
+            host.at.value = start + 5.seconds + 75.seconds
+            render(scene)
+            assertTrue(scene.nodes().any { it.text() == "1:15" })
+            assertTrue(scene.nodes().any { it.text() == "Цель 1:15 достигнута, время идёт дальше" })
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun runningCallbacksAndKeypadYieldingToTheTimer() = withLocale(ru) {
+        val start = startedAt
+        val prepTimer = SetTimer(
+            goalSeconds = 75,
+            meters = null,
+            warmUp = false,
+            countsFrom = start + 5.seconds,
+        )
+        val prepHost = Host(
+            draft = mutableStateOf(draft(kind = SetKind.TIME, values = SetValues(seconds = 75))),
+            timer = mutableStateOf(prepTimer),
+            at = mutableStateOf(start),
+        )
+        val prepScene = scene(prepHost)
+        try {
+            prepScene.clickNode(prepScene.nodeByText("Начать сразу"))
+            assertTrue("skipPrep" in prepHost.fired)
+            prepScene.clickNode(prepScene.nodeByText("Отменить"))
+            assertTrue("cancelTimer" in prepHost.fired)
+        } finally {
+            prepScene.close()
+        }
+
+        val counting = SetTimer(
+            goalSeconds = 75,
+            meters = null,
+            warmUp = false,
+            countsFrom = start,
+        )
+        val countingHost = Host(
+            draft = mutableStateOf(draft(kind = SetKind.TIME, values = SetValues(seconds = 75))),
+            timer = mutableStateOf(counting),
+            at = mutableStateOf(start),
+        )
+        val countingScene = scene(countingHost)
+        try {
+            // Below one second the stop callback is still called.
+            countingScene.clickNode(countingScene.nodeByText("Стоп и записать"))
+            assertTrue("stopTimer" in countingHost.fired)
+            countingScene.clickNode(countingScene.nodeByText("Отменить"))
+            assertTrue("cancelTimer" in countingHost.fired)
+        } finally {
+            countingScene.close()
+        }
+
+        val keypadHost = Host(
+            draft = mutableStateOf(
+                draft(kind = SetKind.TIME, values = SetValues(seconds = 75)).open(LogField.SECOND),
+            ),
+            timer = mutableStateOf(counting),
+            at = mutableStateOf(start),
+        )
+        val keypadScene = scene(keypadHost)
+        try {
+            assertTrue(keypadScene.nodes().any { it.text() == "Стоп и записать" })
+            assertFalse(keypadScene.nodes().any { it.text() == "Далее" })
+            assertFalse(keypadScene.nodes().any { it.text() == "Записать подход 3" })
+        } finally {
+            keypadScene.close()
+        }
+    }
+
+    @Test
+    fun timerTitleComesFromTimerAndSlots() = withLocale(ru) {
+        val start = startedAt
+        val warmUpHost = Host(
+            draft = mutableStateOf(draft(kind = SetKind.TIME, values = SetValues(seconds = 75))),
+            timer = mutableStateOf(
+                SetTimer(goalSeconds = 75, meters = null, warmUp = true, countsFrom = start),
+            ),
+            at = mutableStateOf(start),
+        )
+        val warmUpScene = scene(warmUpHost)
+        try {
+            assertTrue(warmUpScene.nodes().any { it.text() == "Идёт разминка" })
+            assertFalse(warmUpScene.nodes().any { it.text() == "Идёт подход 3" })
+        } finally {
+            warmUpScene.close()
+        }
+
+        val distanceHost = Host(
+            draft = mutableStateOf(draft(kind = SetKind.TIME, values = SetValues(seconds = 75))),
+            timer = mutableStateOf(
+                SetTimer(goalSeconds = 120, meters = 500, warmUp = false, countsFrom = start),
+            ),
+            at = mutableStateOf(start),
+        )
+        val distanceScene = scene(
+            distanceHost,
+            slotList = slots(current = "2"),
+        )
+        try {
+            assertTrue(distanceScene.nodes().any { it.text() == "Идёт подход 2, 500 м" })
+        } finally {
+            distanceScene.close()
+        }
+
+        val warmDistanceHost = Host(
+            draft = mutableStateOf(draft(kind = SetKind.TIME, values = SetValues(seconds = 75))),
+            timer = mutableStateOf(
+                SetTimer(goalSeconds = 120, meters = 500, warmUp = true, countsFrom = start),
+            ),
+            at = mutableStateOf(start),
+        )
+        val warmDistanceScene = scene(warmDistanceHost)
+        try {
+            assertTrue(warmDistanceScene.nodes().any { it.text() == "Идёт разминка, 500 м" })
+        } finally {
+            warmDistanceScene.close()
+        }
+    }
+
+    @Test
+    fun stoppedSetCorrectsStepsAndDeletes() = withLocale(ru) {
+        val logged = WorkoutSet(id = "s3", values = SetValues(seconds = 77), warmUp = false)
+        val sets = listOf(
+            WorkoutSet(id = "s1", values = SetValues(seconds = 75), warmUp = false),
+            WorkoutSet(id = "s2", values = SetValues(seconds = 75), warmUp = false),
+            logged,
+        )
+        val stopped = draft(kind = SetKind.TIME, values = SetValues(seconds = 75))
+            .afterStop(logged, sets, emptyList())
+        val host = Host(
+            draft = mutableStateOf(stopped),
+            rest = mutableStateOf(RestTimer(nowAt + 72.seconds)),
+            at = mutableStateOf(nowAt),
+        )
+        val scene = scene(host)
+        try {
+            assertTrue(scene.nodes().any { it.text() == "Получилось" })
+            assertTrue(
+                scene.nodes().any {
+                    it.text() == "Подход записан. Если остановили не сразу, поправьте время."
+                },
+            )
+            assertTrue(scene.nodes().any { it.text() == "Готово" })
+            assertTrue(scene.nodes().any { it.text() == "Удалить подход" })
+            assertTrue(scene.nodes().any { it.text() == "Отдых" })
+            assertFalse(scene.nodes().any { it.text() == "Запустить таймер" })
+            assertFalse(scene.nodes().any { it.text() == "Без таймера" })
+
+            scene.clickNode(scene.nodeByDescription("Получилось: Больше"))
+            assertEquals(78, host.draft.value.values.seconds)
+            assertTrue(scene.nodes().any { it.text() == "1:18" })
+
+            scene.clickNode(scene.nodeByText("Удалить подход"))
+            assertTrue("deleteStopped" in host.fired)
+            scene.clickNode(scene.nodeByText("Готово"))
+            assertTrue("log" in host.fired)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun englishButtonsFitNarrowScreen() = withLocale(en) {
+        val host = Host(
+            draft = mutableStateOf(draft(kind = SetKind.TIME, values = SetValues(seconds = 75))),
+            at = mutableStateOf(nowAt),
+        )
+        // A tall window keeps the whole column visible while the width stays 320 dp.
+        val scene = sizedScene(320, 1200, 1f, host)
+        try {
+            for (label in listOf("Start the timer", "Without the timer", "Get ready: 5 s")) {
+                val node = scene.nodes().firstOrNull { it.text() == label }
+                    ?: error("Button '$label' was not found")
+                val rect = node.boundsInRoot
+                assertTrue(rect.width > 0f && rect.height > 0f, "$label has no size: $rect")
+                assertTrue(rect.left >= -1f && rect.right <= 321f, "$label does not fit: $rect")
+            }
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun runningFitsLandscapeAndSmallScreenWithBigFont() = withLocale(ru) {
+        val start = startedAt
+        val landscapeHost = Host(
+            draft = mutableStateOf(draft(kind = SetKind.TIME, values = SetValues(seconds = 75))),
+            timer = mutableStateOf(
+                SetTimer(
+                    goalSeconds = 75,
+                    meters = null,
+                    warmUp = false,
+                    countsFrom = start - 42.seconds,
+                ),
+            ),
+            at = mutableStateOf(start),
+        )
+        val landscapeScene = sizedScene(844, 390, 1f, landscapeHost)
+        try {
+            val time = landscapeScene.nodeByText("0:42")
+            val stop = landscapeScene.nodeByText("Стоп и записать")
+            val cancel = landscapeScene.nodeByText("Отменить")
+            for ((label, node) in listOf("time" to time, "stop" to stop, "cancel" to cancel)) {
+                val rect = node.boundsInRoot
+                assertTrue(
+                    rect.width > 0f &&
+                        rect.height > 0f &&
+                        rect.top >= -1f &&
+                        rect.bottom <= 391f &&
+                        rect.left >= -1f &&
+                        rect.right <= 845f,
+                    "$label is not visible in landscape: $rect",
+                )
+            }
+            assertTrue(
+                stop.boundsInRoot.left > time.boundsInRoot.right,
+                "Stop is not beside the card: $time, $stop",
+            )
+            assertTrue(
+                cancel.boundsInRoot.left > time.boundsInRoot.right,
+                "Cancel is not beside the card: $time, $cancel",
+            )
+        } finally {
+            landscapeScene.close()
+        }
+
+        val hourHost = Host(
+            draft = mutableStateOf(draft(kind = SetKind.TIME, values = SetValues(seconds = 3600))),
+            timer = mutableStateOf(
+                SetTimer(
+                    goalSeconds = 3600,
+                    meters = null,
+                    warmUp = false,
+                    countsFrom = start - 3725.seconds,
+                ),
+            ),
+            at = mutableStateOf(start),
+        )
+        val hourScene = sizedScene(320, 640, 1.5f, hourHost)
+        try {
+            val time = hourScene.nodeByText("1:02:05")
+            val rect = time.boundsInRoot
+            assertTrue(rect.width > 0f && rect.height > 0f)
+            assertTrue(rect.left >= -1f && rect.right <= 321f, "Time does not fit 320 dp: $rect")
+            assertTrue(rect.top >= -1f && rect.bottom <= 641f, "Time does not fit the screen: $rect")
+        } finally {
+            hourScene.close()
+        }
+    }
+
+    @Test
+    fun runningButtonsStayInsideTheWindowAndBelowTheCard() = withLocale(ru) {
+        val start = startedAt
+        data class Case(
+            val width: Int,
+            val height: Int,
+            val fontScale: Float,
+            val elapsedSeconds: Int,
+            val time: String,
+        )
+
+        val cases = listOf(
+            Case(320, 640, 1f, 42, "0:42"),
+            Case(320, 640, 1f, 3725, "1:02:05"),
+            Case(390, 844, 1.5f, 42, "0:42"),
+        )
+        for (case in cases) {
+            val host = Host(
+                draft = mutableStateOf(draft(kind = SetKind.TIME, values = SetValues(seconds = 3600))),
+                timer = mutableStateOf(
+                    SetTimer(
+                        goalSeconds = 3600,
+                        meters = null,
+                        warmUp = false,
+                        countsFrom = start - case.elapsedSeconds.seconds,
+                    ),
+                ),
+                at = mutableStateOf(start),
+            )
+            val scene = sizedScene(case.width, case.height, case.fontScale, host)
+            try {
+                val card = scene.nodeByDescription(case.time).boundsInRoot
+                val stop = scene.nodeByText("Стоп и записать").boundsInRoot
+                val cancel = scene.nodeByText("Отменить").boundsInRoot
+                for ((label, rect) in listOf("Stop" to stop, "Cancel" to cancel)) {
+                    assertTrue(
+                        rect.width > 0f &&
+                            rect.height > 0f &&
+                            rect.top >= -1f &&
+                            rect.bottom <= case.height + 1f &&
+                            rect.left >= -1f &&
+                            rect.right <= case.width + 1f,
+                        "$label is not inside ${case.width}x${case.height}@${case.fontScale}: $rect",
+                    )
+                }
+                assertTrue(
+                    card.bottom <= stop.top + 1f,
+                    "The visible card overlaps the stop button at ${case.width}x${case.height}: $card, $stop",
+                )
+                assertTrue(
+                    stop.bottom <= cancel.top + 1f,
+                    "Stop and cancel overlap at ${case.width}x${case.height}: $stop, $cancel",
+                )
+            } finally {
+                scene.close()
+            }
+        }
+    }
+
     private fun sizedScene(width: Int, height: Int, fontScale: Float, host: Host): ImageComposeScene =
         testScene(
             width = width,
@@ -548,6 +1005,8 @@ class LogScreenTest {
                         note = "",
                         rest = host.rest.value,
                         canFinish = true,
+                        timer = host.timer.value,
+                        prepSeconds = host.prepSeconds,
                     ),
                     onBack = {},
                     onCard = {},
@@ -558,6 +1017,12 @@ class LogScreenTest {
                     onExtend = {},
                     onSkip = {},
                     onFinish = {},
+                    onStartTimer = {},
+                    onStopTimer = {},
+                    onSkipPrep = {},
+                    onCancelTimer = {},
+                    onPrep = {},
+                    onDeleteStopped = {},
                     now = { host.at.value },
                 )
             }

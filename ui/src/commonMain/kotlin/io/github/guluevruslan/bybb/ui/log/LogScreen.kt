@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -65,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.format.Format
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.workout.RestTimer
+import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
@@ -75,29 +77,51 @@ import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.decimal_separator
 import io.github.guluevruslan.bybb.ui.generated.resources.how_to
+import io.github.guluevruslan.bybb.ui.generated.resources.log_after_stop
+import io.github.guluevruslan.bybb.ui.generated.resources.log_cancel
 import io.github.guluevruslan.bybb.ui.generated.resources.log_comma
 import io.github.guluevruslan.bybb.ui.generated.resources.log_correct_previous
+import io.github.guluevruslan.bybb.ui.generated.resources.log_delete_set
 import io.github.guluevruslan.bybb.ui.generated.resources.log_distance
 import io.github.guluevruslan.bybb.ui.generated.resources.log_do_not_correct
 import io.github.guluevruslan.bybb.ui.generated.resources.log_done
 import io.github.guluevruslan.bybb.ui.generated.resources.log_erase
 import io.github.guluevruslan.bybb.ui.generated.resources.log_finish
 import io.github.guluevruslan.bybb.ui.generated.resources.log_first_time
+import io.github.guluevruslan.bybb.ui.generated.resources.log_goal
 import io.github.guluevruslan.bybb.ui.generated.resources.log_less
 import io.github.guluevruslan.bybb.ui.generated.resources.log_more
 import io.github.guluevruslan.bybb.ui.generated.resources.log_next
 import io.github.guluevruslan.bybb.ui.generated.resources.log_note
+import io.github.guluevruslan.bybb.ui.generated.resources.log_prep_change
+import io.github.guluevruslan.bybb.ui.generated.resources.log_prep_none
+import io.github.guluevruslan.bybb.ui.generated.resources.log_prep_none_change
+import io.github.guluevruslan.bybb.ui.generated.resources.log_prep_seconds
 import io.github.guluevruslan.bybb.ui.generated.resources.log_reps
 import io.github.guluevruslan.bybb.ui.generated.resources.log_rest
 import io.github.guluevruslan.bybb.ui.generated.resources.log_rest_extend
 import io.github.guluevruslan.bybb.ui.generated.resources.log_rest_title
+import io.github.guluevruslan.bybb.ui.generated.resources.log_result
 import io.github.guluevruslan.bybb.ui.generated.resources.log_save_correction
 import io.github.guluevruslan.bybb.ui.generated.resources.log_set
 import io.github.guluevruslan.bybb.ui.generated.resources.log_skip
+import io.github.guluevruslan.bybb.ui.generated.resources.log_start_now
+import io.github.guluevruslan.bybb.ui.generated.resources.log_start_timer
+import io.github.guluevruslan.bybb.ui.generated.resources.log_stop_and_log
 import io.github.guluevruslan.bybb.ui.generated.resources.log_time
+import io.github.guluevruslan.bybb.ui.generated.resources.log_timer_goal
+import io.github.guluevruslan.bybb.ui.generated.resources.log_timer_goal_reached
+import io.github.guluevruslan.bybb.ui.generated.resources.log_timer_preparing
+import io.github.guluevruslan.bybb.ui.generated.resources.log_timer_set
+import io.github.guluevruslan.bybb.ui.generated.resources.log_timer_set_distance
+import io.github.guluevruslan.bybb.ui.generated.resources.log_timer_warm_up
+import io.github.guluevruslan.bybb.ui.generated.resources.log_timer_warm_up_distance
 import io.github.guluevruslan.bybb.ui.generated.resources.log_warm_up
 import io.github.guluevruslan.bybb.ui.generated.resources.log_warm_up_action
 import io.github.guluevruslan.bybb.ui.generated.resources.log_weight
+import io.github.guluevruslan.bybb.ui.generated.resources.log_without_timer
+import io.github.guluevruslan.bybb.ui.generated.resources.log_without_timer_description
+import io.github.guluevruslan.bybb.ui.generated.resources.unit_meters
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.workout.WorkoutClock
 import kotlin.time.Instant
@@ -137,6 +161,8 @@ data class LogState(
     val note: String,
     val rest: RestTimer,
     val canFinish: Boolean,
+    val timer: SetTimer? = null,
+    val prepSeconds: Int = SetTimer.DEFAULT_PREP_SECONDS,
 )
 
 @Composable
@@ -151,18 +177,28 @@ fun LogScreen(
     onExtend: () -> Unit,
     onSkip: () -> Unit,
     onFinish: () -> Unit,
+    onStartTimer: () -> Unit,
+    onStopTimer: () -> Unit,
+    onSkipPrep: () -> Unit,
+    onCancelTimer: () -> Unit,
+    onPrep: () -> Unit,
+    onDeleteStopped: () -> Unit,
     now: () -> Instant,
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
+    val timer = state.timer
     val restNow = rememberRestNow(state.rest, now)
+    val timerNow = rememberTimerNow(timer, now)
     val nowTime = restNow.value
-    val keypadOpen = state.draft.field != null
+    val timerTime = timerNow.value
+    val keypadOpen = timer == null && state.draft.field != null
     val restRunning = state.rest.isRunning(nowTime)
     var noteFocused by remember { mutableStateOf(false) }
     val density = LocalDensity.current
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
     val typingNote = noteFocused && imeVisible
+    val correcting = state.draft.correction != null
 
     Box(
         modifier = modifier
@@ -175,9 +211,11 @@ fun LogScreen(
             val landscape = maxHeight < 480.dp
             val figureHeight = when {
                 landscape -> 0.dp
+                timer != null && maxHeight < 700.dp -> 48.dp
                 keypadOpen || maxHeight < 700.dp -> 96.dp
                 else -> 138.dp
             }
+            val runningTimeHeight = if (maxHeight < 700.dp) 96.dp else 132.dp
             val scroll = rememberScrollState()
             LaunchedEffect(keypadOpen, typingNote, scroll.maxValue) {
                 if ((keypadOpen || typingNote) && scroll.maxValue > 0) {
@@ -209,84 +247,160 @@ fun LogScreen(
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .verticalScroll(scroll),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
+                    if (timer != null && landscape) {
                         Column(
                             modifier = Modifier
+                                .weight(1f)
                                 .widthIn(max = 600.dp)
                                 .fillMaxWidth()
                                 .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(11.dp),
                         ) {
                             LogHeading(state)
-                            Slots(state.slots, correcting = state.draft.correction != null)
-                            if (landscape && keypadOpen) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            Slots(state.slots, correcting = correcting)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                RunningCard(
+                                    state = state,
+                                    timer = timer,
+                                    time = timerTime,
+                                    compact = true,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                )
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        ValueBlocks(state.draft, onDraft)
-                                    }
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    RunningMainButton(
+                                        timer = timer,
+                                        time = timerTime,
+                                        onStopTimer = onStopTimer,
+                                        onSkipPrep = onSkipPrep,
+                                    )
+                                    RunningCancelButton(onCancelTimer)
+                                }
+                            }
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .verticalScroll(scroll),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .widthIn(max = 600.dp)
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(11.dp),
+                            ) {
+                                LogHeading(state)
+                                Slots(state.slots, correcting = correcting)
+                                if (timer != null) {
+                                    RunningCard(
+                                        state = state,
+                                        timer = timer,
+                                        time = timerTime,
+                                        compact = false,
+                                        timeHeight = runningTimeHeight,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                } else if (landscape && keypadOpen) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
-                                        Keypad(state.draft, onDraft, compact = true)
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            ValueBlocks(state.draft, onDraft)
+                                        }
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Keypad(state.draft, onDraft, compact = true)
+                                            MainButton(
+                                                state = state,
+                                                keypadOpen = true,
+                                                onDraft = onDraft,
+                                                onLog = onLog,
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    ValueBlocks(state.draft, onDraft)
+                                    if (keypadOpen) {
+                                        Keypad(state.draft, onDraft)
                                         MainButton(
                                             state = state,
                                             keypadOpen = true,
                                             onDraft = onDraft,
                                             onLog = onLog,
                                         )
+                                    } else {
+                                        TimerAwareMainButton(
+                                            state = state,
+                                            prepSeconds = state.prepSeconds,
+                                            onDraft = onDraft,
+                                            onLog = onLog,
+                                            onStartTimer = onStartTimer,
+                                            onPrep = onPrep,
+                                        )
+                                        StepRow(
+                                            state = state,
+                                            onDraft = onDraft,
+                                            onCorrect = onCorrect,
+                                            onDeleteStopped = onDeleteStopped,
+                                        )
+                                        NoteField(
+                                            note = state.note,
+                                            onNote = onNote,
+                                            onFocus = { noteFocused = it },
+                                        )
                                     }
-                                }
-                            } else {
-                                ValueBlocks(state.draft, onDraft)
-                                if (keypadOpen) {
-                                    Keypad(state.draft, onDraft)
-                                    MainButton(
-                                        state = state,
-                                        keypadOpen = true,
-                                        onDraft = onDraft,
-                                        onLog = onLog,
-                                    )
-                                } else {
-                                    MainButton(
-                                        state = state,
-                                        keypadOpen = false,
-                                        onDraft = onDraft,
-                                        onLog = onLog,
-                                    )
-                                    StepRow(
-                                        state = state,
-                                        onDraft = onDraft,
-                                        onCorrect = onCorrect,
-                                    )
-                                    NoteField(
-                                        note = state.note,
-                                        onNote = onNote,
-                                        onFocus = { noteFocused = it },
-                                    )
                                 }
                             }
                         }
-                    }
-                    val bottomBarVisible = !keypadOpen && !typingNote
-                    if (bottomBarVisible && restRunning) {
-                        RestBar(
-                            rest = state.rest,
-                            nowState = restNow,
-                            onExtend = onExtend,
-                            onSkip = onSkip,
-                        )
-                    } else if (bottomBarVisible && state.canFinish) {
-                        FinishButton(onFinish)
+                        if (timer != null) {
+                            // The stop button stays pinned at the bottom so it
+                            // is always one tap away while the timer runs.
+                            Column(
+                                modifier = Modifier
+                                    .widthIn(max = 600.dp)
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                RunningMainButton(
+                                    timer = timer,
+                                    time = timerTime,
+                                    onStopTimer = onStopTimer,
+                                    onSkipPrep = onSkipPrep,
+                                )
+                                RunningCancelButton(onCancelTimer)
+                            }
+                        } else {
+                            val bottomBarVisible = !keypadOpen && !typingNote
+                            if (bottomBarVisible && restRunning) {
+                                RestBar(
+                                    rest = state.rest,
+                                    nowState = restNow,
+                                    onExtend = onExtend,
+                                    onSkip = onSkip,
+                                )
+                            } else if (bottomBarVisible && state.canFinish) {
+                                FinishButton(onFinish)
+                            }
+                        }
                     }
                 }
             }
@@ -312,6 +426,33 @@ private fun rememberRestNow(rest: RestTimer, now: () -> Instant): MutableState<I
         }
     }
     return current
+}
+
+@Composable
+private fun rememberTimerNow(timer: SetTimer?, now: () -> Instant): MutableState<Instant> {
+    val current = remember(timer) { mutableStateOf(now()) }
+    LaunchedEffect(timer) {
+        if (timer == null) return@LaunchedEffect
+        while (true) {
+            withFrameNanos { }
+            val time = now()
+            val previous = current.value
+            if (timerShownChanged(timer, previous, time)) {
+                current.value = time
+            }
+        }
+    }
+    return current
+}
+
+private fun timerShownChanged(timer: SetTimer, previous: Instant, time: Instant): Boolean {
+    val preparingBefore = timer.isPreparing(previous)
+    if (preparingBefore != timer.isPreparing(time)) return true
+    return if (preparingBefore) {
+        timer.prepLeft(previous) != timer.prepLeft(time)
+    } else {
+        timer.elapsedSeconds(previous) != timer.elapsedSeconds(time)
+    }
 }
 
 private fun remainingSeconds(rest: RestTimer, now: Instant): Int {
@@ -414,6 +555,11 @@ private fun LogTop(
 private fun LogHeading(state: LogState) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
+    val afterStop = state.draft.correction?.afterStop == true
+    val subtitle = when {
+        afterStop -> stringResource(Res.string.log_after_stop)
+        else -> state.last ?: stringResource(Res.string.log_first_time)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = state.name,
@@ -426,7 +572,7 @@ private fun LogHeading(state: LogState) {
             color = colors.text,
         )
         Text(
-            text = state.last ?: stringResource(Res.string.log_first_time),
+            text = subtitle,
             style = TextStyle(
                 fontFamily = typography.bodyFont,
                 fontWeight = FontWeight.W400,
@@ -612,6 +758,9 @@ private fun ValueBlock(
         draft.kind == SetKind.WEIGHT_REPS && field == LogField.FIRST -> stringResource(Res.string.log_weight)
         draft.kind == SetKind.DISTANCE_TIME && field == LogField.FIRST -> stringResource(Res.string.log_distance)
         draft.kind == SetKind.WEIGHT_REPS || draft.kind == SetKind.REPS -> stringResource(Res.string.log_reps)
+        draft.correction?.afterStop == true -> stringResource(Res.string.log_result)
+        draft.kind == SetKind.TIME && draft.correction == null && draft.field == null ->
+            stringResource(Res.string.log_goal)
         else -> stringResource(Res.string.log_time)
     }
     val less = stringResource(Res.string.log_less)
@@ -866,22 +1015,24 @@ private fun StepRow(
     state: LogState,
     onDraft: (LogDraft) -> Unit,
     onCorrect: () -> Unit,
+    onDeleteStopped: () -> Unit,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     val draft = state.draft
-    val correcting = draft.correction != null
+    val afterStop = draft.correction?.afterStop == true
+    val correcting = draft.correction != null && !afterStop
     val warmUpLabel = stringResource(Res.string.log_warm_up)
-    val correctLabel = if (correcting) {
-        stringResource(Res.string.log_do_not_correct)
-    } else {
-        stringResource(Res.string.log_correct_previous)
+    val correctLabel = when {
+        afterStop -> stringResource(Res.string.log_delete_set)
+        correcting -> stringResource(Res.string.log_do_not_correct)
+        else -> stringResource(Res.string.log_correct_previous)
     }
     val warmUpBackground = if (draft.warmUp) colors.text else colors.field
     val warmUpText = if (draft.warmUp) colors.background else colors.text
     val correctBackground = if (correcting) colors.text else colors.field
     val correctText = if (correcting) colors.background else colors.text
-    val correctEnabled = correcting || state.canCorrect
+    val correctEnabled = afterStop || correcting || state.canCorrect
     val buttonStyle = TextStyle(
         fontFamily = typography.bodyFont,
         fontWeight = FontWeight.W600,
@@ -918,7 +1069,9 @@ private fun StepRow(
                 .clip(RoundedCornerShape(12.dp))
                 .background(correctBackground)
                 .clickable(enabled = correctEnabled, role = Role.Button) {
-                    if (correcting) {
+                    if (afterStop) {
+                        onDeleteStopped()
+                    } else if (correcting) {
                         onDraft(draft.cancelCorrection())
                     } else {
                         onCorrect()
@@ -997,6 +1150,7 @@ private fun MainButton(
     val typography = BybbTheme.typography
     val draft = state.draft
     val label = when {
+        draft.correction?.afterStop == true -> stringResource(Res.string.log_done)
         draft.correction != null -> stringResource(Res.string.log_save_correction)
         draft.warmUp -> stringResource(Res.string.log_warm_up_action)
         else -> {
@@ -1033,6 +1187,343 @@ private fun MainButton(
                 lineHeight = 24.3.sp,
             ),
             color = Color.White,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun TimerAwareMainButton(
+    state: LogState,
+    prepSeconds: Int,
+    onDraft: (LogDraft) -> Unit,
+    onLog: () -> Unit,
+    onStartTimer: () -> Unit,
+    onPrep: () -> Unit,
+) {
+    val draft = state.draft
+    val timedControls = draft.correction == null &&
+        (draft.kind == SetKind.TIME || draft.kind == SetKind.DISTANCE_TIME)
+    if (!timedControls) {
+        MainButton(state = state, keypadOpen = false, onDraft = onDraft, onLog = onLog)
+        return
+    }
+    val problem = draft.problem
+    val logWithGuard = {
+        if (problem == null) {
+            onLog()
+        } else if (draft.field != problem) {
+            onDraft(draft.open(problem))
+        }
+    }
+    val startTimer = {
+        if (problem == null) {
+            onStartTimer()
+        } else if (draft.field != problem) {
+            onDraft(draft.open(problem))
+        }
+    }
+    if (draft.kind == SetKind.TIME) {
+        PrimaryButton(
+            label = stringResource(Res.string.log_start_timer),
+            height = 60.dp,
+            onClick = { startTimer() },
+        )
+        TimerButtons(
+            firstLabel = stringResource(Res.string.log_without_timer),
+            firstDescription = stringResource(
+                Res.string.log_without_timer_description,
+                draft.text(LogField.SECOND),
+            ),
+            firstOnClick = { logWithGuard() },
+            secondLabel = prepLabel(prepSeconds),
+            secondDescription = prepDescription(prepSeconds),
+            secondOnClick = onPrep,
+        )
+    } else {
+        MainButton(state = state, keypadOpen = false, onDraft = onDraft, onLog = onLog)
+        TimerButtons(
+            firstLabel = stringResource(Res.string.log_start_timer),
+            firstDescription = null,
+            firstOnClick = { startTimer() },
+            secondLabel = prepLabel(prepSeconds),
+            secondDescription = prepDescription(prepSeconds),
+            secondOnClick = onPrep,
+        )
+    }
+}
+
+@Composable
+private fun prepLabel(seconds: Int): String =
+    if (seconds > 0) {
+        stringResource(Res.string.log_prep_seconds, seconds)
+    } else {
+        stringResource(Res.string.log_prep_none)
+    }
+
+@Composable
+private fun prepDescription(seconds: Int): String =
+    if (seconds > 0) {
+        stringResource(Res.string.log_prep_change, seconds)
+    } else {
+        stringResource(Res.string.log_prep_none_change)
+    }
+
+@Composable
+private fun TimerButtons(
+    firstLabel: String,
+    firstDescription: String?,
+    firstOnClick: () -> Unit,
+    secondLabel: String,
+    secondDescription: String,
+    secondOnClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        TimerButton(
+            label = firstLabel,
+            description = firstDescription,
+            onClick = firstOnClick,
+            modifier = Modifier.weight(1f),
+        )
+        TimerButton(
+            label = secondLabel,
+            description = secondDescription,
+            onClick = secondOnClick,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun TimerButton(
+    label: String,
+    description: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    val descriptionModifier = if (description != null) {
+        Modifier.semantics { contentDescription = description }
+    } else {
+        Modifier
+    }
+    Box(
+        modifier = modifier
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.field)
+            .then(descriptionModifier)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        FittedText(
+            text = label,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W600,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+                color = colors.text,
+            ),
+            minFontSize = 9.sp,
+            modifier = Modifier.fillMaxWidth().height(24.dp),
+        )
+    }
+}
+
+@Composable
+private fun PrimaryButton(
+    label: String,
+    height: Dp,
+    onClick: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.primaryFill)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W700,
+                fontSize = 18.sp,
+                lineHeight = 24.3.sp,
+            ),
+            color = Color.White,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun RunningCard(
+    state: LogState,
+    timer: SetTimer,
+    time: Instant,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+    timeHeight: Dp = 132.dp,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    val preparing = timer.isPreparing(time)
+    val prepLeft = timer.prepLeft(time)
+    val elapsed = timer.elapsedSeconds(time)
+    val reached = timer.goalReached(time)
+    val timeText = if (preparing) prepLeft.toString() else Format.duration(elapsed)
+    val goalText = Format.duration(timer.goalSeconds)
+    val number = state.slots.firstOrNull { it.kind == LogSlotKind.CURRENT }
+        ?.text
+        ?.toIntOrNull()
+        ?: 1
+    val meters = timer.meters
+    val title = when {
+        preparing -> stringResource(Res.string.log_timer_preparing)
+        timer.warmUp && meters != null -> stringResource(
+            Res.string.log_timer_warm_up_distance,
+            stringResource(Res.string.unit_meters, meters),
+        )
+        timer.warmUp -> stringResource(Res.string.log_timer_warm_up)
+        meters != null -> stringResource(
+            Res.string.log_timer_set_distance,
+            number,
+            stringResource(Res.string.unit_meters, meters),
+        )
+        else -> stringResource(Res.string.log_timer_set, number)
+    }
+    val goalLine = if (!preparing && reached) {
+        stringResource(Res.string.log_timer_goal_reached, goalText)
+    } else {
+        stringResource(Res.string.log_timer_goal, goalText)
+    }
+    val progress = if (preparing || timer.goalSeconds <= 0) {
+        0f
+    } else {
+        (elapsed.toFloat() / timer.goalSeconds.toFloat()).coerceIn(0f, 1f)
+    }
+    val verticalPadding = if (compact) 12.dp else 18.dp
+    val gap = if (compact) 8.dp else 12.dp
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(colors.field)
+            .semantics { contentDescription = timeText }
+            .padding(horizontal = 16.dp, vertical = verticalPadding),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(gap),
+    ) {
+        Text(
+            text = title,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W600,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = colors.text,
+            textAlign = TextAlign.Center,
+        )
+        FittedText(
+            text = timeText,
+            style = TextStyle(
+                fontFamily = typography.headingFont,
+                fontWeight = FontWeight.W800,
+                fontSize = 112.sp,
+                lineHeight = 106.sp,
+                fontFeatureSettings = "tnum",
+                color = colors.text,
+            ),
+            minFontSize = 12.sp,
+            modifier = if (compact) {
+                Modifier.fillMaxWidth().weight(1f)
+            } else {
+                Modifier.fillMaxWidth().height(timeHeight)
+            },
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(colors.line),
+        ) {
+            if (progress > 0f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(colors.primaryFill),
+                )
+            }
+        }
+        Text(
+            text = goalLine,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W400,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+            ),
+            color = colors.secondaryText,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun RunningMainButton(
+    timer: SetTimer,
+    time: Instant,
+    onStopTimer: () -> Unit,
+    onSkipPrep: () -> Unit,
+) {
+    val preparing = timer.isPreparing(time)
+    PrimaryButton(
+        label = if (preparing) {
+            stringResource(Res.string.log_start_now)
+        } else {
+            stringResource(Res.string.log_stop_and_log)
+        },
+        height = 60.dp,
+        onClick = if (preparing) onSkipPrep else onStopTimer,
+    )
+}
+
+@Composable
+private fun RunningCancelButton(onCancelTimer: () -> Unit) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.field)
+            .clickable(role = Role.Button, onClick = onCancelTimer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(Res.string.log_cancel),
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W700,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = colors.text,
             textAlign = TextAlign.Center,
         )
     }

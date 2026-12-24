@@ -314,4 +314,25 @@
     <string name="log_first_time">Первый раз с этим упражнением</string>
     <string name="log_less">Меньше</string>
     <string name="log_more">Больше</string>
+    <string name="log_goal">Цель</string>
+    <string name="log_result">Получилось</string>
+    <string name="log_start_timer">Запустить таймер</string>
+    <string name="log_without_timer">Без таймера</string>
+    <string name="log_without_timer_description">Записать %1$s без таймера</string>
+    <string name="log_prep_seconds">Подготовка %1$d с</string>
+    <string name="log_prep_none">Без подготовки</string>
+    <string name="log_prep_change">Подготовка %1$d с: изменить</string>
+    <string name="log_prep_none_change">Без подготовки: изменить</string>
+    <string name="log_delete_set">Удалить подход</string>
+    <string name="log_after_stop">Подход записан. Если остановили не сразу, поправьте время.</string>
+    <string name="log_timer_preparing">Приготовьтесь</string>
+    <string name="log_timer_set">Идёт подход %1$d</string>
+    <string name="log_timer_warm_up">Идёт разминка</string>
+    <string name="log_timer_set_distance">Идёт подход %1$d, %2$s</string>
+    <string name="log_timer_warm_up_distance">Идёт разминка, %1$s</string>
+    <string name="log_timer_goal">Цель %1$s, на ней будет сигнал</string>
+    <string name="log_timer_goal_reached">Цель %1$s достигнута, время идёт дальше</string>
+    <string name="log_start_now">Начать сразу</string>
+    <string name="log_stop_and_log">Стоп и записать</string>
+    <string name="log_cancel">Отменить</string>
 </resources>
