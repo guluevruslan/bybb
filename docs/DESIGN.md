@@ -1,34 +1,62 @@
 # Design
 
-Status: draft. Nothing is implemented yet.
+Status: draft. Nothing is implemented yet. The workout part is being designed first.
 
 ## Goal
 
-To be defined.
-
-## Features
-
-To be defined.
-
-## Screens
-
-To be defined.
-
-## Data
-
-To be defined.
-
-## Architecture
-
-To be defined.
+bybb (Build Your Beautiful Body) is a training and body diary for Android, published on Google Play, with an iOS
+version later. It is the successor of the FitBot Telegram bot and covers more than workouts: body measurements, food,
+supplements, the menstrual cycle, activity and sleep.
 
 ## Decisions
 
-None yet.
+- **Data stays on the device.** No account, no server of our own. The app works fully offline.
+- **Backup is required.** The user can restore everything on a new phone through their own Google (Android) or Apple
+  (iOS) storage, and can also save a backup to a file. The exact mechanism and its encryption are open.
+- **Kotlin Multiplatform from the first day**, with shared logic and Compose Multiplatform UI.
+- **Languages:** Russian and English in the first version, more later. No text is hard-coded.
+- **App lock** by fingerprint or face.
+- **Exercise illustrations are our own.** Each movement is a small set of joint positions drawn and animated by code,
+  with the working muscles highlighted. No GIF files. The images of `free-exercise-db` must not be used: its README
+  says their copyright is unclear. Its text data is released under the Unlicense.
+
+## Order of work
+
+1. Workouts
+2. Body state: weight, height, measurements, body fat, muscle, water
+3. Health Connect: energy, steps, sleep (the Google Fit API reaches end of service at the end of 2026)
+4. Food diary and supplements
+5. Menstrual cycle
+6. Lab results
+
+Export and statistics grow with every step. Goals and links between metrics in statistics are planned. The "Today"
+screen is under discussion. Water, wellbeing, progress photos and reminders come later.
+
+## Workouts, first version
+
+- Programs with an ordered list of exercises. During a workout, exercises are done in any order.
+- One open workout at a time. It survives closing the app.
+- A set is weight and reps, prefilled from the last time and changed with plus and minus. Other exercise types: body
+  weight, time, distance with time.
+- Warm-up sets are marked and excluded from statistics and records.
+- Rest timer with a notification.
+- Last result, a note for each exercise, correction of the previous set.
+- Exercise catalogue with muscle groups, search and the user's own exercises. The first release has 100 to 150 exercises.
+- History with a calendar. Past workouts can be edited and deleted.
+- Summary with records after a workout.
+- Export, and import of the FitBot history.
+
+Later: supersets, planned sets and reps, RPE, estimated one-rep maximum, weight suggestions, plate calculator.
+
+## Screens
+
+Workouts, Program, Workout in progress, Set logging, Workout summary, Exercises, Exercise card, History, Settings.
+The mockups are awaiting the user's review.
 
 ## Open questions
 
-- What the app does and who uses it.
-- Application ID and display name.
-- Interface language.
+- Application ID.
 - Minimum Android version.
+- Backup mechanism and encryption.
+- Dark theme.
+- Main navigation once the other sections exist.
