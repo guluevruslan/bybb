@@ -1,16 +1,22 @@
 package io.github.guluevruslan.bybb.ui.program
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.click
+import io.github.guluevruslan.bybb.ui.testing.screenshots
+import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import io.github.guluevruslan.bybb.ui.theme.LightBybbColors
 import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
-import java.io.File
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -52,82 +58,44 @@ class NewProgramScreenshotTest {
         colorSheet = true,
     )
 
-    @Test
-    fun newProgramEmptyRu() = screenshot(
-        dark = false,
-        locale = Locale.forLanguageTag("ru"),
-        state = emptyState,
-        fileName = "new-program-empty-ru.png",
-    )
+    @Composable
+    private fun NewProgramContent(state: NewProgramState) {
+        NewProgramScreen(
+            state = state,
+            onBack = {},
+            onName = {},
+            onColor = {},
+            onColorSheet = {},
+            onSchedule = {},
+            onAddItem = {},
+            onItem = {},
+            onCreate = {},
+        )
+    }
 
     @Test
-    fun newProgramEmptyRuDark() = screenshot(
-        dark = true,
-        locale = Locale.forLanguageTag("ru"),
-        state = emptyState,
-        fileName = "new-program-empty-ru-dark.png",
-    )
+    fun newProgramEmptyRu() = screenshots("new-program-empty-ru") {
+        NewProgramContent(emptyState)
+    }
 
     @Test
-    fun newProgramItemsRu() = screenshot(
-        dark = false,
-        locale = Locale.forLanguageTag("ru"),
-        state = itemsState,
-        fileName = "new-program-items-ru.png",
-    )
+    fun newProgramItemsRu() = screenshots("new-program-items-ru") {
+        NewProgramContent(itemsState)
+    }
 
     @Test
-    fun newProgramPaletteRu() = screenshot(
-        dark = false,
-        locale = Locale.forLanguageTag("ru"),
-        state = paletteState,
-        fileName = "new-program-palette-ru.png",
-    )
+    fun newProgramPaletteRu() = screenshots("new-program-palette-ru") {
+        NewProgramContent(paletteState)
+    }
 
     @Test
-    fun newProgramPaletteRuDark() = screenshot(
-        dark = true,
-        locale = Locale.forLanguageTag("ru"),
-        state = paletteState,
-        fileName = "new-program-palette-ru-dark.png",
-    )
-
-    @Test
-    fun newProgramEn() = screenshot(
-        dark = false,
+    fun newProgramEn() = screenshots(
+        name = "new-program-en",
         locale = Locale.ENGLISH,
-        state = emptyState,
-        fileName = "new-program-en.png",
-    )
-
-    @Test
-    fun newProgramLargeRu() = screenshot(
-        dark = false,
-        locale = Locale.forLanguageTag("ru"),
-        state = itemsState,
-        fileName = "new-program-large-ru.png",
-        fontScale = 1.5f,
-    )
-
-    @Test
-    fun newProgramNarrowRu() = screenshot(
-        dark = false,
-        locale = Locale.forLanguageTag("ru"),
-        state = emptyState,
-        fileName = "new-program-narrow-ru.png",
-        width = 320,
-        height = 640,
-    )
-
-    @Test
-    fun newProgramPaletteNarrowRu() = screenshot(
-        dark = false,
-        locale = Locale.forLanguageTag("ru"),
-        state = paletteState,
-        fileName = "new-program-palette-narrow-ru.png",
-        width = 320,
-        height = 640,
-    )
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        NewProgramContent(emptyState)
+    }
 
     @Test
     fun callbacksFire() = withLocale(Locale.forLanguageTag("ru")) {
@@ -203,12 +171,93 @@ class NewProgramScreenshotTest {
         assertTrue("sheet:false" in dimFired, "Tap on the dimmed area did not close the sheet: $dimFired")
     }
 
+    @Test
+    fun createReachableInLandscape() = withLocale(Locale.forLanguageTag("ru")) {
+        val fired = mutableListOf<String>()
+        val scene = scene(itemsState, fired, width = 844, height = 390)
+        try {
+            scene.scrollDown(422f, 200f)
+            scene.click(422f, 341f)
+        } finally {
+            scene.close()
+        }
+        assertTrue("create" in fired, "Create did not fire in landscape: $fired")
+    }
+
+    @Test
+    fun nameVisibleAndCreateReachableWithKeyboard() = withLocale(Locale.forLanguageTag("ru")) {
+        val fired = mutableListOf<String>()
+        val scene = scene(itemsState, fired, width = 390, height = 380)
+        try {
+            val image = scene.render(FRAME_NANO)
+            assertTrue(
+                image.isColor(LightBybbColors.field.toArgb(), 340..360, 320..340),
+                "Name field is not visible with the keyboard open",
+            )
+            scene.scrollDown(195f, 200f)
+            scene.click(195f, 331f)
+        } finally {
+            scene.close()
+        }
+        assertTrue("create" in fired, "Create did not fire with the keyboard open: $fired")
+    }
+
+    @Test
+    fun lastColorReachableAfterScrollInLandscape() = withLocale(Locale.forLanguageTag("ru")) {
+        val lastColor = ProgramColor.MORE.last()
+        val before = mutableListOf<String>()
+        val beforeScene = scene(paletteState, before, width = 844, height = 300)
+        try {
+            beforeScene.click(679f, 326f)
+        } finally {
+            beforeScene.close()
+        }
+        assertTrue(before.isEmpty(), "Last color was tappable before scrolling: $before")
+
+        val fired = mutableListOf<String>()
+        val scene = scene(paletteState, fired, width = 844, height = 300)
+        try {
+            scene.scrollDown(422f, 200f)
+            scene.click(679f, 247f)
+        } finally {
+            scene.close()
+        }
+        assertTrue(
+            "color:${lastColor.rgb}" in fired,
+            "Last sheet color did not fire in landscape: $fired",
+        )
+        assertTrue("sheet:false" in fired, "Sheet did not close after choosing a color: $fired")
+    }
+
+    private fun ImageComposeScene.scrollDown(x: Float, y: Float, times: Int = 150) {
+        repeat(times) {
+            sendPointerEvent(
+                eventType = PointerEventType.Scroll,
+                position = Offset(x, y),
+                scrollDelta = Offset(0f, 10f),
+            )
+            render(FRAME_NANO)
+        }
+    }
+
+    private fun Image.isColor(color: Int, xRange: IntRange, yRange: IntRange): Boolean {
+        val bitmap = Bitmap.makeFromImage(this)
+        for (y in yRange) {
+            for (x in xRange) {
+                if (bitmap.getColor(x, y) == color) return true
+            }
+        }
+        return false
+    }
+
     private fun scene(
         state: NewProgramState,
         fired: MutableList<String>,
+        width: Int = 390,
+        height: Int = 844,
     ): ImageComposeScene = ImageComposeScene(
-        width = 390,
-        height = 844,
+        width = width,
+        height = height,
         density = Density(1f),
     ) {
         BybbTheme(dark = false) {
@@ -227,104 +276,5 @@ class NewProgramScreenshotTest {
     }.also { scene ->
         scene.render(FRAME_NANO)
         scene.render(FRAME_NANO)
-    }
-
-    private fun screenshot(
-        dark: Boolean,
-        locale: Locale,
-        state: NewProgramState,
-        fileName: String,
-        fontScale: Float = 1f,
-        width: Int = 390,
-        height: Int = 844,
-    ) = withLocale(locale) {
-        val scene = ImageComposeScene(
-            width = width,
-            height = height,
-            density = Density(1f, fontScale),
-        ) {
-            BybbTheme(dark = dark) {
-                NewProgramScreen(
-                    state = state,
-                    onBack = {},
-                    onName = {},
-                    onColor = {},
-                    onColorSheet = {},
-                    onSchedule = {},
-                    onAddItem = {},
-                    onItem = {},
-                    onCreate = {},
-                )
-            }
-        }
-        var last: ByteArray? = null
-        var bytes: ByteArray? = null
-        var stable = false
-        var colored = false
-        try {
-            for (frameIndex in 1..50) {
-                val image = scene.render(FRAME_NANO)
-                val data = requireNotNull(image.encodeToData(EncodedImageFormat.PNG)) {
-                    "Failed to encode the image to PNG"
-                }
-                val frameBytes = data.bytes
-                colored = hasManyColors(image)
-                if (colored && last != null && frameBytes.contentEquals(last)) {
-                    stable = true
-                    bytes = frameBytes
-                    break
-                }
-                last = frameBytes
-                bytes = frameBytes
-            }
-        } finally {
-            scene.close()
-        }
-        assertTrue(
-            stable,
-            "Screenshot $fileName did not finish loading after 50 frames (has content: $colored)",
-        )
-        val data = requireNotNull(bytes) { "No frame was rendered for $fileName" }
-        val file = File("build/screenshots/$fileName")
-        file.parentFile.mkdirs()
-        file.writeBytes(data)
-        assertTrue(file.length() > 0, "Screenshot file is empty")
-    }
-
-    private fun hasManyColors(image: Image): Boolean {
-        val bitmap = Bitmap.makeFromImage(image)
-        val colors = mutableSetOf<Int>()
-        var y = 0
-        while (y < bitmap.height) {
-            var x = 0
-            while (x < bitmap.width) {
-                colors += bitmap.getColor(x, y)
-                if (colors.size > 10) return true
-                x += 4
-            }
-            y += 4
-        }
-        return false
-    }
-
-    private fun ImageComposeScene.click(x: Float, y: Float) {
-        sendPointerEvent(PointerEventType.Press, Offset(x, y))
-        render(FRAME_NANO)
-        sendPointerEvent(PointerEventType.Release, Offset(x, y))
-        render(FRAME_NANO)
-    }
-
-    private fun <T> withLocale(locale: Locale, block: () -> T): T {
-        val previous = Locale.getDefault()
-        Locale.setDefault(locale)
-        return try {
-            block()
-        } finally {
-            Locale.setDefault(previous)
-        }
-    }
-
-    private companion object {
-        const val FRAME_NANO = 1_000_000_000L
     }
 }

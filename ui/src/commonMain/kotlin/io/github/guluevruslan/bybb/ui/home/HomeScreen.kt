@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -158,7 +159,18 @@ fun HomeScreen(
             }
 
             if (state.programs.isEmpty()) {
-                FirstLaunchCard(onCreate, onRestore)
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    FirstLaunchCard(
+                        onCreate = onCreate,
+                        onRestore = onRestore,
+                        modifier = Modifier
+                            .widthIn(max = 600.dp)
+                            .fillMaxWidth(),
+                    )
+                }
             } else {
                 ProgramsHeader(onCreate)
                 if (state.running == null) {
@@ -295,93 +307,163 @@ private fun RunningCard(workout: RunningWorkout, onResume: () -> Unit) {
 }
 
 @Composable
-private fun FirstLaunchCard(onCreate: () -> Unit, onRestore: () -> Unit) {
+private fun FirstLaunchCard(
+    onCreate: () -> Unit,
+    onRestore: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    Column(
+    BoxWithConstraints(
+        modifier = modifier
+            .clip(RoundedCornerShape(24.dp))
+            .background(colors.field),
+    ) {
+        val wide = maxWidth >= 500.dp
+        if (wide) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Figure(
+                    move = FigureMove.SQUAT,
+                    colors = FigureColors(
+                        body = colors.text,
+                        far = colors.figureFar,
+                        accent = colors.workingMuscle,
+                        plate = colors.restTimer,
+                    ),
+                    animated = true,
+                    modifier = Modifier
+                        .weight(0.4f)
+                        .height(190.dp),
+                )
+                Column(
+                    modifier = Modifier.weight(0.6f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FirstLaunchTitle()
+                    FirstLaunchBody()
+                    FirstLaunchCreateButton(onCreate)
+                    FirstLaunchRestoreButton(onRestore)
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Figure(
+                    move = FigureMove.SQUAT,
+                    colors = FigureColors(
+                        body = colors.text,
+                        far = colors.figureFar,
+                        accent = colors.workingMuscle,
+                        plate = colors.restTimer,
+                    ),
+                    animated = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(210.dp),
+                )
+                FirstLaunchTitle()
+                FirstLaunchBody()
+                FirstLaunchCreateButton(onCreate)
+                FirstLaunchRestoreButton(onRestore)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FirstLaunchTitle() {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Text(
+        text = stringResource(Res.string.first_title),
+        style = TextStyle(
+            fontFamily = typography.headingFont,
+            fontWeight = FontWeight.W800,
+            fontSize = 38.sp,
+            lineHeight = 38.sp,
+        ),
+        color = colors.text,
+    )
+}
+
+@Composable
+private fun FirstLaunchBody() {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Text(
+        text = stringResource(Res.string.first_body),
+        style = TextStyle(
+            fontFamily = typography.bodyFont,
+            fontWeight = FontWeight.W400,
+            fontSize = 16.sp,
+            lineHeight = 21.6.sp,
+        ),
+        color = colors.secondaryText,
+    )
+}
+
+@Composable
+private fun FirstLaunchCreateButton(onCreate: () -> Unit) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(colors.field)
-            .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .heightIn(min = 58.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.primaryFill)
+            .clickable(role = Role.Button, onClick = onCreate)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Figure(
-            move = FigureMove.SQUAT,
-            colors = FigureColors(
-                body = colors.text,
-                far = colors.figureFar,
-                accent = colors.workingMuscle,
-                plate = colors.restTimer,
-            ),
-            animated = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(210.dp),
-        )
         Text(
-            text = stringResource(Res.string.first_title),
-            style = TextStyle(
-                fontFamily = typography.headingFont,
-                fontWeight = FontWeight.W800,
-                fontSize = 38.sp,
-                lineHeight = 38.sp,
-            ),
-            color = colors.text,
-        )
-        Text(
-            text = stringResource(Res.string.first_body),
+            text = stringResource(Res.string.create_program),
             style = TextStyle(
                 fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W400,
+                fontWeight = FontWeight.W700,
+                fontSize = 18.sp,
+                lineHeight = 24.3.sp,
+            ),
+            color = MaterialTheme.colorScheme.onPrimary,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun FirstLaunchRestoreButton(onRestore: () -> Unit) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClick = onRestore),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(Res.string.restore_file),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W700,
                 fontSize = 16.sp,
                 lineHeight = 21.6.sp,
             ),
-            color = colors.secondaryText,
+            color = colors.primaryText,
+            textAlign = TextAlign.Center,
         )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 58.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(colors.primaryFill)
-                .clickable(role = Role.Button, onClick = onCreate)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = stringResource(Res.string.create_program),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W700,
-                    fontSize = 18.sp,
-                    lineHeight = 24.3.sp,
-                ),
-                color = MaterialTheme.colorScheme.onPrimary,
-                textAlign = TextAlign.Center,
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .clickable(role = Role.Button, onClick = onRestore),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = stringResource(Res.string.restore_file),
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W700,
-                    fontSize = 16.sp,
-                    lineHeight = 21.6.sp,
-                ),
-                color = colors.primaryText,
-                textAlign = TextAlign.Center,
-            )
-        }
     }
 }
 
@@ -441,25 +523,32 @@ private fun ProgramGrid(
     dark: Boolean,
     onProgram: (String) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        programs.chunked(2).forEach { row ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                row.forEach { program ->
-                    ProgramTile(
-                        program = program,
-                        today = today,
-                        dark = dark,
-                        onProgram = onProgram,
-                        modifier = Modifier
-                            .weight(1f)
-                            .aspectRatio(1f),
-                    )
-                }
-                if (row.size == 1) {
-                    Spacer(Modifier.weight(1f))
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val columns = maxOf(2, (maxWidth.value / 180f).toInt())
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            programs.chunked(columns).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    row.forEach { program ->
+                        ProgramTile(
+                            program = program,
+                            today = today,
+                            dark = dark,
+                            onProgram = onProgram,
+                            modifier = Modifier
+                                .weight(1f)
+                                .aspectRatio(1f),
+                        )
+                    }
+                    repeat(columns - row.size) {
+                        Spacer(
+                            Modifier
+                                .weight(1f)
+                                .aspectRatio(1f),
+                        )
+                    }
                 }
             }
         }

@@ -1,18 +1,19 @@
 package io.github.guluevruslan.bybb.ui.home
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.click
+import io.github.guluevruslan.bybb.ui.testing.screenshot
+import io.github.guluevruslan.bybb.ui.testing.screenshots
+import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
-import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.EncodedImageFormat
-import org.jetbrains.skia.Image
-import java.io.File
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -20,7 +21,7 @@ import kotlin.test.assertTrue
 class HomeScreenshotTest {
     private val today = LocalDate(2026, 12, 24)
 
-    private fun programs(withRunningStatus: Boolean): List<ProgramCard> = listOf(
+    private fun programs(): List<ProgramCard> = listOf(
         ProgramCard(
             id = "legs",
             name = "Ноги",
@@ -50,11 +51,7 @@ class HomeScreenshotTest {
             name = "Спина",
             color = ProgramColor(0x1F3FD6),
             move = FigureMove.PULLUP,
-            status = if (withRunningStatus) {
-                ProgramStatus.Running
-            } else {
-                ProgramStatus.Planned(LocalDate(2026, 12, 28), null)
-            },
+            status = ProgramStatus.Running,
         ),
     )
 
@@ -69,13 +66,7 @@ class HomeScreenshotTest {
     private val runningState = HomeState(
         today = today,
         running = running,
-        programs = programs(withRunningStatus = true),
-    )
-
-    private val idleState = HomeState(
-        today = today,
-        running = null,
-        programs = programs(withRunningStatus = false),
+        programs = programs(),
     )
 
     private val firstState = HomeState(
@@ -119,80 +110,52 @@ class HomeScreenshotTest {
         ),
     )
 
-    @Test
-    fun homeRunningRu() = screenshot(
-        dark = false,
-        locale = Locale.forLanguageTag("ru"),
-        state = runningState,
-        fileName = "home-running-ru.png",
-    )
+    @Composable
+    private fun HomeContent(state: HomeState) {
+        HomeScreen(
+            state = state,
+            onSettings = {},
+            onResume = {},
+            onCreate = {},
+            onRestore = {},
+            onProgram = {},
+            onHistory = {},
+        )
+    }
 
     @Test
-    fun homeRunningRuDark() = screenshot(
-        dark = true,
-        locale = Locale.forLanguageTag("ru"),
-        state = runningState,
-        fileName = "home-running-ru-dark.png",
-    )
+    fun homeRunningRu() = screenshots("home-running-ru") {
+        HomeContent(runningState)
+    }
 
     @Test
-    fun homeIdleRu() = screenshot(
-        dark = false,
-        locale = Locale.forLanguageTag("ru"),
-        state = idleState,
-        fileName = "home-idle-ru.png",
-    )
+    fun homeFirstRu() = screenshots("home-first-ru") {
+        HomeContent(firstState)
+    }
 
     @Test
-    fun homeFirstRu() = screenshot(
-        dark = false,
-        locale = Locale.forLanguageTag("ru"),
-        state = firstState,
-        fileName = "home-first-ru.png",
-    )
+    fun homeLongRu() = screenshots("home-long-ru") {
+        HomeContent(longState)
+    }
 
     @Test
-    fun homeFirstRuDark() = screenshot(
-        dark = true,
-        locale = Locale.forLanguageTag("ru"),
-        state = firstState,
-        fileName = "home-first-ru-dark.png",
-    )
-
-    @Test
-    fun homeRunningEn() = screenshot(
-        dark = false,
-        locale = Locale.ENGLISH,
-        state = runningState,
-        fileName = "home-running-en.png",
-    )
-
-    @Test
-    fun homeLongRu() = screenshot(
-        dark = false,
-        locale = Locale.forLanguageTag("ru"),
-        state = longState,
-        fileName = "home-long-ru.png",
-        fontScale = 1.5f,
-    )
-
-    @Test
-    fun homeLongNormalRu() = screenshot(
-        dark = false,
-        locale = Locale.forLanguageTag("ru"),
-        state = longState,
-        fileName = "home-long-normal-ru.png",
-        fontScale = 1f,
-    )
-
-    @Test
-    fun homeLongMaxRu() = screenshot(
-        dark = false,
-        locale = Locale.forLanguageTag("ru"),
-        state = longState,
-        fileName = "home-long-max-ru.png",
+    fun homeLongFont2Ru() = screenshot(
+        fileName = "home-long-ru-font-2.png",
+        width = 390,
+        height = 844,
         fontScale = 2f,
-    )
+    ) {
+        HomeContent(longState)
+    }
+
+    @Test
+    fun homeRunningEn() = screenshots(
+        name = "home-running-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        HomeContent(runningState)
+    }
 
     @Test
     fun callbacksFire() = withLocale(Locale.forLanguageTag("ru")) {
@@ -251,100 +214,5 @@ class HomeScreenshotTest {
         }
         assertTrue("create" in firstFired, "First-launch create did not fire: $firstFired")
         assertTrue("restore" in firstFired, "Restore did not fire: $firstFired")
-    }
-
-    private fun screenshot(
-        dark: Boolean,
-        locale: Locale,
-        state: HomeState,
-        fileName: String,
-        fontScale: Float = 1f,
-    ) = withLocale(locale) {
-        val scene = ImageComposeScene(
-            width = 390,
-            height = 844,
-            density = Density(1f, fontScale),
-        ) {
-            BybbTheme(dark = dark) {
-                HomeScreen(
-                    state = state,
-                    onSettings = {},
-                    onResume = {},
-                    onCreate = {},
-                    onRestore = {},
-                    onProgram = {},
-                    onHistory = {},
-                )
-            }
-        }
-        var last: ByteArray? = null
-        var bytes: ByteArray? = null
-        var stable = false
-        var colored = false
-        try {
-            for (frameIndex in 1..50) {
-                val image = scene.render(FRAME_NANO)
-                val data = requireNotNull(image.encodeToData(EncodedImageFormat.PNG)) {
-                    "Failed to encode the image to PNG"
-                }
-                val frameBytes = data.bytes
-                colored = hasManyColors(image)
-                if (colored && last != null && frameBytes.contentEquals(last)) {
-                    stable = true
-                    bytes = frameBytes
-                    break
-                }
-                last = frameBytes
-                bytes = frameBytes
-            }
-        } finally {
-            scene.close()
-        }
-        assertTrue(
-            stable,
-            "Screenshot $fileName did not finish loading after 50 frames (has content: $colored)",
-        )
-        val data = requireNotNull(bytes) { "No frame was rendered for $fileName" }
-        val file = File("build/screenshots/$fileName")
-        file.parentFile.mkdirs()
-        file.writeBytes(data)
-        assertTrue(file.length() > 0, "Screenshot file is empty")
-    }
-
-    private fun hasManyColors(image: Image): Boolean {
-        val bitmap = Bitmap.makeFromImage(image)
-        val colors = mutableSetOf<Int>()
-        var y = 0
-        while (y < bitmap.height) {
-            var x = 0
-            while (x < bitmap.width) {
-                colors += bitmap.getColor(x, y)
-                if (colors.size > 10) return true
-                x += 4
-            }
-            y += 4
-        }
-        return false
-    }
-
-    private fun ImageComposeScene.click(x: Float, y: Float) {
-        sendPointerEvent(PointerEventType.Press, Offset(x, y))
-        render(FRAME_NANO)
-        sendPointerEvent(PointerEventType.Release, Offset(x, y))
-        render(FRAME_NANO)
-    }
-
-    private fun <T> withLocale(locale: Locale, block: () -> T): T {
-        val previous = Locale.getDefault()
-        Locale.setDefault(locale)
-        return try {
-            block()
-        } finally {
-            Locale.setDefault(previous)
-        }
-    }
-
-    private companion object {
-        const val FRAME_NANO = 1_000_000_000L
     }
 }
