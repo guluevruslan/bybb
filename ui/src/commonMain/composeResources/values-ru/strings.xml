@@ -86,4 +86,21 @@
     <string name="create_own_activity">Создать своё занятие</string>
     <string name="picker_done">Готово, выбрано: %1$d</string>
     <string name="picker_done_short">Готово: %1$d</string>
+    <string name="rest_between_sets">Отдых между подходами</string>
+    <string name="rest_less">Отдых меньше на 15 секунд</string>
+    <string name="rest_more">Отдых больше на 15 секунд</string>
+    <string name="prep_label">Подготовка перед таймером, секунд</string>
+    <string name="prep_less">Подготовка меньше на секунду</string>
+    <string name="prep_more">Подготовка больше на секунду</string>
+    <string name="minutes_label">Сколько минут</string>
+    <string name="minutes_less">Меньше на 5 минут</string>
+    <string name="minutes_more">Больше на 5 минут</string>
+    <string name="minutes_hint">Это план. Когда занятие закончится, запишется, сколько вышло на самом деле.</string>
+    <string name="weight_step_label">Шаг веса, кг</string>
+    <string name="step_own">Свой</string>
+    <string name="step_own_description">Свой шаг веса в килограммах</string>
+    <string name="step_own_placeholder">1,5</string>
+    <string name="step_own_hint">От 0,1 до 50 кг</string>
+    <string name="how_to">Как делать</string>
+    <string name="decimal_separator">,</string>
 </resources>

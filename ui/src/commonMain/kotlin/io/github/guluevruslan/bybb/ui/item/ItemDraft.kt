@@ -1,0 +1,79 @@
+package io.github.guluevruslan.bybb.ui.item
+
+import io.github.guluevruslan.bybb.core.model.CatalogSection
+import io.github.guluevruslan.bybb.core.model.SetKind
+
+enum class ItemKind {
+    WEIGHT,
+    REPS,
+    TIMED,
+    ACTIVITY,
+}
+
+fun itemKind(section: CatalogSection, kind: SetKind): ItemKind = when {
+    section == CatalogSection.ACTIVITY -> ItemKind.ACTIVITY
+    kind == SetKind.WEIGHT_REPS -> ItemKind.WEIGHT
+    kind == SetKind.REPS -> ItemKind.REPS
+    else -> ItemKind.TIMED
+}
+
+data class ItemDraft(
+    val exerciseId: String,
+    val kind: ItemKind,
+    val restSeconds: Int = 90,
+    val stepGrams: Int = 2500,
+    val ownStep: String? = null,
+    val prepSeconds: Int = 5,
+    val minutes: Int = 30,
+) {
+    fun restBy(delta: Int): ItemDraft = copy(
+        restSeconds = (restSeconds + delta).coerceIn(0, MAX_REST_SECONDS),
+    )
+
+    fun prepBy(delta: Int): ItemDraft = copy(
+        prepSeconds = (prepSeconds + delta).coerceIn(0, MAX_PREP_SECONDS),
+    )
+
+    fun minutesBy(delta: Int): ItemDraft = copy(
+        minutes = (minutes + delta).coerceIn(MIN_MINUTES, MAX_MINUTES),
+    )
+
+    fun withStep(grams: Int): ItemDraft = copy(stepGrams = grams, ownStep = null)
+
+    fun withOwnStep(text: String): ItemDraft = copy(ownStep = text)
+
+    val weightStepGrams: Int?
+        get() {
+            if (kind != ItemKind.WEIGHT) return null
+            val own = ownStep ?: return stepGrams
+            return parseOwnStep(own)
+        }
+
+    val canSave: Boolean
+        get() = kind != ItemKind.WEIGHT || weightStepGrams != null
+
+    companion object {
+        val STEPS = listOf(500, 1000, 1250, 2500, 5000)
+
+        private const val MAX_REST_SECONDS = 600
+        private const val MAX_PREP_SECONDS = 60
+        private const val MIN_MINUTES = 5
+        private const val MAX_MINUTES = 600
+        private const val MIN_STEP_GRAMS = 100
+        private const val MAX_STEP_GRAMS = 50_000
+
+        private fun parseOwnStep(text: String): Int? {
+            val separator = text.indexOfFirst { it == ',' || it == '.' }
+            val wholeText = if (separator < 0) text else text.substring(0, separator)
+            val fractionText = if (separator < 0) "" else text.substring(separator + 1)
+            if (separator >= 0 && fractionText.isEmpty()) return null
+            if (fractionText.any { it !in '0'..'9' }) return null
+            if (wholeText.length !in 1..2 || wholeText.any { it !in '0'..'9' }) return null
+            if (fractionText.length > 2) return null
+            val whole = wholeText.toInt()
+            val fraction = if (fractionText.isEmpty()) 0 else fractionText.padEnd(3, '0').toInt()
+            val grams = whole * 1000 + fraction
+            return if (grams in MIN_STEP_GRAMS..MAX_STEP_GRAMS) grams else null
+        }
+    }
+}
