@@ -6,14 +6,18 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.ProgramItem
+import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.BybbApp
 import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.rememberAppState
@@ -64,12 +68,21 @@ class MainActivity : ComponentActivity() {
                 }
             }
             BackHandler(enabled = state.canGoBack) { state.back() }
+            val dark = isSystemInDarkTheme()
+            val view = LocalView.current
+            val lightStatusBars = state.screen != AppScreen.Card && !dark
+            SideEffect {
+                val controller = WindowCompat.getInsetsController(window, view)
+                if (controller.isAppearanceLightStatusBars != lightStatusBars) {
+                    controller.isAppearanceLightStatusBars = lightStatusBars
+                }
+            }
             BybbApp(
                 state = state,
                 programs = app.programs.programs,
                 actions = actions,
                 today = today,
-                dark = isSystemInDarkTheme(),
+                dark = dark,
             )
         }
     }

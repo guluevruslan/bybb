@@ -98,7 +98,8 @@ fun ExerciseCardScreen(
                         state = state,
                         modifier = Modifier
                             .widthIn(max = 600.dp)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            .cardContentEdge(state.action),
                     )
                     CardBottom(
                         action = state.action,
@@ -127,7 +128,8 @@ fun ExerciseCardScreen(
                             state = state,
                             modifier = Modifier
                                 .widthIn(max = 600.dp)
-                                .fillMaxWidth(),
+                                .fillMaxWidth()
+                                .cardContentEdge(state.action),
                         )
                     }
                     CardBottom(
@@ -144,6 +146,13 @@ fun ExerciseCardScreen(
         }
     }
 }
+
+private fun Modifier.cardContentEdge(action: CardAction): Modifier =
+    if (action == CardAction.None) {
+        navigationBarsPadding().padding(bottom = 20.dp)
+    } else {
+        padding(bottom = 10.dp)
+    }
 
 @Composable
 private fun CardTop(
