@@ -107,7 +107,8 @@ export) and App (lock, language, theme).
 - Finishing shows the summary, then Workouts. A summary opened from History returns to History.
 - An exercise can be removed from a program or a workout, but not from a workout where it already has sets.
 
-The bottom bar has two tabs, Workouts and History. The exercise catalogue is not a tab: it opens as a picker from a
+The bottom bar has two tabs, Workouts and History. History also has the back row with
+"Workouts", like every screen except the home screen; back from History leads home. The exercise catalogue is not a tab: it opens as a picker from a
 program or a workout in progress.
 The style, the exercise animations, the workout screens and the navigation are approved by the user (24 December 2026).
 Only small corrections are expected from here.
