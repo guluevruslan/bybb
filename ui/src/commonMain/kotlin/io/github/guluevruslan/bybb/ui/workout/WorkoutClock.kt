@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import io.github.guluevruslan.bybb.core.format.Format
@@ -20,6 +21,7 @@ internal fun WorkoutClock(
     now: () -> Instant,
     style: TextStyle,
     color: Color,
+    modifier: Modifier = Modifier,
 ) {
     var seconds by remember(startedAt) {
         mutableStateOf(elapsedSeconds(startedAt, now()))
@@ -34,6 +36,7 @@ internal fun WorkoutClock(
     }
     Text(
         text = Format.duration(seconds),
+        modifier = modifier,
         style = style,
         color = color,
         maxLines = 1,

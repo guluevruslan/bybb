@@ -266,7 +266,6 @@
     <string name="save_activity_failed">Не удалось сохранить занятие</string>
     <string name="workout_done_count">Готово %1$d из %2$d</string>
     <string name="finish_workout">Завершить тренировку</string>
-    <string name="finish_hint">Запишите хотя бы один подход</string>
     <string name="set_distance">%1$s за %2$s</string>
     <string name="unit_meters">%1$d м</string>
     <string name="unit_kilometers">%1$s км</string>
@@ -285,6 +284,7 @@
     <string name="last_time">Прошлый раз %1$s</string>
     <string name="start_workout_failed">Не удалось начать тренировку</string>
     <string name="workout_saved">Тренировка сохранена</string>
+    <string name="workout_cancelled">Тренировка отменена</string>
     <string name="menu_workout_title">Тренировка «%1$s»</string>
     <string name="cancel_workout">Отменить тренировку</string>
     <string name="cancel_workout_question">Отменить тренировку?</string>

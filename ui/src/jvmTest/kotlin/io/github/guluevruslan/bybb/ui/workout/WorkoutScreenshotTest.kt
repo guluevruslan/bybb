@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
@@ -102,6 +104,21 @@ class WorkoutScreenshotTest {
         canFinish = true,
     )
 
+    private fun englishNewState() = WorkoutState(
+        backTitle = "Workouts",
+        name = "Back and legs",
+        startedAt = startedAt,
+        done = 0,
+        total = 4,
+        rows = listOf(
+            WorkoutRow("row", "Bent-over barbell row", "Not done yet", FigureMove.ROW, WorkoutRowStatus.PENDING),
+            WorkoutRow("squat", "Barbell squat", "Not done yet", FigureMove.SQUAT, WorkoutRowStatus.PENDING),
+            WorkoutRow("bench", "Barbell bench press", "Not done yet", FigureMove.BENCH, WorkoutRowStatus.PENDING),
+            WorkoutRow("yoga", "Yoga", "Plan: 30 minutes", FigureMove.YOGA, WorkoutRowStatus.PENDING),
+        ),
+        canFinish = false,
+    )
+
     @Composable
     private fun WorkoutContent(state: WorkoutState, at: Instant = clockAt) {
         WorkoutScreen(
@@ -112,6 +129,7 @@ class WorkoutScreenshotTest {
             onRow = {},
             onAdd = {},
             onFinish = {},
+            onCancel = {},
             now = { at },
         )
     }
@@ -130,11 +148,17 @@ class WorkoutScreenshotTest {
     }
 
     @Test
-    fun workoutNewRu() = screenshots(
-        name = "workout-new-ru",
+    fun workoutStartedRu() = screenshots("workout-started-ru") {
+        WorkoutContent(newState())
+    }
+
+    @Test
+    fun workoutStartedEn() = screenshots(
+        name = "workout-started-en",
+        locale = Locale.ENGLISH,
         screens = listOf(TestScreen.NORMAL),
     ) {
-        WorkoutContent(newState())
+        WorkoutContent(englishNewState())
     }
 
     @Test
@@ -166,6 +190,65 @@ class WorkoutScreenshotTest {
                 onConfirm = {},
                 onClose = {},
             )
+        }
+    }
+
+    @Test
+    fun clockBaselineMatchesNameInOneRow() = withLocale(Locale.forLanguageTag("ru")) {
+        val state = sampleState(name = "Ноги")
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbTheme(dark = false) {
+                WorkoutContent(state)
+            }
+        }
+        try {
+            scene.render(1_000_000_000L)
+            scene.render(1_016_000_000L)
+            var nameBounds: androidx.compose.ui.geometry.Rect? = null
+            var clockBounds: androidx.compose.ui.geometry.Rect? = null
+            var nameLayout: TextLayoutResult? = null
+            var clockLayout: TextLayoutResult? = null
+            scene.semanticsOwners.forEach { owner ->
+                fun visit(node: androidx.compose.ui.semantics.SemanticsNode) {
+                    val value = if (SemanticsProperties.Text in node.config) {
+                        node.config[SemanticsProperties.Text].joinToString(" ") { it.text }
+                    } else {
+                        ""
+                    }
+                    if (value == state.name || value == "34:12") {
+                        val results = mutableListOf<TextLayoutResult>()
+                        val gotLayout = node.config[SemanticsActions.GetTextLayoutResult]
+                            .action?.invoke(results) == true
+                        assertTrue(gotLayout, "Text layout for '$value' was not available")
+                        val layout = results.firstOrNull()
+                        if (value == state.name) {
+                            nameBounds = node.boundsInRoot
+                            nameLayout = layout
+                        } else {
+                            clockBounds = node.boundsInRoot
+                            clockLayout = layout
+                        }
+                    }
+                    node.children.forEach(::visit)
+                }
+                visit(owner.rootSemanticsNode)
+            }
+            val name = requireNotNull(nameBounds) { "Name was not found" }
+            val clock = requireNotNull(clockBounds) { "Clock was not found" }
+            val nameLine = requireNotNull(nameLayout) { "Name layout was not found" }
+            val clockLine = requireNotNull(clockLayout) { "Clock layout was not found" }
+            assertTrue(
+                clock.top < name.bottom,
+                "Clock should be in the same row as the name: name=$name clock=$clock",
+            )
+            val nameBaseline = name.top + nameLine.getLineBaseline(0)
+            val clockBaseline = clock.top + clockLine.getLineBaseline(0)
+            assertTrue(
+                kotlin.math.abs(nameBaseline - clockBaseline) < 0.5f,
+                "Baselines differ: name=$nameBaseline clock=$clockBaseline",
+            )
+        } finally {
+            scene.close()
         }
     }
 
