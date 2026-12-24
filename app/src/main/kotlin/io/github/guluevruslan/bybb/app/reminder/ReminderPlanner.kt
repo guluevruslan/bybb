@@ -1,0 +1,97 @@
+package io.github.guluevruslan.bybb.app.reminder
+
+import io.github.guluevruslan.bybb.core.schedule.timeOn
+import io.github.guluevruslan.bybb.data.Program
+import io.github.guluevruslan.bybb.data.WorkoutReminder
+import io.github.guluevruslan.bybb.data.isDoneOn
+import io.github.guluevruslan.bybb.data.remindersDue
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
+
+/** Which title a reminder notification shows. */
+enum class ReminderTitle {
+    TODAY_AT_TIME,
+    TODAY,
+    TOMORROW_AT_TIME,
+    TOMORROW,
+    NOW,
+}
+
+/**
+ * Decides which reminders are due at a check and how a reminder is titled.
+ * Pure Kotlin, so it is covered by JVM unit tests.
+ */
+object ReminderPlanner {
+    private val maxWindow = 3.hours
+
+    /**
+     * Reminders of [programs] in (after, now], where after is the later of [checkedAt]
+     * and now - 3 hours. Nothing when [checkedAt] is null (first start) or when a
+     * workout is running. With [known] from the last check only reminders of programs
+     * whose schedule did not change count; null (a new process) lets all count.
+     */
+    fun due(
+        programs: List<Program>,
+        known: List<Program>?,
+        checkedAt: Instant?,
+        now: Instant,
+        zone: TimeZone,
+        workoutRunning: Boolean,
+    ): List<WorkoutReminder> {
+        if (checkedAt == null || workoutRunning) return emptyList()
+        val after = maxOf(checkedAt, now - maxWindow)
+        val due = programs.remindersDue(after, now, zone)
+        if (known == null) return due
+        val previous = known.associateBy { it.id }
+        return due.filter { reminder ->
+            previous[reminder.program.id]?.schedule == reminder.program.schedule
+        }
+    }
+
+    /** The title kind of a reminder for the planned [day] with its planned [time]. */
+    fun title(day: LocalDate, time: LocalTime?, now: Instant, zone: TimeZone): ReminderTitle {
+        val local = now.toLocalDateTime(zone)
+        val today = local.date
+        return when {
+            day < today -> ReminderTitle.NOW
+            day == today -> if (time == null) {
+                ReminderTitle.TODAY
+            } else if (local.time > time) {
+                ReminderTitle.NOW
+            } else {
+                ReminderTitle.TODAY_AT_TIME
+            }
+            day == today + DatePeriod(days = 1) ->
+                if (time == null) ReminderTitle.TOMORROW else ReminderTitle.TOMORROW_AT_TIME
+            else -> if (time == null) ReminderTitle.TOMORROW else ReminderTitle.TOMORROW_AT_TIME
+        }
+    }
+
+    /**
+     * The reminder shown when a snooze fires, or null when it is no longer wanted:
+     * the program is gone, it was done on its planned [day] or a workout is running.
+     */
+    fun snoozed(
+        programs: List<Program>,
+        programId: String,
+        day: LocalDate,
+        now: Instant,
+        workoutRunning: Boolean,
+    ): WorkoutReminder? {
+        if (workoutRunning) return null
+        val program = programs.firstOrNull { it.id == programId } ?: return null
+        if (program.isDoneOn(day)) return null
+        return WorkoutReminder(
+            program = program,
+            at = now,
+            day = day,
+            time = program.schedule?.let { schedule -> schedule.timeOn(day) },
+        )
+    }
+}

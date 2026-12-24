@@ -6,6 +6,15 @@
     <string name="channel_rest_end">End of rest</string>
     <string name="channel_timer_goal">Timer goal</string>
     <string name="channel_activity_plan">Activity plan</string>
+    <string name="channel_workout_reminder">Workout reminders</string>
+    <string name="notification_reminder_today_at">Workout at %1$s</string>
+    <string name="notification_reminder_today">Workout today</string>
+    <string name="notification_reminder_tomorrow_at">Workout tomorrow at %1$s</string>
+    <string name="notification_reminder_tomorrow">Workout tomorrow</string>
+    <string name="notification_reminder_now">Time for a workout</string>
+    <string name="notification_reminder_text">%1$s, %2$s</string>
+    <string name="notification_reminder_start">Start</string>
+    <string name="notification_reminder_snooze">In 30 minutes</string>
     <string name="notification_workout_in_progress">Workout in progress</string>
     <string name="notification_rest_title">Rest</string>
     <string name="notification_rest_text">%1$s, set %2$d</string>
@@ -30,5 +39,9 @@
     <plurals name="notification_reps">
         <item quantity="one">%1$d rep</item>
         <item quantity="other">%1$d reps</item>
+    </plurals>
+    <plurals name="notification_exercises">
+        <item quantity="one">%1$d exercise</item>
+        <item quantity="other">%1$d exercises</item>
     </plurals>
 </resources>
