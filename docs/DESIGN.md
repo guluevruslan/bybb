@@ -47,6 +47,9 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
 - Rest timer with a notification. Only logging a new set starts it, and only the user's +30 s or skip changes it.
   Correcting a set, typing numbers, leaving the screen or closing the app does not affect it. While the keypad covers
   the timer bar, the remaining rest is shown in the header.
+- Rest between sets and the weight step belong to an exercise in a program, so the same exercise can differ between
+  programs. Both are asked when the exercise is added, prefilled with the defaults from the settings, and can be changed
+  later from the program. Changing a default does not affect exercises already added. Exercises without weight have no step.
 - Correcting the previous set replaces it in place and then restores the values prepared for the next set.
 - Last result and a note for each exercise.
 - Exercise catalogue with muscle groups and the user's own exercises. It opens on all groups. Search works in every
@@ -54,7 +57,7 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
   and knows synonyms. The first release has 100 to 150 exercises.
 - History with a calendar. Past workouts can be edited and deleted.
 - Summary with records after a workout.
-- Export, and import of the FitBot history.
+- Export. The FitBot history is not imported (user's decision).
 
 Later: supersets, planned sets and reps, RPE, estimated one-rep maximum, weight suggestions, plate calculator.
 
