@@ -202,6 +202,14 @@ theme value; only black is shown differently in the dark theme.
 - Versions: Kotlin 2.5.0, Gradle 9.9.4, AGP 9.5.3, KSP 2.3.16, Compose Multiplatform 1.13.0, coroutines 1.11.0,
   kotlinx-datetime 0.9.1, Room 3.0.3 (`androidx.room3`), bundled SQLite 2.7.1.
 
+### Screen sizes
+
+- Every screen is checked on the same set of screenshots: narrow 320x640, normal 390x844 in both themes, large 430x932,
+  landscape 844x390, and 390x844 with font scale 1.5. Nothing may be cut or overlap, and every button must be reachable,
+  by scrolling if needed. Tablets are added before the Google Play release.
+- In landscape the program cards stay square and there are more of them in a row: one column for each 180 dp of width, at
+  least two. Forms and single cards are at most 600 dp wide and centered.
+
 ### Data rules
 
 - Weight is stored in whole grams, distance in meters, duration in seconds. Input accepts comma and dot.
