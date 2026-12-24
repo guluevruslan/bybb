@@ -1,0 +1,17 @@
+.gradle/
+.kotlin/
+build/
+.worktrees/
+local.properties
+*.keystore
+*.jks
+*.apk
+*.aab
+.idea/
+*.iml
+
+# Local agent workflow files
+/CLAUDE.md
+/REVIEW.md
+/tasks/
+/.claude/
