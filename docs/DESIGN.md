@@ -53,6 +53,7 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
 - Rest between sets and the weight step belong to an exercise in a program, so the same exercise can differ between
   programs. Both are asked when the exercise is added, prefilled with the defaults from the settings, and can be changed
   later from the program. Changing a default does not affect exercises already added. Exercises without weight have no step.
+  The step is one of 0.5, 1, 1.25, 2.5 and 5 kg or the user's own value from 0.1 to 50 kg with up to two decimals.
 - Correcting the previous set replaces it in place and then restores the values prepared for the next set.
 - Last result and a note for each exercise.
 - Exercise catalogue with muscle groups and the user's own exercises. It opens on all groups. Search works in every
