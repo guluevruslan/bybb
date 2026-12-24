@@ -17,13 +17,9 @@ enum class SetKind {
     DISTANCE_TIME,
 }
 
-enum class PlateColor {
-    BLUE,
-    RED,
-    YELLOW,
-    GREEN,
-    BLACK,
-    LIGHT,
+enum class CatalogSection {
+    EXERCISE,
+    ACTIVITY,
 }
 
 data class SetValues(

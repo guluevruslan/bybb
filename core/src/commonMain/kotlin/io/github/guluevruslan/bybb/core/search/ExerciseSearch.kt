@@ -1,12 +1,14 @@
 package io.github.guluevruslan.bybb.core.search
 
+import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 
 data class SearchEntry(
     val id: String,
     val names: List<String>,
     val synonyms: List<String>,
-    val group: MuscleGroup,
+    val group: MuscleGroup?,
+    val section: CatalogSection = CatalogSection.EXERCISE,
 )
 
 class ExerciseSearch(entries: List<SearchEntry>) {
@@ -16,17 +18,22 @@ class ExerciseSearch(entries: List<SearchEntry>) {
         Prepared(it, words((it.names + it.synonyms).joinToString(" ")))
     }
 
-    fun search(query: String, group: MuscleGroup? = null): List<String> {
-        val hits = find(query, group)
+    fun search(
+        query: String,
+        group: MuscleGroup? = null,
+        section: CatalogSection? = null,
+    ): List<String> {
+        val hits = find(query, group, section)
         if (hits.isNotEmpty()) return hits
-        return find(flip(query), group)
+        return find(flip(query), group, section)
     }
 
-    private fun find(query: String, group: MuscleGroup?): List<String> {
+    private fun find(query: String, group: MuscleGroup?, section: CatalogSection?): List<String> {
         val queryWords = words(query)
         return items
             .asSequence()
             .filter { group == null || it.entry.group == group }
+            .filter { section == null || it.entry.section == section }
             .map { it to score(queryWords, it.words) }
             .filter { it.second < NO_MATCH }
             .sortedBy { it.second }

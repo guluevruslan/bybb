@@ -17,8 +17,8 @@ class ModelTest {
             SetKind.entries.map { it.name },
         )
         assertEquals(
-            listOf("BLUE", "RED", "YELLOW", "GREEN", "BLACK", "LIGHT"),
-            PlateColor.entries.map { it.name },
+            listOf("EXERCISE", "ACTIVITY"),
+            CatalogSection.entries.map { it.name },
         )
     }
 

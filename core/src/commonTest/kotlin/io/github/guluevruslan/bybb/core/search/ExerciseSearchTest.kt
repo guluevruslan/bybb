@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.core.search
 
+import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -73,5 +74,34 @@ class ExerciseSearchTest {
     fun yoEqualsE() {
         assertEquals(search.search("лёжа"), search.search("лежа"))
         assertTrue(search.search("лежа").contains("bench"))
+    }
+
+    @Test
+    fun sectionFiltersSearch() {
+        val withActivities = ExerciseSearch(
+            entries + listOf(
+                SearchEntry(
+                    "yoga",
+                    listOf("Йога", "Yoga"),
+                    listOf("асаны", "yoga"),
+                    null,
+                    CatalogSection.ACTIVITY,
+                ),
+                SearchEntry(
+                    "run",
+                    listOf("Бег", "Running"),
+                    listOf("пробежка", "run"),
+                    null,
+                    CatalogSection.ACTIVITY,
+                ),
+            ),
+        )
+
+        assertEquals(entries.map { it.id }, withActivities.search("", section = CatalogSection.EXERCISE))
+        assertEquals(listOf("yoga", "run"), withActivities.search("", section = CatalogSection.ACTIVITY))
+        assertEquals(withActivities.search(""), withActivities.search("", section = null))
+        assertEquals(listOf("yoga"), withActivities.search("yoag", section = null))
+        assertEquals(emptyList(), withActivities.search("yoga", section = CatalogSection.EXERCISE))
+        assertEquals(emptyList(), withActivities.search("squat", section = CatalogSection.ACTIVITY))
     }
 }
