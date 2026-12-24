@@ -192,7 +192,7 @@ fun PickerScreen(
                             }
                             item(key = "create") {
                                 val createText = if (
-                                    state.section == CatalogSection.ACTIVITY && !state.searching
+                                    pickerActivity(state.section, state.query)
                                 ) {
                                     Res.string.create_own_activity
                                 } else {
@@ -224,15 +224,19 @@ fun PickerScreen(
     var lastSection by rememberSaveable { mutableStateOf(state.section.name) }
     var lastGroup by rememberSaveable { mutableStateOf(state.group.name) }
     var lastQuery by rememberSaveable { mutableStateOf(state.query) }
-    LaunchedEffect(state.section, state.group, state.query) {
+    val firstId = state.items.firstOrNull()?.id.orEmpty()
+    var lastFirst by rememberSaveable { mutableStateOf(firstId) }
+    LaunchedEffect(state.section, state.group, state.query, firstId) {
         if (
             lastSection != state.section.name ||
             lastGroup != state.group.name ||
-            lastQuery != state.query
+            lastQuery != state.query ||
+            lastFirst != firstId
         ) {
             lastSection = state.section.name
             lastGroup = state.group.name
             lastQuery = state.query
+            lastFirst = firstId
             listState.scrollToItem(0)
         }
     }

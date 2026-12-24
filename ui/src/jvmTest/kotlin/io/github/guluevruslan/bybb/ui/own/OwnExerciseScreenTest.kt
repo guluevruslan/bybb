@@ -1,0 +1,304 @@
+package io.github.guluevruslan.bybb.ui.own
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsConfiguration
+import androidx.compose.ui.unit.Density
+import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.model.MuscleGroup
+import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.click
+import io.github.guluevruslan.bybb.ui.testing.screenshots
+import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.withLocale
+import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class OwnExerciseScreenTest {
+    private val ru = Locale.forLanguageTag("ru")
+
+    private val filled = OwnDraft(
+        name = "Тяга гантели",
+        move = "row",
+        group = MuscleGroup.BACK,
+        kind = SetKind.WEIGHT_REPS,
+        color = ProgramColor(0x0B7A53),
+    )
+
+    private val empty = OwnDraft()
+
+    private val activity = OwnDraft(
+        activity = true,
+        name = "Растяжка",
+        move = "stretch",
+    )
+
+    @Composable
+    private fun Content(
+        draft: OwnDraft,
+        colorSheet: Boolean = false,
+        fired: MutableList<String>? = null,
+    ) {
+        OwnExerciseScreen(
+            draft = draft,
+            colorSheet = colorSheet,
+            onBack = { fired?.add("back") },
+            onName = { fired?.add("name:$it") },
+            onMove = { fired?.add("move:$it") },
+            onGroup = { fired?.add("group:$it") },
+            onKind = { fired?.add("kind:$it") },
+            onColor = { fired?.add("color:${it.rgb}") },
+            onColorSheet = { fired?.add("sheet:$it") },
+            onCreate = { fired?.add("create") },
+        )
+    }
+
+    @Test
+    fun ownExerciseRu() = screenshots("own-exercise-ru") {
+        Content(filled)
+    }
+
+    @Test
+    fun ownExerciseEmptyRu() = screenshots(
+        name = "own-exercise-empty-ru",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NARROW),
+    ) {
+        Content(empty)
+    }
+
+    @Test
+    fun ownExerciseEn() = screenshots(
+        name = "own-exercise-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        Content(filled)
+    }
+
+    @Test
+    fun ownActivityRu() = screenshots(
+        name = "own-activity-ru",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        Content(activity)
+    }
+
+    @Test
+    fun exerciseFormShowsTitleFieldsAndHints() = withLocale(ru) {
+        val fired = mutableListOf<String>()
+        val scene = scene(empty, fired)
+        try {
+            assertTrue(scene.nodes().any { it.text() == "Новое упражнение" })
+            assertTrue(scene.nodes().any { it.text() == "Упражнения" })
+            assertTrue(scene.nodes().any { it.text() == "Например, тяга гантели" })
+            assertTrue(scene.nodes().any { it.text() == "Похожее движение для картинки" })
+            assertTrue(scene.nodes().any { it.text() == "Группа мышц" })
+            assertTrue(scene.nodes().any { it.text() == "Что записывать в подходе" })
+            assertTrue(scene.nodes().any { it.text() == "Вес и повторы" })
+            assertTrue(scene.nodes().any { it.text() == "Только повторы" })
+            assertTrue(scene.nodes().any { it.text() == "Время" })
+            assertTrue(scene.nodes().any { it.text() == "Дистанция и время" })
+            assertTrue(scene.nodes().any { it.text() == "Создать упражнение" })
+            assertTrue(scene.nodes().any { it.text() == "Введите название и выберите группу мышц" })
+            assertFalse(
+                scene.nodes().any { it.text() == "Этим цветом тренировки отмечены в календаре." },
+                "The program color hint is shown on the exercise form",
+            )
+            val back = scene.nodes().first { it.text() == "Упражнения" }
+            scene.click(back.center().x, back.center().y)
+            assertTrue("back" in fired)
+
+            val create = scene.nodeByText("Создать упражнение")
+            scene.click(create.center().x, create.center().y)
+            assertFalse("create" in fired, "Create fired without a name and a group")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun moveTilesToggleAndDescribeThemselves() = withLocale(ru) {
+        val fired = mutableListOf<String>()
+        val scene = scene(filled, fired)
+        try {
+            val row = scene.nodeByDescription("Тяга штанги в наклоне")
+            assertEquals(true, row.config.valueOrNull(SemanticsProperties.Selected))
+            scene.click(row.center().x, row.center().y)
+            assertTrue("move:null" in fired, "Tapping the chosen move did not clear it: $fired")
+
+            val squat = scene.nodeByDescription("Приседание со штангой")
+            assertEquals(false, squat.config.valueOrNull(SemanticsProperties.Selected))
+            scene.click(squat.center().x, squat.center().y)
+            assertTrue("move:squat" in fired, "Tapping another move did not choose it: $fired")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun groupAndKindCallbacksFire() = withLocale(ru) {
+        val fired = mutableListOf<String>()
+        val scene = scene(empty, fired)
+        try {
+            val back = scene.nodeByText("Спина")
+            scene.click(back.center().x, back.center().y)
+            assertTrue("group:BACK" in fired, "Group did not fire: $fired")
+
+            val reps = scene.nodeByText("Только повторы")
+            scene.click(reps.center().x, reps.center().y)
+            assertTrue("kind:REPS" in fired, "Kind did not fire: $fired")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun hintsFollowWhatIsMissing() = withLocale(ru) {
+        val nameOnly = scene(empty.copy(name = "Тяга"), mutableListOf())
+        try {
+            assertTrue(nameOnly.nodes().any { it.text() == "Выберите группу мышц" })
+        } finally {
+            nameOnly.close()
+        }
+        val groupOnly = scene(empty.copy(group = MuscleGroup.BACK), mutableListOf())
+        try {
+            assertTrue(groupOnly.nodes().any { it.text() == "Введите название" })
+        } finally {
+            groupOnly.close()
+        }
+        val readyFired = mutableListOf<String>()
+        val ready = scene(filled, readyFired)
+        try {
+            assertFalse(
+                ready.nodes().any {
+                    it.text() == "Введите название" ||
+                        it.text() == "Выберите группу мышц" ||
+                        it.text() == "Введите название и выберите группу мышц"
+                },
+                "A hint is shown for a ready form",
+            )
+            val create = ready.nodeByText("Создать упражнение")
+            ready.click(create.center().x, create.center().y)
+            assertTrue("create" in readyFired)
+        } finally {
+            ready.close()
+        }
+    }
+
+    @Test
+    fun activityFormHasOnlyTheNameAndMove() = withLocale(ru) {
+        val fired = mutableListOf<String>()
+        val emptyScene = scene(OwnDraft(activity = true), fired)
+        try {
+            assertTrue(emptyScene.nodes().any { it.text() == "Новое занятие" })
+            assertTrue(emptyScene.nodes().any { it.text() == "Например, растяжка" })
+            assertTrue(emptyScene.nodes().any { it.text() == "Создать занятие" })
+            assertTrue(emptyScene.nodes().any { it.text() == "Введите название" })
+            assertFalse(emptyScene.nodes().any { it.text() == "Группа мышц" })
+            assertFalse(emptyScene.nodes().any { it.text() == "Что записывать в подходе" })
+            val create = emptyScene.nodeByText("Создать занятие")
+            emptyScene.click(create.center().x, create.center().y)
+            assertFalse("create" in fired, "Create fired for an empty activity")
+        } finally {
+            emptyScene.close()
+        }
+
+        val readyFired = mutableListOf<String>()
+        val ready = scene(activity, readyFired)
+        try {
+            assertFalse(ready.nodes().any { it.text() == "Введите название" })
+            val create = ready.nodeByText("Создать занятие")
+            ready.click(create.center().x, create.center().y)
+            assertTrue("create" in readyFired)
+        } finally {
+            ready.close()
+        }
+    }
+
+    @Test
+    fun moveAndColorCallbacksFire() = withLocale(ru) {
+        val fired = mutableListOf<String>()
+        val scene = scene(filled, fired)
+        try {
+            val name = scene.nodes().first { it.config.valueOrNull(SemanticsProperties.ContentDescription)?.contains("Название") == true }
+            assertTrue(name.boundsInRoot.width > 0f)
+            val another = scene.nodes().first { it.text() == "Цвет" }
+            assertTrue(another.boundsInRoot.width > 0f)
+            val firstColor = scene.nodes().first { it.description() == "Цвет 2" }
+            scene.click(firstColor.center().x, firstColor.center().y)
+            assertTrue("color:${ProgramColor(0xC4232A).rgb}" in fired, "Color did not fire: $fired")
+            val more = scene.nodes().first { it.description() == "Другой цвет" }
+            scene.click(more.center().x, more.center().y)
+            assertTrue("sheet:true" in fired, "Color sheet did not open: $fired")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun colorSheetShowsSwatches() = withLocale(ru) {
+        val scene = scene(filled, mutableListOf(), colorSheet = true)
+        try {
+            assertTrue(scene.nodes().any { it.text() == "Другой цвет" })
+            val color = scene.nodes().first { it.description() == "Цвет 7" }
+            assertTrue(color.boundsInRoot.width > 0f)
+        } finally {
+            scene.close()
+        }
+    }
+
+    private fun scene(
+        draft: OwnDraft,
+        fired: MutableList<String>,
+        colorSheet: Boolean = false,
+    ): ImageComposeScene = testScene(width = 390, height = 844, density = Density(1f)) {
+        BybbTheme(dark = false) {
+            Content(draft = draft, colorSheet = colorSheet, fired = fired)
+        }
+    }.also { scene ->
+        scene.render(FRAME_NANO)
+        scene.render(FRAME_NANO)
+    }
+
+    private fun ImageComposeScene.nodes(): List<SemanticsNode> {
+        val result = mutableListOf<SemanticsNode>()
+        fun visit(node: SemanticsNode) {
+            result += node
+            node.children.forEach(::visit)
+        }
+        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+        return result
+    }
+
+    private fun SemanticsNode.description(): String =
+        config.valueOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ") ?: ""
+
+    private fun SemanticsNode.text(): String =
+        config.valueOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: ""
+
+    private fun <T> SemanticsConfiguration.valueOrNull(key: SemanticsPropertyKey<T>): T? =
+        if (key in this) this[key] else null
+
+    private fun SemanticsNode.center(): Offset = boundsInRoot.center
+
+    private fun ImageComposeScene.nodeByText(text: String): SemanticsNode =
+        nodes().firstOrNull { node ->
+            node.text() == text && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+        } ?: error("Node '$text' was not found")
+
+    private fun ImageComposeScene.nodeByDescription(description: String): SemanticsNode =
+        nodes().firstOrNull { node ->
+            node.description() == description && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+        } ?: error("Node with description '$description' was not found")
+}

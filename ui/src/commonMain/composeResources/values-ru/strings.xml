@@ -247,4 +247,21 @@
     <string name="card_activities">Занятия</string>
     <string name="card_added">Добавлено</string>
     <string name="card_done">Готово</string>
+    <string name="new_exercise">Новое упражнение</string>
+    <string name="new_activity">Новое занятие</string>
+    <string name="own_name_placeholder">Например, тяга гантели</string>
+    <string name="own_name_activity_placeholder">Например, растяжка</string>
+    <string name="own_similar_move">Похожее движение для картинки</string>
+    <string name="own_muscle_group">Группа мышц</string>
+    <string name="own_set_kind">Что записывать в подходе</string>
+    <string name="own_kind_weight_reps">Вес и повторы</string>
+    <string name="own_kind_reps">Только повторы</string>
+    <string name="own_kind_time">Время</string>
+    <string name="own_kind_distance_time">Дистанция и время</string>
+    <string name="create_exercise">Создать упражнение</string>
+    <string name="create_activity">Создать занятие</string>
+    <string name="enter_name_and_group">Введите название и выберите группу мышц</string>
+    <string name="choose_muscle_group">Выберите группу мышц</string>
+    <string name="save_exercise_failed">Не удалось сохранить упражнение</string>
+    <string name="save_activity_failed">Не удалось сохранить занятие</string>
 </resources>

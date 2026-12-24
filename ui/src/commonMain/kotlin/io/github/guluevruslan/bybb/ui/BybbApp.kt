@@ -40,6 +40,7 @@ import io.github.guluevruslan.bybb.core.catalog.Equipment
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.catalog.ExerciseGuides
 import io.github.guluevruslan.bybb.core.model.CatalogSection
+import io.github.guluevruslan.bybb.data.NewExercise
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
@@ -75,7 +76,9 @@ import io.github.guluevruslan.bybb.ui.generated.resources.picker_for_program
 import io.github.guluevruslan.bybb.ui.generated.resources.remove_from_program
 import io.github.guluevruslan.bybb.ui.generated.resources.rest_between_sets
 import io.github.guluevruslan.bybb.ui.generated.resources.save
+import io.github.guluevruslan.bybb.ui.generated.resources.save_activity_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
+import io.github.guluevruslan.bybb.ui.generated.resources.save_exercise_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.save_program_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.screen_not_ready
 import io.github.guluevruslan.bybb.ui.home.HomeScreen
@@ -96,6 +99,7 @@ import io.github.guluevruslan.bybb.ui.picker.PickerItem
 import io.github.guluevruslan.bybb.ui.picker.PickerScreen
 import io.github.guluevruslan.bybb.ui.picker.PickerState
 import io.github.guluevruslan.bybb.ui.picker.pickerIds
+import io.github.guluevruslan.bybb.ui.own.OwnExerciseScreen
 import io.github.guluevruslan.bybb.ui.program.EditProgramScreen
 import io.github.guluevruslan.bybb.ui.program.EditProgramState
 import io.github.guluevruslan.bybb.ui.program.NewProgramItem
@@ -112,7 +116,6 @@ import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -126,10 +129,11 @@ private const val LayerSettleNanos = 250_000_000L
 fun BybbApp(
     state: AppState,
     programs: Flow<List<Program>>,
+    ownExercises: Flow<List<CatalogExercise>>,
     actions: ProgramActions,
+    createExercise: suspend (NewExercise) -> String,
     today: LocalDate,
     dark: Boolean,
-    ownExercises: Flow<List<CatalogExercise>> = flowOf(emptyList()),
 ) {
     BybbTheme(dark = dark) {
         val colors = BybbTheme.colors
@@ -137,6 +141,8 @@ fun BybbApp(
         val notReady = stringResource(Res.string.screen_not_ready)
         val saveFailed = stringResource(Res.string.save_program_failed)
         val saveChangesFailed = stringResource(Res.string.save_changes_failed)
+        val saveExerciseFailed = stringResource(Res.string.save_exercise_failed)
+        val saveActivityFailed = stringResource(Res.string.save_activity_failed)
         val language = Locale.current.language
 
         val saveableStates = rememberSaveableStateHolder()
@@ -186,6 +192,7 @@ fun BybbApp(
             state.colorSheet,
             state.scheduleSheet,
             state.cardId,
+            state.ownId,
         )
         var settledLayer by remember { mutableStateOf(layer) }
         val blocked = settledLayer != layer
@@ -271,6 +278,7 @@ fun BybbApp(
         val scope = rememberCoroutineScope()
         val focusManager = LocalFocusManager.current
         var creating by remember { mutableStateOf(false) }
+        var creatingOwn by remember { mutableStateOf(false) }
         var savingEdit by remember { mutableStateOf(false) }
         var savingSchedule by remember { mutableStateOf(false) }
         val writes = remember { Mutex() }
@@ -628,6 +636,46 @@ fun BybbApp(
                         }
                     }
 
+                    AppScreen.OwnExercise -> {
+                        OwnExerciseScreen(
+                            draft = state.own,
+                            colorSheet = state.colorSheet,
+                            onBack = state::back,
+                            onName = { state.own = state.own.copy(name = it) },
+                            onMove = { state.own = state.own.copy(move = it) },
+                            onGroup = { state.own = state.own.copy(group = it) },
+                            onKind = { state.own = state.own.copy(kind = it) },
+                            onColor = { state.own = state.own.copy(color = it) },
+                            onColorSheet = { open ->
+                                if (open) focusManager.clearFocus()
+                                state.colorSheet = open
+                            },
+                            onCreate = {
+                                focusManager.clearFocus()
+                                if (!creatingOwn) {
+                                    creatingOwn = true
+                                    val token = state.ownId
+                                    val draft = state.own
+                                    val activity = draft.activity
+                                    scope.launch {
+                                        try {
+                                            val newId = createExercise(draft.toNewExercise())
+                                            state.finishOwn(token, newId)
+                                        } catch (error: CancellationException) {
+                                            throw error
+                                        } catch (_: Exception) {
+                                            showMessage(
+                                                if (activity) saveActivityFailed else saveExerciseFailed,
+                                            )
+                                        } finally {
+                                            creatingOwn = false
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    }
+
                     AppScreen.Picker -> {
                         val ids = remember(library, state.query, state.section, state.group) {
                             pickerIds(library, state.query, state.section, state.group)
@@ -679,7 +727,10 @@ fun BybbApp(
                                             }
                                         }
                                     },
-                                    onCreateOwn = { showMessage(notReady) },
+                                    onCreateOwn = {
+                                        focusManager.clearFocus()
+                                        state.openOwn()
+                                    },
                                     modifier = if (state.sheet != null) {
                                         Modifier.clearAndSetSemantics {}
                                     } else {
@@ -731,7 +782,10 @@ fun BybbApp(
                                     focusManager.clearFocus()
                                     library.byId(exerciseId)?.let(state::toggle)
                                 },
-                                onCreateOwn = { showMessage(notReady) },
+                                onCreateOwn = {
+                                    focusManager.clearFocus()
+                                    state.openOwn()
+                                },
                                 modifier = if (state.sheet != null) {
                                     Modifier.clearAndSetSemantics {}
                                 } else {

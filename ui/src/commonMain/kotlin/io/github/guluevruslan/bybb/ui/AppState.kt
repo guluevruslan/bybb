@@ -12,11 +12,15 @@ import androidx.compose.runtime.setValue
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.CatalogSection
+import io.github.guluevruslan.bybb.core.model.MuscleGroup
+import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.ui.components.moved
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
 import io.github.guluevruslan.bybb.ui.item.itemKind
+import io.github.guluevruslan.bybb.ui.own.OwnDraft
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
+import io.github.guluevruslan.bybb.ui.picker.pickerActivity
 import io.github.guluevruslan.bybb.ui.schedule.ReminderChoice
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleMode
@@ -33,6 +37,7 @@ enum class AppScreen {
     Picker,
     Schedule,
     Card,
+    OwnExercise,
 }
 
 enum class ProgramMenu {
@@ -63,6 +68,8 @@ class AppState internal constructor(
     cardId: String? = null,
     cardFromSheet: Boolean = false,
     restSheet: Boolean = false,
+    own: OwnDraft = OwnDraft(),
+    ownId: Int = 0,
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -128,6 +135,10 @@ class AppState internal constructor(
 
     var restSheet: Boolean by mutableStateOf(restSheet)
 
+    var own by mutableStateOf(own)
+
+    var ownId: Int = ownId
+
     private val belowCard: List<AppScreen>
         get() = if (screen == AppScreen.Card && stack.size > 1) {
             stack.subList(0, stack.size - 1)
@@ -160,6 +171,7 @@ class AppState internal constructor(
                     AppScreen.Picker -> "Picker"
                     AppScreen.Schedule -> "Schedule:$scheduleId"
                     AppScreen.Card -> "Card:${cardId.orEmpty()}"
+                    AppScreen.OwnExercise -> "Own:$ownId"
                 }
             }
             var path = ""
@@ -294,6 +306,32 @@ class AppState internal constructor(
         group = PickerGroup.ALL
     }
 
+    fun openOwn() {
+        if (screen != AppScreen.Picker || sheet != null) return
+        ownId += 1
+        own = OwnDraft(activity = pickerActivity(section, query))
+        colorSheet = false
+        stack.add(AppScreen.OwnExercise)
+    }
+
+    fun finishOwn(token: Int, id: String) {
+        if (screen != AppScreen.OwnExercise || ownId != token) return
+        val created = own.toNewExercise()
+        own = OwnDraft()
+        colorSheet = false
+        stack.removeAt(stack.lastIndex)
+        query = ""
+        group = PickerGroup.ALL
+        section = created.section
+        openSheet(
+            draft = ItemDraft(
+                exerciseId = id,
+                kind = itemKind(created.section, created.kind),
+            ),
+            isNew = true,
+        )
+    }
+
     fun toggle(entry: CatalogExercise) {
         if (items.any { it.exerciseId == entry.id }) {
             items = items.filterNot { it.exerciseId == entry.id }
@@ -391,6 +429,7 @@ class AppState internal constructor(
         colorSheet = false
         cardId = null
         cardFromSheet = false
+        own = OwnDraft()
         name = ""
         color = ProgramColor.MAIN.first()
         items = emptyList()
@@ -449,6 +488,9 @@ class AppState internal constructor(
                 } else if (leaving == AppScreen.Card) {
                     cardId = null
                     cardFromSheet = false
+                } else if (leaving == AppScreen.OwnExercise) {
+                    own = OwnDraft()
+                    colorSheet = false
                 }
             }
         }
@@ -515,6 +557,13 @@ class AppState internal constructor(
                         state.cardId ?: "",
                         state.cardFromSheet,
                         state.restSheet,
+                        state.own.activity,
+                        state.own.name,
+                        state.own.move ?: "",
+                        state.own.group?.name ?: "",
+                        state.own.kind.name,
+                        state.own.color.rgb,
+                        state.ownId,
                     )
             },
             restore = { values ->
@@ -583,6 +632,15 @@ class AppState internal constructor(
                     cardId = (values[57] as String).ifEmpty { null },
                     cardFromSheet = values[58] as Boolean,
                     restSheet = sheet != null && values[59] as Boolean,
+                    own = OwnDraft(
+                        activity = values[60] as Boolean,
+                        name = values[61] as String,
+                        move = (values[62] as String).ifEmpty { null },
+                        group = (values[63] as String).ifEmpty { null }?.let(MuscleGroup::valueOf),
+                        kind = SetKind.valueOf(values[64] as String),
+                        color = ProgramColor(values[65] as Int),
+                    ),
+                    ownId = values[66] as Int,
                 )
             },
         )

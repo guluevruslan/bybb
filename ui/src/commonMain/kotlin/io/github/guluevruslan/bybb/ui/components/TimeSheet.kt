@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,9 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -171,45 +170,16 @@ private fun DayChoice(
             selected = !dayBefore,
             onClick = { onDayBefore(false) },
             modifier = Modifier.weight(1f),
+            fontSize = 15.sp,
+            lineHeight = 20.sp,
         )
         ChoiceChip(
             text = stringResource(Res.string.time_sheet_day_before),
             selected = dayBefore,
             onClick = { onDayBefore(true) },
             modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun ChoiceChip(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Box(
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) colors.text else colors.field)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { this.selected = selected }
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W600,
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
-            ),
-            color = if (selected) colors.background else colors.text,
-            textAlign = TextAlign.Center,
+            fontSize = 15.sp,
+            lineHeight = 20.sp,
         )
     }
 }
@@ -280,7 +250,10 @@ private fun WheelRow(
 private fun SeparatorBox(text: String, style: TextStyle) {
     val colors = BybbTheme.colors
     Box(
-        modifier = Modifier.width(44.dp),
+        modifier = Modifier
+            .widthIn(min = 44.dp)
+            .testTag("unit-$text")
+            .padding(horizontal = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

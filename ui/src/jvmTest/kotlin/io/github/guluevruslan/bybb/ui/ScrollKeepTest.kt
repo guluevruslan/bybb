@@ -6,8 +6,10 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
+import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.schedule.Schedule
+import io.github.guluevruslan.bybb.data.NewExercise
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
@@ -27,6 +29,8 @@ import kotlin.test.assertTrue
 class ScrollKeepTest {
     private val today = LocalDate(2026, 12, 24)
     private val ru = Locale.forLanguageTag("ru")
+    private val noOwn = MutableStateFlow(emptyList<CatalogExercise>())
+    private val noCreateExercise: suspend (NewExercise) -> String = { error("Not used") }
 
     private val exercises = listOf(
         "row",
@@ -134,7 +138,9 @@ class ScrollKeepTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )

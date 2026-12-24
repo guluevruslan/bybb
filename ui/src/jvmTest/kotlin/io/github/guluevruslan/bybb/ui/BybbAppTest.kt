@@ -5,6 +5,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsNode
@@ -20,6 +21,7 @@ import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.schedule.Schedule
+import io.github.guluevruslan.bybb.data.NewExercise
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
@@ -34,6 +36,8 @@ import io.github.guluevruslan.bybb.ui.item.ItemKind
 import io.github.guluevruslan.bybb.ui.item.catalogDetails
 import io.github.guluevruslan.bybb.ui.item.itemDetails
 import io.github.guluevruslan.bybb.ui.item.toDraft
+import io.github.guluevruslan.bybb.ui.own.OwnDraft
+import io.github.guluevruslan.bybb.ui.picker.PickerGroup
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleMode
 import io.github.guluevruslan.bybb.ui.schedule.toDraft
@@ -57,6 +61,8 @@ import kotlin.test.assertTrue
 class BybbAppTest {
     private val today = LocalDate(2026, 12, 24)
     private val ru = Locale.forLanguageTag("ru")
+    private val noOwn = MutableStateFlow(emptyList<CatalogExercise>())
+    private val noCreateExercise: suspend (NewExercise) -> String = { error("Not used") }
 
     private fun program(
         name: String,
@@ -229,6 +235,67 @@ class BybbAppTest {
         }
     }
 
+    private class FakeExercises(
+        val flow: MutableStateFlow<List<CatalogExercise>> = MutableStateFlow(emptyList()),
+    ) {
+        var createCalls = 0
+        var createGate: CompletableDeferred<Unit>? = null
+        var createError: Exception? = null
+        var deferEmit = false
+        val created = mutableListOf<NewExercise>()
+        var lastId: String? = null
+        private var pending: CatalogExercise? = null
+        private var next = 0
+
+        suspend fun create(new: NewExercise): String {
+            createCalls += 1
+            createGate?.await()
+            createError?.let { throw it }
+            created += new
+            val id = "own:new${next++}"
+            lastId = id
+            val activity = new.section == CatalogSection.ACTIVITY
+            val entry = CatalogExercise(
+                id = id,
+                section = new.section,
+                group = if (activity) null else new.group,
+                kind = if (activity) SetKind.TIME else new.kind,
+                equipment = Equipment.NONE,
+                move = new.move ?: if (activity) {
+                    "yoga"
+                } else {
+                    when (new.group) {
+                        MuscleGroup.BACK -> "row"
+                        MuscleGroup.CHEST -> "bench"
+                        MuscleGroup.LEGS -> "squat"
+                        MuscleGroup.SHOULDERS -> "press"
+                        MuscleGroup.ARMS -> "curl"
+                        MuscleGroup.ABS -> "plank"
+                        MuscleGroup.CARDIO -> "squat"
+                        null -> "press"
+                    }
+                },
+                nameEn = new.name,
+                nameRu = new.name,
+                synonyms = emptyList(),
+                own = true,
+                color = new.color,
+            )
+            if (deferEmit) {
+                pending = entry
+            } else {
+                flow.value = listOf(entry) + flow.value
+            }
+            return id
+        }
+
+        fun deliver() {
+            val entry = pending ?: return
+            pending = null
+            flow.value = listOf(entry) + flow.value
+        }
+    }
+
     private class Clock {
         var time = 0L
             private set
@@ -260,10 +327,11 @@ class BybbAppTest {
             BybbApp(
                 state = AppState(),
                 programs = flow,
+                ownExercises = ownFlow,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
-                ownExercises = ownFlow,
             )
         }
         try {
@@ -294,7 +362,9 @@ class BybbAppTest {
             BybbApp(
                 state = AppState(),
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -329,7 +399,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -391,7 +463,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -433,7 +507,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -476,7 +552,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -521,7 +599,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -567,7 +647,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -593,7 +675,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -662,7 +746,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -713,7 +799,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -757,7 +845,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -792,7 +882,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -836,7 +928,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -881,7 +975,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -941,7 +1037,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -1005,7 +1103,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -1069,7 +1169,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -1107,7 +1209,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -1148,7 +1252,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -1187,7 +1293,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -1238,7 +1346,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -1290,7 +1400,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -1341,7 +1453,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -1388,7 +1502,9 @@ class BybbAppTest {
         BybbApp(
             state = state,
             programs = flow,
+            ownExercises = noOwn,
             actions = actions,
+            createExercise = noCreateExercise,
             today = today,
             dark = dark,
         )
@@ -1413,7 +1529,9 @@ class BybbAppTest {
         BybbApp(
             state = state,
             programs = flow,
+            ownExercises = noOwn,
             actions = actions,
+            createExercise = noCreateExercise,
             today = today,
             dark = dark,
         )
@@ -1437,7 +1555,9 @@ class BybbAppTest {
         BybbApp(
             state = state,
             programs = flow,
+            ownExercises = noOwn,
             actions = actions,
+            createExercise = noCreateExercise,
             today = today,
             dark = dark,
         )
@@ -1465,7 +1585,9 @@ class BybbAppTest {
         BybbApp(
             state = state,
             programs = flow,
+            ownExercises = noOwn,
             actions = actions,
+            createExercise = noCreateExercise,
             today = today,
             dark = dark,
         )
@@ -1485,7 +1607,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -1568,7 +1692,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -1613,7 +1739,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -1680,7 +1808,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -1722,7 +1852,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -1782,7 +1914,9 @@ class BybbAppTest {
         BybbApp(
             state = state,
             programs = flow,
+            ownExercises = noOwn,
             actions = actions,
+            createExercise = noCreateExercise,
             today = today,
             dark = dark,
         )
@@ -1814,7 +1948,9 @@ class BybbAppTest {
         BybbApp(
             state = state,
             programs = flow,
+            ownExercises = noOwn,
             actions = actions,
+            createExercise = noCreateExercise,
             today = today,
             dark = dark,
         )
@@ -1830,7 +1966,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -1879,7 +2017,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -1924,7 +2064,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -1965,7 +2107,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -2007,7 +2151,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -2083,7 +2229,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -2123,7 +2271,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -2167,7 +2317,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -2220,7 +2372,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -2256,7 +2410,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -2333,7 +2489,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -2413,7 +2571,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -2487,7 +2647,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -2552,7 +2714,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -2581,7 +2745,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -2631,7 +2797,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -2689,7 +2857,9 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = noOwn,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
             )
@@ -2720,6 +2890,448 @@ class BybbAppTest {
         }
     }
 
+    private fun appScene(
+        state: AppState,
+        flow: MutableStateFlow<List<Program>>,
+        actions: FakeActions,
+        exercises: FakeExercises,
+    ): ImageComposeScene = testScene(width = 390, height = 844, density = Density(1f)) {
+        BybbApp(
+            state = state,
+            programs = flow,
+            ownExercises = exercises.flow,
+            actions = actions,
+            createExercise = exercises::create,
+            today = today,
+            dark = false,
+        )
+    }
+
+    @Test
+    fun createExerciseFromNewProgramIsOfferedAndStoredInProgram() = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val exercises = FakeExercises()
+        val state = AppState()
+        val clock = Clock()
+        val scene = appScene(state, flow, actions, exercises)
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 195f, 492f)
+            clock.settle(scene)
+            val choose = scene.nodeByText("Выбрать")
+            clock.click(scene, choose.center().x, choose.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+
+            val createOwn = scene.scrollUntilText(clock, "Создать своё упражнение")
+            clock.click(scene, createOwn.center().x, createOwn.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.OwnExercise, state.screen)
+            assertEquals(OwnDraft(), state.own)
+
+            val move = scene.nodeByDescription("Тяга штанги в наклоне")
+            clock.click(scene, move.center().x, move.center().y)
+            clock.render(scene)
+            state.own = state.own.copy(name = "  Тяга гантели  ")
+            clock.render(scene)
+            val group = scene.nodeByText("Спина")
+            clock.click(scene, group.center().x, group.center().y)
+            clock.render(scene)
+            val kind = scene.nodeByText("Только повторы")
+            clock.click(scene, kind.center().x, kind.center().y)
+            clock.render(scene)
+            assertEquals("row", state.own.move)
+            assertEquals(MuscleGroup.BACK, state.own.group)
+            assertEquals(SetKind.REPS, state.own.kind)
+
+            val create = scene.nodeByText("Создать упражнение")
+            clock.click(scene, create.center().x, create.center().y)
+            repeat(10) { clock.render(scene) }
+
+            assertEquals(1, exercises.createCalls)
+            val created = exercises.created.single()
+            assertEquals("Тяга гантели", created.name)
+            clock.settle(scene)
+            assertEquals(CatalogSection.EXERCISE, created.section)
+            assertEquals(MuscleGroup.BACK, created.group)
+            assertEquals(SetKind.REPS, created.kind)
+            assertEquals("row", created.move)
+            assertEquals(ProgramColor.MAIN.first(), created.color)
+            val id = assertNotNull(exercises.lastId)
+            assertEquals(AppScreen.Picker, state.screen)
+            assertEquals("", state.query)
+            assertEquals(PickerGroup.ALL, state.group)
+            assertEquals(CatalogSection.EXERCISE, state.section)
+            assertEquals(id, state.sheet?.exerciseId)
+            assertEquals(ItemKind.REPS, state.sheet?.kind)
+            assertTrue(state.sheetIsNew)
+            assertEquals(OwnDraft(), state.own)
+
+            val add = scene.nodeByText("Добавить в программу")
+            clock.click(scene, add.center().x, add.center().y)
+            clock.settle(scene)
+            assertNull(state.sheet)
+            assertEquals(listOf(id), state.items.map { it.exerciseId })
+
+            val done = scene.nodeByText("Готово, выбрано:", prefix = true)
+            clock.click(scene, done.center().x, done.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.NewProgram, state.screen)
+            assertTrue(scene.nodes().any { "Тяга гантели" in it.text() })
+
+            state.name = "Ноги"
+            clock.render(scene)
+            val createProgram = scene.nodeByText("Создать программу")
+            clock.click(scene, createProgram.center().x, createProgram.center().y)
+            repeat(10) { clock.render(scene) }
+            assertEquals(1, actions.created.size)
+            assertEquals(listOf(id), actions.created.single().items.map { it.exerciseId })
+            assertEquals(AppScreen.Program, state.screen)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun createExerciseFromProgramPickerStoresItemInProgram() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("Спина")))
+        val actions = FakeActions(flow)
+        val exercises = FakeExercises()
+        val state = AppState()
+        val clock = Clock()
+        val scene = appScene(state, flow, actions, exercises)
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+            clock.click(scene, 44f, 274f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+            assertTrue(state.pickerForProgram)
+
+            val createOwn = scene.scrollUntilText(clock, "Создать своё упражнение")
+            clock.click(scene, createOwn.center().x, createOwn.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.OwnExercise, state.screen)
+            state.own = OwnDraft(name = "Тяга гантели", group = MuscleGroup.BACK)
+            clock.render(scene)
+            val create = scene.nodeByText("Создать упражнение")
+            clock.click(scene, create.center().x, create.center().y)
+            repeat(10) { clock.render(scene) }
+            clock.settle(scene)
+
+            val id = assertNotNull(exercises.lastId)
+            assertEquals(AppScreen.Picker, state.screen)
+            assertEquals(id, state.sheet?.exerciseId)
+            assertTrue(state.sheetIsNew)
+            val add = scene.nodeByText("Добавить в программу")
+            clock.click(scene, add.center().x, add.center().y)
+            clock.settle(scene)
+            assertNull(state.sheet)
+            assertEquals(1, actions.changeCalls)
+            assertEquals(listOf(id), flow.value.single().items.map { it.exerciseId })
+            assertEquals(AppScreen.Picker, state.screen)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun createActivityFromPicker() = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val exercises = FakeExercises()
+        val state = AppState()
+        val clock = Clock()
+        val scene = appScene(state, flow, actions, exercises)
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 195f, 492f)
+            clock.settle(scene)
+            val choose = scene.nodeByText("Выбрать")
+            clock.click(scene, choose.center().x, choose.center().y)
+            clock.settle(scene)
+            val activities = scene.nodeByText("Занятия")
+            clock.click(scene, activities.center().x, activities.center().y)
+            clock.settle(scene)
+
+            val createOwn = scene.scrollUntilText(clock, "Создать своё занятие")
+            clock.click(scene, createOwn.center().x, createOwn.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.OwnExercise, state.screen)
+            assertTrue(state.own.activity)
+            assertFalse(scene.nodes().any { it.text() == "Группа мышц" })
+            assertTrue(scene.nodes().any { it.text() == "Создать занятие" })
+
+            state.own = state.own.copy(name = "Растяжка")
+            clock.render(scene)
+            val move = scene.nodeByDescription("Растяжка")
+            clock.click(scene, move.center().x, move.center().y)
+            clock.render(scene)
+            val create = scene.nodeByText("Создать занятие")
+            clock.click(scene, create.center().x, create.center().y)
+            repeat(10) { clock.render(scene) }
+            clock.settle(scene)
+
+            assertEquals(1, exercises.createCalls)
+            val created = exercises.created.single()
+            assertEquals("Растяжка", created.name)
+            assertEquals(CatalogSection.ACTIVITY, created.section)
+            assertNull(created.group)
+            assertEquals(SetKind.TIME, created.kind)
+            assertEquals("stretch", created.move)
+            val id = assertNotNull(exercises.lastId)
+            assertEquals(AppScreen.Picker, state.screen)
+            assertEquals(CatalogSection.ACTIVITY, state.section)
+            assertEquals(ItemKind.ACTIVITY, state.sheet?.kind)
+            assertTrue(state.sheetIsNew)
+            val add = scene.nodeByText("Добавить в программу")
+            clock.click(scene, add.center().x, add.center().y)
+            clock.settle(scene)
+            assertEquals(listOf(id), state.items.map { it.exerciseId })
+            assertEquals(ItemKind.ACTIVITY, state.items.single().kind)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun lateLibraryShowsTheSheetAndCancelKeepsExerciseListedFirst() = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val exercises = FakeExercises().apply { deferEmit = true }
+        val state = AppState()
+        val clock = Clock()
+        val scene = appScene(state, flow, actions, exercises)
+        try {
+            waitForContent(scene, clock)
+            state.openNewProgram()
+            clock.settle(scene)
+            state.openPicker()
+            clock.settle(scene)
+            state.openOwn()
+            clock.settle(scene)
+            state.own = OwnDraft(name = "Тяга", group = MuscleGroup.BACK)
+            clock.render(scene)
+            val create = scene.nodeByText("Создать упражнение")
+            clock.click(scene, create.center().x, create.center().y)
+            repeat(10) { clock.render(scene) }
+
+            val id = assertNotNull(exercises.lastId)
+            assertEquals(1, exercises.createCalls)
+            assertEquals(AppScreen.Picker, state.screen)
+            assertEquals(id, state.sheet?.exerciseId)
+            assertFalse(
+                scene.nodes().any { it.text() == "Добавить в программу" },
+                "The sheet was shown before the library had the exercise",
+            )
+
+            exercises.deliver()
+            var shown = false
+            repeat(20) {
+                clock.render(scene)
+                if (scene.nodes().any { it.text() == "Добавить в программу" }) shown = true
+            }
+            assertTrue(shown, "The sheet did not appear when the library delivered the exercise")
+
+            val close = scene.nodeByDescription("Закрыть")
+            clock.click(scene, close.center().x, close.center().y)
+            clock.settle(scene)
+            assertNull(state.sheet)
+            assertEquals(AppScreen.Picker, state.screen)
+            assertTrue(state.items.isEmpty())
+
+            val ownRow = scene.nodeContaining("Тяга Спина, своё")
+            val firstBuiltIn = scene.nodeContaining("Тяга штанги в наклоне")
+            assertTrue(
+                ownRow.center().y < firstBuiltIn.center().y,
+                "The own exercise is not first in the list",
+            )
+            assertTrue(scene.nodes().any { it.description() == "Добавить: Тяга" })
+            assertFalse(scene.nodes().any { it.description() == "Убрать: Тяга" })
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun backWorksWhileTheSheetWaitsForTheLibrary() = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val exercises = FakeExercises().apply { deferEmit = true }
+        val state = AppState()
+        val clock = Clock()
+        val scene = appScene(state, flow, actions, exercises)
+        try {
+            waitForContent(scene, clock)
+            state.openNewProgram()
+            clock.settle(scene)
+            state.openPicker()
+            clock.settle(scene)
+            state.openOwn()
+            clock.settle(scene)
+            state.own = OwnDraft(name = "Тяга", group = MuscleGroup.BACK)
+            clock.render(scene)
+            val create = scene.nodeByText("Создать упражнение")
+            clock.click(scene, create.center().x, create.center().y)
+            repeat(5) { clock.render(scene) }
+            assertNotNull(state.sheet)
+            assertEquals(AppScreen.Picker, state.screen)
+
+            state.back()
+            clock.settle(scene)
+            assertNull(state.sheet)
+            assertEquals(AppScreen.Picker, state.screen)
+
+            exercises.deliver()
+            repeat(10) { clock.render(scene) }
+            assertTrue(scene.nodes().any { it.text() == "Тяга Спина, своё" })
+            assertTrue(scene.nodes().any { it.description() == "Добавить: Тяга" })
+            assertTrue(state.items.isEmpty())
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun failingCreateExerciseShowsMessageAndKeepsForm() = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val exercises = FakeExercises().apply { createError = IllegalStateException("Save failed") }
+        val state = AppState()
+        val clock = Clock()
+        val scene = appScene(state, flow, actions, exercises)
+        try {
+            waitForContent(scene, clock)
+            state.openNewProgram()
+            clock.settle(scene)
+            state.openPicker()
+            clock.settle(scene)
+            state.openOwn()
+            clock.settle(scene)
+            state.own = OwnDraft(name = "Тяга", group = MuscleGroup.BACK)
+            clock.render(scene)
+            val create = scene.nodeByText("Создать упражнение")
+            clock.click(scene, create.center().x, create.center().y)
+            repeat(3) { clock.render(scene) }
+
+            assertEquals(1, exercises.createCalls)
+            assertEquals(AppScreen.OwnExercise, state.screen)
+            assertEquals("Тяга", state.own.name)
+            assertNull(state.sheet)
+            assertTrue(clock.render(scene).hasMessageBar(), "Save error message is not shown")
+            assertTrue(scene.nodes().any { it.text() == "Не удалось сохранить упражнение" })
+
+            // The activity variant has its own message.
+            state.own = OwnDraft(activity = true, name = "Растяжка")
+            clock.render(scene)
+            val createActivity = scene.nodeByText("Создать занятие")
+            clock.click(scene, createActivity.center().x, createActivity.center().y)
+            repeat(3) { clock.render(scene) }
+            assertEquals(2, exercises.createCalls)
+            assertEquals(AppScreen.OwnExercise, state.screen)
+            assertTrue(scene.nodes().any { it.text() == "Не удалось сохранить занятие" })
+
+            // The form stays editable and the save can be repeated.
+            exercises.createError = null
+            clock.render(scene)
+            val retry = scene.nodeByText("Создать занятие")
+            clock.click(scene, retry.center().x, retry.center().y)
+            repeat(10) { clock.render(scene) }
+            assertEquals(3, exercises.createCalls)
+            assertEquals(AppScreen.Picker, state.screen)
+            assertNotNull(state.sheet)
+            Unit
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun doubleTapOnCreateExerciseCreatesOne() = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val gate = CompletableDeferred<Unit>()
+        val exercises = FakeExercises().apply { createGate = gate }
+        val state = AppState()
+        val clock = Clock()
+        val scene = appScene(state, flow, actions, exercises)
+        try {
+            waitForContent(scene, clock)
+            state.openNewProgram()
+            clock.settle(scene)
+            state.openPicker()
+            clock.settle(scene)
+            state.openOwn()
+            clock.settle(scene)
+            state.own = OwnDraft(name = "Тяга", group = MuscleGroup.BACK)
+            clock.render(scene)
+            val create = scene.nodeByText("Создать упражнение")
+            clock.click(scene, create.center().x, create.center().y)
+            clock.click(scene, create.center().x, create.center().y)
+            assertEquals(1, exercises.createCalls, "Double tap created more than one exercise")
+            assertEquals(AppScreen.OwnExercise, state.screen)
+
+            gate.complete(Unit)
+            for (frame in 0 until 20) {
+                clock.render(scene)
+                if (state.screen == AppScreen.Picker) break
+            }
+            assertEquals(1, exercises.createCalls)
+            assertEquals(AppScreen.Picker, state.screen)
+            assertEquals(exercises.lastId, state.sheet?.exerciseId)
+            assertTrue(state.sheetIsNew)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun ownFormIsEmptyAtTheSecondOpening() = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val exercises = FakeExercises()
+        val state = AppState()
+        val clock = Clock()
+        val scene = appScene(state, flow, actions, exercises)
+        try {
+            waitForContent(scene, clock)
+            state.openNewProgram()
+            clock.settle(scene)
+            state.openPicker()
+            clock.settle(scene)
+            state.openOwn()
+            clock.settle(scene)
+            assertEquals(OwnDraft(), state.own)
+            state.own = OwnDraft(
+                name = "Черновик",
+                move = "row",
+                group = MuscleGroup.BACK,
+                kind = SetKind.TIME,
+                color = ProgramColor.MAIN[3],
+            )
+            clock.render(scene)
+            assertFalse(scene.nodes().any { it.text() == "Например, тяга гантели" })
+
+            clock.click(scene, 15f, 34f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+            assertEquals(OwnDraft(), state.own)
+
+            state.openOwn()
+            clock.settle(scene)
+            assertEquals(AppScreen.OwnExercise, state.screen)
+            assertEquals(OwnDraft(), state.own)
+            assertTrue(scene.nodes().any { it.text() == "Например, тяга гантели" })
+            assertFalse(scene.nodes().any { it.text() == "Черновик" })
+            assertTrue(scene.nodes().any { it.text() == "Создать упражнение" })
+        } finally {
+            scene.close()
+        }
+    }
+
     private val screenshotItems = listOf(
         ProgramItem("i-pullup", "pullup", 120, null, null, null),
         ProgramItem("i-row", "row", 120, 2500, null, null),
@@ -2744,7 +3356,9 @@ class BybbAppTest {
         BybbApp(
             state = state,
             programs = flow,
+            ownExercises = noOwn,
             actions = actions,
+            createExercise = noCreateExercise,
             today = today,
             dark = dark,
         )
@@ -2768,7 +3382,9 @@ class BybbAppTest {
         BybbApp(
             state = state,
             programs = flow,
+            ownExercises = noOwn,
             actions = actions,
+            createExercise = noCreateExercise,
             today = today,
             dark = dark,
         )
@@ -2795,7 +3411,9 @@ class BybbAppTest {
         BybbApp(
             state = state,
             programs = flow,
+            ownExercises = noOwn,
             actions = actions,
+            createExercise = noCreateExercise,
             today = today,
             dark = dark,
         )
@@ -2839,10 +3457,11 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = ownFlow,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
-                ownExercises = ownFlow,
             )
         }
         waitForContent(scene, clock)
@@ -2889,10 +3508,11 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = ownFlow,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
-                ownExercises = ownFlow,
             )
         }
         try {
@@ -2952,10 +3572,11 @@ class BybbAppTest {
             BybbApp(
                 state = state,
                 programs = flow,
+                ownExercises = ownFlow,
                 actions = actions,
+                createExercise = noCreateExercise,
                 today = today,
                 dark = false,
-                ownExercises = ownFlow,
             )
         }
         try {
@@ -3107,6 +3728,28 @@ class BybbAppTest {
             val matches = if (prefix) value.startsWith(text) else value == text
             matches && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
         } ?: error("Node '$text' was not found")
+
+    private fun ImageComposeScene.nodeByDescription(description: String): SemanticsNode =
+        nodes().firstOrNull { node ->
+            node.description() == description &&
+                node.boundsInRoot.width > 0f &&
+                node.boundsInRoot.height > 0f
+        } ?: error("Node with description '$description' was not found")
+
+    private fun ImageComposeScene.scrollUntilText(clock: Clock, text: String): SemanticsNode {
+        repeat(60) {
+            nodes().firstOrNull { node ->
+                node.text() == text && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+            }?.let { return it }
+            sendPointerEvent(
+                eventType = PointerEventType.Scroll,
+                position = Offset(195f, 500f),
+                scrollDelta = Offset(0f, 10f),
+            )
+            clock.render(this)
+        }
+        return nodeByText(text)
+    }
 
     private fun SemanticsNode.runAction(label: String) {
         val action = config[SemanticsActions.CustomActions].first { it.label == label }

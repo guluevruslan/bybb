@@ -14,7 +14,12 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsConfiguration
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -36,6 +41,7 @@ class TimeSheetTest {
         previewState: Map<String, List<Any?>>? = null,
         width: Int = 390,
         height: Int = 844,
+        val fontScale: Float = 1f,
     ) {
         val done = mutableListOf<Triple<Int, Int, Boolean>>()
         var cancels = 0
@@ -44,7 +50,7 @@ class TimeSheetTest {
         private var pointerTime = 1_000L
         val registry: SaveableStateRegistry = SaveableStateRegistry(previewState) { true }
 
-        val scene: ImageComposeScene = testScene(width, height, Density(1f)) {
+        val scene: ImageComposeScene = testScene(width, height, Density(1f, fontScale)) {
             BybbTheme(dark = false) {
                 CompositionLocalProvider(LocalSaveableStateRegistry provides registry) {
                     Box(
@@ -344,6 +350,109 @@ class TimeSheetTest {
         } finally {
             controller.close()
         }
+    }
+
+    @Test
+    fun unitIsNotWiderThanItsBoxOnNarrowScreenAndWithBigFont() = withLocale(english) {
+        val narrow = Controller(
+            initialFirst = 1,
+            initialSecond = 30,
+            kind = TimeSheetKind.MINUTES,
+            width = 320,
+            height = 640,
+        )
+        try {
+            assertUnitFits(narrow, "min")
+            assertNotNull(narrow.stateOf("Minutes"))
+            assertNotNull(narrow.stateOf("Seconds"))
+        } finally {
+            narrow.close()
+        }
+
+        val bigFont = Controller(
+            initialFirst = 1,
+            initialSecond = 30,
+            kind = TimeSheetKind.MINUTES,
+            width = 390,
+            height = 844,
+            fontScale = 1.5f,
+        )
+        try {
+            assertUnitFits(bigFont, "min")
+            assertNotNull(bigFont.stateOf("Minutes"))
+            assertNotNull(bigFont.stateOf("Seconds"))
+        } finally {
+            bigFont.close()
+        }
+
+        withLocale(Locale.forLanguageTag("ru")) {
+            val ruBigFont = Controller(
+                initialFirst = 1,
+                initialSecond = 30,
+                kind = TimeSheetKind.MINUTES,
+                width = 390,
+                height = 844,
+                fontScale = 1.5f,
+            )
+            try {
+                assertUnitFits(ruBigFont, "мин")
+            } finally {
+                ruBigFont.close()
+            }
+        }
+    }
+
+    private fun assertUnitFits(controller: Controller, text: String) {
+        val textNode = assertNotNull(controller.nodeWithText(text), "Unit '$text' is not shown")
+        val box = assertNotNull(
+            controller.scene.allNodes().firstOrNull { node ->
+                node.config.valueOrNull(SemanticsProperties.TestTag) == "unit-$text"
+            },
+            "Unit '$text' has no box",
+        )
+        assertTrue(box.boundsInRoot.width >= 44f, "Unit box is narrower than 44 dp: ${box.boundsInRoot}")
+        assertTrue(
+            textNode.boundsInRoot.width <= box.boundsInRoot.width,
+            "Unit '$text' is wider than its box: text ${textNode.boundsInRoot}, box ${box.boundsInRoot}",
+        )
+        assertTrue(
+            textNode.boundsInRoot.left >= box.boundsInRoot.left &&
+                textNode.boundsInRoot.right <= box.boundsInRoot.right,
+            "Unit '$text' sticks out of its box: text ${textNode.boundsInRoot}, box ${box.boundsInRoot}",
+        )
+        val measured = measureUnitWidth(text, controller.fontScale)
+        val boxWidth = box.boundsInRoot.width
+        assertTrue(
+            boxWidth + 0.5f >= measured,
+            "Unit '$text' needs ${measured}px but its box is ${boxWidth}px",
+        )
+    }
+
+    private fun measureUnitWidth(text: String, fontScale: Float): Float {
+        var width = 0f
+        val scene = testScene(width = 10, height = 10, density = Density(1f, fontScale)) {
+            BybbTheme(dark = false) {
+                val typography = BybbTheme.typography
+                val measurer = rememberTextMeasurer()
+                width = measurer.measure(
+                    text = text,
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W700,
+                        fontSize = 16.sp,
+                        lineHeight = 21.6.sp,
+                    ),
+                    softWrap = false,
+                    maxLines = 1,
+                ).size.width.toFloat()
+            }
+        }
+        try {
+            scene.render(FRAME_NANO)
+        } finally {
+            scene.close()
+        }
+        return width
     }
 
     @Test

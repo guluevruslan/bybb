@@ -5,8 +5,11 @@ import io.github.guluevruslan.bybb.core.catalog.Catalog
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.CatalogSection
+import io.github.guluevruslan.bybb.core.model.MuscleGroup
+import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
+import io.github.guluevruslan.bybb.ui.own.OwnDraft
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
 import io.github.guluevruslan.bybb.ui.schedule.ReminderChoice
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
@@ -1484,6 +1487,278 @@ class AppStateTest {
         assertEquals(125, restored.sheet?.restSeconds)
         restored.back()
         assertNull(restored.sheet)
+    }
+
+    @Test
+    fun openOwnOnlyFromPickerWithoutSheetAndStartsEmpty() {
+        val state = AppState()
+        state.openOwn()
+        assertEquals(AppScreen.Home, state.screen)
+        assertEquals(0, state.ownId)
+
+        state.openNewProgram()
+        state.openOwn()
+        assertEquals(AppScreen.NewProgram, state.screen)
+        state.openPicker()
+        state.query = "жим"
+        state.group = PickerGroup.LEGS
+        state.toggle(entry("row"))
+        state.openOwn()
+        assertEquals(AppScreen.Picker, state.screen)
+        assertEquals(0, state.ownId)
+
+        state.back()
+        assertNull(state.sheet)
+        val firstId = state.ownId
+        state.openOwn()
+        assertEquals(AppScreen.OwnExercise, state.screen)
+        assertEquals(firstId + 1, state.ownId)
+        assertEquals(OwnDraft(), state.own)
+        assertEquals("Own:${state.ownId}", state.screenPaths.last().split("/").last())
+        assertTrue(state.canGoBack)
+
+        // A second call does not push the form again.
+        state.openOwn()
+        assertEquals(AppScreen.OwnExercise, state.screen)
+        assertEquals(firstId + 1, state.ownId)
+
+        state.own = OwnDraft(name = "Черновик", group = MuscleGroup.BACK, move = "row")
+        state.colorSheet = true
+        state.back()
+        assertFalse(state.colorSheet)
+        state.back()
+        assertEquals(AppScreen.Picker, state.screen)
+        assertEquals(OwnDraft(), state.own)
+        assertEquals("жим", state.query)
+        assertEquals(PickerGroup.LEGS, state.group)
+
+        state.openOwn()
+        assertEquals(OwnDraft(), state.own)
+        assertEquals(firstId + 2, state.ownId)
+    }
+
+    @Test
+    fun openOwnChoosesActivityBySectionAndQuery() {
+        val state = AppState()
+        state.openNewProgram()
+        state.openPicker()
+
+        state.chooseSection(CatalogSection.ACTIVITY)
+        state.openOwn()
+        assertTrue(state.own.activity)
+        state.back()
+        assertEquals(AppScreen.Picker, state.screen)
+
+        state.query = " - "
+        state.openOwn()
+        assertTrue(state.own.activity)
+        state.back()
+
+        state.query = "йога"
+        state.openOwn()
+        assertFalse(state.own.activity)
+        state.back()
+
+        state.chooseSection(CatalogSection.EXERCISE)
+        state.query = "yoga"
+        state.openOwn()
+        assertFalse(state.own.activity)
+        state.back()
+
+        state.query = ""
+        state.openOwn()
+        assertFalse(state.own.activity)
+    }
+
+    @Test
+    fun finishOwnClosesOnlyItsOwnOpeningAndOpensTheNewSheet() {
+        val state = AppState()
+        state.openNewProgram()
+        state.openPicker()
+        state.query = "старый"
+        state.group = PickerGroup.LEGS
+        state.openOwn()
+        val firstToken = state.ownId
+        state.back()
+
+        state.chooseSection(CatalogSection.ACTIVITY)
+        state.query = ""
+        state.openOwn()
+        val secondToken = state.ownId
+        assertTrue(secondToken != firstToken)
+        state.own = state.own.copy(name = "  Дыхание  ", kind = SetKind.DISTANCE_TIME)
+
+        // A stale completion does nothing.
+        state.finishOwn(firstToken, "own:old")
+        assertEquals(AppScreen.OwnExercise, state.screen)
+        assertNull(state.sheet)
+        assertEquals("  Дыхание  ", state.own.name)
+
+        state.finishOwn(secondToken, "own:new")
+        assertEquals(AppScreen.Picker, state.screen)
+        assertEquals("", state.query)
+        assertEquals(PickerGroup.ALL, state.group)
+        assertEquals(CatalogSection.ACTIVITY, state.section)
+        assertEquals(ItemDraft(exerciseId = "own:new", kind = ItemKind.ACTIVITY), state.sheet)
+        assertTrue(state.sheetIsNew)
+        assertEquals(OwnDraft(), state.own)
+
+        // On the picker any completion is ignored.
+        state.finishOwn(secondToken, "own:other")
+        assertEquals(ItemDraft(exerciseId = "own:new", kind = ItemKind.ACTIVITY), state.sheet)
+    }
+
+    @Test
+    fun finishOwnMapsExerciseKindsAndWorksForAllPickers() {
+        val state = AppState()
+        state.openNewProgram()
+        state.openPicker()
+        state.openOwn()
+        state.own = OwnDraft(name = "Планка", group = MuscleGroup.ABS, kind = SetKind.TIME)
+        state.finishOwn(state.ownId, "own:plank")
+        assertEquals(AppScreen.Picker, state.screen)
+        assertEquals(CatalogSection.EXERCISE, state.section)
+        assertEquals(ItemDraft("own:plank", ItemKind.TIMED), state.sheet)
+        state.saveSheet()
+        assertEquals(listOf("own:plank"), state.items.map { it.exerciseId })
+
+        // Edit program picker.
+        state.back()
+        state.back()
+        assertEquals(AppScreen.Home, state.screen)
+        state.openProgram("p1")
+        state.openEditProgram("Push", ProgramColor.MAIN[1], listOf(ItemDraft("row", ItemKind.WEIGHT)))
+        state.openPicker()
+        state.openOwn()
+        state.own = OwnDraft(name = "Тяга", group = MuscleGroup.BACK, kind = SetKind.DISTANCE_TIME)
+        state.finishOwn(state.ownId, "own:dist")
+        assertEquals(AppScreen.Picker, state.screen)
+        assertFalse(state.pickerForProgram)
+        assertFalse(state.editsProgramDirectly)
+        assertEquals(ItemDraft("own:dist", ItemKind.TIMED), state.sheet)
+        state.saveSheet()
+        assertEquals(listOf("row", "own:dist"), state.items.map { it.exerciseId })
+
+        // Program picker.
+        state.back()
+        state.back()
+        state.back()
+        assertEquals(AppScreen.Home, state.screen)
+        state.openProgram("p1")
+        state.openPicker()
+        assertTrue(state.pickerForProgram)
+        assertTrue(state.editsProgramDirectly)
+        state.openOwn()
+        assertFalse(state.pickerForProgram)
+        assertFalse(state.editsProgramDirectly)
+        state.own = OwnDraft(name = "Жим", group = MuscleGroup.CHEST, kind = SetKind.WEIGHT_REPS)
+        state.finishOwn(state.ownId, "own:press")
+        assertEquals(AppScreen.Picker, state.screen)
+        assertTrue(state.pickerForProgram)
+        assertTrue(state.editsProgramDirectly)
+        assertEquals(ItemDraft("own:press", ItemKind.WEIGHT), state.sheet)
+        state.saveSheet()
+        assertEquals(listOf("own:press"), state.items.map { it.exerciseId })
+    }
+
+    @Test
+    fun backFromOwnClosesColorSheetFirstThenDropsDraft() {
+        val state = AppState()
+        state.openNewProgram()
+        state.openPicker()
+        state.query = "поиск"
+        state.group = PickerGroup.LEGS
+        state.openOwn()
+        val token = state.ownId
+        state.own = OwnDraft(name = "Черновик", move = "row", group = MuscleGroup.CHEST, kind = SetKind.TIME)
+        state.colorSheet = true
+
+        state.back()
+        assertEquals(AppScreen.OwnExercise, state.screen)
+        assertFalse(state.colorSheet)
+        assertEquals("Черновик", state.own.name)
+
+        state.back()
+        assertEquals(AppScreen.Picker, state.screen)
+        assertEquals(token, state.ownId)
+        assertEquals(OwnDraft(), state.own)
+        assertEquals("поиск", state.query)
+        assertEquals(PickerGroup.LEGS, state.group)
+        assertNull(state.sheet)
+    }
+
+    @Test
+    fun leaveProgramClosesOwnExerciseAndDropsDraft() {
+        val state = AppState()
+        state.openProgram("p1")
+        state.openPicker()
+        state.openOwn()
+        state.own = state.own.copy(name = "Черновик", group = MuscleGroup.BACK)
+        assertEquals(AppScreen.OwnExercise, state.screen)
+
+        state.leaveProgram("p1")
+
+        assertEquals(AppScreen.Home, state.screen)
+        assertFalse(state.canGoBack)
+        assertNull(state.programId)
+        assertNull(state.sheet)
+        assertFalse(state.pickerForProgram)
+        assertFalse(state.editsProgramDirectly)
+        assertEquals(OwnDraft(), state.own)
+    }
+
+    @Test
+    fun saverKeepsOwnDraftScreenAndToken() {
+        val state = AppState()
+        state.openNewProgram()
+        state.openPicker()
+        state.openOwn()
+        val token = state.ownId
+        val draft = OwnDraft(
+            activity = false,
+            name = "Тяга гантели",
+            move = "row",
+            group = MuscleGroup.BACK,
+            kind = SetKind.TIME,
+            color = ProgramColor.MAIN[3],
+        )
+        state.own = draft
+        state.colorSheet = true
+
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+
+        assertEquals(AppScreen.OwnExercise, restored.screen)
+        assertEquals("Own:$token", restored.screenPaths.last().split("/").last())
+        assertEquals(token, restored.ownId)
+        assertEquals(draft, restored.own)
+        assertTrue(restored.colorSheet)
+        assertFalse(restored.pickerForProgram)
+        assertFalse(restored.editsProgramDirectly)
+
+        restored.colorSheet = false
+        restored.finishOwn(token, "own:1")
+        assertEquals(AppScreen.Picker, restored.screen)
+        assertEquals(ItemDraft("own:1", ItemKind.TIMED, ownStep = null), restored.sheet)
+        assertTrue(restored.sheetIsNew)
+
+        val activityState = AppState()
+        activityState.openNewProgram()
+        activityState.openPicker()
+        activityState.chooseSection(CatalogSection.ACTIVITY)
+        activityState.openOwn()
+        val activityDraft = OwnDraft(activity = true, name = "Дыхание")
+        activityState.own = activityDraft
+        val activityToken = activityState.ownId
+
+        val restoredActivity = assertNotNull(
+            AppState.Saver.restore(assertNotNull(save(activityState))),
+        )
+        assertEquals(AppScreen.OwnExercise, restoredActivity.screen)
+        assertEquals(activityDraft, restoredActivity.own)
+        assertEquals(activityToken, restoredActivity.ownId)
+        restoredActivity.finishOwn(activityToken, "own:2")
+        assertEquals(AppScreen.Picker, restoredActivity.screen)
+        assertEquals(ItemDraft("own:2", ItemKind.ACTIVITY), restoredActivity.sheet)
     }
 
     private fun entry(id: String): CatalogExercise = requireNotNull(Catalog.byId(id))

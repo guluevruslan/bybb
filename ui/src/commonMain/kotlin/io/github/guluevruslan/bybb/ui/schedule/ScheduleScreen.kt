@@ -32,17 +32,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.ChoiceChip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -240,48 +238,6 @@ private fun SectionTitle(text: String) {
     )
 }
 
-@Composable
-private fun ScheduleChip(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    fontSize: TextUnit = 16.sp,
-    lineHeight: TextUnit = 21.6.sp,
-    minHeight: Dp = 48.dp,
-    corner: Dp = 14.dp,
-    horizontalPadding: Dp = 8.dp,
-    description: String? = null,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Box(
-        modifier = modifier
-            .heightIn(min = minHeight)
-            .clip(RoundedCornerShape(corner))
-            .background(if (selected) colors.text else colors.field)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics {
-                this.selected = selected
-                if (description != null) contentDescription = description
-            }
-            .padding(horizontal = horizontalPadding, vertical = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W600,
-                fontSize = fontSize,
-                lineHeight = lineHeight,
-            ),
-            color = if (selected) colors.background else colors.text,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
 private data class RepeatOption(val mode: ScheduleMode, val label: StringResource)
 
 @Composable
@@ -322,7 +278,7 @@ private fun RepeatRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         listOf(left, right).forEach { option ->
-            ScheduleChip(
+            ChoiceChip(
                 text = stringResource(option.label),
                 selected = selected == option.mode,
                 onClick = { onMode(option.mode) },
@@ -375,7 +331,7 @@ private fun WeekDayRow(
     ) {
         days.forEach { day ->
             val index = dayIndex(day)
-            ScheduleChip(
+            ChoiceChip(
                 text = shortNames[index],
                 selected = day in draft.days,
                 onClick = { onDraft(draft.toggleDay(day)) },
@@ -527,7 +483,7 @@ private fun MonthSection(
                     for (column in 0 until 7) {
                         val date = row * 7 + column + 1
                         if (date <= 31) {
-                            ScheduleChip(
+                            ChoiceChip(
                                 text = date.toString(),
                                 selected = date in draft.dates,
                                 onClick = { onDraft(draft.toggleDate(date)) },
