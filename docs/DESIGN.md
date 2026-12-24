@@ -46,6 +46,7 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
   the picture. Creating a program: name, color and exercises. The program color marks its workouts in the calendar.
   Both forms open empty; the create button works once the required fields are filled (name, and muscle group for an
   exercise). The exercise picker opens with nothing chosen.
+  An exercise added from the list or from its card is marked in the list right away, with its rest and step.
 - Warm-up sets are marked and excluded from statistics and records.
 - Rest timer with a notification. Only logging a new set starts it, and only the user's +30 s or skip changes it.
   Correcting a set, typing numbers, leaving the screen or closing the app does not affect it. While the keypad covers
