@@ -107,6 +107,9 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
   then with the system request. A refusal is not repeated; they can be switched on in the settings. During rest a
   notification shows the time left with +30 s and skip; at the end it signals the next set; a reminder offers to start or
   to be reminded in 30 minutes.
+- There are two kinds of notes. A workout note is written during the workout or in its summary. An exercise note belongs
+  to the exercise: the same text is shown on the set screen of every workout and on the exercise card.
+- A past workout also has an "Edit" button, above the list of what was done; its menu keeps only deleting.
 - An "Edit" button under the name opens one edit screen. For a program: name, color and its exercises; nothing changes
   until "Save". For the running workout: start time, note and its exercises; changes apply at once. The schedule keeps
   its own row on the program screen. The menu keeps only rare actions: copy and delete a program, cancel a workout.
