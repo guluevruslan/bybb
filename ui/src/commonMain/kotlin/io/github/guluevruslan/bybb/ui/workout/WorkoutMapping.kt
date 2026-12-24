@@ -8,8 +8,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
+import io.github.guluevruslan.bybb.core.format.Format
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
@@ -21,7 +23,11 @@ import io.github.guluevruslan.bybb.ui.generated.resources.plan_minutes
 import io.github.guluevruslan.bybb.ui.generated.resources.set_in_progress
 import io.github.guluevruslan.bybb.ui.generated.resources.status_never
 import io.github.guluevruslan.bybb.ui.generated.resources.warmup_in_progress
+import io.github.guluevruslan.bybb.ui.generated.resources.workout_paused
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_timer_running
+import io.github.guluevruslan.bybb.ui.activity.activityElapsedSeconds
+import io.github.guluevruslan.bybb.ui.activity.activityLogged
+import io.github.guluevruslan.bybb.ui.activity.activityUnloggedSeconds
 import io.github.guluevruslan.bybb.ui.home.figureMove
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -39,27 +45,41 @@ fun workoutState(
     hiddenSetIds: Set<String> = emptySet(),
     now: () -> Instant = { Clock.System.now() },
 ): WorkoutState {
+    val nowTime = now()
     val known = workout.items.mapNotNull { item ->
         val entry = library.byId(item.exerciseId) ?: return@mapNotNull null
         Triple(entry, item, effectiveSets(item, pendingSets[item.id].orEmpty(), hiddenSetIds))
     }
     val timers = workout.items.mapNotNull { item -> item.timer?.let { item.id to it } }
     val countedTimers = rememberCountedTimers(workout.id, timers, now)
-    val currentId = known.firstOrNull { (_, item, sets) -> !item.done && sets.isNotEmpty() }
-        ?.second
-        ?.id
+    val activityEntries = known.mapNotNull { (entry, item, sets) ->
+        if (entry.section == CatalogSection.ACTIVITY) ActivityEntry(item, sets) else null
+    }
+    val countedActivities = rememberCountedActivities(workout.id, activityEntries, now)
+    fun isDone(item: WorkoutItem, sets: List<WorkoutSet>, activity: Boolean): Boolean =
+        if (activity) activityLogged(item, sets) else item.done
+    val currentId = known.firstOrNull { (entry, item, sets) ->
+        !isDone(item, sets, entry.section == CatalogSection.ACTIVITY) && sets.isNotEmpty()
+    }?.second?.id
     val rows = known.map { (entry, item, sets) ->
         val activity = entry.section == CatalogSection.ACTIVITY
+        val done = isDone(item, sets, activity)
+        val activityUnlogged = activity &&
+            !item.activity.isRunning &&
+            !done &&
+            activityUnloggedSeconds(item, sets, nowTime) >= 1
         val status = when {
             item.timer != null -> WorkoutRowStatus.CURRENT
-            item.done -> WorkoutRowStatus.DONE
+            activity && item.activity.isRunning -> WorkoutRowStatus.CURRENT
+            activityUnlogged -> WorkoutRowStatus.CURRENT
+            done -> WorkoutRowStatus.DONE
             item.id == currentId -> WorkoutRowStatus.CURRENT
             else -> WorkoutRowStatus.PENDING
         }
         WorkoutRow(
             id = item.id,
             name = entry.name(language),
-            details = rowDetails(item, sets, entry.kind, activity),
+            details = rowDetails(item, sets, entry.kind, activity, nowTime),
             move = figureMove(entry.move),
             status = status,
         )
@@ -68,13 +88,49 @@ fun workoutState(
         backTitle = backTitle,
         name = workout.name,
         startedAt = workout.startedAt,
-        done = known.count { it.second.done },
+        done = known.count { (entry, item, sets) ->
+            isDone(item, sets, entry.section == CatalogSection.ACTIVITY)
+        },
         total = known.size,
         rows = rows,
         canFinish = writing ||
             known.any { (_, _, sets) -> sets.isNotEmpty() } ||
-            workout.items.any { it.id in countedTimers },
+            workout.items.any { it.id in countedTimers } ||
+            countedActivities.isNotEmpty(),
     )
+}
+
+private data class ActivityEntry(
+    val item: WorkoutItem,
+    val sets: List<WorkoutSet>,
+)
+
+@Composable
+private fun rememberCountedActivities(
+    workoutId: String,
+    entries: List<ActivityEntry>,
+    now: () -> Instant,
+): Set<String> {
+    fun countedAt(time: Instant): Set<String> = entries
+        .filter { entry -> activityUnloggedSeconds(entry.item, entry.sets, time) >= 1 }
+        .map { it.item.id }
+        .toSet()
+
+    var counted by remember(workoutId) { mutableStateOf(countedAt(now())) }
+    LaunchedEffect(workoutId, entries) {
+        while (true) {
+            val time = now()
+            val next = countedAt(time)
+            if (next != counted) counted = next
+            val waiting = entries.any { entry ->
+                val timer = entry.item.activity
+                timer.isRunning && activityElapsedSeconds(timer, time) < 1
+            }
+            if (!waiting) break
+            withFrameNanos { }
+        }
+    }
+    return counted
 }
 
 @Composable
@@ -122,10 +178,24 @@ private fun rowDetails(
     sets: List<WorkoutSet>,
     kind: SetKind,
     activity: Boolean,
+    now: Instant,
 ): String {
     if (item.timer != null) return stringResource(Res.string.workout_timer_running)
-    if (item.done) {
-        val result = resultText(kind, sets, activity)
+    if (activity) {
+        if (item.activity.isRunning) return stringResource(Res.string.workout_timer_running)
+        val logged = activityLogged(item, sets)
+        if (!logged && activityUnloggedSeconds(item, sets, now) >= 1) {
+            return stringResource(
+                Res.string.workout_paused,
+                Format.duration(item.activity.accumulatedSeconds),
+            )
+        }
+        if (logged) {
+            val result = resultText(kind, sets, activity = true)
+            if (result.isNotEmpty()) return result
+        }
+    } else if (item.done) {
+        val result = resultText(kind, sets, activity = false)
         if (result.isNotEmpty()) return result
     }
     val planned = item.plannedMinutes
@@ -133,7 +203,7 @@ private fun rowDetails(
         val minutes = pluralStringResource(Res.plurals.minutes_count, planned, planned)
         return stringResource(Res.string.plan_minutes, minutes)
     }
-    if (sets.isNotEmpty()) {
+    if (!activity && sets.isNotEmpty()) {
         val working = sets.count { !it.warmUp }
         if (working == 0) {
             return stringResource(Res.string.warmup_in_progress, 1)

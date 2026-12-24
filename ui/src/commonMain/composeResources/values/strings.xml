@@ -325,4 +325,16 @@
     <string name="log_cancel">Cancel</string>
     <string name="workout_timer_running">Timer is running</string>
     <string name="prep_title">Preparation</string>
+    <string name="activity_first_time">First time with this activity</string>
+    <string name="activity_minus_five">−5 min</string>
+    <string name="activity_plus_five">+5 min</string>
+    <string name="activity_start">Start</string>
+    <string name="activity_pause">Pause</string>
+    <string name="activity_continue">Continue</string>
+    <string name="activity_log">Log %1$s</string>
+    <string name="activity_log_short">Log</string>
+    <string name="activity_log_hint">Start the timer or add minutes</string>
+    <string name="plan_done_running">The plan of %1$s is done, the time goes on</string>
+    <string name="plan_done_paused">The plan of %1$s is done</string>
+    <string name="workout_paused">Paused, %1$s</string>
 </resources>

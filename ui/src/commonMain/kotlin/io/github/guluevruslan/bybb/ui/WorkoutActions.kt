@@ -20,4 +20,8 @@ interface WorkoutActions {
     suspend fun stopTimer(itemId: String): WorkoutSet?
     suspend fun setPrep(itemId: String, seconds: Int)
     suspend fun setExerciseNote(exerciseId: String, note: String)
+    suspend fun startActivity(itemId: String)
+    suspend fun pauseActivity(itemId: String)
+    suspend fun addActivityMinutes(itemId: String, minutes: Int)
+    suspend fun logActivity(itemId: String): WorkoutSet?
 }

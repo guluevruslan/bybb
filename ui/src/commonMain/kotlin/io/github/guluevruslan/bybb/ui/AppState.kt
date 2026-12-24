@@ -45,6 +45,7 @@ enum class AppScreen {
     Card,
     OwnExercise,
     Workout,
+    Activity,
     Log,
 }
 
@@ -82,6 +83,8 @@ class AppState internal constructor(
     log: LogDraft? = null,
     logId: Int = 0,
     prepDraft: Int? = null,
+    activityItemId: String? = null,
+    activityId: Int = 0,
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -162,6 +165,12 @@ class AppState internal constructor(
 
     var prepDraft: Int? by mutableStateOf(prepDraft)
 
+    var activityItemId: String? by mutableStateOf(activityItemId)
+        private set
+
+    var activityId: Int = activityId
+        private set
+
     private val belowCard: List<AppScreen>
         get() = if (screen == AppScreen.Card && stack.size > 1) {
             stack.subList(0, stack.size - 1)
@@ -196,6 +205,7 @@ class AppState internal constructor(
                     AppScreen.Card -> "Card:${cardId.orEmpty()}"
                     AppScreen.OwnExercise -> "Own:$ownId"
                     AppScreen.Workout -> "Workout:${workoutId.orEmpty()}"
+                    AppScreen.Activity -> "Activity:$activityId"
                     AppScreen.Log -> "Log:${log?.itemId.orEmpty()}"
                 }
             }
@@ -454,6 +464,7 @@ class AppState internal constructor(
         resetProgram()
         log = null
         prepDraft = null
+        activityItemId = null
         workoutId = id
         stack.clear()
         stack.add(AppScreen.Home)
@@ -468,8 +479,29 @@ class AppState internal constructor(
         }
         log = null
         prepDraft = null
+        activityItemId = null
         workoutId = null
         resetProgram()
+    }
+
+    fun openActivity(itemId: String) {
+        if (screen != AppScreen.Workout || menu != ProgramMenu.NONE) return
+        activityId += 1
+        activityItemId = itemId
+        stack.add(AppScreen.Activity)
+    }
+
+    fun closeActivity() {
+        if (screen != AppScreen.Activity) return
+        activityItemId = null
+        stack.removeAt(stack.lastIndex)
+    }
+
+    fun openCardFromActivity(exerciseId: String) {
+        if (screen != AppScreen.Activity || activityItemId == null) return
+        cardId = exerciseId
+        cardFromSheet = true
+        stack.add(AppScreen.Card)
     }
 
     fun openLog(item: WorkoutItem, kind: SetKind) {
@@ -555,6 +587,7 @@ class AppState internal constructor(
                     else -> scheduleSheet = ScheduleSheetState.None
                 }
             }
+            screen == AppScreen.Activity -> closeActivity()
             stack.size > 1 -> {
                 val leaving = stack.removeAt(stack.lastIndex)
                 if (leaving == AppScreen.Program) {
@@ -584,6 +617,7 @@ class AppState internal constructor(
                     colorSheet = false
                 } else if (leaving == AppScreen.Workout) {
                     workoutId = null
+                    activityItemId = null
                     resetProgram()
                 }
             }
@@ -665,6 +699,8 @@ class AppState internal constructor(
                         state.logId,
                         state.prepDraft ?: -1,
                         state.log?.correction?.afterStop ?: false,
+                        state.activityItemId ?: "",
+                        state.activityId,
                     )
             },
             restore = { values ->
@@ -754,6 +790,8 @@ class AppState internal constructor(
                     log = savedLog,
                     logId = values[90] as Int,
                     prepDraft = (values[91] as Int).takeIf { it >= 0 },
+                    activityItemId = (values[93] as String).ifEmpty { null },
+                    activityId = values[94] as Int,
                 )
             },
         )

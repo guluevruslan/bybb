@@ -67,6 +67,11 @@ class ScrollKeepTest {
             error("Not used")
         override suspend fun setPrep(itemId: String, seconds: Int) = error("Not used")
         override suspend fun setExerciseNote(exerciseId: String, note: String) = error("Not used")
+        override suspend fun startActivity(itemId: String) = error("Not used")
+        override suspend fun pauseActivity(itemId: String) = error("Not used")
+        override suspend fun addActivityMinutes(itemId: String, minutes: Int) = error("Not used")
+        override suspend fun logActivity(itemId: String): io.github.guluevruslan.bybb.data.WorkoutSet? =
+            error("Not used")
     }
     private val noCreateExercise: suspend (NewExercise) -> String = { error("Not used") }
 

@@ -5,6 +5,7 @@ import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.data.LastResult
 import io.github.guluevruslan.bybb.data.Workout
@@ -222,7 +223,83 @@ class WorkoutMappingTest {
             en,
         )
         assertEquals(WorkoutRowStatus.DONE, state.rows.single().status)
-        assertEquals("35 min", state.rows.single().details)
+        assertEquals("35 minutes", state.rows.single().details)
+    }
+
+    @Test
+    fun activityRowsShowRunningPausedAndLoggedStates() {
+        val running = map(
+            workout(
+                listOf(
+                    item("running", "yoga", plannedMinutes = 30).copy(
+                        activity = ActivityTimer(runningSince = startedAt),
+                    ),
+                ),
+            ),
+            ru,
+        )
+        assertEquals(WorkoutRowStatus.CURRENT, running.rows.single().status)
+        assertEquals("Идёт таймер", running.rows.single().details)
+
+        val paused = map(
+            workout(
+                listOf(
+                    item("paused", "yoga", plannedMinutes = 30).copy(
+                        activity = ActivityTimer(accumulatedSeconds = 754),
+                    ),
+                ),
+            ),
+            ru,
+        )
+        assertEquals(WorkoutRowStatus.CURRENT, paused.rows.single().status)
+        assertEquals("На паузе, 12:34", paused.rows.single().details)
+        assertTrue(paused.canFinish)
+
+        val pausedEnglish = map(
+            workout(
+                listOf(
+                    item("paused", "yoga", plannedMinutes = 30).copy(
+                        activity = ActivityTimer(accumulatedSeconds = 754),
+                    ),
+                ),
+            ),
+            en,
+        )
+        assertEquals("Paused, 12:34", pausedEnglish.rows.single().details)
+
+        val logged = map(
+            workout(
+                listOf(
+                    item(
+                        "logged",
+                        "yoga",
+                        sets = listOf(set("s1", SetKind.TIME, SetValues(seconds = 1800))),
+                        done = true,
+                        plannedMinutes = 30,
+                    ).copy(activity = ActivityTimer(accumulatedSeconds = 1800)),
+                ),
+            ),
+            ru,
+        )
+        assertEquals(WorkoutRowStatus.DONE, logged.rows.single().status)
+        assertEquals("30 минут", logged.rows.single().details)
+
+        val loggedWithoutTimer = map(
+            workout(
+                listOf(
+                    item(
+                        "logged",
+                        "yoga",
+                        sets = listOf(set("s1", SetKind.TIME, SetValues(seconds = 1800))),
+                        done = true,
+                        plannedMinutes = 30,
+                    ),
+                ),
+            ),
+            ru,
+        )
+        assertEquals(WorkoutRowStatus.DONE, loggedWithoutTimer.rows.single().status)
+        assertEquals("30 минут", loggedWithoutTimer.rows.single().details)
     }
 
     @Test
