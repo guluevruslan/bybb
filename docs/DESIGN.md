@@ -137,7 +137,8 @@ bundled with the app. Touch targets are at least 44 dp. The accents come from th
 | Working muscle | `#D8292F` | `#FF5A4F` |
 
 Program and exercise colors: blue `#1F3FD6`, red `#C4232A`, yellow `#FFC61A`, green `#0B7A53`, black `#17181A` (`#54575F`
-in the dark theme), light `#E4E4E0`. The database stores the name of the color, not its value.
+in the dark theme), light `#E4E4E0`. The database stores the light
+theme value; only black is shown differently in the dark theme.
 
 ## Architecture
 
