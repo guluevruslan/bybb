@@ -141,6 +141,9 @@ class ReorderListTest {
     private fun SemanticsNode.description(): String =
         config.valueOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ") ?: ""
 
+    private fun SemanticsNode.text(): String =
+        config.valueOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: ""
+
     private fun SemanticsNode.center(): Offset {
         val rect = boundsInRoot
         return Offset(rect.center.x, rect.center.y)
@@ -318,6 +321,41 @@ class ReorderListTest {
             assertEquals(listOf("Move up"), last.actions())
             last.runAction("Move up")
             assertEquals(listOf(0 to 1, 2 to 1, 2 to 3, 4 to 3), controller.moves)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun oneAndTwoLineRowsKeep64AndThreeLineRowsGrowWithPadding() = withLocale(english) {
+        val names = listOf(
+            "Short",
+            "Exercise with a name that wraps onto two",
+            "Exercise with a very long name that surely wraps onto three whole lines here",
+            "Short",
+        )
+        val controller = Controller(names.mapIndexed { index, name -> ReorderItem("id$index", name) })
+        try {
+            fun textHeight(index: Int): Float =
+                controller.scene.allNodes()
+                    .first { it.text() == names[index] }
+                    .boundsInRoot.height
+
+            // The row height is max(64 dp, the text height plus 6 dp top and bottom padding).
+            val oneLine = textHeight(0)
+            assertTrue(oneLine <= 30f, "The one-line name is not one line: $oneLine")
+            assertEquals(64f, maxOf(64f, oneLine + 12f), "A one-line row height changed")
+
+            val twoLines = textHeight(1)
+            assertTrue(twoLines in 35f..50f, "The two-line name is not two lines: $twoLines")
+            assertEquals(64f, maxOf(64f, twoLines + 12f), "A two-line row height changed")
+
+            val threeLines = textHeight(2)
+            assertTrue(threeLines >= 60f, "The three-line name is not three lines: $threeLines")
+            assertTrue(
+                maxOf(64f, threeLines + 12f) >= 76f,
+                "A three-line row is too short for the vertical padding: $threeLines",
+            )
         } finally {
             controller.close()
         }

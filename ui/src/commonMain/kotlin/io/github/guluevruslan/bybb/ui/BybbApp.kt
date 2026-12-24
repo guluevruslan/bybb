@@ -38,6 +38,8 @@ import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.ui.components.MenuAction
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
+import io.github.guluevruslan.bybb.ui.components.ReorderItem
+import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_program
 import io.github.guluevruslan.bybb.ui.generated.resources.copy_name
@@ -46,6 +48,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.delete_confirm
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_program
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_program_note
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_program_question
+import io.github.guluevruslan.bybb.ui.generated.resources.edit_program
 import io.github.guluevruslan.bybb.ui.generated.resources.make_copy
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_program_title
 import io.github.guluevruslan.bybb.ui.generated.resources.new_program
@@ -67,11 +70,14 @@ import io.github.guluevruslan.bybb.ui.item.itemKind
 import io.github.guluevruslan.bybb.ui.item.toDraft
 import io.github.guluevruslan.bybb.ui.item.toProgramItem
 import io.github.guluevruslan.bybb.ui.item.withDraft
+import io.github.guluevruslan.bybb.ui.item.withDrafts
 import io.github.guluevruslan.bybb.ui.item.without
 import io.github.guluevruslan.bybb.ui.picker.PickerItem
 import io.github.guluevruslan.bybb.ui.picker.PickerScreen
 import io.github.guluevruslan.bybb.ui.picker.PickerState
 import io.github.guluevruslan.bybb.ui.picker.pickerIds
+import io.github.guluevruslan.bybb.ui.program.EditProgramScreen
+import io.github.guluevruslan.bybb.ui.program.EditProgramState
 import io.github.guluevruslan.bybb.ui.program.NewProgramItem
 import io.github.guluevruslan.bybb.ui.program.NewProgramScreen
 import io.github.guluevruslan.bybb.ui.program.NewProgramState
@@ -200,6 +206,7 @@ fun BybbApp(
         val scope = rememberCoroutineScope()
         val focusManager = LocalFocusManager.current
         var creating by remember { mutableStateOf(false) }
+        var savingEdit by remember { mutableStateOf(false) }
         val writes = remember { Mutex() }
 
         fun changeItems(change: (List<ProgramItem>) -> List<ProgramItem>) {
@@ -311,8 +318,73 @@ fun BybbApp(
                         )
                     }
 
+                    AppScreen.EditProgram -> {
+                        if (program != null) {
+                            val editState = EditProgramState(
+                                name = state.name,
+                                color = state.color,
+                                move = state.items.firstNotNullOfOrNull { draft ->
+                                    Catalog.byId(draft.exerciseId)?.let { figureMove(it.move) }
+                                } ?: FigureMove.PRESS,
+                                items = state.items.mapNotNull { draft ->
+                                    val entry = Catalog.byId(draft.exerciseId) ?: return@mapNotNull null
+                                    ReorderItem(id = draft.exerciseId, name = entry.name(language))
+                                },
+                                colorSheet = state.colorSheet,
+                            )
+                            EditProgramScreen(
+                                state = editState,
+                                backTitle = program.name,
+                                onBack = state::back,
+                                onName = { state.name = it },
+                                onColor = { state.color = it },
+                                onColorSheet = { open ->
+                                    if (open) focusManager.clearFocus()
+                                    state.colorSheet = open
+                                },
+                                onMove = state::moveItem,
+                                onRemove = state::removeItem,
+                                onAddItem = {
+                                    focusManager.clearFocus()
+                                    state.openPicker()
+                                },
+                                onSave = {
+                                    focusManager.clearFocus()
+                                    if (!savingEdit) {
+                                        savingEdit = true
+                                        val draftId = state.draftId
+                                        val id = program.id
+                                        val name = state.name.trim()
+                                        val color = state.color
+                                        val drafts = state.items
+                                        scope.launch {
+                                            try {
+                                                writes.withLock {
+                                                    actions.change(id, name, color) { it.withDrafts(drafts) }
+                                                }
+                                                state.finishEditProgram(draftId)
+                                            } catch (error: CancellationException) {
+                                                throw error
+                                            } catch (_: Exception) {
+                                                showMessage(saveChangesFailed)
+                                            } finally {
+                                                savingEdit = false
+                                            }
+                                        }
+                                    }
+                                },
+                                modifier = if (state.sheet != null) {
+                                    Modifier.clearAndSetSemantics {}
+                                } else {
+                                    Modifier
+                                },
+                            )
+                        }
+                    }
+
                     AppScreen.Program -> {
                         if (program != null) {
+                            val separator = stringResource(Res.string.decimal_separator).first()
                             AppProgram(
                                 state = state,
                                 program = program,
@@ -320,7 +392,13 @@ fun BybbApp(
                                 language = language,
                                 saveChangesFailed = saveChangesFailed,
                                 onPending = markPending,
-                                onEdit = { showMessage(notReady) },
+                                onEdit = {
+                                    state.openEditProgram(
+                                        name = program.name,
+                                        color = program.color,
+                                        items = program.items.mapNotNull { it.toDraft(separator) },
+                                    )
+                                },
                                 onSchedule = { showMessage(notReady) },
                                 onStart = { showMessage(notReady) },
                                 onResume = { showMessage(notReady) },
@@ -389,9 +467,20 @@ fun BybbApp(
                                 )
                             }
                         } else {
+                            val editing = state.screens.dropLast(1).lastOrNull() == AppScreen.EditProgram
+                            val savedName = program?.name ?: ""
+                            val draftName = state.name.ifBlank { savedName }
                             val pickerState = PickerState(
-                                backTitle = stringResource(Res.string.new_program),
-                                purpose = stringResource(Res.string.picker_for_new_program),
+                                backTitle = if (editing) {
+                                    stringResource(Res.string.edit_program)
+                                } else {
+                                    stringResource(Res.string.new_program)
+                                },
+                                purpose = if (editing) {
+                                    stringResource(Res.string.picker_for_program, draftName)
+                                } else {
+                                    stringResource(Res.string.picker_for_new_program)
+                                },
                                 query = state.query,
                                 section = state.section,
                                 group = state.group,
@@ -434,8 +523,7 @@ fun BybbApp(
             if (sheetDraft != null) {
                 val entry = Catalog.byId(sheetDraft.exerciseId)
                 if (entry != null) {
-                    val sheetInProgram = state.programId != null &&
-                        (state.screen == AppScreen.Program || state.screen == AppScreen.Picker)
+                    val sheetInProgram = state.editsProgramDirectly
                     ItemSheet(
                         name = entry.name(language),
                         move = figureMove(entry.move),

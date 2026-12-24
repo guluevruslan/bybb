@@ -63,10 +63,10 @@ class EditProgramScreenshotTest {
     )
 
     @Composable
-    private fun EditProgramContent(state: EditProgramState) {
+    private fun EditProgramContent(state: EditProgramState, backTitle: String = "Спина") {
         EditProgramScreen(
             state = state,
-            backTitle = "Спина",
+            backTitle = backTitle,
             onBack = {},
             onName = {},
             onColor = {},
@@ -97,7 +97,7 @@ class EditProgramScreenshotTest {
         locale = Locale.ENGLISH,
         screens = listOf(TestScreen.NORMAL),
     ) {
-        EditProgramContent(enState)
+        EditProgramContent(enState, backTitle = "Legs")
     }
 
     private val listItems = (1..11).map { number ->

@@ -1,11 +1,18 @@
 package io.github.guluevruslan.bybb.ui
 
+import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.ProgramItem
 
 interface ProgramActions {
     suspend fun create(new: NewProgram): String
     suspend fun changeItems(id: String, change: (List<ProgramItem>) -> List<ProgramItem>)
+    suspend fun change(
+        id: String,
+        name: String,
+        color: ProgramColor,
+        change: (List<ProgramItem>) -> List<ProgramItem>,
+    )
     suspend fun copy(id: String, name: String): String
     suspend fun delete(id: String)
 }

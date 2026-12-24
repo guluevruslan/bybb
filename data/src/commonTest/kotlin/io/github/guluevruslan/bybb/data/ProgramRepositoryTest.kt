@@ -9,6 +9,7 @@ import io.github.guluevruslan.bybb.core.schedule.Schedule
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -802,6 +803,105 @@ class ProgramRepositoryTest {
             assertFailsWith<IllegalArgumentException> {
                 repository.changeItems("missing") { it }
             }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun changeUpdatesNameColorAndItemsInOneTransaction() = runTest {
+        val db = open()
+        try {
+            val dao = db.programDao()
+            var counter = 0
+            val repository = ProgramRepository(db) { "gen-${counter++}" }
+            val oldColor = ProgramColor(0x1F3FD6)
+            val newColor = ProgramColor(0xC4232A)
+            val schedule = Schedule(Repeat.Weekly(mapOf(DayOfWeek.MONDAY to LocalTime(8, 0))), Reminder.Before(30))
+            val id = repository.create(
+                NewProgram(
+                    name = "Push",
+                    color = oldColor,
+                    schedule = schedule,
+                    items = listOf(
+                        item(exerciseId = "e1", restSeconds = 60),
+                        item(exerciseId = "e2", weightStepGrams = 1_000),
+                        item(exerciseId = "e3", prepSeconds = 10),
+                    ),
+                ),
+            )
+            val otherId = repository.create(
+                NewProgram(name = "Pull", color = oldColor, schedule = null, items = listOf(item(exerciseId = "e9"))),
+            )
+            val otherBefore = assertNotNull(repository.program(otherId).first())
+            val before = assertNotNull(repository.program(id).first())
+            val positionBefore = dao.byId(id)!!.position
+            val (first, second, third) = before.items
+            counter = 100
+
+            repository.change(id, "  Push hard  ", newColor) { items ->
+                listOf(
+                    items[2].copy(prepSeconds = 15),
+                    item(exerciseId = "e4", restSeconds = 45),
+                    items[0],
+                )
+            }
+
+            val after = assertNotNull(repository.program(id).first())
+            assertEquals("Push hard", after.name)
+            assertEquals(newColor, after.color)
+            assertEquals(schedule, after.schedule)
+            assertEquals(positionBefore, dao.byId(id)!!.position)
+            assertEquals(listOf("e3", "e4", "e1"), after.items.map { it.exerciseId })
+            assertEquals(listOf(third.id, "gen-100", first.id), after.items.map { it.id })
+            assertEquals(15, after.items[0].prepSeconds)
+            assertEquals(45, after.items[1].restSeconds)
+            assertEquals(60, after.items[2].restSeconds)
+            assertEquals(listOf(0, 1, 2), dao.itemsNow(id).map { it.position })
+            assertNull(dao.item(second.id))
+            assertEquals(otherBefore, repository.program(otherId).first())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun changeRejectsBlankNameAndUnknownProgramWithoutWriting() = runTest {
+        val db = open()
+        try {
+            val dao = db.programDao()
+            val repository = ProgramRepository(db)
+            val color = ProgramColor(0x1F3FD6)
+            val schedule = Schedule(Repeat.EveryDays(2, LocalTime(9, 0)), Reminder.AtStart)
+            val id = repository.create(
+                NewProgram(
+                    name = "Push",
+                    color = color,
+                    schedule = schedule,
+                    items = listOf(item(exerciseId = "e1", restSeconds = 60), item(exerciseId = "e2")),
+                ),
+            )
+            val before = assertNotNull(repository.program(id).first())
+            val entityBefore = dao.byId(id)
+            val rowsBefore = dao.itemsNow(id)
+            var called = false
+
+            assertFailsWith<IllegalArgumentException> {
+                repository.change(id, "  ", ProgramColor(0xC4232A)) {
+                    called = true
+                    it.take(1)
+                }
+            }
+            assertFalse(called, "The change lambda ran for a blank name")
+            assertFailsWith<IllegalArgumentException> {
+                repository.change("missing", "Name", ProgramColor(0xC4232A)) {
+                    error("Must not run for an unknown program")
+                }
+            }
+
+            assertEquals(before, repository.program(id).first())
+            assertEquals(entityBefore, dao.byId(id))
+            assertEquals(rowsBefore, dao.itemsNow(id))
         } finally {
             db.close()
         }

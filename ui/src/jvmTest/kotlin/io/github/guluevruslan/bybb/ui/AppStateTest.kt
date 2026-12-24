@@ -699,6 +699,255 @@ class AppStateTest {
         assertEquals(AppScreen.Home, restored.screen)
     }
 
+    @Test
+    fun openEditProgramOnlyFromProgramWithoutMenuOrSheet() {
+        val state = AppState()
+        val draft = listOf(ItemDraft("row", ItemKind.WEIGHT))
+        state.openEditProgram("Push", ProgramColor.MAIN[2], draft)
+        assertEquals(AppScreen.Home, state.screen)
+
+        state.openNewProgram()
+        state.openEditProgram("Push", ProgramColor.MAIN[2], draft)
+        assertEquals(AppScreen.NewProgram, state.screen)
+
+        state.back()
+        state.openProgram("p1")
+        state.openMenu()
+        val draftIdBefore = state.draftId
+        state.openEditProgram("Push", ProgramColor.MAIN[2], draft)
+        assertEquals(AppScreen.Program, state.screen)
+        assertEquals(draftIdBefore, state.draftId)
+        state.closeMenu()
+
+        state.openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
+        state.openEditProgram("Push", ProgramColor.MAIN[2], draft)
+        assertEquals(AppScreen.Program, state.screen)
+        assertEquals(draftIdBefore, state.draftId)
+        state.back()
+        assertNull(state.sheet)
+
+        state.colorSheet = true
+        state.openEditProgram("Push", ProgramColor.MAIN[2], draft)
+        assertEquals(AppScreen.EditProgram, state.screen)
+        assertTrue(state.draftId != draftIdBefore)
+        assertEquals("Push", state.name)
+        assertEquals(ProgramColor.MAIN[2], state.color)
+        assertEquals(draft, state.items)
+        assertFalse(state.colorSheet)
+        assertEquals("p1", state.programId)
+    }
+
+    @Test
+    fun editDraftMovesAndRemovesItems() {
+        val state = AppState()
+        state.openProgram("p1")
+        state.openEditProgram(
+            "Push",
+            ProgramColor.MAIN[1],
+            listOf(
+                ItemDraft("row", ItemKind.WEIGHT),
+                ItemDraft("squat", ItemKind.WEIGHT),
+                ItemDraft("plank", ItemKind.TIMED),
+            ),
+        )
+
+        state.moveItem(0, 2)
+        assertEquals(listOf("squat", "plank", "row"), state.items.map { it.exerciseId })
+
+        state.moveItem(1, 1)
+        assertEquals(listOf("squat", "plank", "row"), state.items.map { it.exerciseId })
+
+        state.removeItem("plank")
+        assertEquals(listOf("squat", "row"), state.items.map { it.exerciseId })
+        state.removeItem("missing")
+        assertEquals(listOf("squat", "row"), state.items.map { it.exerciseId })
+    }
+
+    @Test
+    fun finishEditProgramClosesOnlyItsOwnDraft() {
+        val state = AppState()
+        state.openProgram("p1")
+        state.openEditProgram("Push", ProgramColor.MAIN[1], listOf(ItemDraft("row", ItemKind.WEIGHT)))
+        val firstDraftId = state.draftId
+        state.back()
+        assertEquals(AppScreen.Program, state.screen)
+
+        state.openEditProgram("Push", ProgramColor.MAIN[1], listOf(ItemDraft("row", ItemKind.WEIGHT)))
+        val secondDraftId = state.draftId
+        assertTrue(secondDraftId != firstDraftId)
+        state.colorSheet = true
+
+        state.finishEditProgram(firstDraftId)
+        assertEquals(AppScreen.EditProgram, state.screen)
+        assertTrue(state.colorSheet)
+
+        state.finishEditProgram(secondDraftId)
+        assertEquals(AppScreen.Program, state.screen)
+        assertFalse(state.colorSheet)
+        assertEquals("p1", state.programId)
+        assertTrue(state.items.isEmpty())
+
+        // On Program any completion is ignored.
+        state.finishEditProgram(secondDraftId)
+        assertEquals(AppScreen.Program, state.screen)
+        assertEquals("p1", state.programId)
+    }
+
+    @Test
+    fun backFromEditProgramReturnsToProgramAndDropsDraft() {
+        val state = AppState()
+        state.openProgram("p1")
+        state.openEditProgram(
+            "Push",
+            ProgramColor.MAIN[2],
+            listOf(ItemDraft("row", ItemKind.WEIGHT), ItemDraft("squat", ItemKind.WEIGHT)),
+        )
+        state.name = "Changed"
+
+        state.colorSheet = true
+        state.back()
+        assertEquals(AppScreen.EditProgram, state.screen)
+        assertFalse(state.colorSheet)
+        assertEquals("Changed", state.name)
+
+        state.back()
+        assertEquals(AppScreen.Program, state.screen)
+        assertEquals("p1", state.programId)
+        assertTrue(state.items.isEmpty())
+        assertEquals("", state.name)
+        assertNull(state.sheet)
+        assertFalse(state.colorSheet)
+
+        state.back()
+        assertEquals(AppScreen.Home, state.screen)
+        assertNull(state.programId)
+    }
+
+    @Test
+    fun pickerFromEditProgramWorksOnDraftAndEditsProgramDirectlyOnlyNextToProgram() {
+        val state = AppState()
+        state.openProgram("p1")
+        assertEquals(AppScreen.Program, state.screen)
+        assertTrue(state.editsProgramDirectly)
+        assertFalse(state.pickerForProgram)
+
+        state.openEditProgram("Push", ProgramColor.MAIN[1], listOf(ItemDraft("row", ItemKind.WEIGHT)))
+        assertEquals(AppScreen.EditProgram, state.screen)
+        assertFalse(state.editsProgramDirectly)
+        assertFalse(state.pickerForProgram)
+
+        state.openPicker()
+        assertEquals(AppScreen.Picker, state.screen)
+        assertFalse(state.pickerForProgram)
+        assertFalse(state.editsProgramDirectly)
+
+        state.toggle("squat")
+        assertEquals("squat", state.sheet?.exerciseId)
+        state.saveSheet()
+        assertEquals(listOf("row", "squat"), state.items.map { it.exerciseId })
+        state.toggle("row")
+        assertEquals(listOf("squat"), state.items.map { it.exerciseId })
+
+        state.back()
+        assertEquals(AppScreen.EditProgram, state.screen)
+        assertEquals(listOf("squat"), state.items.map { it.exerciseId })
+        state.back()
+        assertEquals(AppScreen.Program, state.screen)
+        assertTrue(state.editsProgramDirectly)
+        assertEquals("p1", state.programId)
+
+        state.openPicker()
+        assertTrue(state.pickerForProgram)
+        assertTrue(state.editsProgramDirectly)
+
+        // A new program picker is not for a program.
+        state.back()
+        state.back()
+        state.openNewProgram()
+        state.openPicker()
+        assertFalse(state.pickerForProgram)
+        assertFalse(state.editsProgramDirectly)
+    }
+
+    @Test
+    fun leaveProgramClosesEditProgramAndPickerAboveIt() {
+        val state = AppState()
+        state.openProgram("p1")
+        state.openEditProgram("Push", ProgramColor.MAIN[1], listOf(ItemDraft("row", ItemKind.WEIGHT)))
+        state.openPicker()
+        state.toggle("squat")
+        assertEquals(AppScreen.Picker, state.screen)
+
+        state.leaveProgram("p1")
+
+        assertEquals(AppScreen.Home, state.screen)
+        assertFalse(state.canGoBack)
+        assertNull(state.programId)
+        assertNull(state.sheet)
+        assertTrue(state.items.isEmpty())
+        assertFalse(state.pickerForProgram)
+        assertFalse(state.editsProgramDirectly)
+    }
+
+    @Test
+    fun saverKeepsEditProgramDraft() {
+        val state = AppState()
+        state.openProgram("p1")
+        state.openEditProgram(
+            "Ноги",
+            ProgramColor.MAIN[2],
+            listOf(ItemDraft("row", ItemKind.WEIGHT), ItemDraft("plank", ItemKind.TIMED)),
+        )
+        val draftId = state.draftId
+        state.colorSheet = true
+
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+
+        assertEquals(AppScreen.EditProgram, restored.screen)
+        assertEquals("p1", restored.programId)
+        assertEquals(draftId, restored.draftId)
+        assertEquals("Ноги", restored.name)
+        assertEquals(ProgramColor.MAIN[2], restored.color)
+        assertTrue(restored.colorSheet)
+        assertEquals(listOf("row", "plank"), restored.items.map { it.exerciseId })
+        assertFalse(restored.pickerForProgram)
+        assertFalse(restored.editsProgramDirectly)
+
+        restored.colorSheet = false
+        restored.back()
+        assertEquals(AppScreen.Program, restored.screen)
+        assertEquals("p1", restored.programId)
+    }
+
+    @Test
+    fun saverKeepsPickerAndSheetOverEditProgram() {
+        val state = AppState()
+        state.openProgram("p1")
+        state.openEditProgram("Ноги", ProgramColor.MAIN[2], listOf(ItemDraft("row", ItemKind.WEIGHT)))
+        state.openPicker()
+        state.toggle("squat")
+        state.changeSheet(state.sheet!!.withOwnStep("1,5"))
+
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+
+        assertEquals(AppScreen.Picker, restored.screen)
+        assertEquals("p1", restored.programId)
+        assertEquals("Ноги", restored.name)
+        assertEquals(listOf("row"), restored.items.map { it.exerciseId })
+        assertEquals("squat", restored.sheet?.exerciseId)
+        assertEquals("1,5", restored.sheet?.ownStep)
+        assertFalse(restored.pickerForProgram)
+        assertFalse(restored.editsProgramDirectly)
+
+        restored.back()
+        assertNull(restored.sheet)
+        assertEquals(AppScreen.Picker, restored.screen)
+        restored.back()
+        assertEquals(AppScreen.EditProgram, restored.screen)
+        restored.back()
+        assertEquals(AppScreen.Program, restored.screen)
+    }
+
     private fun save(state: AppState): Any? =
         with(AppState.Saver) {
             with(SaverScope { true }) {
