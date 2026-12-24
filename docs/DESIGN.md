@@ -74,6 +74,22 @@ exercise, New program, History, Settings.
 Settings open three sections, each on its own screen: Exercises (default rest, default weight step, units), Data (backup,
 export) and App (lock, language, theme).
 
+### Navigation
+
+- Two different things with two different names. A **program** is a reusable plan: "New program" creates it, and
+  "Add exercises" on its screen changes it. A **workout** is one session: "Start workout" on a program begins it. An
+  exercise added during a workout goes only into that workout; the program does not change.
+- Back always returns to the screen the user came from, with its state kept. The label next to the arrow is the name of
+  that screen. The current screen has its own large title.
+- The picker says what it chooses for (a new program, a named program or the current workout) and returns there.
+- A new exercise returns to the picker and asks at once for rest and step. A new program opens its own screen, and back
+  from there leads to Workouts.
+- Starting a workout replaces the program screen: back leads to Workouts, where the workout can be continued.
+  While one workout is open, every program offers to continue it instead of starting another.
+- The exercise card opened from the picker can add the exercise; opened from a set it only explains the movement.
+- Finishing shows the summary, then Workouts. A summary opened from History returns to History.
+- An exercise can be removed from a program or a workout, but not from a workout where it already has sets.
+
 The bottom bar has two tabs, Workouts and History. The exercise catalogue is not a tab: it opens as a picker from a
 program or a workout in progress.
 The style and the exercise animations are
