@@ -93,6 +93,8 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
 - History with a calendar. Past workouts can be deleted and corrected: duration, any set, warm-up mark, new and removed
   sets, a forgotten exercise. Every change is saved at once, and totals and records are recalculated. An exercise with no
   sets is not shown in the summary. The last set cannot be removed; the whole workout is deleted instead.
+- Program cards on Workouts are always square, with any name length and font size. The name takes up to two lines and the
+  status one line; their text gets smaller to fit, and the figure takes the space that is left.
 - With no programs, Workouts shows one card with "Create program". With no workouts, History shows the calendar and one
   line of explanation, without the export button.
 - Summary with records after a workout.
