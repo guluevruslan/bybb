@@ -42,8 +42,11 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
 - Creating an exercise: name, a similar movement for the picture, muscle group, what is logged in a set, and a color for
   the picture. Creating a program: name, color and exercises. The program color marks its workouts in the calendar.
 - Warm-up sets are marked and excluded from statistics and records.
-- Rest timer with a notification.
-- Last result, a note for each exercise, correction of the previous set.
+- Rest timer with a notification. Only logging a new set starts it, and only the user's +30 s or skip changes it.
+  Correcting a set, typing numbers, leaving the screen or closing the app does not affect it. While the keypad covers
+  the timer bar, the remaining rest is shown in the header.
+- Correcting the previous set replaces it in place and then restores the values prepared for the next set.
+- Last result and a note for each exercise.
 - Exercise catalogue with muscle groups and the user's own exercises. It opens on all groups. Search works in every
   app language at once (a Russian interface also finds English names), tolerates typos and the wrong keyboard layout,
   and knows synonyms. The first release has 100 to 150 exercises.
