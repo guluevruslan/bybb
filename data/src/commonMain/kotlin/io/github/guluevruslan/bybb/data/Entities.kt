@@ -123,6 +123,7 @@ data class ProgramItemEntity(
     val position: Int,
     @ColumnInfo(name = "rest_seconds") val restSeconds: Int? = null,
     @ColumnInfo(name = "weight_step_grams") val weightStepGrams: Int? = null,
+    @ColumnInfo(name = "prep_seconds") val prepSeconds: Int? = null,
     @ColumnInfo(name = "planned_minutes") val plannedMinutes: Int? = null,
 )
 
@@ -147,6 +148,7 @@ data class WorkoutEntity(
     @ColumnInfo(name = "offset_seconds") val offsetSeconds: Int,
     @ColumnInfo(name = "finished_at") val finishedAt: Long? = null,
     @ColumnInfo(name = "rest_ends_at") val restEndsAt: Long? = null,
+    val note: String = "",
 )
 
 @Entity(
@@ -168,6 +170,7 @@ data class WorkoutItemEntity(
     val position: Int,
     @ColumnInfo(name = "rest_seconds") val restSeconds: Int? = null,
     @ColumnInfo(name = "weight_step_grams") val weightStepGrams: Int? = null,
+    @ColumnInfo(name = "prep_seconds") val prepSeconds: Int? = null,
     @ColumnInfo(name = "planned_minutes") val plannedMinutes: Int? = null,
     @ColumnInfo(name = "timer_seconds") val timerSeconds: Int = 0,
     @ColumnInfo(name = "timer_running_since") val timerRunningSince: Long? = null,

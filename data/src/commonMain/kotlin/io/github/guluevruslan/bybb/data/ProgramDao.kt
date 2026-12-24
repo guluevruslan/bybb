@@ -58,4 +58,19 @@ interface ProgramDao {
 
     @Query("SELECT * FROM program_item WHERE program_id = :programId ORDER BY position")
     fun items(programId: String): Flow<List<ProgramItemEntity>>
+
+    @Query("UPDATE program_item SET position = :position WHERE id = :id")
+    suspend fun setItemPosition(id: String, position: Int)
+
+    @Query("SELECT id FROM program_item WHERE program_id = :programId ORDER BY position")
+    suspend fun itemIds(programId: String): List<String>
+
+    @Transaction
+    suspend fun reorderItems(programId: String, ids: List<String>) {
+        val stored = itemIds(programId)
+        if (ids.size != ids.toSet().size || ids.toSet() != stored.toSet()) {
+            throw IllegalArgumentException("Order must list exactly the stored items of program $programId")
+        }
+        ids.forEachIndexed { index, id -> setItemPosition(id, index) }
+    }
 }

@@ -55,6 +55,21 @@ interface WorkoutDao {
     @Query("SELECT * FROM workout_item WHERE workout_id = :workoutId ORDER BY position")
     fun items(workoutId: String): Flow<List<WorkoutItemEntity>>
 
+    @Query("UPDATE workout_item SET position = :position WHERE id = :id")
+    suspend fun setItemPosition(id: String, position: Int)
+
+    @Query("SELECT id FROM workout_item WHERE workout_id = :workoutId ORDER BY position")
+    suspend fun itemIds(workoutId: String): List<String>
+
+    @Transaction
+    suspend fun reorderItems(workoutId: String, ids: List<String>) {
+        val stored = itemIds(workoutId)
+        if (ids.size != ids.toSet().size || ids.toSet() != stored.toSet()) {
+            throw IllegalArgumentException("Order must list exactly the stored items of workout $workoutId")
+        }
+        ids.forEachIndexed { index, id -> setItemPosition(id, index) }
+    }
+
     @Insert
     suspend fun insertSet(set: WorkoutSetEntity)
 

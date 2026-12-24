@@ -429,4 +429,186 @@ class DatabaseTest {
             db.close()
         }
     }
+
+    @Test
+    fun prepSecondsRoundTripsInProgramAndWorkoutItems() = runTest {
+        val db = open()
+        try {
+            val programDao = db.programDao()
+            val workoutDao = db.workoutDao()
+            programDao.insert(program())
+            workoutDao.insert(workout("w1"))
+
+            listOf<Int?>(null, 0, 30).forEachIndexed { index, prep ->
+                val programItem = ProgramItemEntity(
+                    id = "pi$index",
+                    programId = "p1",
+                    exerciseId = "e1",
+                    position = index,
+                    prepSeconds = prep,
+                )
+                programDao.insertItem(programItem)
+                assertEquals(prep, programDao.item("pi$index")?.prepSeconds)
+
+                val workoutItem = WorkoutItemEntity(
+                    id = "wi$index",
+                    workoutId = "w1",
+                    exerciseId = "e1",
+                    position = index,
+                    prepSeconds = prep,
+                )
+                workoutDao.insertItem(workoutItem)
+                assertEquals(prep, workoutDao.item("wi$index")?.prepSeconds)
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun workoutNoteDefaultsToEmptyAndSurvivesUpdate() = runTest {
+        val db = open()
+        try {
+            val dao = db.workoutDao()
+            dao.insert(workout("w1"))
+            assertEquals("", dao.byId("w1")?.note)
+
+            val noted = workout("w1", name = "Push").copy(note = "Elbows in")
+            dao.update(noted)
+            assertEquals("Elbows in", dao.byId("w1")?.note)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun reorderProgramItemsWritesNewPositions() = runTest {
+        val db = open()
+        try {
+            val dao = db.programDao()
+            dao.insert(program())
+            dao.insertItem(ProgramItemEntity("i1", "p1", "e1", position = 0))
+            dao.insertItem(ProgramItemEntity("i2", "p1", "e2", position = 1))
+            dao.insertItem(ProgramItemEntity("i3", "p1", "e3", position = 2))
+            assertEquals(listOf("i1", "i2", "i3"), dao.itemIds("p1"))
+
+            dao.reorderItems("p1", listOf("i3", "i1", "i2"))
+
+            assertEquals(listOf("i3", "i1", "i2"), dao.itemIds("p1"))
+            val items = dao.items("p1").first()
+            assertEquals(listOf("i3", "i1", "i2"), items.map { it.id })
+            assertEquals(listOf(0, 1, 2), items.map { it.position })
+            assertEquals(listOf("e3", "e1", "e2"), items.map { it.exerciseId })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun reorderWorkoutItemsKeepsSetsAndOtherColumns() = runTest {
+        val db = open()
+        try {
+            val dao = db.workoutDao()
+            dao.insert(workout("w1"))
+            dao.insertItems(
+                listOf(
+                    WorkoutItemEntity(
+                        id = "wi1",
+                        workoutId = "w1",
+                        exerciseId = "e1",
+                        position = 0,
+                        restSeconds = 60,
+                        weightStepGrams = 1_000,
+                        prepSeconds = 30,
+                        timerSeconds = 90,
+                        done = true,
+                    ),
+                    WorkoutItemEntity(
+                        id = "wi2",
+                        workoutId = "w1",
+                        exerciseId = "e2",
+                        position = 1,
+                        restSeconds = 120,
+                        weightStepGrams = 2_500,
+                        prepSeconds = 0,
+                        timerSeconds = 45,
+                        done = false,
+                    ),
+                ),
+            )
+            dao.insertSet(set("s1", "wi1"))
+            dao.insertSet(set("s2", "wi1", position = 1))
+
+            dao.reorderItems("w1", listOf("wi2", "wi1"))
+
+            assertEquals(listOf("wi2", "wi1"), dao.itemIds("w1"))
+            val reordered = dao.items("w1").first()
+            assertEquals(listOf(0, 1), reordered.map { it.position })
+            assertEquals(listOf("s1", "s2"), dao.sets("wi1").first().map { it.id })
+
+            val first = dao.item("wi1")!!
+            assertEquals("e1", first.exerciseId)
+            assertEquals(60, first.restSeconds)
+            assertEquals(1_000, first.weightStepGrams)
+            assertEquals(30, first.prepSeconds)
+            assertEquals(90, first.timerSeconds)
+            assertTrue(first.done)
+
+            val second = dao.item("wi2")!!
+            assertEquals("e2", second.exerciseId)
+            assertEquals(120, second.restSeconds)
+            assertEquals(2_500, second.weightStepGrams)
+            assertEquals(0, second.prepSeconds)
+            assertEquals(45, second.timerSeconds)
+            assertEquals(false, second.done)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun reorderProgramItemsRejectsWrongList() = runTest {
+        val db = open()
+        try {
+            val dao = db.programDao()
+            dao.insert(program())
+            dao.insert(program("p2", "Pull", position = 1))
+            dao.insertItem(ProgramItemEntity("i1", "p1", "e1", position = 0))
+            dao.insertItem(ProgramItemEntity("i2", "p1", "e2", position = 1))
+            dao.insertItem(ProgramItemEntity("other", "p2", "e3", position = 0))
+
+            assertFailsWith<IllegalArgumentException> { dao.reorderItems("p1", listOf("i1")) }
+            assertFailsWith<IllegalArgumentException> { dao.reorderItems("p1", listOf("i1", "other")) }
+            assertFailsWith<IllegalArgumentException> { dao.reorderItems("p1", listOf("i1", "i1")) }
+            assertEquals(listOf("i1", "i2"), dao.itemIds("p1"))
+            assertEquals(listOf(0, 1), dao.items("p1").first().map { it.position })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun reorderWorkoutItemsRejectsWrongList() = runTest {
+        val db = open()
+        try {
+            val dao = db.workoutDao()
+            dao.insert(workout("w1"))
+            dao.insert(workout("w2", startedAt = 2_000))
+            dao.insertItems(
+                listOf(
+                    item("wi1", "w1", position = 0),
+                    item("wi2", "w1", position = 1),
+                    item("other", "w2", position = 0),
+                ),
+            )
+
+            assertFailsWith<IllegalArgumentException> { dao.reorderItems("w1", listOf("wi1")) }
+            assertFailsWith<IllegalArgumentException> { dao.reorderItems("w1", listOf("wi1", "other")) }
+            assertFailsWith<IllegalArgumentException> { dao.reorderItems("w1", listOf("wi1", "wi1")) }
+            assertEquals(listOf("wi1", "wi2"), dao.itemIds("w1"))
+            assertEquals(listOf(0, 1), dao.items("w1").first().map { it.position })
+        } finally {
+            db.close()
+        }
+    }
 }
