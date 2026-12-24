@@ -74,6 +74,8 @@ screen is under discussion. Water, wellbeing, progress photos and reminders come
 - Rest between sets and the weight step belong to an exercise in a program, so the same exercise can differ between
   programs. Both are asked when the exercise is added, from the picker or from the exercise card, prefilled with the defaults from the settings, and can be changed
   later from the program. Changing a default does not affect exercises already added. Exercises without weight have no step.
+  Rest changes by 10 seconds with minus and plus; tapping the number opens wheels of minutes and seconds for an exact
+  value from 0 to 10 minutes.
   The step is one of 0.5, 1, 1.25, 2.5 and 5 kg or the user's own value from 0.1 to 50 kg with up to two decimals.
 - Sets without weight use the same screen. Body weight shows only reps. Time is shown as minutes and seconds; typed digits
   fill it from the right (130 is 1:30) and plus and minus change it by 5 seconds. An exercise on time is done with a
