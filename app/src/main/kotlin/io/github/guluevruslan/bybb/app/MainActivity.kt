@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.ui.BybbApp
@@ -38,6 +39,15 @@ class MainActivity : ComponentActivity() {
                         change: (List<ProgramItem>) -> List<ProgramItem>,
                     ) {
                         app.programs.changeItems(id, change)
+                    }
+
+                    override suspend fun change(
+                        id: String,
+                        name: String,
+                        color: ProgramColor,
+                        change: (List<ProgramItem>) -> List<ProgramItem>,
+                    ) {
+                        app.programs.change(id, name, color, change)
                     }
 
                     override suspend fun copy(id: String, name: String): String =

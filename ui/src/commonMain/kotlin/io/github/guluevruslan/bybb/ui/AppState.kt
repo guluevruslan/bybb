@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import io.github.guluevruslan.bybb.core.catalog.Catalog
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.CatalogSection
+import io.github.guluevruslan.bybb.ui.components.moved
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
 import io.github.guluevruslan.bybb.ui.item.itemKind
@@ -20,6 +21,7 @@ import io.github.guluevruslan.bybb.ui.picker.PickerGroup
 enum class AppScreen {
     Home,
     NewProgram,
+    EditProgram,
     Program,
     Picker,
 }
@@ -95,7 +97,11 @@ class AppState internal constructor(
         private set
 
     val pickerForProgram: Boolean
-        get() = stack.lastOrNull() == AppScreen.Picker && AppScreen.Program in stack.dropLast(1)
+        get() = stack.lastOrNull() == AppScreen.Picker &&
+            stack.dropLast(1).lastOrNull() == AppScreen.Program
+
+    val editsProgramDirectly: Boolean
+        get() = screen == AppScreen.Program || pickerForProgram
 
     internal val screens: List<AppScreen> get() = stack
 
@@ -125,6 +131,39 @@ class AppState internal constructor(
         stack.add(AppScreen.Program)
     }
 
+    fun openEditProgram(name: String, color: ProgramColor, items: List<ItemDraft>) {
+        if (screen != AppScreen.Program || menu != ProgramMenu.NONE || sheet != null) return
+        draftId += 1
+        this.name = name
+        this.color = color
+        colorSheet = false
+        query = ""
+        section = CatalogSection.EXERCISE
+        group = PickerGroup.ALL
+        this.items = items
+        sheet = null
+        sheetIsNew = false
+        stack.add(AppScreen.EditProgram)
+    }
+
+    fun moveItem(from: Int, to: Int) {
+        items = items.moved(from, to)
+    }
+
+    fun removeItem(exerciseId: String) {
+        items = items.filterNot { it.exerciseId == exerciseId }
+    }
+
+    fun finishEditProgram(draftId: Int) {
+        if (screen != AppScreen.EditProgram || this.draftId != draftId) return
+        colorSheet = false
+        sheet = null
+        sheetIsNew = false
+        menu = ProgramMenu.NONE
+        items = emptyList()
+        stack.removeAt(stack.lastIndex)
+    }
+
     fun openMenu() {
         if (screen != AppScreen.Program) return
         menu = ProgramMenu.MAIN
@@ -140,7 +179,9 @@ class AppState internal constructor(
     }
 
     fun openPicker() {
-        if (screen != AppScreen.NewProgram && screen != AppScreen.Program) return
+        if (screen != AppScreen.NewProgram && screen != AppScreen.Program && screen != AppScreen.EditProgram) {
+            return
+        }
         query = ""
         section = CatalogSection.EXERCISE
         group = PickerGroup.ALL
@@ -227,6 +268,10 @@ class AppState internal constructor(
         menu = ProgramMenu.NONE
         sheet = null
         sheetIsNew = false
+        colorSheet = false
+        name = ""
+        color = ProgramColor.MAIN.first()
+        items = emptyList()
     }
 
     fun back() {
@@ -244,6 +289,14 @@ class AppState internal constructor(
                     menu = ProgramMenu.NONE
                     sheet = null
                     sheetIsNew = false
+                } else if (leaving == AppScreen.EditProgram) {
+                    name = ""
+                    color = ProgramColor.MAIN.first()
+                    colorSheet = false
+                    items = emptyList()
+                    sheet = null
+                    sheetIsNew = false
+                    menu = ProgramMenu.NONE
                 }
             }
         }

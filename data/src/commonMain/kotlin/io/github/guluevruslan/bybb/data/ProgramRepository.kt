@@ -118,6 +118,18 @@ class ProgramRepository(
         }
     }
 
+    suspend fun change(
+        id: String,
+        name: String,
+        color: ProgramColor,
+        change: (List<ProgramItem>) -> List<ProgramItem>,
+    ) {
+        val cleaned = cleanName(name)
+        programDao.change(id, cleaned, color.rgb, { newId() }) { entities ->
+            change(entities.map { it.toProgramItem() }).map { it.toEntity(id) }
+        }
+    }
+
     suspend fun setSchedule(id: String, schedule: Schedule?) {
         val columns = scheduleColumns(schedule)
         programDao.setSchedule(

@@ -201,7 +201,9 @@ fun ReorderList(
                     )
                     Text(
                         text = item.name,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(vertical = 6.dp),
                         style = TextStyle(
                             fontFamily = typography.bodyFont,
                             fontWeight = FontWeight.W600,

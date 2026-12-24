@@ -39,5 +39,17 @@ fun List<ProgramItem>.withDraft(draft: ItemDraft): List<ProgramItem> {
     }
 }
 
+fun List<ProgramItem>.withDrafts(drafts: List<ItemDraft>): List<ProgramItem> {
+    val ids = mutableMapOf<String, String>()
+    forEach { item ->
+        if (item.exerciseId !in ids) ids[item.exerciseId] = item.id
+    }
+    val known = drafts.map { draft ->
+        draft.toProgramItem().copy(id = ids[draft.exerciseId] ?: "")
+    }
+    val unknown = filter { Catalog.byId(it.exerciseId) == null }
+    return known + unknown
+}
+
 fun List<ProgramItem>.without(exerciseId: String): List<ProgramItem> =
     filterNot { it.exerciseId == exerciseId }

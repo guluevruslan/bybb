@@ -216,6 +216,57 @@ class ItemMappingTest {
     }
 
     @Test
+    fun withDraftsUsesDraftOrderKeepsIdsAndAppendsUnknown() {
+        val items = listOf(
+            ProgramItem("id-row", "row", 90, 2500, null, null),
+            ProgramItem("id-ghost", "missing-a", 30, null, null, null),
+            ProgramItem("id-squat", "squat", 90, 2500, null, null),
+            ProgramItem("id-ghost-2", "missing-b", null, null, null, 20),
+        )
+        val drafts = listOf(
+            ItemDraft("squat", ItemKind.WEIGHT, restSeconds = 120, stepGrams = 5000),
+            ItemDraft("plank", ItemKind.TIMED, restSeconds = 45, prepSeconds = 8),
+            ItemDraft("row", ItemKind.WEIGHT, restSeconds = 60, stepGrams = 1250, ownStep = "1,25"),
+        )
+
+        assertEquals(
+            listOf(
+                ProgramItem("id-squat", "squat", 120, 5000, null, null),
+                ProgramItem("", "plank", 45, null, 8, null),
+                ProgramItem("id-row", "row", 60, 1250, null, null),
+                ProgramItem("id-ghost", "missing-a", 30, null, null, null),
+                ProgramItem("id-ghost-2", "missing-b", null, null, null, 20),
+            ),
+            items.withDrafts(drafts),
+        )
+    }
+
+    @Test
+    fun withDraftsDropsRemovedKnownItemsButKeepsUnknown() {
+        val items = listOf(
+            ProgramItem("id-row", "row", 90, 2500, null, null),
+            ProgramItem("id-ghost", "missing-a", 30, null, null, null),
+            ProgramItem("id-squat", "squat", 90, 2500, null, null),
+        )
+
+        assertEquals(
+            listOf(
+                ProgramItem("id-row", "row", 105, 2500, null, null),
+                ProgramItem("id-ghost", "missing-a", 30, null, null, null),
+            ),
+            items.withDrafts(listOf(ItemDraft("row", ItemKind.WEIGHT, restSeconds = 105))),
+        )
+        assertEquals(
+            listOf(ProgramItem("id-ghost", "missing-a", 30, null, null, null)),
+            items.withDrafts(emptyList()),
+        )
+        assertEquals(
+            listOf(ProgramItem("", "row", 90, 2500, null, null)),
+            emptyList<ProgramItem>().withDrafts(listOf(ItemDraft("row", ItemKind.WEIGHT))),
+        )
+    }
+
+    @Test
     fun withoutRemovesOnlyMatchingExercise() {
         val items = listOf(
             ProgramItem("id-row", "row", 90, 2500, null, null),

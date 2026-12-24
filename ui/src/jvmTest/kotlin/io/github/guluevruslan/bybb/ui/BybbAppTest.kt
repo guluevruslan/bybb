@@ -3,7 +3,13 @@ package io.github.guluevruslan.bybb.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsConfiguration
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.Catalog
 import io.github.guluevruslan.bybb.core.color.ProgramColor
@@ -20,6 +26,7 @@ import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
 import io.github.guluevruslan.bybb.ui.item.catalogDetails
 import io.github.guluevruslan.bybb.ui.item.itemDetails
+import io.github.guluevruslan.bybb.ui.item.toDraft
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
 import io.github.guluevruslan.bybb.ui.theme.LightBybbColors
@@ -72,6 +79,17 @@ class BybbAppTest {
         var changeError: Exception? = null
         val changes = mutableListOf<Pair<String, List<ProgramItem>>>()
         var deferDelivery = false
+
+        data class ProgramChangeCall(
+            val name: String,
+            val color: ProgramColor,
+            val items: List<ProgramItem>,
+        )
+
+        var programChangeCalls = 0
+        var programChangeGate: CompletableDeferred<Unit>? = null
+        var programChangeError: Exception? = null
+        val programChanges = mutableListOf<ProgramChangeCall>()
 
         var copyCalls = 0
         var copyError: Exception? = null
@@ -131,6 +149,25 @@ class BybbAppTest {
             val items = change(program.items)
             changes += id to items
             stored = stored.map { if (it.id == id) it.copy(items = items) else it }
+            publish()
+        }
+
+        override suspend fun change(
+            id: String,
+            name: String,
+            color: ProgramColor,
+            change: (List<ProgramItem>) -> List<ProgramItem>,
+        ) {
+            programChangeCalls += 1
+            programChangeGate?.await()
+            programChangeError?.let { throw it }
+            val program = stored.firstOrNull { it.id == id }
+                ?: throw IllegalArgumentException("Program $id does not exist")
+            val items = change(program.items)
+            programChanges += ProgramChangeCall(name, color, items)
+            stored = stored.map {
+                if (it.id == id) it.copy(name = name, color = color, items = items) else it
+            }
             publish()
         }
 
@@ -1372,6 +1409,355 @@ class BybbAppTest {
         )
     }
 
+    @Test
+    fun editProgramRenamesMovesRemovesAddsAndSaves() = withLocale(ru) {
+        val items = listOf(
+            ProgramItem("i-row", "row", 90, 2500, null, null),
+            ProgramItem("i-squat", "squat", 90, 2500, null, null),
+        )
+        val flow = MutableStateFlow(listOf(program("Спина", items = items)))
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+
+            val edit = scene.nodeByText("Изменить")
+            clock.click(scene, edit.center().x, edit.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.EditProgram, state.screen)
+            assertEquals("Спина", state.name)
+            assertEquals(listOf("row", "squat"), state.items.map { it.exerciseId })
+
+            state.name = "  Ноги  "
+            clock.render(scene)
+
+            val handle = scene.nodes().first { "место 1 из 2" in it.description() }
+            handle.runAction("Переместить ниже")
+            clock.render(scene)
+            assertEquals(listOf("squat", "row"), state.items.map { it.exerciseId })
+
+            val remove = scene.nodes().first { it.description().endsWith(": убрать") }
+            clock.click(scene, remove.center().x, remove.center().y)
+            clock.render(scene)
+            assertEquals(listOf("row"), state.items.map { it.exerciseId })
+
+            val addMore = scene.nodeByText("Добавить ещё")
+            clock.click(scene, addMore.center().x, addMore.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+            assertFalse(state.pickerForProgram)
+
+            val add = scene.nodes().first { it.description().startsWith("Добавить:") }
+            clock.click(scene, add.center().x, add.center().y)
+            clock.settle(scene)
+            val addedId = assertNotNull(state.sheet?.exerciseId)
+            assertTrue(state.sheetIsNew)
+            assertEquals(listOf("row"), state.items.map { it.exerciseId })
+
+            val addToProgram = scene.nodeByText("Добавить в программу")
+            clock.click(scene, addToProgram.center().x, addToProgram.center().y)
+            clock.settle(scene)
+            assertNull(state.sheet)
+            assertEquals(listOf("row", addedId), state.items.map { it.exerciseId })
+            assertEquals(0, actions.programChangeCalls)
+
+            val done = scene.nodeByText("Готово, выбрано:", prefix = true)
+            clock.click(scene, done.center().x, done.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.EditProgram, state.screen)
+
+            val save = scene.nodeByText("Сохранить")
+            clock.click(scene, save.center().x, save.center().y)
+            repeat(10) { clock.render(scene) }
+
+            assertEquals(1, actions.programChangeCalls)
+            assertEquals(AppScreen.Program, state.screen)
+            val saved = flow.value.single()
+            assertEquals("Ноги", saved.name)
+            assertEquals(listOf("row", addedId), saved.items.map { it.exerciseId })
+            assertEquals("i-row", saved.items[0].id)
+            assertTrue(state.items.isEmpty())
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun editProgramBackDiscardsDraft() = withLocale(ru) {
+        val item = ProgramItem("i-row", "row", 90, 2500, null, null)
+        val flow = MutableStateFlow(listOf(program("Спина", items = listOf(item))))
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            val edit = scene.nodeByText("Изменить")
+            clock.click(scene, edit.center().x, edit.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.EditProgram, state.screen)
+
+            state.name = "Другое"
+            clock.render(scene)
+            val remove = scene.nodes().first { it.description().endsWith(": убрать") }
+            clock.click(scene, remove.center().x, remove.center().y)
+            clock.render(scene)
+            assertTrue(state.items.isEmpty())
+
+            clock.click(scene, 15f, 34f)
+            clock.settle(scene)
+
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals(0, actions.programChangeCalls)
+            assertEquals("Спина", flow.value.single().name)
+            assertEquals(listOf("row"), flow.value.single().items.map { it.exerciseId })
+            assertTrue(state.items.isEmpty())
+            assertEquals("", state.name)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun addingFromEditPickerWritesNothingBeforeSave() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("Спина")))
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            val edit = scene.nodeByText("Изменить")
+            clock.click(scene, edit.center().x, edit.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.EditProgram, state.screen)
+
+            state.name = "Ноги"
+            clock.render(scene)
+            val choose = scene.nodeByText("Выбрать")
+            clock.click(scene, choose.center().x, choose.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+            assertFalse(state.pickerForProgram)
+            assertFalse(state.editsProgramDirectly)
+            assertTrue(scene.nodes().any { it.text() == "Изменить программу" })
+            assertTrue(scene.nodes().any { it.text() == "Для программы «Ноги»" })
+
+            val add = scene.nodes().first { it.description().startsWith("Добавить:") }
+            clock.click(scene, add.center().x, add.center().y)
+            clock.settle(scene)
+            val addToProgram = scene.nodeByText("Добавить в программу")
+            clock.click(scene, addToProgram.center().x, addToProgram.center().y)
+            clock.settle(scene)
+            assertEquals(listOf("row"), state.items.map { it.exerciseId })
+            assertEquals(0, actions.programChangeCalls)
+            assertTrue(actions.changes.isEmpty())
+            assertTrue(flow.value.single().items.isEmpty())
+
+            clock.click(scene, 15f, 34f)
+            clock.settle(scene)
+            assertEquals(AppScreen.EditProgram, state.screen)
+
+            // With a blank draft name the picker shows the saved program name.
+            state.name = "   "
+            clock.render(scene)
+            val addMore = scene.nodeByText("Добавить ещё")
+            clock.click(scene, addMore.center().x, addMore.center().y)
+            clock.settle(scene)
+            assertTrue(scene.nodes().any { it.text() == "Для программы «Спина»" })
+            assertEquals(0, actions.programChangeCalls)
+            assertTrue(actions.changes.isEmpty())
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun failingEditSaveKeepsDraftAndStays() = withLocale(ru) {
+        val item = ProgramItem("i-row", "row", 90, 2500, null, null)
+        val flow = MutableStateFlow(listOf(program("Спина", items = listOf(item))))
+        val actions = FakeActions(flow).apply {
+            programChangeError = IllegalStateException("Save failed")
+        }
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            val edit = scene.nodeByText("Изменить")
+            clock.click(scene, edit.center().x, edit.center().y)
+            clock.settle(scene)
+            state.name = "Ноги"
+            clock.render(scene)
+
+            val save = scene.nodeByText("Сохранить")
+            clock.click(scene, save.center().x, save.center().y)
+            repeat(3) { clock.render(scene) }
+
+            assertEquals(1, actions.programChangeCalls)
+            assertEquals(AppScreen.EditProgram, state.screen)
+            assertEquals("Ноги", state.name)
+            assertEquals(listOf("row"), state.items.map { it.exerciseId })
+            assertEquals("Спина", flow.value.single().name)
+            assertTrue(clock.render(scene).hasMessageBar(), "Save error message is not shown")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun doubleTapOnEditSaveWritesOnce() = withLocale(ru) {
+        val item = ProgramItem("i-row", "row", 90, 2500, null, null)
+        val flow = MutableStateFlow(listOf(program("Спина", items = listOf(item))))
+        val gate = CompletableDeferred<Unit>()
+        val actions = FakeActions(flow).apply { programChangeGate = gate }
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                actions = actions,
+                today = today,
+                dark = false,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            val edit = scene.nodeByText("Изменить")
+            clock.click(scene, edit.center().x, edit.center().y)
+            clock.settle(scene)
+            state.name = "Ноги"
+            clock.render(scene)
+
+            val save = scene.nodeByText("Сохранить")
+            clock.click(scene, save.center().x, save.center().y)
+            clock.click(scene, save.center().x, save.center().y)
+            assertEquals(1, actions.programChangeCalls)
+            assertEquals(AppScreen.EditProgram, state.screen)
+
+            gate.complete(Unit)
+            for (frame in 0 until 20) {
+                clock.render(scene)
+                if (state.screen == AppScreen.Program) break
+            }
+            assertEquals(AppScreen.Program, state.screen)
+            assertEquals(1, actions.programChangeCalls)
+            assertEquals("Ноги", flow.value.single().name)
+            assertTrue(state.items.isEmpty())
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun appEditProgramRu() = screenshots(
+        name = "app-edit-program-ru",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        val dark = BybbTheme.colors == DarkBybbColors
+        val flow = remember {
+            MutableStateFlow(
+                listOf(program("Спина", ProgramColor(0x1F3FD6), screenshotItems)),
+            )
+        }
+        val actions = remember { FakeActions(flow) }
+        val state = remember {
+            AppState().apply {
+                openProgram("id-Спина")
+                openEditProgram(
+                    "Спина",
+                    ProgramColor(0x1F3FD6),
+                    screenshotItems.mapNotNull { it.toDraft(',') },
+                )
+            }
+        }
+        BybbApp(
+            state = state,
+            programs = flow,
+            actions = actions,
+            today = today,
+            dark = dark,
+        )
+    }
+
+    @Test
+    fun appEditProgramEn() = screenshots(
+        name = "app-edit-program-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        val dark = BybbTheme.colors == DarkBybbColors
+        val flow = remember {
+            MutableStateFlow(
+                listOf(program("Back", ProgramColor(0x1F3FD6), screenshotItems)),
+            )
+        }
+        val actions = remember { FakeActions(flow) }
+        val state = remember {
+            AppState().apply {
+                openProgram("id-Back")
+                openEditProgram(
+                    "Back",
+                    ProgramColor(0x1F3FD6),
+                    screenshotItems.mapNotNull { it.toDraft('.') },
+                )
+            }
+        }
+        BybbApp(
+            state = state,
+            programs = flow,
+            actions = actions,
+            today = today,
+            dark = dark,
+        )
+    }
+
     private val screenshotItems = listOf(
         ProgramItem("i-pullup", "pullup", 120, null, null, null),
         ProgramItem("i-row", "row", 120, 2500, null, null),
@@ -1508,6 +1894,42 @@ class BybbAppTest {
             if (content) return
         }
         assertTrue(content, "Content did not appear")
+    }
+
+    private fun ImageComposeScene.nodes(): List<SemanticsNode> {
+        val result = mutableListOf<SemanticsNode>()
+        fun visit(node: SemanticsNode) {
+            result += node
+            node.children.forEach(::visit)
+        }
+        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+        return result
+    }
+
+    private fun <T> SemanticsConfiguration.valueOrNull(key: SemanticsPropertyKey<T>): T? =
+        if (key in this) this[key] else null
+
+    private fun SemanticsNode.description(): String =
+        config.valueOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ") ?: ""
+
+    private fun SemanticsNode.text(): String =
+        config.valueOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: ""
+
+    private fun SemanticsNode.center(): Offset {
+        val rect = boundsInRoot
+        return Offset(rect.center.x, rect.center.y)
+    }
+
+    private fun ImageComposeScene.nodeByText(text: String, prefix: Boolean = false): SemanticsNode =
+        nodes().firstOrNull { node ->
+            val value = node.text()
+            val matches = if (prefix) value.startsWith(text) else value == text
+            matches && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+        } ?: error("Node '$text' was not found")
+
+    private fun SemanticsNode.runAction(label: String) {
+        val action = config[SemanticsActions.CustomActions].first { it.label == label }
+        assertTrue(action.action())
     }
 
     private fun Image.hasMessageBar(): Boolean =
