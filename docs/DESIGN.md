@@ -84,8 +84,9 @@ Decided by the user:
 - A norm can have **no schedule**: it takes no days and is picked in the diary when needed. This is the default for every norm
   after the first one.
 - The button next to "Today" shows the current norm or "No nutrients". It opens a list: no nutrients, or any norm with the
-  calories that would remain today. The choice changes only this day and can be made at any time, in both diary modes. When the
-  day goes over the norm by more than 5%, the summary offers another norm for today.
+  calories that would remain today. The choice changes only this day and can be made at any time, in both diary modes. The app
+  never suggests changing the norm when the day goes over it: this is the person's decision, and the overrun stays visible
+  so that mistakes can be followed later.
 - When counting is turned on and norms already exist, the app offers them: all with their own days (default), one of them for
   every day, or a new norm. The setup is not repeated.
 - Without nutrients everything stays simple: a checklist of the usual meals plus own ones, the same every day, no schedule.
