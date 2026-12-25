@@ -551,4 +551,23 @@
         <item quantity="many">%1$d лет</item>
         <item quantity="other">%1$d года</item>
     </plurals>
+    <string name="body_yesterday">Вчера</string>
+    <string name="body_date_description">Дата: %1$s</string>
+    <string name="body_fill_hint">Заполните только то, что измерили.</string>
+    <string name="body_was">было %1$s</string>
+    <string name="body_check_number">проверьте число</string>
+    <string name="body_save_count">Сохранить: %1$d</string>
+    <string name="body_enter_number">Введите хотя бы одно число</string>
+    <string name="body_check_marked">Проверьте отмеченные числа</string>
+    <string name="body_saved">Замер сохранён</string>
+    <string name="body_ask_title">Сохранить изменения?</string>
+    <string name="body_discard">Не сохранять</string>
+    <string name="body_marked_legend">есть замер</string>
+    <string name="body_day_marked">%1$s, есть замер</string>
+    <string name="body_metric_biceps_right">Бицепс, правый</string>
+    <string name="body_metric_biceps_left">Бицепс, левый</string>
+    <string name="body_metric_thigh_right">Бедро, правое</string>
+    <string name="body_metric_thigh_left">Бедро, левое</string>
+    <string name="body_metric_calf_right">Икроножная, правая</string>
+    <string name="body_metric_calf_left">Икроножная, левая</string>
 </resources>

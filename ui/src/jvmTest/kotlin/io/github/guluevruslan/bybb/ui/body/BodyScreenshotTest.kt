@@ -8,13 +8,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.guluevruslan.bybb.core.body.BodyMetric
+import io.github.guluevruslan.bybb.core.body.BodyPart
 import io.github.guluevruslan.bybb.core.body.BodyProfile
 import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.body.cleanBirthDate
+import io.github.guluevruslan.bybb.ui.components.DateSheet
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.body_birth
 import io.github.guluevruslan.bybb.ui.generated.resources.body_birth_why
+import io.github.guluevruslan.bybb.ui.generated.resources.body_title
 import io.github.guluevruslan.bybb.ui.generated.resources.settings
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
@@ -83,7 +86,7 @@ class BodyScreenshotTest {
                 onHeight = {},
                 onWeight = {},
                 onMetric = {},
-                onRecord = {},
+                onRecord = { _ -> },
             )
         }
     }
@@ -159,5 +162,75 @@ class BodyScreenshotTest {
         screens = listOf(TestScreen.NORMAL),
     ) {
         BodyContent(locale = "en")
+    }
+
+    @Composable
+    private fun EntryContent(
+        draft: BodyEntryDraft,
+        locale: String = "ru",
+    ) {
+        val separator = if (locale == "en") '.' else ','
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(BybbTheme.colors.background),
+        ) {
+            BodyEntryScreen(
+                draft = draft,
+                records = sampleRecords(),
+                today = today,
+                decimalSeparator = separator,
+                backTitle = stringResource(Res.string.body_title),
+                onBack = {},
+                onOpenDate = {},
+                onField = { _, _ -> },
+                onSave = {},
+            )
+        }
+    }
+
+    @Test
+    fun bodyEntryRu() = screenshots("body-entry-ru") {
+        val base = newBodyEntryDraft(BodyPart.GIRTH, today, sampleRecords(), ',')
+        val draft = bodyEntrySetText(
+            bodyEntrySetText(base, BodyMetric.CHEST, "91,5"),
+            BodyMetric.WAIST,
+            "71,5",
+        )
+        EntryContent(draft)
+    }
+
+    @Test
+    fun bodyDateRu() = screenshots(
+        name = "body-date-ru",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NARROW),
+    ) {
+        val draft = newBodyEntryDraft(BodyPart.GIRTH, today, sampleRecords(), ',')
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(BybbTheme.colors.background),
+        ) {
+            EntryContent(draft)
+            DateSheet(
+                today = today,
+                selected = today,
+                marked = bodyMarkedDays(sampleRecords(), BodyPart.GIRTH),
+                onSelect = {},
+                onClose = {},
+            )
+        }
+    }
+
+    @Test
+    fun bodyStateEn() = screenshots(
+        name = "body-state-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        EntryContent(
+            draft = newBodyEntryDraft(BodyPart.COMPOSITION, today, sampleRecords(), '.'),
+            locale = "en",
+        )
     }
 }

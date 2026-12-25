@@ -10,6 +10,8 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
+import io.github.guluevruslan.bybb.core.body.BodyMetric
+import io.github.guluevruslan.bybb.core.body.BodyPart
 import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.history.YearMonth
@@ -19,8 +21,10 @@ import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.data.WorkoutItem
+import io.github.guluevruslan.bybb.ui.body.BodyEntryDraft
 import io.github.guluevruslan.bybb.ui.body.BodySheet
 import io.github.guluevruslan.bybb.ui.body.BodySheetState
+import io.github.guluevruslan.bybb.ui.body.bodyEntryDirty
 import io.github.guluevruslan.bybb.ui.components.moved
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
@@ -71,6 +75,7 @@ enum class AppScreen {
     SettingsData,
     SettingsApp,
     Body,
+    BodyEntry,
 }
 
 enum class ProgramMenu {
@@ -131,6 +136,7 @@ class AppState internal constructor(
     settingsAppSheet: SettingsAppSheet = SettingsAppSheet.NONE,
     repeatProgramId: String? = null,
     bodySheet: BodySheetState = BodySheetState(),
+    bodyEntry: BodyEntryDraft? = null,
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -279,6 +285,9 @@ class AppState internal constructor(
     var bodySheet: BodySheetState by mutableStateOf(bodySheet)
         private set
 
+    var bodyEntry: BodyEntryDraft? by mutableStateOf(bodyEntry)
+        private set
+
     private val belowCard: List<AppScreen>
         get() = if (screen == AppScreen.Card && stack.size > 1) {
             stack.subList(0, stack.size - 1)
@@ -362,6 +371,7 @@ class AppState internal constructor(
                     AppScreen.SettingsData -> "SettingsData"
                     AppScreen.SettingsApp -> "SettingsApp"
                     AppScreen.Body -> "Body"
+                    AppScreen.BodyEntry -> "BodyEntry"
                 }
             }
             var path = ""
@@ -730,6 +740,7 @@ class AppState internal constructor(
         settingsDraft = SettingsDraft()
         settingsAppSheet = SettingsAppSheet.NONE
         bodySheet = BodySheetState()
+        bodyEntry = null
         repeatProgramId = null
         resetSummary()
         resetProgram()
@@ -781,7 +792,25 @@ class AppState internal constructor(
     fun openBody() {
         if (screen != AppScreen.Settings) return
         bodySheet = BodySheetState()
+        bodyEntry = null
         stack.add(AppScreen.Body)
+    }
+
+    /** Opens the entry screen of one part of the body parameters. */
+    fun openBodyEntry(draft: BodyEntryDraft) {
+        if (screen != AppScreen.Body || bodyEntry != null) return
+        bodyEntry = draft
+        stack.add(AppScreen.BodyEntry)
+    }
+
+    fun changeBodyEntry(draft: BodyEntryDraft) {
+        if (bodyEntry == null) return
+        bodyEntry = draft
+    }
+
+    fun closeBodyEntry() {
+        if (screen == AppScreen.BodyEntry) stack.removeAt(stack.lastIndex)
+        bodyEntry = null
     }
 
     fun openBodySheet(sheet: BodySheetState) {
@@ -1097,6 +1126,16 @@ class AppState internal constructor(
             notificationsSheet -> answerNotifications(false)
             repeatProgramId != null -> repeatProgramId = null
             bodySheet.sheet != BodySheet.NONE -> bodySheet = BodySheetState()
+            bodyEntry?.ask == true -> bodyEntry = bodyEntry?.copy(ask = false)
+            bodyEntry?.calendarOpen == true -> bodyEntry = bodyEntry?.copy(calendarOpen = false)
+            screen == AppScreen.BodyEntry -> {
+                val draft = bodyEntry
+                if (draft != null && bodyEntryDirty(draft)) {
+                    bodyEntry = draft.copy(ask = true)
+                } else {
+                    closeBodyEntry()
+                }
+            }
             restSheet -> restSheet = false
             settingsAppSheet != SettingsAppSheet.NONE -> settingsAppSheet = SettingsAppSheet.NONE
             settingsDraft.wheel -> settingsDraft = settingsDraft.copy(wheel = false)
@@ -1202,6 +1241,8 @@ class AppState internal constructor(
                     settingsAppSheet = SettingsAppSheet.NONE
                 } else if (leaving == AppScreen.Body) {
                     bodySheet = BodySheetState()
+                } else if (leaving == AppScreen.BodyEntry) {
+                    bodyEntry = null
                 }
             }
         }
@@ -1228,6 +1269,11 @@ class AppState internal constructor(
             save = { state ->
                 val items = state.items
                 val sheet = state.sheet
+                val entry = state.bodyEntry
+                val entryValues = entry?.values.orEmpty()
+                val entryValueKeys = entryValues.keys.toList()
+                val entrySaved = entry?.saved.orEmpty()
+                val entrySavedKeys = entrySaved.keys.toList()
                 listOf(
                     state.screens.joinToString(",") { it.name },
                     state.name,
@@ -1319,6 +1365,17 @@ class AppState internal constructor(
                         state.bodySheet.sex?.name ?: "",
                         state.bodySheet.input,
                         state.bodySheet.error,
+                        entry != null,
+                        entry?.part?.name ?: "",
+                        entry?.day?.toString() ?: "",
+                        entryValueKeys.map { it.name },
+                        entryValueKeys.map { entryValues.getValue(it) },
+                        entry?.touched?.map { it.name } ?: emptyList<String>(),
+                        entrySavedKeys.map { it.name },
+                        entrySavedKeys.map { entrySaved.getValue(it) },
+                        entry?.ask ?: false,
+                        entry?.calendarOpen ?: false,
+                        entry?.calendarMonth?.let { "${it.year}-${it.month}" } ?: "",
                     )
             },
             restore = { values ->
@@ -1400,6 +1457,50 @@ class AppState internal constructor(
                 }
                 val savedPastEdit = if (savedPastTarget != null && savedPastDraft != null) {
                     PastEdit(savedPastTarget, savedPastDraft)
+                } else {
+                    null
+                }
+                val savedBodyEntry = if (values.getOrNull(155) as? Boolean == true) {
+                    val part = (values.getOrNull(156) as? String)
+                        ?.let { name -> BodyPart.entries.firstOrNull { it.name == name } }
+                    val day = (values.getOrNull(157) as? String)
+                        ?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() }
+                    if (part != null && day != null) {
+                        val valueNames = values.getOrNull(158) as? List<*> ?: emptyList<Any?>()
+                        val valueTexts = values.getOrNull(159) as? List<*> ?: emptyList<Any?>()
+                        val entryValues = valueNames.indices.mapNotNull { index ->
+                            val metric = BodyMetric.entries.firstOrNull {
+                                it.name == valueNames[index] as? String
+                            } ?: return@mapNotNull null
+                            metric to (valueTexts.getOrNull(index) as? String ?: "")
+                        }.toMap()
+                        val touchedNames = values.getOrNull(160) as? List<*> ?: emptyList<Any?>()
+                        val touched = touchedNames.mapNotNull { name ->
+                            BodyMetric.entries.firstOrNull { it.name == name as? String }
+                        }.toSet()
+                        val savedNames = values.getOrNull(161) as? List<*> ?: emptyList<Any?>()
+                        val savedNumbers = values.getOrNull(162) as? List<*> ?: emptyList<Any?>()
+                        val entrySaved = savedNames.indices.mapNotNull { index ->
+                            val metric = BodyMetric.entries.firstOrNull {
+                                it.name == savedNames[index] as? String
+                            } ?: return@mapNotNull null
+                            val number = savedNumbers.getOrNull(index) as? Int
+                                ?: return@mapNotNull null
+                            metric to number
+                        }.toMap()
+                        BodyEntryDraft(
+                            part = part,
+                            day = day,
+                            values = entryValues,
+                            touched = touched,
+                            saved = entrySaved,
+                            ask = values.getOrNull(163) as? Boolean ?: false,
+                            calendarOpen = values.getOrNull(164) as? Boolean ?: false,
+                            calendarMonth = yearMonthOf(values.getOrNull(165) as? String),
+                        )
+                    } else {
+                        null
+                    }
                 } else {
                     null
                 }
@@ -1508,6 +1609,7 @@ class AppState internal constructor(
                         input = values.getOrNull(153) as? String ?: "",
                         error = values.getOrNull(154) as? Boolean ?: false,
                     ),
+                    bodyEntry = savedBodyEntry,
                 )
             },
         )

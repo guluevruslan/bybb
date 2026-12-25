@@ -82,15 +82,25 @@ import io.github.guluevruslan.bybb.ui.card.CardAction
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardScreen
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
 import io.github.guluevruslan.bybb.ui.body.BodyActions
+import io.github.guluevruslan.bybb.ui.body.BodyEntryAskSheet
+import io.github.guluevruslan.bybb.ui.body.BodyEntryDraft
+import io.github.guluevruslan.bybb.ui.body.BodyEntryScreen
 import io.github.guluevruslan.bybb.ui.body.BodyNumberSheet
 import io.github.guluevruslan.bybb.ui.body.BodyScreen
 import io.github.guluevruslan.bybb.ui.body.BodySexSheet
 import io.github.guluevruslan.bybb.ui.body.BodySheet
 import io.github.guluevruslan.bybb.ui.body.BodySheetState
 import io.github.guluevruslan.bybb.ui.body.NoBodyActions
+import io.github.guluevruslan.bybb.ui.body.bodyEntryHasErrors
+import io.github.guluevruslan.bybb.ui.body.bodyEntrySaveValues
+import io.github.guluevruslan.bybb.ui.body.bodyEntrySetText
+import io.github.guluevruslan.bybb.ui.body.bodyMarkedDays
 import io.github.guluevruslan.bybb.ui.body.bodyState
+import io.github.guluevruslan.bybb.ui.body.changeBodyEntryDay
 import io.github.guluevruslan.bybb.ui.body.cleanHeightText
+import io.github.guluevruslan.bybb.ui.body.newBodyEntryDraft
 import io.github.guluevruslan.bybb.ui.body.parseHeightMillimetres
+import io.github.guluevruslan.bybb.ui.components.DateSheet
 import io.github.guluevruslan.bybb.ui.components.MenuAction
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
 import io.github.guluevruslan.bybb.ui.components.ReorderItem
@@ -103,9 +113,13 @@ import io.github.guluevruslan.bybb.ui.generated.resources.add_to_program
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.body_birth
 import io.github.guluevruslan.bybb.ui.generated.resources.body_birth_why
+import io.github.guluevruslan.bybb.ui.generated.resources.body_check_marked
+import io.github.guluevruslan.bybb.ui.generated.resources.body_enter_number
 import io.github.guluevruslan.bybb.ui.generated.resources.body_error_birth
 import io.github.guluevruslan.bybb.ui.generated.resources.body_error_height
 import io.github.guluevruslan.bybb.ui.generated.resources.body_height
+import io.github.guluevruslan.bybb.ui.generated.resources.body_saved
+import io.github.guluevruslan.bybb.ui.generated.resources.body_title
 import io.github.guluevruslan.bybb.ui.generated.resources.body_unit_cm
 import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout_confirm
@@ -306,6 +320,9 @@ fun BybbApp(
         val saveChangesFailed = stringResource(Res.string.save_changes_failed)
         val saveExerciseFailed = stringResource(Res.string.save_exercise_failed)
         val saveActivityFailed = stringResource(Res.string.save_activity_failed)
+        val enterNumber = stringResource(Res.string.body_enter_number)
+        val checkMarked = stringResource(Res.string.body_check_marked)
+        val measurementSaved = stringResource(Res.string.body_saved)
         val exerciseHasSets = stringResource(Res.string.exercise_has_sets)
         val startFailed = stringResource(Res.string.start_workout_failed)
         val dailyLimitReached = stringResource(Res.string.daily_workout_limit)
@@ -373,6 +390,8 @@ fun BybbApp(
             state.settingsDraft.wheel,
             state.settingsAppSheet,
             state.bodySheet.sheet,
+            state.bodyEntry?.calendarOpen,
+            state.bodyEntry?.ask,
         )
         var settledLayer by remember { mutableStateOf(layer) }
         val blocked = settledLayer != layer
@@ -786,6 +805,7 @@ fun BybbApp(
         var restBusy by remember { mutableStateOf(false) }
         var deletingSummary by remember { mutableStateOf(false) }
         var settingsBusy by remember { mutableStateOf(false) }
+        var bodyBusy by remember { mutableStateOf(false) }
         val writes = remember { Mutex() }
 
         // The draft and the exercise id survive the card itself: when the card
@@ -843,6 +863,39 @@ fun BybbApp(
                     showMessage(saveChangesFailed)
                 } finally {
                     settingsBusy = false
+                }
+            }
+        }
+
+        fun saveBodyEntry(draft: BodyEntryDraft) {
+            if (bodyBusy) return
+            if (bodyEntryHasErrors(draft)) {
+                showMessage(checkMarked)
+                return
+            }
+            val values = bodyEntrySaveValues(draft)
+            if (values.isEmpty()) {
+                showMessage(enterNumber)
+                return
+            }
+            bodyBusy = true
+            scope.launch {
+                try {
+                    writes.withLock {
+                        withContext(NonCancellable) {
+                            bodyActions.save(draft.day, values, today)
+                        }
+                    }
+                    if (state.screen == AppScreen.BodyEntry && state.bodyEntry != null) {
+                        state.closeBodyEntry()
+                    }
+                    showMessage(measurementSaved)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    showMessage(saveChangesFailed)
+                } finally {
+                    bodyBusy = false
                 }
             }
         }
@@ -1300,13 +1353,57 @@ fun BybbApp(
                             },
                             onWeight = { showMessage(notReady) },
                             onMetric = { showMessage(notReady) },
-                            onRecord = { showMessage(notReady) },
+                            onRecord = { part ->
+                                state.openBodyEntry(
+                                    newBodyEntryDraft(part, today, records, separator),
+                                )
+                            },
                             modifier = if (state.bodySheet.sheet != BodySheet.NONE) {
                                 Modifier.clearAndSetSemantics {}
                             } else {
                                 Modifier
                             },
                         )
+                    }
+
+                    AppScreen.BodyEntry -> {
+                        val draft = state.bodyEntry
+                        val records = bodyRecordsState.value
+                        if (draft != null) {
+                            BodyEntryScreen(
+                                draft = draft,
+                                records = records,
+                                today = today,
+                                decimalSeparator = separator,
+                                backTitle = stringResource(Res.string.body_title),
+                                onBack = state::back,
+                                onOpenDate = {
+                                    state.bodyEntry?.let { current ->
+                                        state.changeBodyEntry(
+                                            current.copy(
+                                                calendarOpen = true,
+                                                calendarMonth = YearMonth.of(current.day),
+                                            ),
+                                        )
+                                    }
+                                },
+                                onField = { metric, text ->
+                                    state.bodyEntry?.let { current ->
+                                        state.changeBodyEntry(
+                                            bodyEntrySetText(current, metric, text),
+                                        )
+                                    }
+                                },
+                                onSave = {
+                                    state.bodyEntry?.let { current -> saveBodyEntry(current) }
+                                },
+                                modifier = if (draft.ask || draft.calendarOpen) {
+                                    Modifier.clearAndSetSemantics {}
+                                } else {
+                                    Modifier
+                                },
+                            )
+                        }
                     }
 
                     AppScreen.SettingsExercises -> {
@@ -3716,6 +3813,56 @@ fun BybbApp(
 
                     BodySheet.NONE -> Unit
                 }
+            }
+
+            val bodyEntryDraft = state.bodyEntry
+            if (
+                state.screen == AppScreen.BodyEntry &&
+                bodyEntryDraft != null &&
+                bodyEntryDraft.calendarOpen
+            ) {
+                val records = bodyRecordsState.value
+                DateSheet(
+                    today = today,
+                    selected = bodyEntryDraft.day,
+                    marked = bodyMarkedDays(records, bodyEntryDraft.part),
+                    month = bodyEntryDraft.calendarMonth ?: YearMonth.of(bodyEntryDraft.day),
+                    onMonth = { target ->
+                        state.bodyEntry?.let { current ->
+                            state.changeBodyEntry(current.copy(calendarMonth = target))
+                        }
+                    },
+                    onSelect = { day ->
+                        state.bodyEntry?.let { current ->
+                            state.changeBodyEntry(
+                                changeBodyEntryDay(current, day, records, separator),
+                            )
+                        }
+                    },
+                    onClose = {
+                        state.bodyEntry?.let { current ->
+                            state.changeBodyEntry(current.copy(calendarOpen = false))
+                        }
+                    },
+                )
+            }
+
+            if (
+                state.screen == AppScreen.BodyEntry &&
+                bodyEntryDraft != null &&
+                bodyEntryDraft.ask
+            ) {
+                BodyEntryAskSheet(
+                    onSave = {
+                        val current = state.bodyEntry
+                        if (current != null) {
+                            state.changeBodyEntry(current.copy(ask = false))
+                            saveBodyEntry(current)
+                        }
+                    },
+                    onDiscard = { state.closeBodyEntry() },
+                    onClose = { state.back() },
+                )
             }
 
             if (blocked) {
