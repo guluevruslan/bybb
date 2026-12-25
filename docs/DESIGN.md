@@ -75,6 +75,7 @@ Agreed as plans on 24 December 2026, not designed yet.
   the picture. Creating a program: name, color and exercises. The name
   is typed right in the coloured card, there is no separate field. Later (minor): choosing the picture of
   the program; for now it is the figure of its first exercise. The program color marks its workouts in the calendar.
+  Coming days of a schedule are shown in the same color, but pale; a missed day stays empty.
   Both forms open empty; the create button works once the required fields are filled (name, and muscle group for an
   exercise). The exercise picker opens with nothing chosen.
   An exercise added from the list or from its card is marked in the list right away, with its rest and step.
