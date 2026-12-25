@@ -23,7 +23,7 @@ class PlannedReminderTest {
                     kotlinx.datetime.DayOfWeek.SATURDAY to LocalTime(0, 15),
                 ),
             ),
-            Reminder.HourBefore,
+            Reminder.Before(60),
         )
         assertEquals(
             PlannedReminder(dateTime(2025, 12, 31, 23, 30), date(2026, 1, 1)),
@@ -47,20 +47,20 @@ class PlannedReminderTest {
     }
 
     @Test
-    fun atDayBeforeBelongsToThePlannedDay() {
-        val schedule = Schedule(Repeat.Monthly(setOf(1)), Reminder.DayBeforeAtTwenty)
+    fun atReminderIsOnThePlannedDay() {
+        val schedule = Schedule(Repeat.Monthly(setOf(1)), Reminder.At(LocalTime(20, 0)))
         assertEquals(
-            PlannedReminder(dateTime(2026, 1, 31, 20, 0), date(2026, 2, 1)),
+            PlannedReminder(dateTime(2026, 2, 1, 20, 0), date(2026, 2, 1)),
             nextPlannedReminder(schedule, dateTime(2026, 1, 31, 19, 59), null),
         )
         // Across a year boundary.
         assertEquals(
-            PlannedReminder(dateTime(2025, 12, 31, 20, 0), date(2026, 1, 1)),
+            PlannedReminder(dateTime(2026, 1, 1, 20, 0), date(2026, 1, 1)),
             nextPlannedReminder(schedule, dateTime(2025, 12, 31, 12, 0), null),
         )
         // A program done on the planned day has no reminder.
         assertEquals(
-            PlannedReminder(dateTime(2026, 2, 28, 20, 0), date(2026, 3, 1)),
+            PlannedReminder(dateTime(2026, 3, 1, 20, 0), date(2026, 3, 1)),
             nextPlannedReminder(schedule, dateTime(2026, 2, 1, 8, 0), date(2026, 2, 1)),
         )
     }
@@ -74,7 +74,7 @@ class PlannedReminderTest {
                     kotlinx.datetime.DayOfWeek.THURSDAY to LocalTime(19, 0),
                 ),
             ),
-            Reminder.HalfHourBefore,
+            Reminder.Before(30),
         )
         // 1 January 2026 is Thursday.
         assertEquals(
@@ -91,7 +91,7 @@ class PlannedReminderTest {
     fun everyDaysReminderKeepsItsPlannedDay() {
         val schedule = Schedule(
             Repeat.EveryDays(3, LocalTime(10, 0)),
-            Reminder.HalfHourBefore,
+            Reminder.Before(30),
         )
         assertEquals(
             PlannedReminder(dateTime(2026, 1, 20, 9, 30), date(2026, 1, 20)),
@@ -110,10 +110,10 @@ class PlannedReminderTest {
 
         val dayOnly = Schedule(
             Repeat.EveryDays(3),
-            Reminder.DayBeforeAtTwenty,
+            Reminder.At(LocalTime(20, 0)),
         )
         assertEquals(
-            PlannedReminder(dateTime(2026, 1, 3, 20, 0), date(2026, 1, 4)),
+            PlannedReminder(dateTime(2026, 1, 4, 20, 0), date(2026, 1, 4)),
             nextPlannedReminder(dayOnly, dateTime(2026, 1, 3, 10, 0), date(2026, 1, 1)),
         )
     }
@@ -122,7 +122,7 @@ class PlannedReminderTest {
     fun monthlyReminderKeepsItsPlannedDay() {
         val schedule = Schedule(
             Repeat.Monthly(setOf(31), LocalTime(9, 0)),
-            Reminder.HourBefore,
+            Reminder.Before(60),
         )
         // February has no 31st, so the last day of February is planned.
         assertEquals(

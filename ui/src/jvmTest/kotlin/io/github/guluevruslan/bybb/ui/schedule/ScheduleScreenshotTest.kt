@@ -1,13 +1,15 @@
 package io.github.guluevruslan.bybb.ui.schedule
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
-import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
-import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.saveStableScreenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.testing.testScene
@@ -18,59 +20,50 @@ import java.util.Locale
 import kotlin.test.Test
 
 class ScheduleScreenshotTest {
-    private val ru = Locale.forLanguageTag("ru")
-
-    private val weekRu = ScheduleDraft(
+    private val offRu = ScheduleDraft(
         mode = ScheduleMode.WEEK,
         days = setOf(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY),
         timed = true,
         minutes = 1140,
-        reminder = ReminderChoice.HOUR_BEFORE,
+        reminder = ReminderChoice.OFF,
     )
 
-    private val monthRu = ScheduleDraft(
+    private val leadRu = ScheduleDraft(
+        mode = ScheduleMode.WEEK,
+        days = setOf(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY),
+        timed = true,
+        minutes = 1140,
+        reminder = ReminderChoice.LEAD,
+        ownLead = 90,
+    )
+
+    private val anyRu = ScheduleDraft(
         mode = ScheduleMode.MONTH,
         dates = setOf(1, 15, 31),
         timed = false,
+        reminder = ReminderChoice.AT,
+        ownTime = 540,
     )
 
-    private val everyRu = ScheduleDraft(
-        mode = ScheduleMode.EVERY,
-        everyDays = 3,
-        timed = true,
-        minutes = 1140,
-        reminder = ReminderChoice.HOUR_BEFORE,
-    )
-
-    private val daysRu = ScheduleDraft(
+    private val lateRu = ScheduleDraft(
         mode = ScheduleMode.WEEK,
-        days = setOf(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY),
+        days = setOf(DayOfWeek.TUESDAY),
         timed = true,
         minutes = 1140,
-        perDay = true,
-        dayMinutes = mapOf(DayOfWeek.SATURDAY to 660),
-        reminder = ReminderChoice.HOUR_BEFORE,
-    )
-
-    private val weekEn = ScheduleDraft(
-        mode = ScheduleMode.WEEK,
-        days = setOf(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY),
-        timed = true,
-        minutes = 1140,
-        reminder = ReminderChoice.HOUR_BEFORE,
+        reminder = ReminderChoice.AT,
+        ownTime = 1200,
     )
 
     @Composable
     private fun Screen(
         draft: ScheduleDraft,
         programName: String,
-        backTitle: String = programName,
         sheet: ScheduleSheetState = ScheduleSheetState.None,
     ) {
         ScheduleScreen(
             draft = draft,
             sheet = sheet,
-            backTitle = backTitle,
+            backTitle = programName,
             programName = programName,
             onBack = {},
             onDraft = {},
@@ -80,118 +73,102 @@ class ScheduleScreenshotTest {
     }
 
     @Test
-    fun scheduleWeekRu() = screenshots("schedule-week-ru") {
-        Screen(weekRu, "Ноги дома")
-    }
-
-    @Test
-    fun scheduleMonthRu() = screenshots("schedule-month-ru") {
-        Screen(monthRu, "Замеры силы")
-    }
-
-    @Test
-    fun scheduleReminderRu() = screenshots("schedule-reminder-ru") {
-        Screen(weekRu, "Ноги дома", sheet = ScheduleSheetState.Reminder)
-    }
-
-    @Test
-    fun scheduleReminderOwnRu() = screenshots(
-        name = "schedule-reminder-own-ru",
-        screens = listOf(TestScreen.NORMAL, TestScreen.BIG_FONT),
-    ) {
-        Screen(
-            monthRu.copy(
-                reminder = ReminderChoice.OWN,
-                ownTime = 480,
-                ownDayBefore = true,
-            ),
-            "Замеры силы",
-            sheet = ScheduleSheetState.Reminder,
-        )
-    }
-
-    @Test
-    fun scheduleNoneRu() = screenshots(
-        name = "schedule-none-ru",
+    fun scheduleOffRu() = screenshots(
+        name = "schedule-off",
         screens = listOf(TestScreen.NORMAL),
     ) {
-        Screen(ScheduleDraft(), "Ноги дома")
+        Screen(offRu, "Ноги дома")
     }
 
     @Test
-    fun scheduleEveryRu() = screenshots(
-        name = "schedule-every-ru",
-        screens = listOf(TestScreen.NORMAL),
+    fun scheduleReminderLeadRu() = screenshots(
+        name = "schedule-reminder-lead",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NARROW, TestScreen.BIG_FONT, TestScreen.NORMAL_DARK),
     ) {
-        Screen(everyRu, "Ноги дома")
+        Screen(leadRu, "Ноги дома")
     }
 
     @Test
-    fun scheduleDaysRu() = screenshots(
-        name = "schedule-days-ru",
-        screens = listOf(TestScreen.NORMAL),
-    ) {
-        Screen(daysRu, "Ноги дома")
-    }
-
-    @Test
-    fun scheduleEmptyRu() = screenshots(
-        name = "schedule-empty-ru",
-        screens = listOf(TestScreen.NORMAL),
-    ) {
-        Screen(ScheduleDraft(mode = ScheduleMode.WEEK), "Ноги дома")
-    }
-
-    @Test
-    fun scheduleWeekEn() = screenshots(
-        name = "schedule-week-en",
+    fun scheduleReminderLeadEn() = screenshots(
+        name = "schedule-reminder-lead-en",
         locale = Locale.ENGLISH,
         screens = listOf(TestScreen.NORMAL),
     ) {
-        Screen(weekEn, "Home legs")
+        Screen(leadRu, "Home legs")
     }
 
     @Test
-    fun scheduleMonthEndRu() = withLocale(ru) {
-        listOf(TestScreen.NARROW, TestScreen.LANDSCAPE, TestScreen.BIG_FONT).forEach { screen ->
-            scrolledMonthScreenshot(screen)
-        }
+    fun scheduleReminderAnyRu() = screenshots(
+        name = "schedule-reminder-any",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        Screen(anyRu, "Замеры силы")
     }
 
-    private fun scrolledMonthScreenshot(screen: TestScreen) {
+    @Test
+    fun reminderLateRu() = withLocale(Locale.forLanguageTag("ru")) {
+        val screen = TestScreen.NORMAL
         val scene = testScene(
             width = screen.width,
             height = screen.height,
             density = Density(1f, screen.fontScale),
         ) {
             BybbTheme(dark = screen.dark) {
-                Screen(monthRu, "Замеры силы")
+                Screen(lateRu, "Ноги дома", sheet = ScheduleSheetState(ScheduleSheet.AT))
             }
         }
         try {
-            scene.frame(FRAME_NANO)
-            scene.frame(FRAME_NANO)
-            val position = Offset(screen.width / 2f, screen.height / 2f)
-            repeat(200) {
-                scene.sendPointerEvent(
-                    eventType = PointerEventType.Scroll,
-                    position = position,
-                    scrollDelta = Offset(0f, 10f),
-                )
-                scene.frame(FRAME_NANO)
+            var time = 1_000_000_000L
+            var pointerTime = 1_000L
+            fun frame(stepNanos: Long = 16_000_000L) {
+                time += stepNanos
+                scene.frame(time)
             }
-            scene.sendPointerEvent(
-                eventType = PointerEventType.Exit,
-                position = Offset(-100f, -100f),
-            )
-            scene.frame(FRAME_NANO)
-            var time = FRAME_NANO
-            saveStableScreenshot("schedule-month-end-ru-${screen.name.lowercase()}.png") {
+            repeat(3) { frame() }
+            // The sheet opens at 18:00, one hour before the start: drag to 19:00 to show the error.
+            val bounds = scene.handle("Часы").boundsInRoot
+            val start = bounds.center
+            val end = Offset(start.x, start.y - 48f)
+            pointerTime += 50
+            scene.sendPointerEvent(PointerEventType.Press, start, timeMillis = pointerTime)
+            frame()
+            for (step in 1..2) {
+                pointerTime += 100
+                scene.sendPointerEvent(
+                    PointerEventType.Move,
+                    Offset(start.x, start.y + (end.y - start.y) * step / 2f),
+                    timeMillis = pointerTime,
+                )
+                frame()
+            }
+            pointerTime += 300
+            scene.sendPointerEvent(PointerEventType.Move, end, timeMillis = pointerTime)
+            frame()
+            pointerTime += 200
+            scene.sendPointerEvent(PointerEventType.Release, end, timeMillis = pointerTime)
+            frame()
+            repeat(10) { frame() }
+            saveStableScreenshot("reminder-late-${screen.name.lowercase()}.png") {
                 time += 200_000_000L
                 scene.frame(time)
             }
         } finally {
             scene.closeFrames()
         }
+    }
+
+    private fun ImageComposeScene.handle(description: String): SemanticsNode {
+        val nodes = mutableListOf<SemanticsNode>()
+        fun visit(node: SemanticsNode) {
+            nodes += node
+            node.children.forEach(::visit)
+        }
+        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+        return nodes.firstOrNull { node ->
+            node.config.getOrElseNullable(
+                SemanticsProperties.ContentDescription,
+                { null },
+            )?.any { it == description } == true
+        } ?: error("Handle '$description' was not found")
     }
 }

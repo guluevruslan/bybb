@@ -23,10 +23,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -40,9 +45,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.hours_label
 import io.github.guluevruslan.bybb.ui.generated.resources.minutes_wheel_label
 import io.github.guluevruslan.bybb.ui.generated.resources.seconds_wheel_label
 import io.github.guluevruslan.bybb.ui.generated.resources.time_sheet_cancel
-import io.github.guluevruslan.bybb.ui.generated.resources.time_sheet_day_before
 import io.github.guluevruslan.bybb.ui.generated.resources.time_sheet_done
-import io.github.guluevruslan.bybb.ui.generated.resources.time_sheet_on_day
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -96,16 +99,18 @@ fun TimeSheet(
     second: Int,
     kind: TimeSheetKind,
     onCancel: () -> Unit,
-    onDone: (first: Int, second: Int, dayBefore: Boolean) -> Unit,
-    dayBefore: Boolean? = null,
+    onDone: (first: Int, second: Int) -> Unit,
     onClear: (() -> Unit)? = null,
     clearText: String = "",
     errorText: String? = null,
+    problemText: String? = null,
+    isProblem: ((first: Int, second: Int) -> Boolean)? = null,
     modifier: Modifier = Modifier,
 ) {
     var chosenFirst by rememberSaveable { mutableStateOf(WheelMath.wrap(first, kind.firstSize)) }
     var chosenSecond by rememberSaveable { mutableStateOf(WheelMath.wrap(second, kind.secondSize)) }
-    var chosenDayBefore by rememberSaveable { mutableStateOf(dayBefore ?: false) }
+    val hasProblem = problemText != null && (isProblem?.invoke(chosenFirst, chosenSecond) ?: true)
+    val canDone = !hasProblem
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val visibleRows = if (maxHeight < 480.dp) 3 else 5
@@ -115,12 +120,6 @@ fun TimeSheet(
             spacing = 14.dp,
         ) {
             SheetTitle(title)
-            if (dayBefore != null) {
-                DayChoice(
-                    dayBefore = chosenDayBefore,
-                    onDayBefore = { chosenDayBefore = it },
-                )
-            }
             WheelRow(
                 kind = kind,
                 first = chosenFirst,
@@ -145,9 +144,36 @@ fun TimeSheet(
                     textAlign = TextAlign.Center,
                 )
             }
+            if (problemText != null) {
+                val colors = BybbTheme.colors
+                val typography = BybbTheme.typography
+                val problemModifier = if (hasProblem) {
+                    Modifier
+                        .fillMaxWidth()
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                } else {
+                    Modifier
+                        .fillMaxWidth()
+                        .alpha(0f)
+                        .clearAndSetSemantics {}
+                }
+                Text(
+                    text = problemText,
+                    modifier = problemModifier,
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W600,
+                        fontSize = 15.sp,
+                        lineHeight = 20.sp,
+                    ),
+                    color = colors.destructiveText,
+                    textAlign = TextAlign.Center,
+                )
+            }
             SheetButtons(
                 onCancel = onCancel,
-                onDone = { onDone(chosenFirst, chosenSecond, chosenDayBefore) },
+                onDone = { if (canDone) onDone(chosenFirst, chosenSecond) },
+                doneEnabled = canDone,
             )
             if (onClear != null) {
                 ClearButton(text = clearText, onClick = onClear)
@@ -171,34 +197,6 @@ internal fun SheetTitle(title: String) {
         ),
         color = colors.text,
     )
-}
-
-@Composable
-private fun DayChoice(
-    dayBefore: Boolean,
-    onDayBefore: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        ChoiceChip(
-            text = stringResource(Res.string.time_sheet_on_day),
-            selected = !dayBefore,
-            onClick = { onDayBefore(false) },
-            modifier = Modifier.weight(1f),
-            fontSize = 15.sp,
-            lineHeight = 20.sp,
-        )
-        ChoiceChip(
-            text = stringResource(Res.string.time_sheet_day_before),
-            selected = dayBefore,
-            onClick = { onDayBefore(true) },
-            modifier = Modifier.weight(1f),
-            fontSize = 15.sp,
-            lineHeight = 20.sp,
-        )
-    }
 }
 
 @Composable
@@ -288,6 +286,7 @@ private fun SeparatorBox(text: String, style: TextStyle) {
 private fun SheetButtons(
     onCancel: () -> Unit,
     onDone: () -> Unit,
+    doneEnabled: Boolean = true,
 ) {
     val colors = BybbTheme.colors
     Row(
@@ -303,9 +302,10 @@ private fun SheetButtons(
         )
         SheetButton(
             text = stringResource(Res.string.time_sheet_done),
-            background = colors.primaryFill,
-            textColor = MaterialTheme.colorScheme.onPrimary,
+            background = if (doneEnabled) colors.primaryFill else colors.field,
+            textColor = if (doneEnabled) MaterialTheme.colorScheme.onPrimary else colors.secondaryText,
             onClick = onDone,
+            enabled = doneEnabled,
             modifier = Modifier.weight(1f),
         )
     }
@@ -318,6 +318,7 @@ private fun SheetButton(
     textColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val typography = BybbTheme.typography
     Box(
@@ -325,7 +326,7 @@ private fun SheetButton(
             .heightIn(min = 56.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(background)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {

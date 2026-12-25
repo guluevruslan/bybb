@@ -454,6 +454,11 @@ class WorkoutAddTest {
         controller.clock.settle(scene)
     }
 
+    private fun search(controller: Controller, query: String) {
+        controller.state.query = query
+        controller.clock.settle(controller.scene!!)
+    }
+
     private fun openEdit(controller: Controller) {
         openWorkout(controller)
         clickText(controller, "Изменить")
@@ -500,6 +505,7 @@ class WorkoutAddTest {
         settleAfter: Boolean = true,
     ) {
         val scene = controller.scene!!
+        search(controller, name)
         val node = scene.scrollUntilDescription(controller.clock, "Добавить: $name")
         controller.clock.click(scene, node.boundsInRoot.center)
         waitUntil(scene, controller.clock, "item sheet") {
@@ -513,11 +519,14 @@ class WorkoutAddTest {
 
     private fun openOwnFromPicker(controller: Controller) {
         val scene = controller.scene!!
+        search(controller, "абв")
         val node = scene.scrollUntilText(controller.clock, "Создать своё упражнение")
         controller.clock.click(scene, node.boundsInRoot.center)
         waitUntil(scene, controller.clock, "own form") {
             controller.state.screen == AppScreen.OwnExercise
         }
+        controller.clock.settle(scene)
+        controller.state.query = ""
         controller.clock.settle(scene)
     }
 
@@ -540,11 +549,16 @@ class WorkoutAddTest {
             assertTrue(scene.hasText("Спина"))
             assertTrue(scene.hasText("Для тренировки «Спина»"))
             assertTrue(scene.hasText("Готово, выбрано: 2"))
+            search(controller, "Тяга штанги в наклоне")
             assertTrue(scene.hasDescription("Убрать: Тяга штанги в наклоне"))
+            search(controller, "Приседание со штангой")
             assertTrue(scene.hasDescription("Добавить: Приседание со штангой"))
+            search(controller, "")
             clickText(controller, "Занятия")
             controller.clock.settle(scene)
+            search(controller, "Йога")
             assertTrue(scene.hasDescription("Убрать: Йога"))
+            search(controller, "")
             clickText(controller, "Спина")
             controller.clock.settle(scene)
             assertEquals(AppScreen.Workout, controller.state.screen)
@@ -559,7 +573,9 @@ class WorkoutAddTest {
             openPicker(editController)
             assertTrue(scene.hasText("Изменить тренировку"))
             assertTrue(scene.hasText("Для тренировки «Спина»"))
+            search(editController, "Тяга штанги в наклоне")
             assertTrue(scene.hasDescription("Убрать: Тяга штанги в наклоне"))
+            search(editController, "")
             clickText(editController, "Изменить тренировку")
             editController.clock.settle(scene)
             assertEquals(AppScreen.EditWorkout, editController.state.screen)
@@ -607,6 +623,7 @@ class WorkoutAddTest {
             // Timed with preparation.
             addFromPicker(controller, "Планка")
             // Activity with planned minutes.
+            search(controller, "")
             clickText(controller, "Занятия")
             controller.clock.settle(scene)
             addFromPicker(controller, "Растяжка")
@@ -666,6 +683,7 @@ class WorkoutAddTest {
             val gate = CompletableDeferred<Unit>()
             controller.actions.removeGate = gate
 
+            search(controller, "Тяга штанги в наклоне")
             clickDescription(controller, "Убрать: Тяга штанги в наклоне")
             controller.clock.render(scene)
             assertTrue(scene.hasDescription("Добавить: Тяга штанги в наклоне"))
@@ -676,6 +694,7 @@ class WorkoutAddTest {
             }
             controller.clock.settle(scene)
 
+            search(controller, "Приседание со штангой")
             clickDescription(controller, "Убрать: Приседание со штангой")
             assertTrue(scene.hasText("В упражнении уже есть подходы"))
             assertEquals(listOf("i-row"), controller.actions.removed)
@@ -721,6 +740,7 @@ class WorkoutAddTest {
             controller.clock.settle(scene)
 
             openPicker(controller)
+            search(controller, "Тяга штанги в наклоне")
             clickDescription(controller, "Убрать: Тяга штанги в наклоне")
             assertTrue(scene.hasText("В упражнении уже есть подходы"))
             assertTrue(controller.actions.removed.isEmpty())
@@ -845,6 +865,7 @@ class WorkoutAddTest {
             openWorkout(controller)
             val scene = controller.scene!!
             openPicker(controller)
+            search(controller, "Приседание со штангой")
             clickText(controller, "Приседание со штангой")
             waitUntil(scene, controller.clock, "card") {
                 controller.state.screen == AppScreen.Card && scene.hasText("Добавить в тренировку")
@@ -881,6 +902,7 @@ class WorkoutAddTest {
             openWorkout(controller)
             val scene = controller.scene!!
             openPicker(controller)
+            search(controller, "Приседание со штангой")
             clickDescription(controller, "Добавить: Приседание со штангой")
             waitUntil(scene, controller.clock, "sheet open") {
                 controller.state.sheet != null
@@ -937,6 +959,7 @@ class WorkoutAddTest {
             openWorkout(controller)
             val scene = controller.scene!!
             openPicker(controller)
+            search(controller, "Приседание со штангой")
             clickText(controller, "Приседание со штангой")
             waitUntil(scene, controller.clock, "card") { controller.state.screen == AppScreen.Card }
             controller.clock.settle(scene)
@@ -955,6 +978,7 @@ class WorkoutAddTest {
             openEdit(editController)
             val scene = editController.scene!!
             openPicker(editController)
+            search(editController, "Приседание со штангой")
             clickDescription(editController, "Добавить: Приседание со штангой")
             waitUntil(scene, editController.clock, "edit sheet") {
                 editController.state.sheet != null
@@ -981,6 +1005,7 @@ class WorkoutAddTest {
             openWorkout(controller)
             val scene = controller.scene!!
             openPicker(controller)
+            search(controller, "Приседание со штангой")
             clickText(controller, "Приседание со штангой")
             waitUntil(scene, controller.clock, "card") { controller.state.screen == AppScreen.Card }
             controller.clock.settle(scene)
@@ -1030,12 +1055,14 @@ class WorkoutAddTest {
         assertClosesToHome { controller, _ -> openPicker(controller) }
         assertClosesToHome { controller, scene ->
             openPicker(controller)
+            search(controller, "Приседание со штангой")
             clickText(controller, "Приседание со штангой")
             waitUntil(scene, controller.clock, "card") { controller.state.screen == AppScreen.Card }
             controller.clock.settle(scene)
         }
         assertClosesToHome { controller, scene ->
             openPicker(controller)
+            search(controller, "Приседание со штангой")
             clickDescription(controller, "Добавить: Приседание со штангой")
             waitUntil(scene, controller.clock, "sheet") { controller.state.sheet != null }
             controller.clock.settle(scene)

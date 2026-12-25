@@ -72,7 +72,7 @@ import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
-import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.choose_exercise
 import io.github.guluevruslan.bybb.ui.generated.resources.color_hint

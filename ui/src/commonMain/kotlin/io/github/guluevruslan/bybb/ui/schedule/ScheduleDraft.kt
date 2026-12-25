@@ -9,13 +9,9 @@ import kotlinx.datetime.LocalTime
 enum class ScheduleMode { NONE, WEEK, EVERY, MONTH }
 
 enum class ReminderChoice {
-    HOUR_BEFORE,
-    HALF_HOUR_BEFORE,
-    AT_START,
-    MORNING,
-    EVENING,
-    OWN,
     OFF,
+    LEAD,
+    AT,
 }
 
 enum class ScheduleProblem { NO_DAYS, NO_DATES }
@@ -49,10 +45,9 @@ data class ScheduleDraft(
     val minutes: Int = 1140,
     val perDay: Boolean = false,
     val dayMinutes: Map<DayOfWeek, Int> = emptyMap(),
-    val reminder: ReminderChoice = ReminderChoice.MORNING,
-    val ownLead: Int = 90,
-    val ownTime: Int = 480,
-    val ownDayBefore: Boolean = false,
+    val reminder: ReminderChoice = ReminderChoice.OFF,
+    val ownLead: Int = 60,
+    val ownTime: Int = 540,
 ) {
     val showsPerDay: Boolean
         get() = timed && mode == ScheduleMode.WEEK &&
@@ -60,6 +55,30 @@ data class ScheduleDraft(
 
     val separateTimes: Boolean
         get() = perDay && showsPerDay
+
+    /** The smallest start time of the chosen days, or null without a time. */
+    val earliestStart: Int?
+        get() = when {
+            !timed -> null
+            separateTimes -> days.minOfOrNull { minutesOn(it) } ?: minutes
+            else -> minutes
+        }
+
+    fun reminderTimeProblem(minutes: Int): Boolean =
+        timed && minutes >= (earliestStart ?: MINUTES_IN_DAY)
+
+    /**
+     * The time the reminder wheel opens at: the stored time when it is valid, otherwise one hour
+     * before the earliest start, not below 0:00. With a start at 0:00 there is no valid time,
+     * so the wheel opens at 0:00.
+     */
+    val initialReminderTime: Int
+        get() {
+            val earliest = earliestStart
+            val stored = ownTime.coerceIn(0, MINUTES_IN_DAY - 1)
+            if (earliest == null || stored < earliest) return stored
+            return (earliest - 60).coerceAtLeast(0)
+        }
 
     fun minutesOn(day: DayOfWeek): Int = dayMinutes[day] ?: minutes
 
@@ -74,7 +93,7 @@ data class ScheduleDraft(
 
     fun toggleDay(day: DayOfWeek): ScheduleDraft = copy(
         days = if (day in days) days - day else days + day,
-    )
+    ).fixReminderTime()
 
     fun toggleDate(date: Int): ScheduleDraft = copy(
         dates = if (date in dates) dates - date else dates + date,
@@ -84,52 +103,39 @@ data class ScheduleDraft(
         everyDays = (everyDays + delta).coerceIn(1, 30),
     )
 
-    fun withPerDay(perDay: Boolean): ScheduleDraft = copy(perDay = perDay)
+    fun withPerDay(perDay: Boolean): ScheduleDraft =
+        copy(perDay = perDay).fixReminderTime()
 
     fun withReminder(reminder: ReminderChoice): ScheduleDraft = copy(reminder = reminder)
 
-    fun withTime(minutes: Int): ScheduleDraft {
-        val adjusted = if (!timed) {
-            when (reminder) {
-                ReminderChoice.MORNING, ReminderChoice.EVENING -> ReminderChoice.HOUR_BEFORE
-                else -> reminder
-            }
-        } else {
-            reminder
-        }
-        return copy(
-            timed = true,
-            minutes = minutes.coerceIn(0, MINUTES_IN_DAY - 1),
-            reminder = adjusted,
-        )
-    }
+    fun withTime(minutes: Int): ScheduleDraft =
+        copy(timed = true, minutes = minutes.coerceIn(0, MINUTES_IN_DAY - 1)).fixReminderTime()
 
     fun withoutTime(): ScheduleDraft {
-        val adjusted = when (reminder) {
-            ReminderChoice.HOUR_BEFORE,
-            ReminderChoice.HALF_HOUR_BEFORE,
-            ReminderChoice.AT_START,
-            -> ReminderChoice.MORNING
-
-            else -> reminder
-        }
+        val adjusted = if (reminder == ReminderChoice.LEAD) ReminderChoice.AT else reminder
         return copy(timed = false, perDay = false, reminder = adjusted)
     }
 
     fun withDayTime(day: DayOfWeek, minutes: Int): ScheduleDraft = copy(
         dayMinutes = dayMinutes + (day to minutes.coerceIn(0, MINUTES_IN_DAY - 1)),
-    )
+    ).fixReminderTime()
 
     fun withOwnLead(minutes: Int): ScheduleDraft = copy(
-        reminder = ReminderChoice.OWN,
+        reminder = ReminderChoice.LEAD,
         ownLead = minutes.coerceIn(1, MINUTES_IN_DAY - 1),
     )
 
-    fun withOwnTime(minutes: Int, dayBefore: Boolean): ScheduleDraft = copy(
-        reminder = ReminderChoice.OWN,
+    fun withOwnTime(minutes: Int): ScheduleDraft = copy(
+        reminder = ReminderChoice.AT,
         ownTime = minutes.coerceIn(0, MINUTES_IN_DAY - 1),
-        ownDayBefore = dayBefore,
     )
+
+    private fun fixReminderTime(): ScheduleDraft =
+        if (reminder == ReminderChoice.AT && reminderTimeProblem(ownTime)) {
+            copy(reminder = ReminderChoice.LEAD)
+        } else {
+            this
+        }
 
     fun toSchedule(): Schedule? {
         if (mode == ScheduleMode.NONE || problem != null) return null
@@ -157,43 +163,18 @@ data class ScheduleDraft(
                 Repeat.Monthly(valid, time)
             }
         }
+        val lead = ownLead.coerceIn(1, MINUTES_IN_DAY - 1)
         val reminderValue = when (reminder) {
             ReminderChoice.OFF -> Reminder.None
-
-            ReminderChoice.OWN -> if (timed) {
-                Reminder.Before(ownLead.coerceIn(1, MINUTES_IN_DAY - 1))
+            ReminderChoice.LEAD -> if (timed) {
+                Reminder.Before(lead)
             } else {
-                Reminder.At(clockTime(ownTime), ownDayBefore)
+                Reminder.At(clockTime(ownTime))
             }
-
-            ReminderChoice.HOUR_BEFORE -> if (timed) {
-                Reminder.Before(60)
+            ReminderChoice.AT -> if (timed && reminderTimeProblem(ownTime)) {
+                Reminder.Before(lead)
             } else {
-                Reminder.At(LocalTime(9, 0))
-            }
-
-            ReminderChoice.HALF_HOUR_BEFORE -> if (timed) {
-                Reminder.Before(30)
-            } else {
-                Reminder.At(LocalTime(9, 0))
-            }
-
-            ReminderChoice.AT_START -> if (timed) {
-                Reminder.Before(0)
-            } else {
-                Reminder.At(LocalTime(9, 0))
-            }
-
-            ReminderChoice.MORNING -> if (timed) {
-                Reminder.Before(60)
-            } else {
-                Reminder.At(LocalTime(9, 0))
-            }
-
-            ReminderChoice.EVENING -> if (timed) {
-                Reminder.Before(60)
-            } else {
-                Reminder.At(LocalTime(20, 0), dayBefore = true)
+                Reminder.At(clockTime(ownTime))
             }
         }
         return Schedule(repeat, reminderValue)
@@ -247,25 +228,18 @@ fun Schedule?.toDraft(): ScheduleDraft {
             minutes = repeat.time?.let(::minutesOf) ?: ScheduleDraft().minutes,
         )
     }
-    return when (val choice = reminder) {
+    return when (val value = reminder) {
         Reminder.None -> base.copy(reminder = ReminderChoice.OFF)
 
-        is Reminder.Before -> when (choice.minutes) {
-            60 -> base.copy(reminder = ReminderChoice.HOUR_BEFORE)
-            30 -> base.copy(reminder = ReminderChoice.HALF_HOUR_BEFORE)
-            0 -> base.copy(reminder = ReminderChoice.AT_START)
-            else -> base.copy(reminder = ReminderChoice.OWN, ownLead = choice.minutes)
-        }
+        is Reminder.Before -> base.copy(
+            reminder = ReminderChoice.LEAD,
+            ownLead = value.minutes.coerceIn(1, ScheduleDraft.MINUTES_IN_DAY - 1),
+        )
 
-        is Reminder.At -> when {
-            !choice.dayBefore && choice.time == LocalTime(9, 0) -> base.copy(reminder = ReminderChoice.MORNING)
-            choice.dayBefore && choice.time == LocalTime(20, 0) -> base.copy(reminder = ReminderChoice.EVENING)
-            else -> base.copy(
-                reminder = ReminderChoice.OWN,
-                ownTime = minutesOf(choice.time),
-                ownDayBefore = choice.dayBefore,
-            )
-        }
+        is Reminder.At -> base.copy(
+            reminder = ReminderChoice.AT,
+            ownTime = minutesOf(value.time),
+        )
     }
 }
 

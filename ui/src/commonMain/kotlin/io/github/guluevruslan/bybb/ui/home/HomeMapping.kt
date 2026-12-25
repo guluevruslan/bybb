@@ -7,11 +7,10 @@ import io.github.guluevruslan.bybb.core.schedule.timeOn
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
-import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import kotlinx.datetime.LocalDate
 
-fun figureMove(key: String?): FigureMove =
-    FigureMove.entries.firstOrNull { it.key == key } ?: FigureMove.NONE
+fun figureMove(key: String?): FigureMove = FigureMove.byKey(key)
 
 fun firstFigureMove(moves: List<FigureMove?>): FigureMove =
     moves.firstOrNull { it != null && it != FigureMove.NONE } ?: FigureMove.NONE

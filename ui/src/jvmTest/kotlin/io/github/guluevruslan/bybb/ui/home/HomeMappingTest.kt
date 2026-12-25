@@ -16,7 +16,7 @@ import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
-import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime

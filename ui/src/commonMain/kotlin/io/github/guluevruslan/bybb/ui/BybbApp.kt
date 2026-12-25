@@ -119,7 +119,7 @@ import io.github.guluevruslan.bybb.ui.components.ReorderItem
 import io.github.guluevruslan.bybb.ui.components.TextSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheetKind
-import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_program
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_workout
@@ -155,10 +155,14 @@ import io.github.guluevruslan.bybb.ui.generated.resources.delete_workout_note
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_workout_question
 import io.github.guluevruslan.bybb.ui.generated.resources.edit_program
 import io.github.guluevruslan.bybb.ui.generated.resources.edit_workout
+import io.github.guluevruslan.bybb.ui.generated.resources.equipment_ab_wheel
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_barbell
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_bodyweight
+import io.github.guluevruslan.bybb.ui.generated.resources.equipment_cable
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_dumbbells
+import io.github.guluevruslan.bybb.ui.generated.resources.equipment_kettlebell
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_machine
+import io.github.guluevruslan.bybb.ui.generated.resources.equipment_pullup_bar
 import io.github.guluevruslan.bybb.ui.generated.resources.exercise_has_sets
 import io.github.guluevruslan.bybb.ui.generated.resources.log_note
 import io.github.guluevruslan.bybb.ui.generated.resources.make_copy
@@ -3418,6 +3422,7 @@ fun BybbApp(
                                             details = catalogDetails(entry, state.query, localeLanguage),
                                             move = figureMove(entry.move),
                                             chosen = entry.id in selected,
+                                            activityGroup = entry.activityGroup,
                                         )
                                     },
                                     chosenCount = selected.size,
@@ -3489,6 +3494,7 @@ fun BybbApp(
                                             },
                                             move = figureMove(entry.move),
                                             chosen = false,
+                                            activityGroup = entry.activityGroup,
                                         )
                                     },
                                     chosenCount = 0,
@@ -3529,6 +3535,7 @@ fun BybbApp(
                                             details = catalogDetails(entry, state.query, localeLanguage),
                                             move = figureMove(entry.move),
                                             chosen = program.items.any { it.exerciseId == entry.id },
+                                            activityGroup = entry.activityGroup,
                                         )
                                     },
                                     chosenCount = program.items.size,
@@ -3599,6 +3606,7 @@ fun BybbApp(
                                         details = catalogDetails(entry, state.query, localeLanguage),
                                         move = figureMove(entry.move),
                                         chosen = state.items.any { it.exerciseId == entry.id },
+                                        activityGroup = entry.activityGroup,
                                     )
                                 },
                                 chosenCount = state.items.size,
@@ -3734,7 +3742,7 @@ fun BybbApp(
                     second = sheetDraft.restSeconds % 60,
                     kind = TimeSheetKind.MINUTES,
                     onCancel = state::back,
-                    onDone = { first, second, _ ->
+                    onDone = { first, second ->
                         state.changeSheet(sheetDraft.withRest(first * 60 + second))
                         state.restSheet = false
                     },
@@ -3755,7 +3763,7 @@ fun BybbApp(
                                 second = settingsSheetDraft.restSeconds % 60,
                                 kind = TimeSheetKind.MINUTES,
                                 onCancel = state::closeSettingsWheel,
-                                onDone = { first, second, _ ->
+                                onDone = { first, second ->
                                     state.changeSettingsDraft(
                                         state.settingsDraft
                                             .withRest(first * 60 + second)
@@ -4218,6 +4226,10 @@ private fun equipmentLabel(equipment: Equipment): String? = when (equipment) {
     Equipment.DUMBBELL -> stringResource(Res.string.equipment_dumbbells)
     Equipment.MACHINE -> stringResource(Res.string.equipment_machine)
     Equipment.BODYWEIGHT -> stringResource(Res.string.equipment_bodyweight)
+    Equipment.CABLE -> stringResource(Res.string.equipment_cable)
+    Equipment.KETTLEBELL -> stringResource(Res.string.equipment_kettlebell)
+    Equipment.PULLUP_BAR -> stringResource(Res.string.equipment_pullup_bar)
+    Equipment.AB_WHEEL -> stringResource(Res.string.equipment_ab_wheel)
     Equipment.NONE -> null
 }
 

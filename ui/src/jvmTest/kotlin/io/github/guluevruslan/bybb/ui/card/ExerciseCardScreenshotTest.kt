@@ -8,7 +8,7 @@ import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.data.BestSet
 import io.github.guluevruslan.bybb.ui.components.TextSheet
-import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.card_note_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.log_note

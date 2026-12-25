@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.core.catalog.ActivityGroup
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
@@ -50,6 +51,11 @@ import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SearchField
 import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.activity_group_calm
+import io.github.guluevruslan.bybb.ui.generated.resources.activity_group_games
+import io.github.guluevruslan.bybb.ui.generated.resources.activity_group_gym
+import io.github.guluevruslan.bybb.ui.generated.resources.activity_group_outdoors
+import io.github.guluevruslan.bybb.ui.generated.resources.activity_group_water
 import io.github.guluevruslan.bybb.ui.generated.resources.add_named
 import io.github.guluevruslan.bybb.ui.generated.resources.create_own_activity
 import io.github.guluevruslan.bybb.ui.generated.resources.create_own_exercise
@@ -157,6 +163,7 @@ fun PickerScreen(
                                 .widthIn(max = 600.dp)
                                 .fillMaxWidth(),
                         ) {
+                            var hasItems = false
                             if (compact && !state.searching) {
                                 item(key = "controls") {
                                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -166,13 +173,32 @@ fun PickerScreen(
                                         }
                                     }
                                 }
+                                hasItems = true
                             }
-                            items(state.items, key = { it.id }) { item ->
-                                PickerRow(
-                                    item = item,
-                                    onOpen = onOpen,
-                                    onToggle = onToggle,
-                                )
+                            val showHeadings = state.section == CatalogSection.ACTIVITY &&
+                                !state.searching
+                            var lastGroup: ActivityGroup? = null
+                            state.items.forEach { entry ->
+                                val group = entry.activityGroup
+                                if (showHeadings && group != null && group != lastGroup) {
+                                    val first = !hasItems
+                                    item(key = "group-${group.name}", contentType = "group") {
+                                        GroupHeading(
+                                            text = stringResource(group.label),
+                                            first = first,
+                                        )
+                                    }
+                                    lastGroup = group
+                                    hasItems = true
+                                }
+                                item(key = entry.id, contentType = "item") {
+                                    PickerRow(
+                                        item = entry,
+                                        onOpen = onOpen,
+                                        onToggle = onToggle,
+                                    )
+                                }
+                                hasItems = true
                             }
                             if (state.items.isEmpty()) {
                                 item(key = "none") {
@@ -401,6 +427,43 @@ private val PickerGroup.label: StringResource
         PickerGroup.ABS -> Res.string.group_abs
         PickerGroup.CARDIO -> Res.string.group_cardio
     }
+
+private val ActivityGroup.label: StringResource
+    get() = when (this) {
+        ActivityGroup.GYM_CARDIO -> Res.string.activity_group_gym
+        ActivityGroup.OUTDOORS -> Res.string.activity_group_outdoors
+        ActivityGroup.WATER -> Res.string.activity_group_water
+        ActivityGroup.CALM -> Res.string.activity_group_calm
+        ActivityGroup.GROUPS_AND_GAMES -> Res.string.activity_group_games
+    }
+
+@Composable
+private fun GroupHeading(
+    text: String,
+    first: Boolean,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Text(
+        text = text,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = if (first) 12.dp else 20.dp,
+                bottom = 4.dp,
+            )
+            .semantics { heading() },
+        style = TextStyle(
+            fontFamily = typography.bodyFont,
+            fontWeight = FontWeight.W700,
+            fontSize = 14.sp,
+            lineHeight = 18.9.sp,
+        ),
+        color = colors.secondaryText,
+    )
+}
 
 @Composable
 private fun CompactDoneButton(

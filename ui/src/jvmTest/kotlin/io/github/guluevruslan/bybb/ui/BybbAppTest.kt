@@ -761,8 +761,11 @@ class BybbAppTest {
             clock.settle(scene)
             assertEquals(AppScreen.Picker, state.screen)
 
-            // Plus at the first row opens the sheet.
-            clock.click(scene, 350f, 357f)
+            // Plus at the row opens the sheet.
+            scene.setTextFieldText("Найти упражнение", "Тяга штанги в наклоне")
+            clock.settle(scene)
+            val addRow = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
+            clock.click(scene, addRow.center().x, addRow.center().y)
             clock.settle(scene)
             assertEquals("row", state.sheet?.exerciseId)
             assertTrue(state.sheetIsNew)
@@ -832,7 +835,10 @@ class BybbAppTest {
             val choose = scene.nodeByText("Выбрать")
             clock.click(scene, choose.center().x, choose.center().y)
             clock.settle(scene)
-            clock.click(scene, 350f, 357f)
+            scene.setTextFieldText("Найти упражнение", "Тяга штанги в наклоне")
+            clock.settle(scene)
+            val addRow = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
+            clock.click(scene, addRow.center().x, addRow.center().y)
             clock.settle(scene)
             clock.render(scene)
             clock.click(scene, 195f, 795f)
@@ -1177,7 +1183,10 @@ class BybbAppTest {
             val choose = scene.nodeByText("Выбрать")
             clock.click(scene, choose.center().x, choose.center().y)
             clock.settle(scene)
-            clock.click(scene, 350f, 357f)
+            scene.setTextFieldText("Найти упражнение", "Тяга штанги в наклоне")
+            clock.settle(scene)
+            val addRow = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
+            clock.click(scene, addRow.center().x, addRow.center().y)
             clock.settle(scene)
             assertEquals("row", state.sheet?.exerciseId)
 
@@ -1325,8 +1334,11 @@ class BybbAppTest {
             assertEquals(AppScreen.Picker, state.screen)
             assertTrue(state.pickerForProgram)
 
-            // Plus at the first row opens a new sheet.
-            clock.click(scene, 350f, 357f)
+            // Plus at the row opens a new sheet.
+            scene.setTextFieldText("Найти упражнение", "Тяга штанги в наклоне")
+            clock.settle(scene)
+            val addRow = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
+            clock.click(scene, addRow.center().x, addRow.center().y)
             clock.settle(scene)
             assertEquals("row", state.sheet?.exerciseId)
             assertTrue(state.sheetIsNew)
@@ -1391,7 +1403,10 @@ class BybbAppTest {
             assertEquals(AppScreen.Picker, state.screen)
 
             // Tapping the chosen row's button removes it at once.
-            clock.click(scene, 350f, 357f)
+            scene.setTextFieldText("Найти упражнение", "Тяга штанги в наклоне")
+            clock.settle(scene)
+            val removeRow = scene.nodeByDescription("Убрать: Тяга штанги в наклоне")
+            clock.click(scene, removeRow.center().x, removeRow.center().y)
             clock.settle(scene)
             assertEquals(1, actions.changeCalls)
             assertTrue(flow.value.single().items.isEmpty())
@@ -1458,7 +1473,10 @@ class BybbAppTest {
             clock.click(scene, 44f, 349f)
             clock.settle(scene)
             assertEquals(AppScreen.Picker, state.screen)
-            clock.click(scene, 350f, 357f)
+            scene.setTextFieldText("Найти упражнение", "Тяга штанги в наклоне")
+            clock.settle(scene)
+            val addRow = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
+            clock.click(scene, addRow.center().x, addRow.center().y)
             clock.settle(scene)
             assertEquals("row", state.sheet?.exerciseId)
             clock.click(scene, 195f, 795f)
@@ -2161,7 +2179,9 @@ class BybbAppTest {
             assertTrue(scene.nodes().any { it.text() == "Изменить программу" })
             assertTrue(scene.nodes().any { it.text() == "Для программы «Ноги»" })
 
-            val add = scene.nodes().first { it.description().startsWith("Добавить:") }
+            scene.setTextFieldText("Найти упражнение", "Тяга штанги в наклоне")
+            clock.settle(scene)
+            val add = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
             clock.click(scene, add.center().x, add.center().y)
             clock.settle(scene)
             val addToProgram = scene.nodeByText("Добавить в программу")
@@ -2878,6 +2898,8 @@ class BybbAppTest {
             clock.click(scene, choose.center().x, choose.center().y)
             clock.settle(scene)
             assertEquals(AppScreen.Picker, state.screen)
+            scene.setTextFieldText("Найти упражнение", "Тяга штанги в наклоне")
+            clock.settle(scene)
 
             val rowName = scene.nodeContaining("Тяга штанги в наклоне")
             clock.click(scene, rowName.center().x, rowName.center().y)
@@ -2961,6 +2983,8 @@ class BybbAppTest {
             clock.settle(scene)
             assertEquals(AppScreen.Picker, state.screen)
             assertTrue(state.pickerForProgram)
+            scene.setTextFieldText("Найти упражнение", "Тяга штанги в наклоне")
+            clock.settle(scene)
 
             val rowName = scene.nodeContaining("Тяга штанги в наклоне")
             clock.click(scene, rowName.center().x, rowName.center().y)
@@ -3235,6 +3259,8 @@ class BybbAppTest {
             val activities = scene.nodeByText("Занятия")
             clock.click(scene, activities.center().x, activities.center().y)
             clock.settle(scene)
+            scene.setTextFieldText("Найти упражнение", "Йога")
+            clock.settle(scene)
             val yoga = scene.nodeContaining("Йога")
             clock.click(scene, yoga.center().x, yoga.center().y)
             clock.settle(scene)
@@ -3284,6 +3310,8 @@ class BybbAppTest {
             clock.click(scene, 100f, 250f)
             clock.settle(scene)
             clock.click(scene, 44f, 274f)
+            clock.settle(scene)
+            scene.setTextFieldText("Найти упражнение", "Тяга штанги в наклоне")
             clock.settle(scene)
             val rowName = scene.nodeContaining("Тяга штанги в наклоне")
             clock.click(scene, rowName.center().x, rowName.center().y)
@@ -3415,7 +3443,7 @@ class BybbAppTest {
             assertEquals(AppScreen.OwnExercise, state.screen)
             assertEquals(OwnDraft(), state.own)
 
-            val move = scene.nodeByDescription("Тяга штанги в наклоне")
+            val move = scene.nodeByDescription("Подтягивания")
             clock.click(scene, move.center().x, move.center().y)
             clock.render(scene)
             state.own = state.own.copy(name = "  Тяга гантели  ")
@@ -3426,7 +3454,7 @@ class BybbAppTest {
             val kind = scene.nodeByText("Только повторы")
             clock.click(scene, kind.center().x, kind.center().y)
             clock.render(scene)
-            assertEquals("row", state.own.move)
+            assertEquals("pullup", state.own.move)
             assertEquals(MuscleGroup.BACK, state.own.group)
             assertEquals(SetKind.REPS, state.own.kind)
 
@@ -3441,7 +3469,7 @@ class BybbAppTest {
             assertEquals(CatalogSection.EXERCISE, created.section)
             assertEquals(MuscleGroup.BACK, created.group)
             assertEquals(SetKind.REPS, created.kind)
-            assertEquals("row", created.move)
+            assertEquals("pullup", created.move)
             assertEquals(ProgramColor.MAIN.first(), created.color)
             val id = assertNotNull(exercises.lastId)
             assertEquals(AppScreen.Picker, state.screen)
@@ -3552,7 +3580,7 @@ class BybbAppTest {
 
             state.own = state.own.copy(name = "Растяжка")
             clock.render(scene)
-            val move = scene.nodeByDescription("Растяжка")
+            val move = scene.nodeByDescription("Эллипс")
             clock.click(scene, move.center().x, move.center().y)
             clock.render(scene)
             val create = scene.nodeByText("Создать занятие")
@@ -3566,7 +3594,7 @@ class BybbAppTest {
             assertEquals(CatalogSection.ACTIVITY, created.section)
             assertNull(created.group)
             assertEquals(SetKind.TIME, created.kind)
-            assertEquals("stretch", created.move)
+            assertEquals("elliptical", created.move)
             val id = assertNotNull(exercises.lastId)
             assertEquals(AppScreen.Picker, state.screen)
             assertEquals(CatalogSection.ACTIVITY, state.section)
@@ -3629,7 +3657,7 @@ class BybbAppTest {
             assertTrue(state.items.isEmpty())
 
             val ownRow = scene.nodeContaining("Тяга Спина, своё")
-            val firstBuiltIn = scene.nodeContaining("Тяга штанги в наклоне")
+            val firstBuiltIn = scene.nodeContaining("Подтягивания")
             assertTrue(
                 ownRow.center().y < firstBuiltIn.center().y,
                 "The own exercise is not first in the list",
@@ -7938,7 +7966,9 @@ class BybbAppTest {
         try {
             waitForContent(scene, clock)
             clock.settle(scene)
-            val add = scene.nodes().first { it.description().startsWith("Добавить:") }
+            scene.setTextFieldText("Найти упражнение", "Тяга штанги в наклоне")
+            clock.settle(scene)
+            val add = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
             clock.click(scene, add.center().x, add.center().y)
             clock.settle(scene)
             assertEquals(expected, state.sheet)
@@ -7999,7 +8029,9 @@ class BybbAppTest {
             assertEquals(AppScreen.Picker, state.screen)
             assertTrue(state.pickerForProgram)
 
-            val add = scene.nodes().first { it.description().startsWith("Добавить:") }
+            scene.setTextFieldText("Найти упражнение", "Тяга штанги в наклоне")
+            clock.settle(scene)
+            val add = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
             clock.click(scene, add.center().x, add.center().y)
             clock.settle(scene)
             assertEquals(expected, state.sheet)
@@ -8044,7 +8076,9 @@ class BybbAppTest {
             assertEquals(AppScreen.Picker, state.screen)
             assertTrue(state.pickerForWorkout)
 
-            val add = scene.nodes().first { it.description().startsWith("Добавить:") }
+            scene.setTextFieldText("Найти упражнение", "Тяга штанги в наклоне")
+            clock.settle(scene)
+            val add = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
             clock.click(scene, add.center().x, add.center().y)
             clock.settle(scene)
             assertEquals(expected, state.sheet)
@@ -10630,7 +10664,7 @@ class BybbAppTest {
                 program("Ноги", items = listOf(ProgramItem("i-row", "row", null, null, null, null))).copy(
                     schedule = Schedule(
                         Repeat.EveryDays(3, LocalTime(10, 0)),
-                        Reminder.HalfHourBefore,
+                        Reminder.Before(30),
                     ),
                 ),
             ),
@@ -10705,6 +10739,12 @@ class BybbAppTest {
             val every = scene.nodeContaining("Раз в несколько дней")
             clock.click(scene, every.center().x, every.center().y)
             clock.render(scene)
+            val reminder = scene.nodeContaining("Напоминание")
+            clock.click(scene, reminder.center().x, reminder.center().y)
+            clock.settle(scene)
+            val done = scene.nodeByText("Готово")
+            clickNode(scene, clock, done)
+            clock.settle(scene)
             val save = scene.nodeContaining("Сохранить")
             clock.click(scene, save.center().x, save.center().y)
             waitUntil(clock, scene) {
@@ -10755,12 +10795,6 @@ class BybbAppTest {
             val every = scene.nodeContaining("Раз в несколько дней")
             clock.click(scene, every.center().x, every.center().y)
             clock.render(scene)
-            val reminderRow = scene.nodeContaining("Утром, в 9:00")
-            clock.click(scene, reminderRow.center().x, reminderRow.center().y)
-            clock.settle(scene)
-            val off = scene.nodeContaining("Не напоминать")
-            clock.click(scene, off.center().x, off.center().y)
-            clock.settle(scene)
             val save = scene.nodeContaining("Сохранить")
             clock.click(scene, save.center().x, save.center().y)
             repeat(30) { clock.render(scene) }
@@ -10802,6 +10836,12 @@ class BybbAppTest {
             val every = scene.nodeContaining("Раз в несколько дней")
             clock.click(scene, every.center().x, every.center().y)
             clock.render(scene)
+            val reminder = scene.nodeContaining("Напоминание")
+            clock.click(scene, reminder.center().x, reminder.center().y)
+            clock.settle(scene)
+            val done = scene.nodeByText("Готово")
+            clickNode(scene, clock, done)
+            clock.settle(scene)
             val save = scene.nodeContaining("Сохранить")
             clock.click(scene, save.center().x, save.center().y)
             clock.settle(scene)
@@ -10903,7 +10943,7 @@ class BybbAppTest {
                     ).copy(
                         schedule = Schedule(
                             Repeat.EveryDays(3, LocalTime(10, 0)),
-                            Reminder.HalfHourBefore,
+                            Reminder.Before(30),
                         ),
                     ),
                 ),

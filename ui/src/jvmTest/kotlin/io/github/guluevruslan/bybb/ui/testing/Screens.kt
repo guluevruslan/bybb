@@ -90,6 +90,8 @@ fun testScene(
     check(SwingUtilities.isEventDispatchThread()) {
         "testScene must be created on the AWT event thread; use onUiThread or withLocale"
     }
+    // See StringPreload.ensure: an uncached string inside a LaunchedEffect deadlocks the scene.
+    StringPreload.ensure()
     return ImageComposeScene(
         width = width,
         height = height,

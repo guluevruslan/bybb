@@ -1,41 +1,26 @@
 package io.github.guluevruslan.bybb.ui.schedule
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheetKind
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.how_long_before
-import io.github.guluevruslan.bybb.ui.generated.resources.remind_own_choice
-import io.github.guluevruslan.bybb.ui.generated.resources.remind_row
-import io.github.guluevruslan.bybb.ui.generated.resources.reminder_note
+import io.github.guluevruslan.bybb.ui.generated.resources.reminder_time_error
 import io.github.guluevruslan.bybb.ui.generated.resources.remove_time
 import io.github.guluevruslan.bybb.ui.generated.resources.time_day
 import io.github.guluevruslan.bybb.ui.generated.resources.when_to_remind
@@ -45,135 +30,6 @@ import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.datetime.DayOfWeek
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
-
-@Composable
-internal fun ReminderSheet(
-    draft: ScheduleDraft,
-    onChoice: (ReminderChoice) -> Unit,
-    onOwn: () -> Unit,
-    onClose: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    val choices = buildList {
-        if (draft.timed) {
-            add(ReminderChoice.HOUR_BEFORE)
-            add(ReminderChoice.HALF_HOUR_BEFORE)
-            add(ReminderChoice.AT_START)
-        } else {
-            add(ReminderChoice.MORNING)
-            add(ReminderChoice.EVENING)
-        }
-        add(ReminderChoice.OFF)
-        add(ReminderChoice.OWN)
-    }
-    BottomSheet(
-        onClose = onClose,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 20.dp),
-        spacing = 0.dp,
-    ) {
-        Text(
-            text = stringResource(Res.string.remind_row),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 20.sp,
-                lineHeight = 27.sp,
-            ),
-            color = colors.text,
-        )
-        choices.forEach { choice ->
-            val own = choice == ReminderChoice.OWN
-            ReminderChoiceRow(
-                label = if (own) {
-                    stringResource(Res.string.remind_own_choice)
-                } else {
-                    reminderChoiceText(choice)
-                },
-                value = if (own && draft.reminder == ReminderChoice.OWN) reminderText(draft) else "",
-                selected = draft.reminder == choice,
-                onClick = { if (own) onOwn() else onChoice(choice) },
-            )
-        }
-        Text(
-            text = stringResource(Res.string.reminder_note),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W400,
-                fontSize = 14.sp,
-                lineHeight = 19.sp,
-            ),
-            color = colors.secondaryText,
-        )
-    }
-}
-
-@Composable
-private fun ReminderChoiceRow(
-    label: String,
-    value: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .padding(vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(22.dp)
-                    .border(
-                        width = if (selected) 7.dp else 2.dp,
-                        color = if (selected) colors.primaryFill else colors.line,
-                        shape = CircleShape,
-                    ),
-            )
-            AdaptiveLabelValue(
-                label = label,
-                value = value,
-                labelStyle = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W600,
-                    fontSize = 16.sp,
-                    lineHeight = 21.6.sp,
-                ),
-                valueStyle = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W400,
-                    fontSize = 16.sp,
-                    lineHeight = 21.6.sp,
-                ),
-                labelColor = colors.text,
-                valueColor = colors.secondaryText,
-                gap = 12.dp,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(colors.line),
-        )
-    }
-}
 
 @Composable
 internal fun ScheduleWorkoutTimeSheet(
@@ -200,7 +56,7 @@ internal fun ScheduleWorkoutTimeSheet(
         second = minutes % 60,
         kind = TimeSheetKind.CLOCK,
         onCancel = onClose,
-        onDone = { hours, mins, _ ->
+        onDone = { hours, mins ->
             val chosen = hours * 60 + mins
             onDraft(if (day == null) draft.withTime(chosen) else draft.withDayTime(day, chosen))
             onClose()
@@ -218,37 +74,51 @@ internal fun ScheduleWorkoutTimeSheet(
 }
 
 @Composable
-internal fun OwnReminderSheet(
+internal fun ReminderLeadSheet(
     draft: ScheduleDraft,
     onDone: (ScheduleDraft) -> Unit,
-    onCancel: () -> Unit,
+    onClose: () -> Unit,
 ) {
-    if (draft.timed) {
-        val lead = draft.ownLead.coerceIn(1, ScheduleDraft.MINUTES_IN_DAY - 1)
-        TimeSheet(
-            title = stringResource(Res.string.how_long_before),
-            first = lead / 60,
-            second = lead % 60,
-            kind = TimeSheetKind.DURATION,
-            onCancel = onCancel,
-            onDone = { hours, mins, _ ->
-                onDone(draft.withOwnLead(hours * 60 + mins))
-            },
-        )
+    val lead = draft.ownLead.coerceIn(1, ScheduleDraft.MINUTES_IN_DAY - 1)
+    TimeSheet(
+        title = stringResource(Res.string.how_long_before),
+        first = lead / 60,
+        second = lead % 60,
+        kind = TimeSheetKind.DURATION,
+        onCancel = onClose,
+        onDone = { hours, mins ->
+            onDone(draft.withOwnLead(maxOf(1, hours * 60 + mins)))
+        },
+    )
+}
+
+@Composable
+internal fun ReminderAtSheet(
+    draft: ScheduleDraft,
+    onDone: (ScheduleDraft) -> Unit,
+    onClose: () -> Unit,
+) {
+    val time = draft.initialReminderTime
+    val earliest = draft.earliestStart
+    val problemText = if (earliest != null) {
+        stringResource(Res.string.reminder_time_error, clockText(earliest))
     } else {
-        val time = draft.ownTime.coerceIn(0, ScheduleDraft.MINUTES_IN_DAY - 1)
-        TimeSheet(
-            title = stringResource(Res.string.when_to_remind),
-            first = time / 60,
-            second = time % 60,
-            kind = TimeSheetKind.CLOCK,
-            dayBefore = draft.ownDayBefore,
-            onCancel = onCancel,
-            onDone = { hours, mins, dayBefore ->
-                onDone(draft.withOwnTime(hours * 60 + mins, dayBefore))
-            },
-        )
+        null
     }
+    TimeSheet(
+        title = stringResource(Res.string.when_to_remind),
+        first = time / 60,
+        second = time % 60,
+        kind = TimeSheetKind.CLOCK,
+        onCancel = onClose,
+        onDone = { hours, mins -> onDone(draft.withOwnTime(hours * 60 + mins)) },
+        problemText = problemText,
+        isProblem = if (earliest == null) {
+            null
+        } else {
+            { hours, mins -> hours * 60 + mins >= earliest }
+        },
+    )
 }
 
 @Composable

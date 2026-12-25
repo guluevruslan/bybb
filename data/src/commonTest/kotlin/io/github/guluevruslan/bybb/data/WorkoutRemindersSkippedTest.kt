@@ -42,7 +42,7 @@ class WorkoutRemindersSkippedTest {
             "weekly",
             Schedule(
                 Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to LocalTime(10, 0))),
-                Reminder.HourBefore,
+                Reminder.Before(60),
             ),
             skippedDays = setOf(thursday),
         )
@@ -60,29 +60,29 @@ class WorkoutRemindersSkippedTest {
     }
 
     @Test
-    fun eveningBeforeReminderOfSkippedDayIsNotDue() {
+    fun atReminderOfSkippedDayIsNotDue() {
         val monthly = program(
             "monthly",
-            Schedule(Repeat.Monthly(setOf(1)), Reminder.DayBeforeAtTwenty),
+            Schedule(Repeat.Monthly(setOf(1)), Reminder.At(LocalTime(20, 0))),
             skippedDays = setOf(date(2026, 2, 1)),
         )
         assertTrue(
             listOf(monthly).remindersDue(
-                instant("2026-01-31T00:00:00Z"),
-                instant("2026-01-31T23:00:00Z"),
+                instant("2026-02-01T00:00:00Z"),
+                instant("2026-02-01T23:00:00Z"),
                 utc,
             ).isEmpty(),
         )
         assertEquals(
-            instant("2026-02-28T20:00:00Z"),
+            instant("2026-03-01T20:00:00Z"),
             listOf(monthly).nextReminderAt(instant("2026-01-31T12:00:00Z"), utc),
         )
         val due = listOf(monthly).remindersDue(
-            instant("2026-02-27T00:00:00Z"),
-            instant("2026-02-28T21:00:00Z"),
+            instant("2026-02-28T00:00:00Z"),
+            instant("2026-03-01T21:00:00Z"),
             utc,
         ).single()
-        assertEquals(instant("2026-02-28T20:00:00Z"), due.at)
+        assertEquals(instant("2026-03-01T20:00:00Z"), due.at)
         assertEquals(date(2026, 3, 1), due.day)
     }
 
@@ -90,7 +90,7 @@ class WorkoutRemindersSkippedTest {
     fun everyDaysSkippedTodayDoesNotRemindTodayOrTomorrow() {
         val every = program(
             "every",
-            Schedule(Repeat.EveryDays(3, LocalTime(10, 0)), Reminder.HalfHourBefore),
+            Schedule(Repeat.EveryDays(3, LocalTime(10, 0)), Reminder.Before(30)),
             lastWorkout = date(2026, 1, 17),
             skippedDays = setOf(date(2026, 1, 20)),
         )
@@ -122,7 +122,7 @@ class WorkoutRemindersSkippedTest {
     fun overdueEveryDaysReminderWalksByStepsOverSkippedDay() {
         val every = program(
             "every",
-            Schedule(Repeat.EveryDays(3, LocalTime(10, 0)), Reminder.HalfHourBefore),
+            Schedule(Repeat.EveryDays(3, LocalTime(10, 0)), Reminder.Before(30)),
             lastWorkout = date(2026, 1, 10),
             skippedDays = setOf(date(2026, 1, 20)),
         )

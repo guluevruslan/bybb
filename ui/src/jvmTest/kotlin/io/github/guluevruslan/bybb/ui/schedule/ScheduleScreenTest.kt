@@ -267,7 +267,7 @@ class ScheduleScreenTest {
                 days = setOf(DayOfWeek.TUESDAY),
                 timed = false,
                 minutes = 1140,
-                reminder = ReminderChoice.MORNING,
+                reminder = ReminderChoice.OFF,
             ),
         )
         try {
@@ -291,7 +291,7 @@ class ScheduleScreenTest {
             assertEquals(ScheduleSheetState.None, host.sheet.value)
             assertTrue(host.draft.value.timed)
             assertEquals(1200, host.draft.value.minutes)
-            assertEquals(ReminderChoice.HOUR_BEFORE, host.draft.value.reminder)
+            assertEquals(ReminderChoice.OFF, host.draft.value.reminder)
             assertNotNull(host.nodeWithText("20:00"))
 
             host.clickText("Time")
@@ -300,7 +300,6 @@ class ScheduleScreenTest {
             host.settle()
             assertEquals(ScheduleSheetState.None, host.sheet.value)
             assertFalse(host.draft.value.timed)
-            assertEquals(ReminderChoice.MORNING, host.draft.value.reminder)
             assertNotNull(host.nodeWithText("Any"))
         } finally {
             host.close()
@@ -315,7 +314,8 @@ class ScheduleScreenTest {
                 days = setOf(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY),
                 timed = true,
                 minutes = 1140,
-                reminder = ReminderChoice.HOUR_BEFORE,
+                reminder = ReminderChoice.LEAD,
+                ownLead = 60,
             ),
         )
         try {
@@ -368,7 +368,8 @@ class ScheduleScreenTest {
                 minutes = 1140,
                 perDay = true,
                 dayMinutes = mapOf(DayOfWeek.SATURDAY to 660),
-                reminder = ReminderChoice.HOUR_BEFORE,
+                reminder = ReminderChoice.LEAD,
+                ownLead = 60,
             ),
         )
         try {
@@ -405,124 +406,213 @@ class ScheduleScreenTest {
     }
 
     @Test
-    fun reminderChoiceWithTime(): Unit = withLocale(english) {
+    fun reminderSwitchWithTimeStartsLeadAndChangesOnlyAfterDone(): Unit = withLocale(english) {
         val host = Host(
             ScheduleDraft(
                 mode = ScheduleMode.WEEK,
                 days = setOf(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY),
                 timed = true,
                 minutes = 1140,
-                reminder = ReminderChoice.HOUR_BEFORE,
+                reminder = ReminderChoice.OFF,
             ),
         )
         try {
-            host.clickText("Remind")
-            host.settle()
-            assertEquals(ScheduleSheetState.Reminder, host.sheet.value)
-            val hourBefore = host.nodeWithText("1 hour before")
-            assertNotNull(hourBefore)
-            assertTrue(host.selectedOf(hourBefore))
-            assertNotNull(host.nodeWithText("30 minutes before"))
-            assertNotNull(host.nodeWithText("At the start"))
-            assertNotNull(host.nodeWithText("Do not remind"))
-            assertNotNull(host.nodeWithText("My own time"))
+            assertNotNull(host.nodeWithText("Reminder"))
+            assertNull(host.nodeWithText("Before the start"))
+            assertNull(host.nodeWithText("At a chosen time"))
+            assertNull(host.nodeWithText("If the workout is already done that day, there will be no reminder."))
 
-            host.clickText("At the start")
+            host.clickText("Reminder")
+            host.settle()
+            assertEquals(ReminderChoice.LEAD, host.draft.value.reminder)
+            assertEquals(60, host.draft.value.ownLead)
+            assertNotNull(host.nodeWithText("Before the start"))
+            assertNotNull(host.nodeWithText("1 h before"))
+            assertNotNull(host.nodeWithText("At a chosen time"))
+            assertNotNull(host.nodeWithText("If the workout is already done that day, there will be no reminder."))
+
+            // Tapping the other choice opens the wheel and changes nothing yet.
+            host.clickText("At a chosen time")
+            host.settle()
+            assertEquals(ScheduleSheetState(ScheduleSheet.AT), host.sheet.value)
+            assertEquals(ReminderChoice.LEAD, host.draft.value.reminder)
+            assertNotNull(host.nodeWithText("When to remind"))
+            host.clickText("Cancel")
             host.settle()
             assertEquals(ScheduleSheetState.None, host.sheet.value)
-            assertEquals(ReminderChoice.AT_START, host.draft.value.reminder)
-            assertNotNull(host.nodeWithText("At the start"))
+            assertEquals(ReminderChoice.LEAD, host.draft.value.reminder)
 
-            host.clickText("Remind")
+            host.clickText("At a chosen time")
             host.settle()
-            host.clickText("My own time")
-            host.settle()
-            assertEquals(ScheduleSheetState.OwnReminder, host.sheet.value)
-            assertNotNull(host.nodeWithText("How long before"))
-            assertEquals(ReminderChoice.AT_START, host.draft.value.reminder)
-
+            host.dragWheel("Hours", rows = -1f)
             host.clickText("Done")
             host.settle()
             assertEquals(ScheduleSheetState.None, host.sheet.value)
-            assertEquals(ReminderChoice.OWN, host.draft.value.reminder)
-            assertEquals(90, host.draft.value.ownLead)
-            assertNotNull(host.nodeWithText("1 h 30 min before"))
+            assertEquals(ReminderChoice.AT, host.draft.value.reminder)
+            assertEquals(480, host.draft.value.ownTime)
+            assertNotNull(host.nodeWithText("8:00"))
+            assertNull(host.nodeWithText("1 h before"))
 
-            host.clickText("Remind")
+            // Tapping the before-start row opens the lead wheel; the choice stays AT until Done.
+            host.clickText("Before the start")
             host.settle()
-            val own = host.nodeContainingText("My own time")
-            assertNotNull(own)
-            assertTrue(host.selectedOf(own))
-            host.clickText("Do not remind")
+            assertEquals(ScheduleSheetState(ScheduleSheet.LEAD), host.sheet.value)
+            assertNotNull(host.nodeWithText("How long before"))
+            assertEquals(ReminderChoice.AT, host.draft.value.reminder)
+            host.clickText("Done")
+            host.settle()
+            assertEquals(ReminderChoice.LEAD, host.draft.value.reminder)
+            assertNotNull(host.nodeWithText("1 h before"))
+
+            host.clickText("Reminder")
             host.settle()
             assertEquals(ReminderChoice.OFF, host.draft.value.reminder)
-            assertNotNull(host.nodeWithText("Do not remind"))
+            assertNull(host.nodeWithText("Before the start"))
+            assertNull(host.nodeWithText("If the workout is already done that day, there will be no reminder."))
         } finally {
             host.close()
         }
     }
 
     @Test
-    fun reminderChoiceWithoutTime(): Unit = withLocale(english) {
+    fun reminderSwitchWithoutTimeOpensTheWheelAndCancelLeavesItOff(): Unit = withLocale(english) {
         val host = Host(
             ScheduleDraft(
                 mode = ScheduleMode.MONTH,
                 dates = setOf(1, 15),
                 timed = false,
-                reminder = ReminderChoice.MORNING,
+                reminder = ReminderChoice.OFF,
             ),
         )
         try {
-            host.clickText("Remind")
+            assertNull(host.nodeWithText("Reminder time"))
+            host.clickText("Reminder")
             host.settle()
-            assertEquals(ScheduleSheetState.Reminder, host.sheet.value)
-            val morning = host.nodeWithText("In the morning, at 9:00")
-            assertNotNull(morning)
-            assertTrue(host.selectedOf(morning))
-            assertNull(host.nodeWithText("1 hour before"))
-            assertNotNull(host.nodeWithText("The day before, at 20:00"))
-
-            host.clickText("The day before, at 20:00")
-            host.settle()
-            assertEquals(ReminderChoice.EVENING, host.draft.value.reminder)
-            assertEquals(ScheduleSheetState.None, host.sheet.value)
-
-            host.clickText("Remind")
-            host.settle()
-            host.clickText("My own time")
-            host.settle()
-            assertEquals(ScheduleSheetState.OwnReminder, host.sheet.value)
+            assertEquals(ScheduleSheetState(ScheduleSheet.AT), host.sheet.value)
+            assertEquals(ReminderChoice.OFF, host.draft.value.reminder)
             assertNotNull(host.nodeWithText("When to remind"))
-            host.clickText("The day before")
+
+            host.clickText("Cancel")
+            host.settle()
+            assertEquals(ScheduleSheetState.None, host.sheet.value)
+            assertEquals(ReminderChoice.OFF, host.draft.value.reminder)
+            assertNull(host.nodeWithText("Reminder time"))
+
+            host.clickText("Reminder")
             host.settle()
             host.clickText("Done")
             host.settle()
-            assertEquals(ReminderChoice.OWN, host.draft.value.reminder)
-            assertEquals(480, host.draft.value.ownTime)
-            assertTrue(host.draft.value.ownDayBefore)
-            assertNotNull(host.nodeWithText("The day before at 8:00"))
+            assertEquals(ScheduleSheetState.None, host.sheet.value)
+            assertEquals(ReminderChoice.AT, host.draft.value.reminder)
+            assertEquals(540, host.draft.value.ownTime)
+            assertNotNull(host.nodeWithText("Reminder time"))
+            assertNotNull(host.nodeWithText("9:00"))
+            assertNotNull(host.nodeWithText("If the workout is already done that day, there will be no reminder."))
+
+            host.clickText("Reminder time")
+            host.settle()
+            assertEquals(ScheduleSheetState(ScheduleSheet.AT), host.sheet.value)
+            host.dragWheel("Hours", rows = 1f)
+            host.clickText("Done")
+            host.settle()
+            assertEquals(600, host.draft.value.ownTime)
+            assertNotNull(host.nodeWithText("10:00"))
+
+            host.clickText("Reminder")
+            host.settle()
+            assertEquals(ReminderChoice.OFF, host.draft.value.reminder)
+            assertNull(host.nodeWithText("Reminder time"))
         } finally {
             host.close()
         }
     }
 
     @Test
-    fun ownReminderSheetReturnsToReminderOnCancel(): Unit = withLocale(english) {
+    fun reminderWheelBlocksDoneUntilTheTimeIsBeforeTheStart(): Unit = withLocale(english) {
         val host = Host(
             ScheduleDraft(
                 mode = ScheduleMode.WEEK,
                 days = setOf(DayOfWeek.TUESDAY),
                 timed = true,
-                reminder = ReminderChoice.HOUR_BEFORE,
+                minutes = 480,
+                reminder = ReminderChoice.LEAD,
+                ownLead = 60,
             ),
-            initialSheet = ScheduleSheetState.OwnReminder,
         )
         try {
-            assertNotNull(host.nodeWithText("How long before"))
-            host.clickText("Cancel")
+            host.clickText("At a chosen time")
             host.settle()
-            assertEquals(ScheduleSheetState.Reminder, host.sheet.value)
-            assertNotNull(host.nodeWithText("1 hour before"))
+            assertEquals(ScheduleSheetState(ScheduleSheet.AT), host.sheet.value)
+            val error = "Choose a time before the start: 8:00"
+            // The wheel opens at 7:00, one hour before the start.
+            assertNull(host.nodeWithText(error))
+            assertEquals(
+                "7",
+                host.wheelNode("Hours").config.valueOrNull(SemanticsProperties.StateDescription),
+            )
+            val hoursBounds = host.wheelNode("Hours").boundsInRoot
+
+            // Drag to 8:00: Done is dimmed and does nothing while the time is not before the start.
+            host.dragWheel("Hours", rows = 1f)
+            host.settle()
+            assertNotNull(host.nodeWithText(error))
+            assertEquals(hoursBounds, host.wheelNode("Hours").boundsInRoot)
+            host.clickText("Done")
+            host.settle()
+            assertEquals(ScheduleSheetState(ScheduleSheet.AT), host.sheet.value)
+            assertEquals(ReminderChoice.LEAD, host.draft.value.reminder)
+
+            host.dragWheel("Hours", rows = 1f)
+            host.settle()
+            assertNotNull(host.nodeWithText(error))
+
+            host.dragWheel("Hours", rows = -1f)
+            host.settle()
+            host.dragWheel("Hours", rows = -1f)
+            host.settle()
+            assertNull(host.nodeWithText(error))
+            host.clickText("Done")
+            host.settle()
+            assertEquals(ScheduleSheetState.None, host.sheet.value)
+            assertEquals(ReminderChoice.AT, host.draft.value.reminder)
+            assertEquals(420, host.draft.value.ownTime)
+            assertNotNull(host.nodeWithText("7:00"))
+        } finally {
+            host.close()
+        }
+    }
+
+    @Test
+    fun reminderWheelWithSeparateTimesUsesTheEarliestStart(): Unit = withLocale(english) {
+        val host = Host(
+            ScheduleDraft(
+                mode = ScheduleMode.WEEK,
+                days = setOf(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY),
+                timed = true,
+                minutes = 1140,
+                perDay = true,
+                dayMinutes = mapOf(DayOfWeek.SATURDAY to 660),
+                reminder = ReminderChoice.LEAD,
+            ),
+        )
+        try {
+            host.clickText("At a chosen time")
+            host.settle()
+            host.dragWheel("Hours", rows = 1f)
+            host.settle()
+            host.dragWheel("Hours", rows = 1f)
+            host.settle()
+            // 11:00 is not before the Saturday start of 11:00.
+            assertNotNull(host.nodeWithText("Choose a time before the start: 11:00"))
+            host.clickText("Done")
+            host.settle()
+            assertEquals(ScheduleSheetState(ScheduleSheet.AT), host.sheet.value)
+            host.dragWheel("Hours", rows = -1f)
+            host.settle()
+            assertNull(host.nodeWithText("Choose a time before the start: 11:00"))
+            host.clickText("Done")
+            host.settle()
+            assertEquals(600, host.draft.value.ownTime)
         } finally {
             host.close()
         }

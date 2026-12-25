@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "d4e4986e184b7bd27e1897d1cdf63a88",
+    "identityHash": "98419146b35c144cc9ab9737d1bc4833",
     "entities": [
       {
         "tableName": "exercise",
@@ -86,7 +86,7 @@
       },
       {
         "tableName": "program",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `color` INTEGER NOT NULL, `position` INTEGER NOT NULL, `repeat_kind` TEXT, `every_days` INTEGER, `time_minutes` INTEGER, `reminder_kind` TEXT, `reminder_minutes` INTEGER, `reminder_day_before` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `color` INTEGER NOT NULL, `position` INTEGER NOT NULL, `repeat_kind` TEXT, `every_days` INTEGER, `time_minutes` INTEGER, `reminder_kind` TEXT, `reminder_minutes` INTEGER, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -136,12 +136,6 @@
             "fieldPath": "reminderMinutes",
             "columnName": "reminder_minutes",
             "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "reminderDayBefore",
-            "columnName": "reminder_day_before",
-            "affinity": "INTEGER",
-            "notNull": true
           }
         ],
         "primaryKey": {
@@ -678,7 +672,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd4e4986e184b7bd27e1897d1cdf63a88')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '98419146b35c144cc9ab9737d1bc4833')"
     ]
   }
 }

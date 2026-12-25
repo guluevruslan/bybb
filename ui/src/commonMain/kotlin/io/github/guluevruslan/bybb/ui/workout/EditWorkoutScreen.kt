@@ -168,7 +168,7 @@ fun EditWorkoutScreen(
                 second = state.startTime.minute,
                 kind = TimeSheetKind.CLOCK,
                 onCancel = onStartCancel,
-                onDone = { hour, minute, _ -> onStartDone(hour, minute) },
+                onDone = { hour, minute -> onStartDone(hour, minute) },
                 errorText = if (state.startError) stringResource(Res.string.start_in_future) else null,
             )
         }

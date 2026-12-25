@@ -43,12 +43,12 @@ class WorkoutRemindersTest {
             "weekly",
             Schedule(
                 Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to LocalTime(10, 0))),
-                Reminder.HourBefore,
+                Reminder.Before(60),
             ),
         )
         val daily = program(
             "daily",
-            Schedule(Repeat.EveryDays(1, LocalTime(8, 0)), Reminder.AtStart),
+            Schedule(Repeat.EveryDays(1, LocalTime(8, 0)), Reminder.Before(0)),
         )
         val programs = listOf(weekly, daily)
         // 2026-01-01 is Thursday.
@@ -91,9 +91,9 @@ class WorkoutRemindersTest {
 
     @Test
     fun remindersDueOrdersByAtThenByListOrder() {
-        val first = program("first", Schedule(Repeat.EveryDays(1, LocalTime(9, 0)), Reminder.AtStart))
-        val second = program("second", Schedule(Repeat.EveryDays(1, LocalTime(8, 0)), Reminder.AtStart))
-        val third = program("third", Schedule(Repeat.EveryDays(1, LocalTime(9, 0)), Reminder.AtStart))
+        val first = program("first", Schedule(Repeat.EveryDays(1, LocalTime(9, 0)), Reminder.Before(0)))
+        val second = program("second", Schedule(Repeat.EveryDays(1, LocalTime(8, 0)), Reminder.Before(0)))
+        val third = program("third", Schedule(Repeat.EveryDays(1, LocalTime(9, 0)), Reminder.Before(0)))
         val due = listOf(first, second, third).remindersDue(
             instant("2026-01-01T00:00:00Z"),
             instant("2026-01-01T12:00:00Z"),
@@ -111,7 +111,7 @@ class WorkoutRemindersTest {
     @Test
     fun remindersDueIsStrictlyAfterAfterAndAtMostNow() {
         val programs = listOf(
-            program("daily", Schedule(Repeat.EveryDays(1, LocalTime(10, 0)), Reminder.AtStart)),
+            program("daily", Schedule(Repeat.EveryDays(1, LocalTime(10, 0)), Reminder.Before(0))),
         )
         assertTrue(
             programs.remindersDue(
@@ -152,7 +152,7 @@ class WorkoutRemindersTest {
             "weekly",
             Schedule(
                 Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to LocalTime(10, 0))),
-                Reminder.HourBefore,
+                Reminder.Before(60),
             ),
             lastWorkout = thursday,
         )
@@ -172,13 +172,13 @@ class WorkoutRemindersTest {
 
         val monthly = program(
             "monthly",
-            Schedule(Repeat.Monthly(setOf(1)), Reminder.DayBeforeAtTwenty),
+            Schedule(Repeat.Monthly(setOf(1)), Reminder.At(LocalTime(20, 0))),
             lastWorkout = date(2026, 2, 1),
         )
         assertTrue(
             listOf(monthly).remindersDue(
                 instant("2026-01-31T00:00:00Z"),
-                instant("2026-02-01T12:00:00Z"),
+                instant("2026-02-01T23:00:00Z"),
                 utc,
             ).isEmpty(),
         )
@@ -190,7 +190,7 @@ class WorkoutRemindersTest {
     fun missedEveryDaysDayRemindsTheLatestDay() {
         val missed = program(
             "missed",
-            Schedule(Repeat.EveryDays(3, LocalTime(10, 0)), Reminder.HalfHourBefore),
+            Schedule(Repeat.EveryDays(3, LocalTime(10, 0)), Reminder.Before(30)),
             lastWorkout = date(2026, 1, 1),
         )
         // Due 4 January. Not yet at 09:00.
@@ -227,7 +227,7 @@ class WorkoutRemindersTest {
     fun longGapGivesOnlyTheLatestReminder() {
         val daily = program(
             "daily",
-            Schedule(Repeat.EveryDays(1, LocalTime(10, 0)), Reminder.AtStart),
+            Schedule(Repeat.EveryDays(1, LocalTime(10, 0)), Reminder.Before(0)),
         )
         val due = listOf(daily).remindersDue(
             instant("2026-01-01T00:00:00Z"),
@@ -244,7 +244,7 @@ class WorkoutRemindersTest {
     fun reminderBeforeStartOverMidnightKeepsThePlannedDay() {
         val schedule = Schedule(
             Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to LocalTime(0, 30))),
-            Reminder.HourBefore,
+            Reminder.Before(60),
         )
         val program = program("night", schedule)
         // 1 January 2026 is Thursday; the reminder is on 31 December at 23:30.
@@ -264,7 +264,7 @@ class WorkoutRemindersTest {
         // Europe/Berlin switches to summer time on 2027-03-28: 02:00 becomes 03:00.
         val daily = program(
             "daily",
-            Schedule(Repeat.EveryDays(1, LocalTime(2, 30)), Reminder.AtStart),
+            Schedule(Repeat.EveryDays(1, LocalTime(2, 30)), Reminder.Before(0)),
         )
         // 02:30 does not exist that day; the reminder is shifted forward to 03:30 CEST.
         val next = listOf(daily).nextReminderAt(instant("2027-03-28T00:00:00Z"), berlin)
@@ -299,7 +299,7 @@ class WorkoutRemindersTest {
         // so 02:30 exists twice.
         val daily = program(
             "daily",
-            Schedule(Repeat.EveryDays(1, LocalTime(2, 30)), Reminder.AtStart),
+            Schedule(Repeat.EveryDays(1, LocalTime(2, 30)), Reminder.Before(0)),
         )
         val all = listOf(daily)
         val first = all.remindersDue(
@@ -331,7 +331,7 @@ class WorkoutRemindersTest {
 
     @Test
     fun anotherTimeZoneShiftsTheInstantAndTheDayBoundary() {
-        val schedule = Schedule(Repeat.EveryDays(1, LocalTime(22, 0)), Reminder.AtStart)
+        val schedule = Schedule(Repeat.EveryDays(1, LocalTime(22, 0)), Reminder.Before(0))
         val program = program("tokyo", schedule)
         val programs = listOf(program)
         // 22:00 in Tokyo is 13:00 UTC of the same date.

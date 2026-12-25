@@ -3,13 +3,13 @@ package io.github.guluevruslan.bybb.ui.own
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,10 +18,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,7 +57,7 @@ import io.github.guluevruslan.bybb.ui.components.ChoiceChip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
-import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.choose_muscle_group
 import io.github.guluevruslan.bybb.ui.generated.resources.create_activity
@@ -88,8 +92,21 @@ private fun ProgramColor.toUiColor(): Color = Color(0xFF000000L or rgb.toLong())
 private fun figureMoveOrNull(key: String?): FigureMove? =
     key?.let { value -> FigureMove.entries.firstOrNull { it.key == value } }
 
-internal fun similarMoveChoices(section: CatalogSection): List<CatalogExercise> =
-    Catalog.all.filter { it.section == section && figureMove(it.move) != FigureMove.NONE }
+internal fun similarMoveChoices(
+    section: CatalogSection,
+    group: MuscleGroup? = null,
+): List<CatalogExercise> {
+    val all = Catalog.all.filter {
+        it.section == section && figureMove(it.move) != FigureMove.NONE
+    }
+    val pool = if (section == CatalogSection.EXERCISE && group != null) {
+        val ofGroup = all.filter { it.group == group }
+        if (ofGroup.isEmpty()) all else ofGroup
+    } else {
+        all
+    }
+    return pool.distinctBy { it.move }
+}
 
 private fun Modifier.bleedHorizontally(horizontal: Dp): Modifier = layout { measurable, constraints ->
     val bleed = horizontal.roundToPx()
@@ -304,23 +321,39 @@ private fun MovesRow(
     val colors = BybbTheme.colors
     val language = Locale.current.language
     val section = if (draft.activity) CatalogSection.ACTIVITY else CatalogSection.EXERCISE
-    val entries = similarMoveChoices(section)
-    Row(
-        modifier = Modifier
-            .bleedHorizontally(16.dp)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
+    val group = if (draft.activity) null else draft.group
+    val choices = similarMoveChoices(section, group)
+    val chosenMove = draft.move
+    val chosen = chosenMove?.let { key ->
+        choices.firstOrNull { it.move == key }
+            ?: Catalog.all.firstOrNull { it.section == section && it.move == key }
+            ?: Catalog.all.firstOrNull { it.move == key }
+    }
+    val entries = if (chosen != null && choices.none { it.move == chosen.move }) {
+        listOf(chosen) + choices
+    } else {
+        choices
+    }
+    val listState = rememberLazyListState()
+    LaunchedEffect(draft.activity, draft.group) {
+        listState.scrollToItem(0)
+    }
+    LazyRow(
+        state = listState,
+        modifier = Modifier.bleedHorizontally(16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        entries.forEach { entry ->
+        items(entries, key = { it.move }) { entry ->
+            val selected = draft.move == entry.move
             MoveTile(
                 entry = entry,
                 name = entry.name(language),
-                selected = draft.move == entry.id,
+                selected = selected,
                 onClick = {
-                    onMove(if (draft.move == entry.id) null else entry.id)
+                    onMove(if (selected) null else entry.move)
                 },
-                borderColor = if (draft.move == entry.id) colors.text else Color.Transparent,
+                borderColor = if (selected) colors.text else Color.Transparent,
             )
         }
     }

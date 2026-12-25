@@ -24,6 +24,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import io.github.guluevruslan.bybb.core.figure.ArcTo
+import io.github.guluevruslan.bybb.core.figure.CubicTo
+import io.github.guluevruslan.bybb.core.figure.FIGURE_CYCLE_MS
+import io.github.guluevruslan.bybb.core.figure.FigureGeometry
+import io.github.guluevruslan.bybb.core.figure.FigureMove
+import io.github.guluevruslan.bybb.core.figure.FigurePathCommand
+import io.github.guluevruslan.bybb.core.figure.LineTo
+import io.github.guluevruslan.bybb.core.figure.MoveTo
+import io.github.guluevruslan.bybb.core.figure.QuadTo
+import io.github.guluevruslan.bybb.core.figure.cosineEase
+import io.github.guluevruslan.bybb.core.figure.figureGeometry
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import kotlin.math.min
 
@@ -115,47 +126,31 @@ private fun DrawScope.drawPlaceholder(colors: FigureColors) {
     }
 }
 
-private fun DrawScope.drawFigure(geometry: FigureGeometry, colors: FigureColors) {
-    val vb = geometry.viewBox
-    val scale = min(size.width / vb.width, size.height / vb.height)
-    val offsetX = (size.width - vb.width * scale) / 2f
-    val offsetY = (size.height - vb.height * scale) / 2f
-    val tx = offsetX - vb.x * scale
-    val ty = offsetY - vb.y * scale
-
+private fun buildFigurePath(
+    commands: List<FigurePathCommand>,
+    scale: Float,
+    tx: Float,
+    ty: Float,
+): Path {
+    val path = Path()
     fun mapX(x: Float) = x * scale + tx
     fun mapY(y: Float) = y * scale + ty
-    fun map(point: Point) = Offset(mapX(point.x), mapY(point.y))
-    fun strokeWidth(width: Float) = width * scale
 
-    fun drawPolyline(points: List<Point>, color: Color, width: Float) {
-        if (points.isEmpty()) return
-        val path = Path()
-        val first = map(points.first())
-        path.moveTo(first.x, first.y)
-        for (i in 1 until points.size) {
-            val point = map(points[i])
-            path.lineTo(point.x, point.y)
-        }
-        drawPath(
-            path = path,
-            color = color,
-            style = Stroke(
-                width = strokeWidth(width),
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round,
-            ),
-        )
-    }
-
-    val rigPath = Path()
-    geometry.rig.forEach { command ->
+    commands.forEach { command ->
         when (command) {
-            is MoveTo -> rigPath.moveTo(mapX(command.x), mapY(command.y))
-            is LineTo -> rigPath.lineTo(mapX(command.x), mapY(command.y))
-            is QuadTo -> rigPath.quadraticTo(
+            is MoveTo -> path.moveTo(mapX(command.x), mapY(command.y))
+            is LineTo -> path.lineTo(mapX(command.x), mapY(command.y))
+            is QuadTo -> path.quadraticTo(
                 mapX(command.cx),
                 mapY(command.cy),
+                mapX(command.x),
+                mapY(command.y),
+            )
+            is CubicTo -> path.cubicTo(
+                mapX(command.c1x),
+                mapY(command.c1y),
+                mapX(command.c2x),
+                mapY(command.c2y),
                 mapX(command.x),
                 mapY(command.y),
             )
@@ -166,7 +161,7 @@ private fun DrawScope.drawFigure(geometry: FigureGeometry, colors: FigureColors)
                     right = mapX(command.cx + command.rx),
                     bottom = mapY(command.cy + command.ry),
                 )
-                rigPath.arcTo(
+                path.arcTo(
                     rect = rect,
                     startAngleDegrees = command.startAngleDegrees,
                     sweepAngleDegrees = command.sweepAngleDegrees,
@@ -175,18 +170,36 @@ private fun DrawScope.drawFigure(geometry: FigureGeometry, colors: FigureColors)
             }
         }
     }
-    drawPath(
-        path = rigPath,
-        color = colors.body.copy(alpha = 0.45f),
-        style = Stroke(
-            width = strokeWidth(5f),
-            cap = StrokeCap.Round,
-            join = StrokeJoin.Round,
-        ),
-    )
+    return path
+}
 
-    drawPolyline(geometry.farLeg, colors.far, 13f)
-    drawPolyline(geometry.farArm, colors.far, 9f)
+private fun DrawScope.drawFigure(geometry: FigureGeometry, colors: FigureColors) {
+    val vb = geometry.viewBox
+    val scale = min(size.width / vb.width, size.height / vb.height)
+    val offsetX = (size.width - vb.width * scale) / 2f
+    val offsetY = (size.height - vb.height * scale) / 2f
+    val tx = offsetX - vb.x * scale
+    val ty = offsetY - vb.y * scale
+
+    fun mapX(x: Float) = x * scale + tx
+    fun mapY(y: Float) = y * scale + ty
+
+    fun drawCommands(commands: List<FigurePathCommand>, color: Color, width: Float) {
+        if (commands.isEmpty()) return
+        drawPath(
+            path = buildFigurePath(commands, scale, tx, ty),
+            color = color,
+            style = Stroke(
+                width = width * scale,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round,
+            ),
+        )
+    }
+
+    drawCommands(geometry.rig, colors.body.copy(alpha = 0.45f), 5f)
+    drawCommands(geometry.farLeg, colors.far, 13f)
+    drawCommands(geometry.farArm, colors.far, 9f)
 
     val plateCenter = Offset(mapX(geometry.plate.x), mapY(geometry.plate.y))
     if (geometry.plate.radius > 0f) {
@@ -199,23 +212,27 @@ private fun DrawScope.drawFigure(geometry: FigureGeometry, colors: FigureColors)
             color = colors.body.copy(alpha = 0.55f),
             radius = geometry.plate.ringRadius * scale,
             center = plateCenter,
-            style = Stroke(width = strokeWidth(2f)),
+            style = Stroke(
+                width = 2f * scale,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round,
+            ),
         )
     }
 
-    drawPolyline(geometry.torso, colors.body, 23f)
-    drawPolyline(geometry.leg, colors.body, 15f)
+    drawCommands(geometry.torso, colors.body, 23f)
+    drawCommands(geometry.leg, colors.body, 15f)
     drawCircle(
         color = colors.body,
         radius = 11.5f * scale,
-        center = map(geometry.head),
+        center = Offset(mapX(geometry.head.x), mapY(geometry.head.y)),
     )
-
-    geometry.hot.forEach { drawPolyline(it, colors.accent, 9f) }
-
-    drawPolyline(geometry.arm, colors.far, 14f)
-    drawPolyline(geometry.arm, colors.body, 10.5f)
-    geometry.hotArm.forEach { drawPolyline(it, colors.accent, 7f) }
+    drawCommands(geometry.hot, colors.accent, 9f)
+    drawCommands(geometry.bar, colors.far, 5f)
+    drawCommands(geometry.plates, colors.plate, 10f)
+    drawCommands(geometry.arm, colors.far, 14f)
+    drawCommands(geometry.arm, colors.body, 10.5f)
+    drawCommands(geometry.hotArm, colors.accent, 7f)
 
     if (geometry.plate.gripRadius > 0f) {
         drawCircle(

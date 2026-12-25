@@ -38,14 +38,13 @@ class TimeSheetTest {
         initialFirst: Int,
         initialSecond: Int,
         kind: TimeSheetKind = TimeSheetKind.CLOCK,
-        dayBefore: Boolean? = null,
         clearText: String? = null,
         previewState: Map<String, List<Any?>>? = null,
         width: Int = 390,
         height: Int = 844,
         val fontScale: Float = 1f,
     ) {
-        val done = mutableListOf<Triple<Int, Int, Boolean>>()
+        val done = mutableListOf<Pair<Int, Int>>()
         var cancels = 0
         var clears = 0
         private var time = 1_000_000_000L
@@ -66,8 +65,7 @@ class TimeSheetTest {
                             second = initialSecond,
                             kind = kind,
                             onCancel = { cancels++ },
-                            onDone = { h, m, before -> done += Triple(h, m, before) },
-                            dayBefore = dayBefore,
+                            onDone = { h, m -> done += h to m },
                             onClear = clearText?.let { { clears++ } },
                             clearText = clearText ?: "",
                         )
@@ -185,7 +183,7 @@ class TimeSheetTest {
             assertEquals("8", controller.stateOf("Hours"))
             assertEquals("7", controller.stateOf("Minutes"))
             controller.clickText("Done")
-            assertEquals(listOf(Triple(8,7,false)), controller.done)
+            assertEquals(listOf(8 to 7), controller.done)
         } finally {
             controller.close()
         }
@@ -206,7 +204,7 @@ class TimeSheetTest {
             val shown = controller.stateOf("Hours")?.toIntOrNull()
             assertNotNull(shown)
             controller.clickText("Done")
-            assertEquals(listOf(Triple(shown, 5, false)), controller.done)
+            assertEquals(listOf(shown to 5), controller.done)
         } finally {
             controller.close()
         }
@@ -245,31 +243,17 @@ class TimeSheetTest {
     }
 
     @Test
-    fun dayChoiceIsReturnedByDone() = withLocale(english) {
-        val controller = Controller(initialFirst = 8, initialSecond = 0, dayBefore = false)
-        try {
-            controller.clickText("The day before")
-            controller.clickText("Done")
-            assertEquals(listOf(Triple(8, 0, true)), controller.done)
-        } finally {
-            controller.close()
-        }
-    }
-
-    @Test
     @Suppress("UNCHECKED_CAST")
     fun chosenValuesAreRestoredFromSavedState() = withLocale(english) {
         val first = Controller(
             initialFirst = 7,
             initialSecond = 5,
-            dayBefore = false,
             clearText = "Clear time",
         )
         val saved: Map<String, List<Any?>>
         try {
             first.dragWheel("Hours", rows = 2f)
             first.dragWheel("Minutes", rows = 3f)
-            first.clickText("The day before")
             assertEquals("9", first.stateOf("Hours"))
             assertEquals("8", first.stateOf("Minutes"))
             saved = first.registry.performSave()
@@ -281,7 +265,6 @@ class TimeSheetTest {
         val second = Controller(
             initialFirst = 0,
             initialSecond = 0,
-            dayBefore = false,
             clearText = "Clear time",
             previewState = saved,
             width = 390,
@@ -291,7 +274,7 @@ class TimeSheetTest {
             assertEquals("9", second.stateOf("Hours"))
             assertEquals("8", second.stateOf("Minutes"))
             second.clickText("Done")
-            assertEquals(listOf(Triple(9, 8, true)), second.done)
+            assertEquals(listOf(9 to 8), second.done)
         } finally {
             second.close()
         }
@@ -311,7 +294,7 @@ class TimeSheetTest {
             val bounds = doneNode.boundsInRoot
             assertTrue(bounds.top >= 0f && bounds.bottom <= 390f, "Done button is outside the screen: $bounds")
             controller.clickText("Done")
-            assertEquals(listOf(Triple(19, 0, false)), controller.done)
+            assertEquals(listOf(19 to 0), controller.done)
         } finally {
             controller.close()
         }
@@ -348,7 +331,7 @@ class TimeSheetTest {
             assertEquals("2", controller.stateOf("Minutes"))
             assertEquals("32", controller.stateOf("Seconds"))
             controller.clickText("Done")
-            assertEquals(listOf(Triple(2, 32, false)), controller.done)
+            assertEquals(listOf(2 to 32), controller.done)
         } finally {
             controller.close()
         }

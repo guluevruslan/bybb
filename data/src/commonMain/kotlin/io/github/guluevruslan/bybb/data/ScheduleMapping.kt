@@ -13,7 +13,6 @@ internal data class ScheduleColumns(
     val timeMinutes: Int?,
     val reminderKind: ReminderKind?,
     val reminderMinutes: Int?,
-    val reminderDayBefore: Boolean,
 )
 
 internal fun scheduleColumns(schedule: Schedule?): ScheduleColumns {
@@ -24,7 +23,6 @@ internal fun scheduleColumns(schedule: Schedule?): ScheduleColumns {
             timeMinutes = null,
             reminderKind = null,
             reminderMinutes = null,
-            reminderDayBefore = false,
         )
     }
     val repeat = schedule.repeat
@@ -50,14 +48,12 @@ internal fun scheduleColumns(schedule: Schedule?): ScheduleColumns {
         is Reminder.Before -> reminder.minutes
         is Reminder.At -> reminder.time.minutesOfDay()
     }
-    val reminderDayBefore = (reminder as? Reminder.At)?.dayBefore == true
     return ScheduleColumns(
         repeatKind = repeatKind,
         everyDays = everyDays,
         timeMinutes = timeMinutes,
         reminderKind = reminderKind,
         reminderMinutes = reminderMinutes,
-        reminderDayBefore = reminderDayBefore,
     )
 }
 
@@ -111,7 +107,7 @@ internal fun scheduleFrom(program: ProgramEntity, days: List<ProgramDayEntity>):
             ReminderKind.AT -> {
                 val minutes = program.reminderMinutes
                     ?: throw IllegalArgumentException("At reminder without a time")
-                Reminder.At(localTime(minutes), program.reminderDayBefore)
+                Reminder.At(localTime(minutes))
             }
         }
         Schedule(repeat, reminder)

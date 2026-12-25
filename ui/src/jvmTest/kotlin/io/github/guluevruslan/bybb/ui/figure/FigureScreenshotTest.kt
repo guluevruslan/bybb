@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.onUiThread
@@ -33,15 +34,21 @@ import kotlin.test.assertTrue
 
 class FigureScreenshotTest {
     @Test
-    fun figuresLight() = renderSheet(dark = false, fileName = "figures-light.png")
+    fun figuresLight1() = renderSheet(false, FigureMove.entries.take(60), "figures-light-1.png")
 
     @Test
-    fun figuresDark() = renderSheet(dark = true, fileName = "figures-dark.png")
+    fun figuresLight2() = renderSheet(false, FigureMove.entries.drop(60), "figures-light-2.png")
+
+    @Test
+    fun figuresDark1() = renderSheet(true, FigureMove.entries.take(60), "figures-dark-1.png")
+
+    @Test
+    fun figuresDark2() = renderSheet(true, FigureMove.entries.drop(60), "figures-dark-2.png")
 
     // Scenes must run on the AWT event thread, see onUiThread in Screens.kt.
-    private fun renderSheet(dark: Boolean, fileName: String) = onUiThread {
-        val scene = testScene(width = 1024, height = 2000, density = Density(1f)) {
-            Sheet(dark)
+    private fun renderSheet(dark: Boolean, moves: List<FigureMove>, fileName: String) = onUiThread {
+        val scene = testScene(width = 1680, height = 2000, density = Density(1f)) {
+            Sheet(dark, moves)
         }
         try {
             // The first frame composes the fonts and the sheet; the second frame paints them.
@@ -74,7 +81,7 @@ class FigureScreenshotTest {
 }
 
 @androidx.compose.runtime.Composable
-private fun Sheet(dark: Boolean) {
+private fun Sheet(dark: Boolean, moves: List<FigureMove>) {
     BybbTheme(dark = dark) {
         val colors = BybbTheme.colors
         val typography = BybbTheme.typography
@@ -88,61 +95,36 @@ private fun Sheet(dark: Boolean) {
             modifier = Modifier
                 .fillMaxSize()
                 .background(colors.background)
-                .padding(24.dp),
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = if (dark) "Exercise figures — dark" else "Exercise figures — light",
-                style = TextStyle(
-                    fontFamily = typography.headingFont,
-                    fontWeight = FontWeight.W800,
-                    fontSize = 44.sp,
-                    lineHeight = 44.sp,
-                    color = colors.text,
-                ),
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "Съешь ещё этих мягких французских булок",
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W400,
-                    fontSize = 18.sp,
-                    lineHeight = 24.sp,
-                    color = colors.text,
-                ),
-            )
-            Spacer(Modifier.height(16.dp))
-            FigureMove.entries.chunked(2).forEach { row ->
+            moves.chunked(5).forEach { row ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     row.forEach { move ->
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(colors.field)
-                                .padding(12.dp),
+                                .padding(8.dp),
                         ) {
                             Text(
                                 text = move.key,
                                 style = TextStyle(
                                     fontFamily = typography.bodyFont,
                                     fontWeight = FontWeight.W600,
-                                    fontSize = 16.sp,
-                                    lineHeight = 20.sp,
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp,
                                     color = colors.text,
                                 ),
                             )
-                            Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                listOf(0f, 1f).forEach { phase ->
-                                    Box(
-                                        modifier = Modifier
-                                            .size(130.dp)
-                                            .background(colors.field),
-                                    ) {
+                            Spacer(Modifier.height(4.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf(0f, 0.5f, 1f).forEach { phase ->
+                                    Box(modifier = Modifier.size(96.dp)) {
                                         Figure(
                                             move = move,
                                             colors = figureColors,
@@ -156,11 +138,10 @@ private fun Sheet(dark: Boolean) {
                             }
                         }
                     }
-                    if (row.size == 1) {
+                    repeat(5 - row.size) {
                         Spacer(Modifier.weight(1f))
                     }
                 }
-                Spacer(Modifier.height(12.dp))
             }
         }
     }

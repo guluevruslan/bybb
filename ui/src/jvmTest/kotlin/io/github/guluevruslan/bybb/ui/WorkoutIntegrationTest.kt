@@ -20,6 +20,7 @@ import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.ProgramRepository
 import io.github.guluevruslan.bybb.data.WorkoutRepository
 import io.github.guluevruslan.bybb.ui.past.PastTarget
+import io.github.guluevruslan.bybb.ui.testing.StringPreload
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.onUiThread
@@ -327,6 +328,7 @@ class WorkoutIntegrationTest {
         )
         val actions = programActions(programs)
         val workoutActions = workoutActions(workouts)
+        StringPreload.ensure()
         return ImageComposeScene(
             width = 390,
             height = 844,
@@ -1568,6 +1570,8 @@ class WorkoutIntegrationTest {
             waitUntil(currentScene, visibleState, advanceFrame, "picker rows") {
                 nodes().any { textOf(it) == "Для тренировки «Спина»" && it.boundsInRoot.width > 0f }
             }
+            settle()
+            onUiThread { state.query = "bench" }
             settle()
             clickDescription("Добавить: Жим лёжа")
             waitUntil(currentScene, visibleState, advanceFrame, "new exercise sheet") {

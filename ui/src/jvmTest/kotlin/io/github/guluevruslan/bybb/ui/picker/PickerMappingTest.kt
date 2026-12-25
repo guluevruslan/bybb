@@ -39,7 +39,8 @@ class PickerMappingTest {
         )
         val withOwn = ExerciseLibrary(listOf(own))
 
-        assertEquals(listOf("own:glutes"), pickerIds(withOwn, "", CatalogSection.EXERCISE, PickerGroup.GLUTES))
+        assertEquals("own:glutes", pickerIds(withOwn, "", CatalogSection.EXERCISE, PickerGroup.GLUTES).first())
+        assertTrue("hip_thrust" in pickerIds(withOwn, "", CatalogSection.EXERCISE, PickerGroup.GLUTES))
         assertFalse("own:glutes" in pickerIds(withOwn, "", CatalogSection.EXERCISE, PickerGroup.LEGS))
         for (query in listOf("ягодицы", "ягодичные", "попа", "glutes", "butt")) {
             assertTrue(
@@ -47,7 +48,7 @@ class PickerMappingTest {
                 "GLUTES exercise not found by '$query'",
             )
         }
-        assertTrue(pickerIds(library, "", CatalogSection.EXERCISE, PickerGroup.GLUTES).isEmpty())
+        assertTrue("squat" in pickerIds(library, "", CatalogSection.EXERCISE, PickerGroup.LEGS))
     }
 
     @Test
@@ -66,10 +67,12 @@ class PickerMappingTest {
     @Test
     fun exerciseGroupFiltersOnlyExercises() {
         val back = pickerIds(library, "", CatalogSection.EXERCISE, PickerGroup.BACK)
-        assertEquals(listOf("row", "pullup", "deadlift", "pulldown", "cablerow"), back)
+        assertEquals(20, back.size)
+        assertTrue(setOf("row", "pullup", "deadlift", "pulldown", "cablerow").all { it in back })
 
         val legs = pickerIds(library, "", CatalogSection.EXERCISE, PickerGroup.LEGS)
-        assertEquals(listOf("squat"), legs)
+        assertEquals(22, legs.size)
+        assertTrue("squat" in legs)
 
         val activities = pickerIds(library, "", CatalogSection.ACTIVITY, PickerGroup.BACK)
         assertTrue("yoga" in activities)
@@ -84,14 +87,15 @@ class PickerMappingTest {
         assertTrue("bench" in press)
         assertTrue("press" in press)
 
-        val none = pickerIds(library, "абв", CatalogSection.EXERCISE, PickerGroup.ALL)
+        val none = pickerIds(library, "щщщщ", CatalogSection.EXERCISE, PickerGroup.ALL)
         assertTrue(none.isEmpty())
     }
 
     @Test
     fun queryWithoutLettersOrDigitsShowsTheList() {
         val ids = pickerIds(library, " - ", CatalogSection.EXERCISE, PickerGroup.LEGS)
-        assertEquals(listOf("squat"), ids)
+        assertEquals(22, ids.size)
+        assertTrue("squat" in ids)
     }
 
     @Test

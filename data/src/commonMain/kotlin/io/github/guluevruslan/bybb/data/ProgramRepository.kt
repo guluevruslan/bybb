@@ -72,7 +72,6 @@ class ProgramRepository(
             timeMinutes = columns.timeMinutes,
             reminderKind = columns.reminderKind,
             reminderMinutes = columns.reminderMinutes,
-            reminderDayBefore = columns.reminderDayBefore,
         )
         val days = scheduleDays(id, new.schedule)
         val items = new.items.mapIndexed { index, item ->
@@ -128,7 +127,6 @@ class ProgramRepository(
             timeMinutes = columns.timeMinutes,
             reminderKind = columns.reminderKind,
             reminderMinutes = columns.reminderMinutes,
-            reminderDayBefore = columns.reminderDayBefore,
             days = scheduleDays(id, schedule),
         )
     }
