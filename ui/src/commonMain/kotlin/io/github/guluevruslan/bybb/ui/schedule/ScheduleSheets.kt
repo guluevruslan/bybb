@@ -98,7 +98,7 @@ internal fun ReminderAtSheet(
     onDone: (ScheduleDraft) -> Unit,
     onClose: () -> Unit,
 ) {
-    val time = draft.ownTime.coerceIn(0, ScheduleDraft.MINUTES_IN_DAY - 1)
+    val time = draft.initialReminderTime
     val earliest = draft.earliestStart
     val problemText = if (earliest != null) {
         stringResource(Res.string.reminder_time_error, clockText(earliest))

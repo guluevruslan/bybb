@@ -67,6 +67,19 @@ data class ScheduleDraft(
     fun reminderTimeProblem(minutes: Int): Boolean =
         timed && minutes >= (earliestStart ?: MINUTES_IN_DAY)
 
+    /**
+     * The time the reminder wheel opens at: the stored time when it is valid, otherwise one hour
+     * before the earliest start, not below 0:00. With a start at 0:00 there is no valid time,
+     * so the wheel opens at 0:00.
+     */
+    val initialReminderTime: Int
+        get() {
+            val earliest = earliestStart
+            val stored = ownTime.coerceIn(0, MINUTES_IN_DAY - 1)
+            if (earliest == null || stored < earliest) return stored
+            return (earliest - 60).coerceAtLeast(0)
+        }
+
     fun minutesOn(day: DayOfWeek): Int = dayMinutes[day] ?: minutes
 
     val problem: ScheduleProblem?
