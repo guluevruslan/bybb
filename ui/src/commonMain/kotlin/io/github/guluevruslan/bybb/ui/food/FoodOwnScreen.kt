@@ -52,7 +52,7 @@ import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-private fun HeadingField(
+internal fun HeadingField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
@@ -102,7 +102,7 @@ private fun HeadingField(
 }
 
 @Composable
-private fun SectionHeading(text: String) {
+internal fun SectionHeading(text: String) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     Text(
@@ -149,7 +149,7 @@ private fun StepperRow(
 }
 
 @Composable
-private fun DestructiveAction(
+internal fun DestructiveAction(
     text: String,
     onClick: () -> Unit,
 ) {
@@ -176,7 +176,7 @@ private fun DestructiveAction(
 }
 
 @Composable
-private fun NoteText(text: String) {
+internal fun NoteText(text: String) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     Text(
@@ -192,7 +192,7 @@ private fun NoteText(text: String) {
 }
 
 @Composable
-private fun ErrorText(text: String) {
+internal fun ErrorText(text: String) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     Text(

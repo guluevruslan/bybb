@@ -52,7 +52,11 @@ import io.github.guluevruslan.bybb.ui.generated.resources.food_how
 import io.github.guluevruslan.bybb.ui.generated.resources.food_meals_hint
 import io.github.guluevruslan.bybb.ui.generated.resources.food_meals_title
 import io.github.guluevruslan.bybb.ui.generated.resources.food_mine_title
+import io.github.guluevruslan.bybb.ui.generated.resources.food_new_meal_list
+import io.github.guluevruslan.bybb.ui.generated.resources.food_new_norm
 import io.github.guluevruslan.bybb.ui.generated.resources.food_norm_plan
+import io.github.guluevruslan.bybb.ui.generated.resources.food_norms_section
+import io.github.guluevruslan.bybb.ui.generated.resources.food_own_food_empty
 import io.github.guluevruslan.bybb.ui.generated.resources.food_own_meal
 import io.github.guluevruslan.bybb.ui.generated.resources.food_settings_title
 import io.github.guluevruslan.bybb.ui.generated.resources.food_title
@@ -324,11 +328,18 @@ internal fun FoodMealsScreen(
 @Composable
 internal fun FoodSettingsScreen(
     counting: Boolean,
+    norms: List<NormRowView>,
+    mealLists: List<MealListRowView>,
     mealsSubtitle: String,
     ownFoodValue: String,
+    ownFoodSubtitle: String,
     onBack: () -> Unit,
     onCountingChange: (Boolean) -> Unit,
     onMeals: () -> Unit,
+    onNorm: (String) -> Unit,
+    onNewNorm: () -> Unit,
+    onMealList: (String) -> Unit,
+    onNewMealList: () -> Unit,
     onOwnFood: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -351,12 +362,65 @@ internal fun FoodSettingsScreen(
                 value = mealsSubtitle,
                 onClick = onMeals,
             )
+            SettingsRow(
+                title = stringResource(Res.string.food_mine_title),
+                value = ownFoodValue,
+                onClick = onOwnFood,
+            )
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                SectionHeading(stringResource(Res.string.food_norms_section))
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    for (row in norms) {
+                        FoodNormRow(
+                            title = row.title,
+                            subtitle = row.subtitle,
+                            color = row.color,
+                            onClick = { onNorm(row.id) },
+                        )
+                    }
+                }
+                TextAction(
+                    text = stringResource(Res.string.food_new_norm),
+                    icon = BybbIconKind.PLUS,
+                    onClick = onNewNorm,
+                )
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                SectionHeading(stringResource(Res.string.food_meals_title))
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    for (row in mealLists) {
+                        SettingsRow(
+                            title = row.title,
+                            value = row.subtitle,
+                            onClick = { onMealList(row.id) },
+                        )
+                    }
+                }
+                TextAction(
+                    text = stringResource(Res.string.food_new_meal_list),
+                    icon = BybbIconKind.PLUS,
+                    onClick = onNewMealList,
+                )
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                SectionHeading(stringResource(Res.string.food_mine_title))
+                SettingsRow(
+                    title = ownFoodValue,
+                    value = ownFoodSubtitle,
+                    onClick = onOwnFood,
+                )
+            }
         }
-        SettingsRow(
-            title = stringResource(Res.string.food_mine_title),
-            value = ownFoodValue,
-            onClick = onOwnFood,
-        )
     }
 }
 

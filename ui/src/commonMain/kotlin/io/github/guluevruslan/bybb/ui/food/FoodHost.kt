@@ -366,7 +366,12 @@ fun FoodHost(
 
     fun changeCounting(next: Boolean) {
         if (next) {
-            onMessage(notReady)
+            if (!contentReady) return
+            if (norms.isNotEmpty()) {
+                state.openPickNorm(fromSettings = true)
+            } else {
+                state.openSetup(fromSettings = true)
+            }
             return
         }
         if (!state.beginWrite()) return
@@ -620,7 +625,7 @@ fun FoodHost(
 
     val sheetOpen = state.mealSheetOpen && screen == FoodScreen.MEALS
     val addSheetOpen = state.addMealSheetOpen && screen == FoodScreen.DIARY
-    val covered = sheetOpen
+    val covered = sheetOpen || state.normUi.pickOpen
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -688,12 +693,37 @@ fun FoodHost(
                     onNumbersStepCarbs = { direction -> state.stepNumbersCarbs(direction, language) },
                     onNumbersConfirm = ::confirmNumbers,
                 )
+            } else if (
+                screen == FoodScreen.SETUP ||
+                screen == FoodScreen.SETUP_CHECK ||
+                screen == FoodScreen.NORM ||
+                screen == FoodScreen.MEAL_LIST
+            ) {
+                FoodNormHost(
+                    state = state,
+                    source = source,
+                    language = language,
+                    norms = norms,
+                    mealLists = mealLists,
+                    ready = contentReady,
+                    onMessage = onMessage,
+                )
             } else {
                 when (screen) {
                     FoodScreen.FIRST -> FoodFirstScreen(
-                        onWithNorm = { onMessage(notReady) },
+                        onWithNorm = {
+                            if (contentReady) {
+                                if (norms.isNotEmpty()) {
+                                    state.openPickNorm(fromSettings = false)
+                                } else {
+                                    state.openSetup(fromSettings = false)
+                                }
+                            }
+                        },
                         onWithoutNorm = {
-                            state.openMeals(plainMeals, language, FoodScreen.FIRST)
+                            if (contentReady) {
+                                state.openMeals(plainMeals, language, FoodScreen.FIRST)
+                            }
                         },
                         onWorkouts = onWorkouts,
                         onHistory = onHistory,
@@ -746,9 +776,20 @@ fun FoodHost(
                     }
                     FoodScreen.SETTINGS -> FoodSettingsScreen(
                         counting = mode == FoodMode.NORM,
+                        norms = if (contentReady) {
+                            normRows(norms, mealLists, today, trainingDays, language)
+                        } else {
+                            emptyList()
+                        },
+                        mealLists = if (contentReady) mealListRows(mealLists) else emptyList(),
                         mealsSubtitle = mealsSummary(plainMeals, language),
                         ownFoodValue = if (productsLoaded && dishesLoaded) {
                             ownFoodSummary(products, dishes, language)
+                        } else {
+                            ""
+                        },
+                        ownFoodSubtitle = if (productsLoaded && dishesLoaded) {
+                            ownFoodSubtitle(products, dishes, language)
                         } else {
                             ""
                         },
@@ -757,11 +798,50 @@ fun FoodHost(
                         onMeals = {
                             state.openMeals(plainMeals, language, FoodScreen.SETTINGS)
                         },
+                        onNorm = { id ->
+                            if (contentReady) {
+                                norms.firstOrNull { it.id == id }?.let { norm ->
+                                    state.openNormEdit(norm, NormOrigin.SETTINGS)
+                                }
+                            }
+                        },
+                        onNewNorm = {
+                            if (contentReady) {
+                                state.openNewNorm(
+                                    origin = NormOrigin.SETTINGS,
+                                    firstMealListId = mealLists.firstOrNull()?.id,
+                                    firstNorm = norms.isEmpty(),
+                                )
+                            }
+                        },
+                        onMealList = { id ->
+                            if (contentReady) {
+                                mealLists.firstOrNull { it.id == id }?.let { list ->
+                                    state.openMealListEdit(list, MealListOrigin.SETTINGS)
+                                }
+                            }
+                        },
+                        onNewMealList = {
+                            if (contentReady) {
+                                state.openNewMealList(MealListOrigin.SETTINGS, language)
+                            }
+                        },
                         onOwnFood = state::openMine,
                     )
-                    FoodScreen.MINE -> Unit
+                    else -> Unit
                 }
             }
+        }
+        if (state.normUi.pickOpen) {
+            FoodPickNormSheet(
+                state = state,
+                source = source,
+                language = language,
+                norms = norms,
+                mealLists = mealLists,
+                ready = contentReady,
+                onMessage = onMessage,
+            )
         }
         if (sheetOpen) {
             val errorText = when (state.mealError) {

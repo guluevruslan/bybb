@@ -176,6 +176,40 @@ fun PrimaryButton(
     }
 }
 
+/** A wide neutral button on the field color, used for secondary choices. */
+@Composable
+fun SecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 58.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.field)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W700,
+                fontSize = 18.sp,
+                lineHeight = 24.3.sp,
+            ),
+            color = if (enabled) colors.text else colors.secondaryText,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
 @Composable
 fun EditPill(
     onClick: () -> Unit,

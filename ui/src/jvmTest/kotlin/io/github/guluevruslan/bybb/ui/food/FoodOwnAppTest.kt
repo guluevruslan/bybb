@@ -458,7 +458,7 @@ class FoodOwnAppTest {
         try {
             h.waitForTextContaining("Свои продукты и блюда")
             h.waitForTextContaining("Всего: 0")
-            h.clickClickableContaining("Свои продукты и блюда")
+            h.clickClickableContaining("Всего: 0")
             h.waitForText("Настройка питания")
             h.waitForTextContaining("Здесь будут ваши продукты и блюда.")
             h.clickText("Настройка питания")
