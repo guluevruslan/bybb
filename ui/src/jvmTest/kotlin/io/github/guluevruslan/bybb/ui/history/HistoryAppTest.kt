@@ -1439,23 +1439,31 @@ class HistoryAppTest {
             h.waitForContent()
             h.waitUntil { h.scene.nodes().any { it.text() == "Верх тела По плану в 18:30" } }
             h.clock.settle(h.scene)
-            assertTrue(h.scene.nodes().any { it.text() == "Убрать из плана" })
-            assertFalse(h.scene.nodes().any { it.text() == "Вернуть в план" })
+            assertTrue(
+                h.scene.nodes().any { it.description() == "Убрать из плана: Верх тела" },
+            )
+            assertFalse(
+                h.scene.nodes().any { it.description() == "Вернуть в план: Верх тела" },
+            )
 
-            h.clickNode(h.scene.nodeByText("Убрать из плана"))
+            h.clickNode(h.scene.nodeByDescription("Убрать из плана: Верх тела"))
             h.waitUntil { programActions.skipped.size == 1 }
             assertEquals(Triple("p1", today, today), programActions.skipped.single())
             h.waitUntil { h.scene.nodes().any { it.text() == "Верх тела Убрана из плана" } }
             h.clock.settle(h.scene)
             assertTrue(h.scene.nodes().any { it.text() == "Напоминания не будет." })
-            assertTrue(h.scene.nodes().any { it.text() == "Вернуть в план" })
-            assertFalse(h.scene.nodes().any { it.text() == "Убрать из плана" })
+            assertTrue(
+                h.scene.nodes().any { it.description() == "Вернуть в план: Верх тела" },
+            )
+            assertFalse(
+                h.scene.nodes().any { it.description() == "Убрать из плана: Верх тела" },
+            )
             assertTrue(
                 h.scene.nodes().any { it.description() == "24 декабря, убрана из плана: Верх тела" },
                 "Descriptions: ${h.scene.nodes().map { it.description() }}",
             )
 
-            h.clickNode(h.scene.nodeByText("Вернуть в план"))
+            h.clickNode(h.scene.nodeByDescription("Вернуть в план: Верх тела"))
             h.waitUntil { programActions.restored.isNotEmpty() }
             assertEquals(listOf("p1" to today), programActions.restored)
             h.waitUntil { h.scene.nodes().any { it.text() == "Верх тела По плану в 18:30" } }
@@ -1464,9 +1472,11 @@ class HistoryAppTest {
             assertFalse(h.scene.nodes().any { it.text() == "Напоминания не будет." })
 
             // Remove again and check the Home card text uses the next planned day.
-            h.clickNode(h.scene.nodeByText("Убрать из плана"))
+            h.clickNode(h.scene.nodeByDescription("Убрать из плана: Верх тела"))
             h.waitUntil { programActions.skipped.size == 2 }
-            h.waitUntil { h.scene.nodes().any { it.text() == "Вернуть в план" } }
+            h.waitUntil {
+                h.scene.nodes().any { it.description() == "Вернуть в план: Верх тела" }
+            }
             h.state.back()
             h.clock.settle(h.scene)
             assertEquals(AppScreen.Home, h.state.screen)
@@ -1514,7 +1524,7 @@ class HistoryAppTest {
             h.clock.settle(h.scene)
             assertTrue(h.scene.nodes().any { it.text() == "Чт, 24 декабря" })
             assertTrue(h.scene.nodes().any { it.text() == "Напоминания не будет." })
-            h.clickNode(h.scene.nodeByText("Вернуть в план"))
+            h.clickNode(h.scene.nodeByDescription("Вернуть в план: Верх тела"))
             h.waitUntil { programActions.restored.isNotEmpty() }
             assertEquals(listOf("p1" to today), programActions.restored)
             h.waitUntil { h.scene.nodes().any { it.text() == "Верх тела По плану в 18:30" } }

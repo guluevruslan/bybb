@@ -13,7 +13,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.calendar_day_empty
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_day_empty_past
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_day_planned
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_day_removed
-import io.github.guluevruslan.bybb.ui.generated.resources.calendar_removed_note
 import io.github.guluevruslan.bybb.ui.generated.resources.history_day_finished
 import io.github.guluevruslan.bybb.ui.generated.resources.history_day_planned_part
 import io.github.guluevruslan.bybb.ui.generated.resources.history_day_removed_part
@@ -70,7 +69,6 @@ data class HistoryDayCard(
     val title: String,
     val rows: List<HistoryCardRow>,
     val emptyText: String?,
-    val note: String? = null,
 )
 
 data class HistoryState(
@@ -273,17 +271,11 @@ fun historyState(
         } else {
             null
         }
-        val note = if (removed.isNotEmpty()) {
-            stringResource(Res.string.calendar_removed_note)
-        } else {
-            null
-        }
         HistoryDayCard(
             date = selected,
             title = "$weekday, ${formatDate(selected, today)}",
             rows = cardRows,
             emptyText = emptyText,
-            note = note,
         )
     } else {
         null

@@ -66,7 +66,10 @@ import io.github.guluevruslan.bybb.ui.components.MainTab
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_remove
+import io.github.guluevruslan.bybb.ui.generated.resources.calendar_remove_description
+import io.github.guluevruslan.bybb.ui.generated.resources.calendar_removed_note
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_restore
+import io.github.guluevruslan.bybb.ui.generated.resources.calendar_restore_description
 import io.github.guluevruslan.bybb.ui.generated.resources.export
 import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.generated.resources.history_empty
@@ -324,14 +327,11 @@ private fun DayCard(
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    val removeText = stringResource(Res.string.calendar_remove)
-    val restoreText = stringResource(Res.string.calendar_restore)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(colors.field, RoundedCornerShape(20.dp))
             .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
             text = card.title,
@@ -344,6 +344,7 @@ private fun DayCard(
             color = colors.text,
         )
         if (card.emptyText != null) {
+            Spacer(Modifier.height(10.dp))
             Text(
                 text = card.emptyText,
                 style = TextStyle(
@@ -355,31 +356,41 @@ private fun DayCard(
                 color = colors.secondaryText,
             )
         }
-        card.rows.forEach { row ->
+        card.rows.forEachIndexed { index, row ->
+            Spacer(Modifier.height(if (index == 0) 10.dp else 14.dp))
             val workoutId = row.workoutId
             when {
                 workoutId != null -> CardWorkoutRow(row, dark, onWorkout)
                 row.removed -> CardRemovedRow(row)
                 else -> CardPlannedRow(row, dark)
             }
-        }
-        if (card.note != null) {
-            Text(
-                text = card.note,
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W400,
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
-                ),
-                color = colors.text,
-            )
-        }
-        card.rows.forEach { row ->
+            if (row.removed) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(Res.string.calendar_removed_note),
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W400,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                    ),
+                    color = colors.text,
+                )
+            }
             val programId = row.programId
             if (programId != null && (row.removed || canChange)) {
+                Spacer(Modifier.height(4.dp))
                 CardActionButton(
-                    text = if (row.removed) restoreText else removeText,
+                    text = if (row.removed) {
+                        stringResource(Res.string.calendar_restore)
+                    } else {
+                        stringResource(Res.string.calendar_remove)
+                    },
+                    description = if (row.removed) {
+                        stringResource(Res.string.calendar_restore_description, row.name)
+                    } else {
+                        stringResource(Res.string.calendar_remove_description, row.name)
+                    },
                     color = if (row.removed) colors.primaryText else colors.destructiveText,
                     onClick = { if (row.removed) onRestore(programId) else onSkip(programId) },
                 )
@@ -391,6 +402,7 @@ private fun DayCard(
 @Composable
 private fun CardActionButton(
     text: String,
+    description: String,
     color: Color,
     onClick: () -> Unit,
 ) {
@@ -402,6 +414,7 @@ private fun CardActionButton(
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(colors.buttonOnCard)
+            .semantics(mergeDescendants = true) { contentDescription = description }
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,

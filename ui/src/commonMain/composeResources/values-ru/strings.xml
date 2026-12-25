@@ -450,6 +450,8 @@
     <string name="calendar_day_removed">Убрана из плана</string>
     <string name="calendar_remove">Убрать из плана</string>
     <string name="calendar_restore">Вернуть в план</string>
+    <string name="calendar_remove_description">Убрать из плана: %1$s</string>
+    <string name="calendar_restore_description">Вернуть в план: %1$s</string>
     <string name="calendar_removed_note">Напоминания не будет.</string>
     <string name="calendar_day_empty_past">Тренировки не было</string>
     <string name="calendar_day_empty">Тренировок в плане нет</string>

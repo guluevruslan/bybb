@@ -397,6 +397,40 @@ class HistoryScreenshotTest {
         )
     }
 
+    @Test
+    fun calendarTwoRu() = screenshots(
+        name = "calendar-two-ru",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        val planned = Program(
+            id = "p1",
+            name = "Верх тела",
+            color = blue,
+            schedule = Schedule(
+                Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to LocalTime(10, 0))),
+            ),
+            items = emptyList(),
+            lastWorkout = null,
+        )
+        val removed = Program(
+            id = "p2",
+            name = "Ноги",
+            color = red,
+            schedule = Schedule(
+                Repeat.Weekly(mapOf<DayOfWeek, LocalTime?>(DayOfWeek.THURSDAY to LocalTime(18, 30))),
+            ),
+            items = emptyList(),
+            lastWorkout = null,
+            skippedDays = setOf(today),
+        )
+        HistoryContent(
+            history = emptyList(),
+            month = YearMonth(2026, 12),
+            programs = listOf(planned, removed),
+            selectedDay = today,
+        )
+    }
+
     private fun finishedPastWorkout(): FinishedWorkout {
         val startedAt = Instant.parse("2026-12-24T18:00:00Z")
         fun set(

@@ -1076,7 +1076,6 @@ class HistoryScreenTest {
         assertTrue(row.removed)
         assertEquals("Верх тела", row.name)
         assertEquals("Убрана из плана", row.subtitle)
-        assertEquals("Напоминания не будет.", card.note)
         // The next scheduled days stay planned.
         assertEquals("31 декабря, по расписанию: Верх тела", removed.days.first { it.day == 31 }.description)
         assertEquals("28 декабря, по расписанию: Верх тела", removed.days.first { it.day == 28 }.description)
@@ -1101,7 +1100,6 @@ class HistoryScreenTest {
         assertEquals("p1", restoredRow.programId)
         assertFalse(restoredRow.removed)
         assertEquals("По плану в 18:30", restoredRow.subtitle)
-        assertNull(restoredCard.note)
     }
 
     @Test
@@ -1136,7 +1134,6 @@ class HistoryScreenTest {
         assertEquals(listOf("p1", "p2"), card.rows.map { it.programId })
         assertEquals(listOf(true, false), card.rows.map { it.removed })
         assertEquals(listOf("Убрана из плана", "По плану"), card.rows.map { it.subtitle })
-        assertEquals("Напоминания не будет.", card.note)
 
         val next = state.days.first { it.day == 31 }
         assertEquals("31 декабря, по расписанию: Верх тела, Ноги", next.description)
@@ -1209,7 +1206,6 @@ class HistoryScreenTest {
         assertEquals("w1", row.workoutId)
         assertNull(row.programId)
         assertFalse(row.removed)
-        assertNull(card.note)
     }
 
     @Test
@@ -1236,7 +1232,6 @@ class HistoryScreenTest {
         val row = card.rows.single()
         assertEquals("Upper body", row.name)
         assertEquals("Removed from plan", row.subtitle)
-        assertEquals("No reminder will be sent.", card.note)
 
         val planned = mappedState(
             history = emptyList(),
@@ -1247,7 +1242,6 @@ class HistoryScreenTest {
         )
         val plannedRow = requireNotNull(planned.card).rows.single()
         assertEquals("Planned at 18:30", plannedRow.subtitle)
-        assertNull(requireNotNull(planned.card).note)
     }
 
     @Test
@@ -1289,7 +1283,8 @@ class HistoryScreenTest {
             render(scene)
             val plannedRow = scene.nodes().first { it.text() == "Верх тела По плану в 18:30" }
             assertFalse(SemanticsActions.OnClick in plannedRow.config, "The planned row is not a button")
-            val remove = scene.nodes().first { it.text() == "Убрать из плана" }
+            val remove = scene.nodes().first { it.description() == "Убрать из плана: Верх тела" }
+            assertEquals("Убрать из плана", remove.text())
             assertTrue(SemanticsActions.OnClick in remove.config)
             assertTrue(remove.boundsInRoot.height >= 48f, "The button touch area must be at least 48 dp")
             scene.click(remove.boundsInRoot.center.x, remove.boundsInRoot.center.y)
@@ -1299,7 +1294,8 @@ class HistoryScreenTest {
             val removedRow = scene.nodes().first { it.text() == "Верх тела Убрана из плана" }
             assertFalse(SemanticsActions.OnClick in removedRow.config, "The removed row is not a button")
             assertTrue(scene.nodes().any { it.text() == "Напоминания не будет." })
-            val restore = scene.nodes().first { it.text() == "Вернуть в план" }
+            val restore = scene.nodes().first { it.description() == "Вернуть в план: Верх тела" }
+            assertEquals("Вернуть в план", restore.text())
             assertTrue(SemanticsActions.OnClick in restore.config)
             assertTrue(restore.boundsInRoot.height >= 48f, "The button touch area must be at least 48 dp")
             scene.click(restore.boundsInRoot.center.x, restore.boundsInRoot.center.y)
@@ -1307,6 +1303,83 @@ class HistoryScreenTest {
             assertEquals(listOf("skip:p1:2026-12-24", "restore:p1:2026-12-24"), calls)
             assertTrue(scene.nodes().any { it.text() == "Верх тела По плану в 18:30" })
             assertFalse(scene.nodes().any { it.text() == "Убрана из плана" })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun twoProgramButtonsStandUnderTheirRowsAndSkipOnlyTheirProgram() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val red = ProgramColor(0xC4232A)
+        val calls = mutableListOf<String>()
+        val scene = testScene(width = 390, height = 844) {
+            BybbTheme(dark = false) {
+                HistoryScreen(
+                    state = historyState(
+                        history = emptyList(),
+                        month = YearMonth(2026, 12),
+                        today = today,
+                        programs = listOf(
+                            program(
+                                "p1",
+                                "Спина",
+                                blue,
+                                weekly(DayOfWeek.THURSDAY, time = LocalTime(10, 0)),
+                            ),
+                            program(
+                                "p2",
+                                "Ноги",
+                                red,
+                                weekly(DayOfWeek.THURSDAY, time = LocalTime(18, 0)),
+                            ),
+                        ),
+                    ),
+                    onBack = {},
+                    onExport = {},
+                    onPrevious = {},
+                    onNext = {},
+                    onWorkout = {},
+                    onHome = {},
+                    onSkipProgram = { programId, day -> calls += "skip:$programId:$day" },
+                    onRestoreProgram = { programId, day -> calls += "restore:$programId:$day" },
+                )
+            }
+        }
+        try {
+            render(scene)
+            val firstRow = scene.nodes().first { it.text() == "Спина По плану в 10:00" }
+            val firstButton = scene.nodes().first { it.description() == "Убрать из плана: Спина" }
+            val secondRow = scene.nodes().first { it.text() == "Ноги По плану в 18:00" }
+            val secondButton = scene.nodes().first { it.description() == "Убрать из плана: Ноги" }
+            assertEquals("Убрать из плана", firstButton.text())
+            assertEquals("Убрать из плана", secondButton.text())
+            assertTrue(
+                firstButton.boundsInRoot.bottom <= secondRow.boundsInRoot.top,
+                "The first button lies between its row and the next row",
+            )
+            assertTrue(
+                secondButton.boundsInRoot.top >= secondRow.boundsInRoot.bottom,
+                "The second button lies under its row",
+            )
+            assertEquals(
+                4f,
+                firstButton.boundsInRoot.top - firstRow.boundsInRoot.bottom,
+                1f,
+                "Gap between a row and its button is 4 dp",
+            )
+            assertEquals(
+                14f,
+                secondRow.boundsInRoot.top - firstButton.boundsInRoot.bottom,
+                1f,
+                "Gap between programs is 14 dp",
+            )
+            assertTrue(SemanticsActions.OnClick in firstButton.config)
+            assertTrue(SemanticsActions.OnClick in secondButton.config)
+
+            scene.click(firstButton.boundsInRoot.center.x, firstButton.boundsInRoot.center.y)
+            render(scene, 4)
+            assertEquals(listOf("skip:p1:2026-12-24"), calls)
         } finally {
             scene.closeFrames()
         }
