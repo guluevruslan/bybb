@@ -118,6 +118,10 @@
     <string name="equipment_dumbbells">dumbbells</string>
     <string name="equipment_machine">machine</string>
     <string name="equipment_bodyweight">bodyweight</string>
+    <string name="equipment_cable">cable</string>
+    <string name="equipment_kettlebell">kettlebell</string>
+    <string name="equipment_pullup_bar">pull-up bar</string>
+    <string name="equipment_ab_wheel">ab wheel</string>
     <string name="activity_by_time">Activity, by time</string>
     <string name="own_details">own</string>
     <string name="own_activity">Activity, own</string>

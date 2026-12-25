@@ -242,6 +242,10 @@ class PastEditScreenshotTest {
             Equipment.DUMBBELL -> "гантели"
             Equipment.MACHINE -> "тренажёр"
             Equipment.BODYWEIGHT -> "свой вес"
+            Equipment.CABLE -> "блок"
+            Equipment.KETTLEBELL -> "гиря"
+            Equipment.PULLUP_BAR -> "турник"
+            Equipment.AB_WHEEL -> "ролик для пресса"
             Equipment.NONE -> "без оборудования"
         }
         return listOfNotNull(group, equipment).joinToString(", ")

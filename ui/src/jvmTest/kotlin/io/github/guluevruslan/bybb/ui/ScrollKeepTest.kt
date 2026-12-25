@@ -309,25 +309,26 @@ class ScrollKeepTest {
             state.openProgram("p1")
             clock.settle(scene)
             state.openPicker()
+            state.group = PickerGroup.ABS
             clock.settle(scene)
             assertEquals(AppScreen.Picker, state.screen)
 
-            val firstTop = scene.topOfText("Тяга штанги в наклоне")
-            scene.scrollDown(clock, x = 195f, y = 350f)
-            val plankTop = scene.topOfText("Планка")
+            val firstTop = scene.topOfText("Планка")
+            scene.scrollDown(clock, x = 195f, y = 350f, times = 4)
+            val secondTop = scene.topOfText("Боковая планка")
             assertTrue(
-                abs(plankTop - firstTop) > 1f,
-                "Picker did not scroll: first row top $firstTop, plank top $plankTop",
+                abs(secondTop - firstTop) > 1f,
+                "Picker did not scroll: first row top $firstTop, second top $secondTop",
             )
 
-            state.openCard("plank")
+            state.openCard("side_plank")
             clock.settle(scene)
             assertEquals(AppScreen.Card, state.screen)
 
             state.back()
             clock.settle(scene)
             assertEquals(AppScreen.Picker, state.screen)
-            assertSameTop(plankTop, scene.topOfText("Планка"), "Picker position after card back")
+            assertSameTop(secondTop, scene.topOfText("Боковая планка"), "Picker position after card back")
         } finally {
             scene.closeFrames()
         }
@@ -343,19 +344,20 @@ class ScrollKeepTest {
             state.openProgram("p1")
             clock.settle(scene)
             state.openPicker()
-            clock.settle(scene)
-
-            val firstTop = scene.topOfText("Тяга штанги в наклоне")
-            scene.scrollDown(clock, x = 195f, y = 350f)
-            val plankTop = scene.topOfText("Планка")
-            assertTrue(
-                abs(plankTop - firstTop) > 1f,
-                "Picker did not scroll: first row top $firstTop, plank top $plankTop",
-            )
-
             state.group = PickerGroup.ABS
             clock.settle(scene)
-            val freshTop = scene.topOfText("Планка")
+
+            val firstTop = scene.topOfText("Планка")
+            scene.scrollDown(clock, x = 195f, y = 350f, times = 4)
+            val secondTop = scene.topOfText("Боковая планка")
+            assertTrue(
+                abs(secondTop - firstTop) > 1f,
+                "Picker did not scroll: first row top $firstTop, second top $secondTop",
+            )
+
+            state.group = PickerGroup.BACK
+            clock.settle(scene)
+            val freshTop = scene.topOfText("Подтягивания")
             assertSameTop(firstTop, freshTop, "Group change did not scroll to top")
         } finally {
             scene.closeFrames()
@@ -372,14 +374,15 @@ class ScrollKeepTest {
             state.openProgram("p1")
             clock.settle(scene)
             state.openPicker()
+            state.group = PickerGroup.ABS
             clock.settle(scene)
 
-            val firstTop = scene.topOfText("Тяга штанги в наклоне")
-            scene.scrollDown(clock, x = 195f, y = 350f)
-            val plankTop = scene.topOfText("Планка")
+            val firstTop = scene.topOfText("Планка")
+            scene.scrollDown(clock, x = 195f, y = 350f, times = 4)
+            val secondTop = scene.topOfText("Боковая планка")
             assertTrue(
-                abs(plankTop - firstTop) > 1f,
-                "Picker did not scroll: first row top $firstTop, plank top $plankTop",
+                abs(secondTop - firstTop) > 1f,
+                "Picker did not scroll: first row top $firstTop, second top $secondTop",
             )
 
             state.back()
@@ -389,7 +392,7 @@ class ScrollKeepTest {
             state.openPicker()
             clock.settle(scene)
             assertEquals(AppScreen.Picker, state.screen)
-            assertSameTop(firstTop, scene.topOfText("Тяга штанги в наклоне"), "Reopened picker")
+            assertSameTop(firstTop, scene.topOfText("Подтягивания"), "Reopened picker")
         } finally {
             scene.closeFrames()
         }

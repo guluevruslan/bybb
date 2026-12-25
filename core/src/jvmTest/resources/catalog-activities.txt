@@ -1,0 +1,33 @@
+# id|group|figure|name en|name ru|synonyms
+treadmill|GYM_CARDIO|run|Treadmill|Беговая дорожка|бег, ходьба, running, walking
+exercise_bike|GYM_CARDIO|exbike|Exercise bike|Велотренажёр|вело, сайкл, stationary bike, cycle
+elliptical|GYM_CARDIO|elliptical|Elliptical|Эллипс|эллиптический, орбитрек, cross trainer
+rowing_machine|GYM_CARDIO|rower|Rowing machine|Гребной тренажёр|гребля, rower
+stair_climber|GYM_CARDIO|stepper|Stair climber|Степпер|лестница, подъём по ступеням, stepper, stairs
+jump_rope|GYM_CARDIO|rope|Jump rope|Скакалка|прыжки, skipping
+run|OUTDOORS|run|Running|Бег|jogging, пробежка
+walk|OUTDOORS|walk|Walking|Ходьба|прогулка, steps
+bike|OUTDOORS|bike|Cycling|Велосипед|bike, вело
+nordic_walking|OUTDOORS|nordic|Nordic walking|Скандинавская ходьба|с палками, poles
+hiking|OUTDOORS|hike|Hiking|Поход|с рюкзаком, trekking, треккинг
+cross_country_ski|OUTDOORS|ski|Cross-country skiing|Лыжи|беговые, ski
+downhill|OUTDOORS|downhill|Skiing and snowboarding|Горные лыжи и сноуборд|ski, snowboard
+skating|OUTDOORS|skate|Skating|Коньки и ролики|каток, ice, roller
+swim|WATER|swim|Swimming|Плавание|swim, бассейн, pool
+water_aerobics|WATER|aqua|Water aerobics|Аквааэробика|бассейн, вода, pool, aqua
+yoga|CALM|yoga|Yoga|Йога|
+stretch|CALM|stretch|Stretching|Растяжка|шпагат, flexibility
+meditation|CALM|meditation|Meditation|Медитация|mindfulness, осознанность
+breathing|CALM|meditation|Breathing|Дыхание|дыхательные упражнения, breath
+pilates|CALM|pilates|Pilates|Пилатес|
+mobility|CALM|mobility|Mobility|Суставная гимнастика|разминка, мобильность, зарядка, warm up
+foam_rolling|CALM|foam|Foam rolling|Массажный ролик|мфр, валик, roller
+aerobics|GROUPS_AND_GAMES|aerobics|Aerobics|Аэробика|зумба, zumba, степ
+dancing|GROUPS_AND_GAMES|dance|Dancing|Танцы|dance
+circuit|GROUPS_AND_GAMES|ropes|Circuit training|Круговая тренировка|интервалы, кроссфит, crossfit, hiit
+boxing|GROUPS_AND_GAMES|boxing|Boxing and martial arts|Бокс и единоборства|борьба, карате, mma, wrestling
+football|GROUPS_AND_GAMES|football|Football|Футбол|soccer
+basketball|GROUPS_AND_GAMES|basketball|Basketball|Баскетбол|
+volleyball|GROUPS_AND_GAMES|volleyball|Volleyball|Волейбол|
+tennis|GROUPS_AND_GAMES|tennis|Tennis|Теннис|настольный, падел, бадминтон, table tennis, padel, badminton
+climbing|GROUPS_AND_GAMES|climb|Climbing|Скалолазание|скалодром, bouldering

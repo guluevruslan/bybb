@@ -104,6 +104,10 @@ class PickerScreenshotTest {
             Equipment.DUMBBELL -> if (language == "ru") "гантели" else "dumbbells"
             Equipment.MACHINE -> if (language == "ru") "тренажёр" else "machine"
             Equipment.BODYWEIGHT -> if (language == "ru") "свой вес" else "bodyweight"
+            Equipment.CABLE -> if (language == "ru") "блок" else "cable"
+            Equipment.KETTLEBELL -> if (language == "ru") "гиря" else "kettlebell"
+            Equipment.PULLUP_BAR -> if (language == "ru") "турник" else "pull-up bar"
+            Equipment.AB_WHEEL -> if (language == "ru") "ролик для пресса" else "ab wheel"
             Equipment.NONE -> if (language == "ru") "без оборудования" else "no equipment"
         }
         return listOfNotNull(group, equipment).joinToString(", ")
@@ -218,7 +222,7 @@ class PickerScreenshotTest {
 
     @Test
     fun emptyGlutesGroupShowsEmptyTextAndCreateAction(): Unit = withLocale(ru) {
-        val scene = scene(buildState(group = PickerGroup.GLUTES), mutableListOf())
+        val scene = scene(buildState(group = PickerGroup.GLUTES).copy(items = emptyList()), mutableListOf())
         try {
             val nodes = scene.nodes()
             assertTrue(nodes.any { it.text() == "Такого упражнения нет" })
@@ -230,7 +234,7 @@ class PickerScreenshotTest {
     }
 
     @Test
-    fun rowTapCallbacks() = withLocale(ru) {
+    fun firstRowTapCallbacks() = withLocale(ru) {
         val fired = mutableListOf<String>()
         val scene = scene(buildState(), fired)
         try {
@@ -243,7 +247,7 @@ class PickerScreenshotTest {
         } finally {
             scene.closeFrames()
         }
-        assertTrue("toggle:row" in fired, "Toggle did not fire: $fired")
+        assertTrue("toggle:pullup" in fired, "Toggle did not fire: $fired")
         assertFalse(fired.any { it.startsWith("open:") }, "Open fired on the toggle button: $fired")
 
         val nameFired = mutableListOf<String>()
@@ -253,7 +257,7 @@ class PickerScreenshotTest {
         } finally {
             nameScene.closeFrames()
         }
-        assertTrue("open:row" in nameFired, "Open did not fire on the name: $nameFired")
+        assertTrue("open:pullup" in nameFired, "Open did not fire on the name: $nameFired")
         assertFalse(
             nameFired.any { it.startsWith("toggle:") },
             "Toggle fired on the name: $nameFired",

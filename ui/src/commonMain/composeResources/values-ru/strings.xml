@@ -122,6 +122,10 @@
     <string name="equipment_dumbbells">гантели</string>
     <string name="equipment_machine">тренажёр</string>
     <string name="equipment_bodyweight">свой вес</string>
+    <string name="equipment_cable">блок</string>
+    <string name="equipment_kettlebell">гиря</string>
+    <string name="equipment_pullup_bar">турник</string>
+    <string name="equipment_ab_wheel">ролик для пресса</string>
     <string name="activity_by_time">Занятие, по времени</string>
     <string name="own_details">своё</string>
     <string name="own_activity">Занятие, своё</string>

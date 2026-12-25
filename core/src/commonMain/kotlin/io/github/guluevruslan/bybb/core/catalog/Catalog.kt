@@ -10,7 +10,19 @@ enum class Equipment {
     DUMBBELL,
     MACHINE,
     BODYWEIGHT,
+    CABLE,
+    KETTLEBELL,
+    PULLUP_BAR,
+    AB_WHEEL,
     NONE,
+}
+
+enum class ActivityGroup {
+    GYM_CARDIO,
+    OUTDOORS,
+    WATER,
+    CALM,
+    GROUPS_AND_GAMES,
 }
 
 data class CatalogExercise(
@@ -25,69 +37,85 @@ data class CatalogExercise(
     val synonyms: List<String>,
     val own: Boolean = false,
     val color: ProgramColor? = null,
+    val activityGroup: ActivityGroup? = null,
 ) {
     fun name(language: String): String = if (language == "ru") nameRu else nameEn
 
     val hasWeightStep: Boolean get() = kind == SetKind.WEIGHT_REPS
 }
 
-object Catalog {
-    private fun exercise(
-        id: String,
-        group: MuscleGroup,
-        kind: SetKind,
-        equipment: Equipment,
-        nameEn: String,
-        nameRu: String,
-        synonyms: List<String>,
-    ) = CatalogExercise(
+internal data class CatalogEntry(
+    val exercise: CatalogExercise,
+    val guide: ExerciseGuide? = null,
+)
+
+internal fun exercise(
+    id: String,
+    group: MuscleGroup,
+    kind: SetKind,
+    equipment: Equipment,
+    move: String,
+    nameEn: String,
+    nameRu: String,
+    musclesEn: String,
+    musclesRu: String,
+    synonyms: List<String>,
+    stepsEn: List<String>,
+    stepsRu: List<String>,
+): CatalogEntry = CatalogEntry(
+    exercise = CatalogExercise(
         id = id,
         section = CatalogSection.EXERCISE,
         group = group,
         kind = kind,
         equipment = equipment,
-        move = id,
+        move = move,
         nameEn = nameEn,
         nameRu = nameRu,
         synonyms = synonyms,
-    )
+    ),
+    guide = ExerciseGuide(
+        musclesEn = musclesEn,
+        musclesRu = musclesRu,
+        stepsEn = stepsEn,
+        stepsRu = stepsRu,
+    ),
+)
 
-    private fun activity(
-        id: String,
-        nameEn: String,
-        nameRu: String,
-        synonyms: List<String>,
-    ) = CatalogExercise(
+internal fun activity(
+    id: String,
+    activityGroup: ActivityGroup,
+    move: String,
+    nameEn: String,
+    nameRu: String,
+    synonyms: List<String>,
+): CatalogEntry = CatalogEntry(
+    exercise = CatalogExercise(
         id = id,
         section = CatalogSection.ACTIVITY,
         group = null,
         kind = SetKind.TIME,
         equipment = Equipment.NONE,
-        move = id,
+        move = move,
         nameEn = nameEn,
         nameRu = nameRu,
         synonyms = synonyms,
-    )
+        activityGroup = activityGroup,
+    ),
+)
 
-    val all: List<CatalogExercise> = listOf(
-        exercise("row", MuscleGroup.BACK, SetKind.WEIGHT_REPS, Equipment.BARBELL, "Bent-over barbell row", "Тяга штанги в наклоне", listOf("back", "спина")),
-        exercise("squat", MuscleGroup.LEGS, SetKind.WEIGHT_REPS, Equipment.BARBELL, "Barbell squat", "Приседание со штангой", listOf("legs", "присед", "ноги")),
-        exercise("bench", MuscleGroup.CHEST, SetKind.WEIGHT_REPS, Equipment.BARBELL, "Barbell bench press", "Жим лёжа", listOf("chest", "грудь", "штанга")),
-        exercise("pullup", MuscleGroup.BACK, SetKind.REPS, Equipment.BODYWEIGHT, "Pull-up", "Подтягивания", listOf("back", "pullup", "chin-up", "турник", "спина")),
-        exercise("deadlift", MuscleGroup.BACK, SetKind.WEIGHT_REPS, Equipment.BARBELL, "Barbell deadlift", "Становая тяга", listOf("back", "штанга", "спина")),
-        exercise("press", MuscleGroup.SHOULDERS, SetKind.WEIGHT_REPS, Equipment.BARBELL, "Overhead press", "Жим стоя", listOf("shoulders", "military", "армейский", "плечи")),
-        exercise("curl", MuscleGroup.ARMS, SetKind.WEIGHT_REPS, Equipment.DUMBBELL, "Dumbbell biceps curl", "Сгибание рук с гантелями", listOf("arms", "бицепс", "руки")),
-        exercise("pulldown", MuscleGroup.BACK, SetKind.WEIGHT_REPS, Equipment.MACHINE, "Lat pulldown", "Тяга верхнего блока", listOf("back", "cable", "спина")),
-        exercise("cablerow", MuscleGroup.BACK, SetKind.WEIGHT_REPS, Equipment.MACHINE, "Seated cable row", "Тяга нижнего блока", listOf("back", "спина")),
-        exercise("plank", MuscleGroup.ABS, SetKind.TIME, Equipment.BODYWEIGHT, "Plank", "Планка", listOf("abs", "core", "пресс", "кор")),
-        activity("yoga", "Yoga", "Йога", emptyList()),
-        activity("meditation", "Meditation", "Медитация", listOf("дыхание", "breathing")),
-        activity("stretch", "Stretching", "Растяжка", listOf("stretch")),
-        activity("run", "Running", "Бег", listOf("run", "jogging", "пробежка")),
-        activity("walk", "Walking", "Ходьба", listOf("walk", "прогулка")),
-        activity("bike", "Cycling", "Велосипед", listOf("bike", "вело")),
-        activity("swim", "Swimming", "Плавание", listOf("swim", "бассейн", "pool")),
-    )
+object Catalog {
+    internal val entries: List<CatalogEntry> =
+        CatalogBack.entries +
+            CatalogLegs.entries +
+            CatalogGlutes.entries +
+            CatalogChest.entries +
+            CatalogShoulders.entries +
+            CatalogArms.entries +
+            CatalogAbs.entries +
+            CatalogActivities.entries
+
+    val all: List<CatalogExercise> = entries.map { it.exercise }
 
     private val entriesById: Map<String, CatalogExercise> = all.associateBy { it.id }
 

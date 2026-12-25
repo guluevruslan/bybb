@@ -35,7 +35,7 @@ class OwnExerciseScreenTest {
 
     private val filled = OwnDraft(
         name = "Тяга гантели",
-        move = "row",
+        move = "pullup",
         group = MuscleGroup.BACK,
         kind = SetKind.WEIGHT_REPS,
         color = ProgramColor(0x0B7A53),
@@ -206,15 +206,15 @@ class OwnExerciseScreenTest {
         val scene = scene(filled, fired)
         try {
             assertFalse(scene.nodes().any { it.description() == "none" }, "The move picker offers NONE")
-            val row = scene.nodeByDescription("Тяга штанги в наклоне")
-            assertEquals(true, row.config.valueOrNull(SemanticsProperties.Selected))
-            scene.click(row.center().x, row.center().y)
+            val pullup = scene.nodeByDescription("Подтягивания")
+            assertEquals(true, pullup.config.valueOrNull(SemanticsProperties.Selected))
+            scene.click(pullup.center().x, pullup.center().y)
             assertTrue("move:null" in fired, "Tapping the chosen move did not clear it: $fired")
 
-            val squat = scene.nodeByDescription("Приседание со штангой")
-            assertEquals(false, squat.config.valueOrNull(SemanticsProperties.Selected))
-            scene.click(squat.center().x, squat.center().y)
-            assertTrue("move:squat" in fired, "Tapping another move did not choose it: $fired")
+            val chinup = scene.nodeByDescription("Подтягивания обратным хватом")
+            assertEquals(false, chinup.config.valueOrNull(SemanticsProperties.Selected))
+            scene.click(chinup.center().x, chinup.center().y)
+            assertTrue("move:chinup" in fired, "Tapping another move did not choose it: $fired")
         } finally {
             scene.closeFrames()
         }

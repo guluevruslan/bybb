@@ -619,12 +619,12 @@ class PastEditAppTest {
         }
 
         fun scrollUntilText(text: String): SemanticsNode {
-            repeat(80) {
+            repeat(120) {
                 scene.nodes().firstOrNull { it.text() == text && visible(it) }?.let { return it }
                 scene.sendPointerEvent(
                     eventType = PointerEventType.Scroll,
                     position = Offset(width / 2f, height / 2f),
-                    scrollDelta = Offset(0f, 10f),
+                    scrollDelta = Offset(0f, 200f),
                 )
                 clock.settle(scene)
             }
@@ -676,6 +676,8 @@ class PastEditAppTest {
                 waitUntil { state.section == CatalogSection.ACTIVITY }
                 settle()
             }
+            state.query = name
+            settle()
             click(scrollUntilDescription("Добавить: $name"))
             waitUntil { state.pastEdit != null && state.screen == AppScreen.EditPast }
             waitUntil {
@@ -1593,6 +1595,8 @@ class PastEditAppTest {
     fun addFromCardOpensTheSameNewExerciseSheet() = withHarness { h ->
         h.openEdit()
         h.openAddPicker()
+        h.state.query = "жим"
+        h.settle()
         h.click(h.scrollUntilTextStarting("Жим лёжа"))
         h.waitUntil { h.state.screen == AppScreen.Card }
         h.waitUntil { h.scene.nodes().any { it.text() == "Добавить в тренировку" } }
@@ -1804,6 +1808,8 @@ class PastEditAppTest {
     fun backFromCardOwnAndPickerReturnsToEditPastThenSummary() = withHarness { h ->
         h.openEdit()
         h.openAddPicker()
+        h.state.query = "жим"
+        h.settle()
         h.click(h.scrollUntilTextStarting("Жим лёжа"))
         h.waitUntil { h.state.screen == AppScreen.Card }
         h.settle()
@@ -1934,6 +1940,8 @@ class PastEditAppTest {
         withHarness { h ->
             h.openEdit()
             h.openAddPicker()
+            h.state.query = "жим"
+            h.settle()
             h.click(h.scrollUntilTextStarting("Жим лёжа"))
             h.waitUntil { h.state.screen == AppScreen.Card }
             h.settle()

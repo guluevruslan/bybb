@@ -9,10 +9,14 @@ import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.activity_by_time
 import io.github.guluevruslan.bybb.ui.generated.resources.decimal_separator
+import io.github.guluevruslan.bybb.ui.generated.resources.equipment_ab_wheel
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_barbell
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_bodyweight
+import io.github.guluevruslan.bybb.ui.generated.resources.equipment_cable
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_dumbbells
+import io.github.guluevruslan.bybb.ui.generated.resources.equipment_kettlebell
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_machine
+import io.github.guluevruslan.bybb.ui.generated.resources.equipment_pullup_bar
 import io.github.guluevruslan.bybb.ui.generated.resources.group_abs
 import io.github.guluevruslan.bybb.ui.generated.resources.group_arms
 import io.github.guluevruslan.bybb.ui.generated.resources.group_back
@@ -104,5 +108,9 @@ private val Equipment.label: StringResource?
         Equipment.DUMBBELL -> Res.string.equipment_dumbbells
         Equipment.MACHINE -> Res.string.equipment_machine
         Equipment.BODYWEIGHT -> Res.string.equipment_bodyweight
+        Equipment.CABLE -> Res.string.equipment_cable
+        Equipment.KETTLEBELL -> Res.string.equipment_kettlebell
+        Equipment.PULLUP_BAR -> Res.string.equipment_pullup_bar
+        Equipment.AB_WHEEL -> Res.string.equipment_ab_wheel
         Equipment.NONE -> null
     }

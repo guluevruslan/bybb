@@ -39,6 +39,10 @@ class WorkoutPickerScreenshotTest {
             Equipment.DUMBBELL -> if (language == "ru") "гантели" else "dumbbells"
             Equipment.MACHINE -> if (language == "ru") "тренажёр" else "machine"
             Equipment.BODYWEIGHT -> if (language == "ru") "свой вес" else "bodyweight"
+            Equipment.CABLE -> if (language == "ru") "блок" else "cable"
+            Equipment.KETTLEBELL -> if (language == "ru") "гиря" else "kettlebell"
+            Equipment.PULLUP_BAR -> if (language == "ru") "турник" else "pull-up bar"
+            Equipment.AB_WHEEL -> if (language == "ru") "ролик для пресса" else "ab wheel"
             Equipment.NONE -> if (language == "ru") "без оборудования" else "no equipment"
         }
         return listOfNotNull(group, equipment).joinToString(", ")

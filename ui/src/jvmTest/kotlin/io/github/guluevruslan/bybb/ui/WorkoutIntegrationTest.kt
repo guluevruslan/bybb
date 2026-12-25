@@ -1569,6 +1569,8 @@ class WorkoutIntegrationTest {
                 nodes().any { textOf(it) == "Для тренировки «Спина»" && it.boundsInRoot.width > 0f }
             }
             settle()
+            onUiThread { state.query = "bench" }
+            settle()
             clickDescription("Добавить: Жим лёжа")
             waitUntil(currentScene, visibleState, advanceFrame, "new exercise sheet") {
                 state.pastEdit?.target == PastTarget.New("bench")

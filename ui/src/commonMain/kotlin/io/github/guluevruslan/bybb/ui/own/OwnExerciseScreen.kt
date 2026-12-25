@@ -90,6 +90,7 @@ private fun figureMoveOrNull(key: String?): FigureMove? =
 
 internal fun similarMoveChoices(section: CatalogSection): List<CatalogExercise> =
     Catalog.all.filter { it.section == section && figureMove(it.move) != FigureMove.NONE }
+        .distinctBy { it.move }
 
 private fun Modifier.bleedHorizontally(horizontal: Dp): Modifier = layout { measurable, constraints ->
     val bleed = horizontal.roundToPx()
