@@ -56,6 +56,13 @@ Agreed as plans on 24 December 2026, not designed yet.
   - To design: a missed pill (the app points to the leaflet and the doctor and gives no medical advice), other forms than
     pills, a break between courses, time zone changes.
 
+- **Add a past workout from the calendar.** Agreed on 25 December 2026, to be done after the other sections. A tap on a day
+  in the calendar of the history offers to add a workout for that day, for example when the phone was left at home. The user
+  picks a program or an empty workout, sets the time and the duration and enters the sets. It counts in the history,
+  records and charts by its date, like any other workout. Only past days and
+  today, with a time that has already passed: a workout cannot be added in the future. To design: days that already have a
+  workout.
+
 ## Workouts, first version
 
 - Programs with an ordered list of exercises. During a workout, exercises are done in any order.
