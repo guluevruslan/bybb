@@ -3,6 +3,7 @@ package io.github.guluevruslan.bybb.ui.body
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsNode
@@ -521,8 +522,13 @@ class BodyMetricScreenTest {
             h.settle()
             assertEquals(TextRange(0, 2), h.selection("Вес"))
 
-            // The second tap while the field is already focused collapses the selection.
-            h.clickNode(h.scene.nodeByDescription("Вес"))
+            // The second tap after the double-click window collapses the selection.
+            val center = h.scene.nodeByDescription("Вес").center()
+            val later = System.currentTimeMillis() + 2000
+            h.scene.sendPointerEvent(PointerEventType.Press, center, timeMillis = later)
+            h.clock.render(h.scene)
+            h.scene.sendPointerEvent(PointerEventType.Release, center, timeMillis = later + 50)
+            h.clock.render(h.scene)
             h.settle()
             assertTrue(h.selection("Вес").collapsed)
         } finally {
