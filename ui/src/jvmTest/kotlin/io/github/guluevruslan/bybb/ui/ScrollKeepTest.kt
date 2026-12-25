@@ -314,21 +314,22 @@ class ScrollKeepTest {
             assertEquals(AppScreen.Picker, state.screen)
 
             val firstTop = scene.topOfText("Планка")
-            scene.scrollDown(clock, x = 195f, y = 350f, times = 4)
-            val secondTop = scene.topOfText("Боковая планка")
+            scene.scrollDown(clock, x = 195f, y = 350f)
+            clock.settle(scene)
+            val secondTop = scene.topOfText("Мёртвый жук")
             assertTrue(
                 abs(secondTop - firstTop) > 1f,
                 "Picker did not scroll: first row top $firstTop, second top $secondTop",
             )
 
-            state.openCard("side_plank")
+            state.openCard("dead_bug")
             clock.settle(scene)
             assertEquals(AppScreen.Card, state.screen)
 
             state.back()
             clock.settle(scene)
             assertEquals(AppScreen.Picker, state.screen)
-            assertSameTop(secondTop, scene.topOfText("Боковая планка"), "Picker position after card back")
+            assertSameTop(secondTop, scene.topOfText("Мёртвый жук"), "Picker position after card back")
         } finally {
             scene.closeFrames()
         }
@@ -348,8 +349,9 @@ class ScrollKeepTest {
             clock.settle(scene)
 
             val firstTop = scene.topOfText("Планка")
-            scene.scrollDown(clock, x = 195f, y = 350f, times = 4)
-            val secondTop = scene.topOfText("Боковая планка")
+            scene.scrollDown(clock, x = 195f, y = 350f)
+            clock.settle(scene)
+            val secondTop = scene.topOfText("Мёртвый жук")
             assertTrue(
                 abs(secondTop - firstTop) > 1f,
                 "Picker did not scroll: first row top $firstTop, second top $secondTop",
@@ -378,8 +380,9 @@ class ScrollKeepTest {
             clock.settle(scene)
 
             val firstTop = scene.topOfText("Планка")
-            scene.scrollDown(clock, x = 195f, y = 350f, times = 4)
-            val secondTop = scene.topOfText("Боковая планка")
+            scene.scrollDown(clock, x = 195f, y = 350f)
+            clock.settle(scene)
+            val secondTop = scene.topOfText("Мёртвый жук")
             assertTrue(
                 abs(secondTop - firstTop) > 1f,
                 "Picker did not scroll: first row top $firstTop, second top $secondTop",

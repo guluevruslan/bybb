@@ -174,9 +174,10 @@ class ScheduleDraftTest {
         )
         // Still before both starts.
         assertEquals(ReminderChoice.AT, base.withDayTime(saturday, 660).reminder)
-        // Saturday moved to 8:00, which is before the 9:00 reminder.
-        assertEquals(ReminderChoice.LEAD, base.withDayTime(saturday, 480).reminder)
+        // Without separate times the common 19:00 start counts, so AT stays valid.
+        assertEquals(ReminderChoice.AT, base.withDayTime(saturday, 480).reminder)
         // Separate times: the earliest chosen start governs the reminder.
+        assertEquals(ReminderChoice.LEAD, base.withPerDay(true).withDayTime(saturday, 480).reminder)
         assertEquals(ReminderChoice.LEAD, base.withPerDay(true).withDayTime(saturday, 540).reminder)
         // Toggling days: adding a day that starts before the reminder turns AT into LEAD.
         val withMonday = base.copy(days = setOf(tuesday), dayMinutes = emptyMap()).toggleDay(saturday)
@@ -203,6 +204,36 @@ class ScheduleDraftTest {
         // Turning separate times off uses the common time.
         val notSeparate = timedEarly.withPerDay(false)
         assertEquals(ReminderChoice.AT, notSeparate.reminder)
+    }
+
+    @Test
+    fun initialReminderTimeOpensAtAValidTime() {
+        // No start time: the stored time.
+        assertEquals(540, ScheduleDraft(timed = false, ownTime = 540).initialReminderTime)
+        // A valid stored time stays as it is.
+        val valid = ScheduleDraft(timed = true, minutes = 1140, ownTime = 600)
+        assertFalse(valid.reminderTimeProblem(valid.initialReminderTime))
+        assertEquals(600, valid.initialReminderTime)
+        // A stored time at or after the start opens an hour before the start.
+        assertEquals(1080, ScheduleDraft(timed = true, minutes = 1140, ownTime = 1140).initialReminderTime)
+        assertEquals(1080, ScheduleDraft(timed = true, minutes = 1140, ownTime = 1200).initialReminderTime)
+        // One hour before a start early in the day is clamped to 0:00.
+        assertEquals(0, ScheduleDraft(timed = true, minutes = 30, ownTime = 60).initialReminderTime)
+        // A start at 0:00 has no valid time: the wheel opens at 0:00.
+        assertEquals(0, ScheduleDraft(timed = true, minutes = 0, ownTime = 0).initialReminderTime)
+        assertEquals(0, ScheduleDraft(timed = true, minutes = 0, ownTime = 540).initialReminderTime)
+        // Separate times: the earliest start governs.
+        val separate = ScheduleDraft(
+            mode = ScheduleMode.WEEK,
+            days = setOf(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY),
+            timed = true,
+            minutes = 1140,
+            perDay = true,
+            dayMinutes = mapOf(DayOfWeek.SATURDAY to 660),
+            ownTime = 700,
+        )
+        assertEquals(600, separate.initialReminderTime)
+        assertEquals(659, separate.copy(ownTime = 659).initialReminderTime)
     }
 
     @Test
@@ -404,7 +435,6 @@ class ScheduleDraftTest {
             Reminder.None,
             Reminder.Before(60),
             Reminder.Before(30),
-            Reminder.Before(0),
             Reminder.Before(45),
             Reminder.Before(1),
             Reminder.Before(1439),
