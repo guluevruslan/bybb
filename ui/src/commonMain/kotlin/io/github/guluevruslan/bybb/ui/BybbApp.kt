@@ -49,6 +49,7 @@ import io.github.guluevruslan.bybb.core.schedule.Reminder
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.core.workout.correctedStart
+import io.github.guluevruslan.bybb.data.FinishedWorkout
 import io.github.guluevruslan.bybb.data.NewExercise
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
@@ -65,6 +66,7 @@ import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
 import io.github.guluevruslan.bybb.ui.components.MenuAction
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
 import io.github.guluevruslan.bybb.ui.components.ReorderItem
+import io.github.guluevruslan.bybb.ui.components.TextSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheetKind
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
@@ -106,9 +108,10 @@ import io.github.guluevruslan.bybb.ui.generated.resources.save_exercise_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.save_program_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.screen_not_ready
 import io.github.guluevruslan.bybb.ui.generated.resources.start_workout_failed
+import io.github.guluevruslan.bybb.ui.generated.resources.summary_note_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_cancelled
-import io.github.guluevruslan.bybb.ui.generated.resources.workout_saved
+import io.github.guluevruslan.bybb.ui.generated.resources.workout_note_title
 import io.github.guluevruslan.bybb.ui.home.HomeScreen
 import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.home.homeState
@@ -149,6 +152,8 @@ import io.github.guluevruslan.bybb.ui.program.countText
 import io.github.guluevruslan.bybb.ui.program.scheduleText
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleScreen
 import io.github.guluevruslan.bybb.ui.schedule.toDraft
+import io.github.guluevruslan.bybb.ui.summary.SummaryScreen
+import io.github.guluevruslan.bybb.ui.summary.summaryState
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.workout.AskNotificationsSheet
 import io.github.guluevruslan.bybb.ui.workout.EditWorkoutScreen
@@ -166,6 +171,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -204,6 +210,8 @@ fun BybbApp(
     startProgramId: String? = null,
     onStartProgramHandled: () -> Unit = {},
     zone: TimeZone = TimeZone.currentSystemDefault(),
+    finishedWorkout: (String) -> Flow<FinishedWorkout?> = { flowOf(null) },
+    bestBefore: (String) -> Flow<Map<String, Int>> = { flowOf(emptyMap()) },
 ) {
     BybbTheme(dark = dark) {
         val colors = BybbTheme.colors
@@ -215,7 +223,6 @@ fun BybbApp(
         val saveActivityFailed = stringResource(Res.string.save_activity_failed)
         val exerciseHasSets = stringResource(Res.string.exercise_has_sets)
         val startFailed = stringResource(Res.string.start_workout_failed)
-        val workoutSaved = stringResource(Res.string.workout_saved)
         val workoutCancelled = stringResource(Res.string.workout_cancelled)
         val titleWorkouts = stringResource(Res.string.title_workouts)
         val language = Locale.current.language
@@ -272,6 +279,7 @@ fun BybbApp(
             state.activityItemId,
             state.prepDraft != null,
             state.notificationsSheet,
+            state.summaryNoteOpen,
         )
         var settledLayer by remember { mutableStateOf(layer) }
         val blocked = settledLayer != layer
@@ -302,14 +310,38 @@ fun BybbApp(
 
         val workoutLoaded = remember(workout) { mutableStateOf(false) }
         val workoutValue = remember(workout) { mutableStateOf<Workout?>(null) }
+        val lastWorkout = remember { mutableStateOf<Workout?>(null) }
         LaunchedEffect(workout) {
             workout.collect {
+                if (it != null) lastWorkout.value = it
                 workoutValue.value = it
                 workoutLoaded.value = true
             }
         }
         val workoutReady = workoutLoaded.value
         val currentWorkout = workoutValue.value
+
+        // While finish() is in flight the running workout may leave the flow
+        // before the summary opens: keep showing the last known workout and do
+        // not leave it just because the workout is gone.
+        var finishingWorkout by remember { mutableStateOf(false) }
+        var finishingWorkoutId by remember { mutableStateOf<String?>(null) }
+
+        val summaryId = state.summaryWorkoutId
+        val summaryLoaded = remember(summaryId) { mutableStateOf(false) }
+        val summaryValue = remember(summaryId) { mutableStateOf<FinishedWorkout?>(null) }
+        LaunchedEffect(summaryId, finishedWorkout) {
+            val id = summaryId ?: return@LaunchedEffect
+            finishedWorkout(id).collect {
+                summaryValue.value = it
+                summaryLoaded.value = true
+            }
+        }
+        val summaryBest = remember(summaryId) { mutableStateOf<Map<String, Int>?>(null) }
+        LaunchedEffect(summaryId, bestBefore) {
+            val id = summaryId ?: return@LaunchedEffect
+            bestBefore(id).collect { summaryBest.value = it }
+        }
 
         val hasReminder = programList?.any { program ->
             val reminder = program.schedule?.reminder
@@ -518,7 +550,7 @@ fun BybbApp(
         }
 
         val openWorkoutId = state.workoutId
-        LaunchedEffect(workoutReady, currentWorkout, openWorkoutId, pendingWorkoutId) {
+        LaunchedEffect(workoutReady, currentWorkout, openWorkoutId, pendingWorkoutId, finishingWorkoutId) {
             if (openWorkoutId == null) {
                 if (pendingWorkoutId != null) {
                     pendingWorkoutId = null
@@ -537,12 +569,24 @@ fun BybbApp(
                 return@LaunchedEffect
             }
             if (!workoutReady) return@LaunchedEffect
+            if (finishingWorkoutId == openWorkoutId) return@LaunchedEffect
             if (pendingWorkoutId == openWorkoutId && !pendingWorkoutSeen) return@LaunchedEffect
             state.leaveWorkout(openWorkoutId)
             if (pendingWorkoutId == openWorkoutId) {
                 pendingWorkoutId = null
                 pendingWorkoutSeen = false
             }
+        }
+
+        LaunchedEffect(
+            state.screen,
+            summaryId,
+            summaryLoaded.value,
+            summaryValue.value,
+        ) {
+            if (state.screen != AppScreen.Summary || summaryId == null) return@LaunchedEffect
+            if (!summaryLoaded.value) return@LaunchedEffect
+            if (summaryValue.value?.id != summaryId) state.goHome()
         }
 
         LaunchedEffect(
@@ -572,7 +616,6 @@ fun BybbApp(
         var savingEdit by remember { mutableStateOf(false) }
         var savingSchedule by remember { mutableStateOf(false) }
         var startingWorkout by remember { mutableStateOf(false) }
-        var finishingWorkout by remember { mutableStateOf(false) }
         var logBusy by remember { mutableStateOf(false) }
         var activityLogBusy by remember { mutableStateOf(false) }
         var restBusy by remember { mutableStateOf(false) }
@@ -1064,7 +1107,10 @@ fun BybbApp(
                     }
 
                     AppScreen.Workout -> {
-                        val workout = currentWorkout?.takeIf { it.id == state.workoutId }
+                        val liveWorkout = currentWorkout?.takeIf { it.id == state.workoutId }
+                        val workout = liveWorkout ?: lastWorkout.value?.takeIf {
+                            it.id == state.workoutId && finishingWorkoutId == state.workoutId
+                        }
                         if (workout != null) {
                             val screenState = workoutState(
                                 workout = workout,
@@ -1098,17 +1144,18 @@ fun BybbApp(
                                     if (!finishingWorkout) {
                                         finishingWorkout = true
                                         val id = workout.id
+                                        finishingWorkoutId = id
                                         scope.launch {
                                             try {
                                                 workoutActions.finish(id)
-                                                state.leaveWorkout(id)
-                                                showMessage(workoutSaved)
+                                                state.openSummary(id)
                                             } catch (error: CancellationException) {
                                                 throw error
                                             } catch (_: Exception) {
                                                 showMessage(saveChangesFailed)
                                             } finally {
                                                 finishingWorkout = false
+                                                finishingWorkoutId = null
                                             }
                                         }
                                     }
@@ -1312,6 +1359,61 @@ fun BybbApp(
                                     state.openPicker()
                                 },
                             )
+                        }
+                    }
+
+                    AppScreen.Summary -> {
+                        val finished = summaryValue.value?.takeIf { it.id == summaryId }
+                        val best = summaryBest.value
+                        if (finished != null && best != null) {
+                            var summaryNoteWasOpen by remember(finished.id) {
+                                mutableStateOf(state.summaryNoteOpen)
+                            }
+                            LaunchedEffect(state.summaryNoteOpen, finished.id) {
+                                if (state.summaryNoteOpen) {
+                                    summaryNoteWasOpen = true
+                                } else if (summaryNoteWasOpen) {
+                                    summaryNoteWasOpen = false
+                                    val draft = state.summaryNoteDraft.trim()
+                                    if (draft != finished.note) {
+                                        val workoutId = finished.id
+                                        scope.launch {
+                                            try {
+                                                writes.withLock {
+                                                    withContext(NonCancellable) {
+                                                        workoutActions.setNote(workoutId, draft)
+                                                    }
+                                                }
+                                            } catch (error: CancellationException) {
+                                                throw error
+                                            } catch (_: Exception) {
+                                                showMessage(saveChangesFailed)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            SummaryScreen(
+                                state = summaryState(finished, best, library, language, today),
+                                onDone = state::goHome,
+                                onNote = { state.openSummaryNote(finished.note) },
+                                modifier = if (state.summaryNoteOpen) {
+                                    Modifier.clearAndSetSemantics {}
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            if (state.summaryNoteOpen) {
+                                TextSheet(
+                                    title = stringResource(Res.string.workout_note_title),
+                                    placeholder = stringResource(Res.string.summary_note_placeholder),
+                                    text = state.summaryNoteDraft,
+                                    limit = 1000,
+                                    onText = { state.summaryNoteDraft = it },
+                                    onClose = state::closeSummaryNote,
+                                    onSave = state::closeSummaryNote,
+                                )
+                            }
                         }
                     }
 

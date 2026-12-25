@@ -53,6 +53,36 @@ data class RunningWorkoutRow(
     @ColumnInfo(name = "logged_at") val loggedAt: Long?,
 )
 
+data class FinishedWorkoutRow(
+    @ColumnInfo(name = "workout_id") val workoutId: String,
+    @ColumnInfo(name = "program_id") val programId: String?,
+    @ColumnInfo(name = "name") val name: String,
+    @ColumnInfo(name = "color") val color: Int,
+    @ColumnInfo(name = "started_at") val startedAt: Long,
+    @ColumnInfo(name = "finished_at") val finishedAt: Long,
+    @ColumnInfo(name = "offset_seconds") val offsetSeconds: Int,
+    @ColumnInfo(name = "note") val note: String,
+    @ColumnInfo(name = "item_id") val itemId: String?,
+    @ColumnInfo(name = "exercise_id") val exerciseId: String?,
+    @ColumnInfo(name = "rest_seconds") val restSeconds: Int?,
+    @ColumnInfo(name = "weight_step_grams") val weightStepGrams: Int?,
+    @ColumnInfo(name = "prep_seconds") val prepSeconds: Int?,
+    @ColumnInfo(name = "planned_minutes") val plannedMinutes: Int?,
+    @ColumnInfo(name = "set_id") val setId: String?,
+    @ColumnInfo(name = "warm_up") val warmUp: Boolean?,
+    @ColumnInfo(name = "weight_grams") val weightGrams: Int?,
+    @ColumnInfo(name = "reps") val reps: Int?,
+    @ColumnInfo(name = "seconds") val seconds: Int?,
+    @ColumnInfo(name = "meters") val meters: Int?,
+)
+
+data class ExerciseMaximaRow(
+    @ColumnInfo(name = "exercise_id") val exerciseId: String,
+    @ColumnInfo(name = "max_weight_grams") val maxWeightGrams: Int?,
+    @ColumnInfo(name = "max_reps") val maxReps: Int?,
+    @ColumnInfo(name = "max_seconds") val maxSeconds: Int?,
+)
+
 @Dao
 interface WorkoutDao {
     @Insert
@@ -96,6 +126,40 @@ interface WorkoutDao {
 
     @Query("SELECT * FROM workout WHERE finished_at IS NOT NULL ORDER BY started_at DESC, finished_at DESC")
     fun finished(): Flow<List<WorkoutEntity>>
+
+    @Query(
+        "SELECT w.id AS workout_id, w.program_id AS program_id, w.name AS name, w.color AS color, " +
+            "w.started_at AS started_at, w.finished_at AS finished_at, " +
+            "w.offset_seconds AS offset_seconds, w.note AS note, " +
+            "wi.id AS item_id, wi.exercise_id AS exercise_id, " +
+            "wi.rest_seconds AS rest_seconds, wi.weight_step_grams AS weight_step_grams, " +
+            "wi.prep_seconds AS prep_seconds, wi.planned_minutes AS planned_minutes, " +
+            "ws.id AS set_id, ws.warm_up AS warm_up, ws.weight_grams AS weight_grams, " +
+            "ws.reps AS reps, ws.seconds AS seconds, ws.meters AS meters " +
+            "FROM workout w " +
+            "LEFT JOIN workout_item wi ON wi.workout_id = w.id " +
+            "LEFT JOIN workout_set ws ON ws.workout_item_id = wi.id " +
+            "WHERE w.id = :workoutId AND w.finished_at IS NOT NULL " +
+            "ORDER BY wi.position, ws.position",
+    )
+    fun finishedRows(workoutId: String): Flow<List<FinishedWorkoutRow>>
+
+    @Query("SELECT DISTINCT exercise_id FROM workout_item WHERE workout_id = :workoutId")
+    fun workoutExerciseIds(workoutId: String): Flow<List<String>>
+
+    @Query(
+        "SELECT wi.exercise_id AS exercise_id, " +
+            "MAX(CASE WHEN ws.warm_up = 0 THEN ws.weight_grams END) AS max_weight_grams, " +
+            "MAX(CASE WHEN ws.warm_up = 0 THEN ws.reps END) AS max_reps, " +
+            "MAX(CASE WHEN ws.warm_up = 0 THEN ws.seconds END) AS max_seconds " +
+            "FROM workout_set ws " +
+            "INNER JOIN workout_item wi ON wi.id = ws.workout_item_id " +
+            "INNER JOIN workout w ON w.id = wi.workout_id " +
+            "WHERE w.finished_at IS NOT NULL " +
+            "AND w.started_at < (SELECT started_at FROM workout WHERE id = :beforeWorkoutId) " +
+            "GROUP BY wi.exercise_id",
+    )
+    fun maxBefore(beforeWorkoutId: String): Flow<List<ExerciseMaximaRow>>
 
     @Query(
         "SELECT * FROM workout WHERE program_id = :programId AND finished_at IS NOT NULL " +
@@ -636,8 +700,8 @@ interface WorkoutDao {
 
     @Transaction
     suspend fun setWorkoutNote(workoutId: String, note: String) {
-        runningWorkout(workoutId)
-            ?: throw IllegalArgumentException("Running workout $workoutId does not exist")
+        byId(workoutId)
+            ?: throw IllegalArgumentException("Workout $workoutId does not exist")
         setNoteColumn(workoutId, note.trim())
     }
 

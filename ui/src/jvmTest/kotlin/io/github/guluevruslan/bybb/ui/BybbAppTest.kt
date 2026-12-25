@@ -30,6 +30,7 @@ import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
+import io.github.guluevruslan.bybb.data.FinishedWorkout
 import io.github.guluevruslan.bybb.data.NewExercise
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
@@ -61,10 +62,13 @@ import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
 import io.github.guluevruslan.bybb.ui.theme.LightBybbColors
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.UtcOffset
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Image
 import java.util.Locale
@@ -3992,26 +3996,67 @@ class BybbAppTest {
         var finishGate: CompletableDeferred<Unit>? = null
         var finishError: Exception? = null
         var finishedWorkout: Workout? = null
+        val finishedFlow = MutableStateFlow<FinishedWorkout?>(null)
+        val bestFlow = MutableStateFlow<Map<String, Int>>(emptyMap())
+        var clearBeforeFinishGate = false
         val callOrder = mutableListOf<String>()
+
+        fun finishedWorkout(id: String): Flow<FinishedWorkout?> =
+            finishedFlow.map { finished -> finished?.takeIf { it.id == id } }
+
+        fun bestBefore(id: String): Flow<Map<String, Int>> = bestFlow
 
         override suspend fun finish(id: String) {
             finishCalls += 1
+            val running = current()?.takeIf { it.id == id }
+            if (clearBeforeFinishGate && running != null) {
+                pending = null
+                workoutFlow.value = null
+            }
             finishGate?.await()
             finishError?.let { throw it }
-            val running = current()
-            if (running?.id == id) {
+            if (running != null) {
                 val items = running.items.map { item ->
-                    val timer = item.timer ?: return@map item
-                    val values = timer.values(now)
-                    val updatedTimer = item.copy(timer = null)
-                    if (values != null) {
-                        val set = WorkoutSet("set-${nextSet++}", normalized(timer.kind, values), timer.warmUp)
-                        updatedTimer.copy(sets = item.sets + set, done = false)
+                    val timer = item.timer
+                    if (timer != null) {
+                        val values = timer.values(now)
+                        val updatedTimer = item.copy(timer = null)
+                        if (values != null) {
+                            val set = WorkoutSet("set-${nextSet++}", normalized(timer.kind, values), timer.warmUp)
+                            updatedTimer.copy(sets = item.sets + set, done = false)
+                        } else {
+                            updatedTimer
+                        }
                     } else {
-                        updatedTimer
+                        val paused = item.activity.pause(now)
+                        val seconds = paused.accumulatedSeconds.coerceIn(0, SetValues.MAX_SECONDS)
+                        if (seconds >= 1) {
+                            val existing = item.sets.firstOrNull()
+                            val setId = existing?.id ?: "set-${nextSet++}"
+                            val set = WorkoutSet(setId, SetValues(seconds = seconds), warmUp = false)
+                            val sets = if (existing != null) {
+                                item.sets.map { if (it.id == existing.id) set else it }
+                            } else {
+                                item.sets + set
+                            }
+                            item.copy(sets = sets, done = true, activity = ActivityTimer(seconds, null))
+                        } else {
+                            item
+                        }
                     }
                 }
                 finishedWorkout = running.copy(items = items)
+                finishedFlow.value = FinishedWorkout(
+                    id = running.id,
+                    programId = running.programId,
+                    name = running.name,
+                    color = running.color,
+                    startedAt = running.startedAt,
+                    finishedAt = maxOf(now, running.startedAt),
+                    offset = UtcOffset(seconds = 10_800),
+                    note = running.note,
+                    items = items,
+                )
                 pending = null
                 workoutFlow.value = null
             }
@@ -4489,7 +4534,15 @@ class BybbAppTest {
             publish(workout.copy(items = items))
         }
 
+        val savedWorkoutNotes = mutableListOf<Pair<String, String>>()
+
         override suspend fun setNote(workoutId: String, note: String) {
+            savedWorkoutNotes += workoutId to note
+            val finished = finishedFlow.value
+            if (finished?.id == workoutId) {
+                finishedFlow.value = finished.copy(note = note.trim())
+                return
+            }
             val workout = current() ?: throw IllegalArgumentException("No running workout")
             if (workout.id != workoutId) throw IllegalArgumentException("No running workout $workoutId")
             publish(workout.copy(note = note.trim()))
@@ -4511,6 +4564,24 @@ class BybbAppTest {
         startedAt = Instant.parse("2026-12-24T18:00:00Z"),
         note = "",
         rest = RestTimer(),
+        items = items,
+    )
+
+    private fun fakeFinished(
+        id: String = "w1",
+        name: String = "Ноги",
+        note: String = "",
+        items: List<WorkoutItem> = emptyList(),
+        finishedAt: Instant = workoutNow,
+    ) = FinishedWorkout(
+        id = id,
+        programId = null,
+        name = name,
+        color = ProgramColor.MAIN.first(),
+        startedAt = Instant.parse("2026-12-24T18:00:00Z"),
+        finishedAt = finishedAt,
+        offset = UtcOffset(seconds = 10_800),
+        note = note,
         items = items,
     )
 
@@ -5079,7 +5150,7 @@ class BybbAppTest {
     }
 
     @Test
-    fun finishOnceReturnsHomeWithMessage() = withLocale(ru) {
+    fun finishOnceLeadsToSummaryAndDoneGoesHome() = withLocale(ru) {
         val flow = MutableStateFlow(
             listOf(program("Ноги", items = listOf(ProgramItem("i-row", "row", null, null, null, null)))),
         )
@@ -5115,6 +5186,8 @@ class BybbAppTest {
                 exerciseNotes = workoutActions.notesFlow,
                 workoutActions = workoutActions,
                 now = { workoutNow },
+                finishedWorkout = workoutActions::finishedWorkout,
+                bestBefore = workoutActions::bestBefore,
             )
         }
         try {
@@ -5128,12 +5201,340 @@ class BybbAppTest {
             assertEquals(AppScreen.Workout, state.screen)
 
             gate.complete(Unit)
-            waitUntil(clock, scene) { state.screen == AppScreen.Home }
+            waitUntil(clock, scene) { state.screen == AppScreen.Summary }
+            waitUntil(clock, scene) {
+                scene.nodes().any { it.text() == "Что сделано" } &&
+                    scene.nodes().any { it.text() == "Готово" }
+            }
             repeat(3) { clock.render(scene) }
 
             assertEquals(1, workoutActions.finishCalls)
             assertNull(state.workoutId)
-            assertTrue(scene.nodes().any { it.text() == "Тренировка сохранена" }, "Saved message is missing")
+            assertEquals("w1", state.summaryWorkoutId)
+            val texts = scene.nodes().map { it.text() }
+            assertTrue("24 декабря, тренировка завершена" in texts)
+            assertTrue("Ноги" in texts)
+            assertTrue("1" in texts)
+            assertTrue("подход" in texts)
+            assertTrue("480" in texts)
+            assertTrue("кг поднято" in texts)
+            assertTrue("24" in texts)
+            assertTrue("минуты" in texts)
+            assertTrue("Тяга штанги в наклоне" in texts)
+            assertTrue("60×8" in texts)
+            assertTrue("Тренировка сохранена" !in texts, "Saved message is no longer shown")
+
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByText("Готово"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Home }
+            assertNull(state.summaryWorkoutId)
+            assertFalse(scene.nodes().any { it.text() == "Завершить тренировку" })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun workoutGoneDuringFinishKeepsScreenUntilSummary() = withLocale(ru) {
+        val flow = MutableStateFlow(
+            listOf(program("Ноги", items = listOf(ProgramItem("i-row", "row", null, null, null, null)))),
+        )
+        val actions = FakeActions(flow)
+        val gate = CompletableDeferred<Unit>()
+        val workoutActions = FakeWorkoutActions().apply {
+            finishGate = gate
+            clearBeforeFinishGate = true
+            workoutFlow.value = fakeWorkout(
+                id = "w1",
+                programId = flow.value.single().id,
+                name = "Ноги",
+                items = listOf(
+                    fakeWorkoutItem(
+                        "i-row",
+                        "row",
+                        sets = listOf(fakeWeightSet("s1", 60_000, 8)),
+                    ),
+                ),
+            )
+        }
+        val state = AppState().apply { openWorkout("w1") }
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
+                workoutActions = workoutActions,
+                now = { workoutNow },
+                finishedWorkout = workoutActions::finishedWorkout,
+                bestBefore = workoutActions::bestBefore,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            repeat(5) { clock.render(scene) }
+            assertTrue(
+                scene.nodes().any { it.text().contains("Тяга штанги в наклоне") },
+                "The workout content is missing before finishing",
+            )
+            clickNode(scene, clock, scene.nodeByText("Завершить тренировку"))
+
+            // The workout flow delivers null while finish() is still suspended.
+            assertNull(workoutActions.workoutFlow.value)
+            repeat(10) { clock.render(scene) }
+            assertEquals(AppScreen.Workout, state.screen)
+            assertTrue(
+                scene.nodes().any { it.text().contains("Тяга штанги в наклоне") },
+                "The workout content disappeared while finishing",
+            )
+            assertNull(state.summaryWorkoutId)
+
+            gate.complete(Unit)
+            waitUntil(clock, scene) { state.screen == AppScreen.Summary }
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "Готово" } }
+            assertEquals(AppScreen.Summary, state.screen)
+            assertEquals("w1", state.summaryWorkoutId)
+
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByText("Готово"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Home }
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun summaryBackAndDoneLeadHome() = withLocale(ru) {
+        val item = fakeWorkoutItem("i-row", "row", sets = listOf(fakeWeightSet("s1", 60_000, 8)))
+        val workoutActions = FakeWorkoutActions().apply {
+            finishedFlow.value = fakeFinished(items = listOf(item))
+        }
+        val state = AppState().apply { openSummary("w1") }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            waitForContent(scene, clock)
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "Готово" } }
+            assertEquals(listOf("Home", "Home/Summary:w1"), state.screenPaths)
+
+            // Back leaves the summary for Home.
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Home, state.screen)
+            assertNull(state.summaryWorkoutId)
+            assertFalse(state.canGoBack)
+
+            // Done does the same.
+            state.openSummary("w1")
+            waitUntil(clock, scene) { state.screen == AppScreen.Summary }
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "Готово" } }
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByText("Готово"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Home }
+            assertNull(state.summaryWorkoutId)
+            assertFalse(scene.nodes().any { it.text() == "Завершить тренировку" })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun summaryRestoresWithNoteSheet() = withLocale(ru) {
+        val item = fakeWorkoutItem("i-row", "row", sets = listOf(fakeWeightSet("s1", 60_000, 8)))
+        val workoutActions = FakeWorkoutActions().apply {
+            finishedFlow.value = fakeFinished(note = "Старое", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openSummary("w1")
+            openSummaryNote("Старое")
+            summaryNoteDraft = "Черновик"
+        }
+        val saved = with(AppState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+        assertEquals(AppScreen.Summary, restored.screen)
+        assertEquals("w1", restored.summaryWorkoutId)
+        assertTrue(restored.summaryNoteOpen)
+        assertEquals("Черновик", restored.summaryNoteDraft)
+        assertEquals("Home/Summary:w1", restored.screenPaths.last())
+
+        val (scene, clock) = openLogScene(restored, workoutActions)
+        try {
+            waitForContent(scene, clock)
+            repeat(5) { clock.render(scene) }
+            assertEquals(AppScreen.Summary, restored.screen)
+            assertTrue(scene.nodes().any { it.text() == "Заметка к тренировке" })
+            assertEquals("Черновик", scene.textFieldText("Заметка к тренировке"))
+
+            clickNode(scene, clock, scene.nodeByText("Сохранить"))
+            waitUntil(clock, scene) { workoutActions.savedWorkoutNotes.isNotEmpty() }
+            clock.settle(scene)
+            assertEquals("w1" to "Черновик", workoutActions.savedWorkoutNotes.single())
+            assertFalse(restored.summaryNoteOpen)
+            waitUntil(clock, scene) {
+                scene.nodes().any { it.text() == "Заметка Черновик" && it.boundsInRoot.height > 0f }
+            }
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun summaryShowsNothingWhileLoadingAndGoesHomeWhenMissing() = withLocale(ru) {
+        val finishedFlow = MutableSharedFlow<FinishedWorkout?>(replay = 1)
+        val bestFlow = MutableStateFlow<Map<String, Int>>(emptyMap())
+        val programsFlow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(programsFlow)
+        val state = AppState().apply { openSummary("w1") }
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = programsFlow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
+                workoutActions = noWorkoutActions,
+                now = { workoutNow },
+                finishedWorkout = { finishedFlow },
+                bestBefore = { bestFlow },
+            )
+        }
+        try {
+            repeat(5) { clock.render(scene) }
+            assertEquals(AppScreen.Summary, state.screen)
+            assertTrue(
+                isBackgroundOnly(clock.render(scene)),
+                "Summary must show nothing while it loads",
+            )
+
+            val finished = fakeFinished(
+                items = listOf(
+                    fakeWorkoutItem(
+                        "i-row",
+                        "row",
+                        sets = listOf(fakeWeightSet("s1", 60_000, 8)),
+                    ),
+                ),
+            )
+            finishedFlow.tryEmit(finished)
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "Готово" } }
+            assertEquals(AppScreen.Summary, state.screen)
+            assertTrue(scene.nodes().any { it.text() == "Тяга штанги в наклоне" })
+
+            finishedFlow.tryEmit(null)
+            waitUntil(clock, scene) { state.screen == AppScreen.Home }
+            assertNull(state.summaryWorkoutId)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun summaryNoteEditsSaveOnSaveAndBack() = withLocale(ru) {
+        val item = fakeWorkoutItem("i-row", "row", sets = listOf(fakeWeightSet("s1", 60_000, 8)))
+        val workoutActions = FakeWorkoutActions().apply {
+            finishedFlow.value = fakeFinished(note = "Старое", items = listOf(item))
+        }
+        val state = AppState().apply { openSummary("w1") }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            waitForContent(scene, clock)
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "Заметка Старое" } }
+            clickNode(scene, clock, scene.nodeByText("Заметка Старое"))
+            waitUntil(clock, scene) { state.summaryNoteOpen }
+            clock.settle(scene)
+            assertEquals("Старое", scene.textFieldText("Заметка к тренировке"))
+
+            scene.setTextFieldText("Заметка к тренировке", "  Новая заметка  ")
+            clock.render(scene)
+            clickNode(scene, clock, scene.nodeByText("Сохранить"))
+            waitUntil(clock, scene) { workoutActions.savedWorkoutNotes.size == 1 }
+            assertEquals("w1" to "Новая заметка", workoutActions.savedWorkoutNotes[0])
+            waitUntil(clock, scene) {
+                scene.nodes().any { it.text() == "Заметка Новая заметка" && it.boundsInRoot.height > 0f }
+            }
+            assertFalse(state.summaryNoteOpen)
+            clock.settle(scene)
+
+            // Back closes the sheet and saves the edit too.
+            clickNode(scene, clock, scene.nodeByText("Заметка Новая заметка"))
+            waitUntil(clock, scene) { state.summaryNoteOpen }
+            clock.settle(scene)
+            scene.setTextFieldText("Заметка к тренировке", "Через назад")
+            clock.render(scene)
+            state.back()
+            waitUntil(clock, scene) { workoutActions.savedWorkoutNotes.size == 2 }
+            assertEquals("w1" to "Через назад", workoutActions.savedWorkoutNotes[1])
+            assertEquals(AppScreen.Summary, state.screen)
+            assertFalse(state.summaryNoteOpen)
+            waitUntil(clock, scene) {
+                scene.nodes().any { it.text() == "Заметка Через назад" && it.boundsInRoot.height > 0f }
+            }
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun summaryEmptyNoteShowsPlaceholder() = withLocale(ru) {
+        val item = fakeWorkoutItem("i-row", "row", sets = listOf(fakeWeightSet("s1", 60_000, 8)))
+        val workoutActions = FakeWorkoutActions().apply {
+            finishedFlow.value = fakeFinished(items = listOf(item))
+        }
+        val state = AppState().apply { openSummary("w1") }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            waitForContent(scene, clock)
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "Заметка Нет" } }
+            clickNode(scene, clock, scene.nodeByText("Заметка Нет"))
+            waitUntil(clock, scene) { state.summaryNoteOpen }
+            clock.settle(scene)
+            assertTrue(scene.nodes().any { it.text() == "Как прошла тренировка" })
+            assertEquals("", scene.textFieldText("Заметка к тренировке"))
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Summary, state.screen)
+            assertTrue(workoutActions.savedWorkoutNotes.isEmpty())
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun summaryShowsRecordsFromEarlierBest() = withLocale(ru) {
+        val items = listOf(
+            fakeWorkoutItem("i-row", "row", sets = listOf(fakeWeightSet("s1", 62_500, 5))),
+            fakeWorkoutItem(
+                "i-plank",
+                "plank",
+                sets = listOf(WorkoutSet("s2", SetValues(seconds = 80), warmUp = false)),
+            ),
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            finishedFlow.value = fakeFinished(items = items)
+            bestFlow.value = mapOf("row" to 60_000, "plank" to 75)
+        }
+        val state = AppState().apply { openSummary("w1") }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            waitForContent(scene, clock)
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "Новые рекорды" } }
+            val texts = scene.nodes().map { it.text() }
+            val rowRecord = texts.indexOf("Тяга штанги в наклоне: 62,5\u00A0кг, было 60")
+            val plankRecord = texts.indexOf("Планка: 1:20, было 1:15")
+            assertTrue(rowRecord >= 0, "Row record is missing: $texts")
+            assertTrue(plankRecord > rowRecord, "Records are missing or out of order: $texts")
         } finally {
             scene.closeFrames()
         }
@@ -5643,6 +6044,8 @@ class BybbAppTest {
                 now = now,
                 onTimerGoal = onTimerGoal,
                 onKeepScreenOn = onKeepScreenOn,
+                finishedWorkout = workoutActions::finishedWorkout,
+                bestBefore = workoutActions::bestBefore,
             )
         }
         return scene to clock
@@ -5691,6 +6094,18 @@ class BybbAppTest {
         val action = node.config[SemanticsActions.SetText]
         val result = action.action?.invoke(AnnotatedString(text))
         assertTrue(result == true, "Could not set the note text")
+    }
+
+    private fun ImageComposeScene.textFieldText(description: String): String {
+        val node = nodeByDescription(description)
+        return node.config.valueOrNull(SemanticsProperties.EditableText)?.text ?: ""
+    }
+
+    private fun ImageComposeScene.setTextFieldText(description: String, text: String) {
+        val node = nodeByDescription(description)
+        val action = node.config[SemanticsActions.SetText]
+        val result = action.action?.invoke(AnnotatedString(text))
+        assertTrue(result == true, "Could not set the text field $description")
     }
 
     @Test
@@ -5798,9 +6213,14 @@ class BybbAppTest {
 
             // Finish the workout; the stored sets are kept without loss or doubling.
             clickNode(scene, clock, scene.nodeByText("Завершить тренировку"))
-            waitUntil(clock, scene) { state.screen == AppScreen.Home }
+            waitUntil(clock, scene) { state.screen == AppScreen.Summary }
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "Готово" } }
             repeat(3) { clock.render(scene) }
             assertEquals(1, workoutActions.finishCalls)
+            assertTrue(scene.nodes().any { it.text() == "Тяга штанги в наклоне" })
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByText("Готово"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Home }
             assertEquals(4, workoutActions.logCalls)
             val stored = workoutActions.finishedWorkout
             assertNotNull(stored)
@@ -7151,8 +7571,13 @@ class BybbAppTest {
 
             clickNode(runningScene, runningClock, runningScene.nodeByText("Завершить тренировку"))
             waitUntil(runningClock, runningScene) { runningActions.finishCalls == 1 }
-            repeat(5) { runningClock.render(runningScene) }
-            assertEquals(AppScreen.Home, runningState.screen)
+            waitUntil(runningClock, runningScene) { runningState.screen == AppScreen.Summary }
+            waitUntil(runningClock, runningScene) {
+                runningScene.nodes().any { it.text() == "Готово" }
+            }
+            runningClock.settle(runningScene)
+            clickNode(runningScene, runningClock, runningScene.nodeByText("Готово"))
+            waitUntil(runningClock, runningScene) { runningState.screen == AppScreen.Home }
             val finished = assertNotNull(runningActions.finishedWorkout)
             val set = assertNotNull(finished.items.single().sets.single())
             assertEquals(SetValues(seconds = 1), set.values)
@@ -7758,7 +8183,12 @@ class BybbAppTest {
             assertNull(scene.nodes().firstOrNull { it.text() == "Отменить тренировку" })
 
             clickNode(scene, clock, scene.nodeByText("Завершить тренировку"))
-            waitUntil(clock, scene) { workoutActions.finishCalls == 1 && state.screen == AppScreen.Home }
+            waitUntil(clock, scene) { workoutActions.finishCalls == 1 && state.screen == AppScreen.Summary }
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "занятие" } }
+            assertTrue(scene.nodes().any { it.text() == "Готово" })
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByText("Готово"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Home }
         } finally {
             scene.closeFrames()
         }

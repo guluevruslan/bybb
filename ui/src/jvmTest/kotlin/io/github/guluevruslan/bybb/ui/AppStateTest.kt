@@ -2164,6 +2164,50 @@ class AppStateTest {
         assertNull(state.workoutId)
     }
 
+    @Test
+    fun openSummaryBackDoneAndSaverKeepIt() {
+        val state = AppState()
+        state.openSummary("w1")
+        assertEquals(AppScreen.Summary, state.screen)
+        assertEquals("w1", state.summaryWorkoutId)
+        assertEquals(listOf("Home", "Home/Summary:w1"), state.screenPaths)
+        assertTrue(state.canGoBack)
+
+        state.openSummaryNote("Old")
+        state.summaryNoteDraft = "Draft"
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+        assertEquals(AppScreen.Summary, restored.screen)
+        assertEquals("w1", restored.summaryWorkoutId)
+        assertTrue(restored.summaryNoteOpen)
+        assertEquals("Draft", restored.summaryNoteDraft)
+        assertEquals("Home/Summary:w1", restored.screenPaths.last())
+
+        // Back closes the note sheet first, then leaves the summary.
+        restored.back()
+        assertEquals(AppScreen.Summary, restored.screen)
+        assertFalse(restored.summaryNoteOpen)
+        restored.back()
+        assertEquals(AppScreen.Home, restored.screen)
+        assertNull(restored.summaryWorkoutId)
+        assertFalse(restored.canGoBack)
+        assertEquals(listOf("Home"), restored.screenPaths)
+
+        val second = AppState()
+        second.openSummary("w2")
+        second.goHome()
+        assertEquals(AppScreen.Home, second.screen)
+        assertNull(second.summaryWorkoutId)
+
+        // Rotation to the summary keeps the id when there is no note sheet.
+        val third = AppState()
+        third.openSummary("w3")
+        val kept = assertNotNull(AppState.Saver.restore(assertNotNull(save(third))))
+        assertEquals(AppScreen.Summary, kept.screen)
+        assertEquals("w3", kept.summaryWorkoutId)
+        assertFalse(kept.summaryNoteOpen)
+        assertEquals("", kept.summaryNoteDraft)
+    }
+
     private fun entry(id: String): CatalogExercise = requireNotNull(Catalog.byId(id))
 
     private fun save(state: AppState): Any? =

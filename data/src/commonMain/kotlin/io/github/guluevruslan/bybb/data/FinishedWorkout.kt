@@ -1,0 +1,34 @@
+package io.github.guluevruslan.bybb.data
+
+import io.github.guluevruslan.bybb.core.color.ProgramColor
+import kotlin.math.roundToLong
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.UtcOffset
+import kotlinx.datetime.asTimeZone
+import kotlinx.datetime.toLocalDateTime
+
+/** A finished workout with its items and sets, as the summary and history see it. */
+data class FinishedWorkout(
+    val id: String,
+    val programId: String?,
+    val name: String,
+    val color: ProgramColor,
+    val startedAt: Instant,
+    val finishedAt: Instant,
+    val offset: UtcOffset,
+    val note: String,
+    val items: List<WorkoutItem>,
+) {
+    /** The local day of the start with the offset stored with the workout. */
+    val date: LocalDate
+        get() = startedAt.toLocalDateTime(offset.asTimeZone()).date
+
+    /** Finished minus started, rounded to the nearest minute, at least one. */
+    val minutes: Int
+        get() {
+            val millis = (finishedAt - startedAt).inWholeMilliseconds
+            val rounded = (millis.toDouble() / 60_000.0).roundToLong()
+            return rounded.coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
+        }
+}

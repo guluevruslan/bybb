@@ -576,12 +576,16 @@ class WorkoutRepositoryTest {
             assertFailsWith<IllegalArgumentException> { h.repository.extendRest(workoutId) }
             assertFailsWith<IllegalArgumentException> { h.repository.skipRest(workoutId) }
             assertFailsWith<IllegalArgumentException> { h.repository.changeItems(workoutId) { it } }
-            assertFailsWith<IllegalArgumentException> { h.repository.setNote(workoutId, "late") }
             assertFailsWith<IllegalArgumentException> { h.repository.finish(workoutId) }
             assertFailsWith<IllegalArgumentException> { h.repository.cancel(workoutId) }
             assertEquals(finished, db.workoutDao().byId(workoutId))
             assertEquals(itemBefore, db.workoutDao().item(item.id))
             assertEquals(setBefore, db.workoutDao().set(setId))
+
+            // A finished workout accepts a note; a missing one is still rejected.
+            h.repository.setNote(workoutId, "  Late note  ")
+            assertEquals("Late note", db.workoutDao().byId(workoutId)?.note)
+            assertFailsWith<IllegalArgumentException> { h.repository.setNote("missing", "x") }
 
             // Cancel deletes a running workout with everything.
             val secondId = h.repository.start("p1")
