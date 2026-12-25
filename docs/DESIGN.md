@@ -76,9 +76,13 @@ Agreed as plans on 24 December 2026, not designed yet.
   is typed right in the coloured card, there is no separate field. Later (minor): choosing the picture of
   the program; for now it is the figure of its first exercise. The program color marks its workouts in the calendar.
   Coming days of a schedule are shown in the same color, but pale; a missed day stays empty.
+  Every marked day is a ring with the number in the middle, divided by the colors of its workouts; planned ones are pale
+  arcs. A tap on a day with several finished workouts opens their list.
   Both forms open empty; the create button works once the required fields are filled (name, and muscle group for an
   exercise). The exercise picker opens with nothing chosen.
   An exercise added from the list or from its card is marked in the list right away, with its rest and step.
+- At most 5 workouts a day. Starting a program that is already done today first offers to edit the finished workout; a
+  second one can still be started on purpose.
 - A program can have a schedule. It is optional and set in the new program form or on the program screen:
   - on chosen weekdays, every N days (1 to 30, counted from the last workout of the program, so a missed day shifts the
     plan), or on chosen dates of each month (a date missing in a short month means its last day);
