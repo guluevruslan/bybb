@@ -133,7 +133,8 @@ Agreed as plans on 24 December 2026, not designed yet.
   A change on the set screen during a workout is also saved in the program, so the next workout starts with it.
 - While a timer runs, the screen stays on, and Stop and Cancel are always visible at the bottom. Until notifications are
   built, the signal at the goal sounds only while the app is open.
-- Correcting the previous set replaces it in place and then restores the values prepared for the next set.
+- A tap on any logged set, or the button for the previous one, opens it for correction. The set is replaced in place and
+  then the values prepared for the next set return.
 - Last result and a note for each exercise.
 - Exercise catalogue with muscle groups and the user's own exercises. It opens on all groups. Search works in every
   app language at once (a Russian interface also finds English names), tolerates typos and the wrong keyboard layout,
