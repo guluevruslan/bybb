@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -23,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -58,6 +60,9 @@ import io.github.guluevruslan.bybb.ui.generated.resources.rest_between_sets
 import io.github.guluevruslan.bybb.ui.generated.resources.rest_change
 import io.github.guluevruslan.bybb.ui.generated.resources.rest_less
 import io.github.guluevruslan.bybb.ui.generated.resources.rest_more
+import io.github.guluevruslan.bybb.ui.generated.resources.rest_timer
+import io.github.guluevruslan.bybb.ui.generated.resources.rest_timer_off
+import io.github.guluevruslan.bybb.ui.generated.resources.rest_timer_on
 import io.github.guluevruslan.bybb.ui.generated.resources.step_own
 import io.github.guluevruslan.bybb.ui.generated.resources.step_own_description
 import io.github.guluevruslan.bybb.ui.generated.resources.step_own_hint
@@ -90,21 +95,24 @@ fun ItemSheet(
     ) {
         SheetHeader(name = name, move = move, onHow = onHow)
         if (draft.kind != ItemKind.ACTIVITY) {
-            val restText = Format.duration(draft.restSeconds)
-            NumberRow(
-                label = stringResource(Res.string.rest_between_sets),
-                value = restText,
-                lessDescription = stringResource(Res.string.rest_less),
-                moreDescription = stringResource(Res.string.rest_more),
-                onLess = {
-                    if (draft.restSeconds > 0) onDraft(draft.restBy(-10))
-                },
-                onMore = {
-                    if (draft.restSeconds < 600) onDraft(draft.restBy(10))
-                },
-                changeDescription = stringResource(Res.string.rest_change, restText),
-                onChange = onRest,
-            )
+            RestTimerRow(draft = draft, onDraft = onDraft)
+            if (draft.restSeconds > 0) {
+                val restText = Format.duration(draft.restSeconds)
+                NumberRow(
+                    label = stringResource(Res.string.rest_between_sets),
+                    value = restText,
+                    lessDescription = stringResource(Res.string.rest_less),
+                    moreDescription = stringResource(Res.string.rest_more),
+                    onLess = {
+                        if (draft.restSeconds > 10) onDraft(draft.restBy(-10))
+                    },
+                    onMore = {
+                        if (draft.restSeconds < 600) onDraft(draft.restBy(10))
+                    },
+                    changeDescription = stringResource(Res.string.rest_change, restText),
+                    onChange = onRest,
+                )
+            }
             if (draft.kind == ItemKind.TIMED) {
                 NumberRow(
                     label = stringResource(Res.string.prep_label),
@@ -212,6 +220,72 @@ private fun SheetHeader(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun RestTimerRow(
+    draft: ItemDraft,
+    onDraft: (ItemDraft) -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    val on = draft.restSeconds > 0
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(value = on, role = Role.Switch) { next ->
+                onDraft(draft.withRestTimer(next))
+            }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.rest_timer),
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W600,
+                    fontSize = 16.sp,
+                    lineHeight = 21.6.sp,
+                ),
+                color = colors.text,
+            )
+            Text(
+                text = stringResource(
+                    if (on) Res.string.rest_timer_on else Res.string.rest_timer_off,
+                ),
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W400,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                ),
+                color = colors.secondaryText,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .width(52.dp)
+                .height(32.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (on) colors.primaryFill else colors.line)
+                .padding(4.dp),
+            contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(24.dp)
+                    .height(24.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White),
+            )
         }
     }
 }

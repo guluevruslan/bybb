@@ -18,8 +18,8 @@
     <string name="notification_workout_in_progress">Workout in progress</string>
     <string name="notification_rest_title">Rest</string>
     <string name="notification_rest_text">%1$s, set %2$d</string>
-    <string name="notification_extend">+30 s</string>
-    <string name="notification_skip">Skip</string>
+    <string name="notification_extend">+%1$d s</string>
+    <string name="notification_skip">Continue</string>
     <string name="notification_timer_progress">Goal %1$s</string>
     <string name="notification_activity_progress">Plan: %1$s</string>
     <string name="notification_time_for_set">Time for set %1$d</string>

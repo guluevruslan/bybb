@@ -41,11 +41,11 @@ class RestTimerTest {
     }
 
     @Test
-    fun extendAddsThirtySeconds() {
+    fun extendAddsTenSeconds() {
         val timer = RestTimer().start(t0, 60)
         val extended = timer.extend()
-        assertEquals(t0 + 90.seconds, extended.endsAt)
-        assertEquals(90.seconds, extended.remaining(t0))
+        assertEquals(t0 + 70.seconds, extended.endsAt)
+        assertEquals(70.seconds, extended.remaining(t0))
         // Extending an idle timer does nothing.
         val idle = RestTimer().extend()
         assertNull(idle.endsAt)

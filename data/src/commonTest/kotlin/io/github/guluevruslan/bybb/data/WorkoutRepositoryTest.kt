@@ -440,12 +440,12 @@ class WorkoutRepositoryTest {
 
             h.now = t0 + 10.seconds
             h.repository.extendRest(workoutId)
-            assertEquals(RestTimer(t0 + 120.seconds), h.repository.running.first()?.rest)
+            assertEquals(RestTimer(t0 + 100.seconds), h.repository.running.first()?.rest)
 
             // Already over: extending changes nothing.
-            h.now = t0 + 120.seconds
+            h.now = t0 + 100.seconds
             h.repository.extendRest(workoutId)
-            assertEquals(RestTimer(t0 + 120.seconds), h.repository.running.first()?.rest)
+            assertEquals(RestTimer(t0 + 100.seconds), h.repository.running.first()?.rest)
 
             h.repository.skipRest(workoutId)
             assertNull(h.repository.running.first()?.rest?.endsAt)
@@ -810,8 +810,8 @@ class WorkoutRepositoryTest {
             assertNotNull(emissions.await { it?.note == "Note" })
 
             h.repository.extendRest(workoutId)
-            val extended = assertNotNull(emissions.await { it?.rest?.endsAt == h.now + 90.seconds })
-            assertEquals(h.now + 90.seconds, extended.rest.endsAt)
+            val extended = assertNotNull(emissions.await { it?.rest?.endsAt == h.now + 70.seconds })
+            assertEquals(h.now + 70.seconds, extended.rest.endsAt)
 
             h.repository.changeItems(workoutId) { items -> items + items.single().copy(id = "new", exerciseId = "e2") }
             val changed = assertNotNull(emissions.await { it?.items?.size == 2 })

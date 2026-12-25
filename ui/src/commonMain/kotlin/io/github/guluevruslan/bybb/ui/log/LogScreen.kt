@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -51,13 +50,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.format.Format
@@ -67,7 +66,6 @@ import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
-import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
@@ -88,7 +86,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.log_prep_none_change
 import io.github.guluevruslan.bybb.ui.generated.resources.log_prep_seconds
 import io.github.guluevruslan.bybb.ui.generated.resources.log_rest
 import io.github.guluevruslan.bybb.ui.generated.resources.log_rest_extend
-import io.github.guluevruslan.bybb.ui.generated.resources.log_rest_title
+import io.github.guluevruslan.bybb.ui.generated.resources.log_rest_extend_description
 import io.github.guluevruslan.bybb.ui.generated.resources.log_save_correction
 import io.github.guluevruslan.bybb.ui.generated.resources.log_set
 import io.github.guluevruslan.bybb.ui.generated.resources.log_skip
@@ -108,6 +106,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.log_without_timer
 import io.github.guluevruslan.bybb.ui.generated.resources.log_without_timer_description
 import io.github.guluevruslan.bybb.ui.generated.resources.unit_meters
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import io.github.guluevruslan.bybb.ui.theme.BybbTypography
 import io.github.guluevruslan.bybb.ui.workout.WorkoutClock
 import kotlin.time.Instant
 import org.jetbrains.compose.resources.stringResource
@@ -1185,147 +1184,220 @@ private fun RestBar(
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    val title = stringResource(Res.string.log_rest_title)
-    val extend = stringResource(Res.string.log_rest_extend)
-    val skip = stringResource(Res.string.log_skip)
-    val titleStyle = TextStyle(
-        fontFamily = typography.bodyFont,
-        fontWeight = FontWeight.W600,
-        fontSize = 16.sp,
-        lineHeight = 21.6.sp,
-        color = RestBarText,
-    )
-    Row(
-        modifier = Modifier
-            .widthIn(max = 600.dp)
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)
-            .heightIn(min = 60.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(colors.restTimer)
-            .padding(start = 16.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier.weight(1f),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            val density = LocalDensity.current
-            val textMeasurer = rememberTextMeasurer()
-            val widthPx = constraints.maxWidth
-            val gapPx = with(density) { 8.dp.roundToPx() }
-            val fittedTitle = remember(title, widthPx, titleStyle, density) {
-                fitTextStyle(
-                    textMeasurer = textMeasurer,
-                    text = title,
-                    widthPx = (widthPx * 0.45f).toInt().coerceAtLeast(1),
-                    maxHeightPx = with(density) { 48.dp.roundToPx() },
-                    style = titleStyle.copy(lineHeight = TextUnit.Unspecified),
-                    minFontSize = 9.sp,
-                    maxFontSize = titleStyle.fontSize,
-                    maxLines = 1,
-                    keepWordsWhole = false,
-                )
-            }
-            val titleWidthPx = remember(fittedTitle, title) {
-                textMeasurer.measure(
-                    text = AnnotatedString(title),
-                    style = fittedTitle.style,
-                    maxLines = 1,
-                    softWrap = false,
-                    constraints = Constraints(),
-                ).size.width
-            }
-            val clockWidthPx = (widthPx - titleWidthPx - gapPx).coerceAtLeast(1)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BasicText(
-                    text = title,
-                    style = fittedTitle.style,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.alignByBaseline(),
-                )
-                RestClock(
-                    rest = rest,
-                    nowState = nowState,
-                    maxWidthPx = clockWidthPx,
-                    modifier = Modifier.alignByBaseline(),
-                )
-            }
-        }
-        RestBarAction(text = extend, onClick = onExtend)
-        RestBarAction(text = skip, onClick = onSkip)
-    }
-}
-
-@Composable
-private fun RestClock(
-    rest: RestTimer,
-    nowState: MutableState<Instant>,
-    maxWidthPx: Int,
-    modifier: Modifier = Modifier,
-) {
-    val typography = BybbTheme.typography
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
     val time = nowState.value
-    val text = Format.duration(remainingSeconds(rest, time))
-    val style = TextStyle(
-        fontFamily = typography.headingFont,
-        fontWeight = FontWeight.W800,
-        fontSize = 34.sp,
-        lineHeight = 36.sp,
-        fontFeatureSettings = "tnum",
-        color = RestBarText,
+    val clockTime = Format.duration(remainingSeconds(rest, time))
+    val clockText = stringResource(Res.string.log_rest, clockTime)
+    val extendText = stringResource(Res.string.log_rest_extend, RestTimer.EXTEND_SECONDS)
+    val skipText = stringResource(Res.string.log_skip)
+    val description = stringResource(
+        Res.string.log_rest_extend_description,
+        clockTime,
+        RestTimer.EXTEND_SECONDS,
     )
-    val fitted = remember(text, maxWidthPx, density, style) {
-        fitTextStyle(
-            textMeasurer = textMeasurer,
-            text = text,
-            widthPx = maxWidthPx,
-            maxHeightPx = with(density) { 48.dp.roundToPx() },
-            style = style.copy(lineHeight = TextUnit.Unspecified),
-            minFontSize = 9.sp,
-            maxFontSize = style.fontSize,
-            maxLines = 1,
-            keepWordsWhole = false,
-        )
+    // The size is chosen from a template with the same number of digits, so
+    // the clock does not jump when a digit changes every second.
+    val templateClock = when {
+        clockTime.length >= 7 -> "00:00:00"
+        clockTime.length >= 5 -> "00:00"
+        else -> "0:00"
     }
-    BasicText(
-        text = text,
-        style = fitted.style,
-        maxLines = 1,
-        softWrap = false,
-        modifier = modifier,
-    )
+    val templateText = stringResource(Res.string.log_rest, templateClock)
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .widthIn(max = 600.dp)
+            .fillMaxWidth(),
+    ) {
+        val narrow = maxWidth < 360.dp
+        val outerPad = 16.dp
+        val leftPad = if (narrow) 12.dp else 16.dp
+        val rightPad = if (narrow) 12.dp else 18.dp
+        val outerPadPx = with(density) { outerPad.roundToPx() }
+        val gapPx = with(density) { 8.dp.roundToPx() }
+        val leftPadPx = with(density) { leftPad.roundToPx() }
+        val rightPadPx = with(density) { rightPad.roundToPx() }
+        val contentWidthPx = (constraints.maxWidth - outerPadPx * 2).coerceAtLeast(1)
+        val metrics = remember(
+            contentWidthPx,
+            gapPx,
+            leftPadPx,
+            rightPadPx,
+            skipText,
+            extendText,
+            templateText,
+            typography,
+            textMeasurer,
+        ) {
+            fitRestBar(
+                contentWidthPx = contentWidthPx,
+                gapPx = gapPx,
+                leftPadPx = leftPadPx,
+                rightPadPx = rightPadPx,
+                skipText = skipText,
+                extendText = extendText,
+                templateText = templateText,
+                typography = typography,
+                measurer = textMeasurer,
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = outerPad, end = outerPad, top = 8.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 60.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colors.restTimer)
+                    .semantics { contentDescription = description }
+                    .clickable(role = Role.Button, onClick = onExtend)
+                    .padding(horizontal = leftPad, vertical = 8.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = clockText,
+                        style = TextStyle(
+                            fontFamily = typography.headingFont,
+                            fontWeight = FontWeight.W800,
+                            fontSize = metrics.clockSp.sp,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = RestBarText,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = extendText,
+                        style = TextStyle(
+                            fontFamily = typography.bodyFont,
+                            fontWeight = FontWeight.W700,
+                            fontSize = metrics.extendSp.sp,
+                        ),
+                        color = RestBarText,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .width(with(density) { metrics.skipWidthPx.toDp() })
+                    .heightIn(min = 60.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colors.text)
+                    .clickable(role = Role.Button, onClick = onSkip)
+                    .padding(horizontal = rightPad, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = skipText,
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W700,
+                        fontSize = metrics.skipSp.sp,
+                    ),
+                    color = colors.background,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+    }
 }
 
-@Composable
-private fun RestBarAction(text: String, onClick: () -> Unit) {
-    val typography = BybbTheme.typography
-    Box(
-        modifier = Modifier
-            .width(76.dp)
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 6.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        FittedText(
-            text = text,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-                color = RestBarText,
-            ),
-            minFontSize = 10.sp,
-            modifier = Modifier.fillMaxWidth().height(32.dp),
-        )
+private data class RestBarMetrics(
+    val skipSp: Int,
+    val extendSp: Int,
+    val clockSp: Int,
+    val skipWidthPx: Int,
+)
+
+private fun fitRestBar(
+    contentWidthPx: Int,
+    gapPx: Int,
+    leftPadPx: Int,
+    rightPadPx: Int,
+    skipText: String,
+    extendText: String,
+    templateText: String,
+    typography: BybbTypography,
+    measurer: TextMeasurer,
+): RestBarMetrics {
+    fun bodyStyle(size: Int) = TextStyle(
+        fontFamily = typography.bodyFont,
+        fontWeight = FontWeight.W700,
+        fontSize = size.sp,
+    )
+    fun headingStyle(size: Int) = TextStyle(
+        fontFamily = typography.headingFont,
+        fontWeight = FontWeight.W800,
+        fontSize = size.sp,
+        fontFeatureSettings = "tnum",
+    )
+    fun width(text: String, style: TextStyle): Int = measurer.measure(
+        text = AnnotatedString(text),
+        style = style,
+        maxLines = 1,
+        softWrap = false,
+        constraints = Constraints(),
+    ).size.width
+
+    val skipWidths = (16 downTo 9).associateWith { width(skipText, bodyStyle(it)) + rightPadPx * 2 }
+    val extendWidths = (16 downTo 9).associateWith { width(extendText, bodyStyle(it)) }
+    val templateWidths = (34 downTo 6).associateWith { width(templateText, headingStyle(it)) }
+
+    fun leftWidth(skipSp: Int): Int = contentWidthPx - gapPx - skipWidths.getValue(skipSp)
+    fun clockAvailable(skipSp: Int, extendSp: Int): Int =
+        leftWidth(skipSp) - leftPadPx * 2 - extendWidths.getValue(extendSp) - gapPx - 1
+    fun clockSize(skipSp: Int, extendSp: Int): Int {
+        val available = clockAvailable(skipSp, extendSp)
+        if (available <= 0) return 0
+        return templateWidths.entries.firstOrNull { (_, w) -> w <= available }?.key ?: 0
     }
+
+    val buttonRanges = listOf(
+        (16 downTo 13) to (16 downTo 13),
+        (16 downTo 13) to (12 downTo 9),
+        (12 downTo 9) to (16 downTo 13),
+        (12 downTo 9) to (12 downTo 9),
+    )
+    for (minClock in listOf(22, 16, 13, 10, 9, 6)) {
+        for ((skipRange, extendRange) in buttonRanges) {
+            for (skipSp in skipRange) {
+                if (leftWidth(skipSp) <= 0) continue
+                for (extendSp in extendRange) {
+                    if (clockSize(skipSp, extendSp) >= minClock) {
+                        return RestBarMetrics(
+                            skipSp = skipSp,
+                            extendSp = extendSp,
+                            clockSp = clockSize(skipSp, extendSp),
+                            skipWidthPx = skipWidths.getValue(skipSp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+    val skipSp = 9
+    val extendSp = 9
+    return RestBarMetrics(
+        skipSp = skipSp,
+        extendSp = extendSp,
+        clockSp = clockSize(skipSp, extendSp).coerceAtLeast(6),
+        skipWidthPx = skipWidths.getValue(skipSp),
+    )
 }
 
 @Composable

@@ -8,6 +8,7 @@ import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.screenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -93,6 +94,44 @@ class LogScreenshotTest {
     @Test
     fun logWeightRu() = screenshots("log-weight-ru") {
         Content(state(rest = RestTimer(nowAt + 72.seconds)))
+    }
+
+    @Test
+    fun restBarLightRu() = screenshot(
+        fileName = "rest-bar-light-ru.png",
+        width = 390,
+        height = 844,
+    ) {
+        Content(state(rest = RestTimer(nowAt + 45.seconds)))
+    }
+
+    @Test
+    fun restBarDarkRu() = screenshot(
+        fileName = "rest-bar-dark-ru.png",
+        width = 390,
+        height = 844,
+        dark = true,
+    ) {
+        Content(state(rest = RestTimer(nowAt + 45.seconds)))
+    }
+
+    @Test
+    fun restBarNarrowTenMinutesRu() = screenshot(
+        fileName = "rest-bar-320-1000-ru.png",
+        width = 320,
+        height = 640,
+    ) {
+        Content(state(rest = RestTimer(nowAt + 600.seconds)))
+    }
+
+    @Test
+    fun restBarBigFontRu() = screenshot(
+        fileName = "rest-bar-font2-ru.png",
+        width = 390,
+        height = 844,
+        fontScale = 2f,
+    ) {
+        Content(state(rest = RestTimer(nowAt + 45.seconds)))
     }
 
     @Test
