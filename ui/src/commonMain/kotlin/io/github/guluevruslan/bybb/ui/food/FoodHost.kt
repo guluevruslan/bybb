@@ -401,6 +401,8 @@ fun FoodHost(
                 draftListId = daySheet.listId,
                 trainingInfo = dayTraining,
                 language = language,
+                draftMeals = daySheet.meals,
+                choiceTouched = daySheet.choiceTouched,
             )
         }
     } else {
@@ -542,7 +544,7 @@ fun FoodHost(
     fun confirmDaySheet() {
         val sheet = state.daySheet ?: return
         if (!contentReady) return
-        val needsChoice = sheet.choice != sheet.originalChoice
+        val needsChoice = sheet.choiceTouched && sheet.choice != sheet.originalChoice
         val needsMeals = sheet.meals != sheet.originalMeals
         if (!needsChoice && !needsMeals) {
             state.closeDaySheet()
@@ -572,7 +574,22 @@ fun FoodHost(
 
     fun selectDaySheetMealList(id: String) {
         val list = mealLists.firstOrNull { it.id == id } ?: return
-        state.selectDaySheetMeals(list.id, list.meals)
+        val sheet = state.daySheet ?: return
+        val normListId = daySheetSelectedNormId(
+            day = sheet.day,
+            today = today,
+            data = day,
+            norms = norms,
+            counting = mode == FoodMode.NORM,
+            trainingDays = trainingDays,
+            draftChoice = sheet.choice,
+            choiceTouched = sheet.choiceTouched,
+        )?.let { normId -> norms.firstOrNull { it.id == normId }?.mealListId }
+        if (list.id == normListId) {
+            state.selectDaySheetMeals(list.id, null)
+        } else {
+            state.selectDaySheetMeals(list.id, list.meals)
+        }
     }
 
     fun openNewNormFromDaySheet() {

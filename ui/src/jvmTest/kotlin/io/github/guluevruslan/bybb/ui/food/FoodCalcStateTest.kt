@@ -175,7 +175,7 @@ class FoodCalcStateTest {
             with(SaverScope { true }) { save(state) }
         }
         val values = assertNotNull(saved) as List<*>
-        val calcValues = values.last() as List<*>
+        val calcValues = values[21] as List<*>
         assertEquals("", calcValues[2])
         val restored = assertNotNull(FoodState.Saver.restore(saved))
         assertNull(assertNotNull(restored.calc).sex)

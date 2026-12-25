@@ -266,13 +266,13 @@ class FoodState(
     fun selectDaySheetChoice(choice: DayChoice?) {
         val sheet = daySheet ?: return
         if (sheet.choice == choice) return
-        daySheet = sheet.copy(choice = choice)
+        daySheet = sheet.copy(choice = choice, choiceTouched = true)
     }
 
-    /** Chooses the meal list of the day. */
+    /** Chooses the meal list of the day; null meals mean following the norm. */
     fun selectDaySheetMeals(listId: String?, meals: List<String>?) {
         val sheet = daySheet ?: return
-        if (sheet.listId == listId) return
+        if (sheet.listId == listId && sheet.meals == meals) return
         daySheet = sheet.copy(listId = listId, meals = meals)
     }
 
@@ -1162,7 +1162,9 @@ class FoodState(
         if (editor.origin == NormOrigin.DAY) {
             normUi = normUi.copy(editor = null, mealEditor = null)
             val sheet = daySheet
-            if (sheet != null) daySheet = sheet.copy(choice = DayChoice.Norm(id))
+            if (sheet != null) {
+                daySheet = sheet.copy(choice = DayChoice.Norm(id), choiceTouched = true)
+            }
             screen = FoodScreen.DIARY
         } else if (editor.origin == NormOrigin.PICK) {
             val fromSettings = normUi.pickFrom == NormPickFrom.SETTINGS

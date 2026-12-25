@@ -15,6 +15,8 @@ import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.NormDays
 import io.github.guluevruslan.bybb.core.food.Nutrients
+import io.github.guluevruslan.bybb.core.food.SavedDay
+import io.github.guluevruslan.bybb.core.food.SavedNorm
 import io.github.guluevruslan.bybb.core.schedule.Repeat
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.Dish
@@ -1207,6 +1209,153 @@ class FoodDiaryAppTest {
             h2.waitForDesc("Тип дня: Обычная, изменить")
         } finally {
             h2.close()
+        }
+    }
+
+    @Test
+    fun daySheetPastDayWithSavedNormTapsAndWrites(): Unit = withLocale(ru) {
+        val usual = Norm("n1", "Обычная", 0x1F3FD6, Macros(140, 70, 230), "ml1", NormDays.EveryDay, 1L)
+        val usualList = MealList("ml1", "Обычный", listOf("Завтрак", "Обед", "Ужин", "Перекус"))
+        val food = FakeDiary().apply {
+            modeFlow.value = FoodMode.NORM
+            normsFlow.value = listOf(usual)
+            mealListsFlow.value = listOf(usualList)
+            setDay(FoodDay(yesterday, emptyList(), null, null, emptyList(), SavedDay.NoNorm))
+        }
+        val h = Harness(food)
+        try {
+            h.waitForText("Приём пищи")
+            h.clickDesc("Предыдущий день")
+            h.waitForText("Вчера")
+            h.waitForDesc("Тип дня: Без нормы, изменить")
+            h.clickDesc("Тип дня: Без нормы, изменить")
+            h.waitForTextContaining("Без нормы")
+            h.waitForTextContaining("Только сколько съедено")
+            h.waitForTextContaining("2\u00A0110\u00A0ккал, останется 2\u00A0110")
+            h.clock.settle(h.scene)
+            assertTrue(
+                h.scene.dnodes().none { node ->
+                    node.dtext().contains("по расписанию") && visible(node)
+                },
+            )
+            val noneRow = h.scene.dnodes().first {
+                SemanticsProperties.Selected in it.config &&
+                    it.dtext().contains("Без нормы") && visible(it)
+            }
+            assertEquals(true, noneRow.config[SemanticsProperties.Selected])
+
+            h.clickClickableContaining("Обычная")
+            h.clock.settle(h.scene)
+            h.clickText("Готово")
+            h.waitUntil { food.flowFor(yesterday).value.choice == DayChoice.Norm("n1") }
+            h.waitUntil { h.state.daySheet == null }
+            assertEquals(listOf("choice:$yesterday:n1"), food.calls)
+        } finally {
+            h.close()
+        }
+
+        // An unmatched saved norm is an extra selected row, and closing without a tap writes nothing.
+        val saved = SavedNorm("Своя", 0x123456, Macros(100, 50, 100))
+        val food2 = FakeDiary().apply {
+            modeFlow.value = FoodMode.NORM
+            normsFlow.value = listOf(usual)
+            mealListsFlow.value = listOf(usualList)
+            setDay(FoodDay(yesterday, emptyList(), null, null, emptyList(), SavedDay.WithNorm(saved)))
+        }
+        val h2 = Harness(food2)
+        try {
+            h2.waitForText("Приём пищи")
+            h2.clickDesc("Предыдущий день")
+            h2.waitForText("Вчера")
+            h2.waitForDesc("Тип дня: Своя, изменить")
+            h2.clickDesc("Тип дня: Своя, изменить")
+            h2.waitForTextContaining("Своя")
+            h2.waitForTextContaining("1\u00A0250\u00A0ккал, останется 1\u00A0250")
+            h2.clock.settle(h2.scene)
+            assertTrue(
+                h2.scene.dnodes().none { node ->
+                    node.dtext().contains("по расписанию") && visible(node)
+                },
+            )
+            val savedRow = h2.scene.dnodes().first {
+                SemanticsProperties.Selected in it.config &&
+                    it.dtext().contains("Своя") && visible(it)
+            }
+            assertEquals(true, savedRow.config[SemanticsProperties.Selected])
+            h2.clickText("Готово")
+            h2.waitUntil { h2.state.daySheet == null }
+            assertTrue(food2.calls.isEmpty())
+        } finally {
+            h2.close()
+        }
+    }
+
+    @Test
+    fun daySheetMealChipFollowsChosenNormAndDoneWritesOnlyChoice(): Unit = withLocale(ru) {
+        val usual = Norm("n1", "Обычная", 0x1F3FD6, Macros(140, 70, 230), "ml1", NormDays.EveryDay, 1L)
+        val carbs = Norm("n2", "Высокие углеводы", 0xFFC61A, Macros(140, 55, 320), "ml2", NormDays.None, 2L)
+        val usualList = MealList("ml1", "Обычный", listOf("Завтрак", "Обед", "Ужин", "Перекус"))
+        val twoLunches = MealList("ml2", "Два обеда", listOf("Завтрак", "Обед", "Второй обед", "Ужин"))
+        val food = FakeDiary().apply {
+            modeFlow.value = FoodMode.NORM
+            normsFlow.value = listOf(usual, carbs)
+            mealListsFlow.value = listOf(usualList, twoLunches)
+        }
+        val h = Harness(food)
+        try {
+            h.waitForText("Приём пищи")
+            h.clickDesc("Тип дня: Обычная, изменить")
+            h.waitForText("Обычный")
+            h.waitForText("Два обеда")
+            h.clock.settle(h.scene)
+            assertEquals(
+                true,
+                h.scene.dnodes().first { it.dtext() == "Обычный" && visible(it) }
+                    .config[SemanticsProperties.Selected],
+            )
+            assertEquals(
+                false,
+                h.scene.dnodes().first { it.dtext() == "Два обеда" && visible(it) }
+                    .config[SemanticsProperties.Selected],
+            )
+
+            h.clickClickableContaining("Высокие углеводы")
+            h.clock.settle(h.scene)
+            assertEquals(
+                false,
+                h.scene.dnodes().first { it.dtext() == "Обычный" && visible(it) }
+                    .config[SemanticsProperties.Selected],
+            )
+            assertEquals(
+                true,
+                h.scene.dnodes().first { it.dtext() == "Два обеда" && visible(it) }
+                    .config[SemanticsProperties.Selected],
+            )
+
+            // Another chip stores its meals; the norm's own list follows the norm again.
+            h.clickText("Обычный")
+            h.clock.settle(h.scene)
+            assertEquals(usualList.meals, h.state.daySheet?.meals)
+            assertEquals(
+                true,
+                h.scene.dnodes().first { it.dtext() == "Обычный" && visible(it) }
+                    .config[SemanticsProperties.Selected],
+            )
+            h.clickText("Два обеда")
+            h.clock.settle(h.scene)
+            assertNull(h.state.daySheet?.meals)
+            assertEquals(
+                true,
+                h.scene.dnodes().first { it.dtext() == "Два обеда" && visible(it) }
+                    .config[SemanticsProperties.Selected],
+            )
+
+            h.clickText("Готово")
+            h.waitUntil { food.flowFor(today).value.choice == DayChoice.Norm("n2") }
+            h.waitUntil { h.state.daySheet == null }
+            assertEquals(listOf("choice:$today:n2"), food.calls)
+        } finally {
+            h.close()
         }
     }
 

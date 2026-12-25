@@ -240,6 +240,7 @@ class FoodStateTest {
                 choice = DayChoice.Norm("n2"),
                 meals = listOf("Завтрак", "Обед"),
                 listId = "ml2",
+                choiceTouched = true,
             ),
             restored.daySheet,
         )
@@ -255,6 +256,32 @@ class FoodStateTest {
         assertEquals(DayChoice.Norm("n2"), restored.daySheet?.originalChoice)
         restored.markDaySheetMealsSaved()
         assertNull(restored.daySheet?.originalMeals)
+    }
+
+    @Test
+    fun daySheetChoiceTouchedIsSavedLastAndOldListsRestoreUntouched() {
+        val day = LocalDate(2026, 12, 24)
+        val sheet = DaySheetState(
+            day = day,
+            originalChoice = null,
+            originalMeals = null,
+            choice = null,
+            meals = null,
+            listId = "ml1",
+            choiceTouched = true,
+        )
+        val saved = saveDaySheet(sheet)
+        assertEquals(7, saved.size)
+        assertEquals(true, saved.last())
+        assertEquals(true, restoreDaySheet(saved)?.choiceTouched)
+        val old = saved.subList(0, 6)
+        assertEquals(false, restoreDaySheet(old)?.choiceTouched)
+
+        val state = FoodState()
+        state.openDaySheet(day, null, null, "ml1")
+        assertEquals(false, state.daySheet?.choiceTouched)
+        state.selectDaySheetChoice(DayChoice.WithoutNorm)
+        assertEquals(true, state.daySheet?.choiceTouched)
     }
 
     @Test

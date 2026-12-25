@@ -6,6 +6,8 @@ import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.NormDays
 import io.github.guluevruslan.bybb.core.food.Nutrients
+import io.github.guluevruslan.bybb.core.food.SavedDay
+import io.github.guluevruslan.bybb.core.food.SavedNorm
 import io.github.guluevruslan.bybb.data.FoodDay
 import io.github.guluevruslan.bybb.data.FoodLogEntry
 import kotlin.test.Test
@@ -72,13 +74,14 @@ class FoodDaySheetMappingTest {
         entries: List<FoodLogEntry> = listOf(entry(day)),
         meals: List<String>? = null,
         choice: DayChoice? = null,
+        saved: SavedDay? = null,
     ): FoodDay = FoodDay(
         day = day,
         entries = entries,
         choice = choice,
         meals = meals,
         skippedMeals = emptyList(),
-        saved = null,
+        saved = saved,
     )
 
     @Test
@@ -144,7 +147,7 @@ class FoodDaySheetMappingTest {
         assertFalse(chosen.normRows[0].selected)
         assertFalse(chosen.normRows[1].selected)
         assertTrue(chosen.normRows[1].subtitle.endsWith(", по расписанию"))
-        assertEquals(DayChoice.Norm("n2"), chosen.normRows[1].choice)
+        assertNull(chosen.normRows[1].choice)
         assertTrue(chosen.normRows[2].selected)
         assertEquals(DayChoice.Norm("n2"), chosen.normRows[2].choice)
         assertEquals(listOf(false, true), chosen.mealChips.map { it.selected })
@@ -227,9 +230,10 @@ class FoodDaySheetMappingTest {
             trainingInfo = DayTrainingInfo(planned = listOf(TrainingProgram("p1", "Ноги"))),
             language = "ru",
         )
-        assertEquals(0x0B7A4B, planned.normRows[1].color)
-        assertTrue(planned.normRows[1].selected)
-        assertTrue(planned.normRows[1].subtitle.endsWith(", по расписанию"))
+        val trainingRow = planned.normRows.first { it.key == "n3" }
+        assertEquals(0x0B7A4B, trainingRow.color)
+        assertTrue(trainingRow.selected)
+        assertTrue(trainingRow.subtitle.endsWith(", по расписанию"))
         val planCard = planned.cards.single()
         assertEquals("Тренировка по плану", planCard.title)
         assertEquals("Ноги, поэтому такая норма", planCard.subtitle)
@@ -372,5 +376,253 @@ class FoodDaySheetMappingTest {
                 mealLists = emptyList(),
             ),
         )
+    }
+
+    @Test
+    fun pastSavedDaysUseExplicitChoicesAndSavedSelection() {
+        val savedNoNorm = daySheetView(
+            day = yesterday,
+            today = today,
+            data = day(yesterday, saved = SavedDay.NoNorm),
+            norms = listOf(usual, carbs),
+            mealLists = mealLists,
+            trainingDays = noTraining,
+            counting = true,
+            draftChoice = null,
+            draftListId = null,
+            trainingInfo = DayTrainingInfo(),
+            language = "ru",
+        )
+        assertEquals(listOf("none", "n1", "n2"), savedNoNorm.normRows.map { it.key })
+        assertTrue(savedNoNorm.normRows[0].selected)
+        assertFalse(savedNoNorm.normRows[1].selected)
+        assertFalse(savedNoNorm.normRows[2].selected)
+        assertEquals(DayChoice.WithoutNorm, savedNoNorm.normRows[0].choice)
+        assertEquals(DayChoice.Norm("n1"), savedNoNorm.normRows[1].choice)
+        assertEquals(DayChoice.Norm("n2"), savedNoNorm.normRows[2].choice)
+        assertTrue(savedNoNorm.normRows.none { it.subtitle.contains("по расписанию") })
+        assertEquals(listOf(false, false), savedNoNorm.mealChips.map { it.selected })
+
+        val matching = daySheetView(
+            day = yesterday,
+            today = today,
+            data = day(
+                yesterday,
+                saved = SavedDay.WithNorm(SavedNorm(usual.name, usual.color, usual.macros)),
+            ),
+            norms = listOf(usual, carbs),
+            mealLists = mealLists,
+            trainingDays = noTraining,
+            counting = true,
+            draftChoice = null,
+            draftListId = null,
+            trainingInfo = DayTrainingInfo(),
+            language = "ru",
+        )
+        assertEquals(listOf("none", "n1", "n2"), matching.normRows.map { it.key })
+        assertFalse(matching.normRows[0].selected)
+        assertTrue(matching.normRows[1].selected)
+        assertFalse(matching.normRows[2].selected)
+        assertEquals(DayChoice.Norm("n1"), matching.normRows[1].choice)
+        assertEquals(DayChoice.Norm("n2"), matching.normRows[2].choice)
+        assertTrue(matching.normRows.none { it.subtitle.contains("по расписанию") })
+        assertEquals(listOf(true, false), matching.mealChips.map { it.selected })
+
+        val changed = daySheetView(
+            day = yesterday,
+            today = today,
+            data = day(
+                yesterday,
+                saved = SavedDay.WithNorm(
+                    SavedNorm(usual.name, usual.color, Macros(150, 70, 230)),
+                ),
+            ),
+            norms = listOf(usual, carbs),
+            mealLists = mealLists,
+            trainingDays = noTraining,
+            counting = true,
+            draftChoice = null,
+            draftListId = null,
+            trainingInfo = DayTrainingInfo(),
+            language = "ru",
+        )
+        assertEquals(listOf("none", "saved", "n1", "n2"), changed.normRows.map { it.key })
+        val savedRow = changed.normRows[1]
+        assertEquals("Обычная", savedRow.title)
+        assertEquals("2\u00A0150\u00A0ккал, останется 1\u00A0950", savedRow.subtitle)
+        assertEquals(usual.color, savedRow.color)
+        assertTrue(savedRow.selected)
+        assertNull(savedRow.choice)
+        assertFalse(changed.normRows[0].selected)
+        assertFalse(changed.normRows[2].selected)
+        assertFalse(changed.normRows[3].selected)
+        assertTrue(changed.normRows.none { it.subtitle.contains("по расписанию") })
+
+        // Until a row is tapped the saved norm stays selected even with a draft choice.
+        val untouched = daySheetView(
+            day = yesterday,
+            today = today,
+            data = day(
+                yesterday,
+                saved = SavedDay.WithNorm(
+                    SavedNorm(usual.name, usual.color, Macros(150, 70, 230)),
+                ),
+            ),
+            norms = listOf(usual, carbs),
+            mealLists = mealLists,
+            trainingDays = noTraining,
+            counting = true,
+            draftChoice = DayChoice.Norm("n1"),
+            draftListId = null,
+            trainingInfo = DayTrainingInfo(),
+            language = "ru",
+        )
+        assertTrue(untouched.normRows[1].selected)
+        assertFalse(untouched.normRows[2].selected)
+
+        val tapped = daySheetView(
+            day = yesterday,
+            today = today,
+            data = day(
+                yesterday,
+                saved = SavedDay.WithNorm(
+                    SavedNorm(usual.name, usual.color, Macros(150, 70, 230)),
+                ),
+            ),
+            norms = listOf(usual, carbs),
+            mealLists = mealLists,
+            trainingDays = noTraining,
+            counting = true,
+            draftChoice = DayChoice.Norm("n1"),
+            draftListId = null,
+            trainingInfo = DayTrainingInfo(),
+            language = "ru",
+            choiceTouched = true,
+        )
+        assertFalse(tapped.normRows[1].selected)
+        assertTrue(tapped.normRows[2].selected)
+        assertFalse(tapped.normRows[0].selected)
+        assertEquals(DayChoice.Norm("n1"), tapped.normRows[2].choice)
+        assertEquals(listOf(true, false), tapped.mealChips.map { it.selected })
+    }
+
+    @Test
+    fun overNormAndZeroAndDeletedChoice() {
+        val low = Norm(
+            id = "nlow",
+            name = "Малая",
+            color = 0x1F3FD6,
+            macros = Macros(40, 0, 0),
+            mealListId = "ml1",
+            days = NormDays.None,
+            taken = 1L,
+        )
+        val exact = Norm(
+            id = "nexact",
+            name = "Ровно",
+            color = 0xFFC61A,
+            macros = Macros(50, 0, 0),
+            mealListId = "ml1",
+            days = NormDays.None,
+            taken = 2L,
+        )
+        val ru = daySheetView(
+            day = today,
+            today = today,
+            data = day(),
+            norms = listOf(low, exact),
+            mealLists = mealLists,
+            trainingDays = noTraining,
+            counting = false,
+            draftChoice = null,
+            draftListId = null,
+            trainingInfo = DayTrainingInfo(),
+            language = "ru",
+        )
+        assertEquals("160\u00A0ккал, больше на 40", ru.normRows[1].subtitle)
+        assertEquals("200\u00A0ккал, останется 0", ru.normRows[2].subtitle)
+
+        val en = daySheetView(
+            day = today,
+            today = today,
+            data = day(),
+            norms = listOf(low, exact),
+            mealLists = mealLists,
+            trainingDays = noTraining,
+            counting = false,
+            draftChoice = null,
+            draftListId = null,
+            trainingInfo = DayTrainingInfo(),
+            language = "en",
+        )
+        assertEquals("160\u00A0kcal, 40 over", en.normRows[1].subtitle)
+        assertEquals("200\u00A0kcal, 0 left", en.normRows[2].subtitle)
+
+        // A choice of a deleted norm is no choice: the schedule norm applies.
+        val deleted = daySheetView(
+            day = today,
+            today = today,
+            data = day(),
+            norms = listOf(usual),
+            mealLists = mealLists,
+            trainingDays = noTraining,
+            counting = true,
+            draftChoice = DayChoice.Norm("gone"),
+            draftListId = null,
+            trainingInfo = DayTrainingInfo(),
+            language = "ru",
+        )
+        assertFalse(deleted.normRows[0].selected)
+        assertTrue(deleted.normRows[1].selected)
+        assertTrue(deleted.normRows[1].subtitle.endsWith(", по расписанию"))
+        assertNull(deleted.normRows[1].choice)
+
+        val deletedPlain = daySheetView(
+            day = today,
+            today = today,
+            data = day(),
+            norms = listOf(usual),
+            mealLists = mealLists,
+            trainingDays = noTraining,
+            counting = false,
+            draftChoice = DayChoice.Norm("gone"),
+            draftListId = null,
+            trainingInfo = DayTrainingInfo(),
+            language = "ru",
+        )
+        assertTrue(deletedPlain.normRows[0].selected)
+        assertFalse(deletedPlain.normRows[1].selected)
+    }
+
+    @Test
+    fun mealChipsFollowSelectedNormWithoutOwnMeals() {
+        fun chips(
+            draftChoice: DayChoice?,
+            draftListId: String?,
+            draftMeals: List<String>?,
+            counting: Boolean = true,
+        ): List<Boolean> = daySheetView(
+            day = today,
+            today = today,
+            data = day(),
+            norms = listOf(usual, carbs),
+            mealLists = mealLists,
+            trainingDays = noTraining,
+            counting = counting,
+            draftChoice = draftChoice,
+            draftListId = draftListId,
+            trainingInfo = DayTrainingInfo(),
+            language = "ru",
+            draftMeals = draftMeals,
+        ).mealChips.map { it.selected }
+
+        assertEquals(listOf(true, false), chips(null, "ml1", null))
+        assertEquals(listOf(false, true), chips(DayChoice.Norm("n2"), "ml1", null))
+        assertEquals(
+            listOf(true, false),
+            chips(DayChoice.Norm("n2"), "ml1", mealLists[0].meals),
+        )
+        assertEquals(listOf(false, false), chips(DayChoice.WithoutNorm, "ml1", null))
+        assertEquals(listOf(false, false), chips(null, "ml1", null, counting = false))
     }
 }

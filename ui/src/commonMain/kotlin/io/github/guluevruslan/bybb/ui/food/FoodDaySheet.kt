@@ -28,6 +28,7 @@ import io.github.guluevruslan.bybb.core.food.Eaten
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.NormDays
+import io.github.guluevruslan.bybb.core.food.SavedDay
 import io.github.guluevruslan.bybb.core.food.ownerOf
 import io.github.guluevruslan.bybb.data.FoodDay
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
@@ -49,6 +50,7 @@ data class DaySheetState(
     val choice: DayChoice?,
     val meals: List<String>?,
     val listId: String?,
+    val choiceTouched: Boolean = false,
 )
 
 /** One norm choice of the day sheet. [choice] is the value to select when tapped. */
@@ -114,9 +116,81 @@ fun daySheetInitialListId(
     return id.takeIf { listId -> mealLists.any { it.id == listId } }
 }
 
+/** A norm choice with an unknown id counts as no choice. */
+private fun knownDayChoice(choice: DayChoice?, norms: List<Norm>): DayChoice? = when (choice) {
+    is DayChoice.Norm -> choice.takeIf { value -> norms.any { it.id == value.id } }
+    else -> choice
+}
+
+private fun savedMatchedNorm(data: FoodDay, norms: List<Norm>): Norm? {
+    val saved = (data.saved as? SavedDay.WithNorm)?.norm ?: return null
+    return norms.firstOrNull {
+        it.name == saved.name && it.color == saved.color && it.macros == saved.macros
+    }
+}
+
 /**
- * Builds the day sheet of [day] from its stored [data], the draft [draftChoice] and
- * [draftListId], the norms, meal lists and training-day sources of the day.
+ * The norm selected in the day sheet: the saved snapshot on an untouched past day, or the
+ * draft choice when it is known, otherwise the schedule norm while counting.
+ */
+internal fun daySheetSelectedNormId(
+    day: LocalDate,
+    today: LocalDate,
+    data: FoodDay,
+    norms: List<Norm>,
+    counting: Boolean,
+    trainingDays: (LocalDate) -> Boolean,
+    draftChoice: DayChoice?,
+    choiceTouched: Boolean,
+): String? {
+    val pastSaved = day < today && data.saved != null
+    val choice = knownDayChoice(draftChoice, norms)
+    val matchedId = if (pastSaved) savedMatchedNorm(data, norms)?.id else null
+    if (pastSaved && (!choiceTouched || choice == null)) return matchedId
+    return when (choice) {
+        DayChoice.WithoutNorm -> null
+        is DayChoice.Norm -> choice.id
+        null -> if (pastSaved) {
+            matchedId
+        } else if (counting) {
+            ownerOf(norms, day, trainingDays)?.id
+        } else {
+            null
+        }
+    }
+}
+
+private fun daySheetNormSubtitle(
+    kcal: Int,
+    eatenKcal: Int,
+    language: String,
+    schedule: Boolean,
+): String {
+    val ru = isRussian(language)
+    val remaining = kcal - eatenKcal
+    val rest = when {
+        remaining < 0 -> if (ru) {
+            "больше на ${numberText(-remaining, language)}"
+        } else {
+            "${numberText(-remaining, language)} over"
+        }
+        else -> if (ru) {
+            "останется ${numberText(remaining, language)}"
+        } else {
+            "${numberText(remaining, language)} left"
+        }
+    }
+    val base = "${kcalText(kcal, language)}, $rest"
+    return if (schedule) {
+        if (ru) "$base, по расписанию" else "$base, by schedule"
+    } else {
+        base
+    }
+}
+
+/**
+ * Builds the day sheet of [day] from its stored [data], the draft [draftChoice],
+ * [draftListId] and [draftMeals], the norms, meal lists and training-day sources of the day.
  */
 fun daySheetView(
     day: LocalDate,
@@ -130,57 +204,91 @@ fun daySheetView(
     draftListId: String?,
     trainingInfo: DayTrainingInfo,
     language: String,
+    draftMeals: List<String>? = null,
+    choiceTouched: Boolean = false,
 ): DaySheetView {
     val ru = isRussian(language)
-    val scheduleNorm = if (counting) ownerOf(norms, day, trainingDays) else null
+    val pastSaved = day < today && data.saved != null
+    val savedNorm = if (pastSaved) (data.saved as? SavedDay.WithNorm)?.norm else null
+    val matchedSavedNorm = if (pastSaved) savedMatchedNorm(data, norms) else null
+    val savedExtra = pastSaved && savedNorm != null && matchedSavedNorm == null
+    val normalizedChoice = knownDayChoice(draftChoice, norms)
+    val scheduleNorm = if (counting && !pastSaved) ownerOf(norms, day, trainingDays) else null
     val scheduleId = scheduleNorm?.id
+    val storedChoice = knownDayChoice(data.choice, norms)
     val eatenKcal = Eaten.sum(data.entries.map { it.eaten }).kcalRounded()
+    val useSavedSelection = pastSaved && (!choiceTouched || normalizedChoice == null)
+    val selectedNormId = daySheetSelectedNormId(
+        day = day,
+        today = today,
+        data = data,
+        norms = norms,
+        counting = counting,
+        trainingDays = trainingDays,
+        draftChoice = draftChoice,
+        choiceTouched = choiceTouched,
+    )
+    val savedExtraSelected = savedExtra && useSavedSelection
 
-    val scheduleSuffix = if (ru) "по расписанию" else "by schedule"
     val normRows = buildList {
-        val noNormSelected = draftChoice == DayChoice.WithoutNorm ||
-            (draftChoice == null && scheduleId == null)
         add(
             DaySheetNormRow(
                 key = "none",
                 title = if (ru) "Без нормы" else "Without norm",
                 subtitle = if (ru) "Только сколько съедено" else "Only what was eaten",
                 color = null,
-                selected = noNormSelected,
+                selected = selectedNormId == null && !savedExtraSelected,
                 choice = DayChoice.WithoutNorm,
             ),
         )
+        if (savedExtra && savedNorm != null) {
+            add(
+                DaySheetNormRow(
+                    key = "saved",
+                    title = savedNorm.name,
+                    subtitle = daySheetNormSubtitle(
+                        kcal = savedNorm.macros.kcal,
+                        eatenKcal = eatenKcal,
+                        language = language,
+                        schedule = false,
+                    ),
+                    color = savedNorm.color,
+                    selected = savedExtraSelected,
+                    choice = null,
+                ),
+            )
+        }
         for (norm in norms) {
-            val remaining = norm.macros.kcal - eatenKcal
-            val base = "${kcalText(norm.macros.kcal, language)}, " + if (ru) {
-                "останется ${numberText(remaining, language)}"
-            } else {
-                "${numberText(remaining, language)} left"
-            }
-            val subtitle = if (scheduleId == norm.id) "$base, $scheduleSuffix" else base
-            val selected = when (draftChoice) {
-                DayChoice.WithoutNorm -> false
-                is DayChoice.Norm -> draftChoice.id == norm.id
-                null -> scheduleId == norm.id
-            }
+            val schedule = !pastSaved && scheduleId == norm.id
             add(
                 DaySheetNormRow(
                     key = norm.id,
                     title = norm.name,
-                    subtitle = subtitle,
+                    subtitle = daySheetNormSubtitle(
+                        kcal = norm.macros.kcal,
+                        eatenKcal = eatenKcal,
+                        language = language,
+                        schedule = schedule,
+                    ),
                     color = norm.color,
-                    selected = selected,
-                    choice = if (scheduleId == norm.id) null else DayChoice.Norm(norm.id),
+                    selected = selectedNormId == norm.id,
+                    choice = if (pastSaved) {
+                        DayChoice.Norm(norm.id)
+                    } else if (schedule) {
+                        null
+                    } else {
+                        DayChoice.Norm(norm.id)
+                    },
                 ),
             )
         }
     }
 
+    val trainingRule = scheduleNorm?.days as? NormDays.ByTraining
     val byTraining = counting &&
-        data.choice == null &&
-        scheduleNorm != null &&
-        scheduleNorm.days is NormDays.ByTraining &&
-        (scheduleNorm.days as NormDays.ByTraining).training &&
+        !pastSaved &&
+        storedChoice == null &&
+        trainingRule?.training == true &&
         trainingDays(day)
     val reason = if (ru) "поэтому такая норма" else "so this norm applies"
     val cards = buildList {
@@ -236,6 +344,14 @@ fun daySheetView(
         }
     }
 
+    val selectedListId = if (draftMeals != null) {
+        draftListId
+    } else {
+        selectedNormId
+            ?.let { id -> norms.firstOrNull { it.id == id }?.mealListId }
+            ?.takeIf { id -> mealLists.any { it.id == id } }
+    }
+
     return DaySheetView(
         title = dayTitle(day, today, language),
         cards = cards,
@@ -249,7 +365,7 @@ fun daySheetView(
             DaySheetMealChip(
                 id = list.id,
                 label = list.name,
-                selected = list.id == draftListId,
+                selected = list.id == selectedListId,
             )
         },
         newMealText = if (ru) "Новый" else "New",
@@ -430,6 +546,7 @@ internal fun saveDaySheet(sheet: DaySheetState?): ArrayList<Any> {
         sheet.listId ?: "",
         sheet.originalMeals?.let { ArrayList(it) } ?: "",
         sheet.meals?.let { ArrayList(it) } ?: "",
+        sheet.choiceTouched,
     )
 }
 
@@ -445,6 +562,7 @@ internal fun restoreDaySheet(value: Any?): DaySheetState? {
         choice = decodeDayChoice(raw[2] as? String),
         meals = daySheetMeals(raw[5]),
         listId = (raw[3] as? String)?.takeIf { it.isNotEmpty() },
+        choiceTouched = raw.getOrNull(6) as? Boolean ?: false,
     )
 }
 
