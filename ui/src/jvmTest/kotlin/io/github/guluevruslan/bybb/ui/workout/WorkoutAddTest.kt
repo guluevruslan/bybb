@@ -239,6 +239,7 @@ class WorkoutAddTest {
         override suspend fun logActivity(itemId: String): WorkoutSet? = error("Not used")
         override suspend fun setStart(workoutId: String, at: Instant) = error("Not used")
         override suspend fun setNote(workoutId: String, note: String) = error("Not used")
+        override suspend fun deleteFinished(id: String) = error("Not used")
     }
 
     private val noProgramActions = object : ProgramActions {

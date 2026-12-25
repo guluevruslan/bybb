@@ -87,6 +87,9 @@ import io.github.guluevruslan.bybb.ui.generated.resources.delete_confirm
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_program
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_program_note
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_program_question
+import io.github.guluevruslan.bybb.ui.generated.resources.delete_workout
+import io.github.guluevruslan.bybb.ui.generated.resources.delete_workout_note
+import io.github.guluevruslan.bybb.ui.generated.resources.delete_workout_question
 import io.github.guluevruslan.bybb.ui.generated.resources.edit_program
 import io.github.guluevruslan.bybb.ui.generated.resources.edit_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_barbell
@@ -96,6 +99,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.equipment_machine
 import io.github.guluevruslan.bybb.ui.generated.resources.exercise_has_sets
 import io.github.guluevruslan.bybb.ui.generated.resources.make_copy
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_program_title
+import io.github.guluevruslan.bybb.ui.generated.resources.menu_finished_workout_title
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_workout_title
 import io.github.guluevruslan.bybb.ui.generated.resources.new_program
 import io.github.guluevruslan.bybb.ui.generated.resources.picker_for_new_program
@@ -116,6 +120,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.workout_cancelled
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_note_title
 import io.github.guluevruslan.bybb.ui.home.HomeScreen
 import io.github.guluevruslan.bybb.ui.home.figureMove
+import io.github.guluevruslan.bybb.ui.home.formatDate
 import io.github.guluevruslan.bybb.ui.home.homeState
 import io.github.guluevruslan.bybb.ui.history.HistoryScreen
 import io.github.guluevruslan.bybb.ui.history.historyState
@@ -335,9 +340,11 @@ fun BybbApp(
         val summaryId = state.summaryWorkoutId
         val summaryLoaded = remember(summaryId) { mutableStateOf(false) }
         val summaryValue = remember(summaryId) { mutableStateOf<FinishedWorkout?>(null) }
+        val lastSummary = remember(summaryId) { mutableStateOf<FinishedWorkout?>(null) }
         LaunchedEffect(summaryId, finishedWorkout) {
             val id = summaryId ?: return@LaunchedEffect
             finishedWorkout(id).collect {
+                if (it != null) lastSummary.value = it
                 summaryValue.value = it
                 summaryLoaded.value = true
             }
@@ -351,6 +358,13 @@ fun BybbApp(
         val historyFlowState = remember(history) { mutableStateOf<List<HistoryWorkout>?>(null) }
         LaunchedEffect(history) {
             history.collect { historyFlowState.value = it }
+        }
+        // A deleted workout is hidden from History until the history flow drops it,
+        // so it cannot flash back between the deletion and the new list.
+        val deletedWorkouts = remember { mutableStateMapOf<String, Boolean>() }
+        LaunchedEffect(historyFlowState.value) {
+            val ids = historyFlowState.value?.map { it.id }?.toSet() ?: return@LaunchedEffect
+            deletedWorkouts.keys.filterNot { it in ids }.forEach(deletedWorkouts::remove)
         }
 
         val hasReminder = programList?.any { program ->
@@ -629,6 +643,7 @@ fun BybbApp(
         var logBusy by remember { mutableStateOf(false) }
         var activityLogBusy by remember { mutableStateOf(false) }
         var restBusy by remember { mutableStateOf(false) }
+        var deletingSummary by remember { mutableStateOf(false) }
         val writes = remember { Mutex() }
 
         fun workoutSelectedIds(workout: Workout): Set<String> =
@@ -831,6 +846,36 @@ fun BybbApp(
             }
         }
 
+        fun deleteFinishedWorkout(id: String) {
+            if (deletingSummary) return
+            deletingSummary = true
+            deletedWorkouts[id] = true
+            scope.launch {
+                try {
+                    writes.withLock {
+                        withContext(NonCancellable) {
+                            workoutActions.deleteFinished(id)
+                        }
+                    }
+                    if (state.screen == AppScreen.Summary && state.summaryWorkoutId == id) {
+                        state.closeMenu()
+                        state.leaveSummary()
+                    }
+                } catch (error: CancellationException) {
+                    deletedWorkouts.remove(id)
+                    throw error
+                } catch (_: Exception) {
+                    deletedWorkouts.remove(id)
+                    if (state.screen == AppScreen.Summary && state.summaryWorkoutId == id) {
+                        state.closeMenu()
+                    }
+                    showMessage(saveChangesFailed)
+                } finally {
+                    deletingSummary = false
+                }
+            }
+        }
+
         fun startActivity(itemId: String) {
             scope.launch {
                 try {
@@ -951,7 +996,7 @@ fun BybbApp(
                         val currentMonth = YearMonth.of(today)
                         val shownMonth = state.historyMonth ?: currentMonth
                         val historyScreenState = historyState(
-                            history = historyFlowState.value,
+                            history = historyFlowState.value?.filterNot { it.id in deletedWorkouts },
                             month = shownMonth,
                             today = today,
                         )
@@ -1395,7 +1440,10 @@ fun BybbApp(
                     }
 
                     AppScreen.Summary -> {
+                        // While a deletion is in flight the missing workout must not leave the
+                        // summary blank before the screen moves to History.
                         val finished = summaryValue.value?.takeIf { it.id == summaryId }
+                            ?: lastSummary.value?.takeIf { it.id == summaryId && deletingSummary }
                         val best = summaryBest.value
                         if (finished != null && best != null) {
                             var summaryNoteWasOpen by remember(finished.id) {
@@ -1426,6 +1474,7 @@ fun BybbApp(
                                 }
                             }
                             val fromHistory = state.summaryFromHistory
+                            val menuOpen = state.menu != ProgramMenu.NONE
                             SummaryScreen(
                                 state = summaryState(
                                     workout = finished,
@@ -1437,12 +1486,13 @@ fun BybbApp(
                                 ),
                                 onDone = state::goHome,
                                 onNote = { state.openSummaryNote(finished.note) },
-                                modifier = if (state.summaryNoteOpen) {
+                                modifier = if (state.summaryNoteOpen || menuOpen) {
                                     Modifier.clearAndSetSemantics {}
                                 } else {
                                     Modifier
                                 },
                                 onBack = if (fromHistory) state::back else null,
+                                onMenu = if (fromHistory) state::openMenu else null,
                             )
                             if (state.summaryNoteOpen) {
                                 TextSheet(
@@ -1453,6 +1503,29 @@ fun BybbApp(
                                     onText = { state.summaryNoteDraft = it },
                                     onClose = state::closeSummaryNote,
                                     onSave = state::closeSummaryNote,
+                                )
+                            }
+                            if (fromHistory && menuOpen) {
+                                val menuTitle = stringResource(
+                                    Res.string.menu_finished_workout_title,
+                                    finished.name,
+                                    formatDate(finished.date, today),
+                                )
+                                val dangerText = stringResource(Res.string.delete_workout)
+                                val question = stringResource(Res.string.delete_workout_question)
+                                val note = stringResource(Res.string.delete_workout_note)
+                                val confirm = stringResource(Res.string.delete_confirm)
+                                MenuSheet(
+                                    title = menuTitle,
+                                    actions = emptyList(),
+                                    danger = dangerText,
+                                    question = question,
+                                    note = note,
+                                    confirm = confirm,
+                                    asking = state.menu == ProgramMenu.ASK_DELETE,
+                                    onAsk = state::askDelete,
+                                    onConfirm = { deleteFinishedWorkout(finished.id) },
+                                    onClose = state::closeMenu,
                                 )
                             }
                         }

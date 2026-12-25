@@ -20,11 +20,13 @@ interface WorkoutTiming {
 
     /** Finished minus started, rounded to the nearest minute, at least one. */
     val minutes: Int
-        get() {
-            val millis = (finishedAt - startedAt).inWholeMilliseconds
-            val rounded = (millis.toDouble() / 60_000.0).roundToLong()
-            return rounded.coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
-        }
+        get() = minutesBetween(startedAt.toEpochMilliseconds(), finishedAt.toEpochMilliseconds())
+}
+
+/** Whole minutes between two instants in milliseconds, rounded to the nearest, at least one. */
+internal fun minutesBetween(startedAtMillis: Long, finishedAtMillis: Long): Int {
+    val rounded = ((finishedAtMillis - startedAtMillis).toDouble() / 60_000.0).roundToLong()
+    return rounded.coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
 }
 
 /** A finished workout with its items and sets, as the summary and history see it. */

@@ -86,6 +86,7 @@ class ScrollKeepTest {
         override suspend fun removeItem(itemId: String) = error("Not used")
         override suspend fun moveItem(itemId: String, toIndex: Int) = error("Not used")
         override suspend fun setNote(workoutId: String, note: String) = error("Not used")
+        override suspend fun deleteFinished(id: String) = error("Not used")
     }
     private val noCreateExercise: suspend (NewExercise) -> String = { error("Not used") }
 

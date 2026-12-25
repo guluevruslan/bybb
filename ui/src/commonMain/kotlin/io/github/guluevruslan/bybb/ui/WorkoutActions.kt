@@ -37,4 +37,5 @@ interface WorkoutActions {
     suspend fun removeItem(itemId: String)
     suspend fun moveItem(itemId: String, toIndex: Int)
     suspend fun setNote(workoutId: String, note: String)
+    suspend fun deleteFinished(id: String)
 }

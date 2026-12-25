@@ -378,12 +378,18 @@ class AppState internal constructor(
     }
 
     fun openMenu() {
-        if (screen != AppScreen.Program && screen != AppScreen.Workout) return
+        val allowed = screen == AppScreen.Program ||
+            screen == AppScreen.Workout ||
+            (summaryFromHistory && !summaryNoteOpen)
+        if (!allowed) return
         menu = ProgramMenu.MAIN
     }
 
     fun askDelete() {
-        if (screen != AppScreen.Program && screen != AppScreen.Workout) return
+        val allowed = screen == AppScreen.Program ||
+            screen == AppScreen.Workout ||
+            (summaryFromHistory && !summaryNoteOpen)
+        if (!allowed) return
         menu = ProgramMenu.ASK_DELETE
     }
 
@@ -634,7 +640,7 @@ class AppState internal constructor(
     }
 
     fun openSummaryNote(note: String) {
-        if (screen != AppScreen.Summary) return
+        if (screen != AppScreen.Summary || menu != ProgramMenu.NONE) return
         summaryNoteDraft = note
         summaryNoteOpen = true
     }
@@ -732,6 +738,7 @@ class AppState internal constructor(
         summaryWorkoutId = null
         summaryNoteOpen = false
         summaryNoteDraft = ""
+        menu = ProgramMenu.NONE
     }
 
     private fun resetProgram() {

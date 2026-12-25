@@ -217,6 +217,10 @@ class WorkoutIntegrationTest {
             override suspend fun setNote(workoutId: String, note: String) {
                 repository.setNote(workoutId, note)
             }
+
+            override suspend fun deleteFinished(id: String) {
+                repository.deleteFinished(id)
+            }
         }
 
     // Tracks the LaunchedEffect collectors inside BybbApp as they start: the

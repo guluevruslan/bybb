@@ -27,12 +27,14 @@ import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.AppState
 import io.github.guluevruslan.bybb.ui.BybbApp
 import io.github.guluevruslan.bybb.ui.ProgramActions
+import io.github.guluevruslan.bybb.ui.ProgramMenu
 import io.github.guluevruslan.bybb.ui.WorkoutActions
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -133,9 +135,20 @@ class HistoryAppTest {
 
     private class RecordingWorkoutActions : WorkoutActions {
         val savedNotes = mutableListOf<Pair<String, String>>()
+        val deleted = mutableListOf<String>()
+        var deleteGate: CompletableDeferred<Unit>? = null
+        var deleteError: Exception? = null
+        var onDelete: (String) -> Unit = {}
 
         override suspend fun setNote(workoutId: String, note: String) {
             savedNotes += workoutId to note
+        }
+
+        override suspend fun deleteFinished(id: String) {
+            deleted += id
+            deleteGate?.await()
+            deleteError?.let { throw it }
+            onDelete(id)
         }
 
         override suspend fun start(programId: String): String = error("Not used")
@@ -654,6 +667,493 @@ class HistoryAppTest {
             assertEquals(rowTop, returned.boundsInRoot.top, 0.5f, "The scroll position was lost")
         } finally {
             scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun pastWorkoutMenuAndQuestionOpenAndBackClosesThemInTwoSteps() = withLocale(ru) {
+        val historyFlow = MutableStateFlow(listOf(historyWorkout("w1", name = "Спина")))
+        val finishedFlow = MutableStateFlow<FinishedWorkout?>(
+            finished("w1", "Спина", note = "Старое"),
+        )
+        val h = Harness(
+            state = AppState().apply {
+                openHistory()
+                openPastWorkout("w1")
+            },
+            history = historyFlow,
+            finishedFlow = finishedFlow,
+        )
+        try {
+            h.waitForContent()
+            h.waitUntil { h.scene.nodes().any { it.text() == "Что сделано" } }
+            h.waitUntil { h.scene.nodes().any { it.text() == "Заметка Старое" } }
+            h.clock.settle(h.scene)
+
+            // The note cannot open over the menu and the menu cannot open over the note.
+            h.clickNode(h.scene.nodeByText("Заметка Старое"))
+            h.waitUntil { h.state.summaryNoteOpen }
+            h.clock.settle(h.scene)
+            h.state.openMenu()
+            assertEquals(ProgramMenu.NONE, h.state.menu)
+            h.state.back()
+            h.waitUntil { !h.state.summaryNoteOpen }
+            h.clock.settle(h.scene)
+
+            // The header menu lists only the danger action.
+            h.clickNode(h.scene.nodeByDescription("Меню"))
+            h.waitUntil { h.state.menu == ProgramMenu.MAIN }
+            h.clock.settle(h.scene)
+            assertTrue(h.scene.nodes().any { it.text() == "Спина, 24 декабря" })
+            assertTrue(h.scene.nodes().any { it.text() == "Удалить тренировку" })
+            assertFalse(
+                h.scene.nodes().any { it.text() == "Что сделано" },
+                "The summary under the menu stays visible to screen readers",
+            )
+            h.state.openSummaryNote("Старое")
+            assertFalse(h.state.summaryNoteOpen)
+
+            // The danger action asks for confirmation.
+            h.clickNode(h.scene.nodeByText("Удалить тренировку"))
+            h.waitUntil { h.state.menu == ProgramMenu.ASK_DELETE }
+            h.clock.settle(h.scene)
+            assertTrue(h.scene.nodes().any { it.text() == "Удалить тренировку?" })
+            assertTrue(h.scene.nodes().any { it.text() == "Она исчезнет из истории и статистики." })
+            assertTrue(h.scene.nodes().any { it.text() == "Удалить" })
+            assertFalse(h.scene.nodes().any { it.text() == "Что сделано" })
+
+            // Back closes the question and leaves the workout open.
+            h.state.back()
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.Summary, h.state.screen)
+            assertEquals(listOf("Home", "Home/History", "Home/History/Summary:w1"), h.state.screenPaths)
+            assertEquals(ProgramMenu.NONE, h.state.menu)
+            assertTrue(h.scene.nodes().any { it.text() == "Что сделано" })
+            assertFalse(h.scene.nodes().any { it.text() == "Удалить тренировку?" })
+
+            // Back also closes the main menu without leaving the workout.
+            h.clickNode(h.scene.nodeByDescription("Меню"))
+            h.waitUntil { h.state.menu == ProgramMenu.MAIN }
+            h.clock.settle(h.scene)
+            h.state.back()
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.Summary, h.state.screen)
+            assertEquals(ProgramMenu.NONE, h.state.menu)
+            assertTrue(h.scene.nodes().any { it.text() == "Что сделано" })
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun deleteConfirmLeavesToHistoryInTheSameMonthEvenWhenTheListLags() = withLocale(ru) {
+        val historyFlow = MutableStateFlow(
+            listOf(
+                historyWorkout("dec", name = "Спина", date = LocalDate(2026, 12, 24)),
+                historyWorkout("nov", name = "Ноги", date = LocalDate(2026, 11, 24), minutes = 30),
+            ),
+        )
+        val finishedFlow = MutableStateFlow<FinishedWorkout?>(
+            finished("nov", "Ноги", LocalDate(2026, 11, 24), 30),
+        )
+        val actions = RecordingWorkoutActions()
+        val gate = CompletableDeferred<Unit>()
+        actions.deleteGate = gate
+        actions.onDelete = { finishedFlow.value = null }
+        val h = Harness(
+            state = AppState().apply {
+                openHistory()
+                historyMonth = YearMonth(2026, 11)
+                openPastWorkout("nov")
+            },
+            history = historyFlow,
+            finishedFlow = finishedFlow,
+            workoutActions = actions,
+        )
+        try {
+            h.waitForContent()
+            h.waitUntil { h.scene.nodes().any { it.text() == "Что сделано" } }
+            h.clock.settle(h.scene)
+
+            h.clickNode(h.scene.nodeByDescription("Меню"))
+            h.waitUntil { h.state.menu == ProgramMenu.MAIN }
+            h.clock.settle(h.scene)
+            h.clickNode(h.scene.nodeByText("Удалить тренировку"))
+            h.waitUntil { h.state.menu == ProgramMenu.ASK_DELETE }
+            h.clock.settle(h.scene)
+            h.clickNode(h.scene.nodeByText("Удалить"))
+            h.clock.render(h.scene)
+            assertEquals(listOf("nov"), actions.deleted)
+
+            // A second tap does not call the action again.
+            h.clickNode(h.scene.nodeByText("Удалить"))
+            h.clock.render(h.scene)
+            assertEquals(listOf("nov"), actions.deleted)
+
+            gate.complete(Unit)
+            h.waitUntil { h.state.screen == AppScreen.History }
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.History, h.state.screen)
+            assertEquals(listOf("Home", "Home/History"), h.state.screenPaths)
+            assertEquals(YearMonth(2026, 11), h.state.historyMonth)
+            assertNull(h.state.summaryWorkoutId)
+            assertEquals(ProgramMenu.NONE, h.state.menu)
+
+            // The history flow still has the deleted workout, but it is hidden at once.
+            assertTrue(historyFlow.value.any { it.id == "nov" })
+            assertTrue(h.scene.nodes().any { it.text() == "В этом месяце тренировок не было." })
+            assertFalse(h.scene.nodes().any { it.text() == "Ноги 24 ноября, 30 минут" })
+            assertFalse(h.scene.nodes().any { it.description() == "24 ноября, Ноги" })
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun deleteFinishedLeavesAnotherWorkoutOpenedMeanwhileAlone() = withLocale(ru) {
+        val historyFlow = MutableStateFlow(
+            listOf(
+                historyWorkout("w1", name = "Спина"),
+                historyWorkout("w2", name = "Ноги", minutes = 30),
+            ),
+        )
+        val finishedFlow = MutableStateFlow<FinishedWorkout?>(finished("w1", "Спина"))
+        val actions = RecordingWorkoutActions()
+        val gate = CompletableDeferred<Unit>()
+        actions.deleteGate = gate
+        actions.onDelete = { id ->
+            historyFlow.value = historyFlow.value.filterNot { it.id == id }
+        }
+        val h = Harness(
+            state = AppState().apply {
+                openHistory()
+                openPastWorkout("w1")
+            },
+            history = historyFlow,
+            finishedFlow = finishedFlow,
+            workoutActions = actions,
+        )
+        try {
+            h.waitForContent()
+            h.waitUntil { h.scene.nodes().any { it.text() == "Что сделано" } }
+            h.clock.settle(h.scene)
+            h.clickNode(h.scene.nodeByDescription("Меню"))
+            h.waitUntil { h.state.menu == ProgramMenu.MAIN }
+            h.clock.settle(h.scene)
+            h.clickNode(h.scene.nodeByText("Удалить тренировку"))
+            h.waitUntil { h.state.menu == ProgramMenu.ASK_DELETE }
+            h.clock.settle(h.scene)
+            h.clickNode(h.scene.nodeByText("Удалить"))
+            h.clock.render(h.scene)
+            assertEquals(listOf("w1"), actions.deleted)
+
+            // While the write is still in flight the user leaves w1 and opens w2.
+            h.state.back()
+            h.clock.settle(h.scene)
+            assertEquals(ProgramMenu.NONE, h.state.menu)
+            h.state.back()
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.History, h.state.screen)
+            finishedFlow.value = finished("w2", "Ноги", minutes = 30)
+            h.state.openPastWorkout("w2")
+            h.waitUntil { h.scene.nodes().any { it.text() == "Что сделано" } }
+            h.clock.settle(h.scene)
+            h.state.openMenu()
+            h.waitUntil { h.state.menu == ProgramMenu.MAIN }
+            h.clock.settle(h.scene)
+
+            gate.complete(Unit)
+            h.waitUntil { historyFlow.value.none { it.id == "w1" } }
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.Summary, h.state.screen)
+            assertEquals("w2", h.state.summaryWorkoutId)
+            assertEquals(ProgramMenu.MAIN, h.state.menu)
+            assertTrue(h.scene.nodes().any { it.text() == "Удалить тренировку" })
+            assertEquals(listOf("w1"), actions.deleted)
+
+            // History shows w2 and no longer shows w1.
+            h.state.closeMenu()
+            h.state.back()
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.History, h.state.screen)
+            assertFalse(h.scene.nodes().any { it.text().startsWith("Спина") })
+            assertTrue(h.scene.nodes().any { it.text() == "Ноги 24 декабря, 30 минут" })
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun deleteFlowNeverShowsAnEmptySummaryOrLeavesPastHistory() = withLocale(ru) {
+        val historyFlow = MutableStateFlow(listOf(historyWorkout("w1", name = "Спина")))
+        val finishedFlow = MutableStateFlow<FinishedWorkout?>(finished("w1", "Спина"))
+        val actions = RecordingWorkoutActions()
+        val gate = CompletableDeferred<Unit>()
+        actions.deleteGate = gate
+        actions.onDelete = { id ->
+            historyFlow.value = historyFlow.value.filterNot { it.id == id }
+            finishedFlow.value = null
+        }
+        val h = Harness(
+            state = AppState().apply {
+                openHistory()
+                openPastWorkout("w1")
+            },
+            history = historyFlow,
+            finishedFlow = finishedFlow,
+            workoutActions = actions,
+        )
+        try {
+            h.waitForContent()
+            h.waitUntil { h.scene.nodes().any { it.text() == "Что сделано" } }
+            h.clock.settle(h.scene)
+            h.clickNode(h.scene.nodeByDescription("Меню"))
+            h.waitUntil { h.state.menu == ProgramMenu.MAIN }
+            h.clock.settle(h.scene)
+            h.clickNode(h.scene.nodeByText("Удалить тренировку"))
+            h.waitUntil { h.state.menu == ProgramMenu.ASK_DELETE }
+            h.clock.settle(h.scene)
+            h.clickNode(h.scene.nodeByText("Удалить"))
+            h.clock.render(h.scene)
+            assertEquals(listOf("w1"), actions.deleted)
+
+            // The missing summary arrives while the write is still in flight: the
+            // screen is never blank and then leaves to History exactly once.
+            finishedFlow.value = null
+            var left = false
+            repeat(60) {
+                if (left) return@repeat
+                if (h.state.screen == AppScreen.History) {
+                    left = true
+                    return@repeat
+                }
+                val texts = h.scene.nodes().map { it.text() }
+                assertTrue(
+                    texts.any { it == "Что сделано" || it == "Удалить тренировку?" } ||
+                        texts.any { it.startsWith("Спина, ") },
+                    "The screen went blank before leaving to History: $texts",
+                )
+                h.clock.render(h.scene)
+            }
+            assertTrue(left, "The deleted workout did not leave for History")
+            gate.complete(Unit)
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.History, h.state.screen)
+            assertEquals(listOf("Home", "Home/History"), h.state.screenPaths)
+            assertEquals(1, actions.deleted.size)
+            val allText = "Здесь появятся завершённые тренировки, а их дни в календаре окрасятся в цвет программы."
+            assertTrue(h.scene.nodes().any { it.text() == allText })
+            assertFalse(h.scene.nodes().any { it.text() == "Выгрузить" })
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun deleteErrorShowsTheMessageAndKeepsTheWorkoutOpenWithTheMenuClosed() = withLocale(ru) {
+        val historyFlow = MutableStateFlow(listOf(historyWorkout("w1", name = "Спина")))
+        val finishedFlow = MutableStateFlow<FinishedWorkout?>(finished("w1", "Спина"))
+        val actions = RecordingWorkoutActions()
+        actions.deleteError = IllegalStateException("No delete")
+        val h = Harness(
+            state = AppState().apply {
+                openHistory()
+                openPastWorkout("w1")
+            },
+            history = historyFlow,
+            finishedFlow = finishedFlow,
+            workoutActions = actions,
+        )
+        try {
+            h.waitForContent()
+            h.waitUntil { h.scene.nodes().any { it.text() == "Что сделано" } }
+            h.clock.settle(h.scene)
+            h.clickNode(h.scene.nodeByDescription("Меню"))
+            h.waitUntil { h.state.menu == ProgramMenu.MAIN }
+            h.clock.settle(h.scene)
+            h.clickNode(h.scene.nodeByText("Удалить тренировку"))
+            h.waitUntil { h.state.menu == ProgramMenu.ASK_DELETE }
+            h.clock.settle(h.scene)
+            h.clickNode(h.scene.nodeByText("Удалить"))
+            h.waitUntil { actions.deleted.isNotEmpty() }
+            h.waitUntil { h.scene.nodes().any { it.text() == "Не удалось сохранить изменения" } }
+            h.clock.settle(h.scene)
+            assertEquals(listOf("w1"), actions.deleted)
+            assertEquals(AppScreen.Summary, h.state.screen)
+            assertEquals(ProgramMenu.NONE, h.state.menu)
+            assertTrue(h.state.summaryFromHistory)
+            assertEquals("w1", h.state.summaryWorkoutId)
+            assertTrue(h.scene.nodes().any { it.text() == "Что сделано" })
+            assertFalse(h.scene.nodes().any { it.text() == "Удалить тренировку?" })
+            assertEquals(listOf("w1"), historyFlow.value.map { it.id })
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun deletingTheOnlyWorkoutShowsEmptyHistoryWithoutExport() = withLocale(ru) {
+        val historyFlow = MutableStateFlow(listOf(historyWorkout("w1", name = "Спина")))
+        val finishedFlow = MutableStateFlow<FinishedWorkout?>(finished("w1", "Спина"))
+        val actions = RecordingWorkoutActions()
+        actions.onDelete = { id ->
+            historyFlow.value = historyFlow.value.filterNot { it.id == id }
+            finishedFlow.value = null
+        }
+        val h = Harness(
+            state = AppState().apply {
+                openHistory()
+                openPastWorkout("w1")
+            },
+            history = historyFlow,
+            finishedFlow = finishedFlow,
+            workoutActions = actions,
+        )
+        try {
+            h.waitForContent()
+            h.waitUntil { h.scene.nodes().any { it.text() == "Что сделано" } }
+            h.clock.settle(h.scene)
+            h.clickNode(h.scene.nodeByDescription("Меню"))
+            h.waitUntil { h.state.menu == ProgramMenu.MAIN }
+            h.clock.settle(h.scene)
+            h.clickNode(h.scene.nodeByText("Удалить тренировку"))
+            h.waitUntil { h.state.menu == ProgramMenu.ASK_DELETE }
+            h.clock.settle(h.scene)
+            h.clickNode(h.scene.nodeByText("Удалить"))
+            h.waitUntil { h.state.screen == AppScreen.History }
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.History, h.state.screen)
+            assertNull(h.state.historyMonth)
+            val allText = "Здесь появятся завершённые тренировки, а их дни в календаре окрасятся в цвет программы."
+            assertTrue(h.scene.nodes().any { it.text() == allText })
+            assertFalse(h.scene.nodes().any { it.text() == "Выгрузить" })
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun deletingTheEarliestWorkoutKeepsTheMonthAndTheNextArrowLeadsToTheCurrentMonth() =
+        withLocale(ru) {
+            val historyFlow = MutableStateFlow(
+                listOf(
+                    historyWorkout("dec", name = "Спина", date = LocalDate(2026, 12, 24)),
+                    historyWorkout(
+                        "nov",
+                        name = "Ноги",
+                        date = LocalDate(2026, 11, 24),
+                        minutes = 30,
+                    ),
+                ),
+            )
+            val finishedFlow = MutableStateFlow<FinishedWorkout?>(
+                finished("nov", "Ноги", LocalDate(2026, 11, 24), 30),
+            )
+            val actions = RecordingWorkoutActions()
+            actions.onDelete = { id ->
+                historyFlow.value = historyFlow.value.filterNot { it.id == id }
+                finishedFlow.value = null
+            }
+            val h = Harness(
+                state = AppState().apply {
+                    openHistory()
+                    historyMonth = YearMonth(2026, 11)
+                    openPastWorkout("nov")
+                },
+                history = historyFlow,
+                finishedFlow = finishedFlow,
+                workoutActions = actions,
+            )
+            try {
+                h.waitForContent()
+                h.waitUntil { h.scene.nodes().any { it.text() == "Что сделано" } }
+                h.clock.settle(h.scene)
+                h.clickNode(h.scene.nodeByDescription("Меню"))
+                h.waitUntil { h.state.menu == ProgramMenu.MAIN }
+                h.clock.settle(h.scene)
+                h.clickNode(h.scene.nodeByText("Удалить тренировку"))
+                h.waitUntil { h.state.menu == ProgramMenu.ASK_DELETE }
+                h.clock.settle(h.scene)
+                h.clickNode(h.scene.nodeByText("Удалить"))
+                h.waitUntil { h.state.screen == AppScreen.History }
+                h.clock.settle(h.scene)
+                assertEquals(YearMonth(2026, 11), h.state.historyMonth)
+                assertTrue(h.scene.nodes().any { it.text() == "Ноябрь" })
+                assertTrue(h.scene.nodes().any { it.text() == "В этом месяце тренировок не было." })
+                val next = h.scene.nodeByDescription("Следующий месяц")
+                assertFalse(SemanticsProperties.Disabled in next.config)
+                h.clickNode(next)
+                h.clock.settle(h.scene)
+                assertNull(h.state.historyMonth)
+                assertTrue(h.scene.nodes().any { it.text() == "Декабрь, 1 тренировка" })
+            } finally {
+                h.close()
+            }
+        }
+
+    @Test
+    fun restoreKeepsThePastWorkoutMenuOpen() = withLocale(ru) {
+        val state = AppState().apply {
+            openHistory()
+            historyMonth = YearMonth(2025, 11)
+            openPastWorkout("w1")
+            openMenu()
+            askDelete()
+        }
+        assertEquals(ProgramMenu.ASK_DELETE, state.menu)
+        val saved = with(AppState.Saver) {
+            with(androidx.compose.runtime.saveable.SaverScope { true }) { save(state) }
+        }
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+        assertEquals(AppScreen.Summary, restored.screen)
+        assertTrue(restored.summaryFromHistory)
+        assertEquals("w1", restored.summaryWorkoutId)
+        assertEquals(YearMonth(2025, 11), restored.historyMonth)
+        assertEquals(ProgramMenu.ASK_DELETE, restored.menu)
+        assertEquals(listOf("Home", "Home/History", "Home/History/Summary:w1"), restored.screenPaths)
+
+        val finishedFlow = MutableStateFlow<FinishedWorkout?>(finished("w1", "Спина"))
+        val h = Harness(
+            state = restored,
+            history = MutableStateFlow(listOf(historyWorkout("w1", name = "Спина"))),
+            finishedFlow = finishedFlow,
+        )
+        try {
+            h.waitForContent()
+            h.waitUntil { h.scene.nodes().any { it.text() == "Удалить тренировку?" } }
+            h.clock.settle(h.scene)
+            assertTrue(h.scene.nodes().any { it.text() == "Она исчезнет из истории и статистики." })
+            assertFalse(h.scene.nodes().any { it.text() == "Что сделано" })
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun freshSummaryAfterFinishingHasNoMenu() = withLocale(ru) {
+        val finishedFlow = MutableStateFlow<FinishedWorkout?>(finished("w1", "Спина"))
+        val h = Harness(
+            state = AppState().apply { openSummary("w1") },
+            history = MutableStateFlow(emptyList()),
+            finishedFlow = finishedFlow,
+        )
+        try {
+            h.waitForContent()
+            h.waitUntil { h.scene.nodes().any { it.text() == "Что сделано" } }
+            h.clock.settle(h.scene)
+            assertFalse(h.state.summaryFromHistory)
+            assertTrue(
+                h.scene.nodes().none { node ->
+                    node.description() == "Меню" && node.boundsInRoot.width > 0f
+                },
+            )
+            h.state.openMenu()
+            assertEquals(ProgramMenu.NONE, h.state.menu)
+            // The note still opens on a fresh summary.
+            h.state.openSummaryNote("Новая")
+            assertTrue(h.state.summaryNoteOpen)
+        } finally {
+            h.close()
         }
     }
 }
