@@ -1,10 +1,12 @@
 package io.github.guluevruslan.bybb.ui.home
 
+import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.schedule.nextDay
 import io.github.guluevruslan.bybb.core.schedule.timeOn
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.Workout
+import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import kotlinx.datetime.LocalDate
 
@@ -13,6 +15,13 @@ fun figureMove(key: String?): FigureMove =
 
 fun firstFigureMove(moves: List<FigureMove?>): FigureMove =
     moves.firstOrNull { it != null && it != FigureMove.NONE } ?: FigureMove.NONE
+
+private fun orderedRunningEntries(
+    known: List<Pair<CatalogExercise, WorkoutItem>>,
+): List<Pair<CatalogExercise, WorkoutItem>> =
+    listOfNotNull(known.firstOrNull { (_, item) -> !item.done && item.sets.isNotEmpty() }) +
+        known.filter { (_, item) -> !item.done } +
+        known
 
 fun homeState(
     programs: List<Program>,
@@ -32,7 +41,9 @@ fun homeState(
             minutes = runningMinutes.coerceAtLeast(0),
             done = known.count { it.second.done },
             total = known.size,
-            move = firstFigureMove(known.map { (entry, _) -> figureMove(entry.move) }),
+            move = firstFigureMove(
+                orderedRunningEntries(known).map { (entry, _) -> figureMove(entry.move) },
+            ),
         )
     },
     programs = programs.map { program ->

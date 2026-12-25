@@ -1595,6 +1595,11 @@ class AppStateTest {
         assertEquals(OwnDraft(), state.own)
         state.back()
 
+        state.group = PickerGroup.GLUTES
+        state.openOwn()
+        assertEquals(OwnDraft(group = MuscleGroup.GLUTES), state.own)
+        state.back()
+
         state.group = PickerGroup.CHEST
         state.query = "жим"
         state.openOwn()

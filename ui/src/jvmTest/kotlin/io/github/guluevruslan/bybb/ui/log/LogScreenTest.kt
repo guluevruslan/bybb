@@ -78,12 +78,32 @@ class LogScreenTest {
         val fired: MutableList<String> = mutableListOf(),
     )
 
+    private class Clock {
+        var time = 0L
+            private set
+
+        fun render(scene: ImageComposeScene) {
+            time += 16_000_000L
+            scene.frame(time)
+        }
+
+        fun click(scene: ImageComposeScene, node: SemanticsNode) {
+            scene.click(node.boundsInRoot.center.x, node.boundsInRoot.center.y) { render(it) }
+        }
+
+        // Renders frames for 320 ms so that a layer change settles before the next check.
+        fun settle(scene: ImageComposeScene) {
+            repeat(20) { render(scene) }
+        }
+    }
+
     private fun scene(
         host: Host,
         name: String = "Тяга штанги в наклоне",
         last: String? = "Прошлый раз, 21 декабря: 60×8, 60×8",
         slotList: List<LogSlot> = slots(),
         workoutName: String = "Спина и ноги",
+        clock: Clock? = null,
     ): ImageComposeScene = testScene(width = 390, height = 844, density = Density(1f)) {
         BybbTheme(dark = false) {
             LogScreen(
@@ -129,7 +149,11 @@ class LogScreenTest {
             )
         }
     }.also { scene ->
-        render(scene)
+        if (clock != null) {
+            repeat(4) { clock.render(scene) }
+        } else {
+            render(scene)
+        }
     }
 
     private fun render(scene: ImageComposeScene, frames: Int = 4) {
@@ -1369,7 +1393,8 @@ class LogScreenTest {
         val logged = (1..6).map { LoggedSlotItem("s$it", "60×$it", false) }
         val slotList = buildLogSlots(logged, nextWorkingNumber = 7, correctingSetId = null)
         val host = Host(draft = mutableStateOf(draft()), at = mutableStateOf(nowAt))
-        val scene = scene(host, slotList = slotList)
+        val clock = Clock()
+        val scene = scene(host, slotList = slotList, clock = clock)
         try {
             val last = scene.nodeByDescription("60×6: исправить")
             assertEquals(83.5f, last.boundsInRoot.width, 1f, "A slot cell width changed")
@@ -1396,14 +1421,15 @@ class LogScreenTest {
                     position = anchor,
                     scrollDelta = Offset(-40f, 0f),
                 )
-                render(scene)
+                clock.render(scene)
             }
+            clock.settle(scene)
             val first = scene.nodes().firstOrNull {
                 it.description() == "60×1: исправить" &&
                     it.boundsInRoot.width > 0f &&
                     kotlin.math.abs(it.boundsInRoot.width - it.size.width) < 1f
             } ?: error("The first slot did not become visible after scrolling")
-            scene.clickNode(first)
+            clock.click(scene, first)
             assertTrue(
                 "correctSet:s1" in host.fired,
                 "First slot tap did not fire: ${host.fired}",
@@ -1424,7 +1450,8 @@ class LogScreenTest {
             at = mutableStateOf(nowAt),
             slots = slotState,
         )
-        val scene = scene(host)
+        val clock = Clock()
+        val scene = scene(host, clock = clock)
         try {
             val anchor = scene.nodeByText("7").center()
             repeat(30) {
@@ -1433,8 +1460,9 @@ class LogScreenTest {
                     position = anchor,
                     scrollDelta = Offset(-40f, 0f),
                 )
-                render(scene)
+                clock.render(scene)
             }
+            clock.settle(scene)
             assertTrue(
                 scene.nodes().any {
                     it.description() == "60×1: исправить" && it.boundsInRoot.width > 0f
@@ -1444,7 +1472,7 @@ class LogScreenTest {
                 WorkoutSet("s6", SetValues(weightGrams = 60_000, reps = 6), warmUp = false),
             )
             slotState.value = buildLogSlots(logged, nextWorkingNumber = 7, correctingSetId = "s6")
-            render(scene, frames = 8)
+            repeat(8) { clock.render(scene) }
             val corrected = scene.nodes().firstOrNull {
                 it.description() == "60×6: исправить" &&
                     it.boundsInRoot.width > 0f &&

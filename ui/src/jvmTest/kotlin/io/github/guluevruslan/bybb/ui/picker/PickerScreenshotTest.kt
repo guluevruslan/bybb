@@ -6,6 +6,10 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.SemanticsConfiguration
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.Catalog
@@ -29,6 +33,7 @@ import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Image
 import java.util.Locale
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -87,6 +92,7 @@ class PickerScreenshotTest {
             MuscleGroup.BACK -> if (language == "ru") "Спина" else "Back"
             MuscleGroup.CHEST -> if (language == "ru") "Грудь" else "Chest"
             MuscleGroup.LEGS -> if (language == "ru") "Ноги" else "Legs"
+            MuscleGroup.GLUTES -> if (language == "ru") "Ягодицы" else "Glutes"
             MuscleGroup.SHOULDERS -> if (language == "ru") "Плечи" else "Shoulders"
             MuscleGroup.ARMS -> if (language == "ru") "Руки" else "Arms"
             MuscleGroup.ABS -> if (language == "ru") "Пресс" else "Abs"
@@ -122,6 +128,32 @@ class PickerScreenshotTest {
         PickerContent(buildState())
     }
 
+    private fun glutesState(): PickerState = PickerState(
+        backTitle = "Новая программа",
+        purpose = "Выберите упражнения для новой программы",
+        query = "",
+        section = CatalogSection.EXERCISE,
+        group = PickerGroup.GLUTES,
+        items = listOf(
+            PickerItem(
+                id = "own:glutes",
+                name = "Ягодичный мост",
+                details = "Ягодицы, своё",
+                move = FigureMove.NONE,
+                chosen = false,
+            ),
+        ),
+        chosenCount = 0,
+    )
+
+    @Test
+    fun pickerGlutesRu() = screenshots(
+        name = "picker-glutes-ru",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NARROW),
+    ) {
+        PickerContent(glutesState())
+    }
+
     @Test
     fun pickerChosenRu() = screenshots("picker-chosen-ru") {
         PickerContent(
@@ -154,6 +186,47 @@ class PickerScreenshotTest {
         screens = listOf(TestScreen.NORMAL),
     ) {
         PickerContent(buildState(language = "en"))
+    }
+
+    @Test
+    fun pickerChipsAreInOrderAndLabelledInRu(): Unit = withLocale(ru) {
+        val scene = scene(buildState(), mutableListOf(), width = 900)
+        try {
+            val order = listOf("Все", "Спина", "Грудь", "Ноги", "Ягодицы", "Плечи", "Руки", "Пресс", "Кардио")
+            val nodes = scene.nodes()
+            val found = order.map { label ->
+                val node = nodes.firstOrNull { it.text() == label }
+                assertTrue(node != null, "Chip $label is missing")
+                label to node
+            }
+            assertEquals(order, found.map { it.first })
+            assertEquals(order, found.sortedBy { it.second.positionInRoot.x }.map { it.first })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun pickerGlutesLabelEn(): Unit = withLocale(Locale.ENGLISH) {
+        val scene = scene(buildState(language = "en"), mutableListOf(), width = 900)
+        try {
+            assertTrue(scene.nodes().any { it.text() == "Glutes" })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun emptyGlutesGroupShowsEmptyTextAndCreateAction(): Unit = withLocale(ru) {
+        val scene = scene(buildState(group = PickerGroup.GLUTES), mutableListOf())
+        try {
+            val nodes = scene.nodes()
+            assertTrue(nodes.any { it.text() == "Такого упражнения нет" })
+            assertTrue(nodes.any { it.text() == "Создать своё упражнение" })
+            assertTrue(nodes.any { it.text() == "Ягодицы" })
+        } finally {
+            scene.closeFrames()
+        }
     }
 
     @Test
@@ -336,4 +409,20 @@ class PickerScreenshotTest {
             }
             false
         }
+
+    private fun ImageComposeScene.nodes(): List<SemanticsNode> {
+        val result = mutableListOf<SemanticsNode>()
+        fun visit(node: SemanticsNode) {
+            result += node
+            node.children.forEach(::visit)
+        }
+        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+        return result
+    }
+
+    private fun SemanticsNode.text(): String =
+        config.valueOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: ""
+
+    private fun <T> SemanticsConfiguration.valueOrNull(key: SemanticsPropertyKey<T>): T? =
+        if (key in this) this[key] else null
 }

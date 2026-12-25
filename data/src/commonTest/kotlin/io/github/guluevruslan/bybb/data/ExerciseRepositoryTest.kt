@@ -94,6 +94,23 @@ class ExerciseRepositoryTest {
     }
 
     @Test
+    fun glutesGroupRoundTripsThroughTheDatabase() = runTest {
+        val db = open()
+        try {
+            val dao = db.exerciseDao()
+            val repository = ExerciseRepository(db) { "g1" }
+            val id = repository.create(exercise(name = "Ягодичный мост", group = MuscleGroup.GLUTES))
+
+            val entity = assertNotNull(dao.byId(id))
+            assertEquals(MuscleGroup.GLUTES, entity.muscleGroup)
+            val own = repository.own.first().single()
+            assertEquals(MuscleGroup.GLUTES, own.group)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun createOwnActivityStoresNoGroupAndAlwaysTime() = runTest {
         val db = open()
         try {

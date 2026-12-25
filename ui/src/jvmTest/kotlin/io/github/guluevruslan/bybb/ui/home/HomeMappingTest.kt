@@ -7,6 +7,7 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Repeat
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.core.workout.RestTimer
@@ -14,6 +15,7 @@ import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
+import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -178,48 +180,90 @@ class HomeMappingTest {
         )
     }
 
+    private fun runningWorkout(vararg items: WorkoutItem) = Workout(
+        id = "w1",
+        programId = "p1",
+        name = "Тренировка",
+        color = ProgramColor.MAIN.first(),
+        startedAt = Instant.parse("2026-12-24T18:00:00Z"),
+        note = "",
+        rest = RestTimer(),
+        items = items.toList(),
+    )
+
+    private fun runningItem(
+        exerciseId: String,
+        done: Boolean = false,
+        sets: Int = 0,
+    ) = WorkoutItem(
+        id = "item-$exerciseId",
+        exerciseId = exerciseId,
+        restSeconds = null,
+        weightStepGrams = null,
+        prepSeconds = null,
+        plannedMinutes = null,
+        done = done,
+        sets = List(sets) { index ->
+            WorkoutSet("set-$exerciseId-$index", SetValues(reps = 8), warmUp = false)
+        },
+        last = null,
+    )
+
+    private fun runningMove(library: ExerciseLibrary, vararg items: WorkoutItem): FigureMove? =
+        homeState(
+            listOf(program("p1", items = items.map { item(it.exerciseId) })),
+            today,
+            library,
+            running = runningWorkout(*items),
+        ).running?.move
+
     @Test
-    fun runningWorkoutFigureUsesTheFirstExerciseWithAPicture() {
+    fun runningWorkoutFigureUsesTheCurrentExerciseNotTheFirst() {
+        val move = runningMove(
+            library,
+            runningItem("bench", done = true, sets = 2),
+            runningItem("row"),
+            runningItem("curl", sets = 1),
+        )
+        assertEquals(FigureMove.CURL, move)
+    }
+
+    @Test
+    fun runningWorkoutFigureFallsBackWhenTheCurrentHasNoPicture() {
         val own = ownExercise(id = "own:no-picture", move = "none")
         val customLibrary = ExerciseLibrary(listOf(own))
-        fun workout(vararg exerciseIds: String) = Workout(
-            id = "w1",
-            programId = "p1",
-            name = "Тренировка",
-            color = ProgramColor.MAIN.first(),
-            startedAt = Instant.parse("2026-12-24T18:00:00Z"),
-            note = "",
-            rest = RestTimer(),
-            items = exerciseIds.mapIndexed { index, exerciseId ->
-                WorkoutItem(
-                    id = "item-$index",
-                    exerciseId = exerciseId,
-                    restSeconds = null,
-                    weightStepGrams = null,
-                    prepSeconds = null,
-                    plannedMinutes = null,
-                    done = index == 0,
-                    sets = emptyList(),
-                    last = null,
-                )
-            },
-        )
-
-        val withPicture = homeState(
-            listOf(program("p1", items = listOf(item("own:no-picture"), item("squat")))),
-            today,
+        val move = runningMove(
             customLibrary,
-            running = workout("unknown-id", "own:no-picture", "squat"),
+            runningItem("row"),
+            runningItem("own:no-picture", sets = 1),
         )
-        assertEquals(FigureMove.SQUAT, withPicture.running?.move)
+        assertEquals(FigureMove.ROW, move)
+    }
 
-        val withoutPicture = homeState(
-            listOf(program("p1", items = listOf(item("own:no-picture")))),
-            today,
+    @Test
+    fun runningWorkoutFigureUsesAllItemsInOrderWhenAllDone() {
+        val own = ownExercise(id = "own:no-picture", move = "none")
+        val customLibrary = ExerciseLibrary(listOf(own))
+        val move = runningMove(
             customLibrary,
-            running = workout("own:no-picture", "unknown-id"),
+            runningItem("own:no-picture", done = true, sets = 1),
+            runningItem("squat", done = true, sets = 1),
         )
-        assertEquals(FigureMove.NONE, withoutPicture.running?.move)
+        assertEquals(FigureMove.SQUAT, move)
+    }
+
+    @Test
+    fun runningWorkoutFigureIsNoneWhenNoItemHasAPicture() {
+        val own = ownExercise(id = "own:no-picture", move = "none")
+        val customLibrary = ExerciseLibrary(listOf(own))
+        val move = runningMove(
+            customLibrary,
+            runningItem("own:no-picture", sets = 1),
+            runningItem("own:no-picture"),
+        )
+        assertEquals(FigureMove.NONE, move)
+        assertEquals(FigureMove.NONE, runningMove(customLibrary, runningItem("own:no-picture", done = true)))
+        assertEquals(FigureMove.NONE, runningMove(library))
     }
 
     @Test

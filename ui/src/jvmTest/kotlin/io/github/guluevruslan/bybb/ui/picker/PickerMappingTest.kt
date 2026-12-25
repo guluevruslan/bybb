@@ -15,6 +15,42 @@ class PickerMappingTest {
     private val library = ExerciseLibrary()
 
     @Test
+    fun groupsAreInOrder() {
+        assertEquals(
+            listOf("ALL", "BACK", "CHEST", "LEGS", "GLUTES", "SHOULDERS", "ARMS", "ABS", "CARDIO"),
+            PickerGroup.entries.map { it.name },
+        )
+        assertEquals(MuscleGroup.GLUTES, PickerGroup.GLUTES.muscle)
+    }
+
+    @Test
+    fun glutesFilterSearchAndEmptyGroup() {
+        val own = CatalogExercise(
+            id = "own:glutes",
+            section = CatalogSection.EXERCISE,
+            group = MuscleGroup.GLUTES,
+            kind = SetKind.WEIGHT_REPS,
+            equipment = Equipment.NONE,
+            move = "none",
+            nameEn = "Мост",
+            nameRu = "Мост",
+            synonyms = emptyList(),
+            own = true,
+        )
+        val withOwn = ExerciseLibrary(listOf(own))
+
+        assertEquals(listOf("own:glutes"), pickerIds(withOwn, "", CatalogSection.EXERCISE, PickerGroup.GLUTES))
+        assertFalse("own:glutes" in pickerIds(withOwn, "", CatalogSection.EXERCISE, PickerGroup.LEGS))
+        for (query in listOf("ягодицы", "ягодичные", "попа", "glutes", "butt")) {
+            assertTrue(
+                "own:glutes" in pickerIds(withOwn, query, CatalogSection.EXERCISE, PickerGroup.GLUTES),
+                "GLUTES exercise not found by '$query'",
+            )
+        }
+        assertTrue(pickerIds(library, "", CatalogSection.EXERCISE, PickerGroup.GLUTES).isEmpty())
+    }
+
+    @Test
     fun sectionListsExercisesAndActivities() {
         val exercises = pickerIds(library, "", CatalogSection.EXERCISE, PickerGroup.ALL)
         assertTrue("row" in exercises)

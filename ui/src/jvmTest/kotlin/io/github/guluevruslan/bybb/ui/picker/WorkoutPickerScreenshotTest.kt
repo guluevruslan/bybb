@@ -27,6 +27,7 @@ class WorkoutPickerScreenshotTest {
             MuscleGroup.BACK -> if (language == "ru") "Спина" else "Back"
             MuscleGroup.CHEST -> if (language == "ru") "Грудь" else "Chest"
             MuscleGroup.LEGS -> if (language == "ru") "Ноги" else "Legs"
+            MuscleGroup.GLUTES -> if (language == "ru") "Ягодицы" else "Glutes"
             MuscleGroup.SHOULDERS -> if (language == "ru") "Плечи" else "Shoulders"
             MuscleGroup.ARMS -> if (language == "ru") "Руки" else "Arms"
             MuscleGroup.ABS -> if (language == "ru") "Пресс" else "Abs"

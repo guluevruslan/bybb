@@ -18,7 +18,7 @@ class ExerciseLibrary(own: List<CatalogExercise> = emptyList()) {
                 SearchEntry(
                     id = item.id,
                     names = if (item.own) listOf(item.nameEn) else listOf(item.nameRu, item.nameEn),
-                    synonyms = item.synonyms,
+                    synonyms = (item.synonyms + item.group?.searchSynonyms.orEmpty()).distinct(),
                     group = item.group,
                     section = item.section,
                 )

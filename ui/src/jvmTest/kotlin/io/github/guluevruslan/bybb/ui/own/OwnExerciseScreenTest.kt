@@ -75,6 +75,53 @@ class OwnExerciseScreenTest {
     }
 
     @Test
+    fun ownExerciseGlutesRu() = screenshots(
+        name = "own-exercise-glutes-ru",
+        screens = listOf(TestScreen.NORMAL, TestScreen.BIG_FONT),
+    ) {
+        Content(
+            OwnDraft(
+                name = "Ягодичный мост",
+                move = "row",
+                group = MuscleGroup.GLUTES,
+                kind = SetKind.WEIGHT_REPS,
+                color = ProgramColor(0x0B7A53),
+            ),
+        )
+    }
+
+    @Test
+    fun groupChipsAreInOrderWithGlutes(): Unit = withLocale(ru) {
+        val scene = scene(empty, mutableListOf())
+        try {
+            val order = listOf("Спина", "Грудь", "Ноги", "Ягодицы", "Плечи", "Руки", "Пресс", "Кардио")
+            val nodes = scene.nodes()
+            val found = order.mapNotNull { label ->
+                nodes.firstOrNull { it.text() == label && it.boundsInRoot.width > 0f }
+                    ?.let { label to it }
+            }
+            assertEquals(order, found.map { it.first })
+            val sorted = found.sortedWith(
+                compareBy({ it.second.boundsInRoot.top.toInt() }, { it.second.boundsInRoot.left.toInt() }),
+            )
+            assertEquals(order, sorted.map { it.first })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun glutesGroupLabelEn(): Unit = withLocale(Locale.ENGLISH) {
+        val scene = scene(empty, mutableListOf())
+        try {
+            assertTrue(scene.nodes().any { it.text() == "Glutes" })
+            assertTrue(scene.nodes().any { it.text() == "Legs" })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
     fun ownExerciseEmptyRu() = screenshots(
         name = "own-exercise-empty-ru",
         screens = listOf(TestScreen.NORMAL, TestScreen.NARROW),
