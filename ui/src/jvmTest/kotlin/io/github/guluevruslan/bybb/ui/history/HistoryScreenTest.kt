@@ -8,14 +8,19 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.history.YearMonth
+import io.github.guluevruslan.bybb.core.schedule.Repeat
+import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.HistoryWorkout
+import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.UtcOffset
 import org.jetbrains.skia.Bitmap
 import java.util.Locale
@@ -50,10 +55,26 @@ class HistoryScreenTest {
         )
     }
 
+    private fun program(
+        id: String,
+        name: String,
+        color: ProgramColor,
+        schedule: Schedule?,
+        lastWorkout: LocalDate? = null,
+    ): Program = Program(
+        id = id,
+        name = name,
+        color = color,
+        schedule = schedule,
+        items = emptyList(),
+        lastWorkout = lastWorkout,
+    )
+
     @Composable
     private fun Content(
         history: List<HistoryWorkout>?,
         month: YearMonth = YearMonth(2026, 12),
+        programs: List<Program> = emptyList(),
         onBack: () -> Unit = {},
         onExport: () -> Unit = {},
         onPrevious: () -> Unit = {},
@@ -62,7 +83,7 @@ class HistoryScreenTest {
         onHome: () -> Unit = {},
     ) {
         HistoryScreen(
-            state = historyState(history = history, month = month, today = today),
+            state = historyState(history = history, month = month, today = today, programs = programs),
             onBack = onBack,
             onExport = onExport,
             onPrevious = onPrevious,
@@ -75,6 +96,7 @@ class HistoryScreenTest {
     private fun sceneOf(
         history: List<HistoryWorkout>?,
         month: YearMonth = YearMonth(2026, 12),
+        programs: List<Program> = emptyList(),
         width: Int = 390,
         height: Int = 844,
         fontScale: Float = 1f,
@@ -82,7 +104,13 @@ class HistoryScreenTest {
         onExport: () -> Unit = {},
     ): ImageComposeScene = testScene(width = width, height = height, density = Density(1f, fontScale)) {
         BybbTheme(dark = false) {
-            Content(history = history, month = month, onWorkout = onWorkout, onExport = onExport)
+            Content(
+                history = history,
+                month = month,
+                programs = programs,
+                onWorkout = onWorkout,
+                onExport = onExport,
+            )
         }
     }
 
@@ -382,6 +410,216 @@ class HistoryScreenTest {
             scene.click(export.boundsInRoot.center.x, export.boundsInRoot.center.y)
             render(scene, 2)
             assertEquals(1, exports)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    private fun weekly(vararg days: DayOfWeek, time: LocalTime? = null): Schedule =
+        Schedule(Repeat.Weekly(days.associateWith { time }))
+
+    @Test
+    fun plannedFinishedAndMissedDays() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val red = ProgramColor(0xC4232A)
+        val programs = listOf(
+            program("p1", "Спина", blue, weekly(DayOfWeek.MONDAY, DayOfWeek.THURSDAY)),
+        )
+        // 24 December 2026 is Thursday; 22 December is Tuesday, 21 December is Monday.
+        val history = listOf(workout("w1", name = "Ноги", color = red, date = LocalDate(2026, 12, 22)))
+        val scene = sceneOf(history, programs = programs)
+        try {
+            render(scene)
+            val nodes = scene.nodes()
+
+            val planned = nodes.first { it.description() == "24 декабря, по расписанию: Спина" }
+            assertFalse(
+                SemanticsActions.OnClick in planned.config,
+                "A planned day must not be clickable",
+            )
+            assertTrue(nodes.any { it.description() == "28 декабря, по расписанию: Спина" })
+            assertTrue(nodes.any { it.description() == "31 декабря, по расписанию: Спина" })
+
+            val finished = nodes.first { it.description() == "22 декабря, Ноги" }
+            assertTrue(SemanticsActions.OnClick in finished.config)
+
+            // A missed Monday stays an empty day without a description.
+            assertTrue(nodes.none { it.description() == "21 декабря, по расписанию: Спина" })
+            val missed = nodes.first { it.text() == "21" }
+            assertFalse(SemanticsActions.OnClick in missed.config)
+
+            // Only finished workouts count in the title.
+            assertTrue(nodes.any { it.text() == "Декабрь, 1 тренировка" })
+            assertTrue(nodes.any { it.text() == "Бледным отмечены дни по расписанию." })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun twoProgramsOnOneDayPutEarlierTimeFirstAndNameAll() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val red = ProgramColor(0xC4232A)
+        val yellow = ProgramColor(0xFFC61A)
+        val programs = listOf(
+            program("p1", "Спина", blue, weekly(DayOfWeek.THURSDAY, time = LocalTime(18, 0))),
+            program("p2", "Ноги", red, weekly(DayOfWeek.THURSDAY, time = LocalTime(10, 0))),
+            program("p3", "Руки", yellow, weekly(DayOfWeek.THURSDAY)),
+        )
+        val scene = sceneOf(emptyList(), programs = programs)
+        try {
+            render(scene)
+            val day = scene.nodes().first {
+                it.description() == "24 декабря, по расписанию: Ноги, Спина, Руки"
+            }
+            assertFalse(SemanticsActions.OnClick in day.config)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun todayPlannedBecomesFinishedAfterWorkout() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val programs = listOf(
+            program("p1", "Спина", blue, weekly(DayOfWeek.MONDAY, DayOfWeek.THURSDAY)),
+        )
+        val plannedScene = sceneOf(emptyList(), programs = programs)
+        try {
+            render(plannedScene)
+            val planned = plannedScene.nodes().first {
+                it.description() == "24 декабря, по расписанию: Спина"
+            }
+            assertFalse(SemanticsActions.OnClick in planned.config)
+        } finally {
+            plannedScene.closeFrames()
+        }
+
+        val opened = mutableListOf<String>()
+        val finishedScene = sceneOf(
+            listOf(workout("w1", name = "Спина", color = blue)),
+            programs = programs,
+            onWorkout = { opened += it },
+        )
+        try {
+            render(finishedScene)
+            val nodes = finishedScene.nodes()
+            assertTrue(nodes.none { it.description() == "24 декабря, по расписанию: Спина" })
+            val finished = nodes.first { it.description() == "24 декабря, Спина" }
+            assertTrue(SemanticsActions.OnClick in finished.config)
+            finishedScene.click(finished.boundsInRoot.center.x, finished.boundsInRoot.center.y)
+            render(finishedScene, 2)
+            assertEquals(listOf("w1"), opened)
+        } finally {
+            finishedScene.closeFrames()
+        }
+    }
+
+    @Test
+    fun scheduleAllowsTwelveMonthsAheadAndHidesFutureEmptyTexts() = withLocale(ru) {
+        val programs = listOf(
+            program(
+                "p1",
+                "Спина",
+                ProgramColor(0x1F3FD6),
+                weekly(DayOfWeek.MONDAY, DayOfWeek.THURSDAY),
+            ),
+        )
+        val history = listOf(workout("w1", name = "Спина", date = LocalDate(2026, 12, 24)))
+
+        val december = sceneOf(history, month = YearMonth(2026, 12), programs = programs)
+        try {
+            render(december)
+            val next = december.nodes().first { it.description() == "Следующий месяц" }
+            assertFalse(SemanticsProperties.Disabled in next.config)
+        } finally {
+            december.closeFrames()
+        }
+
+        val lastAllowed = sceneOf(history, month = YearMonth(2027, 12), programs = programs)
+        try {
+            render(lastAllowed)
+            val next = lastAllowed.nodes().first { it.description() == "Следующий месяц" }
+            assertTrue(SemanticsProperties.Disabled in next.config)
+        } finally {
+            lastAllowed.closeFrames()
+        }
+
+        val beforeLast = sceneOf(history, month = YearMonth(2027, 11), programs = programs)
+        try {
+            render(beforeLast)
+            val next = beforeLast.nodes().first { it.description() == "Следующий месяц" }
+            assertFalse(SemanticsProperties.Disabled in next.config)
+        } finally {
+            beforeLast.closeFrames()
+        }
+
+        // Without a schedule the next arrow is disabled in the current month.
+        val noSchedule = sceneOf(
+            history,
+            month = YearMonth(2026, 12),
+            programs = listOf(program("p1", "Спина", ProgramColor(0x1F3FD6), schedule = null)),
+        )
+        try {
+            render(noSchedule)
+            val next = noSchedule.nodes().first { it.description() == "Следующий месяц" }
+            assertTrue(SemanticsProperties.Disabled in next.config)
+        } finally {
+            noSchedule.closeFrames()
+        }
+
+        // A future month hides both empty texts.
+        val emptyFuture = sceneOf(emptyList(), month = YearMonth(2027, 1), programs = programs)
+        try {
+            render(emptyFuture)
+            val texts = emptyFuture.nodes().map { it.text() }
+            assertFalse(
+                "Здесь появятся завершённые тренировки, а их дни в календаре окрасятся в цвет программы." in texts,
+            )
+            assertFalse("В этом месяце тренировок не было." in texts)
+            assertTrue("Бледным отмечены дни по расписанию." in texts)
+        } finally {
+            emptyFuture.closeFrames()
+        }
+
+        val nonEmptyFuture = sceneOf(history, month = YearMonth(2027, 1), programs = programs)
+        try {
+            render(nonEmptyFuture)
+            val texts = nonEmptyFuture.nodes().map { it.text() }
+            assertFalse("В этом месяце тренировок не было." in texts)
+            assertTrue(texts.any { it.startsWith("Январь 2027") })
+        } finally {
+            nonEmptyFuture.closeFrames()
+        }
+
+        // A past month without a planned day shows no pale-days note.
+        val november = sceneOf(history, month = YearMonth(2026, 11), programs = programs)
+        try {
+            render(november)
+            val texts = november.nodes().map { it.text() }
+            assertFalse("Бледным отмечены дни по расписанию." in texts)
+        } finally {
+            november.closeFrames()
+        }
+    }
+
+    @Test
+    fun plannedTextsAndDescriptionInEnglish() = withLocale(Locale.ENGLISH) {
+        val programs = listOf(
+            program(
+                "p1",
+                "Back",
+                ProgramColor(0x1F3FD6),
+                weekly(DayOfWeek.MONDAY, DayOfWeek.THURSDAY),
+            ),
+        )
+        val scene = sceneOf(emptyList(), programs = programs)
+        try {
+            render(scene)
+            val nodes = scene.nodes()
+            val day = nodes.first { it.description() == "December 24, planned: Back" }
+            assertFalse(SemanticsActions.OnClick in day.config)
+            assertTrue(nodes.any { it.text() == "Pale days are planned by the schedule." })
         } finally {
             scene.closeFrames()
         }

@@ -1000,7 +1000,7 @@ class BybbAppTest {
             assertEquals(listOf("row", "squat"), state.items.map { it.exerciseId })
 
             val movedUp = scene.nodes()
-                .first { "Тяга штанги в наклоне: место 2 из 2" in it.description() }
+                .first { "Приседание со штангой: место 2 из 2" in it.description() }
             movedUp.runAction("Переместить выше")
             clock.render(scene)
             assertEquals(listOf("squat", "row"), state.items.map { it.exerciseId })

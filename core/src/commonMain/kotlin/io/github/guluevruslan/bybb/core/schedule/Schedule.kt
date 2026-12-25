@@ -122,6 +122,46 @@ fun nextDay(schedule: Schedule, today: LocalDate, lastWorkout: LocalDate?): Loca
 }
 
 /**
+ * All planned days of [schedule] within [from]..[to] that are not before [today].
+ *
+ * The first planned day is [nextDay] for [today] and [lastWorkout]. Day-based schedules
+ * repeat every matching day from there on, and [Repeat.EveryDays] repeats every `n` days.
+ */
+fun plannedDays(
+    schedule: Schedule,
+    from: LocalDate,
+    to: LocalDate,
+    today: LocalDate,
+    lastWorkout: LocalDate?,
+): List<LocalDate> {
+    if (from > to) return emptyList()
+    val first = nextDay(schedule, today, lastWorkout)
+    if (first > to) return emptyList()
+    val days = mutableListOf<LocalDate>()
+    when (val repeat = schedule.repeat) {
+        is Repeat.EveryDays -> {
+            var day = first
+            while (day <= to) {
+                if (day >= from) days += day
+                day += DatePeriod(days = repeat.n)
+            }
+        }
+
+        is Repeat.Weekly, is Repeat.Monthly -> {
+            var day = first
+            while (day <= to) {
+                if (day >= from) days += day
+                day += DatePeriod(days = 1)
+                while (day <= to && !repeat.matches(day)) {
+                    day += DatePeriod(days = 1)
+                }
+            }
+        }
+    }
+    return days
+}
+
+/**
  * A reminder at [at], with [day] the planned day it belongs to. The planned day can be
  * the day after [at] when the reminder is on the day before or crosses midnight.
  */

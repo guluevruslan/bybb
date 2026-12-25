@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.ui.history
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +62,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.export
 import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.generated.resources.history_empty
 import io.github.guluevruslan.bybb.ui.generated.resources.history_month_empty
+import io.github.guluevruslan.bybb.ui.generated.resources.history_planned_note
 import io.github.guluevruslan.bybb.ui.generated.resources.month_next
 import io.github.guluevruslan.bybb.ui.generated.resources.month_previous
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
@@ -68,6 +70,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.weekdays_short
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
 import kotlin.math.hypot
+import kotlin.math.pow
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -215,6 +218,19 @@ private fun HistoryContent(
     ) {
         MonthRow(state, onPrevious, onNext)
         CalendarGrid(state, dark, onWorkout)
+        if (state.showPlannedHint) {
+            Text(
+                text = stringResource(Res.string.history_planned_note),
+                modifier = Modifier.fillMaxWidth(),
+                style = TextStyle(
+                    fontFamily = BybbTheme.typography.bodyFont,
+                    fontWeight = FontWeight.W400,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                ),
+                color = colors.secondaryText,
+            )
+        }
         if (state.showEmptyAll || state.showEmptyMonth) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 HorizontalDivider(color = colors.line, thickness = 1.dp)
@@ -429,27 +445,93 @@ private fun DayCell(
     onWorkout: (String) -> Unit,
 ) {
     val colors = BybbTheme.colors
-    if (day.workoutId == null || day.color == null) {
+    when {
+        day.workoutId != null && day.color != null -> {
+            DayCircle(day, day.color, circle, rowHeight, circleStyle, dark) {
+                onWorkout(day.workoutId)
+            }
+        }
+
+        day.planned && day.color != null -> {
+            PlannedDay(day, day.color, circle, rowHeight, circleStyle, dark)
+        }
+
+        else -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(rowHeight),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = day.day.toString(),
+                    style = plainStyle,
+                    color = colors.text,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlannedDay(
+    day: HistoryDay,
+    color: ProgramColor,
+    circle: Dp,
+    rowHeight: Dp,
+    numberStyle: TextStyle,
+    dark: Boolean,
+) {
+    val colors = BybbTheme.colors
+    val fillColor = color.fill(dark).toColor()
+    val ringColor = if (contrastRatio(fillColor, colors.background) < 3.0) {
+        colors.secondaryText
+    } else {
+        fillColor
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(rowHeight)
+            .semantics(mergeDescendants = true) { contentDescription = day.description },
+        contentAlignment = Alignment.Center,
+    ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(rowHeight),
+                .size(circle)
+                .clip(CircleShape)
+                .background(fillColor.copy(alpha = 0.25f))
+                .border(1.5.dp, ringColor.copy(alpha = 0.6f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
+            BasicText(
                 text = day.day.toString(),
-                style = plainStyle,
-                color = colors.text,
-                textAlign = TextAlign.Center,
+                modifier = Modifier.clearAndSetSemantics {},
+                style = numberStyle.copy(color = colors.text),
                 maxLines = 1,
                 softWrap = false,
             )
         }
-    } else {
-        DayCircle(day, day.color, circle, rowHeight, circleStyle, dark) {
-            onWorkout(day.workoutId)
-        }
     }
+}
+
+private fun contrastRatio(a: Color, b: Color): Double {
+    val first = relativeLuminance(a)
+    val second = relativeLuminance(b)
+    return (maxOf(first, second) + 0.05) / (minOf(first, second) + 0.05)
+}
+
+private fun relativeLuminance(color: Color): Double {
+    fun channel(value: Float): Double {
+        val x = value.toDouble()
+        return if (x <= 0.04045) x / 12.92 else ((x + 0.055) / 1.055).pow(2.4)
+    }
+    return 0.2126 * channel(color.red) +
+        0.7152 * channel(color.green) +
+        0.0722 * channel(color.blue)
 }
 
 @Composable

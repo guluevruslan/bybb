@@ -7,8 +7,11 @@ import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.schedule.Repeat
+import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.FinishedWorkout
 import io.github.guluevruslan.bybb.data.HistoryWorkout
+import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
@@ -23,6 +26,7 @@ import io.github.guluevruslan.bybb.ui.summary.SummaryScreen
 import io.github.guluevruslan.bybb.ui.summary.summaryState
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.UtcOffset
 import java.util.Locale as JavaLocale
@@ -102,13 +106,36 @@ class HistoryScreenshotTest {
     private fun allHistory(language: String): List<HistoryWorkout> =
         decemberHistory(language) + novemberHistory(language)
 
+    private val grey = ProgramColor(0xE4E4E0)
+
+    private fun scheduledPrograms(language: String): List<Program> {
+        val en = language == "en"
+        fun name(ru: String, eng: String) = if (en) eng else ru
+        fun program(id: String, name: String, color: ProgramColor, vararg days: DayOfWeek) =
+            Program(
+                id = id,
+                name = name,
+                color = color,
+                schedule = Schedule(Repeat.Weekly(days.associateWith { null })),
+                items = emptyList(),
+                lastWorkout = null,
+            )
+        return listOf(
+            program("p-blue", name("Спина", "Back"), blue, DayOfWeek.MONDAY, DayOfWeek.THURSDAY),
+            program("p-grey", name("Грудь", "Chest"), grey, DayOfWeek.TUESDAY, DayOfWeek.SATURDAY),
+            program("p-ink", name("Ноги", "Legs"), ink, DayOfWeek.WEDNESDAY, DayOfWeek.SUNDAY),
+            program("p-yellow", name("Руки", "Arms"), yellow, DayOfWeek.FRIDAY),
+        )
+    }
+
     @Composable
     private fun HistoryContent(
         history: List<HistoryWorkout>?,
         month: YearMonth,
+        programs: List<Program> = emptyList(),
     ) {
         HistoryScreen(
-            state = historyState(history = history, month = month, today = today),
+            state = historyState(history = history, month = month, today = today, programs = programs),
             onBack = {},
             onExport = {},
             onPrevious = {},
@@ -157,6 +184,40 @@ class HistoryScreenshotTest {
         HistoryContent(
             history = allHistory("en"),
             month = YearMonth(2026, 12),
+        )
+    }
+
+    @Test
+    fun historyPlannedRu() = screenshots("history-planned-ru") {
+        HistoryContent(
+            history = allHistory("ru"),
+            month = YearMonth(2026, 12),
+            programs = scheduledPrograms("ru"),
+        )
+    }
+
+    @Test
+    fun historyPlannedEn() = screenshots(
+        name = "history-planned-en",
+        locale = JavaLocale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        HistoryContent(
+            history = allHistory("en"),
+            month = YearMonth(2026, 12),
+            programs = scheduledPrograms("en"),
+        )
+    }
+
+    @Test
+    fun historyPlannedNextRu() = screenshots(
+        name = "history-planned-next-ru",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        HistoryContent(
+            history = allHistory("ru"),
+            month = YearMonth(2027, 1),
+            programs = scheduledPrograms("ru"),
         )
     }
 

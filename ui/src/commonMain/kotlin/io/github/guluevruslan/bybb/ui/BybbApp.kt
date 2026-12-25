@@ -1247,6 +1247,7 @@ fun BybbApp(
                             history = historyFlowState.value?.filterNot { it.id in deletedWorkouts },
                             month = shownMonth,
                             today = today,
+                            programs = programList.orEmpty(),
                         )
                         val changeMonth: (YearMonth) -> Unit = { target ->
                             state.historyMonth = if (target == currentMonth) null else target
