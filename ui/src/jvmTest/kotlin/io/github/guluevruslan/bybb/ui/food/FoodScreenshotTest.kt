@@ -1,0 +1,632 @@
+package io.github.guluevruslan.bybb.ui.food
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import io.github.guluevruslan.bybb.core.food.FoodUnit
+import io.github.guluevruslan.bybb.core.food.FoodUnitKind
+import io.github.guluevruslan.bybb.core.food.Macros
+import io.github.guluevruslan.bybb.core.food.MealList
+import io.github.guluevruslan.bybb.core.food.Norm
+import io.github.guluevruslan.bybb.core.food.NormDays
+import io.github.guluevruslan.bybb.core.food.Nutrients
+import io.github.guluevruslan.bybb.data.FoodDay
+import io.github.guluevruslan.bybb.data.FoodLogEntry
+import io.github.guluevruslan.bybb.data.FoodMode
+import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.screenshots
+import java.util.Locale
+import kotlin.test.Test
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.LocalDate
+
+class FoodScreenshotTest {
+    private val today = LocalDate(2026, 12, 24)
+    private val yesterday = LocalDate(2026, 12, 23)
+    private val dayBefore = LocalDate(2026, 12, 22)
+
+    private fun grams(value: Int): Int = value * 10
+
+    private fun entry(
+        id: String,
+        day: LocalDate,
+        meal: String,
+        name: String,
+        amount: Int,
+        kcalTenths: Int,
+        proteinTenths: Int? = null,
+        fatTenths: Int? = null,
+        carbsTenths: Int? = null,
+        position: Int = 0,
+        foodRef: String? = null,
+    ): FoodLogEntry = FoodLogEntry(
+        id = id,
+        day = day,
+        meal = meal,
+        position = position,
+        foodRef = foodRef,
+        name = name,
+        state = null,
+        amount = amount,
+        nutrients = Nutrients(kcalTenths, proteinTenths, fatTenths, carbsTenths),
+        totals = null,
+        createdAt = 0L,
+    )
+
+    private fun emptyDay(day: LocalDate) = FoodDay(day, emptyList(), null, null, emptyList(), null)
+
+    private val usualNorm = Norm(
+        id = "n1",
+        name = "Обычная",
+        color = 0x1F3FD6,
+        macros = Macros(140, 70, 230),
+        mealListId = "ml1",
+        days = NormDays.EveryDay,
+        taken = 1L,
+    )
+
+    private val usualMealList = MealList("ml1", "Main", listOf("Завтрак", "Обед", "Ужин", "Перекус"))
+
+    private val unusualNorm = Norm(
+        id = "n2",
+        name = "Высокие углеводы",
+        color = 0xFFC61A,
+        macros = Macros(140, 55, 320),
+        mealListId = "ml2",
+        days = NormDays.EveryDay,
+        taken = 2L,
+    )
+
+    private val pastMealList = MealList(
+        "ml2",
+        "Past",
+        listOf("Завтрак", "Обед", "Второй обед", "Ужин", "Перекус"),
+    )
+
+    private val breakfastEntries = listOf(
+        entry(
+            "b1", today, "Завтрак", "Омлет с сыром", grams(160), 1720, 75, 63, 12,
+            position = 0,
+        ),
+        entry(
+            "b2", today, "Завтрак", "Хлеб цельнозерновой", grams(40), 3700, 100, 75, 500,
+            position = 1, foodRef = "cheese-gouda",
+        ),
+        entry(
+            "b3", today, "Завтрак", "Кофе с молоком", grams(200), 350, 75, 65, 50,
+            position = 2, foodRef = "coffee",
+        ),
+    )
+
+    private val lunchEntries = listOf(
+        entry(
+            "l1", today, "Обед", "Лосось запечённый", grams(150), 2000, 220, 100, 0,
+            position = 0,
+        ),
+        entry(
+            "l2", today, "Обед", "Гречка варёная", grams(180), 1000, 22, 6, 167,
+            position = 1,
+        ),
+        entry(
+            "l3", today, "Обед", "Овощной салат", grams(200), 750, 85, 5, 150,
+            position = 2,
+        ),
+    )
+
+    private val usualDay = FoodDay(
+        day = today,
+        entries = breakfastEntries + lunchEntries,
+        choice = null,
+        meals = null,
+        skippedMeals = emptyList(),
+        saved = null,
+    )
+
+    private val usualPrevious = FoodDay(
+        day = yesterday,
+        entries = listOf(
+            entry("p1", yesterday, "Ужин", "Лосось запечённый", grams(150), 2000, 220, 100, 0),
+            entry("p2", yesterday, "Ужин", "Гречка", grams(180), 1000, 22, 6, 167, position = 1),
+            entry("p3", yesterday, "Ужин", "Овощной салат", grams(200), 750, 85, 5, 150, position = 2),
+            entry("p0", yesterday, "Перекус", "Протеин порошковый", grams(50), 3600, 400, 40, 100),
+            entry("p4", yesterday, "Перекус", "Яблоко", grams(180), 520, 5, 2, 138, position = 1),
+        ),
+        choice = null,
+        meals = null,
+        skippedMeals = emptyList(),
+        saved = null,
+    )
+
+    private val plainDay = FoodDay(
+        day = today,
+        entries = breakfastEntries + lunchEntries,
+        choice = null,
+        meals = null,
+        skippedMeals = emptyList(),
+        saved = null,
+    )
+
+    private val pastDay = FoodDay(
+        day = yesterday,
+        entries = listOf(
+            entry("a1", yesterday, "Завтрак", "Каша овсяная", grams(250), 800, 41, 32, 132),
+            entry("a2", yesterday, "Завтрак", "Хлеб цельнозерновой", grams(40), 3125, 66, 92, 233, 1),
+            entry("a3", yesterday, "Обед", "Борщ", grams(300), 470, 38, 5, 38),
+            entry("a4", yesterday, "Обед", "Куриная грудка запечённая", grams(150), 1667, 300, 80, 0, 1),
+            entry("a5", yesterday, "Обед", "Гречка варёная", grams(180), 1000, 44, 6, 167, 2),
+            entry("a6", yesterday, "Ужин", "Лосось запечённый", grams(150), 2000, 201, 167, 0),
+            entry("a7", yesterday, "Ужин", "Овощной салат", grams(200), 785, 26, 23, 46, 1),
+        ),
+        choice = null,
+        meals = listOf("Завтрак", "Обед", "Второй обед", "Ужин", "Перекус"),
+        skippedMeals = emptyList(),
+        saved = null,
+    )
+
+    private val englishDay = FoodDay(
+        day = today,
+        entries = listOf(
+            entry("e1", today, "Breakfast", "Cheese omelette", grams(160), 1720, 75, 63, 12),
+            entry(
+                "e2", today, "Breakfast", "Wholegrain bread", grams(40), 3700, 100, 75, 500,
+                position = 1, foodRef = "cheese-gouda",
+            ),
+            entry("e3", today, "Breakfast", "Coffee with milk", grams(200), 350, 75, 65, 50, 2, "coffee"),
+            entry("e4", today, "Lunch", "Baked salmon", grams(150), 2000, 220, 100, 0),
+            entry("e5", today, "Lunch", "Buckwheat", grams(180), 1000, 22, 6, 167, 1),
+            entry("e6", today, "Lunch", "Vegetable salad", grams(200), 750, 85, 5, 150, 2),
+            entry("e7", today, "Snack", "Apple", grams(180), 520),
+        ),
+        choice = null,
+        meals = null,
+        skippedMeals = emptyList(),
+        saved = null,
+    )
+
+    private val englishPrevious = FoodDay(
+        day = yesterday,
+        entries = listOf(
+            entry("f1", yesterday, "Dinner", "Baked salmon", grams(150), 2000, 220, 100, 0),
+            entry("f2", yesterday, "Dinner", "Buckwheat", grams(180), 1000, 22, 6, 167, 1),
+            entry("f3", yesterday, "Dinner", "Vegetable salad", grams(200), 750, 85, 5, 150, 2),
+            entry("f4", yesterday, "Snack", "Apple", grams(180), 520, 5, 2, 138),
+        ),
+        choice = null,
+        meals = null,
+        skippedMeals = emptyList(),
+        saved = null,
+    )
+
+    private val pastPrevious = FoodDay(
+        day = dayBefore,
+        entries = listOf(
+            entry("q1", dayBefore, "Второй обед", "Борщ", grams(300), 500, 200, 100, 500),
+            entry("q2", dayBefore, "Второй обед", "Хлеб цельнозерновой", grams(40), 3125, 80, 50, 480, 1, "cheese-gouda"),
+            entry("q3", dayBefore, "Второй обед", "Куриная грудка", grams(150), 1650, 300, 36, 0, 2),
+            entry("q4", dayBefore, "Перекус", "Миндаль", grams(30), 5790, 211, 499, 216),
+            entry("q5", dayBefore, "Перекус", "Банан", grams(120), 890, 11, 3, 228, 1),
+        ),
+        choice = null,
+        meals = null,
+        skippedMeals = emptyList(),
+        saved = null,
+    )
+
+    private val overDay = FoodDay(
+        day = today,
+        entries = listOf(
+            entry("o1", today, "Завтрак", "Омлет с сыром", grams(200), 1500, 90, 100, 15),
+            entry("o2", today, "Завтрак", "Хлеб цельнозерновой", grams(60), 3000, 150, 100, 400, 1, "cheese-gouda"),
+            entry("o3", today, "Завтрак", "Кофе с молоком", grams(300), 502, 47, 36, 20, 2, "coffee"),
+            entry("o4", today, "Обед", "Лосось запечённый", grams(200), 2000, 225, 80, 0),
+            entry("o5", today, "Обед", "Гречка варёная", grams(180), 1000, 23, 6, 167, 1),
+            entry("o6", today, "Обед", "Овощной салат", grams(200), 704, 31, 1, 250, 2),
+            entry("o7", today, "Ужин", "Стейк", grams(200), 2500, 250, 119, 0),
+            entry("o8", today, "Ужин", "Картофель", grams(200), 709, 17, 11, 250, 1),
+            entry("o9", today, "Перекус", "Протеин порошковый", grams(50), 3600, 400, 40, 100),
+            entry("o10", today, "Перекус", "Банан", grams(120), 1108, 43, 8, 408, 1),
+        ),
+        choice = null,
+        meals = null,
+        skippedMeals = emptyList(),
+        saved = null,
+    )
+
+    @Composable
+    private fun FoodContent(screen: FoodScreen, language: String) {
+        val source = remember { FoodSource() }
+        val state = remember {
+            if (screen == FoodScreen.FIRST) {
+                FoodState()
+            } else {
+                FoodState().apply { openMeals(emptyList(), language, FoodScreen.FIRST) }
+            }
+        }
+        FoodHost(
+            state = state,
+            source = source,
+            actions = NoFoodActions,
+            language = language,
+            today = today,
+            onMessage = {},
+            onWorkouts = {},
+            onHistory = {},
+        )
+    }
+
+    @Composable
+    private fun DiaryContent(
+        mode: FoodMode,
+        day: FoodDay,
+        previous: FoodDay?,
+        language: String = "ru",
+        norm: Norm? = null,
+        mealLists: List<MealList> = emptyList(),
+        stateFactory: () -> FoodState = { FoodState() },
+    ) {
+        val state = remember { stateFactory() }
+        val plain = if (language == "ru") {
+            listOf("Завтрак", "Обед", "Ужин", "Перекус")
+        } else {
+            listOf("Breakfast", "Lunch", "Dinner", "Snack")
+        }
+        val source = remember {
+            FoodSource(
+                mode = flowOf(mode),
+                plainMeals = flowOf(plain),
+                norms = flowOf(listOfNotNull(norm)),
+                mealLists = flowOf(mealLists),
+                day = { date ->
+                    flowOf(
+                        when {
+                            date == day.day -> day
+                            previous != null && date == previous.day -> previous
+                            else -> emptyDay(date)
+                        },
+                    )
+                },
+                previousDay = { date ->
+                    if (date == day.day) previous?.day else null
+                },
+            )
+        }
+        FoodHost(
+            state = state,
+            source = source,
+            actions = NoFoodActions,
+            language = language,
+            today = today,
+            onMessage = {},
+            onWorkouts = {},
+            onHistory = {},
+        )
+    }
+
+    @Test
+    fun foodFirstRu() = screenshots("food-first-ru") {
+        FoodContent(FoodScreen.FIRST, "ru")
+    }
+
+    @Test
+    fun foodFirstLargeRu() = screenshots(
+        name = "food-first-large-ru",
+        screens = listOf(TestScreen.BIG_FONT),
+    ) {
+        FoodContent(FoodScreen.FIRST, "ru")
+    }
+
+    @Test
+    fun foodMealsRu() = screenshots("food-meals-ru") {
+        FoodContent(FoodScreen.MEALS, "ru")
+    }
+
+    @Test
+    fun foodMealsEn() = screenshots(
+        name = "food-meals-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        FoodContent(FoodScreen.MEALS, "en")
+    }
+
+    @Test
+    fun foodDay() = screenshots(
+        name = "food-day",
+        screens = TestScreen.entries,
+    ) {
+        DiaryContent(
+            mode = FoodMode.NORM,
+            day = usualDay,
+            previous = usualPrevious,
+            norm = usualNorm,
+            mealLists = listOf(usualMealList),
+        )
+    }
+
+    @Test
+    fun foodDayOpen() = screenshots(
+        name = "food-day-open",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        DiaryContent(
+            mode = FoodMode.NORM,
+            day = usualDay,
+            previous = usualPrevious,
+            norm = usualNorm,
+            mealLists = listOf(usualMealList),
+            stateFactory = {
+                FoodState().apply { toggleMealOpen("Завтрак") }
+            },
+        )
+    }
+
+    @Test
+    fun foodDayPlain() = screenshots(
+        name = "food-day-plain",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        DiaryContent(
+            mode = FoodMode.PLAIN,
+            day = plainDay,
+            previous = usualPrevious,
+        )
+    }
+
+    @Test
+    fun foodDayPlainEn() = screenshots(
+        name = "food-day-plain-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        DiaryContent(
+            mode = FoodMode.PLAIN,
+            day = englishDay,
+            previous = englishPrevious,
+            language = "en",
+        )
+    }
+
+    @Test
+    fun foodPast() = screenshots(
+        name = "food-past",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        DiaryContent(
+            mode = FoodMode.NORM,
+            day = pastDay,
+            previous = pastPrevious,
+            norm = unusualNorm,
+            mealLists = listOf(pastMealList),
+            stateFactory = {
+                FoodState().apply { goPrevious(today) }
+            },
+        )
+    }
+
+    @Test
+    fun foodOver() = screenshots(
+        name = "food-over",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        DiaryContent(
+            mode = FoodMode.NORM,
+            day = overDay,
+            previous = usualPrevious,
+            norm = usualNorm,
+            mealLists = listOf(usualMealList),
+        )
+    }
+
+    private val addPreviousBreakfast = FoodDay(
+        day = yesterday,
+        entries = listOf(
+            entry("ab1", yesterday, "Завтрак", "Овсянка на молоке", grams(250), 1020, 40, 30, 130),
+            entry("ab2", yesterday, "Завтрак", "Банан", grams(120), 890, 11, 3, 228, position = 1),
+            entry("ab3", yesterday, "Завтрак", "Кофе с молоком", grams(200), 350, 75, 65, 50, 2, "coffee"),
+        ),
+        choice = null,
+        meals = null,
+        skippedMeals = emptyList(),
+        saved = null,
+    )
+
+    private val pickedDay = FoodDay(
+        day = today,
+        entries = listOf(
+            entry("pk1", today, "Завтрак", "Яйцо", grams(100), 1550, 126, 106, 11, 0, "egg-boiled"),
+            entry("pk2", today, "Завтрак", "Хлеб цельнозерновой", grams(40), 3700, 100, 75, 500, 1),
+        ),
+        choice = null,
+        meals = null,
+        skippedMeals = emptyList(),
+        saved = null,
+    )
+
+    private val editDay = FoodDay(
+        day = today,
+        entries = listOf(
+            entry("ed1", today, "Завтрак", "Омлет с сыром", grams(160), 1720, 75, 63, 12),
+            entry("ed2", today, "Завтрак", "Яйцо", grams(100), 1550, 126, 106, 11, 1, "egg-boiled"),
+            entry("ed3", today, "Завтрак", "Кофе чёрный", grams(200), 1, 1, 0, 0, 2, "coffee"),
+        ),
+        choice = null,
+        meals = null,
+        skippedMeals = emptyList(),
+        saved = null,
+    )
+
+    @Composable
+    private fun AddContent(
+        day: FoodDay,
+        previous: FoodDay?,
+        language: String = "ru",
+        hasNorm: Boolean = true,
+        stateFactory: () -> FoodState,
+    ) {
+        val state = remember { stateFactory() }
+        val plain = if (language == "ru") {
+            listOf("Завтрак", "Обед", "Ужин", "Перекус")
+        } else {
+            listOf("Breakfast", "Lunch", "Dinner", "Snack")
+        }
+        val mealList = if (language == "ru") {
+            usualMealList
+        } else {
+            MealList("ml1", "Main", listOf("Breakfast", "Lunch", "Dinner", "Snack"))
+        }
+        val norm = if (hasNorm) usualNorm.copy(name = if (language == "ru") "Обычная" else "Norm") else null
+        val source = remember(day, previous, language, hasNorm) {
+            FoodSource(
+                mode = flowOf(if (hasNorm) FoodMode.NORM else FoodMode.PLAIN),
+                plainMeals = flowOf(plain),
+                norms = flowOf(listOfNotNull(norm)),
+                mealLists = flowOf(if (hasNorm) listOf(mealList) else emptyList()),
+                day = { date ->
+                    flowOf(
+                        when {
+                            date == day.day -> day
+                            previous != null && date == previous.day -> previous
+                            else -> emptyDay(date)
+                        },
+                    )
+                },
+                previousDay = { date -> if (date == day.day) previous?.day else null },
+            )
+        }
+        FoodHost(
+            state = state,
+            source = source,
+            actions = NoFoodActions,
+            language = language,
+            today = today,
+            onMessage = {},
+            onWorkouts = {},
+            onHistory = {},
+        )
+    }
+
+    @Test
+    fun foodAdd() = screenshots(
+        name = "food-add",
+        screens = TestScreen.entries,
+    ) {
+        AddContent(
+            day = emptyDay(today),
+            previous = addPreviousBreakfast,
+            stateFactory = { FoodState().apply { openAdd(today, "Завтрак") } },
+        )
+    }
+
+    @Test
+    fun foodAddPicked() = screenshots(
+        name = "food-add-picked",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        AddContent(
+            day = pickedDay,
+            previous = addPreviousBreakfast,
+            stateFactory = { FoodState().apply { openAdd(today, "Завтрак") } },
+        )
+    }
+
+    @Test
+    fun foodEdit() = screenshots(
+        name = "food-edit",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        AddContent(
+            day = editDay,
+            previous = addPreviousBreakfast,
+            stateFactory = { FoodState().apply { openAdd(today, "Завтрак") } },
+        )
+    }
+
+    @Test
+    fun foodSearch() = screenshots(
+        name = "food-search",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        AddContent(
+            day = emptyDay(today),
+            previous = null,
+            stateFactory = {
+                FoodState().apply {
+                    openAdd(today, "Обед")
+                    changeAddQuery("рис")
+                }
+            },
+        )
+    }
+
+    @Test
+    fun foodPortion() = screenshots(
+        name = "food-portion",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.BIG_FONT),
+    ) {
+        AddContent(
+            day = emptyDay(today),
+            previous = null,
+            stateFactory = {
+                FoodState().apply {
+                    openAdd(today, "Завтрак")
+                    showPortion(
+                        newPortionSheet(
+                            day = today,
+                            meal = "Завтрак",
+                            ref = "egg-boiled",
+                            name = "Яйцо",
+                            state = "варёное",
+                            nutrients = Nutrients(1550, 126, 106, 11),
+                            units = listOf(FoodUnit(FoodUnitKind.PIECE, 500), FoodUnit.GRAM),
+                            amount = 1000,
+                            language = "ru",
+                        ),
+                    )
+                }
+            },
+        )
+    }
+
+    @Test
+    fun foodNumbers() = screenshots(
+        name = "food-numbers",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.BIG_FONT),
+    ) {
+        AddContent(
+            day = emptyDay(today),
+            previous = null,
+            stateFactory = {
+                FoodState().apply {
+                    openAdd(today, "Обед")
+                    openNumbers(today, "Обед")
+                    changeNumbersProtein("20")
+                    changeNumbersFat("10")
+                    changeNumbersCarbs("30")
+                }
+            },
+        )
+    }
+
+    @Test
+    fun foodAddEn() = screenshots(
+        name = "food-add-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        AddContent(
+            day = emptyDay(today),
+            previous = FoodDay(
+                day = yesterday,
+                entries = listOf(
+                    entry("en1", yesterday, "Breakfast", "Oatmeal", grams(250), 1020, 40, 30, 130),
+                    entry("en2", yesterday, "Breakfast", "Banana", grams(120), 890, 11, 3, 228, 1),
+                ),
+                choice = null,
+                meals = null,
+                skippedMeals = emptyList(),
+                saved = null,
+            ),
+            language = "en",
+            stateFactory = { FoodState().apply { openAdd(today, "Breakfast") } },
+        )
+    }
+}

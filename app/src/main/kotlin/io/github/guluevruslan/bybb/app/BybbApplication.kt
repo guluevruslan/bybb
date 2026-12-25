@@ -8,15 +8,20 @@ import io.github.guluevruslan.bybb.app.signal.SignalSchedule
 import io.github.guluevruslan.bybb.data.BodyRepository
 import io.github.guluevruslan.bybb.data.BybbDatabase
 import io.github.guluevruslan.bybb.data.ExerciseRepository
+import io.github.guluevruslan.bybb.data.FoodRepository
+import io.github.guluevruslan.bybb.data.NormRepository
 import io.github.guluevruslan.bybb.data.ProgramRepository
 import io.github.guluevruslan.bybb.data.SettingRepository
 import io.github.guluevruslan.bybb.data.WorkoutRepository
 import io.github.guluevruslan.bybb.data.openDatabase
+import io.github.guluevruslan.bybb.ui.food.trainingDaysRule
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
@@ -36,6 +41,28 @@ class BybbApplication : Application() {
             Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
         }
     }
+
+    val food: FoodRepository by lazy {
+        FoodRepository(database, today = { todayDate() }, trainingDays = { trainingDays() })
+    }
+
+    val norms: NormRepository by lazy {
+        NormRepository(database, today = { todayDate() }, trainingDays = { trainingDays() })
+    }
+
+    internal fun todayDate(): LocalDate =
+        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+
+    /**
+     * A training day has a planned workout in the calendar or a finished workout. A day
+     * removed from the plan by hand is not a training day.
+     */
+    private suspend fun trainingDays(): (LocalDate) -> Boolean =
+        trainingDaysRule(
+            today = todayDate(),
+            programs = programs.programs.first(),
+            history = workouts.history.first(),
+        )
 
     /** The process scope used by reminder broadcasts and flows. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

@@ -1,0 +1,881 @@
+package io.github.guluevruslan.bybb.data
+
+import androidx.room3.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.github.guluevruslan.bybb.core.food.DayChoice
+import io.github.guluevruslan.bybb.core.food.Eaten
+import io.github.guluevruslan.bybb.core.food.FoodTotals
+import io.github.guluevruslan.bybb.core.food.Macros
+import io.github.guluevruslan.bybb.core.food.MealList
+import io.github.guluevruslan.bybb.core.food.NormDays
+import io.github.guluevruslan.bybb.core.food.Nutrients
+import io.github.guluevruslan.bybb.core.food.SavedDay
+import io.github.guluevruslan.bybb.core.food.SavedNorm
+import io.github.guluevruslan.bybb.core.food.UsedFood
+import io.github.guluevruslan.bybb.core.food.dishNutrients
+import io.github.guluevruslan.bybb.core.food.DishPart as CoreDishPart
+import io.github.guluevruslan.bybb.core.food.eaten
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+
+class FoodRepositoryTest {
+    private val today = LocalDate(2026, 6, 15)
+    private val tomorrow = today.plus(1, DateTimeUnit.DAY)
+    private val yesterday = today.minus(1, DateTimeUnit.DAY)
+
+    private fun daysAgo(days: Int): LocalDate = today.minus(days, DateTimeUnit.DAY)
+
+    private val egg = Nutrients(1430, 126, 95, 7)
+    private val eggItem = FoodToLog(
+        foodRef = "egg",
+        name = "Egg",
+        state = "boiled",
+        amount = 1000,
+        nutrients = egg,
+    )
+
+    private fun open(): BybbDatabase =
+        Room.inMemoryDatabaseBuilder<BybbDatabase>()
+            .setDriver(BundledSQLiteDriver())
+            .build()
+
+    private class Counter {
+        var value = 0
+        fun next(): String = "id${value++}"
+    }
+
+    private fun repository(db: BybbDatabase, counter: Counter = Counter()): FoodRepository =
+        FoodRepository(
+            database = db,
+            newId = { counter.next() },
+            now = { 1_000L },
+            today = { today },
+        )
+
+    @Test
+    fun addKeepsSnapshotAndOrderInsideMeal() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val first = repo.add(
+                today,
+                "Lunch",
+                listOf(
+                    eggItem,
+                    FoodToLog(
+                        foodRef = "rice",
+                        name = "Rice",
+                        amount = 500,
+                        nutrients = Nutrients(1300, 27, 3, 280),
+                    ),
+                ),
+            )
+            val third = repo.add(today, "Lunch", eggItem.copy(name = "Egg boiled"))
+
+            val day = repo.day(today).first()
+            assertEquals(listOf("Lunch"), day.entries.map { it.meal }.distinct())
+            assertEquals(listOf(0, 1, 2), day.entries.map { it.position })
+            assertEquals(first + third, day.entries.map { it.id })
+            assertEquals(listOf("Egg", "Rice", "Egg boiled"), day.entries.map { it.name })
+            assertEquals("boiled", day.entries.first().state)
+            assertEquals(egg, day.entries.first().nutrients)
+            assertEquals(1000, day.entries.first().amount)
+            assertNull(day.entries.first().totals)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun updateAmountChangesOnlyTheAmount() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val id = repo.add(today, "Breakfast", eggItem)
+            repo.updateAmount(id, 1500)
+
+            val entry = repo.day(today).first().entries.single()
+            assertEquals(1500, entry.amount)
+            assertEquals(egg, entry.nutrients)
+            assertEquals("Egg", entry.name)
+            val expected = eaten(egg, 1500)
+            assertEquals(expected, entry.eaten)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun futureDaysAreRefused() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            assertFailsWith<IllegalArgumentException> { repo.add(tomorrow, "Breakfast", eggItem) }
+            assertFailsWith<IllegalArgumentException> {
+                repo.addNumbers(tomorrow, "Snack", FoodTotals(1000))
+            }
+            assertFailsWith<IllegalArgumentException> {
+                repo.copyMeal(today, "Breakfast", tomorrow, "Lunch")
+            }
+            assertFailsWith<IllegalArgumentException> { repo.setChoice(tomorrow, DayChoice.WithoutNorm) }
+            assertFailsWith<IllegalArgumentException> { repo.setDayMeals(tomorrow, listOf("Brunch")) }
+            assertFailsWith<IllegalArgumentException> { repo.setSkipped(tomorrow, listOf("Lunch")) }
+            assertFailsWith<IllegalArgumentException> {
+                repo.restore(
+                    FoodLogEntry(
+                        id = "x",
+                        day = tomorrow,
+                        meal = "Breakfast",
+                        position = 0,
+                        foodRef = "egg",
+                        name = "Egg",
+                        state = null,
+                        amount = 1000,
+                        nutrients = egg,
+                        totals = null,
+                        createdAt = 1_000L,
+                    ),
+                )
+            }
+            assertFailsWith<IllegalArgumentException> {
+                repo.add(today, "Breakfast", emptyList())
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun addNumbersStoresTotalsEntry() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val totals = FoodTotals(3500, 126, 95, 7)
+            val id = repo.addNumbers(today, "Snack", totals, name = "Numbers")
+
+            val entry = repo.day(today).first().entries.single()
+            assertEquals(id, entry.id)
+            assertEquals("Numbers", entry.name)
+            assertNull(entry.foodRef)
+            assertNull(entry.amount)
+            assertNotNull(entry.totals)
+            assertNull(entry.nutrients)
+            assertEquals(totals, entry.totals)
+            assertEquals(totals.toEaten(), entry.eaten)
+            assertEquals(350, entry.eaten.kcalRounded())
+            assertFailsWith<IllegalArgumentException> { repo.updateAmount(id, 500) }
+
+            val onlyKcal = FoodTotals(500)
+            val kcalId = repo.addNumbers(today, "Snack", onlyKcal, name = "Kcal")
+            val removed = repo.remove(kcalId)
+            assertEquals(onlyKcal, removed.totals)
+            assertEquals(1, removed.eaten.incomplete)
+            repo.restore(removed)
+            val restored = repo.day(today).first().entries.first { it.id == kcalId }
+            assertEquals(onlyKcal, restored.totals)
+            assertEquals(50, restored.eaten.kcalRounded())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun largeNumbersEntrySurvivesAddReadCopyRemoveAndRestore() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val lunch = FoodTotals(kcal = 12_000, protein = 400, fat = 500, carbs = 1_500)
+            val id = repo.addNumbers(yesterday, "Lunch", lunch, name = "Lunch numbers")
+
+            val read = repo.day(yesterday).first().entries.single()
+            assertEquals(id, read.id)
+            assertEquals(lunch, read.totals)
+            assertNull(read.nutrients)
+            assertNull(read.amount)
+            assertEquals(1200, read.eaten.kcalRounded())
+            assertEquals(150, read.eaten.carbsGrams())
+
+            val copied = repo.copyMeal(yesterday, "Lunch", today, "Lunch")
+            assertEquals(1, copied.size)
+            val copy = repo.day(today).first().entries.single()
+            assertEquals(lunch, copy.totals)
+            assertEquals("Lunch numbers", copy.name)
+            assertEquals(1200, copy.eaten.kcalRounded())
+
+            val removed = repo.remove(copied.single())
+            assertEquals(lunch, removed.totals)
+            assertTrue(repo.day(today).first().entries.isEmpty())
+
+            repo.restore(removed)
+            val restored = repo.day(today).first().entries.single()
+            assertEquals(removed, restored)
+            assertEquals(lunch, restored.totals)
+            assertEquals(1200, restored.eaten.kcalRounded())
+            assertEquals(150, restored.eaten.carbsGrams())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun removeAndRestoreUndoAtSamePosition() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val ids = repo.add(
+                today,
+                "Dinner",
+                listOf(
+                    eggItem.copy(name = "A"),
+                    eggItem.copy(name = "B"),
+                    eggItem.copy(name = "C"),
+                ),
+            )
+            val before = repo.day(today).first().entries
+
+            val removed = repo.remove(ids[1])
+            assertEquals("B", removed.name)
+            assertEquals(1, removed.position)
+            assertEquals(listOf("A", "C"), repo.day(today).first().entries.map { it.name })
+            assertEquals(listOf(0, 2), repo.day(today).first().entries.map { it.position })
+
+            repo.restore(removed)
+            val after = repo.day(today).first().entries
+            assertEquals(before, after)
+            assertEquals(listOf("A", "B", "C"), after.map { it.name })
+            assertEquals(listOf(0, 1, 2), after.map { it.position })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun copyMealAppendsCopiesWithNewIds() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val sourceIds = repo.add(
+                yesterday,
+                "Breakfast",
+                listOf(eggItem.copy(name = "A"), eggItem.copy(name = "B")),
+            )
+            repo.add(today, "Breakfast", eggItem.copy(name = "Existing"))
+
+            val copiedIds = repo.copyMeal(yesterday, "Breakfast", today, "Breakfast")
+
+            assertEquals(2, copiedIds.size)
+            assertTrue(copiedIds.none { it in sourceIds })
+            val entries = repo.day(today).first().entries
+            assertEquals(listOf("Existing", "A", "B"), entries.map { it.name })
+            assertEquals(listOf(0, 1, 2), entries.map { it.position })
+            assertEquals(copiedIds, entries.drop(1).map { it.id })
+            assertEquals(listOf(1000, 1000), entries.drop(1).map { it.amount })
+            assertEquals(egg, entries.drop(1).first().nutrients)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun dayMealsAndSkippedMealsAreStored() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            assertNull(repo.day(today).first().meals)
+            assertTrue(repo.day(today).first().skippedMeals.isEmpty())
+
+            repo.setDayMeals(today, listOf("Brunch", "Dinner"))
+            repo.setSkipped(today, listOf("Lunch", "Snack"))
+            val day = repo.day(today).first()
+            assertEquals(listOf("Brunch", "Dinner"), day.meals)
+            assertEquals(listOf("Lunch", "Snack"), day.skippedMeals)
+
+            repo.setDayMeals(today, null)
+            repo.setSkipped(today, emptyList())
+            val cleared = repo.day(today).first()
+            assertNull(cleared.meals)
+            assertTrue(cleared.skippedMeals.isEmpty())
+
+            assertFailsWith<IllegalArgumentException> {
+                repo.setDayMeals(today, listOf("Brunch", "brunch"))
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun choiceOfPastDayRewritesSnapshot() = runTest {
+        val db = open()
+        try {
+            val norms = NormRepository(db, today = { today })
+            val food = repository(db)
+            val listId = norms.saveMealList(MealList("", "Main", listOf("Breakfast", "Lunch")))
+            val firstMacros = Macros(100, 50, 100)
+            val secondMacros = Macros(200, 60, 80)
+            val first = norms.saveNorm(
+                name = "First",
+                color = 0x1F3FD6,
+                macros = firstMacros,
+                mealListId = listId,
+                days = NormDays.EveryDay,
+            )
+            food.add(yesterday, "Breakfast", eggItem)
+            norms.freezePastDays()
+            assertEquals(
+                SavedDay.WithNorm(SavedNorm("First", 0x1F3FD6, firstMacros)),
+                food.day(yesterday).first().saved,
+            )
+
+            val second = norms.saveNorm(
+                name = "Second",
+                color = 0xC4232A,
+                macros = secondMacros,
+                mealListId = listId,
+                days = NormDays.EveryDay,
+            )
+            // Changing the norms does not touch the saved past by itself.
+            assertEquals(
+                SavedDay.WithNorm(SavedNorm("First", 0x1F3FD6, firstMacros)),
+                food.day(yesterday).first().saved,
+            )
+
+            // A new choice for yesterday rewrites the snapshot.
+            food.setChoice(yesterday, DayChoice.Norm(second))
+            assertEquals(
+                SavedDay.WithNorm(SavedNorm("Second", 0xC4232A, secondMacros)),
+                food.day(yesterday).first().saved,
+            )
+
+            // Editing the chosen norm today does not change yesterday.
+            val thirdMacros = Macros(300, 70, 90)
+            norms.saveNorm(
+                id = second,
+                name = "Second",
+                color = 0xC4232A,
+                macros = thirdMacros,
+                mealListId = listId,
+                days = NormDays.EveryDay,
+                daysGiven = false,
+            )
+            assertEquals(
+                SavedDay.WithNorm(SavedNorm("Second", 0xC4232A, secondMacros)),
+                food.day(yesterday).first().saved,
+            )
+
+            // No choice: the snapshot is the owner of the day as it is now.
+            food.setChoice(yesterday, null)
+            assertEquals(
+                SavedDay.WithNorm(SavedNorm("Second", 0xC4232A, thirdMacros)),
+                food.day(yesterday).first().saved,
+            )
+            assertNull(food.day(yesterday).first().choice)
+
+            // Without a norm.
+            food.setChoice(yesterday, DayChoice.WithoutNorm)
+            assertEquals(SavedDay.NoNorm, food.day(yesterday).first().saved)
+            assertEquals(DayChoice.WithoutNorm, food.day(yesterday).first().choice)
+
+            // Today stores the choice without a snapshot.
+            food.setChoice(today, DayChoice.Norm(first))
+            assertEquals(DayChoice.Norm(first), food.day(today).first().choice)
+            assertNull(food.day(today).first().saved)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun rangeSumsExactEatenWithSavedSnapshots() = runTest {
+        val db = open()
+        try {
+            val norms = NormRepository(db, today = { today })
+            val food = repository(db)
+            val listId = norms.saveMealList(MealList("", "Main", listOf("Breakfast", "Lunch")))
+            val macros = Macros(100, 50, 100)
+            norms.saveNorm(
+                name = "Main",
+                color = 0x0B7A53,
+                macros = macros,
+                mealListId = listId,
+                days = NormDays.EveryDay,
+            )
+            food.add(yesterday, "Breakfast", eggItem)
+            food.add(
+                today,
+                "Breakfast",
+                listOf(eggItem.copy(amount = 550), eggItem.copy(amount = 175)),
+            )
+            food.addNumbers(today, "Snack", FoodTotals(500))
+            norms.freezePastDays()
+            food.setChoice(daysAgo(3), DayChoice.WithoutNorm)
+
+            val sums = food.range(daysAgo(5), today).first()
+            assertEquals(listOf(daysAgo(3), yesterday, today), sums.map { it.day })
+
+            assertEquals(Eaten.ZERO, sums[0].eaten)
+            assertEquals(SavedDay.NoNorm, sums[0].saved)
+            assertEquals(eaten(egg, 1000), sums[1].eaten)
+            assertEquals(
+                SavedDay.WithNorm(SavedNorm("Main", 0x0B7A53, macros)),
+                sums[1].saved,
+            )
+            val expectedToday = eaten(egg, 725) + FoodTotals(500).toEaten()
+            assertEquals(expectedToday, sums[2].eaten)
+            assertNull(sums[2].saved)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun previousDayAndHistory() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            repo.add(daysAgo(5), "Breakfast", eggItem)
+            repo.add(daysAgo(2), "Breakfast", eggItem)
+            repo.addNumbers(daysAgo(1), "Snack", FoodTotals(500))
+
+            assertEquals(daysAgo(5), repo.previousDay(daysAgo(2)))
+            assertEquals(daysAgo(2), repo.previousDay(daysAgo(1)))
+            assertEquals(daysAgo(1), repo.previousDay(today))
+            assertNull(repo.previousDay(daysAgo(5)))
+
+            val all = repo.history(daysAgo(30)).first()
+            assertEquals(
+                setOf(
+                    UsedFood("egg", "Breakfast", daysAgo(5), 1000),
+                    UsedFood("egg", "Breakfast", daysAgo(2), 1000),
+                ),
+                all.toSet(),
+            )
+
+            // Entries before the requested day are not read.
+            val recent = repo.history(daysAgo(3)).first()
+            assertEquals(listOf(UsedFood("egg", "Breakfast", daysAgo(2), 1000)), recent)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun productsAndDishesExcludeArchivedAndKeepOldEntries() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val productId = repo.saveProduct(
+                OwnProduct(
+                    name = "Cottage",
+                    nutrients = Nutrients(1200, 160, 50, 30),
+                    portion = 1500,
+                ),
+            )
+            assertTrue(productId.startsWith("own:"))
+            assertEquals(listOf("Cottage"), repo.products.first().map { it.name })
+
+            val dish = Dish(
+                name = "Omelette",
+                totalWeight = 2500,
+                portion = 2000,
+                parts = listOf(
+                    DishPart("egg", "Egg", 2000, egg),
+                    DishPart(productId, "Cottage", 1000, Nutrients(1200, 160, 50, 30)),
+                ),
+            )
+            val expectedDish = dishNutrients(
+                listOf(
+                    CoreDishPart(egg, 2000),
+                    CoreDishPart(Nutrients(1200, 160, 50, 30), 1000),
+                ),
+                2500,
+            )
+            assertEquals(expectedDish, dish.nutrients)
+            val dishId = repo.saveDish(dish)
+            assertTrue(dishId.startsWith("dish:"))
+            assertEquals(listOf(expectedDish), repo.dishes.first().map { it.nutrients })
+
+            repo.add(today, "Breakfast", FoodToLog(dishId, "Omelette", amount = 1000, nutrients = expectedDish))
+
+            repo.archiveProduct(productId)
+            repo.archiveDish(dishId)
+            assertTrue(repo.products.first().isEmpty())
+            assertTrue(repo.dishes.first().isEmpty())
+            val entry = repo.day(today).first().entries.single()
+            assertEquals("Omelette", entry.name)
+            assertEquals(expectedDish, entry.nutrients)
+
+            // Saving with a known id updates the dish.
+            val saved = repo.saveDish(dish.copy(id = dishId, name = "Omelette 2"))
+            assertEquals(dishId, saved)
+            assertEquals("Omelette 2", repo.dishes.first().single().name)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun countEntriesAndRecalculationBorders() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val old = Nutrients(1000, 100, 100, 100)
+            val productId = repo.saveProduct(OwnProduct(name = "P", nutrients = old, portion = 100))
+            val refs = listOf(today, daysAgo(7), daysAgo(8), daysAgo(30), daysAgo(31))
+            for (day in refs) {
+                repo.add(day, "Breakfast", FoodToLog(productId, "P", amount = 1000, nutrients = old))
+            }
+
+            val counts = repo.countEntries(productId, today)
+            assertEquals(EntryCounts(sevenDays = 2, thirtyDays = 4, allTime = 5), counts)
+
+            val seven = Nutrients(2000, 200, 50, 50)
+            repo.updateProduct(
+                OwnProduct(id = productId, name = "P", nutrients = seven, portion = 100),
+                Recalculate.DAYS7,
+                today,
+            )
+            assertEquals(seven, nutrientsOn(repo, today))
+            assertEquals(seven, nutrientsOn(repo, daysAgo(7)))
+            assertEquals(old, nutrientsOn(repo, daysAgo(8)))
+            assertEquals(old, nutrientsOn(repo, daysAgo(30)))
+            assertEquals(old, nutrientsOn(repo, daysAgo(31)))
+            assertEquals("P", repo.day(today).first().entries.single().name)
+
+            val thirty = Nutrients(3000, 300, 60, 60)
+            repo.updateProduct(
+                OwnProduct(id = productId, name = "P", nutrients = thirty, portion = 100),
+                Recalculate.DAYS30,
+                today,
+            )
+            assertEquals(thirty, nutrientsOn(repo, today))
+            assertEquals(thirty, nutrientsOn(repo, daysAgo(8)))
+            assertEquals(thirty, nutrientsOn(repo, daysAgo(30)))
+            assertEquals(old, nutrientsOn(repo, daysAgo(31)))
+
+            val all = Nutrients(4000, 400, 70, 70)
+            repo.updateProduct(
+                OwnProduct(id = productId, name = "P", nutrients = all, portion = 100),
+                Recalculate.ALL,
+                today,
+            )
+            assertEquals(all, nutrientsOn(repo, daysAgo(31)))
+
+            val not = Nutrients(5000, 500, 80, 80)
+            repo.updateProduct(
+                OwnProduct(id = productId, name = "P", nutrients = not, portion = 100),
+                Recalculate.NOT,
+                today,
+            )
+            assertEquals(all, nutrientsOn(repo, today))
+            assertEquals(all, nutrientsOn(repo, daysAgo(31)))
+            assertEquals(not, repo.products.first().single().nutrients)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun correctedProductUpdatesContainingDishesAndTheirEntries() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val old = Nutrients(1000, 100, 100, 100)
+            val productId = repo.saveProduct(OwnProduct(name = "P", nutrients = old, portion = 100))
+            val dish = Dish(
+                name = "Dish",
+                totalWeight = 2000,
+                portion = 1000,
+                parts = listOf(
+                    DishPart(productId, "P", 2000, old),
+                    DishPart("egg", "Egg", 1000, egg),
+                ),
+            )
+            val dishId = repo.saveDish(dish)
+            val oldDish = dish.nutrients
+            repo.add(today, "Lunch", FoodToLog(productId, "P", amount = 1000, nutrients = old))
+            repo.add(today, "Lunch", FoodToLog(dishId, "Dish logged", amount = 1000, nutrients = oldDish))
+            repo.add(daysAgo(8), "Lunch", FoodToLog(dishId, "Dish logged", amount = 1000, nutrients = oldDish))
+
+            val newProduct = Nutrients(2000, 200, 100, 100)
+            repo.updateProduct(
+                OwnProduct(id = productId, name = "P", nutrients = newProduct, portion = 100),
+                Recalculate.DAYS7,
+                today,
+            )
+            val newDish = dishNutrients(
+                listOf(
+                    CoreDishPart(newProduct, 2000),
+                    CoreDishPart(egg, 1000),
+                ),
+                2000,
+            )
+            assertNotEquals(oldDish, newDish)
+            assertEquals(
+                newProduct,
+                repo.day(today).first().entries.first { it.foodRef == productId }.nutrients,
+            )
+            val entriesToday = repo.day(today).first().entries
+            val dishToday = entriesToday.first { it.foodRef == dishId }
+            assertEquals(newDish, dishToday.nutrients)
+            assertEquals("Dish logged", dishToday.name)
+            val oldDishEntry = repo.day(daysAgo(8)).first().entries.single()
+            assertEquals(oldDish, oldDishEntry.nutrients)
+
+            // The dish definition gets the new product snapshot even without recalculation.
+            val newer = Nutrients(3000, 300, 100, 100)
+            repo.updateProduct(
+                OwnProduct(id = productId, name = "P", nutrients = newer, portion = 100),
+                Recalculate.NOT,
+                today,
+            )
+            val storedDish = repo.dishes.first().single()
+            assertEquals(newer, storedDish.parts.first { it.foodRef == productId }.nutrients)
+            val newerDish = dishNutrients(
+                listOf(
+                    CoreDishPart(newer, 2000),
+                    CoreDishPart(egg, 1000),
+                ),
+                2000,
+            )
+            assertEquals(newerDish, storedDish.nutrients)
+            // Entries keep what they were logged with.
+            assertEquals(newDish, repo.day(today).first().entries.first { it.foodRef == dishId }.nutrients)
+            assertEquals(oldDish, repo.day(daysAgo(8)).first().entries.single().nutrients)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun updateDishRecalculatesItsEntriesForThePeriod() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val dish = Dish(
+                name = "Omelette",
+                totalWeight = 1000,
+                portion = 1000,
+                parts = listOf(DishPart("egg", "Egg", 1000, egg)),
+            )
+            val dishId = repo.saveDish(dish)
+            val oldDish = dish.nutrients
+            repo.add(today, "Breakfast", FoodToLog(dishId, "Omelette", amount = 1000, nutrients = oldDish))
+            repo.add(daysAgo(8), "Breakfast", FoodToLog(dishId, "Omelette", amount = 1000, nutrients = oldDish))
+
+            val richer = Nutrients(2000, 200, 150, 10)
+            val changed = dish.copy(
+                id = dishId,
+                parts = listOf(
+                    DishPart("egg", "Egg", 1000, egg),
+                    DishPart("butter", "Butter", 1000, richer),
+                ),
+                totalWeight = 2000,
+            )
+            repo.updateDish(changed, Recalculate.DAYS7, today)
+
+            val newDish = changed.nutrients
+            val todayEntry = repo.day(today).first().entries.single()
+            assertEquals(newDish, todayEntry.nutrients)
+            assertEquals("Omelette", todayEntry.name)
+            assertEquals(oldDish, repo.day(daysAgo(8)).first().entries.single().nutrients)
+
+            assertFailsWith<IllegalArgumentException> {
+                repo.updateDish(changed.copy(id = "dish:missing"), Recalculate.NOT, today)
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun brokenRowsAreReadWithoutCrash() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val validProduct = repo.saveProduct(
+                OwnProduct(name = "Good", nutrients = Nutrients(1000, 100, 50, 20), portion = 100),
+            )
+            val dao = db.foodDao()
+            dao.insertProduct(
+                FoodProductEntity(id = "own:bad", name = "Bad", kcal = 99_999, portion = 100),
+            )
+            val goodId = repo.add(today, "Breakfast", eggItem)
+            dao.insertEntries(
+                listOf(
+                    FoodEntryEntity(
+                        id = "broken1",
+                        day = today.toEpochDays().toInt(),
+                        meal = "Breakfast",
+                        position = 1,
+                        name = "Broken",
+                        kcal = -5,
+                        amount = 1000,
+                        createdAt = 1_000L,
+                    ),
+                    FoodEntryEntity(
+                        id = "partial",
+                        day = today.toEpochDays().toInt(),
+                        meal = "Breakfast",
+                        position = 2,
+                        name = "Partial",
+                        kcal = 500,
+                        protein = 10,
+                        amount = 1000,
+                        createdAt = 1_000L,
+                    ),
+                    FoodEntryEntity(
+                        id = "broken-number",
+                        day = today.toEpochDays().toInt(),
+                        meal = "Breakfast",
+                        position = 3,
+                        name = "Broken numbers",
+                        kcal = 100_000,
+                        total = true,
+                        createdAt = 1_100L,
+                    ),
+                    FoodEntryEntity(
+                        id = "partial-number",
+                        day = today.toEpochDays().toInt(),
+                        meal = "Breakfast",
+                        position = 4,
+                        name = "Partial numbers",
+                        kcal = 500,
+                        protein = 10,
+                        total = true,
+                        createdAt = 1_200L,
+                    ),
+                ),
+            )
+            dao.putDayRow(
+                FoodDayEntity(
+                    day = today.toEpochDays().toInt(),
+                    saved = true,
+                    savedName = "Partial snapshot",
+                    choice = "missing-norm",
+                ),
+            )
+
+            assertEquals(listOf(validProduct), repo.products.first().map { it.id })
+            val day = repo.day(today).first()
+            assertEquals(listOf(goodId, "partial", "partial-number"), day.entries.map { it.id })
+            val partial = day.entries.first { it.id == "partial" }
+            assertEquals(500, partial.nutrients?.kcal)
+            assertNull(partial.nutrients?.protein)
+            assertNull(partial.totals)
+            val partialNumber = day.entries.first { it.id == "partial-number" }
+            assertEquals(FoodTotals(500), partialNumber.totals)
+            assertEquals(50, partialNumber.eaten.kcalRounded())
+            assertNull(partialNumber.nutrients)
+            assertEquals(SavedDay.NoNorm, day.saved)
+            assertEquals(DayChoice.Norm("missing-norm"), day.choice)
+
+            val sums = repo.range(today, today).first()
+            assertEquals(1, sums.size)
+            assertEquals(
+                eaten(egg, 1000) + eaten(Nutrients(500), 1000) + FoodTotals(500).toEaten(),
+                sums.single().eaten,
+            )
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun dishOfDishAndTooSmallCookedWeightAreRefused() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val productId = repo.saveProduct(
+                OwnProduct(name = "P", nutrients = Nutrients(1000, 100, 100, 100), portion = 1000),
+            )
+            val dishId = repo.saveDish(
+                Dish(
+                    name = "Base",
+                    portion = 1000,
+                    parts = listOf(DishPart(productId, "P", 1000, Nutrients(1000, 100, 100, 100))),
+                ),
+            )
+            assertFailsWith<IllegalArgumentException> {
+                repo.saveDish(
+                    Dish(
+                        name = "Nested",
+                        portion = 1000,
+                        parts = listOf(DishPart(dishId, "Base", 1000, Nutrients(1000, 100, 100, 100))),
+                    ),
+                )
+            }
+            assertFailsWith<IllegalArgumentException> {
+                repo.updateDish(
+                    Dish(
+                        id = dishId,
+                        name = "Base",
+                        portion = 1000,
+                        parts = listOf(DishPart(dishId, "Base", 1000, Nutrients(1000, 100, 100, 100))),
+                    ),
+                    Recalculate.NOT,
+                    today,
+                )
+            }
+            // 100 g of 900 kcal/100 g cooked down to 50 g would be 1800 kcal/100 g.
+            val tooSmall = Dish(
+                name = "Tiny",
+                totalWeight = 500,
+                portion = 500,
+                parts = listOf(DishPart("egg", "Egg", 1000, Nutrients(9000, 1000, 1000, 1000))),
+            )
+            assertFailsWith<IllegalArgumentException> { repo.saveDish(tooSmall) }
+            assertTrue(repo.dishes.first().map { it.id } == listOf(dishId))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun correctingAProductInADishAboveTheLimitsDoesNotThrow() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val old = Nutrients(1000, 100, 100, 100)
+            val productId = repo.saveProduct(OwnProduct(name = "P", nutrients = old, portion = 1000))
+            val dishId = repo.saveDish(
+                Dish(
+                    name = "Dish",
+                    totalWeight = 500,
+                    portion = 500,
+                    parts = listOf(DishPart(productId, "P", 1000, old)),
+                ),
+            )
+            val before = repo.dishes.first().single()
+            assertEquals(2000, before.nutrients.kcal)
+            repo.add(today, "Lunch", FoodToLog(dishId, "Dish", amount = 500, nutrients = before.nutrients))
+
+            val high = Nutrients(9000, 1000, 1000, 1000)
+            repo.updateProduct(OwnProduct(id = productId, name = "P", nutrients = high, portion = 1000), Recalculate.ALL, today)
+
+            val after = repo.dishes.first().single()
+            assertEquals(Nutrients.MAX_KCAL, after.nutrients.kcal)
+            assertEquals(Nutrients.MAX_MACRO, after.nutrients.protein)
+            val entry = repo.day(today).first().entries.single()
+            assertEquals(Nutrients.MAX_KCAL, entry.nutrients?.kcal)
+            assertEquals(Nutrients.MAX_MACRO, entry.nutrients?.protein)
+        } finally {
+            db.close()
+        }
+    }
+
+    private suspend fun nutrientsOn(repo: FoodRepository, day: LocalDate): Nutrients =
+        assertNotNull(repo.day(day).first().entries.single().nutrients)
+}

@@ -47,6 +47,7 @@ fun TextSheet(
     onClose: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    error: String? = null,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -86,6 +87,19 @@ fun TextSheet(
         },
     ) {
         SheetTitle(title)
+        if (error != null) {
+            Text(
+                text = error,
+                modifier = Modifier.fillMaxWidth(),
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W500,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                ),
+                color = colors.destructiveText,
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()

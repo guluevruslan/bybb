@@ -50,10 +50,13 @@ import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.SettingActions
 import io.github.guluevruslan.bybb.ui.WorkoutActions
 import io.github.guluevruslan.bybb.ui.body.BodyActions
+import io.github.guluevruslan.bybb.ui.food.FoodSource
+import io.github.guluevruslan.bybb.ui.food.trainingDaysRule
 import io.github.guluevruslan.bybb.ui.rememberAppState
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -369,6 +372,50 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            val foodSource = remember {
+                FoodSource(
+                    products = app.food.products,
+                    dishes = app.food.dishes,
+                    history = app.food::history,
+                    day = app.food::day,
+                    range = app.food::range,
+                    previousDay = app.food::previousDay,
+                    addItems = { day, meal, items -> app.food.add(day, meal, items) },
+                    addItem = { day, meal, item -> app.food.add(day, meal, item) },
+                    addNumbers = app.food::addNumbers,
+                    updateAmount = app.food::updateAmount,
+                    remove = app.food::remove,
+                    restore = app.food::restore,
+                    copyMeal = app.food::copyMeal,
+                    setChoice = app.food::setChoice,
+                    setDayMeals = app.food::setDayMeals,
+                    setSkipped = app.food::setSkipped,
+                    saveProduct = app.food::saveProduct,
+                    updateProduct = app.food::updateProduct,
+                    archiveProduct = app.food::archiveProduct,
+                    saveDish = app.food::saveDish,
+                    updateDish = app.food::updateDish,
+                    archiveDish = app.food::archiveDish,
+                    countEntries = app.food::countEntries,
+                    norms = app.norms.norms,
+                    mealLists = app.norms.mealLists,
+                    trainingDays = combine(
+                        app.programs.programs,
+                        app.workouts.history,
+                    ) { programList, history ->
+                        trainingDaysRule(app.todayDate(), programList, history)
+                    },
+                    mode = app.norms.mode,
+                    plainMeals = app.norms.plainMeals,
+                    saveNorm = app.norms::saveNorm,
+                    deleteNorm = app.norms::deleteNorm,
+                    saveMealList = app.norms::saveMealList,
+                    deleteMealList = app.norms::deleteMealList,
+                    setMode = app.norms::setMode,
+                    setPlainMeals = app.norms::setPlainMeals,
+                    freezePastDays = app.norms::freezePastDays,
+                )
+            }
             BackHandler(enabled = state.canGoBack) { state.back() }
             val dark = when (currentSettings.theme) {
                 ThemeChoice.SYSTEM -> isSystemInDarkTheme()
@@ -439,6 +486,7 @@ class MainActivity : ComponentActivity() {
                 bodyProfile = app.body.profile,
                 bodyRecords = app.body.records,
                 bodyActions = bodyActions,
+                foodSource = foodSource,
             )
         }
     }
