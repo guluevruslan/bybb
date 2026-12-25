@@ -240,6 +240,27 @@ class WorkoutAddTest {
         override suspend fun setStart(workoutId: String, at: Instant) = error("Not used")
         override suspend fun setNote(workoutId: String, note: String) = error("Not used")
         override suspend fun deleteFinished(id: String) = error("Not used")
+        override suspend fun setFinishedMinutes(workoutId: String, minutes: Int) =
+            error("Not used")
+
+        override suspend fun addFinishedSet(
+            itemId: String,
+            kind: io.github.guluevruslan.bybb.core.model.SetKind,
+            values: io.github.guluevruslan.bybb.core.model.SetValues,
+            warmUp: Boolean,
+        ): String = error("Not used")
+
+        override suspend fun correctFinishedSet(
+            setId: String,
+            kind: io.github.guluevruslan.bybb.core.model.SetKind,
+            values: io.github.guluevruslan.bybb.core.model.SetValues,
+            warmUp: Boolean,
+        ) = error("Not used")
+
+        override suspend fun setFinishedActivity(itemId: String, seconds: Int) =
+            error("Not used")
+
+        override suspend fun deleteFinishedSet(setId: String): Boolean = error("Not used")
     }
 
     private val noProgramActions = object : ProgramActions {

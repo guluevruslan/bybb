@@ -235,6 +235,33 @@ class MainActivity : ComponentActivity() {
                     override suspend fun deleteFinished(id: String) {
                         app.workouts.deleteFinished(id)
                     }
+
+                    override suspend fun setFinishedMinutes(workoutId: String, minutes: Int) {
+                        app.workouts.setFinishedMinutes(workoutId, minutes)
+                    }
+
+                    override suspend fun addFinishedSet(
+                        itemId: String,
+                        kind: SetKind,
+                        values: SetValues,
+                        warmUp: Boolean,
+                    ): String = app.workouts.addFinishedSet(itemId, kind, values, warmUp)
+
+                    override suspend fun correctFinishedSet(
+                        setId: String,
+                        kind: SetKind,
+                        values: SetValues,
+                        warmUp: Boolean,
+                    ) {
+                        app.workouts.correctFinishedSet(setId, kind, values, warmUp)
+                    }
+
+                    override suspend fun setFinishedActivity(itemId: String, seconds: Int) {
+                        app.workouts.setFinishedActivity(itemId, seconds)
+                    }
+
+                    override suspend fun deleteFinishedSet(setId: String): Boolean =
+                        app.workouts.deleteFinishedSet(setId)
                 }
             }
             BackHandler(enabled = state.canGoBack) { state.back() }

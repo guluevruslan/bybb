@@ -47,6 +47,7 @@ import io.github.guluevruslan.bybb.core.color.figureColors as coreFigureColors
 import io.github.guluevruslan.bybb.core.color.fill
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.EditPill
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
@@ -74,6 +75,7 @@ fun SummaryScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     onMenu: (() -> Unit)? = null,
+    onEdit: (() -> Unit)? = null,
 ) {
     val colors = BybbTheme.colors
     Box(
@@ -105,7 +107,7 @@ fun SummaryScreen(
                                 .fillMaxWidth(),
                         ) {
                             SummaryHeader(state, onBack, onMenu)
-                            SummaryContent(state, onNote)
+                            SummaryContent(state, onNote, onEdit)
                         }
                     }
                 } else {
@@ -124,7 +126,7 @@ fun SummaryScreen(
                                 .fillMaxWidth()
                                 .verticalScroll(rememberScrollState()),
                         ) {
-                            SummaryContent(state, onNote)
+                            SummaryContent(state, onNote, onEdit)
                             if (state.past) {
                                 Box(
                                     modifier = Modifier
@@ -333,7 +335,11 @@ private fun SummaryFigureNumber(
 }
 
 @Composable
-private fun SummaryContent(state: SummaryState, onNote: () -> Unit) {
+private fun SummaryContent(
+    state: SummaryState,
+    onNote: () -> Unit,
+    onEdit: (() -> Unit)?,
+) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     Column(
@@ -375,18 +381,28 @@ private fun SummaryContent(state: SummaryState, onNote: () -> Unit) {
                 }
             }
         }
-        if (state.rows.isNotEmpty()) {
+        if (state.rows.isNotEmpty() || (state.past && onEdit != null)) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(Res.string.summary_done_section),
-                    style = TextStyle(
-                        fontFamily = typography.bodyFont,
-                        fontWeight = FontWeight.W700,
-                        fontSize = 15.sp,
-                        lineHeight = 20.sp,
-                    ),
-                    color = colors.text,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.summary_done_section),
+                        modifier = Modifier.weight(1f),
+                        style = TextStyle(
+                            fontFamily = typography.bodyFont,
+                            fontWeight = FontWeight.W700,
+                            fontSize = 15.sp,
+                            lineHeight = 20.sp,
+                        ),
+                        color = colors.text,
+                    )
+                    if (state.past && onEdit != null) {
+                        EditPill(onClick = onEdit)
+                    }
+                }
                 state.rows.forEach { row ->
                     SummaryRowItem(row)
                 }

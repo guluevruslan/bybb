@@ -403,4 +403,20 @@
     <string name="month_next">Next month</string>
     <string name="history_empty">Finished workouts will appear here, and their days in the calendar take the color of the program.</string>
     <string name="history_month_empty">No workouts this month.</string>
+    <string name="workout_summary">Workout summary</string>
+    <string name="past_duration">Duration</string>
+    <string name="past_workout_duration">Workout duration</string>
+    <string name="past_set">Set %1$d</string>
+    <string name="past_new_set">New set</string>
+    <string name="past_activity_time">Activity time</string>
+    <string name="past_add_set">Set</string>
+    <string name="past_add_time">Time</string>
+    <string name="past_add">Add</string>
+    <string name="past_set_edit_description">%1$s, set %2$d: correct</string>
+    <string name="past_warm_up_edit_description">%1$s, warm-up: correct</string>
+    <string name="past_add_set_description">%1$s: add a set</string>
+    <string name="past_add_time_description">%1$s: add time</string>
+    <string name="past_delete_set">Delete set</string>
+    <string name="past_delete_activity">Delete activity</string>
+    <string name="past_last_entry">This is the last entry. You can delete the whole workout on its page.</string>
 </resources>

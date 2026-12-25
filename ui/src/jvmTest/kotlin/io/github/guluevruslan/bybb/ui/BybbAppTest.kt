@@ -4554,6 +4554,28 @@ class BybbAppTest {
                 finishedFlow.value = null
             }
         }
+
+        override suspend fun setFinishedMinutes(workoutId: String, minutes: Int) =
+            error("Not used")
+
+        override suspend fun addFinishedSet(
+            itemId: String,
+            kind: io.github.guluevruslan.bybb.core.model.SetKind,
+            values: io.github.guluevruslan.bybb.core.model.SetValues,
+            warmUp: Boolean,
+        ): String = error("Not used")
+
+        override suspend fun correctFinishedSet(
+            setId: String,
+            kind: io.github.guluevruslan.bybb.core.model.SetKind,
+            values: io.github.guluevruslan.bybb.core.model.SetValues,
+            warmUp: Boolean,
+        ) = error("Not used")
+
+        override suspend fun setFinishedActivity(itemId: String, seconds: Int) =
+            error("Not used")
+
+        override suspend fun deleteFinishedSet(setId: String): Boolean = error("Not used")
     }
 
     private val workoutNow = Instant.parse("2026-12-24T18:24:00Z")

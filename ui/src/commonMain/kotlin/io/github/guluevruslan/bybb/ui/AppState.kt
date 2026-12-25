@@ -26,6 +26,9 @@ import io.github.guluevruslan.bybb.ui.log.LogDraft
 import io.github.guluevruslan.bybb.ui.log.LogField
 import io.github.guluevruslan.bybb.ui.log.preparedDraft
 import io.github.guluevruslan.bybb.ui.own.OwnDraft
+import io.github.guluevruslan.bybb.ui.past.MinutesDraft
+import io.github.guluevruslan.bybb.ui.past.PastEdit
+import io.github.guluevruslan.bybb.ui.past.PastTarget
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
 import io.github.guluevruslan.bybb.ui.picker.pickerActivity
 import io.github.guluevruslan.bybb.ui.schedule.ReminderChoice
@@ -51,6 +54,7 @@ enum class AppScreen {
     Activity,
     Log,
     Summary,
+    EditPast,
 }
 
 enum class ProgramMenu {
@@ -100,6 +104,8 @@ class AppState internal constructor(
     summaryNoteOpen: Boolean = false,
     summaryNoteDraft: String = "",
     historyMonth: YearMonth? = null,
+    pastEdit: PastEdit? = null,
+    pastId: Int = 0,
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -216,6 +222,12 @@ class AppState internal constructor(
 
     var historyMonth: YearMonth? by mutableStateOf(historyMonth)
 
+    var pastEdit: PastEdit? by mutableStateOf(pastEdit)
+        private set
+
+    var pastId: Int = pastId
+        private set
+
     private val belowCard: List<AppScreen>
         get() = if (screen == AppScreen.Card && stack.size > 1) {
             stack.subList(0, stack.size - 1)
@@ -272,6 +284,7 @@ class AppState internal constructor(
                     AppScreen.Activity -> "Activity:$activityId"
                     AppScreen.Log -> "Log:${log?.itemId.orEmpty()}"
                     AppScreen.Summary -> "Summary:${summaryWorkoutId.orEmpty()}"
+                    AppScreen.EditPast -> "EditPast:${summaryWorkoutId.orEmpty()}"
                 }
             }
             var path = ""
@@ -587,10 +600,47 @@ class AppState internal constructor(
         summaryWorkoutId = id
         summaryNoteOpen = false
         summaryNoteDraft = ""
+        pastEdit = null
         stack.clear()
         stack.add(AppScreen.Home)
         stack.add(AppScreen.History)
         stack.add(AppScreen.Summary)
+    }
+
+    /** Opens the edit screen of a past workout from its summary. */
+    fun openEditPast() {
+        if (screen != AppScreen.Summary || !summaryFromHistory) return
+        if (menu != ProgramMenu.NONE || summaryNoteOpen) return
+        pastEdit = null
+        stack.add(AppScreen.EditPast)
+    }
+
+    /** Opens the correction sheet on the edit screen of a past workout. */
+    fun openPastEdit(target: PastTarget, draft: LogDraft) {
+        if (screen != AppScreen.EditPast) return
+        pastId += 1
+        pastEdit = PastEdit(target, draft)
+    }
+
+    fun changePastDraft(draft: LogDraft) {
+        val current = pastEdit ?: return
+        pastEdit = current.copy(draft = draft)
+    }
+
+    fun closePastEdit() {
+        if (pastEdit != null) pastEdit = null
+    }
+
+    /** Leaves the edit screen and the summary above History when the workout is gone. */
+    fun leavePastEdit() {
+        if (screen != AppScreen.EditPast) return
+        while (
+            stack.isNotEmpty() &&
+            (stack.last() == AppScreen.EditPast || stack.last() == AppScreen.Summary)
+        ) {
+            stack.removeAt(stack.lastIndex)
+        }
+        resetSummary()
     }
 
     /** Leaves the summary for the screen below it: Home after finishing, History from the history. */
@@ -634,6 +684,7 @@ class AppState internal constructor(
         summaryWorkoutId = id
         summaryNoteOpen = false
         summaryNoteDraft = ""
+        pastEdit = null
         stack.clear()
         stack.add(AppScreen.Home)
         stack.add(AppScreen.Summary)
@@ -738,6 +789,7 @@ class AppState internal constructor(
         summaryWorkoutId = null
         summaryNoteOpen = false
         summaryNoteDraft = ""
+        pastEdit = null
         menu = ProgramMenu.NONE
     }
 
@@ -784,6 +836,18 @@ class AppState internal constructor(
             colorSheet -> colorSheet = false
             menu != ProgramMenu.NONE -> menu = ProgramMenu.NONE
             prepDraft != null -> prepDraft = null
+            screen == AppScreen.EditPast -> {
+                val edit = pastEdit
+                when {
+                    edit?.draft?.field != null ->
+                        pastEdit = edit.copy(draft = edit.draft.copy(field = null, input = null))
+                    edit != null -> pastEdit = null
+                    else -> {
+                        pastEdit = null
+                        stack.removeAt(stack.lastIndex)
+                    }
+                }
+            }
             screen == AppScreen.Log -> {
                 val draft = log
                 when {
@@ -943,7 +1007,8 @@ class AppState internal constructor(
                         state.summaryNoteOpen,
                         state.summaryNoteDraft,
                         state.historyMonth?.let { "${it.year}-${it.month}" } ?: "",
-                    )
+                    ) +
+                    pastValues(state.pastEdit, state.pastId)
             },
             restore = { values ->
                 val screens = (values[0] as String)
@@ -992,6 +1057,37 @@ class AppState internal constructor(
                     } else {
                         draft
                     }
+                }
+                val savedPastType = values.getOrNull(107) as? String ?: ""
+                val savedPastTarget = when (savedPastType) {
+                    "DURATION" -> PastTarget.Duration
+                    "SET" -> PastTarget.Set(
+                        itemId = values.getOrNull(108) as? String ?: "",
+                        setId = (values.getOrNull(109) as? String)?.ifEmpty { null },
+                    )
+                    "ACTIVITY" -> PastTarget.Activity(
+                        itemId = values.getOrNull(108) as? String ?: "",
+                    )
+                    else -> null
+                }
+                val savedPastBase = if (values.getOrNull(106) as? Boolean == true) {
+                    logAt(values, 113)
+                } else {
+                    null
+                }
+                val savedPastDraft = if (
+                    savedPastBase != null &&
+                    values.getOrNull(110) as? Boolean == true
+                ) {
+                    val minutes = (values.getOrNull(111) as? Int)?.takeIf { it >= 0 }
+                    savedPastBase.copy(minutes = MinutesDraft.of(minutes))
+                } else {
+                    savedPastBase
+                }
+                val savedPastEdit = if (savedPastTarget != null && savedPastDraft != null) {
+                    PastEdit(savedPastTarget, savedPastDraft)
+                } else {
+                    null
                 }
                 AppState(
                     screens = screens,
@@ -1051,9 +1147,37 @@ class AppState internal constructor(
                     summaryNoteOpen = values.getOrNull(103) as? Boolean ?: false,
                     summaryNoteDraft = values.getOrNull(104) as? String ?: "",
                     historyMonth = yearMonthOf(values.getOrNull(105) as? String),
+                    pastEdit = savedPastEdit,
+                    pastId = values.getOrNull(112) as? Int ?: 0,
                 )
             },
         )
+
+        private fun pastValues(edit: PastEdit?, id: Int): List<Any> {
+            val target = edit?.target
+            val type = when (target) {
+                PastTarget.Duration -> "DURATION"
+                is PastTarget.Set -> "SET"
+                is PastTarget.Activity -> "ACTIVITY"
+                null -> ""
+            }
+            val itemId = when (target) {
+                is PastTarget.Set -> target.itemId
+                is PastTarget.Activity -> target.itemId
+                else -> ""
+            }
+            val setId = (target as? PastTarget.Set)?.setId ?: ""
+            val draft = edit?.draft
+            return listOf(
+                edit != null,
+                type,
+                itemId,
+                setId,
+                draft?.minutes != null,
+                draft?.minutes?.value ?: -1,
+                id,
+            ) + logValues(draft)
+        }
 
         private fun yearMonthOf(value: String?): YearMonth? {
             val parts = value?.split("-", limit = 2) ?: return null
