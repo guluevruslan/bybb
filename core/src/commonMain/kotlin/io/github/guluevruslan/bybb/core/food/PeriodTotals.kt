@@ -110,6 +110,7 @@ data class PeriodTotals(
     val averageProtein: Double?,
     val averageFat: Double?,
     val averageCarbs: Double?,
+    val averageNorm: Macros?,
     val below: Int,
     val within: Int,
     val above: Int,
@@ -122,10 +123,12 @@ data class PeriodTotals(
  *
  * [entries] are the days with food or a norm snapshot; days without an entry have no
  * records and no norm. The average calories and macros use finished days ([today]
- * exclusive) with records, so today and empty days do not change them. The counts below,
- * within and above the norm use finished days with a norm. The average deviation is the
- * signed average of (eaten - norm) * 100 / norm in percent over finished days with a norm
- * and records; it is null when there are no such days.
+ * exclusive) with records, so today and empty days do not change them. The average norm
+ * is the average of the norm macros (rounded half up to whole grams) over finished days
+ * with records and a norm; it is null when there are no such days. The counts below,
+ * within and above the norm use finished days with a norm and records. The average
+ * deviation is the signed average of (eaten - norm) * 100 / norm in percent over finished
+ * days with a norm and records; it is null when there are no such days.
  */
 fun periodTotals(
     period: TotalsPeriod,
@@ -155,7 +158,7 @@ fun periodTotals(
 
     val finished = days.filter { it.day < today }
     val recorded = finished.filter { it.hasRecords }
-    val withNorm = finished.filter { it.normKcal != null }
+    val withNorm = recorded.filter { it.normKcal != null }
 
     var sumKcal = 0L
     var sumProtein = 0L
@@ -171,9 +174,28 @@ fun periodTotals(
     val count = recorded.size
     fun average(sum: Long): Double? = if (count == 0) null else sum.toDouble() / count
 
+    var normProtein = 0L
+    var normFat = 0L
+    var normCarbs = 0L
+    for (day in withNorm) {
+        val macros = byDay.getValue(day.day).norm?.macros ?: continue
+        normProtein += macros.protein
+        normFat += macros.fat
+        normCarbs += macros.carbs
+    }
+    val averageNorm = if (withNorm.isEmpty()) {
+        null
+    } else {
+        Macros(
+            protein = averageGrams(normProtein, withNorm.size),
+            fat = averageGrams(normFat, withNorm.size),
+            carbs = averageGrams(normCarbs, withNorm.size),
+        )
+    }
+
     var deviationSum = 0.0
     var deviationCount = 0
-    for (day in recorded) {
+    for (day in withNorm) {
         val normKcal = day.normKcal ?: continue
         if (normKcal <= 0) continue
         deviationSum += (day.kcal - normKcal) * 100.0 / normKcal
@@ -189,6 +211,7 @@ fun periodTotals(
         averageProtein = average(sumProtein),
         averageFat = average(sumFat),
         averageCarbs = average(sumCarbs),
+        averageNorm = averageNorm,
         below = withNorm.count { it.status == DayStatus.BELOW },
         within = withNorm.count { it.status == DayStatus.WITHIN },
         above = withNorm.count { it.status == DayStatus.ABOVE },
@@ -196,3 +219,7 @@ fun periodTotals(
         scale = chartScale(maxValue),
     )
 }
+
+/** [sum] divided by [count] rounded half up to whole grams; [count] must be positive. */
+private fun averageGrams(sum: Long, count: Int): Int =
+    ((sum * 2L + count) / (2L * count)).toInt()

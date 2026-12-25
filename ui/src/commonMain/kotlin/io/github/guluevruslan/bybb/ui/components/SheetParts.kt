@@ -36,6 +36,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.format.Format
@@ -56,59 +57,93 @@ internal fun RestTimerSwitchRow(
     on: Boolean,
     onToggle: (Boolean) -> Unit,
 ) {
+    SwitchRow(
+        title = stringResource(Res.string.rest_timer),
+        subtitle = stringResource(
+            if (on) Res.string.rest_timer_on else Res.string.rest_timer_off,
+        ),
+        checked = on,
+        onCheckedChange = onToggle,
+        minHeight = 48.dp,
+    )
+}
+
+/** A row with a label and a switch; [divider] draws a line under it. */
+@Composable
+internal fun SwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    divider: Boolean = false,
+    minHeight: Dp = 56.dp,
+    horizontalPadding: Dp = 0.dp,
+    titleWeight: FontWeight = FontWeight.W600,
+) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .toggleable(value = on, role = Role.Switch) { next -> onToggle(next) }
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = stringResource(Res.string.rest_timer),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W600,
-                    fontSize = 16.sp,
-                    lineHeight = 21.6.sp,
-                ),
-                color = colors.text,
-            )
-            Text(
-                text = stringResource(
-                    if (on) Res.string.rest_timer_on else Res.string.rest_timer_off,
-                ),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W400,
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
-                ),
-                color = colors.secondaryText,
-            )
-        }
-        Box(
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier
-                .width(52.dp)
-                .height(32.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (on) colors.primaryFill else colors.line)
-                .padding(4.dp),
-            contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
+                .fillMaxWidth()
+                .heightIn(min = minHeight)
+                .toggleable(value = checked, role = Role.Switch) { next -> onCheckedChange(next) }
+                .padding(horizontal = horizontalPadding, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = titleWeight,
+                        fontSize = 16.sp,
+                        lineHeight = 21.6.sp,
+                    ),
+                    color = colors.text,
+                )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = TextStyle(
+                            fontFamily = typography.bodyFont,
+                            fontWeight = FontWeight.W400,
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
+                        ),
+                        color = colors.secondaryText,
+                    )
+                }
+            }
             Box(
                 modifier = Modifier
-                    .width(24.dp)
-                    .height(24.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White),
+                    .width(52.dp)
+                    .height(32.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (checked) colors.primaryFill else colors.line)
+                    .padding(4.dp),
+                contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(24.dp)
+                        .height(24.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White),
+                )
+            }
+        }
+        if (divider) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(colors.line),
             )
         }
     }

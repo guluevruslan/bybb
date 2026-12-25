@@ -106,7 +106,7 @@ class PeriodTotalsTest {
     }
 
     @Test
-    fun emptyDayWithSavedNormIsCountedBelowButNotInAverage() {
+    fun emptyDayWithSavedNormIsNotCountedAndNotInAverage() {
         val week = TotalsPeriod(PeriodKind.WEEK, LocalDate(2026, 1, 5), LocalDate(2026, 1, 11))
         val today = LocalDate(2026, 1, 8)
         val entries = listOf(
@@ -116,8 +116,61 @@ class PeriodTotalsTest {
         )
         val totals = periodTotals(week, entries, today)
         assertEquals(1025.0, totals.averageKcal)
-        assertEquals(1, totals.below)
+        assertEquals(0, totals.below)
         assertEquals(2, totals.within)
+        assertEquals(0, totals.above)
+        assertEquals(norm.macros, totals.averageNorm)
+    }
+
+    @Test
+    fun averageNormRoundsHalfUpOverFinishedDaysWithRecordsAndNorm() {
+        val week = TotalsPeriod(PeriodKind.WEEK, LocalDate(2026, 1, 5), LocalDate(2026, 1, 11))
+        val today = LocalDate(2026, 1, 8)
+        val normA = SavedNorm("A", 0, Macros(100, 40, 60))
+        val normB = SavedNorm("B", 0, Macros(101, 41, 61))
+        val big = SavedNorm("Big", 0, Macros(300, 200, 100))
+        val entries = listOf(
+            DayFood(LocalDate(2026, 1, 5), eaten(1000, 10, 10, 10), normA),
+            DayFood(LocalDate(2026, 1, 6), eaten(1000, 10, 10, 10), normB),
+            // A finished day with food but no norm is left out.
+            DayFood(LocalDate(2026, 1, 7), eaten(1000, 10, 10, 10), norm = null),
+            // Today and future days are left out.
+            DayFood(LocalDate(2026, 1, 8), eaten(5000, 10, 10, 10), big),
+            DayFood(LocalDate(2026, 1, 9), eaten(5000, 10, 10, 10), big),
+        )
+        val totals = periodTotals(week, entries, today)
+        assertEquals(Macros(101, 41, 61), totals.averageNorm)
+    }
+
+    @Test
+    fun averageNormIgnoresFinishedDaysWithNormAndNoRecords() {
+        val week = TotalsPeriod(PeriodKind.WEEK, LocalDate(2026, 1, 5), LocalDate(2026, 1, 11))
+        val today = LocalDate(2026, 1, 8)
+        val normA = SavedNorm("A", 0, Macros(100, 40, 60))
+        val normB = SavedNorm("B", 0, Macros(200, 100, 150))
+        val entries = listOf(
+            DayFood(LocalDate(2026, 1, 5), eaten(1000, 10, 10, 10), normA),
+            DayFood(LocalDate(2026, 1, 6), Eaten.ZERO, normB, hasRecords = false),
+        )
+        val totals = periodTotals(week, entries, today)
+        assertEquals(normA.macros, totals.averageNorm)
+        assertEquals(1, totals.within)
+        assertEquals(0, totals.below)
+    }
+
+    @Test
+    fun averageNormIsNullWithoutFinishedDaysWithNormAndRecords() {
+        val week = TotalsPeriod(PeriodKind.WEEK, LocalDate(2026, 1, 5), LocalDate(2026, 1, 11))
+        val today = LocalDate(2026, 1, 8)
+        val entries = listOf(
+            DayFood(LocalDate(2026, 1, 5), eaten(500, 10, 10, 10), norm = null),
+            DayFood(LocalDate(2026, 1, 6), Eaten.ZERO, norm, hasRecords = false),
+            DayFood(today, eaten(1200, 10, 10, 10), norm),
+        )
+        val totals = periodTotals(week, entries, today)
+        assertNull(totals.averageNorm)
+        assertEquals(0, totals.below)
+        assertEquals(0, totals.within)
         assertEquals(0, totals.above)
     }
 
@@ -134,6 +187,7 @@ class PeriodTotalsTest {
         assertEquals(1, totals.below)
         assertEquals(1, totals.within)
         assertEquals(1, totals.above)
+        assertEquals(norm.macros, totals.averageNorm)
         assertEquals(((-10.0 + 0.0 + 20.0) / 3.0), totals.averageDeviationPercent!!, 1e-9)
     }
 
@@ -150,6 +204,7 @@ class PeriodTotalsTest {
         assertNull(totals.averageProtein)
         assertNull(totals.averageFat)
         assertNull(totals.averageCarbs)
+        assertNull(totals.averageNorm)
         assertNull(totals.averageDeviationPercent)
         assertEquals(0, totals.below)
         assertEquals(0, totals.within)
@@ -171,6 +226,7 @@ class PeriodTotalsTest {
         assertEquals(0, totals.within)
         assertEquals(0, totals.above)
         assertNull(totals.averageDeviationPercent)
+        assertNull(totals.averageNorm)
         assertEquals(DayStatus.NONE, totals.days[0].status)
         assertNull(totals.days[0].normKcal)
     }

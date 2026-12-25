@@ -1,0 +1,245 @@
+package io.github.guluevruslan.bybb.ui.food
+
+import androidx.compose.runtime.saveable.SaverScope
+import io.github.guluevruslan.bybb.ui.AppScreen
+import io.github.guluevruslan.bybb.ui.AppState
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class FoodStateTest {
+    @Test
+    fun checklistWithoutSavedListShowsAllMealsWithDefaultsMarked() {
+        val items = checklistItems(emptyList(), "ru")
+        assertEquals(
+            listOf("Завтрак", "Второй завтрак", "Обед", "Полдник", "Ужин", "Перекус"),
+            items.map { it.name },
+        )
+        assertEquals(
+            listOf("Завтрак", "Обед", "Ужин", "Перекус"),
+            items.filter { it.marked }.map { it.name },
+        )
+
+        val english = checklistItems(emptyList(), "en")
+        assertEquals(
+            listOf("Breakfast", "Lunch", "Dinner", "Snack"),
+            english.filter { it.marked }.map { it.name },
+        )
+    }
+
+    @Test
+    fun checklistWithSavedListKeepsItsOrderAndOwnMeals() {
+        val items = checklistItems(listOf("Обед", "Поздний ужин", "Завтрак"), "ru")
+        assertEquals(
+            listOf(
+                "Обед",
+                "Поздний ужин",
+                "Завтрак",
+                "Второй завтрак",
+                "Полдник",
+                "Ужин",
+                "Перекус",
+            ),
+            items.map { it.name },
+        )
+        assertEquals(
+            listOf("Обед", "Поздний ужин", "Завтрак"),
+            items.filter { it.marked }.map { it.name },
+        )
+        // Duplicates in the saved list and blank entries are dropped.
+        val cleaned = checklistItems(listOf(" Завтрак ", "", "завтрак", "Перекус"), "ru")
+        assertEquals(6, cleaned.size)
+        assertEquals(listOf("Завтрак", "Перекус", "Второй завтрак", "Обед", "Полдник", "Ужин"), cleaned.map { it.name })
+        assertTrue(cleaned.take(2).all { it.marked })
+        assertTrue(cleaned.drop(2).none { it.marked })
+    }
+
+    @Test
+    fun mealsSummaryShowsSavedOrDefaultMeals() {
+        assertEquals("Завтрак, Обед, Ужин, Перекус", mealsSummary(emptyList(), "ru"))
+        assertEquals("Обед, Поздний ужин", mealsSummary(listOf(" Обед ", "Поздний ужин"), "ru"))
+        assertEquals("Breakfast, Lunch, Dinner, Snack", mealsSummary(emptyList(), "en"))
+    }
+
+    @Test
+    fun ownMealErrorChecksEmptinessLengthAndDuplicates() {
+        val existing = listOf("Завтрак", "Поздний ужин")
+        assertEquals(MealError.EMPTY, ownMealError("", existing))
+        assertEquals(MealError.EMPTY, ownMealError("   ", existing))
+        assertEquals(MealError.DUPLICATE, ownMealError(" завтрак ", existing))
+        assertEquals(MealError.DUPLICATE, ownMealError("ПОЗДНИЙ УЖИН", existing))
+        assertNull(ownMealError("a".repeat(40), existing))
+        assertEquals(MealError.TOO_LONG, ownMealError("a".repeat(41), existing))
+        assertNull(ownMealError("Второй обед", existing))
+    }
+
+    @Test
+    fun checklistMarksMovesAndNeedsOneMarkedMeal() {
+        val state = FoodState()
+        state.openMeals(emptyList(), "ru", FoodScreen.FIRST)
+        assertEquals(FoodScreen.MEALS, state.screen)
+        assertTrue(state.canDone())
+        assertEquals(listOf("Завтрак", "Обед", "Ужин", "Перекус"), state.markedMeals())
+
+        for (name in state.markedMeals()) state.toggleMeal(name)
+        assertFalse(state.canDone())
+        assertTrue(state.markedMeals().isEmpty())
+
+        state.toggleMeal("Обед")
+        assertTrue(state.canDone())
+        assertEquals(listOf("Обед"), state.markedMeals())
+
+        state.moveMeal(2, 0)
+        assertEquals("Обед", state.meals.first().name)
+        state.moveMealById("Обед", 1)
+        assertEquals("Обед", state.meals[1].name)
+        state.moveMealById("Обед", 100)
+        assertEquals("Обед", state.meals.last().name)
+        state.moveMealById("Нет такого", -1)
+        assertEquals("Обед", state.meals.last().name)
+    }
+
+    @Test
+    fun ownMealSheetValidatesAndAddsAMarkedMeal() {
+        val state = FoodState()
+        state.openMeals(emptyList(), "ru", FoodScreen.FIRST)
+        state.openMealSheet()
+        assertTrue(state.mealSheetOpen)
+
+        assertFalse(state.addOwnMeal())
+        assertEquals(MealError.EMPTY, state.mealError)
+        assertEquals(6, state.meals.size)
+
+        state.changeMealDraft("обед")
+        assertFalse(state.addOwnMeal())
+        assertEquals(MealError.DUPLICATE, state.mealError)
+
+        state.changeMealDraft("a".repeat(41))
+        assertFalse(state.addOwnMeal())
+        assertEquals(MealError.TOO_LONG, state.mealError)
+
+        state.changeMealDraft("  Поздний ужин  ")
+        assertTrue(state.addOwnMeal())
+        assertFalse(state.mealSheetOpen)
+        assertNull(state.mealError)
+        assertEquals("", state.mealDraft)
+        assertEquals(7, state.meals.size)
+        assertEquals(MealChoice("Поздний ужин", true), state.meals.last())
+
+        state.openMealSheet()
+        state.changeMealDraft("Черновик")
+        state.closeMealSheet()
+        assertFalse(state.mealSheetOpen)
+        assertEquals("", state.mealDraft)
+        assertNull(state.mealError)
+    }
+
+    @Test
+    fun backClosesSheetThenChecklistThenFirstEntry() {
+        val state = FoodState()
+        assertEquals(FoodScreen.FIRST, state.screen ?: FoodScreen.FIRST)
+        assertTrue(state.openMealsAndReturn())
+        state.openMealSheet()
+        state.changeMealDraft("Текст")
+
+        assertTrue(state.back())
+        assertFalse(state.mealSheetOpen)
+        assertEquals(FoodScreen.MEALS, state.screen)
+        assertEquals("", state.mealDraft)
+
+        assertTrue(state.back())
+        assertEquals(FoodScreen.FIRST, state.screen)
+
+        assertFalse(state.back())
+    }
+
+    @Test
+    fun settingsOpenFromDiaryAndCloseBackOrAfterMeals() {
+        val state = FoodState()
+        state.showSettings()
+        assertEquals(FoodScreen.SETTINGS, state.screen)
+        assertTrue(state.back())
+        assertEquals(FoodScreen.DIARY, state.screen)
+        assertFalse(state.back())
+
+        state.showSettings()
+        state.openMeals(listOf("Обед", "Завтрак"), "ru", FoodScreen.SETTINGS)
+        assertEquals(FoodScreen.MEALS, state.screen)
+        assertEquals(listOf("Обед", "Завтрак"), state.meals.filter { it.marked }.map { it.name })
+        assertTrue(state.back())
+        assertEquals(FoodScreen.SETTINGS, state.screen)
+
+        state.openMeals(listOf("Обед", "Завтрак"), "ru", FoodScreen.SETTINGS)
+        state.mealsDone()
+        assertEquals(FoodScreen.SETTINGS, state.screen)
+        assertTrue(state.meals.isEmpty())
+    }
+
+    @Test
+    fun writeGuardStopsASecondTap() {
+        val state = FoodState()
+        assertTrue(state.beginWrite())
+        assertFalse(state.beginWrite())
+        state.endWrite()
+        assertTrue(state.beginWrite())
+    }
+
+    @Test
+    fun saverKeepsUnsavedChecklistAndSheet() {
+        val state = FoodState()
+        state.openMeals(listOf("Завтрак", "Обед"), "ru", FoodScreen.SETTINGS)
+        state.toggleMeal("Завтрак")
+        state.moveMeal(0, 1)
+        state.openMealSheet()
+        state.changeMealDraft("Новый приём")
+        state.addOwnMeal()
+        state.openMealSheet()
+        state.changeMealDraft("Ещё один")
+        state.addOwnMeal()
+        state.openMealSheet()
+        state.changeMealDraft("Обед")
+        state.addOwnMeal()
+        assertEquals(MealError.DUPLICATE, state.mealError)
+
+        val saved = with(FoodState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val restored = assertNotNull(FoodState.Saver.restore(assertNotNull(saved)))
+        assertEquals(FoodScreen.MEALS, restored.screen)
+        assertEquals(FoodScreen.SETTINGS, restored.mealsOrigin)
+        assertEquals(state.meals, restored.meals)
+        assertTrue(restored.mealSheetOpen)
+        assertEquals("Обед", restored.mealDraft)
+        assertEquals(MealError.DUPLICATE, restored.mealError)
+        assertFalse(restored.saving)
+    }
+
+    @Test
+    fun appStateSaverKeepsFoodStateInTheMiddle() {
+        val state = AppState()
+        state.openFood()
+        state.food.openMeals(listOf("Завтрак"), "ru", FoodScreen.FIRST)
+        state.food.toggleMeal("Обед")
+        state.food.openMealSheet()
+        state.food.changeMealDraft("Поздний ужин")
+
+        val saved = with(AppState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+        assertEquals(AppScreen.Food, restored.screen)
+        assertEquals(listOf("Home", "Home/Food"), restored.screenPaths)
+        assertEquals(FoodScreen.MEALS, restored.food.screen)
+        assertEquals(state.food.meals, restored.food.meals)
+        assertTrue(restored.food.mealSheetOpen)
+        assertEquals("Поздний ужин", restored.food.mealDraft)
+    }
+
+    private fun FoodState.openMealsAndReturn(): Boolean {
+        openMeals(emptyList(), "ru", FoodScreen.FIRST)
+        return screen == FoodScreen.MEALS
+    }
+}

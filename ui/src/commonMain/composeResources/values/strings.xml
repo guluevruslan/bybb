@@ -593,4 +593,23 @@
     <string name="body_hint_biceps">Arm bent and tense, at the widest point.</string>
     <string name="body_hint_thigh">Standing, at the widest point under the buttock.</string>
     <string name="body_hint_calf">Standing, at the widest point of the lower leg.</string>
+    <string name="food_title">Nutrition</string>
+    <string name="food_how">How to keep a diary?</string>
+    <string name="food_with_norm">With a norm</string>
+    <string name="food_with_norm_sub">A daily norm and what is left of it</string>
+    <string name="food_without_norm">Without a norm</string>
+    <string name="food_without_norm_sub">Log food and see how much you ate</string>
+    <string name="food_change_later">You can change this at any time.</string>
+    <string name="food_meals_title">Meals</string>
+    <string name="food_meals_hint">Mark the meals you have almost every day. Drag the handle on the left to reorder.</string>
+    <string name="food_own_meal">Own meal</string>
+    <string name="food_done">Done</string>
+    <string name="food_meal_sheet_title">Own meal</string>
+    <string name="food_meal_placeholder">For example, late dinner</string>
+    <string name="food_meal_empty">Enter a meal name</string>
+    <string name="food_meal_long">At most 40 characters</string>
+    <string name="food_meal_duplicate">This meal already exists</string>
+    <string name="food_settings_title">Nutrition settings</string>
+    <string name="food_count_norm">Count by norm</string>
+    <string name="food_norm_plan">Norm and plan</string>
 </resources>

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -23,6 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.food_title
 import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -30,8 +32,12 @@ import org.jetbrains.compose.resources.stringResource
 
 enum class MainTab {
     WORKOUTS,
+    FOOD,
     HISTORY,
 }
+
+/** Opens the Food tab from the Workouts and Calendar tabs; null keeps [BottomBar]'s onTab. */
+val LocalFoodTab = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
 fun BottomBar(
@@ -40,6 +46,7 @@ fun BottomBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
+    val openFood = LocalFoodTab.current
     Column(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
@@ -57,6 +64,17 @@ fun BottomBar(
                 icon = BybbIconKind.BARBELL,
                 selected = selected == MainTab.WORKOUTS,
                 onClick = { if (selected != MainTab.WORKOUTS) onTab(MainTab.WORKOUTS) },
+                modifier = Modifier.weight(1f),
+            )
+            BottomTab(
+                label = stringResource(Res.string.food_title),
+                icon = BybbIconKind.FOOD,
+                selected = selected == MainTab.FOOD,
+                onClick = {
+                    if (selected != MainTab.FOOD) {
+                        if (openFood != null) openFood() else onTab(MainTab.FOOD)
+                    }
+                },
                 modifier = Modifier.weight(1f),
             )
             BottomTab(

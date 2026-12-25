@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -191,6 +192,10 @@ import io.github.guluevruslan.bybb.ui.generated.resources.summary_note_placehold
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_cancelled
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_note_title
+import io.github.guluevruslan.bybb.ui.components.LocalFoodTab
+import io.github.guluevruslan.bybb.ui.food.FoodHost
+import io.github.guluevruslan.bybb.ui.food.FoodSource
+import io.github.guluevruslan.bybb.ui.food.foodActionsFor
 import io.github.guluevruslan.bybb.ui.home.HomeScreen
 import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.home.firstFigureMove
@@ -330,8 +335,18 @@ fun BybbApp(
     bodyProfile: Flow<BodyProfile> = flowOf(BodyProfile()),
     bodyRecords: Flow<List<BodyRecord>> = flowOf(emptyList()),
     bodyActions: BodyActions = NoBodyActions,
+    foodSource: FoodSource = FoodSource(),
 ) {
+    val openFoodTab: () -> Unit = {
+        if (state.screen == AppScreen.History) {
+            state.goHome()
+            state.openFood()
+        } else {
+            state.openFood()
+        }
+    }
     BybbTheme(dark = dark) {
+        CompositionLocalProvider(LocalFoodTab provides openFoodTab) {
         val colors = BybbTheme.colors
         val typography = BybbTheme.typography
         val notReady = stringResource(Res.string.screen_not_ready)
@@ -377,6 +392,17 @@ fun BybbApp(
             messageToken += 1
         }
 
+        val foodActions = remember(foodSource) { foodActionsFor(foodSource) }
+        LaunchedEffect(foodSource, today) {
+            try {
+                foodActions.freezePastDays()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                showMessage(saveChangesFailed)
+            }
+        }
+
         LaunchedEffect(messageToken) {
             if (message != null) {
                 var start: Long? = null
@@ -417,6 +443,8 @@ fun BybbApp(
             state.bodyMetric,
             state.bodyMeasure != null,
             state.bodyMeasure?.calendarOpen,
+            state.food.screen,
+            state.food.mealSheetOpen,
         )
         var settledLayer by remember { mutableStateOf(layer) }
         val blocked = settledLayer != layer
@@ -1674,6 +1702,21 @@ fun BybbApp(
                                         showMessage(saveChangesFailed)
                                     }
                                 }
+                            },
+                        )
+                    }
+
+                    AppScreen.Food -> {
+                        FoodHost(
+                            state = state.food,
+                            source = foodSource,
+                            actions = foodActions,
+                            language = localeLanguage,
+                            onMessage = showMessage,
+                            onWorkouts = state::goHome,
+                            onHistory = {
+                                state.goHome()
+                                state.openHistory()
                             },
                         )
                     }
@@ -4140,6 +4183,7 @@ fun BybbApp(
                     )
                 }
             }
+        }
         }
     }
 }

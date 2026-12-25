@@ -43,6 +43,9 @@ enum class BybbIconKind(val path: String, val filled: Boolean = false) {
     PHONE("M8 3 H16 A2 2 0 0 1 18 5 V19 A2 2 0 0 1 16 21 H8 A2 2 0 0 1 6 19 V5 A2 2 0 0 1 8 3 M11 18 H13"),
     PERSON("M12 4 A4 4 0 1 0 12 12 A4 4 0 1 0 12 4 M4 21 C4 16 8 14.5 12 14.5 C16 14.5 20 16 20 21"),
     CALENDAR("M4 6 H20 V20 H4 Z M4 10 H20 M8 3 V7 M16 3 V7"),
+    FOOD("M7 3 V10 M4 3 V8 A3 3 0 0 0 10 8 V3 M7 11 V21 M17 3 C14.5 5 14.5 11 17 13 V21 M17 3 V13"),
+    PLAN("M4 7 H20 M4 17 H20 M9 4 V10 M15 14 V20"),
+    DRAG("M5 9 H19 M5 15 H19"),
 }
 
 @Composable

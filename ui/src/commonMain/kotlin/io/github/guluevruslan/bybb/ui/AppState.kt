@@ -29,6 +29,7 @@ import io.github.guluevruslan.bybb.ui.body.BodySheetState
 import io.github.guluevruslan.bybb.ui.body.bodyEntryDirty
 import io.github.guluevruslan.bybb.ui.body.bodyPageTargetMetric
 import io.github.guluevruslan.bybb.ui.components.moved
+import io.github.guluevruslan.bybb.ui.food.FoodState
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
 import io.github.guluevruslan.bybb.ui.item.itemKind
@@ -80,6 +81,7 @@ enum class AppScreen {
     Body,
     BodyEntry,
     BodyMetric,
+    Food,
 }
 
 enum class ProgramMenu {
@@ -145,6 +147,7 @@ class AppState internal constructor(
     bodyPeriod: BodyPeriod = BodyPeriod.THREE_MONTHS,
     bodyDay: LocalDate? = null,
     bodyMeasure: BodyMeasureDraft? = null,
+    food: FoodState = FoodState(),
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -308,6 +311,8 @@ class AppState internal constructor(
     var bodyMeasure: BodyMeasureDraft? by mutableStateOf(bodyMeasure)
         private set
 
+    var food: FoodState by mutableStateOf(food)
+
     private val belowCard: List<AppScreen>
         get() = if (screen == AppScreen.Card && stack.size > 1) {
             stack.subList(0, stack.size - 1)
@@ -393,6 +398,7 @@ class AppState internal constructor(
                     AppScreen.Body -> "Body"
                     AppScreen.BodyEntry -> "BodyEntry"
                     AppScreen.BodyMetric -> "BodyMetric:${bodyMetric?.name.orEmpty()}"
+                    AppScreen.Food -> "Food"
                 }
             }
             var path = ""
@@ -776,6 +782,12 @@ class AppState internal constructor(
         historyMonth = null
         historyDay = null
         stack.add(AppScreen.History)
+    }
+
+    /** Opens the Food tab from Home; the FoodState keeps its place across tab switches. */
+    fun openFood() {
+        if (screen != AppScreen.Home) return
+        stack.add(AppScreen.Food)
     }
 
     fun selectHistoryDay(day: LocalDate) {
@@ -1202,6 +1214,7 @@ class AppState internal constructor(
         when {
             notificationsSheet -> answerNotifications(false)
             repeatProgramId != null -> repeatProgramId = null
+            screen == AppScreen.Food && food.back() -> Unit
             bodyMeasure?.calendarOpen == true ->
                 bodyMeasure = bodyMeasure?.copy(calendarOpen = false)
             bodyMeasure != null -> bodyMeasure = null
@@ -1476,6 +1489,7 @@ class AppState internal constructor(
                         measureSavedKeys.map { measureSaved.getValue(it) },
                         measure?.calendarOpen ?: false,
                         measure?.calendarMonth?.let { "${it.year}-${it.month}" } ?: "",
+                        state.food.saveValues(),
                     )
             },
             restore = { values ->
@@ -1773,6 +1787,9 @@ class AppState internal constructor(
                     bodyPeriod = savedBodyPeriod,
                     bodyDay = savedBodyDay,
                     bodyMeasure = savedBodyMeasure,
+                    food = FoodState.restore(
+                        (values.getOrNull(180) as? List<*>) ?: emptyList<Any?>(),
+                    ),
                 )
             },
         )

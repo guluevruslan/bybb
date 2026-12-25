@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -17,7 +18,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +52,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -67,6 +72,7 @@ data class ReorderItem(
     val details: String = "",
     val move: FigureMove? = null,
     val removable: Boolean = true,
+    val checked: Boolean? = null,
 )
 
 private class DragSession {
@@ -93,6 +99,11 @@ fun ReorderList(
     onMoveItem: ((id: String, delta: Int) -> Unit)? = null,
     onItem: ((id: String) -> Unit)? = null,
     showNumbers: Boolean = true,
+    handleLeading: Boolean = false,
+    rowMinHeight: Dp = 64.dp,
+    nameFontSize: TextUnit = 16.sp,
+    nameLineHeight: TextUnit = 21.6.sp,
+    onToggle: ((id: String) -> Unit)? = null,
 ) {
     val colors = BybbTheme.colors
     val density = LocalDensity.current
@@ -107,6 +118,7 @@ fun ReorderList(
     val currentOnRemove by rememberUpdatedState(onRemove)
     val currentViewport by rememberUpdatedState(viewport)
     val currentOnItem by rememberUpdatedState(onItem)
+    val currentOnToggle by rememberUpdatedState(onToggle)
 
     LaunchedEffect(items) {
         holder.session?.cancelled = true
@@ -180,10 +192,135 @@ fun ReorderList(
                 val number = displayedIndex(index, reorder.dragged, reorder.target) + 1
                 val removeLabel = stringResource(Res.string.reorder_remove, item.name)
                 val shape = if (isDragged) RoundedCornerShape(14.dp) else RoundedCornerShape(0.dp)
+                val handle: @Composable () -> Unit = {
+                    val positionLabel = stringResource(
+                        Res.string.reorder_position,
+                        item.name,
+                        index + 1,
+                        items.size,
+                    )
+                    val moveUpLabel = stringResource(Res.string.move_up)
+                    val moveDownLabel = stringResource(Res.string.move_down)
+                    val canMoveUp = index > 0
+                    val canMoveDown = index < items.lastIndex
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .onGloballyPositioned { handleCoordinates[item.id] = it }
+                            .semantics {
+                                contentDescription = positionLabel
+                                customActions = buildList {
+                                    if (canMoveUp) {
+                                        add(
+                                            CustomAccessibilityAction(moveUpLabel) {
+                                                val byItem = currentOnMoveItem
+                                                if (byItem != null) {
+                                                    byItem(item.id, -1)
+                                                } else {
+                                                    val current = currentIndex
+                                                    if (current > 0) {
+                                                        currentOnMove(current, current - 1)
+                                                    }
+                                                }
+                                                true
+                                            },
+                                        )
+                                    }
+                                    if (canMoveDown) {
+                                        add(
+                                            CustomAccessibilityAction(moveDownLabel) {
+                                                val byItem = currentOnMoveItem
+                                                if (byItem != null) {
+                                                    byItem(item.id, 1)
+                                                } else {
+                                                    val current = currentIndex
+                                                    if (current < currentItems.lastIndex) {
+                                                        currentOnMove(current, current + 1)
+                                                    }
+                                                }
+                                                true
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                            .pointerInput(item.id) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    down.consume()
+                                    val session = beginDrag(item.id, currentIndex)
+                                    if (session == null) {
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            val change = event.changes
+                                                .firstOrNull { it.id == down.id }
+                                                ?: continue
+                                            change.consume()
+                                            if (!change.pressed) break
+                                        }
+                                        return@awaitEachGesture
+                                    }
+                                    val startCoordinates = handleCoordinates[item.id]
+                                    var lastRootY = startCoordinates
+                                        ?.localToRoot(down.position)
+                                        ?.y
+                                        ?: down.position.y
+                                    val pressRootY = lastRootY
+                                    finger.rootY = lastRootY
+                                    finger.pastSlop = false
+                                    val touchSlop = viewConfiguration.touchSlop
+                                    try {
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            val change = event.changes
+                                                .firstOrNull { it.id == down.id }
+                                                ?: continue
+                                            val consumedBefore = change.isConsumed
+                                            change.consume()
+                                            if (!change.pressed) {
+                                                finishDrag(
+                                                    session,
+                                                    commit = !consumedBefore && !session.cancelled,
+                                                )
+                                                break
+                                            }
+                                            if (session.cancelled) {
+                                                finishDrag(session, commit = false)
+                                                break
+                                            }
+                                            val rootY = handleCoordinates[item.id]
+                                                ?.localToRoot(change.position)
+                                                ?.y
+                                                ?: change.position.y
+                                            val dy = rootY - lastRootY
+                                            lastRootY = rootY
+                                            finger.rootY = rootY
+                                            if (!finger.pastSlop &&
+                                                kotlin.math.abs(rootY - pressRootY) > touchSlop
+                                            ) {
+                                                finger.pastSlop = true
+                                            }
+                                            if (dy != 0f) reorder.dragBy(dy)
+                                        }
+                                    } finally {
+                                        finishDrag(session, commit = false)
+                                    }
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BybbIcon(
+                            icon = if (handleLeading) BybbIconKind.DRAG else BybbIconKind.GRIP,
+                            contentDescription = null,
+                            size = if (handleLeading) 22.dp else 24.dp,
+                            color = colors.secondaryText,
+                        )
+                    }
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 64.dp)
+                        .heightIn(min = rowMinHeight)
                         .zIndex(if (isDragged) 2f else 1f)
                         .graphicsLayer { translationY = shift }
                         .clip(shape)
@@ -201,31 +338,86 @@ fun ReorderList(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    val tapItem = currentOnItem
-                    if (tapItem != null) {
+                    if (handleLeading && showHandles) handle()
+                    val toggle = currentOnToggle
+                    val checked = item.checked
+                    if (checked != null && toggle != null) {
                         Row(
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 64.dp)
-                                .clickable(role = Role.Button) { tapItem(item.id) }
-                                .semantics(mergeDescendants = true) {},
+                                .heightIn(min = rowMinHeight)
+                                .toggleable(value = checked, role = Role.Checkbox) {
+                                    toggle(item.id)
+                                }
+                                .semantics(mergeDescendants = true) {}
+                                .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
+                            Text(
+                                text = item.name,
+                                modifier = Modifier.weight(1f),
+                                style = TextStyle(
+                                    fontFamily = BybbTheme.typography.bodyFont,
+                                    fontWeight = FontWeight.W600,
+                                    fontSize = nameFontSize,
+                                    lineHeight = nameLineHeight,
+                                ),
+                                color = colors.text,
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (checked) colors.primaryFill else colors.background)
+                                    .border(
+                                        width = 2.dp,
+                                        color = if (checked) colors.primaryFill else CheckBorderColor,
+                                        shape = RoundedCornerShape(8.dp),
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (checked) {
+                                    BybbIcon(
+                                        icon = BybbIconKind.CHECK,
+                                        contentDescription = null,
+                                        size = 18.dp,
+                                        color = Color.White,
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        val tapItem = currentOnItem
+                        if (tapItem != null) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = rowMinHeight)
+                                    .clickable(role = Role.Button) { tapItem(item.id) }
+                                    .semantics(mergeDescendants = true) {},
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                ReorderRowLeading(
+                                    number = number,
+                                    isDragged = isDragged,
+                                    item = item,
+                                    showNumber = showNumbers,
+                                    nameFontSize = nameFontSize,
+                                    nameLineHeight = nameLineHeight,
+                                )
+                            }
+                        } else {
                             ReorderRowLeading(
                                 number = number,
                                 isDragged = isDragged,
                                 item = item,
                                 showNumber = showNumbers,
+                                nameFontSize = nameFontSize,
+                                nameLineHeight = nameLineHeight,
                             )
                         }
-                    } else {
-                        ReorderRowLeading(
-                            number = number,
-                            isDragged = isDragged,
-                            item = item,
-                            showNumber = showNumbers,
-                        )
                     }
                     if (item.removable) {
                         Box(
@@ -243,136 +435,14 @@ fun ReorderList(
                             )
                         }
                     }
-                    if (showHandles) {
-                        val positionLabel = stringResource(
-                            Res.string.reorder_position,
-                            item.name,
-                            index + 1,
-                            items.size,
-                        )
-                        val moveUpLabel = stringResource(Res.string.move_up)
-                        val moveDownLabel = stringResource(Res.string.move_down)
-                        val canMoveUp = index > 0
-                        val canMoveDown = index < items.lastIndex
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .onGloballyPositioned { handleCoordinates[item.id] = it }
-                                .semantics {
-                                    contentDescription = positionLabel
-                                    customActions = buildList {
-                                        if (canMoveUp) {
-                                            add(
-                                                CustomAccessibilityAction(moveUpLabel) {
-                                                    val byItem = currentOnMoveItem
-                                                    if (byItem != null) {
-                                                        byItem(item.id, -1)
-                                                    } else {
-                                                        val current = currentIndex
-                                                        if (current > 0) {
-                                                            currentOnMove(current, current - 1)
-                                                        }
-                                                    }
-                                                    true
-                                                },
-                                            )
-                                        }
-                                        if (canMoveDown) {
-                                            add(
-                                                CustomAccessibilityAction(moveDownLabel) {
-                                                    val byItem = currentOnMoveItem
-                                                    if (byItem != null) {
-                                                        byItem(item.id, 1)
-                                                    } else {
-                                                        val current = currentIndex
-                                                        if (current < currentItems.lastIndex) {
-                                                            currentOnMove(current, current + 1)
-                                                        }
-                                                    }
-                                                    true
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
-                                .pointerInput(item.id) {
-                                    awaitEachGesture {
-                                        val down = awaitFirstDown(requireUnconsumed = false)
-                                        down.consume()
-                                        val session = beginDrag(item.id, currentIndex)
-                                        if (session == null) {
-                                            while (true) {
-                                                val event = awaitPointerEvent()
-                                                val change = event.changes
-                                                    .firstOrNull { it.id == down.id }
-                                                    ?: continue
-                                                change.consume()
-                                                if (!change.pressed) break
-                                            }
-                                            return@awaitEachGesture
-                                        }
-                                        val startCoordinates = handleCoordinates[item.id]
-                                        var lastRootY = startCoordinates
-                                            ?.localToRoot(down.position)
-                                            ?.y
-                                            ?: down.position.y
-                                        val pressRootY = lastRootY
-                                        finger.rootY = lastRootY
-                                        finger.pastSlop = false
-                                        val touchSlop = viewConfiguration.touchSlop
-                                        try {
-                                            while (true) {
-                                                val event = awaitPointerEvent()
-                                                val change = event.changes
-                                                    .firstOrNull { it.id == down.id }
-                                                    ?: continue
-                                                val consumedBefore = change.isConsumed
-                                                change.consume()
-                                                if (!change.pressed) {
-                                                    finishDrag(
-                                                        session,
-                                                        commit = !consumedBefore && !session.cancelled,
-                                                    )
-                                                    break
-                                                }
-                                                if (session.cancelled) {
-                                                    finishDrag(session, commit = false)
-                                                    break
-                                                }
-                                                val rootY = handleCoordinates[item.id]
-                                                    ?.localToRoot(change.position)
-                                                    ?.y
-                                                    ?: change.position.y
-                                                val dy = rootY - lastRootY
-                                                lastRootY = rootY
-                                                finger.rootY = rootY
-                                                if (!finger.pastSlop &&
-                                                    kotlin.math.abs(rootY - pressRootY) > touchSlop
-                                                ) {
-                                                    finger.pastSlop = true
-                                                }
-                                                if (dy != 0f) reorder.dragBy(dy)
-                                            }
-                                        } finally {
-                                            finishDrag(session, commit = false)
-                                        }
-                                    }
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            BybbIcon(
-                                icon = BybbIconKind.GRIP,
-                                contentDescription = null,
-                                size = 24.dp,
-                                color = colors.secondaryText,
-                            )
-                        }
-                    }
+                    if (!handleLeading && showHandles) handle()
                 }
             }
         }
     }
 }
+
+private val CheckBorderColor = Color(0xFF8B8D92)
 
 @Composable
 private fun RowScope.ReorderRowLeading(
@@ -380,6 +450,8 @@ private fun RowScope.ReorderRowLeading(
     isDragged: Boolean,
     item: ReorderItem,
     showNumber: Boolean,
+    nameFontSize: TextUnit,
+    nameLineHeight: TextUnit,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -416,8 +488,8 @@ private fun RowScope.ReorderRowLeading(
             style = TextStyle(
                 fontFamily = typography.bodyFont,
                 fontWeight = FontWeight.W600,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
+                fontSize = nameFontSize,
+                lineHeight = nameLineHeight,
             ),
             color = colors.text,
         )
