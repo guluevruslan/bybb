@@ -1290,6 +1290,7 @@ fun BybbApp(
                                 focusManager.clearFocus()
                                 state.openSchedule(state.schedule)
                             },
+                            onMove = state::moveItem,
                             onAddItem = {
                                 focusManager.clearFocus()
                                 state.openPicker()

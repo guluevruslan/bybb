@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -90,9 +91,10 @@ fun ReorderList(
     viewport: () -> LayoutCoordinates?,
     modifier: Modifier = Modifier,
     onMoveItem: ((id: String, delta: Int) -> Unit)? = null,
+    onItem: ((id: String) -> Unit)? = null,
+    showNumbers: Boolean = true,
 ) {
     val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
     val density = LocalDensity.current
     val reorder = remember { ReorderState() }
     val holder = remember { DragHolder() }
@@ -104,6 +106,7 @@ fun ReorderList(
     val currentOnMoveItem by rememberUpdatedState(onMoveItem)
     val currentOnRemove by rememberUpdatedState(onRemove)
     val currentViewport by rememberUpdatedState(viewport)
+    val currentOnItem by rememberUpdatedState(onItem)
 
     LaunchedEffect(items) {
         holder.session?.cancelled = true
@@ -198,54 +201,31 @@ fun ReorderList(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(
-                        text = number.toString(),
-                        modifier = Modifier
-                            .padding(start = if (isDragged) 10.dp else 0.dp)
-                            .widthIn(min = 26.dp),
-                        style = TextStyle(
-                            fontFamily = typography.bodyFont,
-                            fontWeight = FontWeight.W700,
-                            fontSize = 16.sp,
-                            lineHeight = 21.6.sp,
-                        ),
-                        color = colors.secondaryText,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                    if (item.move != null) {
-                        ExerciseTile(
-                            move = item.move,
-                            modifier = Modifier.padding(end = 4.dp),
-                        )
-                    }
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = item.name,
-                            style = TextStyle(
-                                fontFamily = typography.bodyFont,
-                                fontWeight = FontWeight.W600,
-                                fontSize = 16.sp,
-                                lineHeight = 21.6.sp,
-                            ),
-                            color = colors.text,
-                        )
-                        if (item.details.isNotEmpty()) {
-                            Text(
-                                text = item.details,
-                                style = TextStyle(
-                                    fontFamily = typography.bodyFont,
-                                    fontWeight = FontWeight.W400,
-                                    fontSize = 14.sp,
-                                    lineHeight = 19.sp,
-                                ),
-                                color = colors.secondaryText,
+                    val tapItem = currentOnItem
+                    if (tapItem != null) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 64.dp)
+                                .clickable(role = Role.Button) { tapItem(item.id) }
+                                .semantics(mergeDescendants = true) {},
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            ReorderRowLeading(
+                                number = number,
+                                isDragged = isDragged,
+                                item = item,
+                                showNumber = showNumbers,
                             )
                         }
+                    } else {
+                        ReorderRowLeading(
+                            number = number,
+                            isDragged = isDragged,
+                            item = item,
+                            showNumber = showNumbers,
+                        )
                     }
                     if (item.removable) {
                         Box(
@@ -390,6 +370,68 @@ fun ReorderList(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.ReorderRowLeading(
+    number: Int,
+    isDragged: Boolean,
+    item: ReorderItem,
+    showNumber: Boolean,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    if (showNumber) {
+        Text(
+            text = number.toString(),
+            modifier = Modifier
+                .padding(start = if (isDragged) 10.dp else 0.dp)
+                .widthIn(min = 26.dp),
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W700,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = colors.secondaryText,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+    if (item.move != null) {
+        ExerciseTile(
+            move = item.move,
+            modifier = Modifier.padding(end = 4.dp),
+        )
+    }
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .padding(vertical = 6.dp),
+    ) {
+        Text(
+            text = item.name,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W600,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = colors.text,
+        )
+        if (item.details.isNotEmpty()) {
+            Text(
+                text = item.details,
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W400,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                ),
+                color = colors.secondaryText,
+            )
         }
     }
 }

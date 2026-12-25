@@ -865,6 +865,243 @@ class BybbAppTest {
     }
 
     @Test
+    fun newProgramOrderDragsSavesAndKeepsAfterPickerAndRestore(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
+                workoutActions = noWorkoutActions,
+                now = noNow,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            state.openNewProgram()
+            clock.settle(scene)
+            state.openPicker()
+            state.toggle(requireNotNull(Catalog.byId("row")))
+            state.saveSheet()
+            state.toggle(requireNotNull(Catalog.byId("squat")))
+            state.saveSheet()
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.NewProgram, state.screen)
+            assertEquals(listOf("row", "squat"), state.items.map { it.exerciseId })
+
+            state.name = "Ноги"
+            clock.render(scene)
+            val hint = "Потяните за значок, чтобы сменить порядок. " +
+                "Нажмите на упражнение, чтобы настроить его."
+            assertTrue(scene.nodes().any { it.text() == hint }, "The reorder hint is missing")
+            assertTrue(scene.nodes().none { it.text() == "1" }, "Numbers are shown in the form")
+            val beforeFigure = figurePixels(scene, clock)
+
+            val handle = scene.nodes()
+                .first { "Приседание со штангой: место 2 из 2" in it.description() }
+            val start = handle.center()
+            scene.sendPointerEvent(PointerEventType.Press, start)
+            clock.render(scene)
+            val end = Offset(start.x, start.y - 80f)
+            scene.sendPointerEvent(PointerEventType.Move, end)
+            clock.render(scene)
+            scene.sendPointerEvent(PointerEventType.Release, end)
+            clock.render(scene)
+            clock.settle(scene)
+
+            assertEquals(listOf("squat", "row"), state.items.map { it.exerciseId })
+            assertNull(state.sheet, "Drag opened the item sheet")
+            val afterFigure = figurePixels(scene, clock)
+            assertTrue(
+                beforeFigure != afterFigure,
+                "The figure of the name card did not follow the new order",
+            )
+
+            state.openPicker()
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.NewProgram, state.screen)
+            assertEquals(listOf("squat", "row"), state.items.map { it.exerciseId })
+
+            val saved = with(AppState.Saver) {
+                with(SaverScope { true }) { save(state) }
+            }
+            val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+            assertEquals(listOf("squat", "row"), restored.items.map { it.exerciseId })
+
+            val create = scene.nodeByText("Создать программу")
+            clock.click(scene, create.center().x, create.center().y)
+            repeat(10) { clock.render(scene) }
+            assertEquals(1, actions.created.size)
+            assertEquals(
+                listOf("squat", "row"),
+                actions.created.single().items.map { it.exerciseId },
+            )
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun newProgramScreenReaderActionsMoveExercises(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
+                workoutActions = noWorkoutActions,
+                now = noNow,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            state.openNewProgram()
+            state.openPicker()
+            state.toggle(requireNotNull(Catalog.byId("row")))
+            state.saveSheet()
+            state.toggle(requireNotNull(Catalog.byId("squat")))
+            state.saveSheet()
+            state.back()
+            clock.settle(scene)
+            assertEquals(listOf("row", "squat"), state.items.map { it.exerciseId })
+
+            val first = scene.nodes()
+                .first { "Тяга штанги в наклоне: место 1 из 2" in it.description() }
+            first.runAction("Переместить ниже")
+            clock.render(scene)
+            assertEquals(listOf("squat", "row"), state.items.map { it.exerciseId })
+
+            val movedDown = scene.nodes()
+                .first { "Приседание со штангой: место 1 из 2" in it.description() }
+            movedDown.runAction("Переместить ниже")
+            clock.render(scene)
+            assertEquals(listOf("row", "squat"), state.items.map { it.exerciseId })
+
+            val movedUp = scene.nodes()
+                .first { "Тяга штанги в наклоне: место 2 из 2" in it.description() }
+            movedUp.runAction("Переместить выше")
+            clock.render(scene)
+            assertEquals(listOf("squat", "row"), state.items.map { it.exerciseId })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun newProgramTapOpensSheetAndHandleDoesNot(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
+                workoutActions = noWorkoutActions,
+                now = noNow,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            state.openNewProgram()
+            state.openPicker()
+            state.toggle(requireNotNull(Catalog.byId("row")))
+            state.saveSheet()
+            state.toggle(requireNotNull(Catalog.byId("squat")))
+            state.saveSheet()
+            state.back()
+            clock.settle(scene)
+
+            val handle = scene.nodes()
+                .first { "Тяга штанги в наклоне: место 1 из 2" in it.description() }
+            clock.click(scene, handle.center().x, handle.center().y)
+            clock.render(scene)
+            assertNull(state.sheet, "Tap on the handle opened the item")
+
+            val row = scene.nodeContaining("Тяга штанги в наклоне")
+            clock.click(scene, row.center().x, row.center().y)
+            clock.settle(scene)
+            assertEquals("row", state.sheet?.exerciseId)
+            assertFalse(state.sheetIsNew)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun newProgramOneExerciseHasNoHandleAndNoHint(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
+                workoutActions = noWorkoutActions,
+                now = noNow,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            state.openNewProgram()
+            state.openPicker()
+            state.toggle(requireNotNull(Catalog.byId("row")))
+            state.saveSheet()
+            state.back()
+            clock.settle(scene)
+
+            val hint = "Потяните за значок, чтобы сменить порядок. " +
+                "Нажмите на упражнение, чтобы настроить его."
+            assertTrue(scene.nodes().none { "место" in it.description() }, "A handle is shown")
+            assertTrue(scene.nodes().none { it.text() == hint }, "The reorder hint is shown")
+
+            val row = scene.nodeContaining("Тяга штанги в наклоне")
+            clock.click(scene, row.center().x, row.center().y)
+            clock.settle(scene)
+            assertEquals("row", state.sheet?.exerciseId)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
     fun pickerDoneDoubleTapDoesNotCreateProgram() = withLocale(ru) {
         val flow = MutableStateFlow(emptyList<Program>())
         val actions = FakeActions(flow)
@@ -10353,6 +10590,24 @@ class BybbAppTest {
     private fun SemanticsNode.center(): Offset {
         val rect = boundsInRoot
         return Offset(rect.center.x, rect.center.y)
+    }
+
+    private fun figurePixels(scene: ImageComposeScene, clock: Clock): List<Int> {
+        val bounds = scene.nodeByDescription("Название программы").boundsInRoot
+        val image = clock.render(scene)
+        val x0 = (bounds.right + 10f).toInt().coerceIn(0, image.width - 1)
+        val x1 = (bounds.right + 120f).toInt().coerceIn(0, image.width - 1)
+        val y0 = (bounds.center.y - 40f).toInt().coerceIn(0, image.height - 1)
+        val y1 = (bounds.center.y + 40f).toInt().coerceIn(0, image.height - 1)
+        return Bitmap.makeFromImage(image).use { bitmap ->
+            buildList {
+                for (y in y0..y1) {
+                    for (x in x0..x1) {
+                        add(bitmap.getColor(x, y))
+                    }
+                }
+            }
+        }
     }
 
     private fun ImageComposeScene.nodeContaining(text: String): SemanticsNode =

@@ -20,6 +20,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.scene.ComposeScenePointer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsNode
@@ -47,11 +48,14 @@ class ReorderListTest {
         initial: List<ReorderItem>,
         height: Int = 400,
         width: Int = 390,
+        showNumbers: Boolean = true,
+        itemClicksEnabled: Boolean = false,
     ) {
         val items = mutableStateOf(initial)
         val shown = mutableStateOf(true)
         val moves = mutableListOf<Pair<Int, Int>>()
         val removed = mutableListOf<String>()
+        val clicked = mutableListOf<String>()
         var scrollState: ScrollState? = null
         private var time = 1_000_000_000L
         val scene: ImageComposeScene = testScene(width, height, Density(1f)) {
@@ -72,6 +76,12 @@ class ReorderListTest {
                             onRemove = { removed += it },
                             scrollState = scroll,
                             viewport = { viewport },
+                            onItem = if (itemClicksEnabled) {
+                                { id -> clicked += id }
+                            } else {
+                                null
+                            },
+                            showNumbers = showNumbers,
                         )
                     }
                 }
@@ -153,6 +163,9 @@ class ReorderListTest {
 
     private fun SemanticsNode.actions(): List<String> =
         config.valueOrNull(SemanticsActions.CustomActions)?.map { it.label } ?: emptyList()
+
+    private fun SemanticsNode.role(): Role? =
+        config.valueOrNull(SemanticsProperties.Role)
 
     private fun SemanticsNode.runAction(label: String) {
         val action = config[SemanticsActions.CustomActions].first { it.label == label }
@@ -462,6 +475,90 @@ class ReorderListTest {
             )
             controller.frame()
             assertEquals(listOf(0 to 2), controller.moves)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun tapOnRowCallsOnItem() : Unit = withLocale(english) {
+        val rows = listOf(
+            ReorderItem("a", "Alpha", "First details"),
+            ReorderItem("b", "Beta", "Second details"),
+        )
+        val controller = Controller(rows, showNumbers = false, itemClicksEnabled = true)
+        try {
+            val node = controller.scene.allNodes()
+                .first { it.text() == "Alpha First details" }
+            assertEquals(Role.Button, node.role(), "The row is not a button")
+            assertTrue(node.boundsInRoot.height >= 64f, "The row is shorter than 64 dp")
+            controller.click(node.center())
+            assertEquals(listOf("a"), controller.clicked)
+            assertTrue(controller.moves.isEmpty(), "Tap caused a move: ${controller.moves}")
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun tapOnHandleDoesNotCallOnItem() : Unit = withLocale(english) {
+        val controller = Controller(items(3), itemClicksEnabled = true)
+        try {
+            controller.click(handle(controller, 1, 3))
+            assertTrue(controller.clicked.isEmpty(), "Handle tap opened the item: ${controller.clicked}")
+            assertTrue(controller.moves.isEmpty(), "Handle tap moved the row: ${controller.moves}")
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun dragOnHandleDoesNotCallOnItem() : Unit = withLocale(english) {
+        val controller = Controller(items(5), itemClicksEnabled = true)
+        try {
+            val start = handle(controller, 3, 5)
+            controller.press(start)
+            controller.frame()
+            val end = Offset(start.x, start.y - 140f)
+            controller.move(end)
+            controller.frame()
+            controller.release(end)
+            controller.frame()
+            assertEquals(listOf(2 to 0), controller.moves)
+            assertTrue(controller.clicked.isEmpty(), "Drag opened the item: ${controller.clicked}")
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun showNumbersFalseHidesNumbers() : Unit = withLocale(english) {
+        val rows = listOf(ReorderItem("a", "Alpha"), ReorderItem("b", "Beta"))
+        val controller = Controller(rows, showNumbers = false, itemClicksEnabled = true)
+        try {
+            val nodes = controller.scene.allNodes()
+            assertTrue(nodes.none { it.text() == "1" || it.text() == "2" }, "Numbers are shown")
+            assertTrue(nodes.any { it.text() == "Alpha" }, "The name is missing")
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun defaultsKeepNumbersAndNoRowClick() : Unit = withLocale(english) {
+        val controller = Controller(items(2))
+        try {
+            val nodes = controller.scene.allNodes()
+            assertTrue(nodes.any { it.text() == "1" }, "The number of the first row is missing")
+            assertTrue(nodes.any { it.text() == "2" }, "The number of the second row is missing")
+            val name = nodes.first { it.text() == "Exercise 1" }
+            assertTrue(
+                SemanticsActions.OnClick !in name.config,
+                "The name became clickable without onItem",
+            )
+            controller.click(name.center())
+            assertTrue(controller.clicked.isEmpty(), "Default row clicked: ${controller.clicked}")
+            assertTrue(controller.moves.isEmpty(), "Default row moved: ${controller.moves}")
         } finally {
             controller.close()
         }
