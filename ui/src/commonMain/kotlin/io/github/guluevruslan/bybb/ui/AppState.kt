@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.BodyPart
+import io.github.guluevruslan.bybb.core.body.BodyPeriod
 import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.history.YearMonth
@@ -22,9 +23,11 @@ import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.ui.body.BodyEntryDraft
+import io.github.guluevruslan.bybb.ui.body.BodyMeasureDraft
 import io.github.guluevruslan.bybb.ui.body.BodySheet
 import io.github.guluevruslan.bybb.ui.body.BodySheetState
 import io.github.guluevruslan.bybb.ui.body.bodyEntryDirty
+import io.github.guluevruslan.bybb.ui.body.bodyPageTargetMetric
 import io.github.guluevruslan.bybb.ui.components.moved
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
@@ -76,6 +79,7 @@ enum class AppScreen {
     SettingsApp,
     Body,
     BodyEntry,
+    BodyMetric,
 }
 
 enum class ProgramMenu {
@@ -137,6 +141,10 @@ class AppState internal constructor(
     repeatProgramId: String? = null,
     bodySheet: BodySheetState = BodySheetState(),
     bodyEntry: BodyEntryDraft? = null,
+    bodyMetric: BodyMetric? = null,
+    bodyPeriod: BodyPeriod = BodyPeriod.THREE_MONTHS,
+    bodyDay: LocalDate? = null,
+    bodyMeasure: BodyMeasureDraft? = null,
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -157,7 +165,7 @@ class AppState internal constructor(
 
     val canGoBack: Boolean
         get() = stack.size > 1 || notificationsSheet || repeatProgramId != null ||
-            bodySheet.sheet != BodySheet.NONE
+            bodySheet.sheet != BodySheet.NONE || bodyMeasure != null
 
     var draftId: Int = draftId
 
@@ -288,6 +296,18 @@ class AppState internal constructor(
     var bodyEntry: BodyEntryDraft? by mutableStateOf(bodyEntry)
         private set
 
+    var bodyMetric: BodyMetric? by mutableStateOf(bodyMetric)
+        private set
+
+    var bodyPeriod: BodyPeriod by mutableStateOf(bodyPeriod)
+        private set
+
+    var bodyDay: LocalDate? by mutableStateOf(bodyDay)
+        private set
+
+    var bodyMeasure: BodyMeasureDraft? by mutableStateOf(bodyMeasure)
+        private set
+
     private val belowCard: List<AppScreen>
         get() = if (screen == AppScreen.Card && stack.size > 1) {
             stack.subList(0, stack.size - 1)
@@ -372,6 +392,7 @@ class AppState internal constructor(
                     AppScreen.SettingsApp -> "SettingsApp"
                     AppScreen.Body -> "Body"
                     AppScreen.BodyEntry -> "BodyEntry"
+                    AppScreen.BodyMetric -> "BodyMetric:${bodyMetric?.name.orEmpty()}"
                 }
             }
             var path = ""
@@ -741,6 +762,10 @@ class AppState internal constructor(
         settingsAppSheet = SettingsAppSheet.NONE
         bodySheet = BodySheetState()
         bodyEntry = null
+        bodyMetric = null
+        bodyPeriod = BodyPeriod.THREE_MONTHS
+        bodyDay = null
+        bodyMeasure = null
         repeatProgramId = null
         resetSummary()
         resetProgram()
@@ -793,6 +818,10 @@ class AppState internal constructor(
         if (screen != AppScreen.Settings) return
         bodySheet = BodySheetState()
         bodyEntry = null
+        bodyMetric = null
+        bodyPeriod = BodyPeriod.THREE_MONTHS
+        bodyDay = null
+        bodyMeasure = null
         stack.add(AppScreen.Body)
     }
 
@@ -811,6 +840,53 @@ class AppState internal constructor(
     fun closeBodyEntry() {
         if (screen == AppScreen.BodyEntry) stack.removeAt(stack.lastIndex)
         bodyEntry = null
+    }
+
+    /** Opens the page of one metric or pair from My parameters. */
+    fun openBodyMetric(metric: BodyMetric) {
+        if (screen != AppScreen.Body || bodyMeasure != null) return
+        val target = bodyPageTargetMetric(metric)
+        bodyMetric = target
+        bodyPeriod = BodyPeriod.THREE_MONTHS
+        bodyDay = null
+        stack.add(AppScreen.BodyMetric)
+    }
+
+    fun closeBodyMetric() {
+        val index = stack.indexOfLast { it == AppScreen.BodyMetric }
+        if (index >= 0) {
+            while (stack.size > index) stack.removeAt(stack.lastIndex)
+        }
+        bodyMetric = null
+        bodyPeriod = BodyPeriod.THREE_MONTHS
+        bodyDay = null
+    }
+
+    fun chooseBodyPeriod(period: BodyPeriod) {
+        if (screen != AppScreen.BodyMetric) return
+        bodyPeriod = period
+        bodyDay = null
+    }
+
+    fun selectBodyDay(day: LocalDate) {
+        if (screen != AppScreen.BodyMetric) return
+        bodyDay = day
+    }
+
+    /** Opens the measurement or correction sheet over My parameters or a metric page. */
+    fun openBodyMeasure(draft: BodyMeasureDraft) {
+        if (bodyMeasure != null) return
+        if (screen != AppScreen.Body && screen != AppScreen.BodyMetric) return
+        bodyMeasure = draft
+    }
+
+    fun changeBodyMeasure(draft: BodyMeasureDraft) {
+        if (bodyMeasure == null) return
+        bodyMeasure = draft
+    }
+
+    fun closeBodyMeasure() {
+        bodyMeasure = null
     }
 
     fun openBodySheet(sheet: BodySheetState) {
@@ -1125,6 +1201,9 @@ class AppState internal constructor(
         when {
             notificationsSheet -> answerNotifications(false)
             repeatProgramId != null -> repeatProgramId = null
+            bodyMeasure?.calendarOpen == true ->
+                bodyMeasure = bodyMeasure?.copy(calendarOpen = false)
+            bodyMeasure != null -> bodyMeasure = null
             bodySheet.sheet != BodySheet.NONE -> bodySheet = BodySheetState()
             bodyEntry?.ask == true -> bodyEntry = bodyEntry?.copy(ask = false)
             bodyEntry?.calendarOpen == true -> bodyEntry = bodyEntry?.copy(calendarOpen = false)
@@ -1243,6 +1322,10 @@ class AppState internal constructor(
                     bodySheet = BodySheetState()
                 } else if (leaving == AppScreen.BodyEntry) {
                     bodyEntry = null
+                } else if (leaving == AppScreen.BodyMetric) {
+                    bodyMetric = null
+                    bodyPeriod = BodyPeriod.THREE_MONTHS
+                    bodyDay = null
                 }
             }
         }
@@ -1274,6 +1357,11 @@ class AppState internal constructor(
                 val entryValueKeys = entryValues.keys.toList()
                 val entrySaved = entry?.saved.orEmpty()
                 val entrySavedKeys = entrySaved.keys.toList()
+                val measure = state.bodyMeasure
+                val measureValues = measure?.values.orEmpty()
+                val measureValueKeys = measureValues.keys.toList()
+                val measureSaved = measure?.saved.orEmpty()
+                val measureSavedKeys = measureSaved.keys.toList()
                 listOf(
                     state.screens.joinToString(",") { it.name },
                     state.name,
@@ -1376,6 +1464,20 @@ class AppState internal constructor(
                         entry?.ask ?: false,
                         entry?.calendarOpen ?: false,
                         entry?.calendarMonth?.let { "${it.year}-${it.month}" } ?: "",
+                        state.bodyMetric?.name ?: "",
+                        state.bodyPeriod.name,
+                        state.bodyDay?.toString() ?: "",
+                        measure != null,
+                        measure?.metric?.name ?: "",
+                        measure?.editing ?: false,
+                        measure?.day?.toString() ?: "",
+                        measureValueKeys.map { it.name },
+                        measureValueKeys.map { measureValues.getValue(it) },
+                        measure?.touched?.map { it.name } ?: emptyList<String>(),
+                        measureSavedKeys.map { it.name },
+                        measureSavedKeys.map { measureSaved.getValue(it) },
+                        measure?.calendarOpen ?: false,
+                        measure?.calendarMonth?.let { "${it.year}-${it.month}" } ?: "",
                     )
             },
             restore = { values ->
@@ -1504,8 +1606,67 @@ class AppState internal constructor(
                 } else {
                     null
                 }
+                val savedBodyMetric = (values.getOrNull(166) as? String)
+                    ?.let { name -> BodyMetric.entries.firstOrNull { it.name == name } }
+                val savedBodyPeriod = (values.getOrNull(167) as? String)
+                    ?.let { name -> BodyPeriod.entries.firstOrNull { it.name == name } }
+                    ?: BodyPeriod.THREE_MONTHS
+                val savedBodyDay = (values.getOrNull(168) as? String)
+                    ?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() }
+                val savedBodyMeasure = if (values.getOrNull(169) as? Boolean == true) {
+                    val metric = (values.getOrNull(170) as? String)
+                        ?.let { name -> BodyMetric.entries.firstOrNull { it.name == name } }
+                    val day = (values.getOrNull(172) as? String)
+                        ?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() }
+                    if (metric != null && day != null) {
+                        val valueNames = values.getOrNull(173) as? List<*> ?: emptyList<Any?>()
+                        val valueTexts = values.getOrNull(174) as? List<*> ?: emptyList<Any?>()
+                        val measureValues = valueNames.indices.mapNotNull { index ->
+                            val key = BodyMetric.entries.firstOrNull {
+                                it.name == valueNames[index] as? String
+                            } ?: return@mapNotNull null
+                            key to (valueTexts.getOrNull(index) as? String ?: "")
+                        }.toMap()
+                        val touchedNames = values.getOrNull(175) as? List<*> ?: emptyList<Any?>()
+                        val touched = touchedNames.mapNotNull { name ->
+                            BodyMetric.entries.firstOrNull { it.name == name as? String }
+                        }.toSet()
+                        val savedNames = values.getOrNull(176) as? List<*> ?: emptyList<Any?>()
+                        val savedNumbers = values.getOrNull(177) as? List<*> ?: emptyList<Any?>()
+                        val measureSaved = savedNames.indices.mapNotNull { index ->
+                            val key = BodyMetric.entries.firstOrNull {
+                                it.name == savedNames[index] as? String
+                            } ?: return@mapNotNull null
+                            val number = savedNumbers.getOrNull(index) as? Int
+                                ?: return@mapNotNull null
+                            key to number
+                        }.toMap()
+                        BodyMeasureDraft(
+                            metric = metric,
+                            editing = values.getOrNull(171) as? Boolean ?: false,
+                            day = day,
+                            values = measureValues,
+                            touched = touched,
+                            saved = measureSaved,
+                            calendarOpen = values.getOrNull(178) as? Boolean ?: false,
+                            calendarMonth = yearMonthOf(values.getOrNull(179) as? String),
+                        )
+                    } else {
+                        null
+                    }
+                } else {
+                    null
+                }
+                val restoredScreens = if (
+                    savedBodyMetric == null &&
+                    screens.lastOrNull() == AppScreen.BodyMetric
+                ) {
+                    screens.dropLast(1).ifEmpty { listOf(AppScreen.Home) }
+                } else {
+                    screens
+                }
                 AppState(
-                    screens = screens,
+                    screens = restoredScreens,
                     name = values[1] as String,
                     color = ProgramColor(values[2] as Int),
                     colorSheet = values[3] as Boolean,
@@ -1610,6 +1771,10 @@ class AppState internal constructor(
                         error = values.getOrNull(154) as? Boolean ?: false,
                     ),
                     bodyEntry = savedBodyEntry,
+                    bodyMetric = savedBodyMetric,
+                    bodyPeriod = savedBodyPeriod,
+                    bodyDay = savedBodyDay,
+                    bodyMeasure = savedBodyMeasure,
                 )
             },
         )

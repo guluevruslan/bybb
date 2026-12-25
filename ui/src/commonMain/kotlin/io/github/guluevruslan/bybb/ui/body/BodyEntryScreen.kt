@@ -218,7 +218,7 @@ private fun partTitle(part: BodyPart): String = when (part) {
 }
 
 @Composable
-private fun DateButton(
+internal fun DateButton(
     date: LocalDate,
     today: LocalDate,
     onClick: () -> Unit,

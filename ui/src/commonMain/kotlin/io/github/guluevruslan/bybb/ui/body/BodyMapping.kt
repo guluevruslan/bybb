@@ -18,6 +18,22 @@ import io.github.guluevruslan.bybb.ui.generated.resources.body_age_years
 import io.github.guluevruslan.bybb.ui.generated.resources.body_birth
 import io.github.guluevruslan.bybb.ui.generated.resources.body_birth_sub
 import io.github.guluevruslan.bybb.ui.generated.resources.body_height
+import io.github.guluevruslan.bybb.ui.generated.resources.body_hint_biceps
+import io.github.guluevruslan.bybb.ui.generated.resources.body_hint_calf
+import io.github.guluevruslan.bybb.ui.generated.resources.body_hint_chest
+import io.github.guluevruslan.bybb.ui.generated.resources.body_hint_composition
+import io.github.guluevruslan.bybb.ui.generated.resources.body_hint_hips
+import io.github.guluevruslan.bybb.ui.generated.resources.body_hint_neck
+import io.github.guluevruslan.bybb.ui.generated.resources.body_hint_shoulders
+import io.github.guluevruslan.bybb.ui.generated.resources.body_hint_thigh
+import io.github.guluevruslan.bybb.ui.generated.resources.body_hint_waist
+import io.github.guluevruslan.bybb.ui.generated.resources.body_hint_weight
+import io.github.guluevruslan.bybb.ui.generated.resources.body_legend_left
+import io.github.guluevruslan.bybb.ui.generated.resources.body_legend_left_f
+import io.github.guluevruslan.bybb.ui.generated.resources.body_legend_left_m
+import io.github.guluevruslan.bybb.ui.generated.resources.body_legend_right
+import io.github.guluevruslan.bybb.ui.generated.resources.body_legend_right_f
+import io.github.guluevruslan.bybb.ui.generated.resources.body_legend_right_m
 import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_biceps
 import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_biceps_left
 import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_biceps_right
@@ -43,14 +59,18 @@ import io.github.guluevruslan.bybb.ui.generated.resources.body_sex
 import io.github.guluevruslan.bybb.ui.generated.resources.body_sex_female
 import io.github.guluevruslan.bybb.ui.generated.resources.body_sex_male
 import io.github.guluevruslan.bybb.ui.generated.resources.body_sex_optional
+import io.github.guluevruslan.bybb.ui.generated.resources.body_yesterday
 import io.github.guluevruslan.bybb.ui.generated.resources.body_unit_cm
 import io.github.guluevruslan.bybb.ui.generated.resources.body_unit_kg
 import io.github.guluevruslan.bybb.ui.generated.resources.body_unit_percent
 import io.github.guluevruslan.bybb.ui.generated.resources.body_weight
 import io.github.guluevruslan.bybb.ui.generated.resources.date_day_month_year
 import io.github.guluevruslan.bybb.ui.generated.resources.months
+import io.github.guluevruslan.bybb.ui.generated.resources.status_today
 import io.github.guluevruslan.bybb.ui.home.formatDate
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
@@ -324,7 +344,7 @@ private fun sexText(sex: Sex?): String? = when (sex) {
 }
 
 @Composable
-private fun metricName(metric: BodyMetric): String = when (metric) {
+internal fun metricName(metric: BodyMetric): String = when (metric) {
     BodyMetric.WEIGHT -> stringResource(Res.string.body_metric_weight)
     BodyMetric.FAT -> stringResource(Res.string.body_metric_fat)
     BodyMetric.WATER -> stringResource(Res.string.body_metric_water)
@@ -362,4 +382,42 @@ internal fun unitText(unit: BodyUnit): String = when (unit) {
 private fun dayMonthYear(date: LocalDate): String {
     val month = stringArrayResource(Res.array.months)[date.month.ordinal]
     return stringResource(Res.string.date_day_month_year, date.day, month, date.year)
+}
+
+/** 'Today', 'Yesterday' or the date without a leading zero. */
+@Composable
+internal fun bodyRelativeDate(date: LocalDate, today: LocalDate): String = when (date) {
+    today -> stringResource(Res.string.status_today)
+    today.minus(DatePeriod(days = 1)) -> stringResource(Res.string.body_yesterday)
+    else -> formatDate(date, today)
+}
+
+/** The hint how to measure one metric. */
+@Composable
+internal fun bodyMetricHint(metric: BodyMetric): String = when (metric) {
+    BodyMetric.WEIGHT -> stringResource(Res.string.body_hint_weight)
+    BodyMetric.FAT, BodyMetric.WATER, BodyMetric.MUSCLE ->
+        stringResource(Res.string.body_hint_composition)
+    BodyMetric.NECK -> stringResource(Res.string.body_hint_neck)
+    BodyMetric.SHOULDERS -> stringResource(Res.string.body_hint_shoulders)
+    BodyMetric.CHEST -> stringResource(Res.string.body_hint_chest)
+    BodyMetric.WAIST -> stringResource(Res.string.body_hint_waist)
+    BodyMetric.HIPS -> stringResource(Res.string.body_hint_hips)
+    BodyMetric.BICEPS_RIGHT, BodyMetric.BICEPS_LEFT ->
+        stringResource(Res.string.body_hint_biceps)
+    BodyMetric.THIGH_RIGHT, BodyMetric.THIGH_LEFT ->
+        stringResource(Res.string.body_hint_thigh)
+    BodyMetric.CALF_RIGHT, BodyMetric.CALF_LEFT ->
+        stringResource(Res.string.body_hint_calf)
+}
+
+/** The legend labels of a pair: the right side first, then the left one. */
+@Composable
+internal fun bodyPairLegendLabels(pair: BodyPair): Pair<String, String> = when (pair) {
+    BodyPair.BICEPS -> stringResource(Res.string.body_legend_right) to
+        stringResource(Res.string.body_legend_left)
+    BodyPair.THIGH -> stringResource(Res.string.body_legend_right_m) to
+        stringResource(Res.string.body_legend_left_m)
+    BodyPair.CALF -> stringResource(Res.string.body_legend_right_f) to
+        stringResource(Res.string.body_legend_left_f)
 }

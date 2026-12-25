@@ -9,6 +9,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.BodyPart
+import io.github.guluevruslan.bybb.core.body.BodyPeriod
 import io.github.guluevruslan.bybb.core.body.BodyProfile
 import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.body.Sex
@@ -232,5 +233,104 @@ class BodyScreenshotTest {
             draft = newBodyEntryDraft(BodyPart.COMPOSITION, today, sampleRecords(), '.'),
             locale = "en",
         )
+    }
+
+    private fun metricRecords(): List<BodyRecord> = sampleRecords() + listOf(
+        record(BodyMetric.WEIGHT, LocalDate(2026, 11, 24), 69_200),
+        record(BodyMetric.WEIGHT, LocalDate(2026, 10, 20), 70_100),
+        record(BodyMetric.WEIGHT, LocalDate(2026, 9, 22), 71_400),
+    )
+
+    @Composable
+    private fun MetricContent(
+        metric: BodyMetric,
+        records: List<BodyRecord> = metricRecords(),
+        period: BodyPeriod = BodyPeriod.THREE_MONTHS,
+        locale: String = "ru",
+    ) {
+        val separator = if (locale == "en") '.' else ','
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(BybbTheme.colors.background),
+        ) {
+            BodyMetricScreen(
+                metric = metric,
+                records = records,
+                today = today,
+                period = period,
+                selectedDay = null,
+                decimalSeparator = separator,
+                backTitle = stringResource(Res.string.body_title),
+                onBack = {},
+                onPeriod = {},
+                onSelectDay = {},
+                onAdd = {},
+                onEdit = { _, _ -> },
+            )
+        }
+    }
+
+    @Composable
+    private fun MeasureContent(draft: BodyMeasureDraft) {
+        val records = metricRecords()
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(BybbTheme.colors.background),
+        ) {
+            MetricContent(BodyMetric.WEIGHT)
+            BodyMeasureSheet(
+                draft = draft,
+                records = records,
+                today = today,
+                decimalSeparator = ',',
+                onDraft = {},
+                onOpenDate = {},
+                onSave = {},
+                onDelete = {},
+                onClose = {},
+            )
+        }
+    }
+
+    @Test
+    fun bodyWeightRu() = screenshots("body-weight-ru") {
+        MetricContent(BodyMetric.WEIGHT)
+    }
+
+    @Test
+    fun bodyArmRu() = screenshots(
+        name = "body-arm-ru",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        MetricContent(BodyMetric.BICEPS_RIGHT, sampleRecords())
+    }
+
+    @Test
+    fun bodyNewRu() = screenshots(
+        name = "body-new-ru",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NARROW, TestScreen.BIG_FONT),
+    ) {
+        MeasureContent(newBodyMeasureDraft(BodyMetric.WEIGHT, today, metricRecords(), ','))
+    }
+
+    @Test
+    fun bodyFixRu() = screenshots(
+        name = "body-fix-ru",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        MeasureContent(
+            newBodyMeasureEdit(BodyMetric.WEIGHT, LocalDate(2026, 12, 19), metricRecords(), ','),
+        )
+    }
+
+    @Test
+    fun bodyWeightEn() = screenshots(
+        name = "body-weight-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        MetricContent(BodyMetric.WEIGHT, locale = "en")
     }
 }
