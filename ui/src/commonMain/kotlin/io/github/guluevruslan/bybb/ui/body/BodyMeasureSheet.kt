@@ -3,6 +3,8 @@ package io.github.guluevruslan.bybb.ui.body
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -284,7 +288,7 @@ private fun MeasureField(
     }
     var lastExternal by remember(metric) { mutableStateOf(text) }
     var wasFocused by remember(metric) { mutableStateOf(false) }
-    var selectAllPending by remember(metric) { mutableStateOf(false) }
+    var selectAllGesture by remember(metric) { mutableStateOf(false) }
     SideEffect {
         if (text != lastExternal) {
             lastExternal = text
@@ -303,7 +307,23 @@ private fun MeasureField(
                 shape = RoundedCornerShape(12.dp),
             )
             .padding(horizontal = 10.dp)
-            .bringIntoViewRequester(requester),
+            .bringIntoViewRequester(requester)
+            .pointerInput(metric) {
+                awaitEachGesture {
+                    awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial,
+                    )
+                    selectAllGesture = !wasFocused
+                    try {
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Final)
+                        } while (event.changes.any { it.pressed })
+                    } finally {
+                        selectAllGesture = false
+                    }
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -314,8 +334,7 @@ private fun MeasureField(
             BasicTextField(
                 value = value,
                 onValueChange = { raw ->
-                    if (selectAllPending) {
-                        selectAllPending = false
+                    if (selectAllGesture) {
                         if (raw.text == value.text) {
                             value = raw.copy(
                                 selection = TextRange(0, raw.text.length),
@@ -343,14 +362,12 @@ private fun MeasureField(
                     .semantics { contentDescription = name }
                     .onFocusChanged { state ->
                         if (state.isFocused && !wasFocused) {
-                            selectAllPending = true
                             value = value.copy(
                                 selection = TextRange(0, value.text.length),
                                 composition = null,
                             )
                             scope.launch { requester.bringIntoView() }
                         } else if (!state.isFocused && wasFocused) {
-                            selectAllPending = false
                             value = value.copy(selection = TextRange(value.text.length))
                         }
                         wasFocused = state.isFocused

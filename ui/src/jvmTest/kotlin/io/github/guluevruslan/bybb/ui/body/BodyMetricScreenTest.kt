@@ -517,8 +517,29 @@ class BodyMetricScreenTest {
             assertTrue(before.collapsed)
             assertEquals(TextRange(2), before)
 
-            val field = h.scene.nodeByDescription("Вес")
-            h.clickNode(field)
+            h.clickNode(h.scene.nodeByDescription("Вес"))
+            h.settle()
+            assertEquals(TextRange(0, 2), h.selection("Вес"))
+
+            // The second tap while the field is already focused collapses the selection.
+            h.clickNode(h.scene.nodeByDescription("Вес"))
+            h.settle()
+            assertTrue(h.selection("Вес").collapsed)
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun tapOnTheFieldThenTypingReplacesTheText(): Unit = withLocale(ru) {
+        val h = openHarness()
+        try {
+            openWeightPage(h)
+            h.clickText("Записать замер")
+            h.settle()
+            assertEquals("68", h.scene.textFieldText("Вес"))
+
+            h.clickNode(h.scene.nodeByDescription("Вес"))
             h.settle()
             assertEquals(TextRange(0, 2), h.selection("Вес"))
 
