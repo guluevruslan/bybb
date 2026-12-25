@@ -76,8 +76,11 @@ Decided by the user:
   settings. Without nutrients the diary shows only what was eaten.
 - **Norms** (name, color, protein, fat, carbohydrates) can be created in any number. The main **meal list** and the days are
   chosen right on the screen of the norm. Meal lists are saved with a name and can be shared by several norms.
-- The **schedule** places only norms: every day, by weekday, by workouts, or chosen by the user. In every mode a tap on a day
-  of the calendar gives this day another saved norm, and it can be returned to the schedule.
+- The **days belong to the norm**, there is no common schedule screen. A norm works every day, on weekdays, by workouts (on
+  training or rest days) or on dates picked in the calendar. Days already taken show the color of the other norm.
+- **One day has one norm.** When the chosen days overlap with other norms, the app lists them and asks: give the days to this
+  norm or choose other days. The other norm then shows "every day, except Mon, Wed". A deleted norm gives its days back.
+- Days without a norm are listed under the norms; on these days the diary only counts what was eaten.
 - Without nutrients everything stays simple: a checklist of the usual meals plus own ones, the same every day, no schedule.
   It has to cover most days; a special day is edited in the diary.
 - In the diary a meal can be skipped or added for this day only; the main list does not change. With nutrients the norm and
