@@ -36,6 +36,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.data.BestSet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
@@ -51,6 +53,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.card_done
 import io.github.guluevruslan.bybb.ui.generated.resources.card_note_add
 import io.github.guluevruslan.bybb.ui.generated.resources.card_note_title
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
 data class ExerciseCardState(
@@ -61,6 +64,8 @@ data class ExerciseCardState(
     val steps: List<String>,
     val action: CardAction,
     val note: String = "",
+    val kind: SetKind = SetKind.WEIGHT_REPS,
+    val bestSets: List<BestSet> = emptyList(),
 )
 
 sealed interface CardAction {
@@ -81,6 +86,7 @@ fun ExerciseCardScreen(
     onAdd: () -> Unit,
     onEdit: () -> Unit,
     onDone: () -> Unit,
+    today: LocalDate,
     modifier: Modifier = Modifier,
     onNote: () -> Unit = {},
 ) {
@@ -103,6 +109,7 @@ fun ExerciseCardScreen(
                     CardTop(move = state.move, backTitle = backTitle, onBack = onBack, figureHeight = figureHeight)
                     CardBody(
                         state = state,
+                        today = today,
                         onNote = onNote,
                         modifier = Modifier
                             .widthIn(max = 600.dp)
@@ -134,6 +141,7 @@ fun ExerciseCardScreen(
                     ) {
                         CardBody(
                             state = state,
+                            today = today,
                             onNote = onNote,
                             modifier = Modifier
                                 .widthIn(max = 600.dp)
@@ -209,6 +217,7 @@ private fun CardTop(
 @Composable
 private fun CardBody(
     state: ExerciseCardState,
+    today: LocalDate,
     onNote: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -233,6 +242,11 @@ private fun CardBody(
             Steps(state.steps)
         }
         NoteBlock(note = state.note, onNote = onNote)
+        BestSetBlock(
+            kind = state.kind,
+            bestSets = state.bestSets,
+            today = today,
+        )
     }
 }
 

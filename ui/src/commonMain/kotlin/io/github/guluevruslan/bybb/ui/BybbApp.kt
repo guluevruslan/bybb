@@ -52,6 +52,7 @@ import io.github.guluevruslan.bybb.core.workout.LoggedSet
 import io.github.guluevruslan.bybb.core.workout.SetEditor
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.core.workout.correctedStart
+import io.github.guluevruslan.bybb.data.BestSet
 import io.github.guluevruslan.bybb.data.FinishedWorkout
 import io.github.guluevruslan.bybb.data.HistoryWorkout
 import io.github.guluevruslan.bybb.data.NewExercise
@@ -234,6 +235,7 @@ fun BybbApp(
     zone: TimeZone = TimeZone.currentSystemDefault(),
     finishedWorkout: (String) -> Flow<FinishedWorkout?> = { flowOf(null) },
     bestBefore: (String) -> Flow<Map<String, Int>> = { flowOf(emptyMap()) },
+    bestSets: (String) -> Flow<List<BestSet>> = { flowOf(emptyList()) },
     history: Flow<List<HistoryWorkout>> = flowOf(emptyList()),
 ) {
     BybbTheme(dark = dark) {
@@ -2713,6 +2715,14 @@ fun BybbApp(
                                 else -> sectionTitle
                             }
                             val cardNote = exerciseNotesValue[entry.id].orEmpty()
+                            val supportsBestSets = !activity && entry.kind != SetKind.DISTANCE_TIME
+                            val cardBestSets = remember(entry.id) {
+                                mutableStateOf<List<BestSet>?>(null)
+                            }
+                            LaunchedEffect(entry.id, supportsBestSets, bestSets) {
+                                if (!supportsBestSets) return@LaunchedEffect
+                                bestSets(entry.id).collect { cardBestSets.value = it }
+                            }
                             ExerciseCardScreen(
                                 state = ExerciseCardState(
                                     name = entry.name(language),
@@ -2722,12 +2732,15 @@ fun BybbApp(
                                     steps = steps,
                                     action = action,
                                     note = cardNote,
+                                    kind = entry.kind,
+                                    bestSets = cardBestSets.value.orEmpty(),
                                 ),
                                 backTitle = backTitle,
                                 onBack = state::back,
                                 onAdd = onAdd,
                                 onEdit = onEdit,
                                 onDone = state::back,
+                                today = today,
                                 modifier = if (sheetShown || state.cardNoteOpen) {
                                     Modifier.clearAndSetSemantics {}
                                 } else {
