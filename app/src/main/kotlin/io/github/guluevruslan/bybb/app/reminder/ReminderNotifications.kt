@@ -12,6 +12,7 @@ import android.text.format.DateFormat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import io.github.guluevruslan.bybb.app.AppLanguage
 import io.github.guluevruslan.bybb.app.MainActivity
 import io.github.guluevruslan.bybb.app.R
 import io.github.guluevruslan.bybb.app.signal.SignalNotifications
@@ -52,7 +53,7 @@ object ReminderNotifications {
                 return
             }
         }
-        val notification = build(context, reminder)
+        val notification = build(AppLanguage.localized(context), reminder)
         NotificationManagerCompat.from(context)
             .notify(reminder.program.id, REMINDER_ID, notification)
     }

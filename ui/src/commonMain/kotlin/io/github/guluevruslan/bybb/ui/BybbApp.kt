@@ -48,6 +48,8 @@ import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Reminder
 import io.github.guluevruslan.bybb.core.settings.AppSettings
+import io.github.guluevruslan.bybb.core.settings.LanguageChoice
+import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.LoggedSet
 import io.github.guluevruslan.bybb.core.workout.SetEditor
@@ -122,6 +124,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.save_exercise_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.save_program_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.screen_not_ready
 import io.github.guluevruslan.bybb.ui.generated.resources.settings
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_language
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_theme
 import io.github.guluevruslan.bybb.ui.generated.resources.start_workout_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.summary_note_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
@@ -178,6 +182,9 @@ import io.github.guluevruslan.bybb.ui.program.countText
 import io.github.guluevruslan.bybb.ui.program.scheduleText
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleScreen
 import io.github.guluevruslan.bybb.ui.schedule.toDraft
+import io.github.guluevruslan.bybb.ui.settings.SettingsAppScreen
+import io.github.guluevruslan.bybb.ui.settings.SettingsAppSheet
+import io.github.guluevruslan.bybb.ui.settings.SettingsChoiceSheet
 import io.github.guluevruslan.bybb.ui.settings.SettingsDataScreen
 import io.github.guluevruslan.bybb.ui.settings.SettingsDraft
 import io.github.guluevruslan.bybb.ui.settings.SettingsExercisesScreen
@@ -187,6 +194,8 @@ import io.github.guluevruslan.bybb.ui.settings.SettingsRestSheet
 import io.github.guluevruslan.bybb.ui.settings.SettingsScreen
 import io.github.guluevruslan.bybb.ui.settings.SettingsSheet
 import io.github.guluevruslan.bybb.ui.settings.SettingsStepSheet
+import io.github.guluevruslan.bybb.ui.settings.languageChoiceText
+import io.github.guluevruslan.bybb.ui.settings.themeChoiceText
 import io.github.guluevruslan.bybb.ui.summary.SummaryScreen
 import io.github.guluevruslan.bybb.ui.summary.summaryState
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -237,6 +246,9 @@ fun BybbApp(
     workoutActions: WorkoutActions,
     today: LocalDate,
     dark: Boolean,
+    language: LanguageChoice = LanguageChoice.SYSTEM,
+    notificationsEnabled: Boolean = false,
+    onNotificationSettings: () -> Unit = {},
     now: () -> Instant,
     onTimerGoal: () -> Unit = {},
     onKeepScreenOn: (Boolean) -> Unit = {},
@@ -264,7 +276,7 @@ fun BybbApp(
         val startFailed = stringResource(Res.string.start_workout_failed)
         val workoutCancelled = stringResource(Res.string.workout_cancelled)
         val titleWorkouts = stringResource(Res.string.title_workouts)
-        val language = Locale.current.language
+        val localeLanguage = Locale.current.language
         val separator = stringResource(Res.string.decimal_separator).first()
 
         val saveableStates = rememberSaveableStateHolder()
@@ -324,6 +336,7 @@ fun BybbApp(
             state.cardNoteOpen,
             state.settingsDraft.sheet,
             state.settingsDraft.wheel,
+            state.settingsAppSheet,
         )
         var settledLayer by remember { mutableStateOf(layer) }
         val blocked = settledLayer != layer
@@ -1163,7 +1176,7 @@ fun BybbApp(
                             onBack = state::back,
                             onExercises = state::openSettingsExercises,
                             onData = state::openSettingsData,
-                            onApp = { showMessage(notReady) },
+                            onApp = state::openSettingsApp,
                         )
                     }
 
@@ -1203,6 +1216,28 @@ fun BybbApp(
                         )
                     }
 
+                    AppScreen.SettingsApp -> {
+                        SettingsAppScreen(
+                            backTitle = stringResource(Res.string.settings),
+                            language = language,
+                            theme = appSettings.theme,
+                            notificationsEnabled = notificationsEnabled,
+                            onBack = state::back,
+                            onNotifications = onNotificationSettings,
+                            onLanguage = {
+                                state.openSettingsAppSheet(SettingsAppSheet.LANGUAGE)
+                            },
+                            onTheme = {
+                                state.openSettingsAppSheet(SettingsAppSheet.THEME)
+                            },
+                            modifier = if (state.settingsAppSheet != SettingsAppSheet.NONE) {
+                                Modifier.clearAndSetSemantics {}
+                            } else {
+                                Modifier
+                            },
+                        )
+                    }
+
                     AppScreen.History -> {
                         val currentMonth = YearMonth.of(today)
                         val shownMonth = state.historyMonth ?: currentMonth
@@ -1235,7 +1270,7 @@ fun BybbApp(
                                 val entry = library.byId(draft.exerciseId) ?: return@mapNotNull null
                                 NewProgramItem(
                                     id = draft.exerciseId,
-                                    name = entry.name(language),
+                                    name = entry.name(localeLanguage),
                                     details = itemDetails(draft),
                                     move = figureMove(entry.move),
                                 )
@@ -1307,7 +1342,7 @@ fun BybbApp(
                                 } ?: FigureMove.PRESS,
                                 items = state.items.mapNotNull { draft ->
                                     val entry = library.byId(draft.exerciseId) ?: return@mapNotNull null
-                                    ReorderItem(id = draft.exerciseId, name = entry.name(language))
+                                    ReorderItem(id = draft.exerciseId, name = entry.name(localeLanguage))
                                 },
                                 colorSheet = state.colorSheet,
                             )
@@ -1369,7 +1404,7 @@ fun BybbApp(
                                 program = program,
                                 actions = actions,
                                 library = library,
-                                language = language,
+                                localeLanguage = localeLanguage,
                                 saveChangesFailed = saveChangesFailed,
                                 onPending = markPending,
                                 onEdit = {
@@ -1404,7 +1439,7 @@ fun BybbApp(
                                 workout = workout,
                                 backTitle = titleWorkouts,
                                 library = library,
-                                language = language,
+                                language = localeLanguage,
                                 pendingSets = pendingSets,
                                 writing = logBusy,
                                 hiddenSetIds = hiddenSets.keys,
@@ -1519,7 +1554,7 @@ fun BybbApp(
                             val baseState = editWorkoutState(
                                 workout = visibleWorkout,
                                 library = library,
-                                language = language,
+                                language = localeLanguage,
                                 pendingSets = pendingSets,
                                 hiddenSetIds = hiddenSets.keys,
                                 order = itemIds,
@@ -1691,7 +1726,7 @@ fun BybbApp(
                                     workout = finished,
                                     best = best,
                                     library = library,
-                                    language = language,
+                                    language = localeLanguage,
                                     today = today,
                                     fromHistory = fromHistory,
                                 ),
@@ -1749,12 +1784,12 @@ fun BybbApp(
                             val editState = editPastState(
                                 workout = finished,
                                 library = library,
-                                language = language,
+                                language = localeLanguage,
                                 today = today,
                             )
                             val edit = state.pastEdit
                             val sheetState = edit?.let {
-                                pastSheetState(finished, library, language, it.target, it.draft)
+                                pastSheetState(finished, library, localeLanguage, it.target, it.draft)
                             }
                             var pastBusyToken by remember { mutableStateOf<Int?>(null) }
                             val lastEntryMessage = stringResource(Res.string.past_last_entry)
@@ -2049,7 +2084,7 @@ fun BybbApp(
                                 item = item,
                                 entry = entry,
                                 today = today,
-                                language = language,
+                                language = localeLanguage,
                             )
                             ActivityScreen(
                                 state = screenState,
@@ -2090,7 +2125,7 @@ fun BybbApp(
                                 correctingSetId = draft.correction?.setId,
                             )
                             val screenState = LogState(
-                                name = entry.name(language),
+                                name = entry.name(localeLanguage),
                                 move = figureMove(entry.move),
                                 last = logLastText(kind, item.last, today),
                                 header = LogHeader(workout.name, workout.startedAt),
@@ -2612,7 +2647,7 @@ fun BybbApp(
                             val prepSeconds = state.prepDraft
                             if (prepSeconds != null) {
                                 PrepSheet(
-                                    name = entry.name(language),
+                                    name = entry.name(localeLanguage),
                                     seconds = prepSeconds,
                                     onSeconds = { next ->
                                         if (state.log?.itemId == itemId && state.prepDraft != null) {
@@ -2717,11 +2752,11 @@ fun BybbApp(
                             val guide = ExerciseGuides.byId(entry.id)
                             val muscles = when {
                                 activity -> null
-                                guide != null -> guide.muscles(language)
+                                guide != null -> guide.muscles(localeLanguage)
                                 else -> entry.group?.let { muscleGroupLabel(it) }
                             }
                             val equipment = if (activity) null else equipmentLabel(entry.equipment)
-                            val steps = if (activity) emptyList() else guide?.steps(language).orEmpty()
+                            val steps = if (activity) emptyList() else guide?.steps(localeLanguage).orEmpty()
                             val separator = stringResource(Res.string.decimal_separator).first()
                             var action: CardAction = CardAction.None
                             var onAdd: () -> Unit = {}
@@ -2808,8 +2843,8 @@ fun BybbApp(
                                 AppScreen.Program -> program?.name ?: ""
                                 AppScreen.NewProgram -> stringResource(Res.string.new_program)
                                 AppScreen.EditProgram -> stringResource(Res.string.edit_program)
-                                AppScreen.Log -> entry.name(language)
-                                AppScreen.Activity -> entry.name(language)
+                                AppScreen.Log -> entry.name(localeLanguage)
+                                AppScreen.Activity -> entry.name(localeLanguage)
                                 else -> sectionTitle
                             }
                             val cardNote = exerciseNotesValue[entry.id].orEmpty()
@@ -2823,7 +2858,7 @@ fun BybbApp(
                             }
                             ExerciseCardScreen(
                                 state = ExerciseCardState(
-                                    name = entry.name(language),
+                                    name = entry.name(localeLanguage),
                                     move = figureMove(entry.move),
                                     muscles = muscles,
                                     equipment = equipment,
@@ -2934,8 +2969,8 @@ fun BybbApp(
                                         val entry = library.byId(id) ?: return@mapNotNull null
                                         PickerItem(
                                             id = entry.id,
-                                            name = entry.name(language),
-                                            details = catalogDetails(entry, state.query, language),
+                                            name = entry.name(localeLanguage),
+                                            details = catalogDetails(entry, state.query, localeLanguage),
                                             move = figureMove(entry.move),
                                             chosen = entry.id in selected,
                                         )
@@ -3001,11 +3036,11 @@ fun BybbApp(
                                         }
                                         PickerItem(
                                             id = entry.id,
-                                            name = entry.name(language),
+                                            name = entry.name(localeLanguage),
                                             details = if (inWorkout) {
                                                 stringResource(Res.string.picker_in_workout)
                                             } else {
-                                                catalogDetails(entry, state.query, language)
+                                                catalogDetails(entry, state.query, localeLanguage)
                                             },
                                             move = figureMove(entry.move),
                                             chosen = false,
@@ -3045,8 +3080,8 @@ fun BybbApp(
                                         val entry = library.byId(id) ?: return@mapNotNull null
                                         PickerItem(
                                             id = entry.id,
-                                            name = entry.name(language),
-                                            details = catalogDetails(entry, state.query, language),
+                                            name = entry.name(localeLanguage),
+                                            details = catalogDetails(entry, state.query, localeLanguage),
                                             move = figureMove(entry.move),
                                             chosen = program.items.any { it.exerciseId == entry.id },
                                         )
@@ -3115,8 +3150,8 @@ fun BybbApp(
                                     val entry = library.byId(id) ?: return@mapNotNull null
                                     PickerItem(
                                         id = entry.id,
-                                        name = entry.name(language),
-                                        details = catalogDetails(entry, state.query, language),
+                                        name = entry.name(localeLanguage),
+                                        details = catalogDetails(entry, state.query, localeLanguage),
                                         move = figureMove(entry.move),
                                         chosen = state.items.any { it.exerciseId == entry.id },
                                     )
@@ -3168,7 +3203,7 @@ fun BybbApp(
                     val sheetInProgram = state.editsProgramDirectly
                     val sheetInWorkout = state.pickerForWorkout
                     ItemSheet(
-                        name = entry.name(language),
+                        name = entry.name(localeLanguage),
                         move = figureMove(entry.move),
                         draft = sheetDraft,
                         saveText = stringResource(
@@ -3332,6 +3367,46 @@ fun BybbApp(
                 }
             }
 
+            if (state.screen == AppScreen.SettingsApp) {
+                when (state.settingsAppSheet) {
+                    SettingsAppSheet.LANGUAGE -> {
+                        val choices = LanguageChoice.entries
+                        SettingsChoiceSheet(
+                            title = stringResource(Res.string.settings_language),
+                            options = choices.map { languageChoiceText(it) },
+                            selectedIndex = choices.indexOf(language),
+                            onSelect = { index ->
+                                val choice = choices[index]
+                                writeSetting(
+                                    write = { settingActions.setLanguage(choice) },
+                                    close = state::closeSettingsAppSheet,
+                                )
+                            },
+                            onClose = state::back,
+                        )
+                    }
+
+                    SettingsAppSheet.THEME -> {
+                        val choices = ThemeChoice.entries
+                        SettingsChoiceSheet(
+                            title = stringResource(Res.string.settings_theme),
+                            options = choices.map { themeChoiceText(it) },
+                            selectedIndex = choices.indexOf(appSettings.theme),
+                            onSelect = { index ->
+                                val choice = choices[index]
+                                writeSetting(
+                                    write = { settingActions.setTheme(choice) },
+                                    close = state::closeSettingsAppSheet,
+                                )
+                            },
+                            onClose = state::back,
+                        )
+                    }
+
+                    SettingsAppSheet.NONE -> Unit
+                }
+            }
+
             if (blocked) {
                 Box(
                     modifier = Modifier
@@ -3481,7 +3556,7 @@ private fun AppProgram(
     program: Program,
     actions: ProgramActions,
     library: ExerciseLibrary,
-    language: String,
+    localeLanguage: String,
     saveChangesFailed: String,
     onPending: (String) -> Unit,
     onEdit: () -> Unit,
@@ -3506,7 +3581,7 @@ private fun AppProgram(
         val draft = item.toDraft(library, separator) ?: return@mapNotNull null
         NewProgramItem(
             id = item.exerciseId,
-            name = entry.name(language),
+            name = entry.name(localeLanguage),
             details = itemDetails(draft),
             move = figureMove(entry.move),
         )

@@ -14,6 +14,13 @@ enum class SettingsSheet {
     PREP,
 }
 
+/** The open sheet of the App settings screen. */
+enum class SettingsAppSheet {
+    NONE,
+    LANGUAGE,
+    THEME,
+}
+
 /**
  * Draft values of the open settings sheet. Nothing is written to the stored
  * settings until the sheet is saved; closing it drops this draft.

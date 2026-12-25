@@ -3,6 +3,7 @@ package io.github.guluevruslan.bybb.app.signal
 import android.Manifest
 import android.app.Notification
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
@@ -12,6 +13,7 @@ import android.os.PowerManager
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import io.github.guluevruslan.bybb.app.AppLanguage
 import io.github.guluevruslan.bybb.app.BybbApplication
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.settings.AppSettings
@@ -51,6 +53,10 @@ class SignalService : Service() {
 
     private val schedule: SignalSchedule
         get() = (application as BybbApplication).signals
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
 
     override fun onCreate() {
         super.onCreate()

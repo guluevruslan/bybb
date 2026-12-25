@@ -474,6 +474,17 @@
     <string name="settings_backup_not_ready">Пока не готова</string>
     <string name="settings_export">Выгрузка</string>
     <string name="settings_export_sub">Тренировки одним текстовым файлом</string>
+    <string name="settings_notifications">Уведомления</string>
+    <string name="settings_notifications_on">Включены</string>
+    <string name="settings_notifications_off">Выключены</string>
+    <string name="settings_language">Язык</string>
+    <string name="settings_theme">Тема</string>
+    <string name="settings_language_system">Как в телефоне</string>
+    <string name="settings_language_ru">Русский</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_theme_system">Как в телефоне</string>
+    <string name="settings_theme_light">Светлая</string>
+    <string name="settings_theme_dark">Тёмная</string>
     <plurals name="seconds_count">
         <item quantity="one">%1$d секунда</item>
         <item quantity="few">%1$d секунды</item>

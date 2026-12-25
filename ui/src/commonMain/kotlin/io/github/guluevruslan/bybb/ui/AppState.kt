@@ -41,6 +41,7 @@ import io.github.guluevruslan.bybb.ui.schedule.ScheduleSheet
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleSheetState
 import io.github.guluevruslan.bybb.ui.schedule.dayIndex
 import io.github.guluevruslan.bybb.ui.schedule.weekDays
+import io.github.guluevruslan.bybb.ui.settings.SettingsAppSheet
 import io.github.guluevruslan.bybb.ui.settings.SettingsDraft
 import io.github.guluevruslan.bybb.ui.settings.SettingsSheet
 
@@ -63,6 +64,7 @@ enum class AppScreen {
     Settings,
     SettingsExercises,
     SettingsData,
+    SettingsApp,
 }
 
 enum class ProgramMenu {
@@ -119,6 +121,7 @@ class AppState internal constructor(
     cardNoteDraft: String = "",
     cardNoteExerciseId: String? = null,
     settingsDraft: SettingsDraft = SettingsDraft(),
+    settingsAppSheet: SettingsAppSheet = SettingsAppSheet.NONE,
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -254,6 +257,9 @@ class AppState internal constructor(
 
     var settingsDraft: SettingsDraft by mutableStateOf(settingsDraft)
 
+    var settingsAppSheet: SettingsAppSheet by mutableStateOf(settingsAppSheet)
+        private set
+
     private val belowCard: List<AppScreen>
         get() = if (screen == AppScreen.Card && stack.size > 1) {
             stack.subList(0, stack.size - 1)
@@ -335,6 +341,7 @@ class AppState internal constructor(
                     AppScreen.Settings -> "Settings"
                     AppScreen.SettingsExercises -> "SettingsExercises"
                     AppScreen.SettingsData -> "SettingsData"
+                    AppScreen.SettingsApp -> "SettingsApp"
                 }
             }
             var path = ""
@@ -680,6 +687,7 @@ class AppState internal constructor(
         activityItemId = null
         historyMonth = null
         settingsDraft = SettingsDraft()
+        settingsAppSheet = SettingsAppSheet.NONE
         resetSummary()
         resetProgram()
     }
@@ -694,6 +702,7 @@ class AppState internal constructor(
     fun openSettings() {
         if (screen != AppScreen.Home) return
         settingsDraft = SettingsDraft()
+        settingsAppSheet = SettingsAppSheet.NONE
         stack.add(AppScreen.Settings)
     }
 
@@ -707,6 +716,21 @@ class AppState internal constructor(
         if (screen != AppScreen.Settings) return
         settingsDraft = SettingsDraft()
         stack.add(AppScreen.SettingsData)
+    }
+
+    fun openSettingsApp() {
+        if (screen != AppScreen.Settings) return
+        settingsAppSheet = SettingsAppSheet.NONE
+        stack.add(AppScreen.SettingsApp)
+    }
+
+    fun openSettingsAppSheet(sheet: SettingsAppSheet) {
+        if (screen != AppScreen.SettingsApp || settingsAppSheet != SettingsAppSheet.NONE) return
+        settingsAppSheet = sheet
+    }
+
+    fun closeSettingsAppSheet() {
+        settingsAppSheet = SettingsAppSheet.NONE
     }
 
     fun openSettingsSheet(draft: SettingsDraft) {
@@ -994,6 +1018,7 @@ class AppState internal constructor(
         when {
             notificationsSheet -> answerNotifications(false)
             restSheet -> restSheet = false
+            settingsAppSheet != SettingsAppSheet.NONE -> settingsAppSheet = SettingsAppSheet.NONE
             settingsDraft.wheel -> settingsDraft = settingsDraft.copy(wheel = false)
             settingsDraft.sheet != SettingsSheet.NONE -> settingsDraft = SettingsDraft()
             screen == AppScreen.EditWorkout && editNoteOpen -> editNoteOpen = false
@@ -1088,9 +1113,11 @@ class AppState internal constructor(
                 } else if (
                     leaving == AppScreen.Settings ||
                     leaving == AppScreen.SettingsExercises ||
-                    leaving == AppScreen.SettingsData
+                    leaving == AppScreen.SettingsData ||
+                    leaving == AppScreen.SettingsApp
                 ) {
                     settingsDraft = SettingsDraft()
+                    settingsAppSheet = SettingsAppSheet.NONE
                 }
             }
         }
@@ -1201,6 +1228,7 @@ class AppState internal constructor(
                         state.settingsDraft.ownStep != null,
                         state.settingsDraft.ownStep ?: "",
                         state.settingsDraft.prepSeconds,
+                        state.settingsAppSheet.name,
                     )
             },
             restore = { values ->
@@ -1370,6 +1398,11 @@ class AppState internal constructor(
                         prepSeconds = values.getOrNull(147) as? Int
                             ?: AppSettings.DEFAULT_PREP_SECONDS,
                     ),
+                    settingsAppSheet = (values.getOrNull(148) as? String)
+                        ?.let { name ->
+                            SettingsAppSheet.entries.firstOrNull { it.name == name }
+                        }
+                        ?: SettingsAppSheet.NONE,
                 )
             },
         )

@@ -41,6 +41,7 @@ class BybbApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppLanguage.applyDefaultLocale(this)
         SignalNotifications.createChannels(this)
         scope.launch {
             programs.programs.collect {
