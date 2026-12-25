@@ -1,0 +1,494 @@
+package io.github.guluevruslan.bybb.ui.food
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.core.body.BodyProfile
+import io.github.guluevruslan.bybb.core.body.BodyRecord
+import io.github.guluevruslan.bybb.core.body.Sex
+import io.github.guluevruslan.bybb.core.food.Activity
+import io.github.guluevruslan.bybb.core.food.Formula
+import io.github.guluevruslan.bybb.core.food.MealList
+import io.github.guluevruslan.bybb.core.food.Norm
+import io.github.guluevruslan.bybb.ui.components.CheckboxRow
+import io.github.guluevruslan.bybb.ui.components.NumberStepper
+import io.github.guluevruslan.bybb.ui.components.PillChip
+import io.github.guluevruslan.bybb.ui.components.PrimaryButton
+import io.github.guluevruslan.bybb.ui.components.RadioRow
+import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
+import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * The host of the calorie calculator: loads the body parameters, shows the screen and
+ * writes the body parameters and the norm when the result is applied.
+ */
+@Composable
+internal fun FoodCalcHost(
+    state: FoodState,
+    source: FoodSource,
+    language: String,
+    today: LocalDate,
+    profile: BodyProfile,
+    records: List<BodyRecord>,
+    loaded: Boolean,
+    norms: List<Norm>,
+    mealLists: List<MealList>,
+    ready: Boolean,
+    onMessage: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val calc = state.calc
+    if (!loaded || calc == null) {
+        Box(modifier.fillMaxSize().background(colors.background))
+        return
+    }
+    val scope = rememberCoroutineScope()
+    val saveFailed = stringResource(Res.string.save_changes_failed)
+    val params = remember(profile, records, today) {
+        calcParams(profile, records, today)
+    }
+    val view = remember(calc, params, language) {
+        calcView(calc, params, language)
+    }
+
+    fun takeNorm() {
+        val current = state.calc ?: return
+        val result = view.result ?: return
+        if (!ready) return
+        if (!state.beginWrite()) return
+        scope.launch {
+            try {
+                if (current.source == CalcSource.HAND && current.updateParams) {
+                    val write = calcBodyWrite(current, today)
+                    if (write != null) source.saveBody(write)
+                }
+                val firstMealListId = mealLists.firstOrNull()?.id
+                state.applyCalc(
+                    macros = result.macros,
+                    firstMealListId = firstMealListId,
+                    firstNorm = norms.isEmpty(),
+                    usedColors = norms.map { it.color },
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                onMessage(saveFailed)
+            } finally {
+                state.endWrite()
+            }
+        }
+    }
+
+    FoodCalcScreen(
+        view = view,
+        takeEnabled = view.canTake && ready && !state.saving,
+        onBack = { state.back() },
+        onSource = state::selectCalcSource,
+        onSex = state::selectCalcSex,
+        onAgeText = state::changeCalcAge,
+        onAgeStep = state::stepCalcAge,
+        onHeightText = state::changeCalcHeight,
+        onHeightStep = { direction -> state.stepCalcHeight(direction, language) },
+        onWeightText = state::changeCalcWeight,
+        onWeightStep = { direction -> state.stepCalcWeight(direction, language) },
+        onGoalText = state::changeCalcGoal,
+        onGoalStep = { direction -> state.stepCalcGoal(direction, language) },
+        onUpdateParams = state::setCalcUpdateParams,
+        onActivity = state::selectCalcActivity,
+        onTempo = state::selectCalcTempo,
+        onFormula = state::selectCalcFormula,
+        onTake = ::takeNorm,
+        modifier = modifier,
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FoodCalcScreen(
+    view: CalcView,
+    takeEnabled: Boolean,
+    onBack: () -> Unit,
+    onSource: (CalcSource) -> Unit,
+    onSex: (Sex) -> Unit,
+    onAgeText: (String) -> Unit,
+    onAgeStep: (Int) -> Unit,
+    onHeightText: (String) -> Unit,
+    onHeightStep: (Int) -> Unit,
+    onWeightText: (String) -> Unit,
+    onWeightStep: (Int) -> Unit,
+    onGoalText: (String) -> Unit,
+    onGoalStep: (Int) -> Unit,
+    onUpdateParams: (Boolean) -> Unit,
+    onActivity: (Activity) -> Unit,
+    onTempo: (CalcTempo) -> Unit,
+    onFormula: (Formula) -> Unit,
+    onTake: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .safeDrawingPadding()
+            .imePadding(),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth(),
+            ) {
+                ScreenHeader(title = view.parentTitle, onBack = onBack)
+            }
+        }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(
+                    text = view.title,
+                    style = TextStyle(
+                        fontFamily = typography.headingFont,
+                        fontWeight = FontWeight.W800,
+                        fontSize = 42.sp,
+                        lineHeight = 42.sp,
+                    ),
+                    color = colors.text,
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SectionHeading(view.sourceTitle)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (chip in view.sourceChips) {
+                            PillChip(
+                                text = chip.label,
+                                selected = chip.selected,
+                                onClick = { onSource(chip.value) },
+                            )
+                        }
+                    }
+                }
+                val cardTitle = view.paramsCardTitle
+                if (cardTitle != null) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(colors.field)
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = cardTitle,
+                            style = TextStyle(
+                                fontFamily = typography.bodyFont,
+                                fontWeight = FontWeight.W700,
+                                fontSize = 16.sp,
+                                lineHeight = 21.6.sp,
+                            ),
+                            color = colors.text,
+                        )
+                        val cardSubtitle = view.paramsCardSubtitle
+                        if (!cardSubtitle.isNullOrEmpty()) {
+                            Text(
+                                text = cardSubtitle,
+                                style = TextStyle(
+                                    fontFamily = typography.bodyFont,
+                                    fontWeight = FontWeight.W400,
+                                    fontSize = 14.sp,
+                                    lineHeight = 19.sp,
+                                ),
+                                color = colors.secondaryText,
+                            )
+                        }
+                    }
+                }
+                if (view.sexChips.isNotEmpty()) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (chip in view.sexChips) {
+                            PillChip(
+                                text = chip.label,
+                                selected = chip.selected,
+                                onClick = { onSex(chip.value) },
+                            )
+                        }
+                    }
+                }
+                view.age?.let { field ->
+                    CalcStepperRow(field = field, onText = onAgeText, onStep = onAgeStep)
+                }
+                view.height?.let { field ->
+                    CalcStepperRow(field = field, onText = onHeightText, onStep = onHeightStep)
+                }
+                view.weight?.let { field ->
+                    CalcStepperRow(field = field, onText = onWeightText, onStep = onWeightStep)
+                }
+                CalcStepperRow(field = view.goal, onText = onGoalText, onStep = onGoalStep)
+                if (view.showUpdateParams) {
+                    CheckboxRow(
+                        text = view.updateParamsText,
+                        checked = view.updateParams,
+                        onCheckedChange = onUpdateParams,
+                    )
+                }
+                val problem = view.problem
+                if (problem != null) {
+                    NoteText(problem)
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SectionHeading(view.activityTitle)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (chip in view.activityChips) {
+                            PillChip(
+                                text = chip.label,
+                                selected = chip.selected,
+                                onClick = { onActivity(chip.value) },
+                            )
+                        }
+                    }
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SectionHeading(view.tempoTitle)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (chip in view.tempoChips) {
+                            PillChip(
+                                text = chip.label,
+                                selected = chip.selected,
+                                onClick = { onTempo(chip.value) },
+                            )
+                        }
+                    }
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SectionHeading(view.formulaTitle)
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        for (row in view.formulaRows) {
+                            RadioRow(
+                                title = row.title,
+                                subtitle = row.subtitle,
+                                selected = row.selected,
+                                enabled = row.enabled,
+                                onClick = { if (row.enabled) onFormula(row.formula) },
+                            )
+                        }
+                    }
+                }
+                NoteText(view.guideText)
+                val minorNote = view.minorNote
+                if (minorNote != null) {
+                    NoteText(minorNote)
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(colors.background),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth(),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(colors.line),
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    val result = view.result
+                    if (result != null) {
+                        val fontScale = LocalDensity.current.fontScale
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val stacked = maxWidth < 340.dp * fontScale.coerceIn(1f, 1.6f)
+                            val numberStyle = TextStyle(
+                                fontFamily = typography.headingFont,
+                                fontWeight = FontWeight.W800,
+                                fontSize = 40.sp,
+                                lineHeight = 40.sp,
+                            )
+                            val macrosStyle = TextStyle(
+                                fontFamily = typography.bodyFont,
+                                fontWeight = FontWeight.W600,
+                                fontSize = 15.sp,
+                                lineHeight = 20.sp,
+                            )
+                            if (stacked) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = result.targetText,
+                                        style = numberStyle,
+                                        color = colors.text,
+                                    )
+                                    Text(
+                                        text = result.macrosText,
+                                        style = macrosStyle,
+                                        color = colors.text,
+                                    )
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.Bottom,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = result.targetText,
+                                        modifier = Modifier.weight(1f),
+                                        style = numberStyle,
+                                        color = colors.text,
+                                    )
+                                    Text(
+                                        text = result.macrosText,
+                                        style = macrosStyle,
+                                        color = colors.text,
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = result.goalText,
+                            style = TextStyle(
+                                fontFamily = typography.bodyFont,
+                                fontWeight = FontWeight.W400,
+                                fontSize = 14.sp,
+                                lineHeight = 19.sp,
+                            ),
+                            color = colors.secondaryText,
+                        )
+                        Text(
+                            text = result.restingText,
+                            style = TextStyle(
+                                fontFamily = typography.bodyFont,
+                                fontWeight = FontWeight.W400,
+                                fontSize = 14.sp,
+                                lineHeight = 19.sp,
+                            ),
+                            color = colors.secondaryText,
+                        )
+                    }
+                    PrimaryButton(
+                        text = view.takeText,
+                        onClick = onTake,
+                        enabled = takeEnabled,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalcStepperRow(
+    field: StepField,
+    onText: (String) -> Unit,
+    onStep: (Int) -> Unit,
+) {
+    val colors = BybbTheme.colors
+    Column(modifier = Modifier.fillMaxWidth()) {
+        NumberStepper(
+            label = field.label,
+            labelHint = field.labelHint,
+            value = field.value,
+            onValueChange = onText,
+            lessDescription = field.lessLabel,
+            moreDescription = field.moreLabel,
+            inputDescription = field.inputLabel,
+            onLess = { onStep(-1) },
+            onMore = { onStep(1) },
+            suffix = field.suffix.ifEmpty { null },
+            placeholder = field.placeholder,
+            modifier = Modifier.padding(vertical = 5.dp),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(colors.line),
+        )
+    }
+}

@@ -414,6 +414,18 @@ class MainActivity : ComponentActivity() {
                     setMode = app.norms::setMode,
                     setPlainMeals = app.norms::setPlainMeals,
                     freezePastDays = app.norms::freezePastDays,
+                    bodyProfile = app.body.profile,
+                    bodyRecords = app.body.records,
+                    saveBody = { write ->
+                        app.body.setSex(write.sex)
+                        app.body.setBirthDate(write.birthDate)
+                        app.body.setHeight(write.heightMillimetres)
+                        app.body.save(
+                            write.weightDay,
+                            mapOf(BodyMetric.WEIGHT to write.weightGrams),
+                            write.weightDay,
+                        )
+                    },
                 )
             }
             BackHandler(enabled = state.canGoBack) { state.back() }

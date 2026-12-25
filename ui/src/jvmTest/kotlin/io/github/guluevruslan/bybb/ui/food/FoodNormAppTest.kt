@@ -394,9 +394,12 @@ class FoodNormAppTest {
             assertEquals(FoodScreen.SETUP, state.screen)
 
             h.clickText("Рассчитать")
-            h.waitUntil { h.messages.isNotEmpty() }
-            assertEquals("Этот экран ещё не готов", h.messages.last())
+            h.waitForText("Калькулятор")
+            assertEquals(FoodScreen.CALC, state.screen)
+            assertTrue(state.back())
+            h.clock.settle(h.scene)
             assertEquals(FoodScreen.SETUP, state.screen)
+            h.waitForText("Ввести свою")
 
             h.clickText("Ввести свою")
             fillNorm(h)

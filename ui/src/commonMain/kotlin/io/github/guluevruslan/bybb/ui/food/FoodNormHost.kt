@@ -47,6 +47,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.core.body.BodyProfile
+import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.NormDays
@@ -93,6 +95,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.screen_not_ready
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
 private fun normRgb(rgb: Int): Color =
@@ -107,6 +110,10 @@ internal fun FoodNormHost(
     state: FoodState,
     source: FoodSource,
     language: String,
+    today: LocalDate,
+    bodyProfile: BodyProfile,
+    bodyRecords: List<BodyRecord>,
+    bodyLoaded: Boolean,
     norms: List<Norm>,
     mealLists: List<MealList>,
     ready: Boolean,
@@ -119,7 +126,14 @@ internal fun FoodNormHost(
         FoodScreen.SETUP -> FoodSetNormScreen(
             onBack = { state.back() },
             onCalculate = {
-                if (ready) onMessage(notReady)
+                if (ready && bodyLoaded) {
+                    state.openCalc(
+                        CalcOrigin.SETUP,
+                        calcSeed(bodyProfile, bodyRecords, today, language),
+                    )
+                } else if (ready) {
+                    onMessage(notReady)
+                }
             },
             onOwn = {
                 if (ready) {
@@ -147,6 +161,10 @@ internal fun FoodNormHost(
             state = state,
             source = source,
             language = language,
+            today = today,
+            bodyProfile = bodyProfile,
+            bodyRecords = bodyRecords,
+            bodyLoaded = bodyLoaded,
             mealLists = mealLists,
             ready = ready,
             onMessage = onMessage,
@@ -156,6 +174,20 @@ internal fun FoodNormHost(
             state = state,
             source = source,
             language = language,
+            ready = ready,
+            onMessage = onMessage,
+            modifier = modifier,
+        )
+        FoodScreen.CALC -> FoodCalcHost(
+            state = state,
+            source = source,
+            language = language,
+            today = today,
+            profile = bodyProfile,
+            records = bodyRecords,
+            loaded = bodyLoaded,
+            norms = norms,
+            mealLists = mealLists,
             ready = ready,
             onMessage = onMessage,
             modifier = modifier,
@@ -507,6 +539,10 @@ private fun NormEditorHost(
     state: FoodState,
     source: FoodSource,
     language: String,
+    today: LocalDate,
+    bodyProfile: BodyProfile,
+    bodyRecords: List<BodyRecord>,
+    bodyLoaded: Boolean,
     mealLists: List<MealList>,
     ready: Boolean,
     onMessage: (String) -> Unit,
@@ -614,7 +650,16 @@ private fun NormEditorHost(
                 onBack = { state.back() },
                 onName = state::changeNormName,
                 onColor = state::selectNormColor,
-                onCalculate = { onMessage(notReady) },
+                onCalculate = {
+                    if (ready && bodyLoaded && state.normUi.editor != null) {
+                        state.openCalc(
+                            CalcOrigin.NORM,
+                            calcSeed(bodyProfile, bodyRecords, today, language),
+                        )
+                    } else if (ready) {
+                        onMessage(notReady)
+                    }
+                },
                 onMacroText = { index, text ->
                     when (index) {
                         0 -> state.changeNormProtein(text)

@@ -6,10 +6,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
+import io.github.guluevruslan.bybb.core.body.Sex
+import io.github.guluevruslan.bybb.core.food.Activity
 import io.github.guluevruslan.bybb.core.food.FoodLimits
 import io.github.guluevruslan.bybb.core.food.FoodTotals
+import io.github.guluevruslan.bybb.core.food.Formula
 import io.github.guluevruslan.bybb.core.food.FoodUnit
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
+import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.NormDays
@@ -38,6 +42,7 @@ enum class FoodScreen {
     SETUP_CHECK,
     NORM,
     MEAL_LIST,
+    CALC,
 }
 
 /**
@@ -66,6 +71,7 @@ class FoodState(
     numbers: NumbersSheet? = null,
     own: OwnEditor? = null,
     normUi: NormUi = NormUi(),
+    calc: CalcUi? = null,
 ) {
     /** The board chosen by the user; null shows the first entry or the diary by the mode. */
     var screen: FoodScreen? by mutableStateOf(screen)
@@ -134,6 +140,10 @@ class FoodState(
 
     /** The state of the norms, meal lists, setup and the norm picker sheet. */
     var normUi: NormUi by mutableStateOf(normUi)
+        private set
+
+    /** The open calorie calculator, or null when it is closed. */
+    var calc: CalcUi? by mutableStateOf(calc)
         private set
 
     /** True while a write is in flight; a second tap must not write again. */
@@ -660,6 +670,10 @@ class FoodState(
 
     /** Closes the open sheet first, then the add target, then the checklist or the settings. */
     fun back(): Boolean {
+        if (calc != null) {
+            closeCalc()
+            return true
+        }
         val editor = own
         if (editor != null) {
             when {
@@ -1060,6 +1074,129 @@ class FoodState(
         }
     }
 
+    // --- Calorie calculator ---
+
+    /** Opens the calculator, copying the body parameters into the manual form fields. */
+    fun openCalc(origin: CalcOrigin, seed: CalcSeed?) {
+        if (calc != null) return
+        calc = CalcUi(
+            origin = origin,
+            sex = seed?.sex ?: Sex.FEMALE,
+            ageText = seed?.ageText ?: "",
+            heightText = seed?.heightText ?: "",
+            weightText = seed?.weightText ?: "",
+        )
+        screen = FoodScreen.CALC
+    }
+
+    /** Closes the calculator and returns to the screen it was opened from. */
+    fun closeCalc() {
+        val current = calc ?: return
+        calc = null
+        screen = if (current.origin == CalcOrigin.SETUP) FoodScreen.SETUP else FoodScreen.NORM
+    }
+
+    /** Fills the norm editor with the calculated macros; from the setup it opens a new norm. */
+    fun applyCalc(
+        macros: Macros,
+        firstMealListId: String?,
+        firstNorm: Boolean,
+        usedColors: List<Int>,
+    ) {
+        val current = calc ?: return
+        calc = null
+        when (current.origin) {
+            CalcOrigin.SETUP -> {
+                val editor = normEditorWithMacros(
+                    newNormEditor(
+                        origin = NormOrigin.SETUP,
+                        firstMealListId = firstMealListId,
+                        firstNorm = firstNorm,
+                        usedColors = usedColors,
+                    ),
+                    macros,
+                )
+                normUi = normUi.copy(editor = editor, mealEditor = null)
+                screen = FoodScreen.NORM
+            }
+            CalcOrigin.NORM -> {
+                val editor = normUi.editor
+                if (editor != null) {
+                    normUi = normUi.copy(editor = normEditorWithMacros(editor, macros))
+                }
+                screen = FoodScreen.NORM
+            }
+        }
+    }
+
+    private fun updateCalc(block: (CalcUi) -> CalcUi) {
+        val current = calc ?: return
+        calc = block(current)
+    }
+
+    fun selectCalcSource(source: CalcSource) {
+        updateCalc { current ->
+            val formula = if (source == CalcSource.HAND && current.formula == Formula.KATCH) {
+                Formula.MIFFLIN
+            } else {
+                current.formula
+            }
+            current.copy(source = source, formula = formula)
+        }
+    }
+
+    fun selectCalcSex(sex: Sex) {
+        updateCalc { it.copy(sex = sex) }
+    }
+
+    fun changeCalcAge(text: String) {
+        updateCalc { it.copy(ageText = cleanCalcInt(text)) }
+    }
+
+    fun changeCalcHeight(text: String) {
+        updateCalc { it.copy(heightText = cleanOwnInput(text)) }
+    }
+
+    fun changeCalcWeight(text: String) {
+        updateCalc { it.copy(weightText = cleanOwnInput(text)) }
+    }
+
+    fun changeCalcGoal(text: String) {
+        updateCalc { it.copy(goalWeightText = cleanOwnInput(text)) }
+    }
+
+    fun stepCalcAge(direction: Int) {
+        updateCalc { it.copy(ageText = stepCalcAge(it.ageText, direction)) }
+    }
+
+    fun stepCalcHeight(direction: Int, language: String) {
+        updateCalc { it.copy(heightText = stepCalcHeightMm(it.heightText, direction, language)) }
+    }
+
+    fun stepCalcWeight(direction: Int, language: String) {
+        updateCalc { it.copy(weightText = stepCalcWeightTenths(it.weightText, direction, language)) }
+    }
+
+    fun stepCalcGoal(direction: Int, language: String) {
+        updateCalc { it.copy(goalWeightText = stepCalcWeightTenths(it.goalWeightText, direction, language)) }
+    }
+
+    fun setCalcUpdateParams(checked: Boolean) {
+        updateCalc { it.copy(updateParams = checked) }
+    }
+
+    fun selectCalcActivity(activity: Activity) {
+        updateCalc { it.copy(activity = activity) }
+    }
+
+    fun selectCalcTempo(tempo: CalcTempo) {
+        updateCalc { it.copy(tempo = tempo) }
+    }
+
+    fun selectCalcFormula(formula: Formula) {
+        updateCalc { it.copy(formula = formula) }
+    }
+
     fun beginWrite(): Boolean {
         if (saving) return false
         saving = true
@@ -1093,6 +1230,7 @@ class FoodState(
         saveNumbers(numbers),
         saveOwn(own),
         saveNormUi(normUi),
+        saveCalcUi(calc),
     )
 
     companion object {
@@ -1158,6 +1296,7 @@ class FoodState(
                 numbers = restoreNumbers(values.getOrNull(18) as? List<*>),
                 own = restoreOwn(values.getOrNull(19) as? List<*>),
                 normUi = restoreNormUi(values.getOrNull(20)),
+                calc = restoreCalcUi(values.getOrNull(21)),
             )
         }
     }

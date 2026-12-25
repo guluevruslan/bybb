@@ -13,6 +13,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import io.github.guluevruslan.bybb.core.body.BodyProfile
+import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.food.FoodEntry
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
@@ -138,6 +140,34 @@ fun FoodHost(
             source.trainingDays.collect {
                 trainingDays = it
                 trainingLoaded = true
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            onMessage(saveFailed)
+        }
+    }
+    var bodyProfile by remember(source) { mutableStateOf(BodyProfile()) }
+    var bodyProfileLoaded by remember(source) { mutableStateOf(false) }
+    LaunchedEffect(source) {
+        try {
+            source.bodyProfile.collect {
+                bodyProfile = it
+                bodyProfileLoaded = true
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            onMessage(saveFailed)
+        }
+    }
+    var bodyRecords by remember(source) { mutableStateOf(emptyList<BodyRecord>()) }
+    var bodyRecordsLoaded by remember(source) { mutableStateOf(false) }
+    LaunchedEffect(source) {
+        try {
+            source.bodyRecords.collect {
+                bodyRecords = it
+                bodyRecordsLoaded = true
             }
         } catch (error: CancellationException) {
             throw error
@@ -697,12 +727,17 @@ fun FoodHost(
                 screen == FoodScreen.SETUP ||
                 screen == FoodScreen.SETUP_CHECK ||
                 screen == FoodScreen.NORM ||
-                screen == FoodScreen.MEAL_LIST
+                screen == FoodScreen.MEAL_LIST ||
+                screen == FoodScreen.CALC
             ) {
                 FoodNormHost(
                     state = state,
                     source = source,
                     language = language,
+                    today = today,
+                    bodyProfile = bodyProfile,
+                    bodyRecords = bodyRecords,
+                    bodyLoaded = bodyProfileLoaded && bodyRecordsLoaded,
                     norms = norms,
                     mealLists = mealLists,
                     ready = contentReady,
