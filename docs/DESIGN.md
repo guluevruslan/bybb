@@ -78,11 +78,12 @@ Decided by the user:
   chosen right on the screen of the norm. Meal lists are saved with a name and can be shared by several norms.
 - The **schedule** places only norms: every day, by weekday, by workouts, or chosen by the user. In every mode a tap on a day
   of the calendar gives this day another saved norm, and it can be returned to the schedule.
-- Without nutrients there is one main meal list, the same every day, and no schedule.
+- Without nutrients everything stays simple: a checklist of the usual meals plus own ones, the same every day, no schedule.
+  It has to cover most days; a special day is edited in the diary.
 - In the diary a meal can be skipped or added for this day only; the main list does not change. With nutrients the norm and
   the meal list of today can be changed too.
 - First setup with nutrients: the norm (calculated or typed, with its meals and days), then a summary to check, edit and
-  confirm. Without nutrients: the list of meals, edited in place and confirmed. Then the diary opens.
+  confirm. Without nutrients: only the checklist of meals. Then the diary opens.
 - The name of a norm, meal list, product or dish is typed right in the heading of its screen.
 - The calculator takes its data from the future page with body parameters or by hand.
 - Meals: breakfast, lunch, dinner and snack by default; the user can make an own list, for example several lunches. The list
