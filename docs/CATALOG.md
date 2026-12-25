@@ -54,7 +54,7 @@ equipment or the grip. Figures that exist already: `row`, `squat`, `bench`, `pul
 | 38 | Hip adduction machine | Сведение ног в тренажёре | machine | weight and reps | `adduct` |
 | 39 | Standing calf raise | Подъёмы на носки стоя | machine | weight and reps | `calf` |
 | 40 | Seated calf raise | Подъёмы на носки сидя | machine | weight and reps | `seatedcalf` |
-| 41 | Leg press calf raise | Подъёмы на носки в жиме ногами | machine | weight and reps | `legpress` |
+| 41 | Leg press calf raise | Подъёмы на носки в жиме ногами | machine | weight and reps | `calfpress` |
 | 42 | Wall sit | Стульчик у стены | body weight | time | `wallsit` |
 
 ## Glutes
@@ -64,7 +64,7 @@ equipment or the grip. Figures that exist already: `row`, `squat`, `bench`, `pul
 | 43 | Barbell hip thrust | Ягодичный мост со штангой от скамьи | barbell | weight and reps | `hipthrust` |
 | 44 | Machine hip thrust | Ягодичный мост в тренажёре | machine | weight and reps | `hipthrust` |
 | 45 | Glute bridge | Ягодичный мост на полу | body weight | reps | `bridge` |
-| 46 | Single-leg glute bridge | Ягодичный мост на одной ноге | body weight | reps | `bridge` |
+| 46 | Single-leg glute bridge | Ягодичный мост на одной ноге | body weight | reps | `bridge1` |
 | 47 | Romanian deadlift | Румынская тяга со штангой | barbell | weight and reps | `rdl` |
 | 48 | Dumbbell Romanian deadlift | Румынская тяга с гантелями | dumbbells | weight and reps | `rdl` |
 | 49 | Single-leg Romanian deadlift | Румынская тяга на одной ноге | dumbbells | weight and reps | `singlerdl` |
@@ -74,7 +74,7 @@ equipment or the grip. Figures that exist already: `row`, `squat`, `bench`, `pul
 | 53 | Cable kickback | Отведение ноги назад на блоке | cable | weight and reps | `kickback` |
 | 54 | Quadruped kickback | Отведение ноги назад на четвереньках | body weight | reps | `donkey` |
 | 55 | Cable hip abduction | Отведение ноги в сторону на блоке | cable | weight and reps | `sidecable` |
-| 56 | Hip abduction machine | Разведение ног в тренажёре | machine | weight and reps | `adduct` |
+| 56 | Hip abduction machine | Разведение ног в тренажёре | machine | weight and reps | `abduct` |
 | 57 | Side-lying leg raise | Отведение ноги лёжа на боку | body weight | reps | `sidelying` |
 | 58 | Kettlebell swing | Махи гирей | kettlebell | weight and reps | `swing` |
 
