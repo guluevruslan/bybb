@@ -120,7 +120,6 @@ interface ProgramDao {
         timeMinutes: Int?,
         reminderKind: ReminderKind?,
         reminderMinutes: Int?,
-        reminderDayBefore: Boolean,
         days: List<ProgramDayEntity>,
     ) {
         val existing = byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
@@ -136,7 +135,6 @@ interface ProgramDao {
                 timeMinutes = timeMinutes,
                 reminderKind = reminderKind,
                 reminderMinutes = reminderMinutes,
-                reminderDayBefore = reminderDayBefore,
             ),
         )
         if (!samePlannedDays) {

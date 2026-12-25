@@ -46,7 +46,7 @@ class ProgramRepositorySkipTest {
                                 DayOfWeek.THURSDAY to LocalTime(10, 0),
                             ),
                         ),
-                        Reminder.HourBefore,
+                        Reminder.Before(60),
                     ),
                     items = emptyList(),
                 ),
@@ -137,7 +137,7 @@ class ProgramRepositorySkipTest {
                         DayOfWeek.THURSDAY to LocalTime(10, 0),
                     ),
                 ),
-                Reminder.HourBefore,
+                Reminder.Before(60),
             )
             val id = repository.create(NewProgram("Push", color, schedule, emptyList()))
             repository.skipDay(id, today, today)
@@ -149,7 +149,7 @@ class ProgramRepositorySkipTest {
                         DayOfWeek.MONDAY to LocalTime(8, 0),
                     ),
                 ),
-                Reminder.HourBefore,
+                Reminder.Before(60),
             )
             repository.setSchedule(id, same)
             assertEquals(setOf(today), repository.program(id).first()?.skippedDays)
@@ -161,12 +161,12 @@ class ProgramRepositorySkipTest {
                         DayOfWeek.THURSDAY to LocalTime(10, 0),
                     ),
                 ),
-                Reminder.HourBefore,
+                Reminder.Before(60),
             )
             repository.setSchedule(id, otherTime)
             assertEquals(setOf(today), repository.program(id).first()?.skippedDays)
 
-            val otherReminder = otherTime.copy(reminder = Reminder.HalfHourBefore)
+            val otherReminder = otherTime.copy(reminder = Reminder.Before(30))
             repository.setSchedule(id, otherReminder)
             assertEquals(setOf(today), repository.program(id).first()?.skippedDays)
 
@@ -177,26 +177,26 @@ class ProgramRepositorySkipTest {
                         DayOfWeek.FRIDAY to LocalTime(10, 0),
                     ),
                 ),
-                Reminder.HalfHourBefore,
+                Reminder.Before(30),
             )
             repository.setSchedule(id, otherWeekdays)
             assertTrue(assertNotNull(repository.program(id).first()).skippedDays.isEmpty())
 
-            val everyTwo = Schedule(Repeat.EveryDays(2, LocalTime(9, 0)), Reminder.HourBefore)
+            val everyTwo = Schedule(Repeat.EveryDays(2, LocalTime(9, 0)), Reminder.Before(60))
             repository.setSchedule(id, everyTwo)
             repository.skipDay(id, today, today)
             assertEquals(setOf(today), repository.program(id).first()?.skippedDays)
 
             repository.setSchedule(
                 id,
-                Schedule(Repeat.EveryDays(3, LocalTime(9, 0)), Reminder.HourBefore),
+                Schedule(Repeat.EveryDays(3, LocalTime(9, 0)), Reminder.Before(60)),
             )
             assertTrue(assertNotNull(repository.program(id).first()).skippedDays.isEmpty())
 
             repository.skipDay(id, today, today)
             repository.setSchedule(
                 id,
-                Schedule(Repeat.Monthly(setOf(1), LocalTime(9, 0)), Reminder.HourBefore),
+                Schedule(Repeat.Monthly(setOf(1), LocalTime(9, 0)), Reminder.Before(60)),
             )
             assertTrue(assertNotNull(repository.program(id).first()).skippedDays.isEmpty())
         } finally {

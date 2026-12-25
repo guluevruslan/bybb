@@ -172,7 +172,7 @@ class ScheduleSkippedDaysTest {
 
         val weekly = Schedule(
             Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to LocalTime(10, 0))),
-            Reminder.HourBefore,
+            Reminder.Before(60),
         )
         val next = nextDay(weekly, start, null, many)
         assertTrue(next !in many)
@@ -193,7 +193,7 @@ class ScheduleSkippedDaysTest {
     fun reminderBeforeStartSkipsDay() {
         val schedule = Schedule(
             Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to LocalTime(10, 0))),
-            Reminder.HourBefore,
+            Reminder.Before(60),
         )
         val thursday = date(2026, 1, 1)
         assertEquals(
@@ -208,7 +208,7 @@ class ScheduleSkippedDaysTest {
 
     @Test
     fun reminderAtTimeSkipsDay() {
-        val schedule = Schedule(Repeat.Monthly(setOf(1), LocalTime(9, 0)), Reminder.AtStart)
+        val schedule = Schedule(Repeat.Monthly(setOf(1), LocalTime(9, 0)), Reminder.Before(0))
         assertEquals(
             dateTime(2026, 2, 1, 9, 0),
             nextReminder(schedule, dateTime(2026, 1, 1, 8, 0), null, setOf(date(2026, 1, 1))),
@@ -216,11 +216,11 @@ class ScheduleSkippedDaysTest {
     }
 
     @Test
-    fun reminderOnTheEveningBeforeSkipsSkippedPlannedDay() {
-        val schedule = Schedule(Repeat.Monthly(setOf(1)), Reminder.DayBeforeAtTwenty)
+    fun reminderAtTimeSkipsSkippedPlannedDay() {
+        val schedule = Schedule(Repeat.Monthly(setOf(1)), Reminder.At(LocalTime(20, 0)))
         val skipped = date(2026, 2, 1)
         assertEquals(
-            PlannedReminder(dateTime(2026, 2, 28, 20, 0), date(2026, 3, 1)),
+            PlannedReminder(dateTime(2026, 3, 1, 20, 0), date(2026, 3, 1)),
             nextPlannedReminder(
                 schedule,
                 dateTime(2026, 1, 31, 12, 0),
@@ -229,13 +229,13 @@ class ScheduleSkippedDaysTest {
             ),
         )
         assertEquals(
-            dateTime(2026, 2, 28, 20, 0),
+            dateTime(2026, 3, 1, 20, 0),
             nextReminder(schedule, dateTime(2026, 1, 31, 19, 0), null, setOf(skipped)),
         )
 
         val night = Schedule(
             Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to LocalTime(0, 30))),
-            Reminder.HourBefore,
+            Reminder.Before(60),
         )
         val thursday = date(2026, 1, 1)
         assertEquals(
@@ -248,7 +248,7 @@ class ScheduleSkippedDaysTest {
     fun everyDaysReminderSkipsToday() {
         val schedule = Schedule(
             Repeat.EveryDays(3, LocalTime(10, 0)),
-            Reminder.HalfHourBefore,
+            Reminder.Before(30),
         )
         assertEquals(
             dateTime(2026, 1, 23, 9, 30),
@@ -265,7 +265,7 @@ class ScheduleSkippedDaysTest {
     fun overdueEveryDaysReminderMovesByStepsOverSkippedDay() {
         val schedule = Schedule(
             Repeat.EveryDays(3, LocalTime(10, 0)),
-            Reminder.HalfHourBefore,
+            Reminder.Before(30),
         )
         val skipped = setOf(date(2026, 1, 20))
         assertEquals(

@@ -50,7 +50,9 @@ sealed interface Repeat {
 /**
  * When to remind about a planned day.
  *
- * [Before] is used with a schedule that has a time; [At] is used with a day-only schedule.
+ * [Before] is used with a schedule that has a time; [At] is a time of day on the planned
+ * day itself and is allowed for both timed and day-only schedules. On a timed schedule a
+ * day whose start is not after [At.time] has no reminder.
  */
 sealed interface Reminder {
     data object None : Reminder
@@ -62,16 +64,8 @@ sealed interface Reminder {
         }
     }
 
-    /** A time of day, either on the planned day or on the day before it. */
-    data class At(val time: LocalTime, val dayBefore: Boolean = false) : Reminder
-
-    companion object {
-        val HourBefore = Before(60)
-        val HalfHourBefore = Before(30)
-        val AtStart = Before(0)
-        val DayAtNine = At(LocalTime(9, 0))
-        val DayBeforeAtTwenty = At(LocalTime(20, 0), dayBefore = true)
-    }
+    /** A time of day on the planned day. */
+    data class At(val time: LocalTime) : Reminder
 }
 
 data class Schedule(val repeat: Repeat, val reminder: Reminder = Reminder.None) {
@@ -79,9 +73,6 @@ data class Schedule(val repeat: Repeat, val reminder: Reminder = Reminder.None) 
         val timed = repeat.hasTime
         require(timed || reminder !is Reminder.Before) {
             "A before-start reminder needs a schedule with a time"
-        }
-        require(!timed || reminder !is Reminder.At) {
-            "A day-only reminder needs a schedule without a time"
         }
     }
 }
@@ -178,7 +169,7 @@ fun plannedDays(
 
 /**
  * A reminder at [at], with [day] the planned day it belongs to. The planned day can be
- * the day after [at] when the reminder is on the day before or crosses midnight.
+ * the day after [at] when a before-start reminder crosses midnight.
  */
 data class PlannedReminder(val at: LocalDateTime, val day: LocalDate)
 
@@ -199,6 +190,7 @@ fun nextReminder(
 /**
  * The first reminder strictly after [now] with the planned day it belongs to, or null
  * when the reminder is turned off. Behaves as [nextReminder] for the reminder time.
+ * A timed schedule whose [Reminder.At] time is never before the start time gives null.
  */
 fun nextPlannedReminder(
     schedule: Schedule,
@@ -207,6 +199,7 @@ fun nextPlannedReminder(
     skipped: Set<LocalDate> = emptySet(),
 ): PlannedReminder? {
     if (schedule.reminder is Reminder.None) return null
+    if (!canHaveReminder(schedule)) return null
 
     return when (val rule = schedule.repeat) {
         is Repeat.EveryDays -> {
@@ -261,6 +254,23 @@ private fun repeatTime(repeat: Repeat, date: LocalDate): LocalTime? = when (repe
     is Repeat.Monthly -> repeat.time
 }
 
+/**
+ * Whether any planned day of [schedule] can have a reminder. A timed schedule with an
+ * [Reminder.At] time has no reminder when every planned start is not after that time,
+ * and the loops of [nextPlannedReminder] would otherwise never end.
+ */
+private fun canHaveReminder(schedule: Schedule): Boolean {
+    val reminder = schedule.reminder
+    if (reminder !is Reminder.At) return true
+    return when (val repeat = schedule.repeat) {
+        is Repeat.Weekly -> repeat.days.values.any { start ->
+            start == null || reminder.time < start
+        }
+        is Repeat.EveryDays -> repeat.time?.let { reminder.time < it } ?: true
+        is Repeat.Monthly -> repeat.time?.let { reminder.time < it } ?: true
+    }
+}
+
 private fun reminderAt(schedule: Schedule, date: LocalDate): LocalDateTime? =
     when (val reminder = schedule.reminder) {
         Reminder.None -> null
@@ -277,7 +287,7 @@ private fun reminderAt(schedule: Schedule, date: LocalDate): LocalDateTime? =
         }
 
         is Reminder.At -> {
-            val day = if (reminder.dayBefore) date - DatePeriod(days = 1) else date
-            LocalDateTime(day, reminder.time)
+            val start = repeatTime(schedule.repeat, date)
+            if (start != null && reminder.time >= start) null else LocalDateTime(date, reminder.time)
         }
     }

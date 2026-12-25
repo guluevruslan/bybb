@@ -969,9 +969,8 @@ class AppStateTest {
             mode = ScheduleMode.MONTH,
             dates = setOf(1, 15, 31),
             timed = false,
-            reminder = ReminderChoice.OWN,
+            reminder = ReminderChoice.AT,
             ownTime = 420,
-            ownDayBefore = true,
         )
         val editDraft = ScheduleDraft(
             mode = ScheduleMode.WEEK,
@@ -982,10 +981,9 @@ class AppStateTest {
             minutes = 600,
             perDay = true,
             dayMinutes = mapOf(DayOfWeek.MONDAY to 540, DayOfWeek.FRIDAY to 720),
-            reminder = ReminderChoice.OWN,
+            reminder = ReminderChoice.AT,
             ownLead = 45,
             ownTime = 450,
-            ownDayBefore = true,
         )
         state.openProgram("p1")
         state.openSchedule(editDraft)
@@ -1022,12 +1020,8 @@ class AppStateTest {
         assertEquals(AppScreen.NewProgram, state.screen)
 
         state.openSchedule(ScheduleDraft(mode = ScheduleMode.WEEK, days = setOf(DayOfWeek.TUESDAY)))
-        state.scheduleEdit = state.scheduleEdit.withReminder(ReminderChoice.OWN)
-        state.scheduleSheet = ScheduleSheetState.OwnReminder
-
-        state.back()
-        assertEquals(AppScreen.Schedule, state.screen)
-        assertEquals(ScheduleSheet.REMINDER, state.scheduleSheet.sheet)
+        state.scheduleEdit = state.scheduleEdit.withReminder(ReminderChoice.AT)
+        state.scheduleSheet = ScheduleSheetState(ScheduleSheet.AT)
 
         state.back()
         assertEquals(AppScreen.Schedule, state.screen)
@@ -1038,7 +1032,7 @@ class AppStateTest {
         assertEquals(AppScreen.Schedule, state.screen)
         assertEquals(ScheduleSheet.NONE, state.scheduleSheet.sheet)
 
-        state.scheduleSheet = ScheduleSheetState.Reminder
+        state.scheduleSheet = ScheduleSheetState(ScheduleSheet.LEAD)
         state.back()
         assertEquals(AppScreen.Schedule, state.screen)
         assertEquals(ScheduleSheet.NONE, state.scheduleSheet.sheet)
@@ -1152,10 +1146,10 @@ class AppStateTest {
         state.openSchedule(ScheduleDraft(mode = ScheduleMode.EVERY))
         val second = state.scheduleId
         assertTrue(second != first)
-        state.scheduleSheet = ScheduleSheetState.OwnReminder
+        state.scheduleSheet = ScheduleSheetState(ScheduleSheet.LEAD)
         state.finishSchedule(first)
         assertEquals(AppScreen.Schedule, state.screen)
-        assertEquals(ScheduleSheet.OWN_REMINDER, state.scheduleSheet.sheet)
+        assertEquals(ScheduleSheet.LEAD, state.scheduleSheet.sheet)
 
         state.finishSchedule(second)
         assertEquals(AppScreen.Program, state.screen)
@@ -1180,7 +1174,7 @@ class AppStateTest {
         state.openNewProgram()
         state.openSchedule(ScheduleDraft(mode = ScheduleMode.EVERY, everyDays = 3))
         state.saveSchedule()
-        state.scheduleSheet = ScheduleSheetState.Reminder
+        state.scheduleSheet = ScheduleSheetState(ScheduleSheet.AT)
         assertEquals(ScheduleMode.EVERY, state.schedule.mode)
         state.back()
 
@@ -1209,7 +1203,7 @@ class AppStateTest {
         state.openSchedule(ScheduleDraft(mode = ScheduleMode.EVERY, everyDays = 3))
         state.saveSchedule()
         assertEquals(ScheduleMode.EVERY, state.schedule.mode)
-        state.scheduleSheet = ScheduleSheetState.Reminder
+        state.scheduleSheet = ScheduleSheetState(ScheduleSheet.AT)
 
         state.finishNewProgram(state.draftId, "p2")
 

@@ -3742,7 +3742,7 @@ fun BybbApp(
                     second = sheetDraft.restSeconds % 60,
                     kind = TimeSheetKind.MINUTES,
                     onCancel = state::back,
-                    onDone = { first, second, _ ->
+                    onDone = { first, second ->
                         state.changeSheet(sheetDraft.withRest(first * 60 + second))
                         state.restSheet = false
                     },
@@ -3763,7 +3763,7 @@ fun BybbApp(
                                 second = settingsSheetDraft.restSeconds % 60,
                                 kind = TimeSheetKind.MINUTES,
                                 onCancel = state::closeSettingsWheel,
-                                onDone = { first, second, _ ->
+                                onDone = { first, second ->
                                     state.changeSettingsDraft(
                                         state.settingsDraft
                                             .withRest(first * 60 + second)

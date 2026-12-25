@@ -83,10 +83,10 @@ class ProgramRepositoryTest {
                     Reminder.Before(60),
                 ),
                 Schedule(Repeat.EveryDays(3), Reminder.At(LocalTime(9, 0))),
-                Schedule(Repeat.EveryDays(2, LocalTime(18, 30)), Reminder.AtStart),
+                Schedule(Repeat.EveryDays(2, LocalTime(18, 30)), Reminder.Before(0)),
                 Schedule(Repeat.EveryDays(1, LocalTime(6, 0))),
-                Schedule(Repeat.Monthly(setOf(1, 15, 31)), Reminder.At(LocalTime(20, 0), dayBefore = true)),
-                Schedule(Repeat.Monthly(setOf(5, 20), LocalTime(12, 45)), Reminder.HourBefore),
+                Schedule(Repeat.Monthly(setOf(1, 15, 31)), Reminder.At(LocalTime(20, 0))),
+                Schedule(Repeat.Monthly(setOf(5, 20), LocalTime(12, 45)), Reminder.Before(60)),
                 Schedule(Repeat.Monthly(setOf(10)), Reminder.None),
                 null,
             )
@@ -105,7 +105,6 @@ class ProgramRepositoryTest {
                         assertEquals(null, entity.timeMinutes)
                         assertEquals(null, entity.reminderKind)
                         assertEquals(null, entity.reminderMinutes)
-                        assertEquals(false, entity.reminderDayBefore)
                         assertTrue(dao.days(id).first().isEmpty())
                     }
                     is Repeat.Weekly -> {
@@ -139,17 +138,14 @@ class ProgramRepositoryTest {
                     null, Reminder.None -> {
                         assertEquals(null, entity.reminderKind)
                         assertEquals(null, entity.reminderMinutes)
-                        assertEquals(false, entity.reminderDayBefore)
                     }
                     is Reminder.Before -> {
                         assertEquals(ReminderKind.BEFORE, entity.reminderKind)
                         assertEquals(reminder.minutes, entity.reminderMinutes)
-                        assertEquals(false, entity.reminderDayBefore)
                     }
                     is Reminder.At -> {
                         assertEquals(ReminderKind.AT, entity.reminderKind)
                         assertEquals(reminder.time.hour * 60 + reminder.time.minute, entity.reminderMinutes)
-                        assertEquals(reminder.dayBefore, entity.reminderDayBefore)
                     }
                 }
             }
@@ -194,7 +190,6 @@ class ProgramRepositoryTest {
             assertNull(entity.timeMinutes)
             assertEquals(ReminderKind.AT, entity.reminderKind)
             assertEquals(540, entity.reminderMinutes)
-            assertEquals(false, entity.reminderDayBefore)
             assertTrue(dao.days(id).first().isEmpty())
 
             repository.setSchedule(id, Schedule(Repeat.Monthly(setOf(10, 20))))
@@ -204,7 +199,6 @@ class ProgramRepositoryTest {
             assertNull(entity.timeMinutes)
             assertNull(entity.reminderKind)
             assertNull(entity.reminderMinutes)
-            assertEquals(false, entity.reminderDayBefore)
             assertEquals(listOf(10, 20), dao.days(id).first().map { it.day })
             assertTrue(dao.days(id).first().all { it.timeMinutes == null })
 
@@ -215,7 +209,6 @@ class ProgramRepositoryTest {
             assertNull(entity.timeMinutes)
             assertNull(entity.reminderKind)
             assertNull(entity.reminderMinutes)
-            assertEquals(false, entity.reminderDayBefore)
             assertTrue(dao.days(id).first().isEmpty())
             assertNull(repository.program(id).first()?.schedule)
         } finally {
@@ -717,7 +710,7 @@ class ProgramRepositoryTest {
             val repository = ProgramRepository(db)
             val color = ProgramColor(0x1F3FD6)
             val otherColor = ProgramColor(0x0B7A53)
-            val schedule = Schedule(Repeat.Weekly(mapOf(DayOfWeek.MONDAY to LocalTime(8, 0))), Reminder.AtStart)
+            val schedule = Schedule(Repeat.Weekly(mapOf(DayOfWeek.MONDAY to LocalTime(8, 0))), Reminder.Before(0))
             val id = repository.create(
                 NewProgram(
                     name = "Push",
@@ -873,7 +866,7 @@ class ProgramRepositoryTest {
             val dao = db.programDao()
             val repository = ProgramRepository(db)
             val color = ProgramColor(0x1F3FD6)
-            val schedule = Schedule(Repeat.EveryDays(2, LocalTime(9, 0)), Reminder.AtStart)
+            val schedule = Schedule(Repeat.EveryDays(2, LocalTime(9, 0)), Reminder.Before(0))
             val id = repository.create(
                 NewProgram(
                     name = "Push",

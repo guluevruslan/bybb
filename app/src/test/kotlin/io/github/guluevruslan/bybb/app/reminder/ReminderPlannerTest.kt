@@ -37,7 +37,7 @@ class ReminderPlannerTest {
         lastWorkout = lastWorkout,
     )
 
-    private fun daily(time: LocalTime, reminder: Reminder = Reminder.AtStart) =
+    private fun daily(time: LocalTime, reminder: Reminder = Reminder.Before(0)) =
         Schedule(Repeat.EveryDays(1, time), reminder)
 
     @Test

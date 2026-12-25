@@ -1266,8 +1266,6 @@ class AppState internal constructor(
                         scheduleSheet = ScheduleSheetState.None
                         stack.removeAt(stack.lastIndex)
                     }
-                    ScheduleSheet.OWN_REMINDER ->
-                        scheduleSheet = ScheduleSheetState(ScheduleSheet.REMINDER)
                     else -> scheduleSheet = ScheduleSheetState.None
                 }
             }
@@ -1896,7 +1894,7 @@ class AppState internal constructor(
                 draft.reminder.name,
                 draft.ownLead,
                 draft.ownTime,
-                draft.ownDayBefore,
+                false,
             )
         }
 
@@ -1920,7 +1918,6 @@ class AppState internal constructor(
                 reminder = ReminderChoice.valueOf(values[start + 9] as String),
                 ownLead = values[start + 10] as Int,
                 ownTime = values[start + 11] as Int,
-                ownDayBefore = values[start + 12] as Boolean,
             )
         }
     }

@@ -54,24 +54,9 @@ class TimeSheetScreenshotTest {
                 second = 0,
                 kind = TimeSheetKind.CLOCK,
                 onCancel = {},
-                onDone = { _, _, _ -> },
+                onDone = { _, _ -> },
                 onClear = {},
                 clearText = "Убрать время",
-            )
-        }
-    }
-
-    @Test
-    fun timeSheetDayRu() = screenshots("time-sheet-day-ru") {
-        OnBackground {
-            TimeSheet(
-                title = "Когда напомнить",
-                first = 8,
-                second = 0,
-                kind = TimeSheetKind.CLOCK,
-                onCancel = {},
-                onDone = { _, _, _ -> },
-                dayBefore = false,
             )
         }
     }
@@ -88,7 +73,7 @@ class TimeSheetScreenshotTest {
                 second = 30,
                 kind = TimeSheetKind.DURATION,
                 onCancel = {},
-                onDone = { _, _, _ -> },
+                onDone = { _, _ -> },
             )
         }
     }
@@ -106,7 +91,7 @@ class TimeSheetScreenshotTest {
                 second = 0,
                 kind = TimeSheetKind.CLOCK,
                 onCancel = {},
-                onDone = { _, _, _ -> },
+                onDone = { _, _ -> },
                 onClear = {},
                 clearText = "Clear time",
             )
@@ -122,7 +107,7 @@ class TimeSheetScreenshotTest {
                 second = 30,
                 kind = TimeSheetKind.MINUTES,
                 onCancel = {},
-                onDone = { _, _, _ -> },
+                onDone = { _, _ -> },
             )
         }
     }
@@ -140,7 +125,7 @@ class TimeSheetScreenshotTest {
                 second = 30,
                 kind = TimeSheetKind.MINUTES,
                 onCancel = {},
-                onDone = { _, _, _ -> },
+                onDone = { _, _ -> },
             )
         }
     }

@@ -68,23 +68,130 @@ class ScheduleTest {
     }
 
     @Test
-    fun dayBeforeAtTwentyCrossesAMonthBoundary() {
-        val schedule = Schedule(Repeat.Monthly(setOf(1)), Reminder.DayBeforeAtTwenty)
-        // The planned day is 1 February; the reminder is on 31 January at 20:00.
+    fun defaultReminderIsNone() {
+        val schedule = Schedule(Repeat.EveryDays(1, LocalTime(10, 0)))
+        assertEquals(Reminder.None, schedule.reminder)
+        assertNull(nextReminder(schedule, dateTime(2026, 1, 1, 8, 0), null))
+    }
+
+    @Test
+    fun atReminderIsOnThePlannedDay() {
+        val schedule = Schedule(Repeat.Monthly(setOf(1)), Reminder.At(LocalTime(20, 0)))
+        // The planned day is 1 February; the reminder is on 1 February at 20:00.
         assertEquals(
-            dateTime(2026, 1, 31, 20, 0),
+            dateTime(2026, 2, 1, 20, 0),
             nextReminder(schedule, dateTime(2026, 1, 31, 19, 59), null),
         )
         // Strictly after now: the reminder at 20:00 is already gone.
         assertEquals(
-            dateTime(2026, 2, 28, 20, 0),
-            nextReminder(schedule, dateTime(2026, 1, 31, 20, 0), null),
+            dateTime(2026, 3, 1, 20, 0),
+            nextReminder(schedule, dateTime(2026, 2, 1, 20, 0), null),
         )
         // Year boundary too.
-        val january = Schedule(Repeat.Monthly(setOf(1)), Reminder.At(LocalTime(20, 0), dayBefore = true))
+        val january = Schedule(Repeat.Monthly(setOf(1)), Reminder.At(LocalTime(20, 0)))
         assertEquals(
-            dateTime(2025, 12, 31, 20, 0),
+            dateTime(2026, 1, 1, 20, 0),
             nextReminder(january, dateTime(2025, 12, 31, 12, 0), null),
+        )
+    }
+
+    @Test
+    fun atReminderOnTimedScheduleIsBeforeTheStart() {
+        val schedule = Schedule(
+            Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to LocalTime(10, 0))),
+            Reminder.At(LocalTime(9, 0)),
+        )
+        assertEquals(
+            dateTime(2026, 1, 1, 9, 0),
+            nextReminder(schedule, dateTime(2025, 12, 31, 12, 0), null),
+        )
+        assertEquals(
+            dateTime(2026, 1, 8, 9, 0),
+            nextReminder(schedule, dateTime(2026, 1, 1, 9, 0), null),
+        )
+    }
+
+    @Test
+    fun atReminderAtOrAfterTheStartGivesNoReminderForThatDay() {
+        val weekly = Schedule(
+            Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to LocalTime(10, 0))),
+            Reminder.At(LocalTime(10, 0)),
+        )
+        assertNull(nextReminder(weekly, dateTime(2026, 1, 1, 8, 0), null))
+        val later = Schedule(
+            Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to LocalTime(10, 0))),
+            Reminder.At(LocalTime(10, 1)),
+        )
+        assertNull(nextReminder(later, dateTime(2026, 1, 1, 8, 0), null))
+    }
+
+    @Test
+    fun weeklyDifferentTimesOnlyOneDayAllowsTheAtReminder() {
+        val schedule = Schedule(
+            Repeat.Weekly(
+                mapOf(
+                    DayOfWeek.MONDAY to LocalTime(8, 0),
+                    DayOfWeek.THURSDAY to LocalTime(10, 0),
+                ),
+            ),
+            Reminder.At(LocalTime(9, 0)),
+        )
+        // 2026-01-05 is Monday: its start at 08:00 is before the reminder time, so it is
+        // skipped and the next reminder belongs to Thursday 8 January.
+        assertEquals(
+            dateTime(2026, 1, 8, 9, 0),
+            nextReminder(schedule, dateTime(2026, 1, 5, 7, 0), null),
+        )
+        // On Thursday itself the reminder is still ahead.
+        assertEquals(
+            dateTime(2026, 1, 8, 9, 0),
+            nextReminder(schedule, dateTime(2026, 1, 8, 8, 0), null),
+        )
+        // And after it the next one is a week later.
+        assertEquals(
+            dateTime(2026, 1, 15, 9, 0),
+            nextReminder(schedule, dateTime(2026, 1, 8, 9, 0), null),
+        )
+    }
+
+    @Test
+    fun atReminderThatNeverFitsReturnsNullWithoutLooping() {
+        val weekly = Schedule(
+            Repeat.Weekly(
+                mapOf(
+                    DayOfWeek.MONDAY to LocalTime(8, 0),
+                    DayOfWeek.THURSDAY to LocalTime(9, 0),
+                ),
+            ),
+            Reminder.At(LocalTime(9, 0)),
+        )
+        assertNull(nextReminder(weekly, dateTime(2026, 1, 1, 8, 0), null))
+        val monthly = Schedule(
+            Repeat.Monthly(setOf(1, 15), LocalTime(9, 0)),
+            Reminder.At(LocalTime(9, 0)),
+        )
+        assertNull(nextReminder(monthly, dateTime(2026, 1, 1, 8, 0), null))
+        val every = Schedule(
+            Repeat.EveryDays(2, LocalTime(9, 0)),
+            Reminder.At(LocalTime(10, 0)),
+        )
+        assertNull(nextReminder(every, dateTime(2026, 1, 1, 8, 0), null))
+    }
+
+    @Test
+    fun atReminderOnDayOnlyScheduleWorksOnEveryRepeat() {
+        val weekly = Schedule(
+            Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to null)),
+            Reminder.At(LocalTime(9, 0)),
+        )
+        assertEquals(
+            dateTime(2026, 1, 1, 9, 0),
+            nextReminder(weekly, dateTime(2026, 1, 1, 8, 0), null),
+        )
+        val every = Schedule(Repeat.EveryDays(3), Reminder.At(LocalTime(9, 0)))
+        assertEquals(
+            dateTime(2026, 1, 4, 9, 0),
+            nextReminder(every, dateTime(2026, 1, 2, 10, 0), date(2026, 1, 1)),
         )
     }
 
@@ -93,7 +200,7 @@ class ScheduleTest {
         val thursday = date(2026, 1, 1)
         val timed = Schedule(
             Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to LocalTime(10, 0))),
-            Reminder.HourBefore,
+            Reminder.Before(60),
         )
         // Thursday was done today, so the next reminder is next Thursday.
         assertEquals(
@@ -103,7 +210,7 @@ class ScheduleTest {
         // Same for a day-only reminder.
         val dayOnly = Schedule(
             Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to null)),
-            Reminder.DayAtNine,
+            Reminder.At(LocalTime(9, 0)),
         )
         assertEquals(
             dateTime(2026, 1, 8, 9, 0),
@@ -115,7 +222,7 @@ class ScheduleTest {
     fun timedReminderCrossesMidnight() {
         val schedule = Schedule(
             Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to LocalTime(0, 30))),
-            Reminder.HourBefore,
+            Reminder.Before(60),
         )
         // 1 January 2026 is Thursday; an hour before 00:30 is on 31 December at 23:30.
         assertEquals(
@@ -130,21 +237,21 @@ class ScheduleTest {
     }
 
     @Test
-    fun timedReminderPresets() {
+    fun timedReminderBeforeStart() {
         val schedule = Schedule(
             Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to LocalTime(10, 0))),
-            Reminder.AtStart,
+            Reminder.Before(0),
         )
         assertEquals(
             dateTime(2026, 1, 1, 10, 0),
             nextReminder(schedule, dateTime(2026, 1, 1, 9, 59), null),
         )
-        val thirty = schedule.copy(reminder = Reminder.HalfHourBefore)
+        val thirty = schedule.copy(reminder = Reminder.Before(30))
         assertEquals(
             dateTime(2026, 1, 1, 9, 30),
             nextReminder(thirty, dateTime(2026, 1, 1, 9, 0), null),
         )
-        val hour = schedule.copy(reminder = Reminder.HourBefore)
+        val hour = schedule.copy(reminder = Reminder.Before(60))
         assertEquals(
             dateTime(2026, 1, 8, 9, 0),
             nextReminder(hour, dateTime(2026, 1, 1, 9, 0), null),
@@ -176,10 +283,10 @@ class ScheduleTest {
         )
         val ownTime = Schedule(
             Repeat.Monthly(setOf(1)),
-            Reminder.At(LocalTime(23, 59), dayBefore = true),
+            Reminder.At(LocalTime(23, 59)),
         )
         assertEquals(
-            dateTime(2026, 1, 31, 23, 59),
+            dateTime(2026, 2, 1, 23, 59),
             nextReminder(ownTime, dateTime(2026, 1, 31, 12, 0), null),
         )
     }
@@ -188,7 +295,7 @@ class ScheduleTest {
     fun everyDaysReminder() {
         val timed = Schedule(
             Repeat.EveryDays(3, LocalTime(10, 0)),
-            Reminder.HalfHourBefore,
+            Reminder.Before(30),
         )
         // Never done: due today at 10:00.
         assertEquals(
@@ -222,17 +329,22 @@ class ScheduleTest {
 
         val dayOnly = Schedule(
             Repeat.EveryDays(3),
-            Reminder.DayBeforeAtTwenty,
+            Reminder.At(LocalTime(20, 0)),
         )
-        // Last workout was 1 January, the planned day is 4 January, the reminder is on 3 January.
+        // Last workout was 1 January, the planned day is 4 January.
         assertEquals(
-            dateTime(2026, 1, 3, 20, 0),
+            dateTime(2026, 1, 4, 20, 0),
             nextReminder(dayOnly, dateTime(2026, 1, 3, 10, 0), date(2026, 1, 1)),
         )
-        // The reminder of 4 January has passed; the plan shifts to 5 January.
+        // Before the reminder of 4 January it is still due on 4 January.
         assertEquals(
             dateTime(2026, 1, 4, 20, 0),
             nextReminder(dayOnly, dateTime(2026, 1, 4, 10, 0), date(2026, 1, 1)),
+        )
+        // After the reminder of 4 January the plan shifts to 5 January.
+        assertEquals(
+            dateTime(2026, 1, 5, 20, 0),
+            nextReminder(dayOnly, dateTime(2026, 1, 4, 20, 0), date(2026, 1, 1)),
         )
     }
 
@@ -263,28 +375,33 @@ class ScheduleTest {
 
         // A before-start reminder needs a time.
         assertFailsWith<IllegalArgumentException> {
-            Schedule(Repeat.EveryDays(1), Reminder.HourBefore)
+            Schedule(Repeat.EveryDays(1), Reminder.Before(60))
         }
         assertFailsWith<IllegalArgumentException> {
             Schedule(Repeat.Weekly(mapOf(DayOfWeek.MONDAY to null)), Reminder.Before(15))
         }
-        // A day-only reminder needs a schedule without a time.
-        assertFailsWith<IllegalArgumentException> {
-            Schedule(Repeat.EveryDays(1, LocalTime(10, 0)), Reminder.DayAtNine)
-        }
-        assertFailsWith<IllegalArgumentException> {
-            Schedule(
-                Repeat.Monthly(setOf(1), LocalTime(10, 0)),
-                Reminder.At(LocalTime(9, 0), dayBefore = true),
-            )
-        }
+    }
+
+    @Test
+    fun atRemindersAreAcceptedWithAndWithoutATime() {
+        Schedule(Repeat.EveryDays(1, LocalTime(10, 0)), Reminder.At(LocalTime(9, 0)))
+        Schedule(Repeat.EveryDays(1), Reminder.At(LocalTime(9, 0)))
+        Schedule(
+            Repeat.Weekly(mapOf(DayOfWeek.MONDAY to LocalTime(10, 0))),
+            Reminder.At(LocalTime(9, 0)),
+        )
+        Schedule(
+            Repeat.Monthly(setOf(1), LocalTime(10, 0)),
+            Reminder.At(LocalTime(9, 0)),
+        )
+        Schedule(Repeat.Monthly(setOf(1)), Reminder.At(LocalTime(9, 0)))
     }
 
     @Test
     fun validBoundariesAreAccepted() {
         Schedule(Repeat.EveryDays(30, LocalTime(0, 0)), Reminder.Before(1439))
         Schedule(Repeat.EveryDays(1, LocalTime(23, 59)), Reminder.Before(0))
-        Schedule(Repeat.EveryDays(1), Reminder.At(LocalTime(0, 0), dayBefore = true))
+        Schedule(Repeat.EveryDays(1), Reminder.At(LocalTime(0, 0)))
         Schedule(Repeat.Monthly(setOf(1, 31)), Reminder.None)
         assertTrue(Reminder.Before(1).minutes == 1)
     }

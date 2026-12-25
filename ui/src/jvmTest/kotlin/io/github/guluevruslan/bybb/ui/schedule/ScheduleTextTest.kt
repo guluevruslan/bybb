@@ -13,21 +13,16 @@ class ScheduleTextTest {
     @Test
     fun reminderTextRussian() {
         val expected = listOf(
-            ScheduleDraft(timed = true, reminder = ReminderChoice.HOUR_BEFORE) to "За 1 час",
-            ScheduleDraft(timed = true, reminder = ReminderChoice.HALF_HOUR_BEFORE) to "За 30 минут",
-            ScheduleDraft(timed = true, reminder = ReminderChoice.AT_START) to "В начале",
-            ScheduleDraft(timed = false, reminder = ReminderChoice.MORNING) to "Утром, в 9:00",
-            ScheduleDraft(timed = false, reminder = ReminderChoice.EVENING) to "Накануне, в 20:00",
-            ScheduleDraft(timed = true, reminder = ReminderChoice.OFF) to "Не напоминать",
-            ScheduleDraft(timed = false, reminder = ReminderChoice.OFF) to "Не напоминать",
-            ScheduleDraft(timed = true, reminder = ReminderChoice.OWN, ownLead = 90) to "За 1 ч 30 мин",
-            ScheduleDraft(timed = true, reminder = ReminderChoice.OWN, ownLead = 60) to "За 1 ч",
-            ScheduleDraft(timed = true, reminder = ReminderChoice.OWN, ownLead = 30) to "За 30 мин",
-            ScheduleDraft(timed = true, reminder = ReminderChoice.OWN, ownLead = 1) to "За 1 мин",
-            ScheduleDraft(timed = false, reminder = ReminderChoice.OWN, ownTime = 480) to "В тот же день в 8:00",
-            ScheduleDraft(timed = false, reminder = ReminderChoice.OWN, ownTime = 545) to "В тот же день в 9:05",
-            ScheduleDraft(timed = false, reminder = ReminderChoice.OWN, ownTime = 1290, ownDayBefore = true) to
-                "Накануне в 21:30",
+            ScheduleDraft(timed = true, reminder = ReminderChoice.OFF) to "",
+            ScheduleDraft(timed = false, reminder = ReminderChoice.OFF) to "",
+            ScheduleDraft(timed = true, reminder = ReminderChoice.LEAD, ownLead = 90) to "За 1 ч 30 мин",
+            ScheduleDraft(timed = true, reminder = ReminderChoice.LEAD, ownLead = 60) to "За 1 ч",
+            ScheduleDraft(timed = true, reminder = ReminderChoice.LEAD, ownLead = 30) to "За 30 мин",
+            ScheduleDraft(timed = true, reminder = ReminderChoice.LEAD, ownLead = 1) to "За 1 мин",
+            ScheduleDraft(timed = true, reminder = ReminderChoice.LEAD, ownLead = 0) to "За 1 мин",
+            ScheduleDraft(timed = false, reminder = ReminderChoice.AT, ownTime = 540) to "9:00",
+            ScheduleDraft(timed = false, reminder = ReminderChoice.AT, ownTime = 545) to "9:05",
+            ScheduleDraft(timed = true, reminder = ReminderChoice.AT, ownTime = 1140) to "19:00",
         )
         withLocale(Ru) {
             expected.forEach { (draft, text) ->
@@ -39,21 +34,13 @@ class ScheduleTextTest {
     @Test
     fun reminderTextEnglish() {
         val expected = listOf(
-            ScheduleDraft(timed = true, reminder = ReminderChoice.HOUR_BEFORE) to "1 hour before",
-            ScheduleDraft(timed = true, reminder = ReminderChoice.HALF_HOUR_BEFORE) to "30 minutes before",
-            ScheduleDraft(timed = true, reminder = ReminderChoice.AT_START) to "At the start",
-            ScheduleDraft(timed = false, reminder = ReminderChoice.MORNING) to "In the morning, at 9:00",
-            ScheduleDraft(timed = false, reminder = ReminderChoice.EVENING) to "The day before, at 20:00",
-            ScheduleDraft(timed = true, reminder = ReminderChoice.OFF) to "Do not remind",
-            ScheduleDraft(timed = false, reminder = ReminderChoice.OFF) to "Do not remind",
-            ScheduleDraft(timed = true, reminder = ReminderChoice.OWN, ownLead = 90) to "1 h 30 min before",
-            ScheduleDraft(timed = true, reminder = ReminderChoice.OWN, ownLead = 60) to "1 h before",
-            ScheduleDraft(timed = true, reminder = ReminderChoice.OWN, ownLead = 30) to "30 min before",
-            ScheduleDraft(timed = true, reminder = ReminderChoice.OWN, ownLead = 1) to "1 min before",
-            ScheduleDraft(timed = false, reminder = ReminderChoice.OWN, ownTime = 480) to "On the day at 8:00",
-            ScheduleDraft(timed = false, reminder = ReminderChoice.OWN, ownTime = 545) to "On the day at 9:05",
-            ScheduleDraft(timed = false, reminder = ReminderChoice.OWN, ownTime = 1290, ownDayBefore = true) to
-                "The day before at 21:30",
+            ScheduleDraft(timed = true, reminder = ReminderChoice.OFF) to "",
+            ScheduleDraft(timed = true, reminder = ReminderChoice.LEAD, ownLead = 90) to "1 h 30 min before",
+            ScheduleDraft(timed = true, reminder = ReminderChoice.LEAD, ownLead = 60) to "1 h before",
+            ScheduleDraft(timed = true, reminder = ReminderChoice.LEAD, ownLead = 30) to "30 min before",
+            ScheduleDraft(timed = true, reminder = ReminderChoice.LEAD, ownLead = 1) to "1 min before",
+            ScheduleDraft(timed = false, reminder = ReminderChoice.AT, ownTime = 540) to "9:00",
+            ScheduleDraft(timed = false, reminder = ReminderChoice.AT, ownTime = 545) to "9:05",
         )
         withLocale(Locale.ENGLISH) {
             expected.forEach { (draft, text) ->

@@ -10656,7 +10656,7 @@ class BybbAppTest {
                 program("Ноги", items = listOf(ProgramItem("i-row", "row", null, null, null, null))).copy(
                     schedule = Schedule(
                         Repeat.EveryDays(3, LocalTime(10, 0)),
-                        Reminder.HalfHourBefore,
+                        Reminder.Before(30),
                     ),
                 ),
             ),
@@ -10731,6 +10731,12 @@ class BybbAppTest {
             val every = scene.nodeContaining("Раз в несколько дней")
             clock.click(scene, every.center().x, every.center().y)
             clock.render(scene)
+            val reminder = scene.nodeContaining("Напоминание")
+            clock.click(scene, reminder.center().x, reminder.center().y)
+            clock.settle(scene)
+            val done = scene.nodeByText("Готово")
+            clickNode(scene, clock, done)
+            clock.settle(scene)
             val save = scene.nodeContaining("Сохранить")
             clock.click(scene, save.center().x, save.center().y)
             waitUntil(clock, scene) {
@@ -10781,12 +10787,6 @@ class BybbAppTest {
             val every = scene.nodeContaining("Раз в несколько дней")
             clock.click(scene, every.center().x, every.center().y)
             clock.render(scene)
-            val reminderRow = scene.nodeContaining("Утром, в 9:00")
-            clock.click(scene, reminderRow.center().x, reminderRow.center().y)
-            clock.settle(scene)
-            val off = scene.nodeContaining("Не напоминать")
-            clock.click(scene, off.center().x, off.center().y)
-            clock.settle(scene)
             val save = scene.nodeContaining("Сохранить")
             clock.click(scene, save.center().x, save.center().y)
             repeat(30) { clock.render(scene) }
@@ -10828,6 +10828,12 @@ class BybbAppTest {
             val every = scene.nodeContaining("Раз в несколько дней")
             clock.click(scene, every.center().x, every.center().y)
             clock.render(scene)
+            val reminder = scene.nodeContaining("Напоминание")
+            clock.click(scene, reminder.center().x, reminder.center().y)
+            clock.settle(scene)
+            val done = scene.nodeByText("Готово")
+            clickNode(scene, clock, done)
+            clock.settle(scene)
             val save = scene.nodeContaining("Сохранить")
             clock.click(scene, save.center().x, save.center().y)
             clock.settle(scene)
@@ -10929,7 +10935,7 @@ class BybbAppTest {
                     ).copy(
                         schedule = Schedule(
                             Repeat.EveryDays(3, LocalTime(10, 0)),
-                            Reminder.HalfHourBefore,
+                            Reminder.Before(30),
                         ),
                     ),
                 ),
