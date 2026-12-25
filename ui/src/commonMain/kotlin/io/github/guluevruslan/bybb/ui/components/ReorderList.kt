@@ -403,9 +403,7 @@ fun ReorderList(
                             onValueChange = { text -> rename?.invoke(item.id, text) },
                             placeholder = item.placeholder,
                             description = item.editDescription,
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = rowMinHeight),
+                            modifier = Modifier.weight(1f),
                         )
                     } else {
                         val tapItem = currentOnItem

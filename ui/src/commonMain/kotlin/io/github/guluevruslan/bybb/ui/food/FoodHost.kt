@@ -811,6 +811,7 @@ fun FoodHost(
                                     origin = NormOrigin.SETTINGS,
                                     firstMealListId = mealLists.firstOrNull()?.id,
                                     firstNorm = norms.isEmpty(),
+                                    usedColors = norms.map { it.color },
                                 )
                             }
                         },

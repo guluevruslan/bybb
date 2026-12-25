@@ -196,7 +196,7 @@ class FoodNormMappingTest {
         assertEquals("24% of calories", english.macros[0].labelHint)
         assertEquals("Weekdays", english.scheduleRowTitle)
 
-        val fresh = newNormEditor(NormOrigin.SETUP, "ml1", firstNorm = true)
+        val fresh = newNormEditor(NormOrigin.SETUP, "ml1", firstNorm = true, usedColors = emptyList())
         val freshView = normEditorView(fresh, mealLists, "ru")
         assertEquals("Питание", freshView.parentTitle)
         assertEquals("Каждый день", freshView.scheduleRowTitle)

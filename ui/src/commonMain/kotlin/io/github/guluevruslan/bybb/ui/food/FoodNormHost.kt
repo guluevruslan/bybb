@@ -127,6 +127,7 @@ internal fun FoodNormHost(
                         origin = NormOrigin.SETUP,
                         firstMealListId = mealLists.firstOrNull()?.id,
                         firstNorm = norms.isEmpty(),
+                        usedColors = norms.map { it.color },
                     )
                 }
             },
@@ -283,7 +284,7 @@ private fun FoodSetPlanHost(
         }
     }
     fun confirm() {
-        if (!ready) return
+        if (!ready || norms.isEmpty()) return
         if (!state.beginWrite()) return
         scope.launch {
             try {
@@ -300,7 +301,7 @@ private fun FoodSetPlanHost(
     }
     FoodSetPlanScreen(
         rows = rows,
-        enabled = ready && !state.saving,
+        enabled = ready && norms.isNotEmpty() && !state.saving,
         onBack = { state.back() },
         onRow = { id ->
             norms.firstOrNull { it.id == id }?.let { norm ->
@@ -313,6 +314,7 @@ private fun FoodSetPlanHost(
                     origin = NormOrigin.SETUP_CHECK,
                     firstMealListId = mealLists.firstOrNull()?.id,
                     firstNorm = norms.isEmpty(),
+                    usedColors = norms.map { it.color },
                 )
             }
         },
@@ -1415,6 +1417,7 @@ internal fun FoodPickNormSheet(
                         origin = NormOrigin.PICK,
                         firstMealListId = mealLists.firstOrNull()?.id,
                         firstNorm = norms.isEmpty(),
+                        usedColors = norms.map { it.color },
                     )
                 }
             },

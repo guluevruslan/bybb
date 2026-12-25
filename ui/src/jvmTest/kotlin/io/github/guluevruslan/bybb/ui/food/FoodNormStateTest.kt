@@ -48,19 +48,36 @@ class FoodNormStateTest {
 
     @Test
     fun firstNormGetsEveryDayAndOthersNoSchedule() {
-        assertEquals(NormDays.EveryDay, newNormEditor(NormOrigin.SETUP, "ml1", true).days)
-        assertEquals(NormDays.None, newNormEditor(NormOrigin.SETTINGS, "ml1", false).days)
-        val editor = newNormEditor(NormOrigin.SETTINGS, "ml1", true)
+        assertEquals(NormDays.EveryDay, newNormEditor(NormOrigin.SETUP, "ml1", true, emptyList()).days)
+        assertEquals(NormDays.None, newNormEditor(NormOrigin.SETTINGS, "ml1", false, emptyList()).days)
+        val editor = newNormEditor(NormOrigin.SETTINGS, "ml1", true, emptyList())
         assertFalse(normEditorDirty(editor))
         assertEquals(Macros.ZERO, normMacros(editor))
-        assertNull(normProblem(editor, "ru"))
-        assertEquals("Укажите название", normProblem(editor.copy(name = ""), "ru"))
+        assertEquals("Укажите название", normProblem(editor, "ru"))
         assertEquals("Enter a name", normProblem(editor.copy(name = " "), "en"))
+        val named = editor.copy(name = "Обычная")
+        assertEquals("Укажите белки, жиры или углеводы", normProblem(named, "ru"))
+        assertEquals("Enter protein, fat or carbs", normProblem(named.copy(carbsText = "0"), "en"))
+        assertNull(normProblem(named.copy(fatText = "1"), "ru"))
+        assertNull(normProblem(named.copy(proteinText = "140"), "ru"))
+    }
+
+    @Test
+    fun newNormTakesFirstUnusedColorAndFallsBackToFirst() {
+        assertEquals(NORM_COLORS[0], newNormEditor(NormOrigin.SETUP, "ml1", true, emptyList()).color)
+        assertEquals(
+            NORM_COLORS[2],
+            newNormEditor(NormOrigin.SETTINGS, "ml1", false, listOf(NORM_COLORS[0], NORM_COLORS[1])).color,
+        )
+        assertEquals(NORM_COLORS[1], newNormEditor(NormOrigin.SETTINGS, "ml1", false, listOf(NORM_COLORS[0])).color)
+        assertEquals(NORM_COLORS[0], newNormEditor(NormOrigin.SETTINGS, "ml1", false, NORM_COLORS).color)
+        val editor = newNormEditor(NormOrigin.SETTINGS, "ml1", false, listOf(NORM_COLORS[0]))
+        assertFalse(normEditorDirty(editor))
     }
 
     @Test
     fun normEditorDirtyTracksFieldsColorMealsAndDays() {
-        val editor = newNormEditor(NormOrigin.SETUP, "ml1", true)
+        val editor = newNormEditor(NormOrigin.SETUP, "ml1", true, emptyList())
         assertFalse(normEditorDirty(editor))
         val named = editor.copy(name = "Обычная")
         assertTrue(normEditorDirty(named))
@@ -264,7 +281,7 @@ class FoodNormStateTest {
     @Test
     fun normDraftMovesBetweenSetupStepsAndSettings() {
         val state = FoodState()
-        state.openNewNorm(NormOrigin.SETUP, "ml1", true)
+        state.openNewNorm(NormOrigin.SETUP, "ml1", true, emptyList())
         assertEquals(FoodScreen.NORM, state.screen)
         state.changeNormName("Обычная")
         state.finishNormSave("n1")
@@ -277,7 +294,7 @@ class FoodNormStateTest {
         assertEquals(FoodScreen.SETUP_CHECK, state.screen)
 
         state.openSetup(fromSettings = false)
-        state.openNewNorm(NormOrigin.SETUP, "ml1", true)
+        state.openNewNorm(NormOrigin.SETUP, "ml1", true, emptyList())
         assertEquals(FoodScreen.NORM, state.screen)
         assertFalse(assertNotNull(state.normUi.editor).unsavedAsk)
         // A clean editor leaves without asking.
@@ -286,7 +303,7 @@ class FoodNormStateTest {
         assertTrue(state.back())
         assertEquals(FoodScreen.FIRST, state.screen)
 
-        state.openNewNorm(NormOrigin.SETTINGS, "ml1", true)
+        state.openNewNorm(NormOrigin.SETTINGS, "ml1", true, emptyList())
         state.finishNormSave("n1")
         assertEquals(FoodScreen.SETTINGS, state.screen)
     }

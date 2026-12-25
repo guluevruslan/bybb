@@ -666,6 +666,34 @@ class FoodNormAppTest {
         } ?: error("Switch '$title' was not found")
 
     @Test
+    fun confirmIsDisabledWithoutAnyNorm(): Unit = withLocale(ru) {
+        val food = FakeNorm(
+            initialNorms = listOf(usual),
+            initialLists = listOf(usualMeals),
+        )
+        val state = FoodState(screen = FoodScreen.SETUP_CHECK)
+        val h = Harness(food, state)
+        try {
+            h.waitForText("Всё верно?")
+            h.clickClickableContaining("Обычная")
+            h.waitForDesc("Название нормы")
+            h.clickText("Удалить норму")
+            h.waitForText("Удалить норму «Обычная»?")
+            h.clickText("Удалить")
+            h.waitUntil { food.normsFlow.value.isEmpty() }
+            h.waitUntil { state.screen == FoodScreen.SETUP_CHECK }
+            h.clock.settle(h.scene)
+            assertTrue(h.isDisabled("Подтвердить"))
+            h.clickText("Подтвердить")
+            h.clock.settle(h.scene)
+            assertEquals(FoodScreen.SETUP_CHECK, state.screen)
+            assertEquals(listOf("deleteNorm:n1"), food.calls)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
     fun newNormFromSettingsGetsNoScheduleAfterTheFirst(): Unit = withLocale(ru) {
         val food = FakeNorm(
             initialMode = FoodMode.NORM,
@@ -842,8 +870,11 @@ class FoodNormAppTest {
             h.clickClickableContaining("Настройка питания")
             h.waitForText("Сохранить изменения?")
             h.waitForText("Норма: Обычная")
-            h.clickText("Вернуться")
+            // The sheet has no "Вернуться" when the values are valid: back closes only the sheet.
+            assertTrue(state.back())
+            h.clock.settle(h.scene)
             h.waitForNoText("Сохранить изменения?")
+            assertEquals(FoodScreen.NORM, state.screen)
             assertEquals("150", h.fieldText("Белки, число"))
 
             // Back asks again; discarding closes without a write.
@@ -889,7 +920,9 @@ class FoodNormAppTest {
             assertTrue(state.back())
             h.waitForText("Сохранить изменения?")
             h.waitForText("Список приёмов: Новый")
-            h.clickText("Вернуться")
+            assertTrue(state.back())
+            h.clock.settle(h.scene)
+            h.waitForNoText("Сохранить изменения?")
             assertEquals("Новый", h.fieldText("Название списка"))
             assertTrue(state.back())
             h.waitForText("Сохранить изменения?")
@@ -923,15 +956,15 @@ class FoodNormAppTest {
         val restored = assertNotNull(FoodState.Saver.restore(assertNotNull(saved)))
         val h = Harness(food, restored)
         try {
-            h.waitForDesc("Название нормы")
-            assertEquals("Высокие углеводы", h.fieldText("Название нормы"))
-            assertEquals("55", h.fieldText("Жиры, число"))
+            // The screen under an open sheet is hidden: check the sheet and the state only.
             assertTrue(restored.normUi.editor?.scheduleSheet == true)
             h.waitForText("Расписание")
             assertTrue(restored.back())
             h.clock.settle(h.scene)
             assertFalse(assertNotNull(restored.normUi.editor).scheduleSheet)
+            h.waitForDesc("Название нормы")
             assertEquals("Высокие углеводы", h.fieldText("Название нормы"))
+            assertEquals("55", h.fieldText("Жиры, число"))
         } finally {
             h.close()
         }
@@ -1034,7 +1067,7 @@ class FoodNormAppTest {
             initialLists = listOf(usualMeals),
         )
         val state = FoodState(screen = FoodScreen.NORM).apply {
-            openNewNorm(NormOrigin.SETTINGS, "ml1", false)
+            openNewNorm(NormOrigin.SETTINGS, "ml1", false, emptyList())
             changeNormName("Новая")
             changeNormProtein("100")
         }
@@ -1062,7 +1095,7 @@ class FoodNormAppTest {
             initialLists = listOf(usualMeals),
         )
         val failState = FoodState(screen = FoodScreen.NORM).apply {
-            openNewNorm(NormOrigin.SETTINGS, "ml1", false)
+            openNewNorm(NormOrigin.SETTINGS, "ml1", false, emptyList())
             changeNormName("Новая")
             changeNormProtein("100")
         }

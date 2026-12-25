@@ -808,13 +808,13 @@ class FoodState(
         }
     }
 
-    fun openNewNorm(origin: NormOrigin, firstMealListId: String?, firstNorm: Boolean) {
+    fun openNewNorm(origin: NormOrigin, firstMealListId: String?, firstNorm: Boolean, usedColors: List<Int>) {
         if (screen == FoodScreen.NORM && normUi.editor != null) return
         if (origin == NormOrigin.PICK) {
             normUi = normUi.copy(pickOpen = false, pickChoice = null, pickNormSaved = false)
         }
         normUi = normUi.copy(
-            editor = newNormEditor(origin, firstMealListId, firstNorm),
+            editor = newNormEditor(origin, firstMealListId, firstNorm, usedColors),
             mealEditor = null,
         )
         screen = FoodScreen.NORM

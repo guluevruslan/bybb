@@ -152,18 +152,25 @@ fun normProblem(editor: NormEditorState, language: String): String? {
         name.length > NORM_NAME_MAX -> if (ru) "Не больше 40 символов" else "At most 40 characters"
         normMacros(editor) == null ->
             if (ru) "Проверьте белки, жиры и углеводы" else "Check protein, fat and carbs"
+        normMacros(editor) == Macros.ZERO ->
+            if (ru) "Укажите белки, жиры или углеводы" else "Enter protein, fat or carbs"
         else -> null
     }
 }
+
+/** The first of [NORM_COLORS] that no norm uses yet; when all are used, the first one. */
+fun freeNormColor(usedColors: List<Int>): Int =
+    NORM_COLORS.firstOrNull { it !in usedColors } ?: NORM_COLORS.first()
 
 /** A new norm editor. The first norm gets every day, any other one gets no schedule. */
 fun newNormEditor(
     origin: NormOrigin,
     firstMealListId: String?,
     firstNorm: Boolean,
+    usedColors: List<Int>,
 ): NormEditorState {
     val days = if (firstNorm) NormDays.EveryDay else NormDays.None
-    val color = NORM_COLORS.first()
+    val color = freeNormColor(usedColors)
     return NormEditorState(
         editId = null,
         origin = origin,
