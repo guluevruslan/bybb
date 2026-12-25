@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "b0b7829364636d13b6124522c9d3826c",
+    "identityHash": "d4e4986e184b7bd27e1897d1cdf63a88",
     "entities": [
       {
         "tableName": "exercise",
@@ -189,6 +189,55 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_program_day_program_id` ON `${TABLE_NAME}` (`program_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "program",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "program_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "program_skip",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`program_id` TEXT NOT NULL, `day` INTEGER NOT NULL, PRIMARY KEY(`program_id`, `day`), FOREIGN KEY(`program_id`) REFERENCES `program`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "programId",
+            "columnName": "program_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "day",
+            "columnName": "day",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "program_id",
+            "day"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_program_skip_program_id",
+            "unique": false,
+            "columnNames": [
+              "program_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_program_skip_program_id` ON `${TABLE_NAME}` (`program_id`)"
           }
         ],
         "foreignKeys": [
@@ -629,7 +678,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b0b7829364636d13b6124522c9d3826c')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd4e4986e184b7bd27e1897d1cdf63a88')"
     ]
   }
 }

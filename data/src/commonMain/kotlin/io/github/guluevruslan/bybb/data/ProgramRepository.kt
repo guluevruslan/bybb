@@ -28,6 +28,7 @@ data class Program(
     val schedule: Schedule?,
     val items: List<ProgramItem>,
     val lastWorkout: LocalDate?,
+    val skippedDays: Set<LocalDate> = emptySet(),
 )
 
 data class NewProgram(
@@ -45,6 +46,7 @@ class ProgramRepository(
     private val invalidations = database.invalidationTracker.createFlow(
         "program",
         "program_day",
+        "program_skip",
         "program_item",
         "workout",
     )
@@ -131,6 +133,15 @@ class ProgramRepository(
         )
     }
 
+    suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) {
+        require(day >= today) { "Cannot skip $day before today $today" }
+        programDao.addSkip(programId, day.toEpochDays().toInt())
+    }
+
+    suspend fun restoreDay(programId: String, day: LocalDate) {
+        programDao.deleteSkip(programId, day.toEpochDays().toInt())
+    }
+
     suspend fun copy(id: String, name: String): String {
         val cleaned = cleanName(name)
         val copyId = newId()
@@ -154,6 +165,7 @@ internal fun cleanName(name: String): String {
 
 private fun ProgramSnapshot.toPrograms(): List<Program> {
     val daysByProgram = days.groupBy { it.programId }
+    val skipsByProgram = skips.groupBy { it.programId }
     val itemsByProgram = items.groupBy { it.programId }
     val lastByProgram = lastWorkouts.associateBy { it.programId }
     return programs.map { entity ->
@@ -164,6 +176,9 @@ private fun ProgramSnapshot.toPrograms(): List<Program> {
             schedule = scheduleFrom(entity, daysByProgram[entity.id].orEmpty()),
             items = itemsByProgram[entity.id].orEmpty().map { it.toProgramItem() },
             lastWorkout = lastByProgram[entity.id]?.let(::lastWorkoutDate),
+            skippedDays = skipsByProgram[entity.id].orEmpty()
+                .map { LocalDate.fromEpochDays(it.day) }
+                .toSet(),
         )
     }
 }

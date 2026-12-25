@@ -30,7 +30,7 @@ fun Program.isDoneOn(day: LocalDate): Boolean = lastWorkout == day
 fun List<Program>.nextReminderAt(now: Instant, zone: TimeZone): Instant? =
     mapNotNull { program ->
         val schedule = program.schedule ?: return@mapNotNull null
-        schedule.firstReminderInstantAfter(now, zone, program.lastWorkout)
+        schedule.firstReminderInstantAfter(now, zone, program.lastWorkout, program.skippedDays)
     }.minOrNull()
 
 /**
@@ -62,10 +62,11 @@ fun List<Program>.remindersDue(
 private fun Schedule.plannedFrom(
     start: LocalDateTime,
     lastWorkout: LocalDate?,
+    skipped: Set<LocalDate>,
 ): Sequence<PlannedReminder> = sequence {
     var cursor = start
     while (true) {
-        val next = nextPlannedReminder(this@plannedFrom, cursor, lastWorkout) ?: break
+        val next = nextPlannedReminder(this@plannedFrom, cursor, lastWorkout, skipped) ?: break
         yield(next)
         cursor = next.at
     }
@@ -75,12 +76,13 @@ private fun Schedule.firstReminderInstantAfter(
     now: Instant,
     zone: TimeZone,
     lastWorkout: LocalDate?,
+    skipped: Set<LocalDate>,
 ): Instant? {
     val nowLocal = now.toLocalDateTime(zone)
     // A day earlier, so a reminder whose local time falls into a clock-change gap and is
     // shifted forward is still seen.
     val start = startOfDay(nowLocal.date + DatePeriod(days = -1))
-    for (planned in plannedFrom(start, lastWorkout)) {
+    for (planned in plannedFrom(start, lastWorkout, skipped)) {
         val at = planned.at.toInstant(zone)
         if (at > now) return at
     }
@@ -98,7 +100,7 @@ private fun Schedule.latestReminderBetween(
     val start = startOfDay(afterLocal.date + DatePeriod(days = -1))
     val stopDate = nowLocal.date + DatePeriod(days = 1)
     var latest: WorkoutReminder? = null
-    for (planned in plannedFrom(start, program.lastWorkout)) {
+    for (planned in plannedFrom(start, program.lastWorkout, program.skippedDays)) {
         if (planned.at.date > stopDate) break
         val at = planned.at.toInstant(zone)
         if (at > now || at <= after) continue

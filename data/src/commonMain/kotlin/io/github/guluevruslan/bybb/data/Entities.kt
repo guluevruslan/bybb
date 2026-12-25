@@ -105,6 +105,24 @@ data class ProgramDayEntity(
 )
 
 @Entity(
+    tableName = "program_skip",
+    primaryKeys = ["program_id", "day"],
+    foreignKeys = [
+        ForeignKey(
+            entity = ProgramEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["program_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["program_id"])],
+)
+data class ProgramSkipEntity(
+    @ColumnInfo(name = "program_id") val programId: String,
+    val day: Int,
+)
+
+@Entity(
     tableName = "program_item",
     foreignKeys = [
         ForeignKey(
