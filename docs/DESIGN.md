@@ -72,6 +72,14 @@ Decided by the user:
 
 - Daily norm of protein, fat and carbohydrates: the same every day, a repeating week with different days, or different days
   placed freely over a month. The user enters own numbers or uses a calculator with a choice of formulas.
+- The first screen asks how to keep the diary: with nutrients or without them. It can be switched later in the nutrition
+  settings. Without nutrients the diary shows only what was eaten.
+- **Norms** (name, color, protein, fat, carbohydrates) and **meal lists** (name and the meals in it) are separate things and
+  can be created in any number. The **schedule** joins them: every day, by weekday, by workouts, own calendar. The user
+  selects one or several days and picks a norm and a meal list for them; a new one can be created right there.
+- The first setup goes step by step: norm, meals, schedule. After it the diary opens. The same three parts are in the
+  nutrition settings. The norm and the meal list of today can be changed without touching the schedule.
+- The name of a norm, meal list, product or dish is typed right in the heading of its screen.
 - The calculator takes its data from the future page with body parameters or by hand.
 - Meals: breakfast, lunch, dinner and snack by default; the user can make an own list, for example several lunches. The list
   too can be the same every day, weekly or free over a month. It is a list of meals, not a ready menu.
@@ -88,8 +96,6 @@ Decided by the user:
 
 Proposed, to be confirmed on the mockups:
 
-- A **day type** joins a norm, a color and a list of meals. Plans only place day types: every day, by weekday, by workouts
-  (one type for a workout day, one for rest), own calendar. One day can be changed without touching the plan.
 - Formulas: Mifflin-St Jeor by default, Harris-Benedict, Katch-McArdle when body fat is known. The result is never below the
   resting rate and is shown as a guide, not medical advice. Entering data by hand can also update the body parameters.
 - The day shows what is left, three bars and what remains for the next meals. Going over the norm is not shown in red.
