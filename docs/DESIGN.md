@@ -63,6 +63,30 @@ Agreed as plans on 24 December 2026, not designed yet.
   today, with a time that has already passed: a workout cannot be added in the future. To design: days that already have a
   workout.
 
+## My parameters and calendars, draft
+
+**My parameters** open from the settings. Three parts:
+- Basics: sex (optional), date of birth, height, weight. Sex and age are needed only by the calorie formula; when they are
+  missing, the calculator asks for them.
+- Body composition, optional: fat and water in percent, muscle in kilograms.
+- Girths, optional, in centimetres: neck, shoulders, chest, waist, hips, and right and left biceps, thigh and calf.
+
+Rules:
+- One entry screen for all measurements with a date (never in the future); only the filled fields are saved. Numbers outside
+  a sensible range are marked.
+- Every measurement has its own page: last value, change, chart for 3 months, a year or all time, a hint how to measure, and
+  the list where a record is corrected or deleted. Right and left are two lines of one chart.
+- New parameters never change a nutrition norm by themselves.
+
+**Calendar** replaces the name History, also in the bottom bar. A switch on top chooses the calendar: Workouts or Nutrition;
+the last choice is remembered. The cycle calendar joins the switch when that section is turned on.
+- A tap on a day selects it and shows a card below the month; the card opens the workout or the diary of the day.
+- Workouts: done days are filled, planned days are pale. A planned workout of today or a later day can be removed from the plan
+  and returned. The schedule itself stays, there is no reminder for that day, and a norm that depends on workouts is chosen
+  again at once.
+- Nutrition: calories of each day, colored as within, above or below the norm (5%), with an arrow so that color is not the only
+  sign. Future days show the planned norm. The totals of the month are one tap away.
+
 ## Nutrition, draft
 
 Discussed on 25 December 2026. The mockups are on the canvas, page "Питание"; nothing is built yet. The main goal is that
