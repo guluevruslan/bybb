@@ -78,6 +78,9 @@ Decided by the user:
 - Foods: a built-in base of simple products, own products, and dishes made of products with a standard portion. A dish is
   logged as one entry and counts with its nutrients.
 - When adding to a meal, the foods eaten most often in this same meal come first (oatmeal or omelette for breakfast).
+- An entry keeps the nutrients it was logged with. When the nutrients of a product or dish are corrected, the app asks
+  whether to recalculate past entries and for how long: not at all, 7 days, 30 days or all time, with the number of entries
+  for each choice. Dishes with this product are recalculated for the same period.
 - Supplements come later, but their nutrients count too, for example protein powder.
 - Later: reading nutrients from a photo of the package, English labels first.
 
@@ -90,8 +93,6 @@ Proposed, to be confirmed on the mockups:
 - The day shows what is left, three bars and what remains for the next meals. Going over the norm is not shown in red.
 - Quick entry: one tap adds the usual portion, "as yesterday", nutrients only. Raw and cooked are separate products; pieces
   and spoons besides grams; the weight of the cooked dish can be entered.
-- An entry keeps the nutrients it was logged with: a later correction of a product, dish or norm does not change past days
-  (to be explained to and confirmed by the user).
 - Product data: USDA FoodData Central (CC0), 300 to 500 simple products with Russian names, offline.
 - A third tab "Nutrition" at the bottom, between Workouts and History.
 
