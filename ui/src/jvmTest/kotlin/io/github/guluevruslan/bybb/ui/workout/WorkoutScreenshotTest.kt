@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.screenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.testing.testScene
@@ -262,8 +264,8 @@ class WorkoutScreenshotTest {
             }
         }
         try {
-            scene.render(1_000_000_000L)
-            scene.render(1_016_000_000L)
+            scene.frame(1_000_000_000L)
+            scene.frame(1_016_000_000L)
             var nameBounds: androidx.compose.ui.geometry.Rect? = null
             var clockBounds: androidx.compose.ui.geometry.Rect? = null
             var nameLayout: TextLayoutResult? = null
@@ -308,7 +310,7 @@ class WorkoutScreenshotTest {
                 "Baselines differ: name=$nameBaseline clock=$clockBaseline",
             )
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -320,8 +322,8 @@ class WorkoutScreenshotTest {
             }
         }
         try {
-            scene.render(1_000_000_000L)
-            scene.render(1_016_000_000L)
+            scene.frame(1_000_000_000L)
+            scene.frame(1_016_000_000L)
             val texts = scene.semanticsOwners.flatMap { owner ->
                 val result = mutableListOf<String>()
                 fun visit(node: androidx.compose.ui.semantics.SemanticsNode) {
@@ -338,7 +340,7 @@ class WorkoutScreenshotTest {
             }
             assertTrue("1:02:05" in texts, "Expected an hours clock, got $texts")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -351,8 +353,8 @@ class WorkoutScreenshotTest {
             }
         }
         try {
-            scene.render(1_000_000_000L)
-            scene.render(1_016_000_000L)
+            scene.frame(1_000_000_000L)
+            scene.frame(1_016_000_000L)
             var nameBounds: androidx.compose.ui.geometry.Rect? = null
             var clockBounds: androidx.compose.ui.geometry.Rect? = null
             scene.semanticsOwners.forEach { owner ->
@@ -375,7 +377,7 @@ class WorkoutScreenshotTest {
                 "Clock should be under the name: name=$name clock=$clock",
             )
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 }

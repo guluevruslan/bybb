@@ -16,6 +16,8 @@ import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.screenshots
@@ -159,14 +161,14 @@ class PickerScreenshotTest {
         val fired = mutableListOf<String>()
         val scene = scene(buildState(), fired)
         try {
-            val image = scene.render(FRAME_NANO)
+            val image = scene.frame(FRAME_NANO)
             assertTrue(
                 image.isColor(LightBybbColors.field.toArgb(), 336..342, 342..348),
                 "Toggle button of the first row is not at the expected place",
             )
             scene.click(350f, 357f)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         assertTrue("toggle:row" in fired, "Toggle did not fire: $fired")
         assertFalse(fired.any { it.startsWith("open:") }, "Open fired on the toggle button: $fired")
@@ -176,7 +178,7 @@ class PickerScreenshotTest {
         try {
             nameScene.click(110f, 347f)
         } finally {
-            nameScene.close()
+            nameScene.closeFrames()
         }
         assertTrue("open:row" in nameFired, "Open did not fire on the name: $nameFired")
         assertFalse(
@@ -190,14 +192,14 @@ class PickerScreenshotTest {
         val sectionFired = mutableListOf<String>()
         val sectionScene = scene(buildState(), sectionFired)
         try {
-            val image = sectionScene.render(FRAME_NANO)
+            val image = sectionScene.frame(FRAME_NANO)
             assertTrue(
                 image.isColor(LightBybbColors.field.toArgb(), 212..218, 212..218),
                 "Activities button is not at the expected place",
             )
             sectionScene.click(286f, 232f)
         } finally {
-            sectionScene.close()
+            sectionScene.closeFrames()
         }
         assertTrue("section:ACTIVITY" in sectionFired, "Section did not fire: $sectionFired")
         assertFalse(
@@ -208,14 +210,14 @@ class PickerScreenshotTest {
         val groupFired = mutableListOf<String>()
         val groupScene = scene(buildState(), groupFired)
         try {
-            val image = groupScene.render(FRAME_NANO)
+            val image = groupScene.frame(FRAME_NANO)
             assertTrue(
                 image.isColor(LightBybbColors.field.toArgb(), 110..130, 270..274),
                 "Second chip is not at the expected place",
             )
             groupScene.click(120f, 288f)
         } finally {
-            groupScene.close()
+            groupScene.closeFrames()
         }
         assertTrue("group:BACK" in groupFired, "Group did not fire: $groupFired")
         assertFalse(
@@ -234,14 +236,14 @@ class PickerScreenshotTest {
             height = 390,
         )
         try {
-            val image = scene.render(FRAME_NANO)
+            val image = scene.frame(FRAME_NANO)
             assertTrue(
                 image.isColor(LightBybbColors.primaryFill.toArgb(), 635..665, 67..73),
                 "Compact Done button is not at the expected place",
             )
             scene.click(650f, 90f)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         assertTrue("back" in fired, "Back did not fire from the compact Done button: $fired")
     }
@@ -253,12 +255,12 @@ class PickerScreenshotTest {
         val scene = focusScene(fired) { focused = it }
         try {
             scene.click(195f, 172f)
-            scene.render(FRAME_NANO)
+            scene.frame(FRAME_NANO)
             assertTrue(focused, "Search field did not take focus")
             scene.constraints = Constraints.fixed(390, 400)
-            scene.render(FRAME_NANO)
-            scene.render(FRAME_NANO)
-            val resized = scene.render(FRAME_NANO)
+            scene.frame(FRAME_NANO)
+            scene.frame(FRAME_NANO)
+            val resized = scene.frame(FRAME_NANO)
             assertTrue(focused, "Search field lost focus when the height changed")
             assertTrue(
                 resized.isColor(LightBybbColors.field.toArgb(), 180..210, 80..100),
@@ -266,7 +268,7 @@ class PickerScreenshotTest {
             )
             assertTrue(focused, "Search field lost focus after the compact layout was drawn")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         // ImageComposeScene has no text input API, so the focus is checked through onFocusChanged.
     }
@@ -294,8 +296,8 @@ class PickerScreenshotTest {
             }
         }
     }.also { scene ->
-        scene.render(FRAME_NANO)
-        scene.render(FRAME_NANO)
+        scene.frame(FRAME_NANO)
+        scene.frame(FRAME_NANO)
     }
 
     private fun scene(
@@ -321,17 +323,17 @@ class PickerScreenshotTest {
             )
         }
     }.also { scene ->
-        scene.render(FRAME_NANO)
-        scene.render(FRAME_NANO)
+        scene.frame(FRAME_NANO)
+        scene.frame(FRAME_NANO)
     }
 
-    private fun Image.isColor(color: Int, xRange: IntRange, yRange: IntRange): Boolean {
-        val bitmap = Bitmap.makeFromImage(this)
-        for (y in yRange) {
-            for (x in xRange) {
-                if (bitmap.getColor(x, y) == color) return true
+    private fun Image.isColor(color: Int, xRange: IntRange, yRange: IntRange): Boolean =
+        Bitmap.makeFromImage(this).use { bitmap ->
+            for (y in yRange) {
+                for (x in xRange) {
+                    if (bitmap.getColor(x, y) == color) return@use true
+                }
             }
+            false
         }
-        return false
-    }
 }

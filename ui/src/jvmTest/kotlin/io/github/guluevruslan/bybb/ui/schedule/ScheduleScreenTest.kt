@@ -9,6 +9,8 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.unit.Density
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -53,12 +55,12 @@ class ScheduleScreenTest {
         }
 
         init {
-            repeat(3) { scene.render(time) }
+            repeat(3) { scene.frame(time) }
         }
 
         fun frame(stepNanos: Long = 16_000_000L) {
             time += stepNanos
-            scene.render(time)
+            scene.frame(time)
         }
 
         fun settle(frames: Int = 8) {
@@ -72,7 +74,7 @@ class ScheduleScreenTest {
                 position = position,
                 timeMillis = pointerTime,
             )
-            scene.render(time)
+            scene.frame(time)
             pointerTime += 10
             scene.sendPointerEvent(
                 eventType = PointerEventType.Release,
@@ -98,7 +100,7 @@ class ScheduleScreenTest {
             val end = Offset(start.x, start.y - rows * 48f)
             pointerTime += 50
             scene.sendPointerEvent(PointerEventType.Press, start, timeMillis = pointerTime)
-            scene.render(time)
+            scene.frame(time)
             val steps = kotlin.math.max(2, kotlin.math.round(kotlin.math.abs(rows) * 2f).toInt())
             for (step in 1..steps) {
                 val fraction = step.toFloat() / steps
@@ -108,14 +110,14 @@ class ScheduleScreenTest {
                     Offset(start.x, start.y + (end.y - start.y) * fraction),
                     timeMillis = pointerTime,
                 )
-                scene.render(time)
+                scene.frame(time)
             }
             pointerTime += 300
             scene.sendPointerEvent(PointerEventType.Move, end, timeMillis = pointerTime)
-            scene.render(time)
+            scene.frame(time)
             pointerTime += 200
             scene.sendPointerEvent(PointerEventType.Release, end, timeMillis = pointerTime)
-            scene.render(time)
+            scene.frame(time)
             settle(10)
         }
 
@@ -143,7 +145,7 @@ class ScheduleScreenTest {
         fun selectedOf(node: SemanticsNode): Boolean =
             node.config.valueOrNull(SemanticsProperties.Selected) ?: false
 
-        fun close() = scene.close()
+        fun close() = scene.closeFrames()
     }
 
     private fun ImageComposeScene.allNodes(): List<SemanticsNode> {

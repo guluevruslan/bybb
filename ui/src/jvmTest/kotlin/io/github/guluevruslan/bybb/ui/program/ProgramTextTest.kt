@@ -3,6 +3,8 @@ package io.github.guluevruslan.bybb.ui.program
 import androidx.compose.runtime.Composable
 import io.github.guluevruslan.bybb.core.schedule.Repeat
 import io.github.guluevruslan.bybb.core.schedule.Schedule
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import kotlinx.datetime.DayOfWeek
@@ -138,9 +140,9 @@ class ProgramTextTest {
             result = content()
         }
         try {
-            scene.render()
+            scene.frame()
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         return requireNotNull(result) { "Composable did not run" }
     }

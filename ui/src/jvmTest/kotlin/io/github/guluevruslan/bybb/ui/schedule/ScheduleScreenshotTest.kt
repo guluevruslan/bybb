@@ -5,6 +5,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.saveStableScreenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
@@ -167,8 +169,8 @@ class ScheduleScreenshotTest {
             }
         }
         try {
-            scene.render(FRAME_NANO)
-            scene.render(FRAME_NANO)
+            scene.frame(FRAME_NANO)
+            scene.frame(FRAME_NANO)
             val position = Offset(screen.width / 2f, screen.height / 2f)
             repeat(200) {
                 scene.sendPointerEvent(
@@ -176,20 +178,20 @@ class ScheduleScreenshotTest {
                     position = position,
                     scrollDelta = Offset(0f, 10f),
                 )
-                scene.render(FRAME_NANO)
+                scene.frame(FRAME_NANO)
             }
             scene.sendPointerEvent(
                 eventType = PointerEventType.Exit,
                 position = Offset(-100f, -100f),
             )
-            scene.render(FRAME_NANO)
+            scene.frame(FRAME_NANO)
             var time = FRAME_NANO
             saveStableScreenshot("schedule-month-end-ru-${screen.name.lowercase()}.png") {
                 time += 200_000_000L
-                scene.render(time)
+                scene.frame(time)
             }
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 }

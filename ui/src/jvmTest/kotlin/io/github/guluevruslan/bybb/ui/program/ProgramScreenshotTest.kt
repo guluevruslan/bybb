@@ -16,6 +16,8 @@ import io.github.guluevruslan.bybb.ui.components.MenuAction
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.screenshots
@@ -222,8 +224,8 @@ class ProgramScreenshotTest {
                 )
             }
         }
-        scene.render(FRAME_NANO)
-        scene.render(FRAME_NANO)
+        scene.frame(FRAME_NANO)
+        scene.frame(FRAME_NANO)
         return TapScene(scene, fired)
     }
 
@@ -253,23 +255,23 @@ class ProgramScreenshotTest {
                 }
             }
         }
-        scene.render(FRAME_NANO)
-        scene.render(FRAME_NANO)
+        scene.frame(FRAME_NANO)
+        scene.frame(FRAME_NANO)
         return TapScene(scene, fired)
     }
 
     private fun TapScene.tap(x: Int, y: Int, expectedColor: Int, what: String) {
-        val image = scene.render(frame)
+        val image = scene.frame(frame)
         assertPixel(image, x, y, expectedColor, what)
-        scene.click(x.toFloat(), y.toFloat()) { it.render(frame) }
+        scene.click(x.toFloat(), y.toFloat()) { it.frame(frame) }
         repeat(2) {
             frame += 50_000_000L
-            scene.render(frame)
+            scene.frame(frame)
         }
     }
 
     private fun assertPixel(image: Image, x: Int, y: Int, expected: Int, what: String) {
-        val actual = Bitmap.makeFromImage(image).getColor(x, y) and 0xFFFFFF
+        val actual = Bitmap.makeFromImage(image).use { it.getColor(x, y) } and 0xFFFFFF
         val want = expected and 0xFFFFFF
         assertEquals(
             want,
@@ -296,7 +298,7 @@ class ProgramScreenshotTest {
         try {
             menuScene.tap(377, 34, LightBybbColors.background.toArgb(), "Menu button")
         } finally {
-            menuScene.scene.close()
+            menuScene.scene.closeFrames()
         }
         assertEquals(listOf("menu"), menuFired, "Menu button should fire only onMenu")
 
@@ -305,7 +307,7 @@ class ProgramScreenshotTest {
         try {
             backScene.tap(15, 34, LightBybbColors.background.toArgb(), "Back button")
         } finally {
-            backScene.scene.close()
+            backScene.scene.closeFrames()
         }
         assertEquals(listOf("back"), backFired, "Back should fire only onBack")
 
@@ -314,7 +316,7 @@ class ProgramScreenshotTest {
         try {
             editScene.tap(300, 140, LightBybbColors.field.toArgb(), "Edit button")
         } finally {
-            editScene.scene.close()
+            editScene.scene.closeFrames()
         }
         assertEquals(listOf("edit"), editFired, "Edit did not fire: $editFired")
 
@@ -323,7 +325,7 @@ class ProgramScreenshotTest {
         try {
             scheduleScene.tap(300, 220, LightBybbColors.field.toArgb(), "Schedule row")
         } finally {
-            scheduleScene.scene.close()
+            scheduleScene.scene.closeFrames()
         }
         assertEquals(listOf("schedule"), scheduleFired, "Schedule row did not fire: $scheduleFired")
 
@@ -332,7 +334,7 @@ class ProgramScreenshotTest {
         try {
             itemScene.tap(82, 285, LightBybbColors.background.toArgb(), "First item row")
         } finally {
-            itemScene.scene.close()
+            itemScene.scene.closeFrames()
         }
         assertEquals(listOf("item:pullup"), itemFired, "Item row did not fire: $itemFired")
 
@@ -341,7 +343,7 @@ class ProgramScreenshotTest {
         try {
             addScene.tap(44, 659, LightBybbColors.background.toArgb(), "Add exercise action")
         } finally {
-            addScene.scene.close()
+            addScene.scene.closeFrames()
         }
         assertEquals(listOf("add"), addFired, "Add action did not fire: $addFired")
 
@@ -350,7 +352,7 @@ class ProgramScreenshotTest {
         try {
             startScene.tap(60, 795, LightBybbColors.primaryFill.toArgb(), "Start button")
         } finally {
-            startScene.scene.close()
+            startScene.scene.closeFrames()
         }
         assertEquals(listOf("start"), startFired, "Start did not fire: $startFired")
     }
@@ -363,7 +365,7 @@ class ProgramScreenshotTest {
             s.scene.scrollDown(422f, 200f)
             s.tap(200, 341, LightBybbColors.primaryFill.toArgb(), "Start button in landscape")
         } finally {
-            s.scene.close()
+            s.scene.closeFrames()
         }
         assertEquals(listOf("start"), fired, "Start did not fire in landscape: $fired")
     }
@@ -375,7 +377,7 @@ class ProgramScreenshotTest {
         try {
             actionScene.tap(300, 738, LightBybbColors.sheet.toArgb(), "Menu action row")
         } finally {
-            actionScene.scene.close()
+            actionScene.scene.closeFrames()
         }
         assertEquals(listOf("action"), actionFired, "Menu action did not fire: $actionFired")
 
@@ -384,7 +386,7 @@ class ProgramScreenshotTest {
         try {
             dangerScene.tap(300, 793, LightBybbColors.sheet.toArgb(), "Danger row")
         } finally {
-            dangerScene.scene.close()
+            dangerScene.scene.closeFrames()
         }
         assertEquals(listOf("ask"), dangerFired, "Danger row did not fire onAsk: $dangerFired")
     }
@@ -396,7 +398,7 @@ class ProgramScreenshotTest {
         try {
             confirmScene.tap(60, 728, LightBybbColors.destructiveFill.toArgb(), "Confirm button")
         } finally {
-            confirmScene.scene.close()
+            confirmScene.scene.closeFrames()
         }
         assertEquals(listOf("confirm"), confirmFired, "Confirm did not fire: $confirmFired")
 
@@ -405,7 +407,7 @@ class ProgramScreenshotTest {
         try {
             keepScene.tap(60, 792, LightBybbColors.field.toArgb(), "Keep button")
         } finally {
-            keepScene.scene.close()
+            keepScene.scene.closeFrames()
         }
         assertEquals(listOf("close"), keepFired, "Keep did not close: $keepFired")
 
@@ -414,7 +416,7 @@ class ProgramScreenshotTest {
         try {
             dimScene.tap(195, 100, dimOverBackground, "Dimmed area")
         } finally {
-            dimScene.scene.close()
+            dimScene.scene.closeFrames()
         }
         assertTrue("close" in dimFired, "Dim did not close the menu: $dimFired")
         assertTrue("confirm" !in dimFired, "Confirm fired on dim: $dimFired")

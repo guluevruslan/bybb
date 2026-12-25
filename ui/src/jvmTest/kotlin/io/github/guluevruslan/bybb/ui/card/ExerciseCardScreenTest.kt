@@ -8,6 +8,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
@@ -58,8 +60,8 @@ class ExerciseCardScreenTest {
             )
         }
     }.also { scene ->
-        scene.render(FRAME_NANO)
-        scene.render(FRAME_NANO)
+        scene.frame(FRAME_NANO)
+        scene.frame(FRAME_NANO)
     }
 
     @Test
@@ -81,7 +83,7 @@ class ExerciseCardScreenTest {
             scene.click(add.center().x, add.center().y)
             scene.click(15f, 34f)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         assertEquals(listOf("add", "back"), fired)
     }
@@ -100,7 +102,7 @@ class ExerciseCardScreenTest {
             val done = scene.nodeByText("Готово")
             scene.click(done.center().x, done.center().y)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         assertEquals(listOf("edit", "done"), fired)
     }
@@ -115,7 +117,7 @@ class ExerciseCardScreenTest {
             assertFalse(scene.nodes().any { it.text() == "Добавлено" })
             assertFalse(scene.nodes().any { it.text() == "Готово" })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         assertTrue(fired.isEmpty())
     }
@@ -136,21 +138,21 @@ class ExerciseCardScreenTest {
             assertTrue(activityScene.nodes().any { it.text() == "Занятие, по времени" })
             assertFalse(activityScene.nodes().any { it.text() == "1." })
             assertFalse(
-                activityScene.render(FRAME_NANO).hasColor(LightBybbColors.workingMuscle.toArgb(), 0..389, 300..500),
+                activityScene.frame(FRAME_NANO).hasColor(LightBybbColors.workingMuscle.toArgb(), 0..389, 300..500),
                 "Activity card must not draw the working muscle dot",
             )
         } finally {
-            activityScene.close()
+            activityScene.closeFrames()
         }
 
         val rowScene = scene(row, fired)
         try {
             assertTrue(
-                rowScene.render(FRAME_NANO).hasColor(LightBybbColors.workingMuscle.toArgb(), 0..389, 300..500),
+                rowScene.frame(FRAME_NANO).hasColor(LightBybbColors.workingMuscle.toArgb(), 0..389, 300..500),
                 "Exercise card must draw the working muscle dot",
             )
         } finally {
-            rowScene.close()
+            rowScene.closeFrames()
         }
     }
 
@@ -160,7 +162,7 @@ class ExerciseCardScreenTest {
         val primary = LightBybbColors.primaryFill.toArgb()
         val normal = scene(row, fired, width = 390, height = 844)
         try {
-            val image = normal.render(FRAME_NANO)
+            val image = normal.frame(FRAME_NANO)
             val bottom = image.primaryBottom(primary, x = 5)
             assertTrue(bottom >= 280, "Normal figure should make the header block taller, got $bottom")
             assertTrue(
@@ -168,12 +170,12 @@ class ExerciseCardScreenTest {
                 "Pinned Add button is not at the bottom",
             )
         } finally {
-            normal.close()
+            normal.closeFrames()
         }
 
         val compact = scene(row, fired, width = 390, height = 400)
         try {
-            val image = compact.render(FRAME_NANO)
+            val image = compact.frame(FRAME_NANO)
             val bottom = image.primaryBottom(primary, x = 5)
             assertTrue(bottom <= 230, "Compact figure should be 140 dp, block ends at $bottom")
             assertFalse(
@@ -181,7 +183,7 @@ class ExerciseCardScreenTest {
                 "In compact mode the button must scroll with the content, not stay pinned",
             )
         } finally {
-            compact.close()
+            compact.closeFrames()
         }
     }
 
@@ -217,20 +219,20 @@ class ExerciseCardScreenTest {
             text in node.text() && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
         } ?: error("Node containing '$text' was not found")
 
-    private fun Image.hasColor(color: Int, xRange: IntRange, yRange: IntRange): Boolean {
-        val bitmap = Bitmap.makeFromImage(this)
-        for (y in yRange) {
-            for (x in xRange) {
-                if (bitmap.getColor(x, y) == color) return true
+    private fun Image.hasColor(color: Int, xRange: IntRange, yRange: IntRange): Boolean =
+        Bitmap.makeFromImage(this).use { bitmap ->
+            for (y in yRange) {
+                for (x in xRange) {
+                    if (bitmap.getColor(x, y) == color) return@use true
+                }
             }
+            false
         }
-        return false
-    }
 
-    private fun Image.primaryBottom(color: Int, x: Int): Int {
-        val bitmap = Bitmap.makeFromImage(this)
-        var y = 0
-        while (y < bitmap.height && bitmap.getColor(x, y) == color) y += 1
-        return y
-    }
+    private fun Image.primaryBottom(color: Int, x: Int): Int =
+        Bitmap.makeFromImage(this).use { bitmap ->
+            var y = 0
+            while (y < bitmap.height && bitmap.getColor(x, y) == color) y += 1
+            y
+        }
 }

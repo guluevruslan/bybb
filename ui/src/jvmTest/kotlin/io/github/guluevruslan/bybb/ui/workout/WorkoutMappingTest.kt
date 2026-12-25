@@ -11,6 +11,8 @@ import io.github.guluevruslan.bybb.data.LastResult
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import kotlinx.datetime.LocalDate
@@ -88,9 +90,9 @@ class WorkoutMappingTest {
                 )
             }
             try {
-                scene.render()
+                scene.frame()
             } finally {
-                scene.close()
+                scene.closeFrames()
             }
         }
         return requireNotNull(result) { "Composable did not run" }

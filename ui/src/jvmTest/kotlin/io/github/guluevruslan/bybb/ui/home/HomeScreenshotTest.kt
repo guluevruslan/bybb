@@ -5,6 +5,8 @@ import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.screenshot
@@ -180,15 +182,15 @@ class HomeScreenshotTest {
             }
         }
         try {
-            scene.render(FRAME_NANO)
-            scene.render(FRAME_NANO)
+            scene.frame(FRAME_NANO)
+            scene.frame(FRAME_NANO)
             scene.click(358f, 40f)
             scene.click(120f, 120f)
             scene.click(340f, 348f)
             scene.click(100f, 460f)
             scene.click(286f, 802f)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         assertTrue("settings" in fired, "Settings did not fire: $fired")
         assertTrue("resume" in fired, "Resume did not fire: $fired")
@@ -212,12 +214,12 @@ class HomeScreenshotTest {
             }
         }
         try {
-            firstScene.render(FRAME_NANO)
-            firstScene.render(FRAME_NANO)
+            firstScene.frame(FRAME_NANO)
+            firstScene.frame(FRAME_NANO)
             firstScene.click(195f, 492f)
             firstScene.click(195f, 559f)
         } finally {
-            firstScene.close()
+            firstScene.closeFrames()
         }
         assertTrue("create" in firstFired, "First-launch create did not fire: $firstFired")
         assertTrue("restore" in firstFired, "Restore did not fire: $firstFired")

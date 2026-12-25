@@ -12,6 +12,8 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.screenshots
@@ -123,7 +125,7 @@ class OwnExerciseScreenTest {
             scene.click(create.center().x, create.center().y)
             assertFalse("create" in fired, "Create fired without a name and a group")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -142,7 +144,7 @@ class OwnExerciseScreenTest {
             scene.click(squat.center().x, squat.center().y)
             assertTrue("move:squat" in fired, "Tapping another move did not choose it: $fired")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -159,7 +161,7 @@ class OwnExerciseScreenTest {
             scene.click(reps.center().x, reps.center().y)
             assertTrue("kind:REPS" in fired, "Kind did not fire: $fired")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -169,13 +171,13 @@ class OwnExerciseScreenTest {
         try {
             assertTrue(nameOnly.nodes().any { it.text() == "Выберите группу мышц" })
         } finally {
-            nameOnly.close()
+            nameOnly.closeFrames()
         }
         val groupOnly = scene(empty.copy(group = MuscleGroup.BACK), mutableListOf())
         try {
             assertTrue(groupOnly.nodes().any { it.text() == "Введите название" })
         } finally {
-            groupOnly.close()
+            groupOnly.closeFrames()
         }
         val readyFired = mutableListOf<String>()
         val ready = scene(filled, readyFired)
@@ -192,7 +194,7 @@ class OwnExerciseScreenTest {
             ready.click(create.center().x, create.center().y)
             assertTrue("create" in readyFired)
         } finally {
-            ready.close()
+            ready.closeFrames()
         }
     }
 
@@ -211,7 +213,7 @@ class OwnExerciseScreenTest {
             emptyScene.click(create.center().x, create.center().y)
             assertFalse("create" in fired, "Create fired for an empty activity")
         } finally {
-            emptyScene.close()
+            emptyScene.closeFrames()
         }
 
         val readyFired = mutableListOf<String>()
@@ -222,7 +224,7 @@ class OwnExerciseScreenTest {
             ready.click(create.center().x, create.center().y)
             assertTrue("create" in readyFired)
         } finally {
-            ready.close()
+            ready.closeFrames()
         }
     }
 
@@ -242,7 +244,7 @@ class OwnExerciseScreenTest {
             scene.click(more.center().x, more.center().y)
             assertTrue("sheet:true" in fired, "Color sheet did not open: $fired")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -254,7 +256,7 @@ class OwnExerciseScreenTest {
             val color = scene.nodes().first { it.description() == "Цвет 7" }
             assertTrue(color.boundsInRoot.width > 0f)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -267,8 +269,8 @@ class OwnExerciseScreenTest {
             Content(draft = draft, colorSheet = colorSheet, fired = fired)
         }
     }.also { scene ->
-        scene.render(FRAME_NANO)
-        scene.render(FRAME_NANO)
+        scene.frame(FRAME_NANO)
+        scene.frame(FRAME_NANO)
     }
 
     private fun ImageComposeScene.nodes(): List<SemanticsNode> {

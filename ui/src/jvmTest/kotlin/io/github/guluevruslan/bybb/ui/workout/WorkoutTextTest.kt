@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.data.WorkoutSet
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import java.util.Locale
@@ -32,9 +34,9 @@ class WorkoutTextTest {
             result = content()
         }
         try {
-            scene.render()
+            scene.frame()
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         return requireNotNull(result) { "Composable did not run" }
     }

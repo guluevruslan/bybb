@@ -20,6 +20,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -75,12 +77,12 @@ class TimeSheetTest {
         }
 
         init {
-            repeat(3) { scene.render(time) }
+            repeat(3) { scene.frame(time) }
         }
 
         fun frame(stepNanos: Long = 16_000_000L) {
             time += stepNanos
-            scene.render(time)
+            scene.frame(time)
         }
 
         fun settle(frames: Int = 60) {
@@ -94,7 +96,7 @@ class TimeSheetTest {
                 position = position,
                 timeMillis = pointerTime,
             )
-            scene.render(time)
+            scene.frame(time)
         }
 
         fun move(position: Offset, waitMs: Long = 100) {
@@ -104,7 +106,7 @@ class TimeSheetTest {
                 position = position,
                 timeMillis = pointerTime,
             )
-            scene.render(time)
+            scene.frame(time)
         }
 
         fun release(position: Offset, waitMs: Long = 100) {
@@ -114,7 +116,7 @@ class TimeSheetTest {
                 position = position,
                 timeMillis = pointerTime,
             )
-            scene.render(time)
+            scene.frame(time)
         }
 
         fun click(position: Offset) {
@@ -158,7 +160,7 @@ class TimeSheetTest {
         fun stateOf(label: String): String? =
             wheelNode(label).config.valueOrNull(SemanticsProperties.StateDescription)
 
-        fun close() = scene.close()
+        fun close() = scene.closeFrames()
     }
 
     private fun ImageComposeScene.allNodes(): List<SemanticsNode> {
@@ -448,9 +450,9 @@ class TimeSheetTest {
             }
         }
         try {
-            scene.render(FRAME_NANO)
+            scene.frame(FRAME_NANO)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         return width
     }

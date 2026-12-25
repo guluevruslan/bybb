@@ -33,6 +33,8 @@ import io.github.guluevruslan.bybb.ui.BybbApp
 import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.WorkoutActions
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import kotlinx.coroutines.CompletableDeferred
@@ -276,7 +278,7 @@ class WorkoutAddTest {
 
         fun render(scene: ImageComposeScene, stepNanos: Long = FRAME_NANO) {
             time += stepNanos
-            scene.render(time)
+            scene.frame(time)
         }
 
         fun settle(scene: ImageComposeScene) {
@@ -334,7 +336,7 @@ class WorkoutAddTest {
 
     private fun closeScene(scene: ImageComposeScene) {
         io.github.guluevruslan.bybb.ui.testing.onUiThread {
-            runCatching { scene.close() }
+            runCatching { scene.closeFrames() }
         }
     }
 

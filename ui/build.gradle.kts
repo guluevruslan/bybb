@@ -1,4 +1,7 @@
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
+import org.gradle.api.GradleException
+import org.gradle.api.tasks.testing.Test
+import java.time.Duration
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -53,4 +56,36 @@ kotlin {
 
 compose.resources {
     packageOfResClass = "io.github.guluevruslan.bybb.ui.generated.resources"
+}
+
+// UI tests render Compose frames with Skia on the test JVM. They are only safe in GitHub
+// Actions (or when explicitly allowed with -PuiTests=true): an unbounded render loop can
+// exhaust the memory of a development machine. Use providers so the configuration cache
+// does not touch the project at execution time.
+val uiTestsAllowed: Boolean = providers.environmentVariable("CI")
+    .map { it == "true" }
+    .orElse(false)
+    .zip(
+        providers.gradleProperty("uiTests").map { it == "true" }.orElse(false),
+    ) { inCi, allowedByFlag -> inCi || allowedByFlag }
+    .get()
+val uiTestMemoryReport = layout.buildDirectory.file("ui-test-memory.txt").get().asFile.absolutePath
+val uiTestMemoryLimitMb = providers.gradleProperty("uiTestMemoryLimitMb").orElse("2048").get()
+
+tasks.named<Test>("jvmTest") {
+    val allowed = uiTestsAllowed
+    outputs.upToDateWhen { false }
+    timeout.set(Duration.ofMinutes(10))
+    maxHeapSize = "512m"
+    systemProperty("bybb.memoryReport", uiTestMemoryReport)
+    systemProperty("bybb.memoryLimitMb", uiTestMemoryLimitMb)
+    doFirst {
+        if (!allowed) {
+            throw GradleException(
+                "UI tests run only in GitHub Actions: Compose UI tests can use gigabytes of " +
+                    "native Skia memory and hang a development machine. Set CI=true or pass " +
+                    "-PuiTests=true to run them locally.",
+            )
+        }
+    }
 }

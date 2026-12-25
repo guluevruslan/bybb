@@ -15,6 +15,8 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.screenshots
@@ -179,23 +181,23 @@ class ItemSheetScreenshotTest {
                 }
             }
         }
-        scene.render(FRAME_NANO)
-        scene.render(FRAME_NANO)
+        scene.frame(FRAME_NANO)
+        scene.frame(FRAME_NANO)
         return ItemScene(scene, draft, fired)
     }
 
     private fun ItemScene.tap(x: Int, y: Int, expectedColor: Int, what: String) {
-        val image = scene.render(frame)
+        val image = scene.frame(frame)
         assertPixel(image, x, y, expectedColor, what)
-        scene.click(x.toFloat(), y.toFloat()) { it.render(frame) }
+        scene.click(x.toFloat(), y.toFloat()) { it.frame(frame) }
         repeat(2) {
             frame += 50_000_000L
-            scene.render(frame)
+            scene.frame(frame)
         }
     }
 
     private fun assertPixel(image: Image, x: Int, y: Int, expected: Int, what: String) {
-        val actual = Bitmap.makeFromImage(image).getColor(x, y) and 0xFFFFFF
+        val actual = Bitmap.makeFromImage(image).use { it.getColor(x, y) } and 0xFFFFFF
         val want = expected and 0xFFFFFF
         assertEquals(
             want,
@@ -223,14 +225,14 @@ class ItemSheetScreenshotTest {
         try {
             first.tap(345, 627, LightBybbColors.text.toArgb(), "Rest plus icon")
         } finally {
-            first.scene.close()
+            first.scene.closeFrames()
         }
         assertEquals(100, draft.value.restSeconds, "Rest plus should go to the next 10 seconds")
         val second = itemScene(draft, fired)
         try {
             second.tap(345, 627, LightBybbColors.text.toArgb(), "Rest plus icon")
         } finally {
-            second.scene.close()
+            second.scene.closeFrames()
         }
         assertEquals(110, draft.value.restSeconds, "Rest plus twice should give 110 seconds")
     }
@@ -243,7 +245,7 @@ class ItemSheetScreenshotTest {
             assertEquals(5000, s.draft.value.stepGrams, "Tapping step 5 should set 5000 grams")
             assertTrue(s.draft.value.ownStep == null, "Tapping a preset step should clear own step")
         } finally {
-            s.scene.close()
+            s.scene.closeFrames()
         }
     }
 
@@ -257,7 +259,7 @@ class ItemSheetScreenshotTest {
             s.tap(195, 772, LightBybbColors.field.toArgb(), "Disabled Save button")
             assertFalse("save" in s.fired, "Save fired with an empty own step: ${s.fired}")
         } finally {
-            s.scene.close()
+            s.scene.closeFrames()
         }
     }
 
@@ -269,7 +271,7 @@ class ItemSheetScreenshotTest {
             assertTrue("close" in s.fired, "Tapping the dimmed area did not close the sheet: ${s.fired}")
             assertFalse("save" in s.fired, "Save fired on the dimmed area: ${s.fired}")
         } finally {
-            s.scene.close()
+            s.scene.closeFrames()
         }
     }
 
@@ -281,7 +283,7 @@ class ItemSheetScreenshotTest {
             assertTrue(s.fired.isEmpty(), "Tap on empty sheet space fired callbacks: ${s.fired}")
             assertEquals(rowDraft, s.draft.value, "Tap on empty sheet space changed the draft")
         } finally {
-            s.scene.close()
+            s.scene.closeFrames()
         }
     }
 
@@ -293,7 +295,7 @@ class ItemSheetScreenshotTest {
             s.tap(180, 341, LightBybbColors.primaryFill.toArgb(), "Save button in landscape")
             assertTrue("save" in s.fired, "Save did not fire in landscape: ${s.fired}")
         } finally {
-            s.scene.close()
+            s.scene.closeFrames()
         }
     }
 

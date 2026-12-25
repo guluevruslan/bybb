@@ -19,6 +19,8 @@ import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.ProgramRepository
 import io.github.guluevruslan.bybb.data.WorkoutRepository
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.onUiThread
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -268,6 +270,63 @@ class WorkoutIntegrationTest {
         }
     }
 
+    private fun semanticsNodes(scene: ImageComposeScene): List<SemanticsNode> {
+        val result = mutableListOf<SemanticsNode>()
+        fun visit(node: SemanticsNode) {
+            result += node
+            node.children.forEach(::visit)
+        }
+        scene.semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+        return result
+    }
+
+    private fun semanticsText(node: SemanticsNode): String {
+        val values = if (SemanticsProperties.Text in node.config) {
+            node.config[SemanticsProperties.Text]
+        } else {
+            null
+        }
+        return values?.joinToString(" ") { it.text } ?: ""
+    }
+
+    private fun semanticsDescription(node: SemanticsNode): String {
+        val values = if (SemanticsProperties.ContentDescription in node.config) {
+            node.config[SemanticsProperties.ContentDescription]
+        } else {
+            null
+        }
+        return values?.joinToString(" ") ?: ""
+    }
+
+    private fun waitUntil(
+        scene: () -> ImageComposeScene?,
+        state: AppState,
+        advanceFrame: () -> Unit,
+        what: String,
+        timeoutMs: Long = 10_000,
+        condition: () -> Boolean,
+    ) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (true) {
+            if (onUiThread {
+                    advanceFrame()
+                    condition()
+                }
+            ) {
+                return
+            }
+            if (System.currentTimeMillis() > deadline) {
+                val seen = onUiThread {
+                    semanticsNodes(scene()!!)
+                        .filter { it.boundsInRoot.width > 0f }
+                        .map { semanticsText(it) + "|" + semanticsDescription(it) }
+                }
+                error("Timed out waiting for $what; screen: ${state.screen}; visible: $seen")
+            }
+            Thread.sleep(16)
+        }
+    }
+
     @Test
     fun timedSetSurvivesRestartStopsWithRealTimeAndFinishLogsRunningTimer() {
         val previousLocale = Locale.getDefault()
@@ -302,10 +361,15 @@ class WorkoutIntegrationTest {
                 )
             }
 
+            val currentScene = { scene }
+            val advanceFrame: () -> Unit = {
+                frameTime += FRAME_NANOS
+                scene!!.frame(frameTime)
+            }
+
             fun render() {
                 onUiThread {
-                    frameTime += FRAME_NANOS
-                    scene!!.render(frameTime)
+                    advanceFrame()
                 }
             }
 
@@ -342,37 +406,16 @@ class WorkoutIntegrationTest {
                     ?: error("Node '$text' was not found")
             }
 
-            fun waitUntil(what: String, timeoutMs: Long = 10_000, condition: () -> Boolean) {
-                val deadline = System.currentTimeMillis() + timeoutMs
-                while (true) {
-                    if (onUiThread {
-                            frameTime += FRAME_NANOS
-                            scene!!.render(frameTime)
-                            condition()
-                        }
-                    ) {
-                        return
-                    }
-                    if (System.currentTimeMillis() > deadline) {
-                        val seen = onUiThread {
-                            nodes().filter { it.boundsInRoot.width > 0f }.map(::textOf)
-                        }
-                        error("Timed out waiting for $what; visible: $seen")
-                    }
-                    Thread.sleep(2)
-                }
-            }
-
             fun clickText(text: String) {
                 onUiThread {
                     val node = visibleNode(text)
                     val center: Offset = node.boundsInRoot.center
                     scene!!.sendPointerEvent(PointerEventType.Press, center)
                     frameTime += FRAME_NANOS
-                    scene!!.render(frameTime)
+                    scene!!.frame(frameTime)
                     scene!!.sendPointerEvent(PointerEventType.Release, center)
                     frameTime += FRAME_NANOS
-                    scene!!.render(frameTime)
+                    scene!!.frame(frameTime)
                 }
             }
 
@@ -382,25 +425,26 @@ class WorkoutIntegrationTest {
                 }
 
             val state = AppState()
+            var visibleState = state
             val firstFlows = SceneFlows()
             sceneFlows = firstFlows
             onUiThread { scene = openScene(state, firstDb, now = { currentTime }, flows = firstFlows) }
-            waitUntil("home program card") {
+            waitUntil(currentScene, visibleState, advanceFrame, "home program card") {
                 nodes().any { it.boundsInRoot.width > 0f && textOf(it).isNotEmpty() }
             }
             onUiThread { state.openProgram(programId) }
             settle()
             clickText("Начать тренировку")
-            waitUntil("workout screen") { state.screen == AppScreen.Workout }
-            waitUntil("workout row") {
+            waitUntil(currentScene, visibleState, advanceFrame, "workout screen") { state.screen == AppScreen.Workout }
+            waitUntil(currentScene, visibleState, advanceFrame, "workout row") {
                 nodes().any { textOf(it).contains("Планка") && it.boundsInRoot.width > 0f }
             }
             settle()
             val workoutId = assertNotNull(state.workoutId)
             clickText("Планка")
-            waitUntil("log screen") { state.screen == AppScreen.Log }
+            waitUntil(currentScene, visibleState, advanceFrame, "log screen") { state.screen == AppScreen.Log }
             settle()
-            waitUntil("start timer button") {
+            waitUntil(currentScene, visibleState, advanceFrame, "start timer button") {
                 nodes().any { textOf(it) == "Запустить таймер" && it.boundsInRoot.width > 0f }
             }
             clickText("Запустить таймер")
@@ -424,7 +468,7 @@ class WorkoutIntegrationTest {
                 }
             }
             assertNotNull(saved)
-            onUiThread { scene!!.close() }
+            onUiThread { scene!!.closeFrames() }
             scene = null
             sceneFlows.awaitCollected()
             sceneFlows = null
@@ -434,6 +478,7 @@ class WorkoutIntegrationTest {
             val secondDb = openDb(path)
             db = secondDb
             val restored = AppState()
+            visibleState = restored
             val runningAgain = WorkoutRepository(
                 database = secondDb,
                 now = { currentTime },
@@ -443,27 +488,27 @@ class WorkoutIntegrationTest {
             sceneFlows = secondFlows
             onUiThread { scene = openScene(restored, secondDb, now = { currentTime }, flows = secondFlows) }
             onUiThread { restored.openWorkout(workoutId) }
-            waitUntil("resumed workout") {
+            waitUntil(currentScene, visibleState, advanceFrame, "resumed workout") {
                 nodes().any { textOf(it).contains("Идёт таймер") && it.boundsInRoot.width > 0f }
             }
             settle()
             clickText("Планка")
-            waitUntil("resumed log screen") { restored.screen == AppScreen.Log }
+            waitUntil(currentScene, visibleState, advanceFrame, "resumed log screen") { restored.screen == AppScreen.Log }
             settle()
-            waitUntil("resumed timer time") {
+            waitUntil(currentScene, visibleState, advanceFrame, "resumed timer time") {
                 nodes().any { textOf(it) == "0:25" && it.boundsInRoot.width > 0f }
             }
 
             currentTime = workoutNow + 40.seconds
             settle()
-            waitUntil("forty seconds timer") {
+            waitUntil(currentScene, visibleState, advanceFrame, "forty seconds timer") {
                 nodes().any { textOf(it) == "0:40" && it.boundsInRoot.width > 0f }
             }
             clickText("Стоп и записать")
             awaitFlow("stopped set", runningAgain) { workout ->
                 workout?.items?.singleOrNull()?.sets?.size == 1
             }
-            waitUntil("stopped draft") { restored.log?.correction?.afterStop == true }
+            waitUntil(currentScene, visibleState, advanceFrame, "stopped draft") { restored.log?.correction?.afterStop == true }
             settle()
             val firstSet = runBlocking { secondDb.workoutDao().setsNow(itemId).single() }
             assertEquals(40, firstSet.seconds)
@@ -471,9 +516,9 @@ class WorkoutIntegrationTest {
 
             // Done without a change, then start the timer again.
             clickText("Готово")
-            waitUntil("done prepared draft") { restored.log?.correction == null }
+            waitUntil(currentScene, visibleState, advanceFrame, "done prepared draft") { restored.log?.correction == null }
             settle()
-            waitUntil("start timer again") {
+            waitUntil(currentScene, visibleState, advanceFrame, "start timer again") {
                 nodes().any { textOf(it) == "Запустить таймер" && it.boundsInRoot.width > 0f }
             }
             clickText("Запустить таймер")
@@ -485,13 +530,13 @@ class WorkoutIntegrationTest {
 
             // Leave the log while the timer runs and finish the workout.
             onUiThread { restored.back() }
-            waitUntil("workout screen again") { restored.screen == AppScreen.Workout }
+            waitUntil(currentScene, visibleState, advanceFrame, "workout screen again") { restored.screen == AppScreen.Workout }
             settle()
-            waitUntil("finish workout button") {
+            waitUntil(currentScene, visibleState, advanceFrame, "finish workout button") {
                 nodes().any { textOf(it) == "Завершить тренировку" && it.boundsInRoot.width > 0f }
             }
             clickText("Завершить тренировку")
-            waitUntil("home screen") { restored.screen == AppScreen.Home }
+            waitUntil(currentScene, visibleState, advanceFrame, "home screen") { restored.screen == AppScreen.Home }
             awaitFlow("finished workout", runningAgain) { it == null }
 
             val finished = assertNotNull(runBlocking { secondDb.workoutDao().lastFinished(programId) })
@@ -501,7 +546,7 @@ class WorkoutIntegrationTest {
             assertEquals(listOf(0, 1), sets.map { it.position })
             assertEquals(0, runBlocking { secondDb.workoutDao().activeCount() })
         } finally {
-            scene?.let { current -> onUiThread { runCatching { current.close() } } }
+            scene?.let { current -> onUiThread { runCatching { current.closeFrames() } } }
             sceneFlows?.awaitCollected()
             runCatching { db?.close() }
             dir.deleteRecursively()
@@ -542,10 +587,15 @@ class WorkoutIntegrationTest {
                 )
             }
 
+            val currentScene = { scene }
+            val advanceFrame: () -> Unit = {
+                frameTime += FRAME_NANOS
+                scene!!.frame(frameTime)
+            }
+
             fun render() {
                 onUiThread {
-                    frameTime += FRAME_NANOS
-                    scene!!.render(frameTime)
+                    advanceFrame()
                 }
             }
 
@@ -591,39 +641,16 @@ class WorkoutIntegrationTest {
                     ?: error("Node '$text' was not found")
             }
 
-            fun waitUntil(what: String, timeoutMs: Long = 10_000, condition: () -> Boolean) {
-                val deadline = System.currentTimeMillis() + timeoutMs
-                while (true) {
-                    if (onUiThread {
-                            frameTime += FRAME_NANOS
-                            scene!!.render(frameTime)
-                            condition()
-                        }
-                    ) {
-                        return
-                    }
-                    if (System.currentTimeMillis() > deadline) {
-                        val seen = onUiThread {
-                            nodes().filter { it.boundsInRoot.width > 0f }.map {
-                                textOf(it) + "|" + descriptionOf(it)
-                            }
-                        }
-                        error("Timed out waiting for $what; visible: $seen")
-                    }
-                    Thread.sleep(2)
-                }
-            }
-
             fun clickText(text: String) {
                 onUiThread {
                     val node = visibleNode(text)
                     val center: Offset = node.boundsInRoot.center
                     scene!!.sendPointerEvent(PointerEventType.Press, center)
                     frameTime += FRAME_NANOS
-                    scene!!.render(frameTime)
+                    scene!!.frame(frameTime)
                     scene!!.sendPointerEvent(PointerEventType.Release, center)
                     frameTime += FRAME_NANOS
-                    scene!!.render(frameTime)
+                    scene!!.frame(frameTime)
                 }
             }
 
@@ -639,10 +666,11 @@ class WorkoutIntegrationTest {
                 offset = { offset },
             ).running
             val state = AppState()
+            var visibleState = state
             val firstFlows = SceneFlows()
             sceneFlows = firstFlows
             onUiThread { scene = openScene(state, firstDb, flows = firstFlows) }
-            waitUntil("home program card") {
+            waitUntil(currentScene, visibleState, advanceFrame, "home program card") {
                 nodes().any {
                     descriptionOf(it) == "Ноги" && it.boundsInRoot.width > 0f
                 }
@@ -650,15 +678,15 @@ class WorkoutIntegrationTest {
             onUiThread { state.openProgram(programId) }
             settle()
             clickText("Начать тренировку")
-            waitUntil("workout screen") { state.screen == AppScreen.Workout }
-            waitUntil("workout row") {
+            waitUntil(currentScene, visibleState, advanceFrame, "workout screen") { state.screen == AppScreen.Workout }
+            waitUntil(currentScene, visibleState, advanceFrame, "workout row") {
                 nodes().any { textOf(it).contains("Тяга штанги в наклоне") && it.boundsInRoot.width > 0f }
             }
             settle()
             clickText("Тяга штанги в наклоне")
-            waitUntil("log screen") { state.screen == AppScreen.Log }
+            waitUntil(currentScene, visibleState, advanceFrame, "log screen") { state.screen == AppScreen.Log }
             settle()
-            waitUntil("first log button") {
+            waitUntil(currentScene, visibleState, advanceFrame, "first log button") {
                 nodes().any { textOf(it) == "Записать подход 1" && it.boundsInRoot.width > 0f }
             }
 
@@ -670,7 +698,7 @@ class WorkoutIntegrationTest {
             awaitFlow("stored first set", running) { workout ->
                 workout?.items?.singleOrNull()?.sets?.size == 1
             }
-            waitUntil("second log button") {
+            waitUntil(currentScene, visibleState, advanceFrame, "second log button") {
                 nodes().any { textOf(it) == "Записать подход 2" && it.boundsInRoot.width > 0f }
             }
             onUiThread {
@@ -681,7 +709,7 @@ class WorkoutIntegrationTest {
             awaitFlow("stored second set", running) { workout ->
                 workout?.items?.singleOrNull()?.sets?.size == 2
             }
-            waitUntil("third log button") {
+            waitUntil(currentScene, visibleState, advanceFrame, "third log button") {
                 nodes().any { textOf(it) == "Записать подход 3" && it.boundsInRoot.width > 0f }
             }
 
@@ -691,7 +719,7 @@ class WorkoutIntegrationTest {
                     with(SaverScope { true }) { save(state) }
                 }
             }
-            onUiThread { scene!!.close() }
+            onUiThread { scene!!.closeFrames() }
             scene = null
             sceneFlows.awaitCollected()
             sceneFlows = null
@@ -702,6 +730,7 @@ class WorkoutIntegrationTest {
             val secondDb = openDb(path)
             db = secondDb
             val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+            visibleState = restored
             assertEquals(AppScreen.Log, restored.screen)
             val runningAgain = WorkoutRepository(
                 database = secondDb,
@@ -711,7 +740,7 @@ class WorkoutIntegrationTest {
             val secondFlows = SceneFlows()
             sceneFlows = secondFlows
             onUiThread { scene = openScene(restored, secondDb, flows = secondFlows) }
-            waitUntil("restored log screen") {
+            waitUntil(currentScene, visibleState, advanceFrame, "restored log screen") {
                 nodes().any { textOf(it) == "Записать подход 3" && it.boundsInRoot.width > 0f }
             }
 
@@ -723,12 +752,12 @@ class WorkoutIntegrationTest {
             awaitFlow("stored third set", runningAgain) { workout ->
                 workout?.items?.singleOrNull()?.sets?.size == 3
             }
-            waitUntil("correct previous") {
+            waitUntil(currentScene, visibleState, advanceFrame, "correct previous") {
                 nodes().any { textOf(it) == "Исправить прошлый" && it.boundsInRoot.width > 0f }
             }
 
             clickText("Исправить прошлый")
-            waitUntil("correction draft") { restored.log?.correction != null }
+            waitUntil(currentScene, visibleState, advanceFrame, "correction draft") { restored.log?.correction != null }
             onUiThread {
                 restored.log = restored.log!!.copy(values = SetValues(weightGrams = 61_000, reps = 8))
             }
@@ -738,14 +767,14 @@ class WorkoutIntegrationTest {
                 val sets = workout?.items?.singleOrNull()?.sets.orEmpty()
                 sets.size == 3 && sets.last().values.weightGrams == 61_000
             }
-            waitUntil("correction saved") { restored.log?.correction == null }
+            waitUntil(currentScene, visibleState, advanceFrame, "correction saved") { restored.log?.correction == null }
 
             // Finish the exercise and return to the workout.
-            waitUntil("finish exercise button") {
+            waitUntil(currentScene, visibleState, advanceFrame, "finish exercise button") {
                 nodes().any { textOf(it) == "Закончить упражнение" && it.boundsInRoot.width > 0f }
             }
             clickText("Закончить упражнение")
-            waitUntil("workout screen again") { restored.screen == AppScreen.Workout }
+            waitUntil(currentScene, visibleState, advanceFrame, "workout screen again") { restored.screen == AppScreen.Workout }
             awaitFlow("done item", runningAgain) { workout ->
                 workout?.items?.singleOrNull()?.done == true
             }
@@ -753,9 +782,9 @@ class WorkoutIntegrationTest {
 
             // Finish the workout and return home.
             clickText("Завершить тренировку")
-            waitUntil("home screen") { restored.screen == AppScreen.Home }
+            waitUntil(currentScene, visibleState, advanceFrame, "home screen") { restored.screen == AppScreen.Home }
             awaitFlow("finished workout", runningAgain) { it == null }
-            waitUntil("home last workout date") {
+            waitUntil(currentScene, visibleState, advanceFrame, "home last workout date") {
                 nodes().any { textOf(it) == "Была 24 декабря" && it.boundsInRoot.width > 0f }
             }
 
@@ -781,7 +810,7 @@ class WorkoutIntegrationTest {
             assertTrue(runBlocking { workoutDao.active().first() } == null)
             assertNotNull(runBlocking { secondDb.programDao().byId(programId) })
         } finally {
-            scene?.let { current -> onUiThread { runCatching { current.close() } } }
+            scene?.let { current -> onUiThread { runCatching { current.closeFrames() } } }
             sceneFlows?.awaitCollected()
             runCatching { db?.close() }
             dir.deleteRecursively()
@@ -823,10 +852,15 @@ class WorkoutIntegrationTest {
                 )
             }
 
+            val currentScene = { scene }
+            val advanceFrame: () -> Unit = {
+                frameTime += FRAME_NANOS
+                scene!!.frame(frameTime)
+            }
+
             fun render() {
                 onUiThread {
-                    frameTime += FRAME_NANOS
-                    scene!!.render(frameTime)
+                    advanceFrame()
                 }
             }
 
@@ -863,37 +897,16 @@ class WorkoutIntegrationTest {
                     ?: error("Node '$text' was not found")
             }
 
-            fun waitUntil(what: String, timeoutMs: Long = 10_000, condition: () -> Boolean) {
-                val deadline = System.currentTimeMillis() + timeoutMs
-                while (true) {
-                    if (onUiThread {
-                            frameTime += FRAME_NANOS
-                            scene!!.render(frameTime)
-                            condition()
-                        }
-                    ) {
-                        return
-                    }
-                    if (System.currentTimeMillis() > deadline) {
-                        val seen = onUiThread {
-                            nodes().filter { it.boundsInRoot.width > 0f }.map(::textOf)
-                        }
-                        error("Timed out waiting for $what; visible: $seen")
-                    }
-                    Thread.sleep(2)
-                }
-            }
-
             fun clickText(text: String) {
                 onUiThread {
                     val node = visibleNode(text)
                     val center: Offset = node.boundsInRoot.center
                     scene!!.sendPointerEvent(PointerEventType.Press, center)
                     frameTime += FRAME_NANOS
-                    scene!!.render(frameTime)
+                    scene!!.frame(frameTime)
                     scene!!.sendPointerEvent(PointerEventType.Release, center)
                     frameTime += FRAME_NANOS
-                    scene!!.render(frameTime)
+                    scene!!.frame(frameTime)
                 }
             }
 
@@ -903,22 +916,23 @@ class WorkoutIntegrationTest {
                 }
 
             val state = AppState()
+            var visibleState = state
             val firstFlows = SceneFlows()
             sceneFlows = firstFlows
             onUiThread { scene = openScene(state, firstDb, now = { currentTime }, flows = firstFlows) }
-            waitUntil("home program card") {
+            waitUntil(currentScene, visibleState, advanceFrame, "home program card") {
                 nodes().any { it.boundsInRoot.width > 0f && textOf(it).isNotEmpty() }
             }
             onUiThread { state.openProgram(programId) }
             settle()
             clickText("Начать тренировку")
-            waitUntil("workout screen") { state.screen == AppScreen.Workout }
-            waitUntil("activity row") {
+            waitUntil(currentScene, visibleState, advanceFrame, "workout screen") { state.screen == AppScreen.Workout }
+            waitUntil(currentScene, visibleState, advanceFrame, "activity row") {
                 nodes().any { textOf(it).contains("Йога") && it.boundsInRoot.width > 0f }
             }
             settle()
             clickText("Йога План: 30 минут")
-            waitUntil("activity screen") { state.screen == AppScreen.Activity }
+            waitUntil(currentScene, visibleState, advanceFrame, "activity screen") { state.screen == AppScreen.Activity }
             settle()
             clickText("Начать")
             val firstRunning = WorkoutRepository(
@@ -942,7 +956,7 @@ class WorkoutIntegrationTest {
                 }
             }
             assertNotNull(saved)
-            onUiThread { scene!!.close() }
+            onUiThread { scene!!.closeFrames() }
             scene = null
             sceneFlows.awaitCollected()
             sceneFlows = null
@@ -952,6 +966,7 @@ class WorkoutIntegrationTest {
             val secondDb = openDb(path)
             db = secondDb
             val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+            visibleState = restored
             assertEquals(AppScreen.Activity, restored.screen)
             assertEquals(itemId, restored.activityItemId)
             val runningAgain = WorkoutRepository(
@@ -962,25 +977,25 @@ class WorkoutIntegrationTest {
             val secondFlows = SceneFlows()
             sceneFlows = secondFlows
             onUiThread { scene = openScene(restored, secondDb, now = { currentTime }, flows = secondFlows) }
-            waitUntil("restored activity screen") {
+            waitUntil(currentScene, visibleState, advanceFrame, "restored activity screen") {
                 nodes().any { textOf(it) == "0:25" && it.boundsInRoot.width > 0f }
             }
             settle()
-            waitUntil("log button") {
+            waitUntil(currentScene, visibleState, advanceFrame, "log button") {
                 nodes().any { textOf(it) == "Записать 25 с" && it.boundsInRoot.width > 0f }
             }
             clickText("Записать 25 с")
-            waitUntil("workout screen after log") { restored.screen == AppScreen.Workout }
+            waitUntil(currentScene, visibleState, advanceFrame, "workout screen after log") { restored.screen == AppScreen.Workout }
             awaitFlow("logged activity set", runningAgain) { workout ->
                 workout?.items?.singleOrNull()?.sets?.size == 1
             }
             settle()
-            waitUntil("done row") {
+            waitUntil(currentScene, visibleState, advanceFrame, "done row") {
                 nodes().any { textOf(it).contains("25 с") && it.boundsInRoot.width > 0f }
             }
 
             clickText("Завершить тренировку")
-            waitUntil("home after finish") { restored.screen == AppScreen.Home }
+            waitUntil(currentScene, visibleState, advanceFrame, "home after finish") { restored.screen == AppScreen.Home }
             awaitFlow("finished activity workout", runningAgain) { it == null }
 
             val finished = assertNotNull(runBlocking { secondDb.workoutDao().lastFinished(programId) })
@@ -995,7 +1010,7 @@ class WorkoutIntegrationTest {
             assertEquals(0, runBlocking { secondDb.workoutDao().activeCount() })
             assertEquals(workoutId, finished.id)
         } finally {
-            scene?.let { current -> onUiThread { runCatching { current.close() } } }
+            scene?.let { current -> onUiThread { runCatching { current.closeFrames() } } }
             sceneFlows?.awaitCollected()
             runCatching { db?.close() }
             dir.deleteRecursively()

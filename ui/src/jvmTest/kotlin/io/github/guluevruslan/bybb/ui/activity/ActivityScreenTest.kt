@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
@@ -73,7 +75,7 @@ class ActivityScreenTest {
     }
 
     private fun render(scene: ImageComposeScene, frames: Int = 4) {
-        repeat(frames) { scene.render(FRAME_NANO) }
+        repeat(frames) { scene.frame(FRAME_NANO) }
     }
 
     private fun ImageComposeScene.clickNode(node: SemanticsNode) {
@@ -113,7 +115,7 @@ class ActivityScreenTest {
                 fired,
             )
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -130,7 +132,7 @@ class ActivityScreenTest {
             startScene.clickNode(startScene.nodeByText("Начать"))
             assertEquals(listOf("start"), fired)
         } finally {
-            startScene.close()
+            startScene.closeFrames()
         }
 
         val continued = mutableListOf<String>()
@@ -143,7 +145,7 @@ class ActivityScreenTest {
             continueScene.clickNode(continueScene.nodeByText("Продолжить"))
             assertEquals(listOf("start"), continued)
         } finally {
-            continueScene.close()
+            continueScene.closeFrames()
         }
     }
 
@@ -155,7 +157,7 @@ class ActivityScreenTest {
             assertTrue(below.nodes().any { it.text() == "Записать 12 с" })
             assertTrue(below.nodes().any { it.text() == "План: 30 минут" })
         } finally {
-            below.close()
+            below.closeFrames()
         }
 
         val hour = sceneOf(
@@ -166,7 +168,7 @@ class ActivityScreenTest {
             val log = hour.nodes().first { it.text().startsWith("Записать ") }
             assertEquals("Записать 62 минуты", log.text())
         } finally {
-            hour.close()
+            hour.closeFrames()
         }
 
         val reachedRunning = sceneOf(
@@ -179,7 +181,7 @@ class ActivityScreenTest {
                 },
             )
         } finally {
-            reachedRunning.close()
+            reachedRunning.closeFrames()
         }
 
         val reachedPaused = sceneOf(
@@ -188,7 +190,7 @@ class ActivityScreenTest {
         try {
             assertTrue(reachedPaused.nodes().any { it.text() == "План 30 минут выполнен" })
         } finally {
-            reachedPaused.close()
+            reachedPaused.closeFrames()
         }
 
         val noPlan = sceneOf(
@@ -197,7 +199,7 @@ class ActivityScreenTest {
         try {
             assertFalse(noPlan.nodes().any { it.text().contains("План") })
         } finally {
-            noPlan.close()
+            noPlan.closeFrames()
         }
     }
 
@@ -212,7 +214,7 @@ class ActivityScreenTest {
             scene.clickNode(log)
             assertFalse("log" in fired)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -256,7 +258,7 @@ class ActivityScreenTest {
                     "Clock is wider than the window at ${width}x$height/$fontScale: ${layout.size}",
                 )
             } finally {
-                scene.close()
+                scene.closeFrames()
             }
         }
     }
@@ -286,7 +288,7 @@ class ActivityScreenTest {
             val pause = scene.nodeByText("Пауза")
             assertTrue(pause.boundsInRoot.bottom <= 390f && pause.boundsInRoot.height >= 44f)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -314,7 +316,7 @@ class ActivityScreenTest {
             render(scene)
             assertTrue(scene.nodes().any { it.text() == "0:05" })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
