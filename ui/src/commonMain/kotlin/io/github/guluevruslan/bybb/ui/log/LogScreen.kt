@@ -147,6 +147,7 @@ data class LogState(
     val canFinish: Boolean,
     val timer: SetTimer? = null,
     val prepSeconds: Int = SetTimer.DEFAULT_PREP_SECONDS,
+    val extendSeconds: Int = RestTimer.DEFAULT_EXTEND_SECONDS,
 )
 
 @Composable
@@ -378,6 +379,7 @@ fun LogScreen(
                                 RestBar(
                                     rest = state.rest,
                                     nowState = restNow,
+                                    extendSeconds = state.extendSeconds,
                                     onExtend = onExtend,
                                     onSkip = onSkip,
                                 )
@@ -1179,6 +1181,7 @@ private fun RunningCancelButton(onCancelTimer: () -> Unit) {
 private fun RestBar(
     rest: RestTimer,
     nowState: MutableState<Instant>,
+    extendSeconds: Int,
     onExtend: () -> Unit,
     onSkip: () -> Unit,
 ) {
@@ -1189,12 +1192,12 @@ private fun RestBar(
     val time = nowState.value
     val clockTime = Format.duration(remainingSeconds(rest, time))
     val clockText = stringResource(Res.string.log_rest, clockTime)
-    val extendText = stringResource(Res.string.log_rest_extend, RestTimer.EXTEND_SECONDS)
+    val extendText = stringResource(Res.string.log_rest_extend, extendSeconds)
     val skipText = stringResource(Res.string.log_skip)
     val description = stringResource(
         Res.string.log_rest_extend_description,
         clockTime,
-        RestTimer.EXTEND_SECONDS,
+        extendSeconds,
     )
     // The size is chosen from a template with the same number of digits, so
     // the clock does not jump when a digit changes every second.

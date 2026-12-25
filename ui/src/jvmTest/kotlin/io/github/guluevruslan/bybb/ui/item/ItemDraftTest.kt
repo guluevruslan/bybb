@@ -31,7 +31,7 @@ class ItemDraftTest {
         assertNull(d.ownStep)
         assertEquals(5, d.prepSeconds)
         assertEquals(30, d.minutes)
-        assertEquals(90, d.restBeforeOff)
+        assertNull(d.restBeforeOff)
         assertEquals(listOf(500, 1000, 1250, 2500, 5000), ItemDraft.STEPS)
     }
 
@@ -96,8 +96,19 @@ class ItemDraftTest {
     fun storedZeroStartsWithTheTimerOff() {
         val stored = draft().restSeconds(0)
         assertEquals(0, stored.restSeconds)
-        assertEquals(90, stored.restBeforeOff)
+        assertNull(stored.restBeforeOff)
         assertEquals(90, stored.withRestTimer(true).restSeconds)
+        assertEquals(120, stored.withRestTimer(true, defaultRestSeconds = 120).restSeconds)
+    }
+
+    @Test
+    fun restTimerSwitchUsesSettingsDefaultWithoutRememberedValue() {
+        val off = draft().restSeconds(0).withRestTimer(true, defaultRestSeconds = 120)
+        assertEquals(120, off.restSeconds)
+
+        // A remembered value wins over the settings default.
+        val remembered = off.withRestTimer(false).withRestTimer(true, defaultRestSeconds = 60)
+        assertEquals(120, remembered.restSeconds)
     }
 
     @Test

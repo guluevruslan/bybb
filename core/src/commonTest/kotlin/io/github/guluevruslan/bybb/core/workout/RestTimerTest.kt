@@ -41,14 +41,28 @@ class RestTimerTest {
     }
 
     @Test
-    fun extendAddsTenSeconds() {
+    fun extendAddsGivenSeconds() {
         val timer = RestTimer().start(t0, 60)
-        val extended = timer.extend()
+        val extended = timer.extend(RestTimer.DEFAULT_EXTEND_SECONDS)
         assertEquals(t0 + 70.seconds, extended.endsAt)
         assertEquals(70.seconds, extended.remaining(t0))
+
+        val longer = timer.extend(15)
+        assertEquals(t0 + 75.seconds, longer.endsAt)
+        assertEquals(75.seconds, longer.remaining(t0))
+
         // Extending an idle timer does nothing.
-        val idle = RestTimer().extend()
+        val idle = RestTimer().extend(10)
         assertNull(idle.endsAt)
+    }
+
+    @Test
+    fun extendRequiresPositiveSeconds() {
+        val timer = RestTimer().start(t0, 60)
+        assertFailsWith<IllegalArgumentException> { timer.extend(0) }
+        assertFailsWith<IllegalArgumentException> { timer.extend(-5) }
+        assertFailsWith<IllegalArgumentException> { RestTimer().extend(0) }
+        assertEquals(10, RestTimer.DEFAULT_EXTEND_SECONDS)
     }
 
     @Test

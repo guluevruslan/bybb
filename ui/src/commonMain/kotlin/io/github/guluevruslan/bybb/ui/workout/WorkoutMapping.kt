@@ -11,6 +11,7 @@ import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.format.Format
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.data.Workout
@@ -31,6 +32,7 @@ import io.github.guluevruslan.bybb.ui.activity.activityUnloggedSeconds
 import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.itemKind
+import io.github.guluevruslan.bybb.ui.item.stepFields
 import kotlin.time.Clock
 import kotlin.time.Instant
 import org.jetbrains.compose.resources.pluralStringResource
@@ -39,15 +41,15 @@ import org.jetbrains.compose.resources.stringResource
 fun WorkoutItem.toItemDraft(library: ExerciseLibrary, decimalSeparator: Char): ItemDraft? {
     val entry = library.byId(exerciseId) ?: return null
     val kind = itemKind(entry.section, entry.kind)
-    val step = weightStepGrams ?: 2500
-    val knownStep = step in ItemDraft.STEPS
+    val step = weightStepGrams ?: AppSettings.DEFAULT_WEIGHT_STEP_GRAMS
+    val (stepGrams, ownStep) = stepFields(step, decimalSeparator)
     return ItemDraft(
         exerciseId = exerciseId,
         kind = kind,
-        restSeconds = restSeconds ?: 90,
-        stepGrams = if (knownStep) step else 2500,
-        ownStep = if (knownStep) null else Format.weight(step, decimalSeparator),
-        prepSeconds = prepSeconds ?: 5,
+        restSeconds = restSeconds ?: AppSettings.DEFAULT_REST_SECONDS,
+        stepGrams = stepGrams,
+        ownStep = ownStep,
+        prepSeconds = prepSeconds ?: AppSettings.DEFAULT_PREP_SECONDS,
         minutes = plannedMinutes ?: 30,
     )
 }

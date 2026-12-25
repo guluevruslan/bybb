@@ -8,6 +8,7 @@ import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.data.LastResult
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
@@ -2274,6 +2275,45 @@ class AppStateTest {
         sheetState.openCardNote("Late")
         assertEquals("Typed", sheetState.cardNoteDraft)
         assertFalse(sheetState.cardNoteOpen)
+    }
+
+    @Test
+    fun newItemDraftsUsePassedSettingsDefaults() {
+        val settings = AppSettings(
+            restSeconds = 120,
+            weightStepGrams = 3000,
+            prepSeconds = 8,
+        )
+        val state = AppState()
+        state.openNewProgram()
+        state.openPicker()
+        state.toggle(entry("row"), settings, '.')
+        assertEquals(
+            ItemDraft(
+                exerciseId = "row",
+                kind = ItemKind.WEIGHT,
+                restSeconds = 120,
+                stepGrams = 2500,
+                ownStep = "3",
+                prepSeconds = 8,
+            ),
+            state.sheet,
+        )
+
+        state.openOwn()
+        state.own = OwnDraft(name = "Своя тяга", group = MuscleGroup.BACK)
+        state.finishOwn(state.ownId, "own:new", settings, ',')
+        assertEquals(
+            ItemDraft(
+                exerciseId = "own:new",
+                kind = ItemKind.WEIGHT,
+                restSeconds = 120,
+                stepGrams = 2500,
+                ownStep = "3",
+                prepSeconds = 8,
+            ),
+            state.sheet,
+        )
     }
 
     private fun entry(id: String): CatalogExercise = requireNotNull(Catalog.byId(id))

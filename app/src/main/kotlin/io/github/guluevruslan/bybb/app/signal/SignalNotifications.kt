@@ -19,7 +19,6 @@ import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.format.Format
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
-import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.data.SignalKind
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
@@ -110,6 +109,7 @@ object SignalNotifications {
         workout: Workout,
         signal: WorkoutSignal,
         item: WorkoutItem?,
+        extendSeconds: Int,
     ): Notification {
         val builder = NotificationCompat.Builder(context, CHANNEL_PROGRESS)
             .setSmallIcon(R.drawable.ic_signal)
@@ -129,7 +129,7 @@ object SignalNotifications {
                 if (text != null) builder.setContentText(text)
                 builder.addAction(
                     R.drawable.ic_signal,
-                    context.getString(R.string.notification_extend, RestTimer.EXTEND_SECONDS),
+                    context.getString(R.string.notification_extend, extendSeconds),
                     restAction(context, ACTION_EXTEND, REQUEST_EXTEND),
                 )
                 builder.addAction(

@@ -442,10 +442,22 @@ class WorkoutRepositoryTest {
             h.repository.extendRest(workoutId)
             assertEquals(RestTimer(t0 + 100.seconds), h.repository.running.first()?.rest)
 
-            // Already over: extending changes nothing.
-            h.now = t0 + 100.seconds
+            // The time comes from the settings table: 15 seconds now.
+            db.settingDao().put(SettingEntity("extend_seconds", "15"))
+            h.now = t0 + 10.seconds
             h.repository.extendRest(workoutId)
-            assertEquals(RestTimer(t0 + 100.seconds), h.repository.running.first()?.rest)
+            assertEquals(RestTimer(t0 + 115.seconds), h.repository.running.first()?.rest)
+
+            // Broken value falls back to the default of 10 seconds.
+            db.settingDao().put(SettingEntity("extend_seconds", "oops"))
+            h.now = t0 + 15.seconds
+            h.repository.extendRest(workoutId)
+            assertEquals(RestTimer(t0 + 125.seconds), h.repository.running.first()?.rest)
+
+            // Already over: extending changes nothing.
+            h.now = t0 + 125.seconds
+            h.repository.extendRest(workoutId)
+            assertEquals(RestTimer(t0 + 125.seconds), h.repository.running.first()?.rest)
 
             h.repository.skipRest(workoutId)
             assertNull(h.repository.running.first()?.rest?.endsAt)

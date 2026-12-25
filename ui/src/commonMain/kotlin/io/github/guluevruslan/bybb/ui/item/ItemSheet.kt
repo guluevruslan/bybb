@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.format.Format
+import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
@@ -85,6 +86,7 @@ fun ItemSheet(
     removeText: String? = null,
     onRemove: () -> Unit = {},
     onRest: () -> Unit = {},
+    defaultRestSeconds: Int = AppSettings.DEFAULT_REST_SECONDS,
 ) {
     val colors = BybbTheme.colors
     BottomSheet(
@@ -95,7 +97,11 @@ fun ItemSheet(
     ) {
         SheetHeader(name = name, move = move, onHow = onHow)
         if (draft.kind != ItemKind.ACTIVITY) {
-            RestTimerRow(draft = draft, onDraft = onDraft)
+            RestTimerRow(
+                draft = draft,
+                onDraft = onDraft,
+                defaultRestSeconds = defaultRestSeconds,
+            )
             if (draft.restSeconds > 0) {
                 val restText = Format.duration(draft.restSeconds)
                 NumberRow(
@@ -228,6 +234,7 @@ private fun SheetHeader(
 private fun RestTimerRow(
     draft: ItemDraft,
     onDraft: (ItemDraft) -> Unit,
+    defaultRestSeconds: Int,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -237,7 +244,7 @@ private fun RestTimerRow(
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .toggleable(value = on, role = Role.Switch) { next ->
-                onDraft(draft.withRestTimer(next))
+                onDraft(draft.withRestTimer(next, defaultRestSeconds))
             }
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

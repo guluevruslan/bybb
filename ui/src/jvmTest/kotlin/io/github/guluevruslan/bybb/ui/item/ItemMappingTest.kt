@@ -6,6 +6,7 @@ import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.data.ProgramItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -127,7 +128,7 @@ class ItemMappingTest {
     fun toDraftKeepsStoredZeroRest() {
         val draft = assertNotNull(ProgramItem("id", "row", 0, 2500, null, null).toDraft(library, ','))
         assertEquals(0, draft.restSeconds)
-        assertEquals(90, draft.restBeforeOff)
+        assertNull(draft.restBeforeOff)
         assertEquals(0, draft.toProgramItem().restSeconds)
     }
 
@@ -202,6 +203,42 @@ class ItemMappingTest {
         val en = assertNotNull(item.toDraft(library,'.'))
         assertEquals("1.5", en.ownStep)
         assertEquals(1500, en.weightStepGrams)
+    }
+
+    @Test
+    fun newItemDraftPrefillsPresetAndOwnStep() {
+        val settings = AppSettings(
+            restSeconds = 120,
+            weightStepGrams = 3000,
+            prepSeconds = 8,
+        )
+        assertEquals(
+            ItemDraft(
+                exerciseId = "row",
+                kind = ItemKind.WEIGHT,
+                restSeconds = 120,
+                stepGrams = 2500,
+                ownStep = "3",
+                prepSeconds = 8,
+            ),
+            newItemDraft("row", ItemKind.WEIGHT, settings, '.'),
+        )
+        assertEquals(
+            ItemDraft(
+                exerciseId = "own:1",
+                kind = ItemKind.WEIGHT,
+                restSeconds = 120,
+                stepGrams = 2500,
+                ownStep = "3",
+                prepSeconds = 8,
+            ),
+            newItemDraft("own:1", ItemKind.WEIGHT, settings, '.'),
+        )
+        val preset = settings.copy(weightStepGrams = 5000)
+        val draft = newItemDraft("row", ItemKind.WEIGHT, preset, ',')
+        assertEquals(5000, draft.stepGrams)
+        assertNull(draft.ownStep)
+        assertEquals(5000, draft.weightStepGrams)
     }
 
     @Test

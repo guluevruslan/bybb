@@ -16,11 +16,13 @@ import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.ui.components.moved
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
 import io.github.guluevruslan.bybb.ui.item.itemKind
+import io.github.guluevruslan.bybb.ui.item.newItemDraft
 import io.github.guluevruslan.bybb.ui.log.LogCorrection
 import io.github.guluevruslan.bybb.ui.log.LogDraft
 import io.github.guluevruslan.bybb.ui.log.LogField
@@ -508,7 +510,12 @@ class AppState internal constructor(
         stack.add(AppScreen.OwnExercise)
     }
 
-    fun finishOwn(token: Int, id: String) {
+    fun finishOwn(
+        token: Int,
+        id: String,
+        settings: AppSettings = AppSettings(),
+        decimalSeparator: Char = '.',
+    ) {
         if (screen != AppScreen.OwnExercise || ownId != token) return
         val created = own.toNewExercise()
         if (pickerForPast) {
@@ -525,9 +532,11 @@ class AppState internal constructor(
         group = PickerGroup.ALL
         section = created.section
         openSheet(
-            draft = ItemDraft(
+            draft = newItemDraft(
                 exerciseId = id,
                 kind = itemKind(created.section, created.kind),
+                settings = settings,
+                decimalSeparator = decimalSeparator,
             ),
             isNew = true,
         )
@@ -548,15 +557,21 @@ class AppState internal constructor(
         openPastEdit(target, draft)
     }
 
-    fun toggle(entry: CatalogExercise) {
+    fun toggle(
+        entry: CatalogExercise,
+        settings: AppSettings = AppSettings(),
+        decimalSeparator: Char = '.',
+    ) {
         if (items.any { it.exerciseId == entry.id }) {
             items = items.filterNot { it.exerciseId == entry.id }
             return
         }
         openSheet(
-            draft = ItemDraft(
+            draft = newItemDraft(
                 exerciseId = entry.id,
                 kind = itemKind(entry.section, entry.kind),
+                settings = settings,
+                decimalSeparator = decimalSeparator,
             ),
             isNew = true,
         )

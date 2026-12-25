@@ -323,6 +323,7 @@ class MainActivity : ComponentActivity() {
                 bestBefore = app.workouts::bestBefore,
                 bestSets = app.workouts::bestSets,
                 history = app.workouts.history,
+                settings = app.settings.settings,
             )
         }
     }

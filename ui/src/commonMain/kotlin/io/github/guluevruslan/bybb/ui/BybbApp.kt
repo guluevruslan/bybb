@@ -47,6 +47,7 @@ import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Reminder
+import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.LoggedSet
 import io.github.guluevruslan.bybb.core.workout.SetEditor
@@ -137,6 +138,7 @@ import io.github.guluevruslan.bybb.ui.item.catalogDetails
 import io.github.guluevruslan.bybb.ui.item.itemDetails
 import io.github.guluevruslan.bybb.ui.item.itemKind
 import io.github.guluevruslan.bybb.ui.item.muscleGroupLabel
+import io.github.guluevruslan.bybb.ui.item.newItemDraft
 import io.github.guluevruslan.bybb.ui.item.toDraft
 import io.github.guluevruslan.bybb.ui.item.toProgramItem
 import io.github.guluevruslan.bybb.ui.item.withDraft
@@ -237,6 +239,7 @@ fun BybbApp(
     bestBefore: (String) -> Flow<Map<String, Int>> = { flowOf(emptyMap()) },
     bestSets: (String) -> Flow<List<BestSet>> = { flowOf(emptyList()) },
     history: Flow<List<HistoryWorkout>> = flowOf(emptyList()),
+    settings: Flow<AppSettings> = flowOf(AppSettings()),
 ) {
     BybbTheme(dark = dark) {
         val colors = BybbTheme.colors
@@ -251,6 +254,7 @@ fun BybbApp(
         val workoutCancelled = stringResource(Res.string.workout_cancelled)
         val titleWorkouts = stringResource(Res.string.title_workouts)
         val language = Locale.current.language
+        val separator = stringResource(Res.string.decimal_separator).first()
 
         val saveableStates = rememberSaveableStateHolder()
         val screenPaths = state.screenPaths
@@ -347,6 +351,14 @@ fun BybbApp(
         }
         val workoutReady = workoutLoaded.value
         val currentWorkout = workoutValue.value
+
+        // The settings may arrive after the first frame: until then the
+        // standard values apply and nothing waits for them.
+        val settingsState = remember(settings) { mutableStateOf(AppSettings()) }
+        LaunchedEffect(settings) {
+            settings.collect { settingsState.value = it }
+        }
+        val appSettings = settingsState.value
 
         // While finish() is in flight the running workout may leave the flow
         // before the summary opens: keep showing the last known workout and do
@@ -2009,6 +2021,7 @@ fun BybbApp(
                                 canFinish = effectiveSets.any { !it.warmUp },
                                 timer = item.timer,
                                 prepSeconds = item.prepSeconds ?: SetTimer.DEFAULT_PREP_SECONDS,
+                                extendSeconds = appSettings.extendSeconds,
                             )
                             val lastSets = item.last?.sets.orEmpty()
                             val stopCorrectionDirty = draft.correction?.afterStop == true && draft.changed
@@ -2644,9 +2657,11 @@ fun BybbApp(
                                         }
                                     } else {
                                         action = CardAction.Add(stringResource(Res.string.add_to_program))
-                                        val fresh = ItemDraft(
+                                        val fresh = newItemDraft(
                                             exerciseId = entry.id,
                                             kind = itemKind(entry.section, entry.kind),
+                                            settings = appSettings,
+                                            decimalSeparator = separator,
                                         )
                                         onAdd = {
                                             focusManager.clearFocus()
@@ -2669,9 +2684,11 @@ fun BybbApp(
                                         onEdit = state::back
                                     } else {
                                         action = CardAction.Add(stringResource(Res.string.add_to_workout))
-                                        val fresh = ItemDraft(
+                                        val fresh = newItemDraft(
                                             exerciseId = entry.id,
                                             kind = itemKind(entry.section, entry.kind),
+                                            settings = appSettings,
+                                            decimalSeparator = separator,
                                         )
                                         onAdd = {
                                             focusManager.clearFocus()
@@ -2696,7 +2713,7 @@ fun BybbApp(
                                         action = CardAction.Add(stringResource(Res.string.add_to_program))
                                         onAdd = {
                                             focusManager.clearFocus()
-                                            state.toggle(entry)
+                                            state.toggle(entry, appSettings, separator)
                                         }
                                     }
                                 }
@@ -2798,7 +2815,7 @@ fun BybbApp(
                                     scope.launch {
                                         try {
                                             val newId = createExercise(draft.toNewExercise())
-                                            state.finishOwn(token, newId)
+                                            state.finishOwn(token, newId, appSettings, separator)
                                         } catch (error: CancellationException) {
                                             throw error
                                         } catch (_: Exception) {
@@ -2862,9 +2879,11 @@ fun BybbApp(
                                             val entry = library.byId(exerciseId)
                                             if (entry != null) {
                                                 state.openSheet(
-                                                    draft = ItemDraft(
+                                                    draft = newItemDraft(
                                                         exerciseId = exerciseId,
                                                         kind = itemKind(entry.section, entry.kind),
+                                                        settings = appSettings,
+                                                        decimalSeparator = separator,
                                                     ),
                                                     isNew = true,
                                                 )
@@ -2971,9 +2990,11 @@ fun BybbApp(
                                             val entry = library.byId(exerciseId)
                                             if (entry != null) {
                                                 state.openSheet(
-                                                    draft = ItemDraft(
+                                                    draft = newItemDraft(
                                                         exerciseId = exerciseId,
                                                         kind = itemKind(entry.section, entry.kind),
+                                                        settings = appSettings,
+                                                        decimalSeparator = separator,
                                                     ),
                                                     isNew = true,
                                                 )
@@ -3033,7 +3054,9 @@ fun BybbApp(
                                 },
                                 onToggle = { exerciseId ->
                                     focusManager.clearFocus()
-                                    library.byId(exerciseId)?.let(state::toggle)
+                                    library.byId(exerciseId)?.let {
+                                        state.toggle(it, appSettings, separator)
+                                    }
                                 },
                                 onCreateOwn = {
                                     focusManager.clearFocus()
@@ -3085,6 +3108,7 @@ fun BybbApp(
                         },
                         onDraft = state::changeSheet,
                         onRest = { state.restSheet = true },
+                        defaultRestSeconds = appSettings.restSeconds,
                         onSave = {
                             if (sheetInWorkout) {
                                 val draft = state.takeSheet()
