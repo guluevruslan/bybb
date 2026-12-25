@@ -321,6 +321,7 @@ class MainActivity : ComponentActivity() {
                 },
                 finishedWorkout = app.workouts::finishedWorkout,
                 bestBefore = app.workouts::bestBefore,
+                bestSets = app.workouts::bestSets,
                 history = app.workouts.history,
             )
         }

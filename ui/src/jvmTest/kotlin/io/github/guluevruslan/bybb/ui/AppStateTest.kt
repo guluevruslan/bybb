@@ -2208,6 +2208,74 @@ class AppStateTest {
         assertEquals("", kept.summaryNoteDraft)
     }
 
+    @Test
+    fun cardNoteSheetBackSaverAndResets() {
+        val state = AppState()
+        state.openCardNote("Nowhere")
+        assertFalse(state.cardNoteOpen)
+        state.openNewProgram()
+        state.openPicker()
+        state.openCard("row")
+        assertEquals(AppScreen.Card, state.screen)
+        assertFalse(state.cardNoteOpen)
+
+        state.openCardNote("Old")
+        assertTrue(state.cardNoteOpen)
+        assertEquals("Old", state.cardNoteDraft)
+        assertEquals("row", state.cardNoteExerciseId)
+        state.cardNoteDraft = "Draft"
+        val saved = assertNotNull(save(state)) as List<*>
+        val restored = assertNotNull(AppState.Saver.restore(saved))
+        assertEquals(AppScreen.Card, restored.screen)
+        assertEquals("row", restored.cardId)
+        assertTrue(restored.cardNoteOpen)
+        assertEquals("Draft", restored.cardNoteDraft)
+        assertEquals("row", restored.cardNoteExerciseId)
+
+        // An older, shorter saved list restores without the card note fields.
+        val older = assertNotNull(AppState.Saver.restore(saved.dropLast(3)))
+        assertEquals(AppScreen.Card, older.screen)
+        assertEquals("row", older.cardId)
+        assertFalse(older.cardNoteOpen)
+        assertEquals("", older.cardNoteDraft)
+        assertNull(older.cardNoteExerciseId)
+
+        // Back closes the note sheet first, then the card as before.
+        restored.back()
+        assertEquals(AppScreen.Card, restored.screen)
+        assertFalse(restored.cardNoteOpen)
+        assertEquals("row", restored.cardId)
+        restored.back()
+        assertEquals(AppScreen.Picker, restored.screen)
+        assertNull(restored.cardId)
+        assertFalse(restored.cardNoteOpen)
+        assertEquals("", restored.cardNoteDraft)
+        assertNull(restored.cardNoteExerciseId)
+
+        // Closing the sheet is ignored away from the card.
+        val sheetState = AppState()
+        sheetState.openNewProgram()
+        sheetState.openPicker()
+        sheetState.openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = true)
+        sheetState.openCardFromSheet()
+        sheetState.openCardNote("From sheet")
+        assertEquals("row", sheetState.cardNoteExerciseId)
+        sheetState.back()
+        assertEquals(AppScreen.Card, sheetState.screen)
+        assertFalse(sheetState.cardNoteOpen)
+        assertEquals("row", sheetState.cardId)
+        sheetState.back()
+        assertEquals(AppScreen.Picker, sheetState.screen)
+        assertNull(sheetState.cardId)
+        assertEquals("", sheetState.cardNoteDraft)
+        assertNull(sheetState.cardNoteExerciseId)
+        sheetState.closeCardNote()
+        sheetState.cardNoteDraft = "Typed"
+        sheetState.openCardNote("Late")
+        assertEquals("Typed", sheetState.cardNoteDraft)
+        assertFalse(sheetState.cardNoteOpen)
+    }
+
     private fun entry(id: String): CatalogExercise = requireNotNull(Catalog.byId(id))
 
     private fun save(state: AppState): Any? =

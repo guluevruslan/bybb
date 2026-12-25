@@ -6068,6 +6068,415 @@ class BybbAppTest {
         }
     }
 
+    private fun openCardNoteSheet(scene: ImageComposeScene, clock: Clock) {
+        val node = scene.nodes().firstOrNull { it.text().contains("Моя заметка") }
+            ?: scene.nodeByText("Добавить заметку")
+        clickNode(scene, clock, node)
+        waitUntil(clock, scene) { scene.nodes().any { it.text() == "Заметка к упражнению" } }
+        clock.settle(scene)
+    }
+
+    private fun saveCardNote(scene: ImageComposeScene, clock: Clock, text: String) {
+        scene.setTextFieldText("Заметка к упражнению", text)
+        clock.render(scene)
+        clickNode(scene, clock, scene.nodeByText("Сохранить"))
+        clock.settle(scene)
+    }
+
+    private fun hasCardNote(scene: ImageComposeScene, note: String): Boolean =
+        scene.nodes().any { node ->
+            node.text().contains("Моя заметка") && node.text().contains(note)
+        }
+
+    @Test
+    fun cardNoteAddedChangedDeletedUnchangedBackOutsideAndError(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("Спина")))
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions()
+        val state = AppState()
+        val (scene, clock) = openLogScene(state, workoutActions, actions)
+        try {
+            waitForContent(scene, clock)
+            state.openProgram(flow.value.single().id)
+            clock.settle(scene)
+            state.openPicker()
+            clock.settle(scene)
+            state.openCard("row")
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "Тяга штанги в наклоне" } }
+            clock.settle(scene)
+            assertEquals(AppScreen.Card, state.screen)
+
+            // No note: the add action is shown.
+            scene.nodeByText("Добавить заметку")
+            assertFalse(scene.nodes().any { it.text().contains("Моя заметка") })
+
+            // A new note is trimmed and shown on the card.
+            openCardNoteSheet(scene, clock)
+            assertTrue(state.cardNoteOpen)
+            assertEquals("Заметка к упражнению", scene.nodeByText("Заметка к упражнению").text())
+            // The card behind the sheet is hidden from semantics.
+            assertFalse(scene.nodes().any { it.text() == "Добавить заметку" })
+            assertFalse(scene.nodes().any { it.text() == "Тяга штанги в наклоне" })
+            saveCardNote(scene, clock, "  Локти ближе\nк корпусу  ")
+            waitUntil(clock, scene) { workoutActions.noteCalls == 1 }
+            clock.settle(scene)
+            assertEquals(listOf("row" to "Локти ближе\nк корпусу"), workoutActions.savedNotes)
+            assertFalse(state.cardNoteOpen)
+            assertTrue(hasCardNote(scene, "Локти ближе\nк корпусу"))
+            assertFalse(scene.nodes().any { it.text() == "Добавить заметку" })
+
+            // Changing the note keeps one write per closing.
+            openCardNoteSheet(scene, clock)
+            assertEquals("Локти ближе\nк корпусу", scene.textFieldText("Заметка к упражнению"))
+            saveCardNote(scene, clock, "Спина прямо")
+            waitUntil(clock, scene) { workoutActions.noteCalls == 2 }
+            clock.settle(scene)
+            assertEquals("row" to "Спина прямо", workoutActions.savedNotes.last())
+            assertTrue(hasCardNote(scene, "Спина прямо"))
+
+            // Back closes only the sheet and saves the draft.
+            openCardNoteSheet(scene, clock)
+            scene.setTextFieldText("Заметка к упражнению", "Через назад")
+            clock.render(scene)
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Card, state.screen)
+            assertFalse(state.cardNoteOpen)
+            waitUntil(clock, scene) { workoutActions.noteCalls == 3 }
+            clock.settle(scene)
+            assertEquals("row" to "Через назад", workoutActions.savedNotes.last())
+            assertTrue(hasCardNote(scene, "Через назад"))
+
+            // A tap outside the sheet saves too.
+            openCardNoteSheet(scene, clock)
+            scene.setTextFieldText("Заметка к упражнению", "Снаружи")
+            clock.render(scene)
+            clock.click(scene, 195f, 60f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Card, state.screen)
+            assertFalse(state.cardNoteOpen)
+            waitUntil(clock, scene) { workoutActions.noteCalls == 4 }
+            clock.settle(scene)
+            assertEquals("row" to "Снаружи", workoutActions.savedNotes.last())
+            assertTrue(hasCardNote(scene, "Снаружи"))
+
+            // An unchanged text writes nothing.
+            openCardNoteSheet(scene, clock)
+            clickNode(scene, clock, scene.nodeByText("Сохранить"))
+            clock.settle(scene)
+            repeat(35) { clock.render(scene) }
+            assertEquals(4, workoutActions.noteCalls)
+            assertEquals(AppScreen.Card, state.screen)
+            assertFalse(state.cardNoteOpen)
+
+            // An empty text deletes the note.
+            openCardNoteSheet(scene, clock)
+            saveCardNote(scene, clock, "   ")
+            waitUntil(clock, scene) { workoutActions.noteCalls == 5 }
+            clock.settle(scene)
+            assertEquals("row" to "", workoutActions.savedNotes.last())
+            assertNull(workoutActions.notesFlow.value["row"])
+            assertFalse(scene.nodes().any { it.text().contains("Моя заметка") })
+            scene.nodeByText("Добавить заметку")
+
+            // A failed save is reported and does not repeat.
+            workoutActions.noteError = IllegalStateException("Note failed")
+            openCardNoteSheet(scene, clock)
+            saveCardNote(scene, clock, "Не сохранится")
+            waitUntil(clock, scene) { workoutActions.noteCalls == 6 }
+            repeat(5) { clock.render(scene) }
+            assertEquals(6, workoutActions.noteCalls)
+            assertTrue(clock.render(scene).hasMessageBar(), "Save error message is not shown")
+            assertEquals(AppScreen.Card, state.screen)
+            assertFalse(state.cardNoteOpen)
+            scene.nodeByText("Добавить заметку")
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun cardNoteOnRunningWorkoutActivityPastAndItemSheet(): Unit = withLocale(ru) {
+        val row = fakeWorkoutItem("i-row", "row")
+        val yoga = fakeWorkoutItem(
+            "i-yoga",
+            "yoga",
+            plannedMinutes = 30,
+            activity = ActivityTimer(),
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(row, yoga))
+            notesFlow.value = mapOf("yoga" to "Дышать ровно")
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openPicker()
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            waitForContent(scene, clock)
+            state.openCard("row")
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "Тяга штанги в наклоне" } }
+            clock.settle(scene)
+            assertEquals(AppScreen.Card, state.screen)
+            assertEquals("Home/Workout:w1/Picker/Card:row", state.screenPaths.last())
+
+            // The card from the picker of a running workout edits the note.
+            openCardNoteSheet(scene, clock)
+            saveCardNote(scene, clock, "Для тренировки")
+            waitUntil(clock, scene) { workoutActions.noteCalls == 1 }
+            clock.settle(scene)
+            assertEquals("row" to "Для тренировки", workoutActions.savedNotes.last())
+            assertTrue(hasCardNote(scene, "Для тренировки"))
+
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Workout, state.screen)
+
+            // The activity card shows the same note and edits it too.
+            state.openActivity(yoga.id)
+            waitUntil(clock, scene) { state.screen == AppScreen.Activity }
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByDescription("Как делать"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Card }
+            clock.settle(scene)
+            assertEquals("yoga", state.cardId)
+            assertTrue(hasCardNote(scene, "Дышать ровно"))
+            openCardNoteSheet(scene, clock)
+            saveCardNote(scene, clock, "Ровный темп")
+            waitUntil(clock, scene) { workoutActions.noteCalls == 2 }
+            clock.settle(scene)
+            assertEquals("yoga" to "Ровный темп", workoutActions.savedNotes.last())
+            assertTrue(hasCardNote(scene, "Ровный темп"))
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Activity, state.screen)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun cardNoteFromPastPickerAndItemSheet(): Unit = withLocale(ru) {
+        val workoutActions = FakeWorkoutActions().apply {
+            finishedFlow.value = fakeFinished(
+                "w1",
+                items = listOf(fakeWorkoutItem("i-row", "row")),
+            )
+        }
+        val state = AppState().apply {
+            openHistory()
+            openPastWorkout("w1")
+            openEditPast()
+            openPicker()
+            openCard("row")
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "Тяга штанги в наклоне" } }
+            clock.settle(scene)
+            assertEquals(AppScreen.Card, state.screen)
+            assertTrue(state.pickerForPast)
+            openCardNoteSheet(scene, clock)
+            saveCardNote(scene, clock, "Из прошлой")
+            waitUntil(clock, scene) { workoutActions.noteCalls == 1 }
+            clock.settle(scene)
+            assertEquals("row" to "Из прошлой", workoutActions.savedNotes.last())
+            assertTrue(hasCardNote(scene, "Из прошлой"))
+        } finally {
+            scene.closeFrames()
+        }
+
+        val flow = MutableStateFlow(listOf(program("Спина")))
+        val actions = FakeActions(flow)
+        val sheetNotes = FakeWorkoutActions()
+        val sheetState = AppState().apply {
+            openProgram(flow.value.single().id)
+            openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = true)
+            openCardFromSheet()
+        }
+        val (sheetScene, sheetClock) = openLogScene(sheetState, sheetNotes, actions)
+        try {
+            waitUntil(sheetClock, sheetScene) { sheetScene.nodes().any { it.text() == "Тяга штанги в наклоне" } }
+            sheetClock.settle(sheetScene)
+            assertEquals(AppScreen.Card, sheetState.screen)
+            assertTrue(sheetState.cardFromSheet)
+            sheetScene.nodeByText("Добавить заметку")
+            openCardNoteSheet(sheetScene, sheetClock)
+            saveCardNote(sheetScene, sheetClock, "Из листа")
+            waitUntil(sheetClock, sheetScene) { sheetNotes.noteCalls == 1 }
+            sheetClock.settle(sheetScene)
+            assertEquals("row" to "Из листа", sheetNotes.savedNotes.last())
+            assertTrue(hasCardNote(sheetScene, "Из листа"))
+            sheetState.back()
+            sheetClock.settle(sheetScene)
+            assertEquals(AppScreen.Program, sheetState.screen)
+            assertNotNull(sheetState.sheet)
+        } finally {
+            sheetScene.closeFrames()
+        }
+    }
+
+    @Test
+    fun cardNoteSavedOnceWhenTheCardDisappears(): Unit = withLocale(ru) {
+        val item = fakeWorkoutItem("i-row", "row")
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openPicker()
+            openCard("row")
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "Тяга штанги в наклоне" } }
+            clock.settle(scene)
+            openCardNoteSheet(scene, clock)
+            scene.setTextFieldText("Заметка к упражнению", "Пропажа")
+            clock.render(scene)
+            assertTrue(state.cardNoteOpen)
+
+            // The running workout is deleted while the note sheet is open.
+            workoutActions.workoutFlow.value = null
+            waitUntil(clock, scene) { workoutActions.noteCalls == 1 }
+            clock.settle(scene)
+            repeat(30) { clock.render(scene) }
+            assertEquals(listOf("row" to "Пропажа"), workoutActions.savedNotes)
+            assertEquals(1, workoutActions.noteCalls)
+            assertFalse(state.cardNoteOpen)
+            assertNull(state.cardId)
+            assertEquals("Пропажа", workoutActions.notesFlow.value["row"])
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun cardNoteSavedOnceWhenThePastWorkoutDisappears(): Unit = withLocale(ru) {
+        val workoutActions = FakeWorkoutActions().apply {
+            finishedFlow.value = fakeFinished(
+                "w1",
+                items = listOf(fakeWorkoutItem("i-row", "row")),
+            )
+        }
+        val state = AppState().apply {
+            openHistory()
+            openPastWorkout("w1")
+            openEditPast()
+            openPicker()
+            openCard("row")
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "Тяга штанги в наклоне" } }
+            clock.settle(scene)
+            openCardNoteSheet(scene, clock)
+            scene.setTextFieldText("Заметка к упражнению", "Удалённая тренировка")
+            clock.render(scene)
+            assertTrue(state.cardNoteOpen)
+
+            workoutActions.finishedFlow.value = null
+            waitUntil(clock, scene) { workoutActions.noteCalls == 1 }
+            clock.settle(scene)
+            repeat(30) { clock.render(scene) }
+            assertEquals(listOf("row" to "Удалённая тренировка"), workoutActions.savedNotes)
+            assertEquals(1, workoutActions.noteCalls)
+            assertFalse(state.cardNoteOpen)
+            assertNull(state.cardId)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun cardNoteRestoredWithOpenSheetSavesOnce(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("Спина")))
+        val actions = FakeActions(flow)
+        val state = AppState().apply {
+            openProgram("id-Спина")
+            openPicker()
+            openCard("row")
+            openCardNote("Old")
+            cardNoteDraft = "Черновик"
+        }
+        val saved = with(AppState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+        val workoutActions = FakeWorkoutActions().apply {
+            notesFlow.value = mapOf("row" to "Old")
+        }
+        val (scene, clock) = openLogScene(restored, workoutActions, actions)
+        try {
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "Заметка к упражнению" } }
+            clock.settle(scene)
+            assertEquals(AppScreen.Card, restored.screen)
+            assertTrue(restored.cardNoteOpen)
+            assertEquals("Черновик", scene.textFieldText("Заметка к упражнению"))
+            assertFalse(scene.nodes().any { it.text() == "Тяга штанги в наклоне" })
+            clickNode(scene, clock, scene.nodeByText("Сохранить"))
+            waitUntil(clock, scene) { workoutActions.noteCalls == 1 }
+            clock.settle(scene)
+            assertEquals(listOf("row" to "Черновик"), workoutActions.savedNotes)
+            assertFalse(restored.cardNoteOpen)
+            assertTrue(hasCardNote(scene, "Черновик"))
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun cardNoteSharedWithLogScreenInBothDirections(): Unit = withLocale(ru) {
+        val item = fakeWorkoutItem("i-row", "row", weightStepGrams = 2500)
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+            notesFlow.value = mapOf("row" to "Старое")
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            assertEquals("Старое", scene.noteFieldText())
+
+            // A note typed less than half a second before opening the card is
+            // saved first and shown on the card.
+            scene.setNoteText("С экрана")
+            clock.render(scene)
+            clickNode(scene, clock, scene.nodeByDescription("Как делать"))
+            clock.settle(scene)
+            assertEquals(AppScreen.Card, state.screen)
+            waitUntil(clock, scene) { workoutActions.savedNotes.contains("row" to "С экрана") }
+            waitUntil(clock, scene) { hasCardNote(scene, "С экрана") }
+            assertEquals(1, workoutActions.noteCalls)
+
+            // The note changed on the card is shown on the set screen, and the
+            // old text from the set screen is not written over it.
+            openCardNoteSheet(scene, clock)
+            saveCardNote(scene, clock, "С карточки")
+            waitUntil(clock, scene) { workoutActions.savedNotes.lastOrNull() == ("row" to "С карточки") }
+            clock.settle(scene)
+            assertTrue(hasCardNote(scene, "С карточки"))
+            val calls = workoutActions.noteCalls
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Log, state.screen)
+            assertEquals("С карточки", scene.noteFieldText())
+            repeat(45) { clock.render(scene) }
+            assertEquals(calls, workoutActions.noteCalls)
+            assertEquals("С карточки", scene.noteFieldText())
+            assertEquals("С карточки", workoutActions.notesFlow.value["row"])
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
     private fun openLogScene(
         state: AppState,
         workoutActions: FakeWorkoutActions,

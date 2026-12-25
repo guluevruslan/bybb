@@ -6,8 +6,10 @@ import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
+import io.github.guluevruslan.bybb.core.workout.LoggedSet
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
+import io.github.guluevruslan.bybb.core.workout.bestSet
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -142,6 +144,45 @@ class WorkoutRepository(
             if (value != null) best[row.exerciseId] = value
         }
         best.toMap()
+    }.distinctUntilChanged()
+
+    /**
+     * The best working set of the exercise in every finished workout, oldest
+     * first by the start. One workout gives one entry even when the exercise is
+     * in it more than once. Distance exercises and activities have no entries.
+     * The kind comes from the catalogue or the own exercise.
+     */
+    fun bestSets(exerciseId: String): Flow<List<BestSet>> = combine(
+        workoutDao.bestSetRows(exerciseId),
+        exerciseDao.all(),
+    ) { rows, own ->
+        val catalogEntry = Catalog.byId(exerciseId)
+        val ownEntry = own.firstOrNull { it.id == exerciseId }
+        val section = catalogEntry?.section ?: ownEntry?.section ?: CatalogSection.EXERCISE
+        if (section == CatalogSection.ACTIVITY) return@combine emptyList()
+        val kind = catalogEntry?.kind ?: ownEntry?.kind ?: SetKind.WEIGHT_REPS
+        if (kind == SetKind.DISTANCE_TIME) return@combine emptyList()
+        val result = mutableListOf<BestSet>()
+        for ((workoutId, group) in rows.groupBy { it.workoutId }) {
+            val head = group.first()
+            val sets = group.map { row ->
+                LoggedSet(
+                    values = SetValues(
+                        weightGrams = row.weightGrams,
+                        reps = row.reps,
+                        seconds = row.seconds,
+                        meters = row.meters,
+                    ),
+                    warmUp = false,
+                )
+            }
+            val best = bestSet(kind, sets) ?: continue
+            val instant = Instant.fromEpochMilliseconds(head.startedAt)
+            val offset = UtcOffset(seconds = head.offsetSeconds)
+            val date = instant.toLocalDateTime(offset.asTimeZone()).date
+            result += BestSet(workoutId = workoutId, date = date, values = best)
+        }
+        result
     }.distinctUntilChanged()
 
     suspend fun start(programId: String): String {

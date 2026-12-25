@@ -309,6 +309,13 @@
     <string name="log_correct_previous">Correct previous</string>
     <string name="log_do_not_correct">Do not correct</string>
     <string name="log_note">Note about the exercise</string>
+    <string name="card_note_title">My note</string>
+    <string name="card_note_add">Add a note</string>
+    <string name="card_note_placeholder">For example, elbows closer to the body</string>
+    <string name="card_best_set">Best set</string>
+    <string name="card_best_set_weight_reps">%1$s kg × %2$d</string>
+    <string name="card_best_set_weight">%1$s kg</string>
+    <string name="card_best_set_chart_description">Best set: from %1$s (%2$s) to %3$s (%4$s)</string>
     <string name="log_finish">Finish exercise</string>
     <string name="log_last_time">Last time, %1$s: %2$s</string>
     <string name="log_first_time">First time with this exercise</string>

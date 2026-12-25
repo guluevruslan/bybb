@@ -92,6 +92,16 @@ data class ExerciseMaximaRow(
     @ColumnInfo(name = "max_seconds") val maxSeconds: Int?,
 )
 
+data class BestSetRow(
+    @ColumnInfo(name = "workout_id") val workoutId: String,
+    @ColumnInfo(name = "started_at") val startedAt: Long,
+    @ColumnInfo(name = "offset_seconds") val offsetSeconds: Int,
+    @ColumnInfo(name = "weight_grams") val weightGrams: Int?,
+    @ColumnInfo(name = "reps") val reps: Int?,
+    @ColumnInfo(name = "seconds") val seconds: Int?,
+    @ColumnInfo(name = "meters") val meters: Int?,
+)
+
 @Dao
 interface WorkoutDao {
     @Insert
@@ -164,6 +174,19 @@ interface WorkoutDao {
 
     @Query("SELECT DISTINCT exercise_id FROM workout_item WHERE workout_id = :workoutId")
     fun workoutExerciseIds(workoutId: String): Flow<List<String>>
+
+    @Query(
+        "SELECT w.id AS workout_id, w.started_at AS started_at, " +
+            "w.offset_seconds AS offset_seconds, ws.weight_grams AS weight_grams, " +
+            "ws.reps AS reps, ws.seconds AS seconds, ws.meters AS meters " +
+            "FROM workout w " +
+            "INNER JOIN workout_item wi ON wi.workout_id = w.id " +
+            "INNER JOIN workout_set ws ON ws.workout_item_id = wi.id " +
+            "WHERE wi.exercise_id = :exerciseId AND w.finished_at IS NOT NULL " +
+            "AND ws.warm_up = 0 " +
+            "ORDER BY w.started_at ASC, w.finished_at ASC, w.id ASC, ws.position ASC",
+    )
+    fun bestSetRows(exerciseId: String): Flow<List<BestSetRow>>
 
     @Query(
         "SELECT wi.exercise_id AS exercise_id, " +

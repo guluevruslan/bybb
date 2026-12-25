@@ -321,6 +321,13 @@
     <string name="log_correct_previous">Исправить прошлый</string>
     <string name="log_do_not_correct">Не исправлять</string>
     <string name="log_note">Заметка к упражнению</string>
+    <string name="card_note_title">Моя заметка</string>
+    <string name="card_note_add">Добавить заметку</string>
+    <string name="card_note_placeholder">Например, локти ближе к корпусу</string>
+    <string name="card_best_set">Лучший подход</string>
+    <string name="card_best_set_weight_reps">%1$s кг × %2$d</string>
+    <string name="card_best_set_weight">%1$s кг</string>
+    <string name="card_best_set_chart_description">Лучший подход: с %1$s (%2$s) до %3$s (%4$s)</string>
     <string name="log_finish">Закончить упражнение</string>
     <string name="log_last_time">Прошлый раз, %1$s: %2$s</string>
     <string name="log_first_time">Первый раз с этим упражнением</string>
