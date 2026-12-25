@@ -93,6 +93,18 @@ Decided by the user:
 - A recorded meal counts as done: it gets a check mark and is collapsed to its name and total. A tap on it shows the food.
 - An empty meal in the diary has a plus, a filled one has a pencil. The pencil opens the same screen with the recorded food
   on top ("Already recorded"): portions can be changed, food removed or added.
+- **Past days** can be opened with the arrows and filled in or corrected. Future days cannot be opened. "As yesterday" becomes
+  "as the day before" there, and the summary names the meals that are not recorded.
+- Every day keeps the norm that was valid on it. Changed numbers or days of a norm apply from today and never change the past.
+- **Training day** means a workout in the plan of this day or a recorded workout. A planned workout can be removed for one day
+  (in the diary on the norm of the day, and in the workout calendar) and returned; the norm follows at once.
+- **Totals** for a week or a month: average calories per day over finished days with records, a bar per day with its norm and
+  the part over it, numbers of days within the norm (5% to either side), above and below it, average protein, fat and
+  carbohydrates, and a list. A tap on a day shows its numbers and opens it. Without a norm the same screen has no norm lines.
+- **Own products and dishes** have a list in the nutrition settings: create, correct, delete. Deleted food stays in old records.
+- Amounts can be typed everywhere, also a portion: "2,5" pieces or 137 g.
+- Leaving a norm, meal list, product or dish with changes asks "Save the changes?".
+- Over the norm the summary stays calm: "One day changes little, the average of the week matters more."
 - When counting is turned on and norms already exist, the app offers them: all with their own days (default), one of them for
   every day, or a new norm. The setup is not repeated.
 - Without a norm everything stays simple: a checklist of the usual meals plus own ones, the same every day, no schedule.
