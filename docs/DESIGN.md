@@ -87,6 +87,8 @@ Decided by the user:
   calories that would remain today. The choice changes only this day and can be made at any time, in both diary modes. The app
   never suggests changing the norm when the day goes over it: this is the person's decision, and the overrun stays visible
   so that mistakes can be followed later.
+- An empty meal in the diary has a plus, a filled one has a pencil. The pencil opens the same screen with the recorded food
+  on top ("Already recorded"): portions can be changed, food removed or added.
 - When counting is turned on and norms already exist, the app offers them: all with their own days (default), one of them for
   every day, or a new norm. The setup is not repeated.
 - Without nutrients everything stays simple: a checklist of the usual meals plus own ones, the same every day, no schedule.
