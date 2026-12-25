@@ -73,7 +73,8 @@ Decided by the user:
 - Daily norm of protein, fat and carbohydrates: the same every day, a repeating week with different days, or different days
   placed freely over a month. The user enters own numbers or uses a calculator with a choice of formulas.
 - The first screen asks how to keep the diary: with nutrients or without them. It can be switched later in the nutrition
-  settings. Without nutrients the diary shows only what was eaten.
+  settings. Without nutrients the diary shows the food and its calories: the total of the day, a bar
+  with the share of every meal, and calories of meals and products. No norm, nothing about protein, fat and carbohydrates.
 - **Norms** (name, color, protein, fat, carbohydrates) can be created in any number. The main **meal list** and the days are
   chosen right on the screen of the norm. Meal lists are saved with a name and can be shared by several norms.
 - The **days belong to the norm**, there is no common schedule screen. A norm works every day, on weekdays, by workouts (on
@@ -92,6 +93,7 @@ Decided by the user:
 - When counting is turned on and norms already exist, the app offers them: all with their own days (default), one of them for
   every day, or a new norm. The setup is not repeated.
 - Without nutrients everything stays simple: a checklist of the usual meals plus own ones, the same every day, no schedule.
+  The meals can be reordered by dragging. An own product needs only its calories; protein, fat and carbohydrates are optional.
   It has to cover most days; a special day is edited in the diary.
 - In the diary a meal can be skipped or added for this day only; the main list does not change. With nutrients the norm and
   the meal list of today can be changed too.
