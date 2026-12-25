@@ -13,7 +13,6 @@ class AppSettingsTest {
         assertEquals(2500, settings.weightStepGrams)
         assertEquals(5, settings.prepSeconds)
         assertEquals(ThemeChoice.SYSTEM, settings.theme)
-        assertEquals(LanguageChoice.SYSTEM, settings.language)
     }
 
     @Test
@@ -75,10 +74,5 @@ class AppSettingsTest {
         assertEquals(ThemeChoice.SYSTEM, AppSettings.themeOr(null))
         assertEquals(ThemeChoice.SYSTEM, AppSettings.themeOr("dark"))
         assertEquals(ThemeChoice.SYSTEM, AppSettings.themeOr("BLUE"))
-
-        assertEquals(LanguageChoice.RU, AppSettings.languageOr("RU"))
-        assertEquals(LanguageChoice.EN, AppSettings.languageOr("EN"))
-        assertEquals(LanguageChoice.SYSTEM, AppSettings.languageOr(null))
-        assertEquals(LanguageChoice.SYSTEM, AppSettings.languageOr("DE"))
     }
 }

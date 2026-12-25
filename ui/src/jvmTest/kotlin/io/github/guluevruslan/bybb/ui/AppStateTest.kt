@@ -2234,7 +2234,7 @@ class AppStateTest {
         assertEquals("row", restored.cardNoteExerciseId)
 
         // An older, shorter saved list restores without the card note fields.
-        val older = assertNotNull(AppState.Saver.restore(saved.dropLast(13)))
+        val older = assertNotNull(AppState.Saver.restore(saved.take(135)))
         assertEquals(AppScreen.Card, older.screen)
         assertEquals("row", older.cardId)
         assertFalse(older.cardNoteOpen)

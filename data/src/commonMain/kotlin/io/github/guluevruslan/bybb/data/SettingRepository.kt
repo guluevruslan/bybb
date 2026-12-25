@@ -1,7 +1,6 @@
 package io.github.guluevruslan.bybb.data
 
 import io.github.guluevruslan.bybb.core.settings.AppSettings
-import io.github.guluevruslan.bybb.core.settings.LanguageChoice
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -16,7 +15,6 @@ internal object SettingKeys {
     const val WEIGHT_STEP_GRAMS = "weight_step_grams"
     const val PREP_SECONDS = "prep_seconds"
     const val THEME = "theme"
-    const val LANGUAGE = "language"
 }
 
 class SettingRepository(database: BybbDatabase) {
@@ -39,7 +37,6 @@ class SettingRepository(database: BybbDatabase) {
                 weightStepGrams = AppSettings.weightStepGramsOr(values[SettingKeys.WEIGHT_STEP_GRAMS]),
                 prepSeconds = AppSettings.prepSecondsOr(values[SettingKeys.PREP_SECONDS]),
                 theme = AppSettings.themeOr(values[SettingKeys.THEME]),
-                language = AppSettings.languageOr(values[SettingKeys.LANGUAGE]),
             )
         }
         .distinctUntilChanged()
@@ -78,10 +75,6 @@ class SettingRepository(database: BybbDatabase) {
 
     suspend fun setTheme(theme: ThemeChoice) {
         settingDao.put(SettingEntity(SettingKeys.THEME, theme.name))
-    }
-
-    suspend fun setLanguage(language: LanguageChoice) {
-        settingDao.put(SettingEntity(SettingKeys.LANGUAGE, language.name))
     }
 
     suspend fun setNotificationsAsked() {

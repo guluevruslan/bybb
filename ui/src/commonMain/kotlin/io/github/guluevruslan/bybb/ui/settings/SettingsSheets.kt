@@ -181,6 +181,34 @@ fun SettingsExtendSheet(
 }
 
 @Composable
+fun SettingsChoiceSheet(
+    title: String,
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BottomSheet(
+        onClose = onClose,
+        modifier = modifier,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 20.dp),
+        spacing = 18.dp,
+    ) {
+        SettingsSheetTitle(title)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            options.forEachIndexed { index, label ->
+                SettingsChoiceRow(
+                    label = label,
+                    selected = index == selectedIndex,
+                    onClick = { onSelect(index) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SettingsChoiceRow(
     label: String,
     selected: Boolean,

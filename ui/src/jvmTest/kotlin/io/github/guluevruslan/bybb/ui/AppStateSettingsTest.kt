@@ -2,6 +2,7 @@ package io.github.guluevruslan.bybb.ui
 
 import androidx.compose.runtime.saveable.SaverScope
 import io.github.guluevruslan.bybb.core.settings.AppSettings
+import io.github.guluevruslan.bybb.ui.settings.SettingsAppSheet
 import io.github.guluevruslan.bybb.ui.settings.SettingsDraft
 import io.github.guluevruslan.bybb.ui.settings.SettingsSheet
 import kotlin.test.Test
@@ -51,6 +52,64 @@ class AppStateSettingsTest {
         assertEquals(AppScreen.Home, state.screen)
         assertFalse(state.canGoBack)
         assertEquals(listOf("Home"), state.screenPaths)
+    }
+
+    @Test
+    fun appSettingsNavigationAndSheets() {
+        val state = AppState()
+        state.openSettingsApp()
+        assertEquals(AppScreen.Home, state.screen)
+
+        state.openSettings()
+        state.openSettingsApp()
+        assertEquals(AppScreen.SettingsApp, state.screen)
+        assertEquals(
+            listOf("Home", "Home/Settings", "Home/Settings/SettingsApp"),
+            state.screenPaths,
+        )
+        state.openSettingsApp()
+        assertEquals(
+            listOf("Home", "Home/Settings", "Home/Settings/SettingsApp"),
+            state.screenPaths,
+        )
+
+        state.openSettingsAppSheet(SettingsAppSheet.LANGUAGE)
+        assertEquals(SettingsAppSheet.LANGUAGE, state.settingsAppSheet)
+        state.openSettingsAppSheet(SettingsAppSheet.THEME)
+        assertEquals(SettingsAppSheet.LANGUAGE, state.settingsAppSheet)
+
+        state.back()
+        assertEquals(AppScreen.SettingsApp, state.screen)
+        assertEquals(SettingsAppSheet.NONE, state.settingsAppSheet)
+
+        state.openSettingsAppSheet(SettingsAppSheet.THEME)
+        state.closeSettingsAppSheet()
+        assertEquals(SettingsAppSheet.NONE, state.settingsAppSheet)
+
+        state.back()
+        assertEquals(AppScreen.Settings, state.screen)
+        state.back()
+        assertEquals(AppScreen.Home, state.screen)
+    }
+
+    @Test
+    fun saverKeepsAppSettingsScreenAndSheet() {
+        val state = AppState()
+        state.openSettings()
+        state.openSettingsApp()
+        state.openSettingsAppSheet(SettingsAppSheet.LANGUAGE)
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+        assertEquals(AppScreen.SettingsApp, restored.screen)
+        assertEquals(SettingsAppSheet.LANGUAGE, restored.settingsAppSheet)
+        restored.back()
+        assertEquals(SettingsAppSheet.NONE, restored.settingsAppSheet)
+        assertEquals(AppScreen.SettingsApp, restored.screen)
+
+        val older = assertNotNull(
+            AppState.Saver.restore((assertNotNull(save(state)) as List<*>).take(148)),
+        )
+        assertEquals(AppScreen.SettingsApp, older.screen)
+        assertEquals(SettingsAppSheet.NONE, older.settingsAppSheet)
     }
 
     @Test
@@ -189,7 +248,7 @@ class AppStateSettingsTest {
         state.openSettingsExercises()
         state.openSettingsSheet(SettingsDraft.forRest(settings))
         val saved = assertNotNull(save(state)) as List<*>
-        val older = assertNotNull(AppState.Saver.restore(saved.dropLast(10)))
+        val older = assertNotNull(AppState.Saver.restore(saved.take(138)))
         assertEquals(AppScreen.SettingsExercises, older.screen)
         assertEquals(SettingsDraft(), older.settingsDraft)
         older.back()

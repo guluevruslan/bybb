@@ -12,6 +12,7 @@ import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import io.github.guluevruslan.bybb.app.AppLanguage
 import io.github.guluevruslan.bybb.app.MainActivity
 import io.github.guluevruslan.bybb.app.R
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
@@ -46,22 +47,28 @@ object SignalNotifications {
     private const val ALERT_TIMEOUT_MILLIS = 10 * 60 * 1000L
 
     fun createChannels(context: Context) {
+        val localized = AppLanguage.localized(context)
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         // Calling create again updates the name in the current language and
         // keeps the choices of the user (sound, importance, vibration).
         val progress = NotificationChannel(
             CHANNEL_PROGRESS,
-            context.getString(R.string.channel_progress),
+            localized.getString(R.string.channel_progress),
             NotificationManager.IMPORTANCE_LOW,
         )
         progress.setSound(null, null)
         progress.enableVibration(false)
         progress.setShowBadge(false)
         manager.createNotificationChannel(progress)
-        createAlertChannel(manager, context, CHANNEL_REST_END, R.string.channel_rest_end)
-        createAlertChannel(manager, context, CHANNEL_TIMER_GOAL, R.string.channel_timer_goal)
-        createAlertChannel(manager, context, CHANNEL_ACTIVITY_PLAN, R.string.channel_activity_plan)
-        createAlertChannel(manager, context, CHANNEL_WORKOUT_REMINDER, R.string.channel_workout_reminder)
+        createAlertChannel(manager, localized, CHANNEL_REST_END, R.string.channel_rest_end)
+        createAlertChannel(manager, localized, CHANNEL_TIMER_GOAL, R.string.channel_timer_goal)
+        createAlertChannel(manager, localized, CHANNEL_ACTIVITY_PLAN, R.string.channel_activity_plan)
+        createAlertChannel(
+            manager,
+            localized,
+            CHANNEL_WORKOUT_REMINDER,
+            R.string.channel_workout_reminder,
+        )
     }
 
     private fun createAlertChannel(
@@ -92,15 +99,17 @@ object SignalNotifications {
     }
 
     /** Simple notification shown until the service works out the next signal. */
-    fun placeholder(context: Context): Notification =
-        NotificationCompat.Builder(context, CHANNEL_PROGRESS)
+    fun placeholder(context: Context): Notification {
+        val localized = AppLanguage.localized(context)
+        return NotificationCompat.Builder(localized, CHANNEL_PROGRESS)
             .setSmallIcon(R.drawable.ic_signal)
-            .setContentTitle(context.getString(R.string.notification_workout_in_progress))
+            .setContentTitle(localized.getString(R.string.notification_workout_in_progress))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .setContentIntent(openApp(context, REQUEST_OPEN_PROGRESS))
+            .setContentIntent(openApp(localized, REQUEST_OPEN_PROGRESS))
             .build()
+    }
 
     /** Ongoing countdown to the next signal. */
     fun progress(
@@ -111,7 +120,8 @@ object SignalNotifications {
         item: WorkoutItem?,
         extendSeconds: Int,
     ): Notification {
-        val builder = NotificationCompat.Builder(context, CHANNEL_PROGRESS)
+        val localized = AppLanguage.localized(context)
+        val builder = NotificationCompat.Builder(localized, CHANNEL_PROGRESS)
             .setSmallIcon(R.drawable.ic_signal)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -121,32 +131,32 @@ object SignalNotifications {
             .setChronometerCountDown(true)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .setContentIntent(openApp(context, REQUEST_OPEN_PROGRESS))
+            .setContentIntent(openApp(localized, REQUEST_OPEN_PROGRESS))
         when (signal.kind) {
             SignalKind.REST_END -> {
-                builder.setContentTitle(context.getString(R.string.notification_rest_title))
-                val text = restProgressText(context, library, workout, item)
+                builder.setContentTitle(localized.getString(R.string.notification_rest_title))
+                val text = restProgressText(localized, library, workout, item)
                 if (text != null) builder.setContentText(text)
                 builder.addAction(
                     R.drawable.ic_signal,
-                    context.getString(R.string.notification_extend, extendSeconds),
-                    restAction(context, ACTION_EXTEND, REQUEST_EXTEND),
+                    localized.getString(R.string.notification_extend, extendSeconds),
+                    restAction(localized, ACTION_EXTEND, REQUEST_EXTEND),
                 )
                 builder.addAction(
                     R.drawable.ic_signal,
-                    context.getString(R.string.notification_skip),
-                    restAction(context, ACTION_SKIP, REQUEST_SKIP),
+                    localized.getString(R.string.notification_skip),
+                    restAction(localized, ACTION_SKIP, REQUEST_SKIP),
                 )
             }
             SignalKind.TIMER_GOAL -> {
                 val entry = entryOf(library, item)
                 builder.setContentTitle(
-                    entry?.name(language(context))
-                        ?: context.getString(R.string.channel_timer_goal),
+                    entry?.name(language(localized))
+                        ?: localized.getString(R.string.channel_timer_goal),
                 )
                 item?.timer?.goalSeconds?.let { goal ->
                     builder.setContentText(
-                        context.getString(
+                        localized.getString(
                             R.string.notification_timer_progress,
                             Format.duration(goal),
                         ),
@@ -156,14 +166,14 @@ object SignalNotifications {
             SignalKind.ACTIVITY_PLAN -> {
                 val entry = entryOf(library, item)
                 builder.setContentTitle(
-                    entry?.name(language(context))
-                        ?: context.getString(R.string.channel_activity_plan),
+                    entry?.name(language(localized))
+                        ?: localized.getString(R.string.channel_activity_plan),
                 )
                 item?.plannedMinutes?.let { minutes ->
                     builder.setContentText(
-                        context.getString(
+                        localized.getString(
                             R.string.notification_activity_progress,
-                            plural(context, R.plurals.notification_minutes, minutes),
+                            plural(localized, R.plurals.notification_minutes, minutes),
                         ),
                     )
                 }
@@ -180,11 +190,12 @@ object SignalNotifications {
         signal: WorkoutSignal,
         item: WorkoutItem?,
     ): Notification {
-        val builder = NotificationCompat.Builder(context, channelOf(signal.kind))
+        val localized = AppLanguage.localized(context)
+        val builder = NotificationCompat.Builder(localized, channelOf(signal.kind))
             .setSmallIcon(R.drawable.ic_signal)
             .setAutoCancel(true)
             .setTimeoutAfter(ALERT_TIMEOUT_MILLIS)
-            .setContentIntent(openApp(context, REQUEST_OPEN_ALERT))
+            .setContentIntent(openApp(localized, REQUEST_OPEN_ALERT))
         val entry = entryOf(library, item)
         when (signal.kind) {
             SignalKind.REST_END -> {
@@ -195,23 +206,23 @@ object SignalNotifications {
                 }
                 if (entry != null && next != null) {
                     builder.setContentTitle(
-                        context.getString(R.string.notification_time_for_set, next.number),
+                        localized.getString(R.string.notification_time_for_set, next.number),
                     )
                     builder.setContentText(
-                        setSummary(context, entry, next.values, entry.kind),
+                        setSummary(localized, entry, next.values, entry.kind),
                     )
                 } else {
-                    builder.setContentTitle(context.getString(R.string.notification_rest_over))
+                    builder.setContentTitle(localized.getString(R.string.notification_rest_over))
                 }
             }
             SignalKind.TIMER_GOAL -> {
                 builder.setContentTitle(
-                    entry?.name(language(context))
-                        ?: context.getString(R.string.channel_timer_goal),
+                    entry?.name(language(localized))
+                        ?: localized.getString(R.string.channel_timer_goal),
                 )
                 item?.timer?.goalSeconds?.let { goal ->
                     builder.setContentText(
-                        context.getString(
+                        localized.getString(
                             R.string.notification_timer_goal_reached,
                             Format.duration(goal),
                         ),
@@ -220,14 +231,14 @@ object SignalNotifications {
             }
             SignalKind.ACTIVITY_PLAN -> {
                 builder.setContentTitle(
-                    entry?.name(language(context))
-                        ?: context.getString(R.string.channel_activity_plan),
+                    entry?.name(language(localized))
+                        ?: localized.getString(R.string.channel_activity_plan),
                 )
                 item?.plannedMinutes?.let { minutes ->
                     builder.setContentText(
-                        context.getString(
+                        localized.getString(
                             R.string.notification_activity_plan_done,
-                            plural(context, R.plurals.notification_minutes, minutes),
+                            plural(localized, R.plurals.notification_minutes, minutes),
                         ),
                     )
                 }

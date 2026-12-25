@@ -23,6 +23,8 @@ import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.core.settings.AppSettings
+import io.github.guluevruslan.bybb.core.settings.LanguageChoice
+import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.data.NewExercise
 import io.github.guluevruslan.bybb.data.NewProgram
@@ -31,6 +33,9 @@ import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
+import io.github.guluevruslan.bybb.ui.settings.SettingsAppScreen
+import io.github.guluevruslan.bybb.ui.settings.SettingsAppSheet
+import io.github.guluevruslan.bybb.ui.settings.SettingsChoiceSheet
 import io.github.guluevruslan.bybb.ui.settings.SettingsDataScreen
 import io.github.guluevruslan.bybb.ui.settings.SettingsDraft
 import io.github.guluevruslan.bybb.ui.settings.SettingsExercisesScreen
@@ -113,6 +118,12 @@ class SettingsAppTest {
 
         override suspend fun setPrepSeconds(seconds: Int) =
             record("prep:$seconds") { it.copy(prepSeconds = seconds) }
+
+        override suspend fun setTheme(theme: ThemeChoice) =
+            record("theme:${theme.name}") { it.copy(theme = theme) }
+
+        override suspend fun setLanguage(language: LanguageChoice) =
+            record("language:${language.name}") { it }
     }
 
     private class FakeProgramActions : ProgramActions {
@@ -330,6 +341,9 @@ class SettingsAppTest {
         settingsFlow: MutableStateFlow<AppSettings> = MutableStateFlow(AppSettings()),
         settingActions: FakeSettingActions? = null,
         workoutActions: MiniWorkoutActions = MiniWorkoutActions(),
+        language: LanguageChoice = LanguageChoice.SYSTEM,
+        notificationsEnabled: () -> Boolean = { false },
+        onNotificationSettings: () -> Unit = {},
     ): Harness {
         val actions = settingActions ?: FakeSettingActions(settingsFlow)
         val programs = MutableStateFlow(emptyList<Program>())
@@ -345,6 +359,9 @@ class SettingsAppTest {
                 createExercise = noCreateExercise,
                 today = today,
                 dark = false,
+                language = language,
+                notificationsEnabled = notificationsEnabled(),
+                onNotificationSettings = onNotificationSettings,
                 workout = workoutActions.workoutFlow,
                 exerciseNotes = workoutActions.notesFlow,
                 workoutActions = workoutActions,
@@ -361,6 +378,13 @@ class SettingsAppTest {
         h.state.openSettingsExercises()
         h.settle()
         assertEquals(AppScreen.SettingsExercises, h.state.screen)
+    }
+
+    private fun openApp(h: Harness) {
+        h.state.openSettings()
+        h.state.openSettingsApp()
+        h.settle()
+        assertEquals(AppScreen.SettingsApp, h.state.screen)
     }
 
     private fun workoutWithRest(): Workout {
@@ -417,8 +441,16 @@ class SettingsAppTest {
 
             h.clickRow("Приложение")
             h.settle()
+            assertEquals(AppScreen.SettingsApp, h.state.screen)
+            assertTrue(h.scene.nodes().any { it.text() == "Приложение" })
+            assertTrue(h.scene.nodes().any { it.text() == "Уведомления Выключены" })
+            assertTrue(h.scene.nodes().any { it.text() == "Язык Как в телефоне" })
+            assertTrue(h.scene.nodes().any { it.text() == "Тема Как в телефоне" })
+            assertTrue(h.scene.nodes().none { it.text() == "История" })
+
+            h.clickText("Настройки")
+            h.settle()
             assertEquals(AppScreen.Settings, h.state.screen)
-            assertTrue(h.scene.nodes().any { it.text() == "Этот экран ещё не готов" })
 
             h.clickRow("Данные")
             h.settle()
@@ -966,6 +998,194 @@ class SettingsAppTest {
     }
 
     @Test
+    fun appRowsShowValuesAndNotificationChangesWhileOpen(): Unit = withLocale(ru) {
+        val enabled = androidx.compose.runtime.mutableStateOf(false)
+        var opened = 0
+        val flow = MutableStateFlow(
+            AppSettings(theme = ThemeChoice.DARK),
+        )
+        val h = openHarness(
+            settingsFlow = flow,
+            language = LanguageChoice.EN,
+            notificationsEnabled = { enabled.value },
+            onNotificationSettings = { opened += 1 },
+        )
+        try {
+            openApp(h)
+            assertTrue(h.scene.nodes().any { it.text() == "Приложение" })
+            assertTrue(h.scene.nodes().any { it.text() == "Настройки" })
+            assertTrue(h.scene.nodes().any { it.text() == "Уведомления Выключены" })
+            assertTrue(h.scene.nodes().any { it.text() == "Язык English" })
+            assertTrue(h.scene.nodes().any { it.text() == "Тема Тёмная" })
+            assertTrue(h.scene.nodes().none { it.text().contains("Блокировка") })
+
+            h.clock.render(h.scene)
+            h.clickRow("Уведомления")
+            h.waitUntil { opened == 1 }
+
+            enabled.value = true
+            h.settle()
+            assertTrue(h.scene.nodes().any { it.text() == "Уведомления Включены" })
+            assertTrue(h.scene.nodes().none { it.text() == "Уведомления Выключены" })
+
+            h.clickRow("Уведомления")
+            h.waitUntil { opened == 2 }
+
+            h.clickText("Настройки")
+            h.settle()
+            assertEquals(AppScreen.Settings, h.state.screen)
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun languageSheetSelectsAndClosesAndBackChangesNothing(): Unit = withLocale(ru) {
+        val h = openHarness()
+        try {
+            openApp(h)
+            h.clickRow("Язык")
+            h.settle()
+            assertEquals(SettingsAppSheet.LANGUAGE, h.state.settingsAppSheet)
+            assertTrue(h.scene.nodes().any { it.text() == "Как в телефоне" })
+            assertTrue(h.scene.nodes().any { it.text() == "Русский" })
+            assertTrue(h.scene.nodes().any { it.text() == "English" })
+            val system = h.scene.nodes().single {
+                it.text() == "Как в телефоне" &&
+                    it.config.valueOrNull(SemanticsProperties.Role) == Role.RadioButton
+            }
+            assertEquals(true, system.config.valueOrNull(SemanticsProperties.Selected))
+            val english = h.scene.nodes().single {
+                it.text() == "English" &&
+                    it.config.valueOrNull(SemanticsProperties.Role) == Role.RadioButton
+            }
+            assertEquals(false, english.config.valueOrNull(SemanticsProperties.Selected))
+            assertTrue(
+                h.scene.nodes().single {
+                    it.text() == "Русский" &&
+                        it.config.valueOrNull(SemanticsProperties.Role) == Role.RadioButton
+                }.config.valueOrNull(SemanticsProperties.Selected) == false,
+            )
+
+            h.state.back()
+            h.settle()
+            assertEquals(SettingsAppSheet.NONE, h.state.settingsAppSheet)
+            assertEquals(AppScreen.SettingsApp, h.state.screen)
+            assertTrue(h.settingActions.calls.isEmpty())
+            assertTrue(h.scene.nodes().any { it.text() == "Язык Как в телефоне" })
+
+            h.clickRow("Язык")
+            h.settle()
+            h.clickText("English")
+            h.waitUntil { "language:EN" in h.settingActions.calls }
+            h.settle()
+            assertEquals(listOf("language:EN"), h.settingActions.calls)
+            assertEquals(SettingsAppSheet.NONE, h.state.settingsAppSheet)
+            assertEquals(AppScreen.SettingsApp, h.state.screen)
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun themeSheetSelectsAndClosesAndBackChangesNothing(): Unit = withLocale(ru) {
+        val h = openHarness()
+        try {
+            openApp(h)
+            h.clickRow("Тема")
+            h.settle()
+            assertEquals(SettingsAppSheet.THEME, h.state.settingsAppSheet)
+            assertTrue(h.scene.nodes().any { it.text() == "Светлая" })
+            assertTrue(h.scene.nodes().any { it.text() == "Тёмная" })
+            val system = h.scene.nodes().single {
+                it.text() == "Как в телефоне" &&
+                    it.config.valueOrNull(SemanticsProperties.Role) == Role.RadioButton
+            }
+            assertEquals(true, system.config.valueOrNull(SemanticsProperties.Selected))
+            val darkOption = h.scene.nodes().single {
+                it.text() == "Тёмная" &&
+                    it.config.valueOrNull(SemanticsProperties.Role) == Role.RadioButton
+            }
+            assertEquals(false, darkOption.config.valueOrNull(SemanticsProperties.Selected))
+
+            h.state.back()
+            h.settle()
+            assertEquals(SettingsAppSheet.NONE, h.state.settingsAppSheet)
+            assertEquals(AppScreen.SettingsApp, h.state.screen)
+            assertTrue(h.settingActions.calls.isEmpty())
+            assertTrue(h.scene.nodes().any { it.text() == "Тема Как в телефоне" })
+
+            h.clickRow("Тема")
+            h.settle()
+            h.clickText("Тёмная")
+            h.waitUntil { "theme:DARK" in h.settingActions.calls }
+            h.settle()
+            assertEquals(listOf("theme:DARK"), h.settingActions.calls)
+            assertEquals(ThemeChoice.DARK, h.settingsFlow.value.theme)
+            assertEquals(SettingsAppSheet.NONE, h.state.settingsAppSheet)
+            assertTrue(h.scene.nodes().any { it.text() == "Тема Тёмная" })
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun appScreenInEnglish(): Unit = withLocale(Locale.ENGLISH) {
+        val h = openHarness()
+        try {
+            openApp(h)
+            assertTrue(h.scene.nodes().any { it.text() == "App" })
+            assertTrue(h.scene.nodes().any { it.text() == "Settings" })
+            assertTrue(h.scene.nodes().any { it.text() == "Notifications Off" })
+            assertTrue(h.scene.nodes().any { it.text() == "Language Same as phone" })
+            assertTrue(h.scene.nodes().any { it.text() == "Theme Same as phone" })
+
+            h.clickRow("Language")
+            h.settle()
+            assertTrue(h.scene.nodes().any { it.text() == "Same as phone" })
+            assertTrue(h.scene.nodes().any { it.text() == "Русский" })
+            assertTrue(h.scene.nodes().any { it.text() == "English" })
+            h.clickText("English")
+            h.waitUntil { "language:EN" in h.settingActions.calls }
+            h.settle()
+
+            h.clickRow("Theme")
+            h.settle()
+            assertTrue(h.scene.nodes().any { it.text() == "Light" })
+            assertTrue(h.scene.nodes().any { it.text() == "Dark" })
+            h.clickText("Light")
+            h.waitUntil { "theme:LIGHT" in h.settingActions.calls }
+            h.settle()
+            assertTrue(h.scene.nodes().any { it.text() == "Theme Light" })
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun restoredAppScreenKeepsOpenSheet(): Unit = withLocale(ru) {
+        val state = AppState()
+        val h = openHarness(state = state)
+        try {
+            openApp(h)
+            h.clickRow("Тема")
+            h.settle()
+            assertEquals(SettingsAppSheet.THEME, state.settingsAppSheet)
+            val saved = saveState(state)
+            val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+            assertEquals(AppScreen.SettingsApp, restored.screen)
+            assertEquals(SettingsAppSheet.THEME, restored.settingsAppSheet)
+            restored.back()
+            assertEquals(SettingsAppSheet.NONE, restored.settingsAppSheet)
+            assertEquals(AppScreen.SettingsApp, restored.screen)
+            restored.back()
+            assertEquals(AppScreen.Settings, restored.screen)
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
     fun everyScreenSizeFitsAndButtonsAreLargeEnough(): Unit = withLocale(ru) {
         checkSizes("settings") {
             SettingsScreen(
@@ -974,6 +1194,36 @@ class SettingsAppTest {
                 onExercises = {},
                 onData = {},
                 onApp = {},
+            )
+        }
+        checkSizes("app") {
+            SettingsAppScreen(
+                backTitle = "Настройки",
+                language = LanguageChoice.RU,
+                theme = ThemeChoice.DARK,
+                notificationsEnabled = true,
+                onBack = {},
+                onNotifications = {},
+                onLanguage = {},
+                onTheme = {},
+            )
+        }
+        checkSizes("language") {
+            SettingsChoiceSheet(
+                title = "Язык",
+                options = listOf("Как в телефоне", "Русский", "English"),
+                selectedIndex = 1,
+                onSelect = {},
+                onClose = {},
+            )
+        }
+        checkSizes("theme") {
+            SettingsChoiceSheet(
+                title = "Тема",
+                options = listOf("Как в телефоне", "Светлая", "Тёмная"),
+                selectedIndex = 0,
+                onSelect = {},
+                onClose = {},
             )
         }
         checkSizes("exercises") {

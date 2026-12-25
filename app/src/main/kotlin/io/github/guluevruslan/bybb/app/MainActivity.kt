@@ -1,16 +1,20 @@
 package io.github.guluevruslan.bybb.app
 
 import android.Manifest
+import android.app.UiModeManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -19,15 +23,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import io.github.guluevruslan.bybb.app.reminder.ReminderNotifications
+import io.github.guluevruslan.bybb.app.signal.SignalNotifications
 import io.github.guluevruslan.bybb.app.signal.SignalService
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Schedule
+import io.github.guluevruslan.bybb.core.settings.AppSettings
+import io.github.guluevruslan.bybb.core.settings.LanguageChoice
+import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.Workout
@@ -52,6 +61,8 @@ class MainActivity : ComponentActivity() {
     private var today by mutableStateOf(currentDate())
     private var notificationsAsked by mutableStateOf(true)
     private var notificationsPermission by mutableStateOf(false)
+    private var notificationsEnabled by mutableStateOf(false)
+    private var language by mutableStateOf(LanguageChoice.SYSTEM)
     private var startProgramId by mutableStateOf<String?>(null)
     private var signalJob: Job? = null
 
@@ -59,6 +70,7 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         notificationsPermission = granted
+        notificationsEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
         if (granted) {
             val app = application as BybbApplication
             lifecycleScope.launch {
@@ -67,21 +79,34 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppLanguage.applyDefaultLocale(this)
+        language = AppLanguage.choice(this)
         if (savedInstanceState == null) {
             readStartProgram(intent)
         }
         notificationsPermission = hasNotificationsPermission()
+        notificationsEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
+        SignalNotifications.createChannels(this)
         enableEdgeToEdge()
         setContent {
             val app = application as BybbApplication
+            var loadedSettings by remember { mutableStateOf<AppSettings?>(null) }
+            LaunchedEffect(Unit) {
+                app.settings.settings.collect { loadedSettings = it }
+            }
             LaunchedEffect(Unit) {
                 app.settings.notificationsAsked.collect { asked ->
                     notificationsAsked = asked
                 }
             }
             val state = rememberAppState()
+            val currentSettings = loadedSettings ?: return@setContent
             val actions = remember {
                 object : ProgramActions {
                     override suspend fun create(new: NewProgram): String = app.programs.create(new)
@@ -287,20 +312,45 @@ class MainActivity : ComponentActivity() {
                     override suspend fun setPrepSeconds(seconds: Int) {
                         app.settings.setPrepSeconds(seconds)
                     }
+
+                    override suspend fun setTheme(theme: ThemeChoice) {
+                        app.settings.setTheme(theme)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            applyNightMode(theme)
+                        }
+                    }
+
+                    override suspend fun setLanguage(choice: LanguageChoice) {
+                        if (choice == AppLanguage.choice(this@MainActivity)) return
+                        language = choice
+                        AppLanguage.set(this@MainActivity, choice)
+                        SignalNotifications.createChannels(this@MainActivity)
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                            recreate()
+                        }
+                    }
                 }
             }
             BackHandler(enabled = state.canGoBack) { state.back() }
-            val dark = isSystemInDarkTheme()
+            val dark = when (currentSettings.theme) {
+                ThemeChoice.SYSTEM -> isSystemInDarkTheme()
+                ThemeChoice.LIGHT -> false
+                ThemeChoice.DARK -> true
+            }
             val view = LocalView.current
             val lightStatusBars = state.screen != AppScreen.Card &&
                 state.screen != AppScreen.Log &&
                 state.screen != AppScreen.Activity &&
                 state.screen != AppScreen.Summary &&
                 !dark
+            val lightNavigationBars = !dark
             SideEffect {
                 val controller = WindowCompat.getInsetsController(window, view)
                 if (controller.isAppearanceLightStatusBars != lightStatusBars) {
                     controller.isAppearanceLightStatusBars = lightStatusBars
+                }
+                if (controller.isAppearanceLightNavigationBars != lightNavigationBars) {
+                    controller.isAppearanceLightNavigationBars = lightNavigationBars
                 }
             }
             BybbApp(
@@ -311,6 +361,9 @@ class MainActivity : ComponentActivity() {
                 createExercise = app.exercises::create,
                 today = today,
                 dark = dark,
+                language = language,
+                notificationsEnabled = notificationsEnabled,
+                onNotificationSettings = ::openNotificationSettings,
                 workout = app.workouts.running,
                 exerciseNotes = app.workouts.exerciseNotes,
                 workoutActions = workoutActions,
@@ -395,6 +448,38 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         today = currentDate()
+        notificationsEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
+    }
+
+    private fun openNotificationSettings() {
+        val app = application as BybbApplication
+        val canAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !hasNotificationsPermission() &&
+            (!notificationsAsked ||
+                shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))
+        if (canAsk) {
+            notificationsAsked = true
+            lifecycleScope.launch {
+                app.settings.setNotificationsAsked()
+            }
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        startActivity(intent)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun applyNightMode(theme: ThemeChoice) {
+        val manager = getSystemService(UiModeManager::class.java) ?: return
+        manager.setApplicationNightMode(
+            when (theme) {
+                ThemeChoice.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+                ThemeChoice.LIGHT -> UiModeManager.MODE_NIGHT_NO
+                ThemeChoice.DARK -> UiModeManager.MODE_NIGHT_YES
+            },
+        )
     }
 
     private fun hasNotificationsPermission(): Boolean =

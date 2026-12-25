@@ -1,0 +1,60 @@
+package io.github.guluevruslan.bybb.ui.settings
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.guluevruslan.bybb.core.settings.LanguageChoice
+import io.github.guluevruslan.bybb.core.settings.ThemeChoice
+import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_app
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_language
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_notifications
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_notifications_off
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_notifications_on
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_theme
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+fun SettingsAppScreen(
+    backTitle: String,
+    language: LanguageChoice,
+    theme: ThemeChoice,
+    notificationsEnabled: Boolean,
+    onBack: () -> Unit,
+    onNotifications: () -> Unit,
+    onLanguage: () -> Unit,
+    onTheme: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SettingsScaffold(
+        backTitle = backTitle,
+        onBack = onBack,
+        modifier = modifier,
+    ) {
+        SettingsTitle(stringResource(Res.string.settings_app))
+        Column(modifier = Modifier.fillMaxWidth()) {
+            SettingsRow(
+                title = stringResource(Res.string.settings_notifications),
+                value = stringResource(
+                    if (notificationsEnabled) {
+                        Res.string.settings_notifications_on
+                    } else {
+                        Res.string.settings_notifications_off
+                    },
+                ),
+                onClick = onNotifications,
+            )
+            SettingsRow(
+                title = stringResource(Res.string.settings_language),
+                value = languageChoiceText(language),
+                onClick = onLanguage,
+            )
+            SettingsRow(
+                title = stringResource(Res.string.settings_theme),
+                value = themeChoiceText(theme),
+                onClick = onTheme,
+            )
+        }
+    }
+}

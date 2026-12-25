@@ -30,7 +30,6 @@ enum class LanguageChoice {
  * @property prepSeconds preparation before a new timed exercise, in seconds
  *   ([MIN_PREP_SECONDS]..[MAX_PREP_SECONDS]).
  * @property theme chosen theme.
- * @property language chosen interface language.
  */
 data class AppSettings(
     val restSeconds: Int = DEFAULT_REST_SECONDS,
@@ -38,7 +37,6 @@ data class AppSettings(
     val weightStepGrams: Int = DEFAULT_WEIGHT_STEP_GRAMS,
     val prepSeconds: Int = DEFAULT_PREP_SECONDS,
     val theme: ThemeChoice = ThemeChoice.SYSTEM,
-    val language: LanguageChoice = LanguageChoice.SYSTEM,
 ) {
     init {
         require(restSeconds in MIN_REST_SECONDS..MAX_REST_SECONDS) {
@@ -106,9 +104,5 @@ data class AppSettings(
         /** Parses a stored theme name; a missing or unknown one gives [ThemeChoice.SYSTEM]. */
         fun themeOr(raw: String?): ThemeChoice =
             ThemeChoice.entries.firstOrNull { it.name == raw } ?: ThemeChoice.SYSTEM
-
-        /** Parses a stored language name; a missing or unknown one gives [LanguageChoice.SYSTEM]. */
-        fun languageOr(raw: String?): LanguageChoice =
-            LanguageChoice.entries.firstOrNull { it.name == raw } ?: LanguageChoice.SYSTEM
     }
 }

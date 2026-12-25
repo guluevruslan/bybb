@@ -6,8 +6,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.guluevruslan.bybb.core.settings.AppSettings
+import io.github.guluevruslan.bybb.core.settings.LanguageChoice
+import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.settings
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_language
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_language_en
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_language_ru
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_language_system
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_theme
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_theme_dark
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_theme_light
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_theme_system
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
@@ -67,6 +77,26 @@ class SettingsScreenshotTest {
                 onBack = {},
                 onBackup = {},
                 onExport = {},
+            )
+        }
+    }
+
+    @Composable
+    private fun AppContent() {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(BybbTheme.colors.background),
+        ) {
+            SettingsAppScreen(
+                backTitle = stringResource(Res.string.settings),
+                language = LanguageChoice.SYSTEM,
+                theme = ThemeChoice.SYSTEM,
+                notificationsEnabled = false,
+                onBack = {},
+                onNotifications = {},
+                onLanguage = {},
+                onTheme = {},
             )
         }
     }
@@ -192,5 +222,59 @@ class SettingsScreenshotTest {
         screens = listOf(TestScreen.NORMAL),
     ) {
         DataContent()
+    }
+
+    @Test
+    fun settingsAppRu() = screenshots("settings-app-ru") {
+        AppContent()
+    }
+
+    @Test
+    fun settingsAppEn() = screenshots(
+        name = "settings-app-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        AppContent()
+    }
+
+    @Test
+    fun settingsThemeRu() = screenshots(
+        name = "settings-theme-ru",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        SheetContent {
+            SettingsChoiceSheet(
+                title = stringResource(Res.string.settings_theme),
+                options = listOf(
+                    stringResource(Res.string.settings_theme_system),
+                    stringResource(Res.string.settings_theme_light),
+                    stringResource(Res.string.settings_theme_dark),
+                ),
+                selectedIndex = 0,
+                onSelect = {},
+                onClose = {},
+            )
+        }
+    }
+
+    @Test
+    fun settingsLanguageRu() = screenshots(
+        name = "settings-language-ru",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        SheetContent {
+            SettingsChoiceSheet(
+                title = stringResource(Res.string.settings_language),
+                options = listOf(
+                    stringResource(Res.string.settings_language_system),
+                    stringResource(Res.string.settings_language_ru),
+                    stringResource(Res.string.settings_language_en),
+                ),
+                selectedIndex = 0,
+                onSelect = {},
+                onClose = {},
+            )
+        }
     }
 }

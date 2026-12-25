@@ -56,6 +56,12 @@ android {
             }
         }
     }
+
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
 }
 
 kotlin {

@@ -452,6 +452,17 @@
     <string name="settings_backup_not_ready">Not ready yet</string>
     <string name="settings_export">Export</string>
     <string name="settings_export_sub">Workouts in one text file</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_notifications_on">On</string>
+    <string name="settings_notifications_off">Off</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_language_system">Same as phone</string>
+    <string name="settings_language_ru">Русский</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_theme_system">Same as phone</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
     <plurals name="seconds_count">
         <item quantity="one">%1$d second</item>
         <item quantity="other">%1$d seconds</item>

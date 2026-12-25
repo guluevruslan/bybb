@@ -3,7 +3,6 @@ package io.github.guluevruslan.bybb.data
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.guluevruslan.bybb.core.settings.AppSettings
-import io.github.guluevruslan.bybb.core.settings.LanguageChoice
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -88,21 +87,19 @@ class SettingRepositoryTest {
                 repository.setWeightStepGrams(3000)
                 repository.setPrepSeconds(12)
                 repository.setTheme(ThemeChoice.DARK)
-                repository.setLanguage(LanguageChoice.RU)
                 val expected = AppSettings(
                     restSeconds = 120,
                     extendSeconds = 15,
                     weightStepGrams = 3000,
                     prepSeconds = 12,
                     theme = ThemeChoice.DARK,
-                    language = LanguageChoice.RU,
                 )
                 assertEquals(expected, repository.settings.first())
                 assertEquals("15", db.settingDao().value("extend_seconds"))
                 assertEquals("3000", db.settingDao().value("weight_step_grams"))
                 assertEquals("12", db.settingDao().value("prep_seconds"))
                 assertEquals("DARK", db.settingDao().value("theme"))
-                assertEquals("RU", db.settingDao().value("language"))
+                assertNull(db.settingDao().value("language"))
             } finally {
                 collected.stop()
             }
