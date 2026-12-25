@@ -8,6 +8,7 @@ import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.workout.LoggedSet
 import io.github.guluevruslan.bybb.core.workout.SetEditor
 import io.github.guluevruslan.bybb.data.WorkoutSet
+import io.github.guluevruslan.bybb.ui.past.MinutesDraft
 
 /** The two value fields of a set: weight or metres, then reps or seconds. */
 enum class LogField {
@@ -47,6 +48,8 @@ data class LogDraft(
     val field: LogField? = null,
     val input: LogInput? = null,
     val correction: LogCorrection? = null,
+    /** Whole minutes of a past workout's duration or activity; null for a set. */
+    val minutes: MinutesDraft? = null,
 ) {
     private val hasFirst: Boolean
         get() = kind == SetKind.WEIGHT_REPS || kind == SetKind.DISTANCE_TIME
@@ -94,10 +97,14 @@ data class LogDraft(
 
     /** The first field whose value is not valid, or null when the set can be logged. */
     val problem: LogField?
-        get() = when {
-            hasFirst && !isValid(LogField.FIRST) -> LogField.FIRST
-            !isValid(LogField.SECOND) -> LogField.SECOND
-            else -> null
+        get() = if (minutes != null) {
+            if (minutes.valid) null else LogField.SECOND
+        } else {
+            when {
+                hasFirst && !isValid(LogField.FIRST) -> LogField.FIRST
+                !isValid(LogField.SECOND) -> LogField.SECOND
+                else -> null
+            }
         }
 
     /** Steps the field down, discarding typed input. */
@@ -108,6 +115,12 @@ data class LogDraft(
 
     private fun step(field: LogField, up: Boolean): LogDraft {
         if (!hasField(field)) return this
+        val currentMinutes = minutes
+        if (currentMinutes != null) {
+            if (field != LogField.SECOND) return this
+            val next = if (up) currentMinutes.plus() else currentMinutes.minus()
+            return copy(minutes = next, input = null)
+        }
         val next: Int = when {
             isWeight(field) -> {
                 val step = weightStepGrams ?: DEFAULT_WEIGHT_STEP_GRAMS
@@ -170,6 +183,11 @@ data class LogDraft(
     fun digit(c: Char): LogDraft {
         val currentField = field ?: return this
         if (!hasField(currentField)) return this
+        val currentMinutes = minutes
+        if (currentMinutes != null) {
+            if (currentField != LogField.SECOND) return this
+            return copy(minutes = currentMinutes.digit(c))
+        }
         if (isSeconds(currentField)) {
             val draft = (input as? LogInput.Duration)?.draft ?: DurationDraft.of(values.seconds)
             val next = draft.digit(c)
@@ -189,6 +207,7 @@ data class LogDraft(
     /** Adds the decimal separator; only the weight field accepts it. */
     fun separator(): LogDraft {
         val currentField = field ?: return this
+        if (minutes != null) return this
         if (!isWeight(currentField)) return this
         val draft = (input as? LogInput.Number)?.draft ?: numberDraftFor(currentField)
         val next = draft.separator()
@@ -201,6 +220,11 @@ data class LogDraft(
     fun erase(): LogDraft {
         val currentField = field ?: return this
         if (!hasField(currentField)) return this
+        val currentMinutes = minutes
+        if (currentMinutes != null) {
+            if (currentField != LogField.SECOND) return this
+            return copy(minutes = currentMinutes.erase())
+        }
         if (isSeconds(currentField)) {
             val draft = (input as? LogInput.Duration)?.draft ?: DurationDraft.of(values.seconds)
             val next = draft.erase()
@@ -227,6 +251,10 @@ data class LogDraft(
     /** The big number in a value block. */
     fun text(field: LogField, decimalSeparator: Char = '.'): String {
         if (!hasField(field)) return "0"
+        val currentMinutes = minutes
+        if (currentMinutes != null) {
+            return if (field == LogField.SECOND) currentMinutes.text() else "0"
+        }
         if (this.field == field && input != null) {
             return when (val typed = input) {
                 is LogInput.Number -> {

@@ -38,4 +38,9 @@ interface WorkoutActions {
     suspend fun moveItem(itemId: String, toIndex: Int)
     suspend fun setNote(workoutId: String, note: String)
     suspend fun deleteFinished(id: String)
+    suspend fun setFinishedMinutes(workoutId: String, minutes: Int)
+    suspend fun addFinishedSet(itemId: String, kind: SetKind, values: SetValues, warmUp: Boolean): String
+    suspend fun correctFinishedSet(setId: String, kind: SetKind, values: SetValues, warmUp: Boolean)
+    suspend fun setFinishedActivity(itemId: String, seconds: Int)
+    suspend fun deleteFinishedSet(setId: String): Boolean
 }

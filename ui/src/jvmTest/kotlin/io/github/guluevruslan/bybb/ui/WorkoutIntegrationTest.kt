@@ -43,6 +43,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -221,6 +222,33 @@ class WorkoutIntegrationTest {
             override suspend fun deleteFinished(id: String) {
                 repository.deleteFinished(id)
             }
+
+            override suspend fun setFinishedMinutes(workoutId: String, minutes: Int) {
+                repository.setFinishedMinutes(workoutId, minutes)
+            }
+
+            override suspend fun addFinishedSet(
+                itemId: String,
+                kind: SetKind,
+                values: SetValues,
+                warmUp: Boolean,
+            ): String = repository.addFinishedSet(itemId, kind, values, warmUp)
+
+            override suspend fun correctFinishedSet(
+                setId: String,
+                kind: SetKind,
+                values: SetValues,
+                warmUp: Boolean,
+            ) {
+                repository.correctFinishedSet(setId, kind, values, warmUp)
+            }
+
+            override suspend fun setFinishedActivity(itemId: String, seconds: Int) {
+                repository.setFinishedActivity(itemId, seconds)
+            }
+
+            override suspend fun deleteFinishedSet(setId: String): Boolean =
+                repository.deleteFinishedSet(setId)
         }
 
     // Tracks the LaunchedEffect collectors inside BybbApp as they start: the
@@ -1097,6 +1125,248 @@ class WorkoutIntegrationTest {
             assertEquals(25, sets.single().seconds)
             assertEquals(0, runBlocking { secondDb.workoutDao().activeCount() })
             assertEquals(workoutId, finished.id)
+        } finally {
+            scene?.let { current -> onUiThread { runCatching { current.closeFrames() } } }
+            sceneFlows?.awaitCollected()
+            runCatching { db?.close() }
+            dir.deleteRecursively()
+            Locale.setDefault(previousLocale)
+        }
+    }
+
+    @Test
+    fun correctingAPastSetUpdatesSummaryTotalsAndRecords() {
+        val previousLocale = Locale.getDefault()
+        Locale.setDefault(ru)
+        val dir = Files.createTempDirectory("bybb-it-past").toFile()
+        val path = File(dir, "bybb.db").absolutePath
+        var db: BybbDatabase? = null
+        var scene: ImageComposeScene? = null
+        var sceneFlows: SceneFlows? = null
+        var frameTime = 0L
+        try {
+            db = openDb(path)
+            val firstDb = db
+            val programId = runBlocking {
+                ProgramRepository(firstDb).create(
+                    NewProgram(
+                        name = "Спина",
+                        color = ProgramColor.MAIN.first(),
+                        schedule = null,
+                        items = listOf(
+                            ProgramItem(
+                                id = "",
+                                exerciseId = "row",
+                                restSeconds = null,
+                                weightStepGrams = null,
+                                prepSeconds = null,
+                                plannedMinutes = null,
+                            ),
+                        ),
+                    ),
+                )
+            }
+            var dataTime = Instant.parse("2026-12-24T16:00:00Z")
+            val dataRepo = WorkoutRepository(
+                database = firstDb,
+                now = { dataTime },
+                offset = { offset },
+            )
+            val workoutId = runBlocking {
+                val earlierId = dataRepo.start(programId)
+                val earlierItemId = firstDb.workoutDao().itemsNow(earlierId).single().id
+                dataRepo.logSet(
+                    earlierItemId,
+                    SetKind.WEIGHT_REPS,
+                    SetValues(weightGrams = 60_000, reps = 8),
+                    false,
+                )
+                dataTime = Instant.parse("2026-12-24T16:10:00Z")
+                dataRepo.finish(earlierId)
+
+                dataTime = workoutNow
+                val id = dataRepo.start(programId)
+                val itemId = firstDb.workoutDao().itemsNow(id).single().id
+                dataRepo.logSet(
+                    itemId,
+                    SetKind.WEIGHT_REPS,
+                    SetValues(weightGrams = 55_000, reps = 8),
+                    false,
+                )
+                dataTime = workoutNow + 10.minutes
+                dataRepo.finish(id)
+                id
+            }
+            val itemId = runBlocking {
+                firstDb.workoutDao().itemsNow(workoutId).single().id
+            }
+
+            val currentScene = { scene }
+            val advanceFrame: () -> Unit = {
+                frameTime += FRAME_NANOS
+                scene!!.frame(frameTime)
+            }
+
+            fun render() {
+                onUiThread {
+                    advanceFrame()
+                }
+            }
+
+            fun settle() {
+                repeat(25) { render() }
+            }
+
+            fun nodes(): List<SemanticsNode> {
+                val current = scene!!
+                val result = mutableListOf<SemanticsNode>()
+                fun visit(node: SemanticsNode) {
+                    result += node
+                    node.children.forEach(::visit)
+                }
+                current.semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+                return result
+            }
+
+            fun textOf(node: SemanticsNode): String {
+                val values = if (SemanticsProperties.Text in node.config) {
+                    node.config[SemanticsProperties.Text]
+                } else {
+                    null
+                }
+                return values?.joinToString(" ") { it.text } ?: ""
+            }
+
+            fun descriptionOf(node: SemanticsNode): String {
+                val values = if (SemanticsProperties.ContentDescription in node.config) {
+                    node.config[SemanticsProperties.ContentDescription]
+                } else {
+                    null
+                }
+                return values?.joinToString(" ") ?: ""
+            }
+
+            fun visibleNode(text: String): SemanticsNode {
+                val visible = nodes().filter { node ->
+                    node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+                }
+                return visible.firstOrNull { textOf(it) == text }
+                    ?: visible.firstOrNull { textOf(it).contains(text) }
+                    ?: error("Node '$text' was not found")
+            }
+
+            fun visibleNodeByDescription(description: String): SemanticsNode {
+                val visible = nodes().filter { node ->
+                    node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+                }
+                return visible.firstOrNull { descriptionOf(it) == description }
+                    ?: error("Node with description '$description' was not found")
+            }
+
+            fun clickNode(node: SemanticsNode) {
+                onUiThread {
+                    val center: Offset = node.boundsInRoot.center
+                    scene!!.sendPointerEvent(PointerEventType.Press, center)
+                    frameTime += FRAME_NANOS
+                    scene!!.frame(frameTime)
+                    scene!!.sendPointerEvent(PointerEventType.Release, center)
+                    frameTime += FRAME_NANOS
+                    scene!!.frame(frameTime)
+                }
+            }
+
+            fun clickText(text: String) {
+                onUiThread {
+                    val node = visibleNode(text)
+                    clickNode(node)
+                }
+            }
+
+            fun clickDescription(description: String) {
+                onUiThread {
+                    val node = visibleNodeByDescription(description)
+                    clickNode(node)
+                }
+            }
+
+            val state = AppState()
+            var visibleState = state
+            val flows = SceneFlows()
+            sceneFlows = flows
+            onUiThread { scene = openScene(state, firstDb, now = { workoutNow }, flows = flows) }
+            waitUntil(currentScene, visibleState, advanceFrame, "home") {
+                nodes().any { it.boundsInRoot.width > 0f && textOf(it).isNotEmpty() }
+            }
+            onUiThread {
+                state.openHistory()
+                state.openPastWorkout(workoutId)
+            }
+            waitUntil(currentScene, visibleState, advanceFrame, "summary screen") {
+                state.screen == AppScreen.Summary
+            }
+            waitUntil(currentScene, visibleState, advanceFrame, "summary row") {
+                nodes().any { textOf(it) == "55×8" && it.boundsInRoot.width > 0f }
+            }
+            settle()
+            assertTrue(nodes().none { textOf(it) == "Новые рекорды" })
+            assertEquals("24 декабря", textOf(visibleNode("24 декабря")))
+
+            clickText("Изменить")
+            waitUntil(currentScene, visibleState, advanceFrame, "edit past screen") {
+                state.screen == AppScreen.EditPast
+            }
+            waitUntil(currentScene, visibleState, advanceFrame, "edit past title") {
+                nodes().any { textOf(it) == "Изменить тренировку" && it.boundsInRoot.width > 0f }
+            }
+            settle()
+
+            clickDescription("Тяга штанги в наклоне, подход 1: исправить")
+            waitUntil(currentScene, visibleState, advanceFrame, "correction sheet") {
+                state.pastEdit != null
+            }
+            settle()
+            clickText("55")
+            waitUntil(currentScene, visibleState, advanceFrame, "keypad") {
+                nodes().any { textOf(it) == "Далее" && it.boundsInRoot.width > 0f }
+            }
+            clickText("7")
+            clickText("0")
+            clickText("Далее")
+            clickText("Готово")
+            clickText("Сохранить")
+            waitUntil(currentScene, visibleState, advanceFrame, "sheet closed") {
+                state.pastEdit == null
+            }
+            waitUntil(currentScene, visibleState, advanceFrame, "corrected row") {
+                nodes().any { textOf(it) == "70×8" && it.boundsInRoot.width > 0f }
+            }
+            settle()
+
+            clickText("Итог тренировки")
+            waitUntil(currentScene, visibleState, advanceFrame, "summary again") {
+                state.screen == AppScreen.Summary
+            }
+            waitUntil(currentScene, visibleState, advanceFrame, "updated summary") {
+                nodes().any { textOf(it) == "70×8" && it.boundsInRoot.width > 0f }
+            }
+            settle()
+            assertEquals("70×8", textOf(visibleNode("70×8")))
+            assertEquals("1", textOf(visibleNode("1")))
+            assertEquals("подход", textOf(visibleNode("подход")))
+            assertEquals("560", textOf(visibleNode("560")))
+            assertEquals("кг поднято", textOf(visibleNode("кг поднято")))
+            assertEquals("10", textOf(visibleNode("10")))
+            assertEquals("минут", textOf(visibleNode("минут")))
+            assertEquals("Новые рекорды", textOf(visibleNode("Новые рекорды")))
+            assertEquals(
+                "Тяга штанги в наклоне: 70\u00A0кг, было 60",
+                textOf(visibleNode("Тяга штанги в наклоне: 70\u00A0кг, было 60")),
+            )
+
+            val storedSets = runBlocking { firstDb.workoutDao().setsNow(itemId) }
+            assertEquals(1, storedSets.size)
+            assertEquals(70_000, storedSets.single().weightGrams)
+            assertEquals(8, storedSets.single().reps)
         } finally {
             scene?.let { current -> onUiThread { runCatching { current.closeFrames() } } }
             sceneFlows?.awaitCollected()

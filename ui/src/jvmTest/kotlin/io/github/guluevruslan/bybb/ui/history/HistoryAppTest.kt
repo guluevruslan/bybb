@@ -151,6 +151,28 @@ class HistoryAppTest {
             onDelete(id)
         }
 
+        override suspend fun setFinishedMinutes(workoutId: String, minutes: Int) =
+            error("Not used")
+
+        override suspend fun addFinishedSet(
+            itemId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ): String = error("Not used")
+
+        override suspend fun correctFinishedSet(
+            setId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ) = error("Not used")
+
+        override suspend fun setFinishedActivity(itemId: String, seconds: Int) =
+            error("Not used")
+
+        override suspend fun deleteFinishedSet(setId: String): Boolean = error("Not used")
+
         override suspend fun start(programId: String): String = error("Not used")
         override suspend fun finish(id: String) = error("Not used")
         override suspend fun cancel(id: String) = error("Not used")

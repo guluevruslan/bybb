@@ -219,6 +219,7 @@ class HistoryScreenshotTest {
             onNote = {},
             onBack = {},
             onMenu = {},
+            onEdit = {},
         )
     }
 

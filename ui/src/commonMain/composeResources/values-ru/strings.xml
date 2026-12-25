@@ -425,4 +425,20 @@
     <string name="month_next">Следующий месяц</string>
     <string name="history_empty">Здесь появятся завершённые тренировки, а их дни в календаре окрасятся в цвет программы.</string>
     <string name="history_month_empty">В этом месяце тренировок не было.</string>
+    <string name="workout_summary">Итог тренировки</string>
+    <string name="past_duration">Длительность</string>
+    <string name="past_workout_duration">Длительность тренировки</string>
+    <string name="past_set">Подход %1$d</string>
+    <string name="past_new_set">Новый подход</string>
+    <string name="past_activity_time">Время занятия</string>
+    <string name="past_add_set">Подход</string>
+    <string name="past_add_time">Время</string>
+    <string name="past_add">Добавить</string>
+    <string name="past_set_edit_description">%1$s, подход %2$d: исправить</string>
+    <string name="past_warm_up_edit_description">%1$s, разминка: исправить</string>
+    <string name="past_add_set_description">%1$s: добавить подход</string>
+    <string name="past_add_time_description">%1$s: добавить время</string>
+    <string name="past_delete_set">Удалить подход</string>
+    <string name="past_delete_activity">Удалить занятие</string>
+    <string name="past_last_entry">Это последняя запись. Удалить можно всю тренировку, на её странице.</string>
 </resources>
