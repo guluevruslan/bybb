@@ -79,7 +79,8 @@ Agreed as plans on 24 December 2026, not designed yet.
   Every marked day is a ring with the number in the middle, divided by the colors of its workouts; planned ones are pale
   arcs. A tap on a day with several finished workouts opens their list.
   Both forms open empty; the create button works once the required fields are filled (name, and muscle group for an
-  exercise). The exercise picker opens with nothing chosen.
+  exercise). A muscle group chosen in the picker is already marked in the form of an own exercise. The exercise picker opens
+  with nothing chosen.
   An exercise added from the list or from its card is marked in the list right away, with its rest and step.
 - At most 5 workouts a day. Starting a program that is already done today first offers to edit the finished workout; a
   second one can still be started on purpose.
