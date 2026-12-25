@@ -17,6 +17,7 @@ import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.FinishedWorkout
 import io.github.guluevruslan.bybb.data.HistoryWorkout
+import io.github.guluevruslan.bybb.data.NewExercise
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
@@ -30,6 +31,7 @@ import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.WorkoutActions
 import io.github.guluevruslan.bybb.ui.log.LogDraft
 import io.github.guluevruslan.bybb.ui.log.LogField
+import io.github.guluevruslan.bybb.ui.picker.PickerGroup
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.testScene
@@ -145,15 +147,18 @@ class PastEditAppTest {
         private val finishedFlow: MutableStateFlow<FinishedWorkout?>,
     ) : WorkoutActions {
         val minutesCalls = mutableListOf<MinutesCall>()
+        val itemCalls = mutableListOf<Pair<String, String>>()
         val addCalls = mutableListOf<AddCall>()
         val correctCalls = mutableListOf<CorrectCall>()
         val activityCalls = mutableListOf<ActivityCall>()
         val deleteCalls = mutableListOf<String>()
+        val order = mutableListOf<String>()
         val calls: Int
-            get() = minutesCalls.size + addCalls.size + correctCalls.size +
+            get() = minutesCalls.size + itemCalls.size + addCalls.size + correctCalls.size +
                 activityCalls.size + deleteCalls.size
         var gate: CompletableDeferred<Unit>? = null
         var error: Exception? = null
+        var setErrorOnce: Exception? = null
         var deleteResult: Boolean = true
         private var nextId = 0
 
@@ -178,6 +183,35 @@ class PastEditAppTest {
             }
         }
 
+        override suspend fun addFinishedItem(workoutId: String, exerciseId: String): String {
+            itemCalls += workoutId to exerciseId
+            order += "item:$exerciseId"
+            pause()
+            val current = finishedFlow.value
+            if (current == null || current.id != workoutId) {
+                throw IllegalArgumentException("Finished workout $workoutId does not exist")
+            }
+            val existing = current.items.firstOrNull { it.exerciseId == exerciseId }?.id
+            if (existing != null) return existing
+            val id = "new-item-${nextId++}"
+            update { workout ->
+                workout.copy(
+                    items = workout.items + WorkoutItem(
+                        id = id,
+                        exerciseId = exerciseId,
+                        restSeconds = null,
+                        weightStepGrams = null,
+                        prepSeconds = null,
+                        plannedMinutes = null,
+                        done = true,
+                        sets = emptyList(),
+                        last = null,
+                    ),
+                )
+            }
+            return id
+        }
+
         override suspend fun addFinishedSet(
             itemId: String,
             kind: SetKind,
@@ -185,7 +219,12 @@ class PastEditAppTest {
             warmUp: Boolean,
         ): String {
             addCalls += AddCall(itemId, kind, values, warmUp)
+            order += "set:$itemId"
             pause()
+            setErrorOnce?.let {
+                setErrorOnce = null
+                throw it
+            }
             val id = "added-${nextId++}"
             update { workout ->
                 workout.copy(
@@ -224,6 +263,7 @@ class PastEditAppTest {
 
         override suspend fun setFinishedActivity(itemId: String, seconds: Int) {
             activityCalls += ActivityCall(itemId, seconds)
+            order += "activity:$itemId"
             pause()
             update { workout ->
                 workout.copy(
@@ -401,6 +441,26 @@ class PastEditAppTest {
                 ),
             ),
         )
+        private var nextOwn = 0
+        private val createExercise: suspend (NewExercise) -> String = { new ->
+            val id = "own:new${nextOwn++}"
+            val activity = new.section == CatalogSection.ACTIVITY
+            val entry = CatalogExercise(
+                id = id,
+                section = new.section,
+                group = if (activity) null else new.group,
+                kind = if (activity) SetKind.TIME else new.kind,
+                equipment = Equipment.NONE,
+                move = new.move ?: if (activity) "yoga" else "row",
+                nameEn = new.name,
+                nameRu = new.name,
+                synonyms = emptyList(),
+                own = true,
+                color = new.color,
+            )
+            ownExercises.value = ownExercises.value + entry
+            id
+        }
         private val programs = MutableStateFlow(emptyList<Program>())
         private val workout = MutableStateFlow<Workout?>(null)
         private val notes = MutableStateFlow<Map<String, String>>(emptyMap())
@@ -418,7 +478,7 @@ class PastEditAppTest {
                 workout = workout,
                 exerciseNotes = notes,
                 actions = NoProgramActions,
-                createExercise = { error("Not used") },
+                createExercise = createExercise,
                 workoutActions = actions,
                 today = LocalDate(2026, 12, 24),
                 dark = false,
@@ -456,6 +516,11 @@ class PastEditAppTest {
         fun nodeByDescription(description: String): SemanticsNode = findNode(
             "Node with description '$description' was not found",
         ) { node -> node.description() == description }
+
+        fun nodeByTextStarting(prefix: String): SemanticsNode = findNode(
+            "Node starting with '$prefix' was not found; texts: " +
+                "${scene.nodes().map { it.text() }.filter { it.isNotEmpty() }}",
+        ) { node -> node.text().startsWith(prefix) }
 
         private fun findNode(errorMessage: String, predicate: (SemanticsNode) -> Boolean): SemanticsNode {
             fun candidate(): SemanticsNode? =
@@ -547,6 +612,74 @@ class PastEditAppTest {
         fun save(label: String = "Сохранить") {
             clickText(label)
             waitUntil { state.pastEdit == null }
+            settle()
+        }
+
+        fun scrollUntilText(text: String): SemanticsNode {
+            repeat(80) {
+                scene.nodes().firstOrNull { it.text() == text && visible(it) }?.let { return it }
+                scene.sendPointerEvent(
+                    eventType = PointerEventType.Scroll,
+                    position = Offset(width / 2f, height / 2f),
+                    scrollDelta = Offset(0f, 10f),
+                )
+                clock.settle(scene)
+            }
+            return nodeByText(text)
+        }
+
+        fun scrollUntilDescription(description: String): SemanticsNode {
+            repeat(80) {
+                scene.nodes().firstOrNull {
+                    it.description() == description && visible(it)
+                }?.let { return it }
+                scene.sendPointerEvent(
+                    eventType = PointerEventType.Scroll,
+                    position = Offset(width / 2f, height / 2f),
+                    scrollDelta = Offset(0f, 10f),
+                )
+                clock.settle(scene)
+            }
+            return nodeByDescription(description)
+        }
+
+        fun scrollUntilTextStarting(prefix: String): SemanticsNode {
+            repeat(80) {
+                scene.nodes().firstOrNull {
+                    it.text().startsWith(prefix) && visible(it)
+                }?.let { return it }
+                scene.sendPointerEvent(
+                    eventType = PointerEventType.Scroll,
+                    position = Offset(width / 2f, height / 2f),
+                    scrollDelta = Offset(0f, 10f),
+                )
+                clock.settle(scene)
+            }
+            return nodeByTextStarting(prefix)
+        }
+
+        fun openAddPicker() {
+            clickText("Добавить упражнение")
+            waitUntil { state.screen == AppScreen.Picker && state.pickerForPast }
+            waitUntil { scene.nodes().any { it.text() == "Упражнения" } }
+            waitUntil { scene.nodes().any { it.text().contains("Для тренировки") } }
+            settle()
+        }
+
+        fun openAddFromPicker(name: String, activity: Boolean = false) {
+            openAddPicker()
+            if (activity) {
+                clickText("Занятия")
+                waitUntil { state.section == CatalogSection.ACTIVITY }
+                settle()
+            }
+            click(scrollUntilDescription("Добавить: $name"))
+            waitUntil { state.pastEdit != null && state.screen == AppScreen.EditPast }
+            waitUntil {
+                scene.nodes().any {
+                    it.text() == "Новый подход" || it.text() == "Время занятия"
+                }
+            }
             settle()
         }
     }
@@ -1362,6 +1495,521 @@ class PastEditAppTest {
         h.nodeByDescription("Тяга штанги в наклоне, подход 1: исправить")
         assertTrue(h.scene.nodes().none { it.text() == "missing" })
         assertEquals("61 минута", h.nodeContaining("Длительность").text().substringAfter("Длительность "))
+    }
+
+    @Test
+    fun addExerciseButtonOpensPastPickerWithInWorkoutMarksAndNoChosen() = withHarness { h ->
+        h.openEdit()
+        val add = h.nodeByText("Добавить упражнение")
+        assertTrue(add.boundsInRoot.height >= 48f)
+
+        h.openAddPicker()
+        assertTrue(h.scene.nodes().any { it.text() == "Для тренировки «Спина»" })
+        assertTrue(h.scene.nodes().none { it.text().contains("Готово") })
+        assertTrue(h.scene.nodes().none { it.description().startsWith("Убрать:") })
+        assertTrue(
+            h.scene.nodes().any {
+                it.text().startsWith("Подтягивания") &&
+                    it.text().contains("Есть в тренировке")
+            },
+        )
+        h.scrollUntilDescription("Добавить: Подтягивания")
+
+        h.state.query = "жим"
+        h.settle()
+        h.waitUntil { h.scene.nodes().any { it.text().startsWith("Жим лёжа") } }
+        h.settle()
+        assertTrue(
+            h.scene.nodes().any {
+                it.text().startsWith("Жим лёжа") &&
+                    !it.text().contains("Есть в тренировке")
+            },
+        )
+        assertTrue(h.scene.nodes().none { it.text().contains("Есть в тренировке") })
+
+        h.state.query = "тяга"
+        h.settle()
+        h.waitUntil { h.scene.nodes().any { it.text().startsWith("Тяга штанги в наклоне") } }
+        h.settle()
+        assertTrue(
+            h.scene.nodes().any {
+                it.text().startsWith("Тяга штанги в наклоне") &&
+                    it.text().contains("Есть в тренировке")
+            },
+        )
+    }
+
+    @Test
+    fun addNewExerciseShowsSheetWritesOnlyOnAddAndScrollsToNewRow() = withHarness { h ->
+        h.openEdit()
+        h.openAddFromPicker("Жим лёжа")
+        assertEquals(PastTarget.New("bench"), h.state.pastEdit?.target)
+        assertTrue(h.scene.nodes().any { it.text() == "Жим лёжа" })
+        assertTrue(h.scene.nodes().any { it.text() == "Новый подход" })
+        assertTrue(h.scene.nodes().any { it.text() == "Добавить" })
+        assertTrue(h.scene.nodes().none { it.text() == "Удалить подход" })
+        h.warmUpNode()
+        assertTrue(h.scene.nodes().none { it.text() == "Добавить упражнение" })
+        assertEquals(0, h.actions.calls)
+
+        // Closing without adding writes nothing and adds no row.
+        h.clock.click(h.scene, 195f, 16f)
+        h.settle()
+        assertNull(h.state.pastEdit)
+        assertEquals(AppScreen.EditPast, h.state.screen)
+        assertEquals(0, h.actions.calls)
+        assertTrue(h.scene.nodes().none { it.text() == "Жим лёжа" })
+
+        // Back also closes the sheet without writing.
+        h.openAddFromPicker("Жим лёжа")
+        h.state.back()
+        h.settle()
+        assertNull(h.state.pastEdit)
+        assertEquals(0, h.actions.calls)
+        assertTrue(h.scene.nodes().none { it.text() == "Жим лёжа" })
+
+        h.openAddFromPicker("Жим лёжа")
+        h.clickText("Добавить")
+        h.waitUntil { h.state.pastEdit == null }
+        h.settle()
+        assertEquals(listOf("w1" to "bench"), h.actions.itemCalls)
+        val call = h.actions.addCalls.single()
+        assertEquals(SetKind.WEIGHT_REPS, call.kind)
+        assertEquals(SetValues(weightGrams = 20_000, reps = 10), call.values)
+        assertEquals(false, call.warmUp)
+        assertEquals(listOf("item:bench", "set:${call.itemId}"), h.actions.order)
+        h.waitUntil {
+            h.scene.nodes().any { it.text() == "Жим лёжа" && it.boundsInRoot.height > 0f }
+        }
+        h.waitUntil {
+            h.scene.nodes().any { it.text() == "20×10" && it.boundsInRoot.height > 0f }
+        }
+    }
+
+    @Test
+    fun addFromCardOpensTheSameNewExerciseSheet() = withHarness { h ->
+        h.openEdit()
+        h.openAddPicker()
+        h.click(h.scrollUntilTextStarting("Жим лёжа"))
+        h.waitUntil { h.state.screen == AppScreen.Card }
+        h.waitUntil { h.scene.nodes().any { it.text() == "Добавить в тренировку" } }
+        h.settle()
+        h.clickText("Добавить в тренировку")
+        h.waitUntil {
+            h.state.screen == AppScreen.EditPast &&
+                h.state.pastEdit?.target == PastTarget.New("bench")
+        }
+        h.waitUntil { h.scene.nodes().any { it.text() == "Новый подход" } }
+        h.settle()
+        assertEquals(0, h.actions.calls)
+        h.clickText("Добавить")
+        h.waitUntil { h.state.pastEdit == null }
+        h.settle()
+        assertEquals(listOf("w1" to "bench"), h.actions.itemCalls)
+        assertEquals(1, h.actions.addCalls.size)
+        h.waitUntil {
+            h.scene.nodes().any { it.text() == "Жим лёжа" && it.boundsInRoot.height > 0f }
+        }
+    }
+
+    @Test
+    fun addOwnExerciseAndOwnActivityFromPastPicker() = withHarness { h ->
+        h.openEdit()
+        h.openAddPicker()
+        h.click(h.scrollUntilText("Создать своё упражнение"))
+        h.waitUntil { h.state.screen == AppScreen.OwnExercise }
+        h.settle()
+        h.state.own = h.state.own.copy(name = "Мой тренажёр")
+        h.render()
+        h.clickText("Спина")
+        h.waitUntil { h.state.own.group == MuscleGroup.BACK }
+        h.settle()
+        h.clickText("Создать упражнение")
+        h.waitUntil { h.state.pastEdit?.target == PastTarget.New("own:new0") }
+        h.waitUntil { h.state.screen == AppScreen.EditPast }
+        h.waitUntil { h.scene.nodes().any { it.text() == "Новый подход" } }
+        h.settle()
+        assertTrue(h.scene.nodes().any { it.text() == "Мой тренажёр" })
+        h.clickText("Добавить")
+        h.waitUntil { h.state.pastEdit == null }
+        h.settle()
+        assertEquals(listOf("w1" to "own:new0"), h.actions.itemCalls)
+        assertEquals(1, h.actions.addCalls.size)
+        h.waitUntil {
+            h.scene.nodes().any { it.text() == "Мой тренажёр" && it.boundsInRoot.height > 0f }
+        }
+
+        h.openAddPicker()
+        h.clickText("Занятия")
+        h.waitUntil { h.state.section == CatalogSection.ACTIVITY }
+        h.settle()
+        h.click(h.scrollUntilText("Создать своё занятие"))
+        h.waitUntil { h.state.screen == AppScreen.OwnExercise }
+        h.settle()
+        h.state.own = h.state.own.copy(name = "Своё занятие")
+        h.render()
+        h.settle()
+        h.clickText("Создать занятие")
+        h.waitUntil { h.state.pastEdit?.target == PastTarget.New("own:new1") }
+        h.waitUntil { h.state.screen == AppScreen.EditPast }
+        h.waitUntil { h.scene.nodes().any { it.text() == "Время занятия" } }
+        h.settle()
+        assertTrue(h.scene.nodes().any { it.text() == "Своё занятие" })
+        assertTrue(h.scene.nodes().none { it.text() == "Разминка" })
+        assertTrue(h.scene.nodes().any { it.text() == "30" })
+        assertEquals(1, h.actions.itemCalls.size)
+        h.clickText("Добавить")
+        h.waitUntil { h.state.pastEdit == null }
+        h.settle()
+        assertEquals(
+            listOf("w1" to "own:new0", "w1" to "own:new1"),
+            h.actions.itemCalls,
+        )
+        val call = h.actions.activityCalls.single()
+        assertEquals(1800, call.seconds)
+        assertEquals(
+            listOf("item:own:new1", "activity:${call.itemId}"),
+            h.actions.order.filter { !it.startsWith("set:") }.takeLast(2),
+        )
+        h.waitUntil {
+            h.scene.nodes().any { it.text() == "Своё занятие" && it.boundsInRoot.height > 0f }
+        }
+    }
+
+    @Test
+    fun addNewActivityDefaultsToThirtyMinutesAndWritesSeconds() = withHarness { h ->
+        h.openEdit()
+        h.openAddFromPicker("Бег", activity = true)
+        assertEquals(PastTarget.New("run"), h.state.pastEdit?.target)
+        assertTrue(h.scene.nodes().any { it.text() == "Бег" })
+        assertTrue(h.scene.nodes().any { it.text() == "Время занятия" })
+        assertTrue(h.scene.nodes().any { it.text() == "30" })
+        assertTrue(h.scene.nodes().none { it.text() == "Разминка" })
+        assertTrue(h.scene.nodes().none { it.text() == "Удалить занятие" })
+        h.clickDescription("Минуты: Больше")
+        h.waitUntil { h.scene.nodes().any { it.text() == "35" } }
+        h.clickText("Добавить")
+        h.waitUntil { h.state.pastEdit == null }
+        h.settle()
+        assertEquals(listOf("w1" to "run"), h.actions.itemCalls)
+        val call = h.actions.activityCalls.single()
+        assertEquals(2100, call.seconds)
+        assertEquals(listOf("item:run", "activity:${call.itemId}"), h.actions.order)
+        h.waitUntil {
+            h.scene.nodes().any { it.text() == "Бег" && it.boundsInRoot.height > 0f }
+        }
+        h.waitUntil { h.scene.nodes().any { it.text() == "35 минут" } }
+    }
+
+    @Test
+    fun addExerciseAlreadyInWorkoutOpensNewSetOrActivityCorrection() = withHarness { h ->
+        h.openEdit()
+        h.openAddFromPicker("Подтягивания")
+        assertEquals(PastTarget.Set("i-pullup", null), h.state.pastEdit?.target)
+        assertTrue(h.scene.nodes().any { it.text() == "Подтягивания" })
+        assertTrue(h.scene.nodes().any { it.text() == "Новый подход" })
+        assertTrue(h.scene.nodes().none { it.text() == "Удалить подход" })
+        h.clickText("Добавить")
+        h.waitUntil { h.state.pastEdit == null }
+        h.settle()
+        assertEquals(0, h.actions.itemCalls.size)
+        assertEquals(
+            AddCall("i-pullup", SetKind.REPS, SetValues(reps = 10), false),
+            h.actions.addCalls.single(),
+        )
+
+        h.openAddFromPicker("Приседание со штангой")
+        assertEquals(PastTarget.Set("i-squat", null), h.state.pastEdit?.target)
+        assertTrue(h.scene.nodes().any { it.text() == "Новый подход" })
+        h.clickText("Добавить")
+        h.waitUntil { h.state.pastEdit == null }
+        h.settle()
+        assertEquals(
+            AddCall(
+                "i-squat",
+                SetKind.WEIGHT_REPS,
+                SetValues(weightGrams = 20_000, reps = 10),
+                false,
+            ),
+            h.actions.addCalls.last(),
+        )
+
+        // An activity that already has a time opens its correction.
+        h.openAddFromPicker("Йога", activity = true)
+        assertEquals(PastTarget.Activity("i-yoga"), h.state.pastEdit?.target)
+        assertTrue(h.scene.nodes().any { it.text() == "Время занятия" })
+        assertTrue(h.scene.nodes().any { it.text() == "30" })
+        assertTrue(h.scene.nodes().any { it.text() == "Удалить занятие" })
+        h.clickDescription("Минуты: Больше")
+        h.waitUntil { h.scene.nodes().any { it.text() == "35" } }
+        h.save(label = "Сохранить")
+        assertEquals(ActivityCall("i-yoga", 2100), h.actions.activityCalls.single())
+        h.waitUntil {
+            h.scene.nodes().any { it.description() == "Йога, подход 1: исправить" }
+        }
+    }
+
+    @Test
+    fun doubleTapOnAddWritesOnce() = withHarness { h ->
+        h.actions.gate = CompletableDeferred()
+        h.openEdit()
+        h.openAddFromPicker("Жим лёжа")
+        h.clickText("Добавить")
+        assertEquals(1, h.actions.itemCalls.size)
+        assertNotNull(h.state.pastEdit)
+        h.clickText("Добавить")
+        assertEquals(1, h.actions.itemCalls.size)
+        assertNotNull(h.state.pastEdit)
+        h.actions.gate?.complete(Unit)
+        h.waitUntil { h.state.pastEdit == null }
+        h.settle()
+        assertEquals(1, h.actions.itemCalls.size)
+        assertEquals(1, h.actions.addCalls.size)
+        assertEquals(
+            listOf("item:bench", "set:${h.actions.addCalls.single().itemId}"),
+            h.actions.order,
+        )
+    }
+
+    @Test
+    fun errorKeepsNewSheetAndSecondTryReusesTheItem() = withHarness { h ->
+        h.actions.setErrorOnce = IllegalStateException("No write")
+        h.openEdit()
+        h.openAddFromPicker("Жим лёжа")
+        h.clickText("Добавить")
+        h.waitUntil {
+            h.scene.nodes().any { it.text() == "Не удалось сохранить изменения" }
+        }
+        assertEquals(1, h.actions.itemCalls.size)
+        assertEquals(1, h.actions.addCalls.size)
+        assertNotNull(h.state.pastEdit)
+        assertTrue(h.scene.nodes().any { it.text() == "Жим лёжа" })
+        assertEquals(1, h.finishedFlow.value!!.items.count { it.exerciseId == "bench" })
+
+        h.clickText("Добавить")
+        h.waitUntil { h.state.pastEdit == null }
+        h.settle()
+        assertEquals(2, h.actions.itemCalls.size)
+        assertEquals(2, h.actions.addCalls.size)
+        assertEquals(h.actions.addCalls[0].itemId, h.actions.addCalls[1].itemId)
+        assertEquals(1, h.finishedFlow.value!!.items.count { it.exerciseId == "bench" })
+        val bench = h.finishedFlow.value!!.items.first { it.exerciseId == "bench" }
+        assertEquals(1, bench.sets.size)
+    }
+
+    @Test
+    fun backFromCardOwnAndPickerReturnsToEditPastThenSummary() = withHarness { h ->
+        h.openEdit()
+        h.openAddPicker()
+        h.click(h.scrollUntilTextStarting("Жим лёжа"))
+        h.waitUntil { h.state.screen == AppScreen.Card }
+        h.settle()
+        assertEquals(
+            listOf(
+                "Home",
+                "Home/History",
+                "Home/History/Summary:w1",
+                "Home/History/Summary:w1/EditPast:w1",
+                "Home/History/Summary:w1/EditPast:w1/Picker",
+                "Home/History/Summary:w1/EditPast:w1/Picker/Card:bench",
+            ),
+            h.state.screenPaths,
+        )
+        assertEquals(h.state.screenPaths.size, h.state.screenPaths.toSet().size)
+        h.state.back()
+        h.settle()
+        assertEquals(AppScreen.Picker, h.state.screen)
+        h.state.back()
+        h.settle()
+        assertEquals(AppScreen.EditPast, h.state.screen)
+        assertEquals(0, h.actions.calls)
+
+        h.openAddPicker()
+        h.click(h.scrollUntilText("Создать своё упражнение"))
+        h.waitUntil { h.state.screen == AppScreen.OwnExercise }
+        h.settle()
+        assertTrue(
+            h.state.screenPaths.last().startsWith(
+                "Home/History/Summary:w1/EditPast:w1/Picker/Own:",
+            ),
+        )
+        assertEquals(h.state.screenPaths.size, h.state.screenPaths.toSet().size)
+        h.state.back()
+        h.settle()
+        assertEquals(AppScreen.Picker, h.state.screen)
+        h.state.back()
+        h.settle()
+        assertEquals(AppScreen.EditPast, h.state.screen)
+        h.state.back()
+        h.settle()
+        assertEquals(AppScreen.Summary, h.state.screen)
+        assertEquals(
+            listOf("Home", "Home/History", "Home/History/Summary:w1"),
+            h.state.screenPaths,
+        )
+        assertEquals(0, h.actions.calls)
+    }
+
+    @Test
+    fun restoreKeepsPickerAboveEditPastAndNewSheetValues() {
+        val state = AppState()
+        state.openHistory()
+        state.openPastWorkout("w1")
+        state.openEditPast()
+        state.openPicker()
+        assertEquals(AppScreen.Picker, state.screen)
+        assertTrue(state.pickerForPast)
+        state.query = "жим"
+        state.section = CatalogSection.ACTIVITY
+        state.group = PickerGroup.LEGS
+        assertEquals(state.screenPaths.size, state.screenPaths.toSet().size)
+        val restoredPicker = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+        assertEquals(AppScreen.Picker, restoredPicker.screen)
+        assertTrue(restoredPicker.pickerForPast)
+        assertEquals("жим", restoredPicker.query)
+        assertEquals(CatalogSection.ACTIVITY, restoredPicker.section)
+        assertEquals(PickerGroup.LEGS, restoredPicker.group)
+        assertEquals(state.screenPaths, restoredPicker.screenPaths)
+        restoredPicker.back()
+        assertEquals(AppScreen.EditPast, restoredPicker.screen)
+
+        val sheetState = AppState()
+        sheetState.openHistory()
+        sheetState.openPastWorkout("w1")
+        sheetState.openEditPast()
+        sheetState.openPastEdit(
+            PastTarget.New("bench"),
+            newPastDraft("bench", SetKind.WEIGHT_REPS, false),
+        )
+        sheetState.changePastDraft(
+            assertNotNull(sheetState.pastEdit).draft.open(LogField.FIRST).digit('7'),
+        )
+        val restoredSheet = assertNotNull(AppState.Saver.restore(assertNotNull(save(sheetState))))
+        assertEquals(PastTarget.New("bench"), restoredSheet.pastEdit?.target)
+        val draft = assertNotNull(restoredSheet.pastEdit).draft
+        assertEquals(LogField.FIRST, draft.field)
+        assertEquals(7000, draft.values.weightGrams)
+        assertEquals(10, draft.values.reps)
+        assertNull(draft.problem)
+
+        val activityState = AppState()
+        activityState.openHistory()
+        activityState.openPastWorkout("w1")
+        activityState.openEditPast()
+        activityState.openPastEdit(
+            PastTarget.New("run"),
+            newPastDraft("run", SetKind.TIME, true),
+        )
+        activityState.changePastDraft(
+            assertNotNull(activityState.pastEdit).draft.open(LogField.SECOND).digit('4'),
+        )
+        val restoredActivity = assertNotNull(
+            AppState.Saver.restore(assertNotNull(save(activityState))),
+        )
+        assertEquals(PastTarget.New("run"), restoredActivity.pastEdit?.target)
+        val activityDraft = assertNotNull(restoredActivity.pastEdit).draft
+        assertEquals(LogField.SECOND, activityDraft.field)
+        assertEquals(4, activityDraft.minutes?.value)
+        assertEquals("4", activityDraft.text(LogField.SECOND))
+    }
+
+    @Test
+    fun workoutDeletedWhileScreensAboveEditPastGoToHistoryOnce() {
+        withHarness { h ->
+            h.openEdit()
+            h.openAddPicker()
+            h.finishedFlow.value = null
+            h.waitUntil { h.state.screen == AppScreen.History }
+            h.settle()
+            assertEquals(listOf("Home", "Home/History"), h.state.screenPaths)
+            assertNull(h.state.summaryWorkoutId)
+            assertNull(h.state.pastEdit)
+            assertTrue(h.state.canGoBack)
+            repeat(20) { h.render() }
+            assertEquals(AppScreen.History, h.state.screen)
+        }
+        withHarness { h ->
+            h.openEdit()
+            h.openAddPicker()
+            h.click(h.scrollUntilTextStarting("Жим лёжа"))
+            h.waitUntil { h.state.screen == AppScreen.Card }
+            h.settle()
+            h.finishedFlow.value = null
+            h.waitUntil { h.state.screen == AppScreen.History }
+            h.settle()
+            assertEquals(listOf("Home", "Home/History"), h.state.screenPaths)
+            repeat(20) { h.render() }
+            assertEquals(AppScreen.History, h.state.screen)
+        }
+        withHarness { h ->
+            h.openEdit()
+            h.openAddPicker()
+            h.click(h.scrollUntilText("Создать своё упражнение"))
+            h.waitUntil { h.state.screen == AppScreen.OwnExercise }
+            h.settle()
+            val token = h.state.ownId
+            h.finishedFlow.value = null
+            h.waitUntil { h.state.screen == AppScreen.History }
+            h.settle()
+            assertEquals(listOf("Home", "Home/History"), h.state.screenPaths)
+            h.state.finishOwn(token, "own:late")
+            assertEquals(AppScreen.History, h.state.screen)
+            assertNull(h.state.pastEdit)
+            assertNull(h.state.summaryWorkoutId)
+            repeat(20) { h.render() }
+            assertEquals(AppScreen.History, h.state.screen)
+        }
+    }
+
+    @Test
+    fun pickersOfProgramAndRunningWorkoutKeepTheirFlags() {
+        val newProgram = AppState()
+        newProgram.openNewProgram()
+        newProgram.openPicker()
+        assertFalse(newProgram.pickerForProgram)
+        assertFalse(newProgram.pickerForPast)
+        assertFalse(newProgram.pickerForWorkout)
+
+        val program = AppState()
+        program.openProgram("p1")
+        program.openPicker()
+        assertTrue(program.pickerForProgram)
+        assertFalse(program.pickerForPast)
+
+        val workout = AppState()
+        workout.openWorkout("w1")
+        workout.openPicker()
+        assertTrue(workout.pickerForWorkout)
+        assertFalse(workout.pickerForPast)
+        workout.back()
+        workout.openEditWorkout()
+        workout.openPicker()
+        assertTrue(workout.pickerForWorkout)
+        assertTrue(workout.pickerForEditWorkout)
+        assertFalse(workout.pickerForPast)
+
+        val past = AppState()
+        past.openHistory()
+        past.openPastWorkout("w1")
+        past.openEditPast()
+        past.openPastEdit(
+            PastTarget.Duration,
+            LogDraft(
+                itemId = "w1",
+                kind = SetKind.REPS,
+                weightStepGrams = null,
+                values = SetValues(),
+                minutes = MinutesDraft.of(61),
+            ),
+        )
+        past.openPicker()
+        assertEquals(AppScreen.EditPast, past.screen)
+        past.closePastEdit()
+        past.openPicker()
+        assertEquals(AppScreen.Picker, past.screen)
+        assertTrue(past.pickerForPast)
+        assertFalse(past.pickerForProgram)
+        assertFalse(past.pickerForWorkout)
     }
 
     private fun save(state: AppState): Any? =

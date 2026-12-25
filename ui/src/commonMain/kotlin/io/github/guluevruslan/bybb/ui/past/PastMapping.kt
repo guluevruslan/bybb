@@ -3,6 +3,9 @@ package io.github.guluevruslan.bybb.ui.past
 import androidx.compose.runtime.Composable
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.model.CatalogSection
+import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.workout.SetEditor
 import io.github.guluevruslan.bybb.data.FinishedWorkout
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.log_warm_up
@@ -35,6 +38,9 @@ sealed interface PastTarget {
     data object Duration : PastTarget
     data class Set(val itemId: String, val setId: String?) : PastTarget
     data class Activity(val itemId: String) : PastTarget
+
+    /** An exercise or activity that is not in the workout yet. */
+    data class New(val exerciseId: String) : PastTarget
 }
 
 /** The open correction sheet: its target and the editable draft. */
@@ -79,6 +85,20 @@ data class PastSheetState(
 
 /** Minutes of an activity as the set text rounds them, at least one. */
 fun activityMinutes(seconds: Int): Int = ((seconds + 30) / 60).coerceAtLeast(1)
+
+/** The correction draft of an exercise or activity that is not in the workout yet. */
+fun newPastDraft(exerciseId: String, kind: SetKind, activity: Boolean): LogDraft = LogDraft(
+    itemId = exerciseId,
+    kind = kind,
+    weightStepGrams = null,
+    values = if (activity) {
+        SetValues()
+    } else {
+        SetEditor.preparedValues(kind, emptyList(), emptyList())
+    },
+    warmUp = false,
+    minutes = if (activity) MinutesDraft.of(30) else null,
+)
 
 @Composable
 fun editPastState(
@@ -160,6 +180,23 @@ fun pastSheetState(
             deleteText = null,
             saveText = saveText,
         )
+
+        is PastTarget.New -> {
+            val entry = library.byId(target.exerciseId) ?: return null
+            val activity = entry.section == CatalogSection.ACTIVITY
+            PastSheetState(
+                title = entry.name(language),
+                subtitle = if (activity) {
+                    stringResource(Res.string.past_activity_time)
+                } else {
+                    stringResource(Res.string.past_new_set)
+                },
+                canWarmUp = !activity,
+                canDelete = false,
+                deleteText = null,
+                saveText = stringResource(Res.string.past_add),
+            )
+        }
 
         is PastTarget.Activity -> {
             val item = workout.items.firstOrNull { it.id == target.itemId } ?: return null

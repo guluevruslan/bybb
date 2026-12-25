@@ -19,6 +19,7 @@ import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.ProgramRepository
 import io.github.guluevruslan.bybb.data.WorkoutRepository
+import io.github.guluevruslan.bybb.ui.past.PastTarget
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.onUiThread
@@ -226,6 +227,11 @@ class WorkoutIntegrationTest {
             override suspend fun setFinishedMinutes(workoutId: String, minutes: Int) {
                 repository.setFinishedMinutes(workoutId, minutes)
             }
+
+            override suspend fun addFinishedItem(
+                workoutId: String,
+                exerciseId: String,
+            ): String = repository.addFinishedItem(workoutId, exerciseId)
 
             override suspend fun addFinishedSet(
                 itemId: String,
@@ -1367,6 +1373,237 @@ class WorkoutIntegrationTest {
             assertEquals(1, storedSets.size)
             assertEquals(70_000, storedSets.single().weightGrams)
             assertEquals(8, storedSets.single().reps)
+        } finally {
+            scene?.let { current -> onUiThread { runCatching { current.closeFrames() } } }
+            sceneFlows?.awaitCollected()
+            runCatching { db?.close() }
+            dir.deleteRecursively()
+            Locale.setDefault(previousLocale)
+        }
+    }
+
+    @Test
+    fun addingAForgottenExerciseUpdatesSummaryAndTotals() {
+        val previousLocale = Locale.getDefault()
+        Locale.setDefault(ru)
+        val dir = Files.createTempDirectory("bybb-it-add").toFile()
+        val path = File(dir, "bybb.db").absolutePath
+        var db: BybbDatabase? = null
+        var scene: ImageComposeScene? = null
+        var sceneFlows: SceneFlows? = null
+        var frameTime = 0L
+        try {
+            db = openDb(path)
+            val firstDb = db
+            val programId = runBlocking {
+                ProgramRepository(firstDb).create(
+                    NewProgram(
+                        name = "Спина",
+                        color = ProgramColor.MAIN.first(),
+                        schedule = null,
+                        items = listOf(
+                            ProgramItem(
+                                id = "",
+                                exerciseId = "row",
+                                restSeconds = null,
+                                weightStepGrams = null,
+                                prepSeconds = null,
+                                plannedMinutes = null,
+                            ),
+                        ),
+                    ),
+                )
+            }
+            var dataTime = workoutNow
+            val dataRepo = WorkoutRepository(
+                database = firstDb,
+                now = { dataTime },
+                offset = { offset },
+            )
+            val workoutId = runBlocking {
+                val id = dataRepo.start(programId)
+                val itemId = firstDb.workoutDao().itemsNow(id).single().id
+                dataRepo.logSet(
+                    itemId,
+                    SetKind.WEIGHT_REPS,
+                    SetValues(weightGrams = 55_000, reps = 8),
+                    false,
+                )
+                dataTime = workoutNow + 10.minutes
+                dataRepo.finish(id)
+                id
+            }
+
+            val currentScene = { scene }
+            val advanceFrame: () -> Unit = {
+                frameTime += FRAME_NANOS
+                scene!!.frame(frameTime)
+            }
+
+            fun render() {
+                onUiThread {
+                    advanceFrame()
+                }
+            }
+
+            fun settle() {
+                repeat(25) { render() }
+            }
+
+            fun nodes(): List<SemanticsNode> {
+                val current = scene!!
+                val result = mutableListOf<SemanticsNode>()
+                fun visit(node: SemanticsNode) {
+                    result += node
+                    node.children.forEach(::visit)
+                }
+                current.semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+                return result
+            }
+
+            fun textOf(node: SemanticsNode): String {
+                val values = if (SemanticsProperties.Text in node.config) {
+                    node.config[SemanticsProperties.Text]
+                } else {
+                    null
+                }
+                return values?.joinToString(" ") { it.text } ?: ""
+            }
+
+            fun descriptionOf(node: SemanticsNode): String {
+                val values = if (SemanticsProperties.ContentDescription in node.config) {
+                    node.config[SemanticsProperties.ContentDescription]
+                } else {
+                    null
+                }
+                return values?.joinToString(" ") ?: ""
+            }
+
+            fun visibleNode(text: String): SemanticsNode {
+                val visible = nodes().filter { node ->
+                    node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+                }
+                return visible.firstOrNull { textOf(it) == text }
+                    ?: visible.firstOrNull { textOf(it).contains(text) }
+                    ?: error("Node '$text' was not found")
+            }
+
+            fun visibleNodeByDescription(description: String): SemanticsNode {
+                val visible = nodes().filter { node ->
+                    node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+                }
+                return visible.firstOrNull { descriptionOf(it) == description }
+                    ?: error("Node with description '$description' was not found")
+            }
+
+            fun clickNode(node: SemanticsNode) {
+                onUiThread {
+                    val center: Offset = node.boundsInRoot.center
+                    scene!!.sendPointerEvent(PointerEventType.Press, center)
+                    frameTime += FRAME_NANOS
+                    scene!!.frame(frameTime)
+                    scene!!.sendPointerEvent(PointerEventType.Release, center)
+                    frameTime += FRAME_NANOS
+                    scene!!.frame(frameTime)
+                }
+            }
+
+            fun clickText(text: String) {
+                onUiThread {
+                    val node = visibleNode(text)
+                    clickNode(node)
+                }
+            }
+
+            fun clickDescription(description: String) {
+                onUiThread {
+                    val node = visibleNodeByDescription(description)
+                    clickNode(node)
+                }
+            }
+
+            val state = AppState()
+            var visibleState = state
+            val flows = SceneFlows()
+            sceneFlows = flows
+            onUiThread { scene = openScene(state, firstDb, now = { workoutNow }, flows = flows) }
+            waitUntil(currentScene, visibleState, advanceFrame, "home") {
+                nodes().any { it.boundsInRoot.width > 0f && textOf(it).isNotEmpty() }
+            }
+            onUiThread {
+                state.openHistory()
+                state.openPastWorkout(workoutId)
+            }
+            waitUntil(currentScene, visibleState, advanceFrame, "summary screen") {
+                state.screen == AppScreen.Summary
+            }
+            waitUntil(currentScene, visibleState, advanceFrame, "summary row") {
+                nodes().any { textOf(it) == "55×8" && it.boundsInRoot.width > 0f }
+            }
+            settle()
+            assertEquals("1", textOf(visibleNode("1")))
+            assertEquals("440", textOf(visibleNode("440")))
+
+            clickText("Изменить")
+            waitUntil(currentScene, visibleState, advanceFrame, "edit past screen") {
+                state.screen == AppScreen.EditPast
+            }
+            waitUntil(currentScene, visibleState, advanceFrame, "edit past title") {
+                nodes().any { textOf(it) == "Изменить тренировку" && it.boundsInRoot.width > 0f }
+            }
+            settle()
+
+            clickText("Добавить упражнение")
+            waitUntil(currentScene, visibleState, advanceFrame, "past picker") {
+                state.screen == AppScreen.Picker && state.pickerForPast
+            }
+            waitUntil(currentScene, visibleState, advanceFrame, "picker rows") {
+                nodes().any { textOf(it) == "Для тренировки «Спина»" && it.boundsInRoot.width > 0f }
+            }
+            settle()
+            clickDescription("Добавить: Жим лёжа")
+            waitUntil(currentScene, visibleState, advanceFrame, "new exercise sheet") {
+                state.pastEdit?.target == PastTarget.New("bench")
+            }
+            waitUntil(currentScene, visibleState, advanceFrame, "sheet content") {
+                nodes().any { textOf(it) == "Новый подход" && it.boundsInRoot.width > 0f }
+            }
+            settle()
+            clickText("Добавить")
+            waitUntil(currentScene, visibleState, advanceFrame, "sheet closed") {
+                state.pastEdit == null
+            }
+            waitUntil(currentScene, visibleState, advanceFrame, "new row visible") {
+                nodes().any {
+                    textOf(it) == "Жим лёжа" && it.boundsInRoot.width > 0f
+                } && nodes().any {
+                    textOf(it) == "20×10" && it.boundsInRoot.width > 0f
+                }
+            }
+            settle()
+
+            clickText("Итог тренировки")
+            waitUntil(currentScene, visibleState, advanceFrame, "summary again") {
+                state.screen == AppScreen.Summary
+            }
+            waitUntil(currentScene, visibleState, advanceFrame, "updated summary") {
+                nodes().any { textOf(it) == "20×10" && it.boundsInRoot.width > 0f }
+            }
+            settle()
+            assertEquals("55×8", textOf(visibleNode("55×8")))
+            assertEquals("20×10", textOf(visibleNode("20×10")))
+            assertEquals("2", textOf(visibleNode("2")))
+            assertEquals("подхода", textOf(visibleNode("подхода")))
+            assertEquals("640", textOf(visibleNode("640")))
+            assertEquals("кг поднято", textOf(visibleNode("кг поднято")))
+
+            val items = runBlocking { firstDb.workoutDao().itemsNow(workoutId) }
+            assertEquals(2, items.size)
+            val bench = items.first { it.exerciseId == "bench" }
+            val sets = runBlocking { firstDb.workoutDao().setsNow(bench.id) }
+            assertEquals(1, sets.size)
+            assertEquals(20_000, sets.single().weightGrams)
+            assertEquals(10, sets.single().reps)
         } finally {
             scene?.let { current -> onUiThread { runCatching { current.closeFrames() } } }
             sceneFlows?.awaitCollected()

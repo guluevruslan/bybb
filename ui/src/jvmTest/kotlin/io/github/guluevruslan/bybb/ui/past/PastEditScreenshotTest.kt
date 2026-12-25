@@ -2,6 +2,7 @@ package io.github.guluevruslan.bybb.ui.past
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.intl.Locale
+import io.github.guluevruslan.bybb.core.catalog.Catalog
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.catalog.Equipment
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
@@ -13,8 +14,13 @@ import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.data.FinishedWorkout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
+import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.log.LogDraft
 import io.github.guluevruslan.bybb.ui.log.LogField
+import io.github.guluevruslan.bybb.ui.picker.PickerGroup
+import io.github.guluevruslan.bybb.ui.picker.PickerItem
+import io.github.guluevruslan.bybb.ui.picker.PickerScreen
+import io.github.guluevruslan.bybb.ui.picker.PickerState
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import kotlinx.datetime.LocalDate
@@ -203,6 +209,82 @@ class PastEditScreenshotTest {
                 values = SetValues(),
                 minutes = MinutesDraft.of(61),
             ),
+        )
+    }
+
+    @Test
+    fun editPastNewRu() = screenshots(
+        name = "edit-past-new-ru",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        ScreenContent(
+            language = "ru",
+            sheetTarget = PastTarget.New("bench"),
+            sheetDraft = newPastDraft("bench", SetKind.WEIGHT_REPS, false),
+        )
+    }
+
+    private fun pickerDetails(entry: CatalogExercise): String {
+        if (entry.section == CatalogSection.ACTIVITY) return "Занятие, по времени"
+        val group = when (entry.group) {
+            MuscleGroup.BACK -> "Спина"
+            MuscleGroup.CHEST -> "Грудь"
+            MuscleGroup.LEGS -> "Ноги"
+            MuscleGroup.SHOULDERS -> "Плечи"
+            MuscleGroup.ARMS -> "Руки"
+            MuscleGroup.ABS -> "Пресс"
+            MuscleGroup.CARDIO -> "Кардио"
+            null -> null
+        }
+        val equipment = when (entry.equipment) {
+            Equipment.BARBELL -> "штанга"
+            Equipment.DUMBBELL -> "гантели"
+            Equipment.MACHINE -> "тренажёр"
+            Equipment.BODYWEIGHT -> "свой вес"
+            Equipment.NONE -> "без оборудования"
+        }
+        return listOfNotNull(group, equipment).joinToString(", ")
+    }
+
+    @Test
+    fun editPastPickerRu() = screenshots(
+        name = "edit-past-picker-ru",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        val inWorkout = setOf("row", "squat", "pullup", "plank", "yoga")
+        val entries = Catalog.all.filter {
+            it.section == CatalogSection.EXERCISE || it.id == "yoga"
+        }
+        val state = PickerState(
+            backTitle = "Изменить тренировку",
+            purpose = "Для тренировки «Спина и ноги»",
+            query = "",
+            section = CatalogSection.EXERCISE,
+            group = PickerGroup.ALL,
+            items = entries.map { entry ->
+                PickerItem(
+                    id = entry.id,
+                    name = entry.name("ru"),
+                    details = if (entry.id in inWorkout) {
+                        "Есть в тренировке"
+                    } else {
+                        pickerDetails(entry)
+                    },
+                    move = FigureMove.entries.first { it.key == entry.move },
+                    chosen = false,
+                )
+            },
+            chosenCount = 0,
+        )
+        PickerScreen(
+            state = state,
+            onBack = {},
+            onQuery = {},
+            onSection = {},
+            onGroup = {},
+            onOpen = {},
+            onToggle = {},
+            onCreateOwn = {},
         )
     }
 }

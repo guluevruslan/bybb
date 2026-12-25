@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -43,9 +45,11 @@ import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.edit_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.log_warm_up
+import io.github.guluevruslan.bybb.ui.generated.resources.past_add_exercise
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_summary
 import io.github.guluevruslan.bybb.ui.log.Keypad
 import io.github.guluevruslan.bybb.ui.log.LogDraft
@@ -67,12 +71,20 @@ fun EditPastScreen(
     onSave: () -> Unit,
     onDelete: () -> Unit,
     onCloseSheet: () -> Unit,
+    onAddExercise: () -> Unit = {},
+    scrollToEnd: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     val scrollState = rememberScrollState()
     val sheetShown = sheet != null && sheetState != null
+    LaunchedEffect(scrollToEnd, state.items.size) {
+        if (scrollToEnd > 0) {
+            withFrameNanos { }
+            scrollState.scrollTo(scrollState.maxValue)
+        }
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -138,6 +150,11 @@ fun EditPastScreen(
                             onAdd = onAdd,
                         )
                     }
+                    TextAction(
+                        text = stringResource(Res.string.past_add_exercise),
+                        icon = BybbIconKind.PLUS,
+                        onClick = if (sheetShown) ({}) else onAddExercise,
+                    )
                 }
             }
         }

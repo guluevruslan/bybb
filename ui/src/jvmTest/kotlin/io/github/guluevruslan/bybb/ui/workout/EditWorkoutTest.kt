@@ -184,6 +184,9 @@ class EditWorkoutTest {
         override suspend fun setFinishedMinutes(workoutId: String, minutes: Int) =
             error("Not used")
 
+        override suspend fun addFinishedItem(workoutId: String, exerciseId: String): String =
+            error("Not used")
+
         override suspend fun addFinishedSet(
             itemId: String,
             kind: io.github.guluevruslan.bybb.core.model.SetKind,

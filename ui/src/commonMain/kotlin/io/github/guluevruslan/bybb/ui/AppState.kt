@@ -29,6 +29,7 @@ import io.github.guluevruslan.bybb.ui.own.OwnDraft
 import io.github.guluevruslan.bybb.ui.past.MinutesDraft
 import io.github.guluevruslan.bybb.ui.past.PastEdit
 import io.github.guluevruslan.bybb.ui.past.PastTarget
+import io.github.guluevruslan.bybb.ui.past.newPastDraft
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
 import io.github.guluevruslan.bybb.ui.picker.pickerActivity
 import io.github.guluevruslan.bybb.ui.schedule.ReminderChoice
@@ -106,6 +107,7 @@ class AppState internal constructor(
     historyMonth: YearMonth? = null,
     pastEdit: PastEdit? = null,
     pastId: Int = 0,
+    pastScrollId: Int = 0,
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -228,6 +230,9 @@ class AppState internal constructor(
     var pastId: Int = pastId
         private set
 
+    var pastScrollId: Int by mutableStateOf(pastScrollId)
+        private set
+
     private val belowCard: List<AppScreen>
         get() = if (screen == AppScreen.Card && stack.size > 1) {
             stack.subList(0, stack.size - 1)
@@ -250,6 +255,27 @@ class AppState internal constructor(
 
     val pickerForEditWorkout: Boolean
         get() = pickerOwner == AppScreen.EditWorkout
+
+    val pickerForPast: Boolean
+        get() {
+            val index = stack.indexOfLast { it == AppScreen.Picker }
+            if (index < 1 || stack[index - 1] != AppScreen.EditPast) return false
+            return stack.drop(index + 1).all {
+                it == AppScreen.Card || it == AppScreen.OwnExercise
+            }
+        }
+
+    /** Whether the edit screen of a past workout is open, with or without screens above it. */
+    internal val inPastEditFlow: Boolean
+        get() {
+            val index = stack.indexOfLast { it == AppScreen.EditPast }
+            if (index < 0) return false
+            val above = stack.drop(index + 1)
+            if (above.firstOrNull()?.let { it != AppScreen.Picker } == true) return false
+            return above.all {
+                it == AppScreen.Picker || it == AppScreen.Card || it == AppScreen.OwnExercise
+            }
+        }
 
     val scheduleForProgram: Boolean
         get() = stack.lastOrNull() == AppScreen.Schedule &&
@@ -449,9 +475,11 @@ class AppState internal constructor(
         val allowed = when (screen) {
             AppScreen.NewProgram, AppScreen.Program, AppScreen.EditProgram, AppScreen.EditWorkout -> true
             AppScreen.Workout -> menu == ProgramMenu.NONE
+            AppScreen.EditPast -> pastEdit == null
             else -> false
         }
         if (!allowed) return
+        if (screen == AppScreen.EditPast) pastScrollId = 0
         query = ""
         section = CatalogSection.EXERCISE
         group = PickerGroup.ALL
@@ -474,6 +502,13 @@ class AppState internal constructor(
     fun finishOwn(token: Int, id: String) {
         if (screen != AppScreen.OwnExercise || ownId != token) return
         val created = own.toNewExercise()
+        if (pickerForPast) {
+            choosePastExercise(
+                PastTarget.New(id),
+                newPastDraft(id, created.kind, created.section == CatalogSection.ACTIVITY),
+            )
+            return
+        }
         own = OwnDraft()
         colorSheet = false
         stack.removeAt(stack.lastIndex)
@@ -487,6 +522,22 @@ class AppState internal constructor(
             ),
             isNew = true,
         )
+    }
+
+    /** Closes the picker, card or own form above EditPast and opens the correction sheet. */
+    fun choosePastExercise(target: PastTarget, draft: LogDraft) {
+        if (screen == AppScreen.EditPast || !pickerForPast) return
+        val index = stack.indexOfLast { it == AppScreen.EditPast }
+        if (index < 0) return
+        while (stack.size > index + 1) stack.removeAt(stack.lastIndex)
+        cardId = null
+        cardFromSheet = false
+        own = OwnDraft()
+        colorSheet = false
+        query = ""
+        section = CatalogSection.EXERCISE
+        group = PickerGroup.ALL
+        openPastEdit(target, draft)
     }
 
     fun toggle(entry: CatalogExercise) {
@@ -612,6 +663,7 @@ class AppState internal constructor(
         if (screen != AppScreen.Summary || !summaryFromHistory) return
         if (menu != ProgramMenu.NONE || summaryNoteOpen) return
         pastEdit = null
+        pastScrollId = 0
         stack.add(AppScreen.EditPast)
     }
 
@@ -631,16 +683,29 @@ class AppState internal constructor(
         if (pastEdit != null) pastEdit = null
     }
 
+    /** Asks the edit screen to scroll to the newly added exercise. */
+    fun scrollPastToNew() {
+        pastScrollId += 1
+    }
+
     /** Leaves the edit screen and the summary above History when the workout is gone. */
     fun leavePastEdit() {
-        if (screen != AppScreen.EditPast) return
-        while (
-            stack.isNotEmpty() &&
-            (stack.last() == AppScreen.EditPast || stack.last() == AppScreen.Summary)
-        ) {
-            stack.removeAt(stack.lastIndex)
+        if (!inPastEditFlow) return
+        val editIndex = stack.indexOfLast { it == AppScreen.EditPast }
+        val start = if (editIndex > 0 && stack[editIndex - 1] == AppScreen.Summary) {
+            editIndex - 1
+        } else {
+            editIndex
         }
+        while (stack.size > start) stack.removeAt(stack.lastIndex)
         resetSummary()
+        cardId = null
+        cardFromSheet = false
+        own = OwnDraft()
+        colorSheet = false
+        query = ""
+        section = CatalogSection.EXERCISE
+        group = PickerGroup.ALL
     }
 
     /** Leaves the summary for the screen below it: Home after finishing, History from the history. */
@@ -1068,6 +1133,9 @@ class AppState internal constructor(
                     "ACTIVITY" -> PastTarget.Activity(
                         itemId = values.getOrNull(108) as? String ?: "",
                     )
+                    "NEW" -> PastTarget.New(
+                        exerciseId = values.getOrNull(108) as? String ?: "",
+                    )
                     else -> null
                 }
                 val savedPastBase = if (values.getOrNull(106) as? Boolean == true) {
@@ -1159,11 +1227,13 @@ class AppState internal constructor(
                 PastTarget.Duration -> "DURATION"
                 is PastTarget.Set -> "SET"
                 is PastTarget.Activity -> "ACTIVITY"
+                is PastTarget.New -> "NEW"
                 null -> ""
             }
             val itemId = when (target) {
                 is PastTarget.Set -> target.itemId
                 is PastTarget.Activity -> target.itemId
+                is PastTarget.New -> target.exerciseId
                 else -> ""
             }
             val setId = (target as? PastTarget.Set)?.setId ?: ""

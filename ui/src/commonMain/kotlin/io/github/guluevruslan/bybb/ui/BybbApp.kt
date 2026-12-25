@@ -108,6 +108,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.past_last_entry
 import io.github.guluevruslan.bybb.ui.generated.resources.picker_for_new_program
 import io.github.guluevruslan.bybb.ui.generated.resources.picker_for_program
 import io.github.guluevruslan.bybb.ui.generated.resources.picker_for_workout
+import io.github.guluevruslan.bybb.ui.generated.resources.picker_in_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.remove_from_program
 import io.github.guluevruslan.bybb.ui.generated.resources.rest_between_sets
 import io.github.guluevruslan.bybb.ui.generated.resources.save
@@ -152,6 +153,7 @@ import io.github.guluevruslan.bybb.ui.past.MinutesDraft
 import io.github.guluevruslan.bybb.ui.past.PastTarget
 import io.github.guluevruslan.bybb.ui.past.activityMinutes
 import io.github.guluevruslan.bybb.ui.past.editPastState
+import io.github.guluevruslan.bybb.ui.past.newPastDraft
 import io.github.guluevruslan.bybb.ui.past.pastSheetState
 import io.github.guluevruslan.bybb.ui.picker.PickerItem
 import io.github.guluevruslan.bybb.ui.picker.PickerScreen
@@ -621,10 +623,10 @@ fun BybbApp(
             if (summaryId == null) return@LaunchedEffect
             if (!summaryLoaded.value) return@LaunchedEffect
             val missing = summaryValue.value?.id != summaryId
-            when (state.screen) {
-                AppScreen.Summary -> if (missing) state.leaveSummary()
-                AppScreen.EditPast -> if (missing) state.leavePastEdit()
-                else -> Unit
+            when {
+                !missing -> Unit
+                state.screen == AppScreen.Summary -> state.leaveSummary()
+                state.inPastEditFlow -> state.leavePastEdit()
             }
         }
 
@@ -966,6 +968,53 @@ fun BybbApp(
                 } finally {
                     activityLogBusy = false
                 }
+            }
+        }
+
+        fun chooseFromPastPicker(exerciseId: String) {
+            val finished = summaryValue.value?.takeIf { it.id == summaryId } ?: return
+            val loaded = library ?: return
+            val entry = loaded.byId(exerciseId) ?: return
+            val activity = entry.section == CatalogSection.ACTIVITY
+            val item = finished.items.firstOrNull { it.exerciseId == exerciseId }
+            if (item == null) {
+                state.choosePastExercise(
+                    PastTarget.New(exerciseId),
+                    newPastDraft(exerciseId, entry.kind, activity),
+                )
+            } else if (activity) {
+                val existing = item.sets.lastOrNull()?.values?.seconds
+                val minutes = if (existing != null) {
+                    activityMinutes(existing)
+                } else {
+                    item.plannedMinutes ?: 30
+                }
+                state.choosePastExercise(
+                    PastTarget.Activity(item.id),
+                    LogDraft(
+                        itemId = item.id,
+                        kind = entry.kind,
+                        weightStepGrams = null,
+                        values = SetValues(),
+                        minutes = MinutesDraft.of(minutes),
+                    ),
+                )
+            } else {
+                val prepared = SetEditor.preparedValues(
+                    entry.kind,
+                    item.sets.map { LoggedSet(it.values, it.warmUp) },
+                    emptyList(),
+                )
+                state.choosePastExercise(
+                    PastTarget.Set(item.id, null),
+                    LogDraft(
+                        itemId = item.id,
+                        kind = entry.kind,
+                        weightStepGrams = item.weightStepGrams,
+                        values = prepared,
+                        warmUp = false,
+                    ),
+                )
             }
         }
 
@@ -1562,7 +1611,11 @@ fun BybbApp(
                             }
                             var pastBusyToken by remember { mutableStateOf<Int?>(null) }
                             val lastEntryMessage = stringResource(Res.string.past_last_entry)
-                            fun writePast(token: Int, write: suspend () -> Unit) {
+                            fun writePast(
+                                token: Int,
+                                scrollToNew: Boolean = false,
+                                write: suspend () -> Unit,
+                            ) {
                                 if (pastBusyToken == token) return
                                 pastBusyToken = token
                                 scope.launch {
@@ -1570,7 +1623,10 @@ fun BybbApp(
                                         writes.withLock {
                                             withContext(NonCancellable) { write() }
                                         }
-                                        if (state.pastId == token) state.closePastEdit()
+                                        if (state.pastId == token) {
+                                            state.closePastEdit()
+                                            if (scrollToNew) state.scrollPastToNew()
+                                        }
                                     } catch (error: CancellationException) {
                                         throw error
                                     } catch (_: Exception) {
@@ -1585,6 +1641,8 @@ fun BybbApp(
                                 sheet = edit,
                                 sheetState = sheetState,
                                 onBack = state::back,
+                                onAddExercise = state::openPicker,
+                                scrollToEnd = state.pastScrollId,
                                 onDuration = {
                                     state.openPastEdit(
                                         PastTarget.Duration,
@@ -1687,6 +1745,42 @@ fun BybbApp(
                                             }
                                         }
 
+                                        is PastTarget.New -> {
+                                            val entry = library.byId(target.exerciseId)
+                                                ?: return@saveClick
+                                            if (entry.section == CatalogSection.ACTIVITY) {
+                                                val minutes = draft.minutes?.value
+                                                    ?: return@saveClick
+                                                writePast(token, scrollToNew = true) {
+                                                    val itemId = workoutActions.addFinishedItem(
+                                                        finished.id,
+                                                        target.exerciseId,
+                                                    )
+                                                    workoutActions.setFinishedActivity(
+                                                        itemId,
+                                                        minutes * 60,
+                                                    )
+                                                }
+                                            } else {
+                                                val values = normalizedSetValues(
+                                                    entry.kind,
+                                                    draft.values,
+                                                )
+                                                writePast(token, scrollToNew = true) {
+                                                    val itemId = workoutActions.addFinishedItem(
+                                                        finished.id,
+                                                        target.exerciseId,
+                                                    )
+                                                    workoutActions.addFinishedSet(
+                                                        itemId,
+                                                        entry.kind,
+                                                        values,
+                                                        draft.warmUp,
+                                                    )
+                                                }
+                                            }
+                                        }
+
                                         is PastTarget.Set -> {
                                             val item = finished.items
                                                 .firstOrNull { it.id == target.itemId }
@@ -1769,6 +1863,7 @@ fun BybbApp(
                                         }
 
                                         PastTarget.Duration -> return@deleteClick
+                                        is PastTarget.New -> return@deleteClick
                                     }
                                     pastBusyToken = token
                                     scope.launch {
@@ -2463,10 +2558,12 @@ fun BybbApp(
                     AppScreen.Card -> {
                         val entry = state.cardId?.let { library.byId(it) }
                         val workout = currentWorkout?.takeIf { it.id == state.workoutId }
+                        val finished = summaryValue.value?.takeIf { it.id == summaryId }
                         if (
                             entry != null &&
                             (!state.pickerForProgram || program != null) &&
-                            (!state.pickerForWorkout || workout != null)
+                            (!state.pickerForWorkout || workout != null) &&
+                            (!state.pickerForPast || finished != null)
                         ) {
                             val activity = entry.section == CatalogSection.ACTIVITY
                             val guide = ExerciseGuides.byId(entry.id)
@@ -2526,6 +2623,12 @@ fun BybbApp(
                                             focusManager.clearFocus()
                                             state.openSheet(fresh, isNew = true)
                                         }
+                                    }
+                                } else if (state.pickerForPast) {
+                                    action = CardAction.Add(stringResource(Res.string.add_to_workout))
+                                    onAdd = {
+                                        focusManager.clearFocus()
+                                        chooseFromPastPicker(entry.id)
                                     }
                                 } else {
                                     val saved = state.items.firstOrNull { it.exerciseId == entry.id }
@@ -2685,6 +2788,57 @@ fun BybbApp(
                                         Modifier.clearAndSetSemantics {}
                                     } else {
                                         Modifier
+                                    },
+                                )
+                            }
+                        } else if (state.pickerForPast) {
+                            val finished = summaryValue.value?.takeIf { it.id == summaryId }
+                            if (finished != null) {
+                                val pickerState = PickerState(
+                                    backTitle = stringResource(Res.string.edit_workout),
+                                    purpose = stringResource(
+                                        Res.string.picker_for_workout,
+                                        finished.name,
+                                    ),
+                                    query = state.query,
+                                    section = state.section,
+                                    group = state.group,
+                                    items = ids.mapNotNull { id ->
+                                        val entry = library.byId(id) ?: return@mapNotNull null
+                                        val inWorkout = finished.items.any {
+                                            it.exerciseId == entry.id
+                                        }
+                                        PickerItem(
+                                            id = entry.id,
+                                            name = entry.name(language),
+                                            details = if (inWorkout) {
+                                                stringResource(Res.string.picker_in_workout)
+                                            } else {
+                                                catalogDetails(entry, state.query, language)
+                                            },
+                                            move = figureMove(entry.move),
+                                            chosen = false,
+                                        )
+                                    },
+                                    chosenCount = 0,
+                                )
+                                PickerScreen(
+                                    state = pickerState,
+                                    onBack = state::back,
+                                    onQuery = { state.query = it },
+                                    onSection = state::chooseSection,
+                                    onGroup = { state.group = it },
+                                    onOpen = { exerciseId ->
+                                        focusManager.clearFocus()
+                                        state.openCard(exerciseId)
+                                    },
+                                    onToggle = { exerciseId ->
+                                        focusManager.clearFocus()
+                                        chooseFromPastPicker(exerciseId)
+                                    },
+                                    onCreateOwn = {
+                                        focusManager.clearFocus()
+                                        state.openOwn()
                                     },
                                 )
                             }
