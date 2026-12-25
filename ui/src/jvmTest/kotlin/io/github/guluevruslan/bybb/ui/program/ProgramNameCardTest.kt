@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.testScene
@@ -139,7 +141,7 @@ class ProgramNameCardTest {
             renderFrames(scene)
             assertEquals(listOf("Ноги дома!"), fired)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -169,7 +171,7 @@ class ProgramNameCardTest {
                 "Tap on the figure with the field focused did not show the keyboard",
             )
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -197,7 +199,7 @@ class ProgramNameCardTest {
                 "The cursor jumped while typing in the middle",
             )
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -226,7 +228,7 @@ class ProgramNameCardTest {
             renderFrames(scene)
             assertEquals(listOf("Ноги дома", "Спина руки"), fired)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -243,7 +245,7 @@ class ProgramNameCardTest {
                 newScene.click(create.center().x, create.center().y)
                 renderFrames(newScene)
             } finally {
-                newScene.close()
+                newScene.closeFrames()
             }
             assertTrue(newFired.isEmpty(), "Create fired for name '$name'")
 
@@ -257,7 +259,7 @@ class ProgramNameCardTest {
                 editScene.click(save.center().x, save.center().y)
                 renderFrames(editScene)
             } finally {
-                editScene.close()
+                editScene.closeFrames()
             }
             assertTrue(editFired.isEmpty(), "Save fired for name '$name'")
         }
@@ -301,14 +303,14 @@ class ProgramNameCardTest {
                     "$message: the last line of the name is not drawn",
                 )
             } finally {
-                scene.close()
+                scene.closeFrames()
             }
         }
     }
 
     private fun renderFrames(scene: ImageComposeScene): org.jetbrains.skia.Image {
-        scene.render(FRAME_NANO)
-        return scene.render(FRAME_NANO)
+        scene.frame(FRAME_NANO)
+        return scene.frame(FRAME_NANO)
     }
 
     private fun org.jetbrains.skia.Image.hasColor(
@@ -322,17 +324,16 @@ class ProgramNameCardTest {
         fromX: Int,
         toX: Int,
         yRange: IntRange,
-    ): Boolean {
-        val bitmap = org.jetbrains.skia.Bitmap.makeFromImage(this)
+    ): Boolean = org.jetbrains.skia.Bitmap.makeFromImage(this).use { bitmap ->
         val y0 = yRange.first.coerceIn(0, bitmap.height - 1)
         val y1 = yRange.last.coerceIn(0, bitmap.height - 1)
-        if (y0 > y1) return false
+        if (y0 > y1) return@use false
         for (y in y0..y1) {
             for (x in fromX.coerceIn(0, bitmap.width - 1)..toX.coerceIn(0, bitmap.width - 1)) {
-                if (bitmap.getColor(x, y) == color) return true
+                if (bitmap.getColor(x, y) == color) return@use true
             }
         }
-        return false
+        false
     }
 
     private fun ImageComposeScene.nodes(): List<SemanticsNode> {

@@ -12,12 +12,45 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import java.io.File
 import java.lang.reflect.InvocationTargetException
+import java.util.Collections
 import java.util.Locale
+import java.util.WeakHashMap
 import javax.swing.SwingUtilities
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertTrue
 
 const val FRAME_NANO = 1_000_000_000L
+
+private val lastFrames = WeakHashMap<ImageComposeScene, Image>()
+private val closedScenes: MutableSet<ImageComposeScene> =
+    Collections.newSetFromMap(WeakHashMap<ImageComposeScene, Boolean>())
+
+/**
+ * Renders the next frame and closes the image this scene returned from the previous call.
+ *
+ * The returned image is valid only until the next frame of the same scene: read its pixels
+ * before drawing another frame, or copy what you need first. All scenes live on the AWT
+ * event thread, so this must be called there too.
+ */
+fun ImageComposeScene.frame(nanoTime: Long = 0): Image {
+    check(SwingUtilities.isEventDispatchThread()) {
+        "frame must be called on the AWT event thread"
+    }
+    check(this !in closedScenes) { "frame called on a closed scene" }
+    val image = this.render(nanoTime)
+    lastFrames.put(this, image)?.close()
+    return image
+}
+
+/** Closes the remembered frame and the scene. Closing twice is harmless. */
+fun ImageComposeScene.closeFrames() {
+    check(SwingUtilities.isEventDispatchThread()) {
+        "closeFrames must be called on the AWT event thread"
+    }
+    if (!closedScenes.add(this)) return
+    lastFrames.remove(this)?.close()
+    close()
+}
 
 // Compose keeps its own task queue and runs it in the next render,
 // and the tests use no real delays.
@@ -36,6 +69,7 @@ class TestThreadDispatcher : CoroutineDispatcher() {
 // thread races with those callbacks ('LayoutNode N not found in RectList'), so every scene
 // is created and rendered on the AWT event thread.
 fun <T> onUiThread(block: () -> T): T {
+    MemoryGuard.start()
     if (SwingUtilities.isEventDispatchThread()) return block()
     var result: Result<T>? = null
     try {
@@ -52,6 +86,7 @@ fun testScene(
     density: Density = Density(1f),
     content: @Composable () -> Unit,
 ): ImageComposeScene {
+    MemoryGuard.start()
     check(SwingUtilities.isEventDispatchThread()) {
         "testScene must be created on the AWT event thread; use onUiThread or withLocale"
     }
@@ -122,10 +157,10 @@ fun screenshot(
         }
         try {
             saveStableScreenshot(fileName) {
-                scene.render(FRAME_NANO)
+                scene.frame(FRAME_NANO)
             }
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 }
@@ -137,10 +172,9 @@ fun saveStableScreenshot(fileName: String, render: () -> Image) {
     var colored = false
     for (frameIndex in 1..50) {
         val image = render()
-        val data = requireNotNull(image.encodeToData(EncodedImageFormat.PNG)) {
+        val frameBytes = requireNotNull(image.encodeToData(EncodedImageFormat.PNG)) {
             "Failed to encode the image to PNG"
-        }
-        val frameBytes = data.bytes
+        }.use { it.bytes }
         colored = hasManyColors(image)
         if (colored && last != null && frameBytes.contentEquals(last)) {
             stable = true
@@ -161,26 +195,26 @@ fun saveStableScreenshot(fileName: String, render: () -> Image) {
     assertTrue(file.length() > 0, "Screenshot file is empty")
 }
 
-fun hasManyColors(image: Image): Boolean {
-    val bitmap = Bitmap.makeFromImage(image)
-    val colors = mutableSetOf<Int>()
-    var y = 0
-    while (y < bitmap.height) {
-        var x = 0
-        while (x < bitmap.width) {
-            colors += bitmap.getColor(x, y)
-            if (colors.size > 10) return true
-            x += 4
+fun hasManyColors(image: Image): Boolean =
+    Bitmap.makeFromImage(image).use { bitmap ->
+        val colors = mutableSetOf<Int>()
+        var y = 0
+        while (y < bitmap.height) {
+            var x = 0
+            while (x < bitmap.width) {
+                colors += bitmap.getColor(x, y)
+                if (colors.size > 10) return@use true
+                x += 4
+            }
+            y += 4
         }
-        y += 4
+        false
     }
-    return false
-}
 
 fun ImageComposeScene.click(
     x: Float,
     y: Float,
-    render: (ImageComposeScene) -> Unit = { it.render(FRAME_NANO) },
+    render: (ImageComposeScene) -> Unit = { it.frame(FRAME_NANO) },
 ) {
     sendPointerEvent(PointerEventType.Press, Offset(x, y))
     render(this)
@@ -189,6 +223,7 @@ fun ImageComposeScene.click(
 }
 
 fun <T> withLocale(locale: Locale, block: () -> T): T = onUiThread {
+    MemoryGuard.start()
     val previous = Locale.getDefault()
     Locale.setDefault(locale)
     try {

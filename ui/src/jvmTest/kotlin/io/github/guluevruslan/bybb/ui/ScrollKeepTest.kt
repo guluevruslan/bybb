@@ -15,6 +15,8 @@ import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -173,7 +175,7 @@ class ScrollKeepTest {
 
         fun render(scene: ImageComposeScene, stepNanos: Long = FRAME_NANOS): Image {
             time += stepNanos
-            return scene.render(time)
+            return scene.frame(time)
         }
 
         // Renders frames for 300 ms so that a layer change settles.
@@ -294,7 +296,7 @@ class ScrollKeepTest {
             assertEquals(AppScreen.Picker, state.screen)
             assertSameTop(plankTop, scene.topOfText("Планка"), "Picker position after card back")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -323,7 +325,7 @@ class ScrollKeepTest {
             val freshTop = scene.topOfText("Планка")
             assertSameTop(firstTop, freshTop, "Group change did not scroll to top")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -356,7 +358,7 @@ class ScrollKeepTest {
             assertEquals(AppScreen.Picker, state.screen)
             assertSameTop(firstTop, scene.topOfText("Тяга штанги в наклоне"), "Reopened picker")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -388,7 +390,7 @@ class ScrollKeepTest {
             assertEquals(AppScreen.Program, state.screen)
             assertSameTop(plankTop, scene.topOfText("Планка"), "Program position after picker back")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -418,7 +420,7 @@ class ScrollKeepTest {
             assertEquals(copyId, state.programId)
             assertSameTop(firstTop, scene.topOfText("Тяга штанги в наклоне"), "Copied program")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -447,7 +449,7 @@ class ScrollKeepTest {
             assertEquals(AppScreen.Home, state.screen)
             assertSameTop(lastTop, scene.topOfDescription("Программа 8"), "Home position after program back")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 

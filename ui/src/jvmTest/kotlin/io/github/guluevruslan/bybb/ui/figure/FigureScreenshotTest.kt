@@ -20,6 +20,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.onUiThread
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -41,32 +43,33 @@ class FigureScreenshotTest {
         val scene = testScene(width = 1024, height = 2000, density = Density(1f)) {
             Sheet(dark)
         }
-        val image = try {
+        try {
             // The first frame composes the fonts and the sheet; the second frame paints them.
-            scene.render()
-            scene.render()
-        } finally {
-            scene.close()
-        }
-
-        val data = requireNotNull(image.encodeToData(EncodedImageFormat.PNG)) {
-            "Failed to encode the image to PNG"
-        }
-        val file = File("build/screenshots/$fileName")
-        file.parentFile.mkdirs()
-        file.writeBytes(data.bytes)
-
-        assertTrue(file.length() > 0, "Screenshot file is empty")
-        val bitmap = Bitmap.makeFromImage(image)
-        val colors = mutableSetOf<Int>()
-        for (y in 0 until bitmap.height) {
-            for (x in 0 until bitmap.width) {
-                colors += bitmap.getColor(x, y)
-                if (colors.size > 10) break
+            scene.frame()
+            val image = scene.frame()
+            val data = requireNotNull(image.encodeToData(EncodedImageFormat.PNG)) {
+                "Failed to encode the image to PNG"
             }
-            if (colors.size > 10) break
+            val bytes = data.use { it.bytes }
+            val file = File("build/screenshots/$fileName")
+            file.parentFile.mkdirs()
+            file.writeBytes(bytes)
+
+            assertTrue(file.length() > 0, "Screenshot file is empty")
+            val colors = Bitmap.makeFromImage(image).use { bitmap ->
+                val result = mutableSetOf<Int>()
+                loop@ for (y in 0 until bitmap.height) {
+                    for (x in 0 until bitmap.width) {
+                        result += bitmap.getColor(x, y)
+                        if (result.size > 10) break@loop
+                    }
+                }
+                result
+            }
+            assertTrue(colors.size > 10, "Screenshot has too few colors: ${colors.size}")
+        } finally {
+            scene.closeFrames()
         }
-        assertTrue(colors.size > 10, "Screenshot has too few colors: ${colors.size}")
     }
 }
 

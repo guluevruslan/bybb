@@ -6,6 +6,8 @@ import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.data.LastResult
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import kotlinx.datetime.LocalDate
@@ -181,9 +183,9 @@ class LogMappingTest {
             called = true
         }
         try {
-            scene.render()
+            scene.frame()
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         return result.takeIf { called }
     }

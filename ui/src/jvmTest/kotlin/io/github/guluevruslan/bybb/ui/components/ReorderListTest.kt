@@ -26,6 +26,8 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.unit.Density
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -77,12 +79,12 @@ class ReorderListTest {
         }
 
         init {
-            repeat(3) { scene.render(time) }
+            repeat(3) { scene.frame(time) }
         }
 
         fun frame(stepNanos: Long = 16_000_000L) {
             time += stepNanos
-            scene.render(time)
+            scene.frame(time)
         }
 
         fun press(position: Offset) {
@@ -90,7 +92,7 @@ class ReorderListTest {
                 eventType = PointerEventType.Press,
                 position = position,
             )
-            scene.render(time)
+            scene.frame(time)
         }
 
         fun move(position: Offset) {
@@ -98,7 +100,7 @@ class ReorderListTest {
                 eventType = PointerEventType.Move,
                 position = position,
             )
-            scene.render(time)
+            scene.frame(time)
         }
 
         fun release(position: Offset) {
@@ -106,7 +108,7 @@ class ReorderListTest {
                 eventType = PointerEventType.Release,
                 position = position,
             )
-            scene.render(time)
+            scene.frame(time)
         }
 
         fun click(position: Offset) {
@@ -116,10 +118,10 @@ class ReorderListTest {
 
         fun send(eventType: PointerEventType, pointers: List<ComposeScenePointer>) {
             scene.sendPointerEvent(eventType = eventType, pointers = pointers)
-            scene.render(time)
+            scene.frame(time)
         }
 
-        fun close() = scene.close()
+        fun close() = scene.closeFrames()
 
         fun node(descriptionPart: String): SemanticsNode? =
             scene.allNodes().firstOrNull { descriptionPart in it.description() }

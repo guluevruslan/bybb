@@ -39,6 +39,8 @@ import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.saveStableScreenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
@@ -322,10 +324,10 @@ class BybbAppTest {
 
         fun render(scene: ImageComposeScene, stepNanos: Long = FRAME_NANOS): Image {
             time += stepNanos
-            return scene.render(time)
+            return scene.frame(time)
         }
 
-        fun renderSameTime(scene: ImageComposeScene): Image = scene.render(time)
+        fun renderSameTime(scene: ImageComposeScene): Image = scene.frame(time)
 
         fun click(scene: ImageComposeScene, x: Float, y: Float) {
             scene.click(x, y) { render(it) }
@@ -373,7 +375,7 @@ class BybbAppTest {
             }
             assertTrue(sawContent, "Home did not appear after the own exercise list arrived")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -413,7 +415,7 @@ class BybbAppTest {
             }
             assertTrue(sawContent, "First launch card did not appear after the first value")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -480,7 +482,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Program, state.screen)
             assertEquals("Ноги", flow.value.single().name)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -528,7 +530,7 @@ class BybbAppTest {
             assertEquals(listOf("Ноги"), flow.value.map { it.name })
             assertEquals(flow.value.single().id, state.programId)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -577,7 +579,7 @@ class BybbAppTest {
             assertTrue(state.canGoBack)
             assertEquals(1, actions.createCalls)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -629,7 +631,7 @@ class BybbAppTest {
             assertNull(state.programId)
             assertEquals(1, actions.createCalls)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -681,7 +683,7 @@ class BybbAppTest {
                 "Message did not disappear after three seconds",
             )
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -713,7 +715,7 @@ class BybbAppTest {
             assertTrue(clock.renderSameTime(scene).hasMessageBar(), "Not ready message is not shown")
             saveStableScreenshot("app-message-ru.png") { clock.renderSameTime(scene) }
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -789,7 +791,7 @@ class BybbAppTest {
             clock.render(scene)
             assertEquals(AppScreen.Home, state.screen)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -848,7 +850,7 @@ class BybbAppTest {
             assertTrue(state.items.isEmpty())
             assertEquals(AppScreen.NewProgram, state.screen)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -899,7 +901,7 @@ class BybbAppTest {
             assertEquals("Ноги", actions.created.single().name)
             assertEquals(AppScreen.Program, state.screen)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -941,7 +943,7 @@ class BybbAppTest {
             assertEquals(listOf("row"), state.items.map { it.exerciseId })
             assertEquals(AppScreen.Picker, state.screen)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -990,7 +992,7 @@ class BybbAppTest {
             assertEquals(listOf("row"), state.items.map { it.exerciseId })
             assertTrue(clock.render(scene).hasMessageBar(), "Save error message is not shown")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -1042,7 +1044,7 @@ class BybbAppTest {
             assertEquals(100, flow.value.single().items.single().restSeconds)
             assertTrue(state.items.isEmpty())
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -1107,7 +1109,7 @@ class BybbAppTest {
             clock.settle(scene)
             assertEquals(AppScreen.Program, state.screen)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -1171,7 +1173,7 @@ class BybbAppTest {
             assertTrue(flow.value.single().items.isEmpty())
             assertEquals(AppScreen.Program, state.screen)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -1247,7 +1249,7 @@ class BybbAppTest {
             assertEquals(listOf("row"), saved.map { it.exerciseId })
             assertEquals(listOf("row"), actions.stored.single().items.map { it.exerciseId })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -1292,7 +1294,7 @@ class BybbAppTest {
             assertEquals(copy.id, state.programId)
             assertFalse(isBackgroundOnly(clock.render(scene)))
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -1338,7 +1340,7 @@ class BybbAppTest {
             assertNull(state.programId)
             assertFalse(state.canGoBack)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -1384,7 +1386,7 @@ class BybbAppTest {
                 "Could not save the changes message is not shown",
             )
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -1441,7 +1443,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Home, state.screen)
             assertNull(state.programId)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -1499,7 +1501,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Home, state.screen)
             assertNull(state.programId)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -1556,7 +1558,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Home, state.screen)
             assertNull(state.programId)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -1604,7 +1606,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Program, state.screen)
             assertFalse(isBackgroundOnly(clock.render(scene)))
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -1818,7 +1820,7 @@ class BybbAppTest {
             assertEquals("i-row", saved.items[0].id)
             assertTrue(state.items.isEmpty())
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -1870,7 +1872,7 @@ class BybbAppTest {
             assertTrue(state.items.isEmpty())
             assertEquals("", state.name)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -1940,7 +1942,7 @@ class BybbAppTest {
             assertEquals(0, actions.programChangeCalls)
             assertTrue(actions.changes.isEmpty())
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -1989,7 +1991,7 @@ class BybbAppTest {
             assertEquals("Спина", flow.value.single().name)
             assertTrue(clock.render(scene).hasMessageBar(), "Save error message is not shown")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -2042,7 +2044,7 @@ class BybbAppTest {
             assertEquals("Ноги", flow.value.single().name)
             assertTrue(state.items.isEmpty())
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -2172,7 +2174,7 @@ class BybbAppTest {
             assertEquals(expected, flow.value.single().schedule)
             assertTrue(scene.nodes().any { "Каждые 3 дня" in it.text() })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -2223,7 +2225,7 @@ class BybbAppTest {
             assertEquals(expected, flow.value.single().schedule)
             assertTrue(scene.nodes().any { "Каждые 3 дня" in it.text() })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -2269,7 +2271,7 @@ class BybbAppTest {
             assertEquals(ScheduleDraft(), state.scheduleEdit)
             assertTrue(scene.nodes().any { "Не задано" in it.text() })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -2318,7 +2320,7 @@ class BybbAppTest {
             assertNull(flow.value.single().schedule)
             assertTrue(scene.nodes().any { "Не задано" in it.text() })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -2398,7 +2400,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Schedule, state.screen)
             assertEquals(expected.toDraft(), state.scheduleEdit)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -2445,7 +2447,7 @@ class BybbAppTest {
             assertNull(flow.value.single().schedule)
             assertTrue(clock.render(scene).hasMessageBar(), "Save error message is not shown")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -2495,7 +2497,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Program, state.screen)
             assertEquals(1, actions.scheduleCalls)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -2555,7 +2557,7 @@ class BybbAppTest {
             assertEquals(secondEdit, state.scheduleEdit)
             assertEquals(1, actions.scheduleCalls)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -2597,7 +2599,7 @@ class BybbAppTest {
             assertFalse(state.canGoBack)
             assertEquals(ScheduleDraft(), state.scheduleEdit)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -2680,7 +2682,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Picker, state.screen)
             assertNull(state.cardId)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -2765,7 +2767,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Picker, state.screen)
             assertNull(state.cardId)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -2845,7 +2847,7 @@ class BybbAppTest {
             assertEquals(91, flow.value.single().items.single().restSeconds)
             assertNull(state.sheet)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -2916,7 +2918,7 @@ class BybbAppTest {
             assertNull(state.sheet)
             assertEquals(100, flow.value.single().items.single().restSeconds)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -2952,7 +2954,7 @@ class BybbAppTest {
             assertEquals("yoga", state.sheet?.exerciseId)
             assertFalse(scene.nodes().any { it.text() == "Как делать" })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -3008,7 +3010,7 @@ class BybbAppTest {
             assertEquals(listOf("yoga"), state.items.map { it.exerciseId })
             assertTrue(scene.nodes().any { "30 минут" in it.text() })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -3071,7 +3073,7 @@ class BybbAppTest {
             assertTrue(scene.nodes().any { "Добавлено" in it.text() })
             assertTrue(scene.nodes().any { "Отдых 1:40, шаг 2,5 кг" in it.text() })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -3119,7 +3121,7 @@ class BybbAppTest {
             assertFalse(state.canGoBack)
             assertNull(state.sheet)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -3226,7 +3228,7 @@ class BybbAppTest {
             assertEquals(listOf(id), actions.created.single().items.map { it.exerciseId })
             assertEquals(AppScreen.Program, state.screen)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -3271,7 +3273,7 @@ class BybbAppTest {
             assertEquals(listOf(id), flow.value.single().items.map { it.exerciseId })
             assertEquals(AppScreen.Picker, state.screen)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -3330,7 +3332,7 @@ class BybbAppTest {
             assertEquals(listOf(id), state.items.map { it.exerciseId })
             assertEquals(ItemKind.ACTIVITY, state.items.single().kind)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -3389,7 +3391,7 @@ class BybbAppTest {
             assertTrue(scene.nodes().any { it.description() == "Добавить: Тяга" })
             assertFalse(scene.nodes().any { it.description() == "Убрать: Тяга" })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -3428,7 +3430,7 @@ class BybbAppTest {
             assertTrue(scene.nodes().any { it.description() == "Добавить: Тяга" })
             assertTrue(state.items.isEmpty())
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -3482,7 +3484,7 @@ class BybbAppTest {
             assertNotNull(state.sheet)
             Unit
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -3521,7 +3523,7 @@ class BybbAppTest {
             assertEquals(exercises.lastId, state.sheet?.exerciseId)
             assertTrue(state.sheetIsNew)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -3565,7 +3567,7 @@ class BybbAppTest {
             assertFalse(scene.nodes().any { it.text() == "Черновик" })
             assertTrue(scene.nodes().any { it.text() == "Создать упражнение" })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -3731,25 +3733,25 @@ class BybbAppTest {
         try {
             assertTrue(ruScene.nodes().any { it.text() == "Своя тяга Спина, своё" })
         } finally {
-            ruScene.close()
+            ruScene.closeFrames()
         }
         val (ruSearch, _) = ownPickerScene(allOwn, query = "своя")
         try {
             assertTrue(ruSearch.nodes().any { it.text() == "Своя тяга Спина, своё" })
         } finally {
-            ruSearch.close()
+            ruSearch.closeFrames()
         }
         val (ruTypoLayout, _) = ownPickerScene(allOwn, query = "тяга")
         try {
             assertTrue(ruTypoLayout.nodes().any { it.text() == "Своя тяга Спина, своё" })
         } finally {
-            ruTypoLayout.close()
+            ruTypoLayout.closeFrames()
         }
         val (ruActivity, _) = ownPickerScene(allOwn, section = CatalogSection.ACTIVITY)
         try {
             assertTrue(ruActivity.nodes().any { it.text() == "Дыхание Занятие, своё" })
         } finally {
-            ruActivity.close()
+            ruActivity.closeFrames()
         }
 
         val flow = MutableStateFlow(emptyList<Program>())
@@ -3810,7 +3812,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Program, state.screen)
             assertTrue(scene.nodes().any { "Своя тяга" in it.text() })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -3854,7 +3856,7 @@ class BybbAppTest {
             }
             assertTrue(shown, "The card did not appear when the own exercise arrived")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -3868,25 +3870,25 @@ class BybbAppTest {
         try {
             assertTrue(list.nodes().any { it.text() == "My cable row Back, own" })
         } finally {
-            list.close()
+            list.closeFrames()
         }
         val (search, _) = ownPickerScene(allOwn, query = "cable")
         try {
             assertTrue(search.nodes().any { it.text() == "My cable row Back, own" })
         } finally {
-            search.close()
+            search.closeFrames()
         }
         val (activitySearch, _) = ownPickerScene(allOwn, query = "breathing")
         try {
             assertTrue(activitySearch.nodes().any { it.text() == "Breathing Activity, own" })
         } finally {
-            activitySearch.close()
+            activitySearch.closeFrames()
         }
         val (activities, _) = ownPickerScene(allOwn, section = CatalogSection.ACTIVITY)
         try {
             assertTrue(activities.nodes().any { it.text() == "Breathing Activity, own" })
         } finally {
-            activities.close()
+            activities.closeFrames()
         }
     }
 
@@ -4602,7 +4604,7 @@ class BybbAppTest {
                 "Workout header must name the screen that back opens",
             )
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -4647,7 +4649,7 @@ class BybbAppTest {
             assertEquals(1, workoutActions.startCalls)
             assertEquals("w1", state.workoutId)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -4688,7 +4690,7 @@ class BybbAppTest {
             assertNull(state.workoutId)
             assertTrue(clock.render(scene).hasMessageBar(), "Start error message is not shown")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -4732,7 +4734,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Home, state.screen)
             assertNull(state.workoutId)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -4774,7 +4776,7 @@ class BybbAppTest {
             assertEquals(1, workoutActions.startCalls)
             assertEquals("w1", state.workoutId)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -4819,7 +4821,7 @@ class BybbAppTest {
             assertEquals(flow.value[0].id, workoutActions.startedProgram)
             assertEquals("w1", state.workoutId)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -4857,7 +4859,7 @@ class BybbAppTest {
             assertNull(state.workoutId)
             assertTrue(clock.render(scene).hasMessageBar(), "Start error message is not shown")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -4894,7 +4896,7 @@ class BybbAppTest {
             assertEquals(flow.value.single().id, state.programId)
             assertEquals(0, workoutActions.startCalls)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -4938,7 +4940,7 @@ class BybbAppTest {
             assertTrue(scene.nodes().any { it.description() == "Ноги: начать тренировку" }.not(), "Play button shown while a workout runs")
             assertTrue(scene.nodes().any { it.text() == "Сейчас идёт" })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -4995,7 +4997,7 @@ class BybbAppTest {
             assertFalse(isBackgroundOnly(clock.render(scene)))
             assertTrue(scene.nodes().any { it.text() == "Отменить тренировку" })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -5072,7 +5074,7 @@ class BybbAppTest {
             assertEquals("w1", state.workoutId)
             assertEquals(1, workoutActions.startCalls)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -5133,7 +5135,7 @@ class BybbAppTest {
             assertNull(state.workoutId)
             assertTrue(scene.nodes().any { it.text() == "Тренировка сохранена" }, "Saved message is missing")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -5186,7 +5188,7 @@ class BybbAppTest {
             assertEquals("w1", state.workoutId)
             assertTrue(clock.render(scene).hasMessageBar(), "Save changes error message is not shown")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -5250,7 +5252,7 @@ class BybbAppTest {
             assertEquals(ProgramMenu.NONE, state.menu)
             assertTrue(scene.nodes().any { it.text() == "Тренировка отменена" })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -5297,7 +5299,7 @@ class BybbAppTest {
             assertEquals(ProgramMenu.NONE, state.menu)
             assertTrue(scene.nodes().any { it.text() == "Тренировка отменена" })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -5350,7 +5352,7 @@ class BybbAppTest {
             assertNull(state.workoutId)
             assertTrue(scene.nodes().any { it.text() == "Тренировка отменена" })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -5397,7 +5399,7 @@ class BybbAppTest {
             assertEquals("w1", state.workoutId)
             assertTrue(clock.render(scene).hasMessageBar(), "Cancel error message is not shown")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -5450,7 +5452,7 @@ class BybbAppTest {
             workoutActions.deliver()
             repeat(5) { clock.render(scene) }
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -5498,7 +5500,7 @@ class BybbAppTest {
             assertNull(state.workoutId)
             assertFalse(state.canGoBack)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -5552,7 +5554,7 @@ class BybbAppTest {
             assertEquals("w1", state.workoutId)
             assertEquals(listOf("Home", "Home/Workout:w1"), state.screenPaths)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -5613,7 +5615,7 @@ class BybbAppTest {
             assertEquals("w1", state.workoutId)
             assertEquals(0, workoutActions.startCalls)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -5814,7 +5816,7 @@ class BybbAppTest {
                 sets.map { Triple(it.values, it.warmUp, it.id) },
             )
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -5844,7 +5846,7 @@ class BybbAppTest {
             repeat(3) { clock.render(scene) }
             assertEquals(false, workoutActions.workoutFlow.value?.items?.single()?.done)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -5882,7 +5884,7 @@ class BybbAppTest {
             scene.nodeByText("Записать подход 2")
             assertEquals(1, workoutActions.logCalls)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -5937,7 +5939,7 @@ class BybbAppTest {
             repeat(5) { clock.render(scene) }
             assertNull(state.log?.correction)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -6004,7 +6006,7 @@ class BybbAppTest {
                 sets.map { it.values },
             )
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -6053,7 +6055,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Workout, state.screen)
             assertNull(state.log)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -6105,7 +6107,7 @@ class BybbAppTest {
             assertFalse(state.cardFromSheet)
             assertEquals(draft, state.log)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -6148,7 +6150,7 @@ class BybbAppTest {
             scene.nodeByText("Отдых")
             scene.nodeByText("1:30")
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
 
         // A fresh AppState and scene see the same rest from the workout flow.
@@ -6182,7 +6184,7 @@ class BybbAppTest {
             assertTrue(secondScene.nodes().none { it.text() == "Отдых" })
             assertTrue(secondScene.nodes().any { it.text() == "Закончить упражнение" })
         } finally {
-            secondScene.close()
+            secondScene.closeFrames()
         }
     }
 
@@ -6248,7 +6250,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Log, state.screen)
             assertEquals("Ноги", scene.noteFieldText())
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -6300,7 +6302,7 @@ class BybbAppTest {
             )
             assertEquals(SetValues(weightGrams = 60_000, reps = 8), state.log?.values)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -6321,12 +6323,12 @@ class BybbAppTest {
             scene.setNoteText("Локти")
             clock.render(scene)
             assertEquals(0, workoutActions.noteCalls)
-            scene.close()
+            scene.closeFrames()
             closed = true
             assertEquals(1, workoutActions.noteCalls, "The note was not saved on dispose")
             assertEquals("row" to "Локти", workoutActions.savedNotes.last())
         } finally {
-            if (!closed) scene.close()
+            if (!closed) scene.closeFrames()
         }
     }
 
@@ -6348,7 +6350,7 @@ class BybbAppTest {
             repeat(5) { clock.render(scene) }
             clickNode(scene, clock, scene.nodeByText("Записать подход 1"))
             assertEquals(1, workoutActions.logCalls)
-            scene.close()
+            scene.closeFrames()
             closed = true
             gate.complete(Unit)
 
@@ -6363,7 +6365,7 @@ class BybbAppTest {
             assertTrue(completed, "logSet did not complete after the scene was closed")
             assertEquals(1, workoutActions.logCalls)
         } finally {
-            if (!closed) scene.close()
+            if (!closed) scene.closeFrames()
         }
     }
 
@@ -6401,7 +6403,7 @@ class BybbAppTest {
             assertNotNull(scene.nodes().firstOrNull { it.text().contains("Идёт таймер") })
             Unit
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -6424,7 +6426,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Workout, state.screen)
             assertNull(state.log)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -6493,7 +6495,7 @@ class BybbAppTest {
             assertNull(state.log?.correction)
             assertEquals(SetValues(seconds = 10), state.log?.values)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -6532,7 +6534,7 @@ class BybbAppTest {
             )
             assertEquals(1, workoutActions.correctCalls)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -6592,7 +6594,7 @@ class BybbAppTest {
             assertEquals(1, workoutActions.workoutFlow.value?.items?.single()?.sets?.size)
             assertEquals(firstCorrection, state.log?.correction)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -6653,7 +6655,7 @@ class BybbAppTest {
                 assertNull(state.log?.correction)
                 assertEquals(SetValues(seconds = 11), state.log?.values)
             } finally {
-                scene.close()
+                scene.closeFrames()
             }
         }
     }
@@ -6683,7 +6685,7 @@ class BybbAppTest {
             assertEquals(0, workoutActions.correctCalls)
             assertNull(state.log)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -6732,7 +6734,7 @@ class BybbAppTest {
             assertEquals(11, restored.log?.values?.seconds)
             assertEquals(0, workoutActions.correctCalls)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -6784,7 +6786,7 @@ class BybbAppTest {
             assertNull(state.log?.correction)
             assertNull(scene.nodes().firstOrNull { it.text() == "0:10" })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -6858,7 +6860,7 @@ class BybbAppTest {
             assertNull(state.prepDraft)
             assertEquals(AppScreen.Log, state.screen)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -6959,7 +6961,7 @@ class BybbAppTest {
             repeat(5) { clock.render(scene) }
             assertNull(state.log?.correction)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -7011,7 +7013,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Workout, state.screen)
             assertTrue(workoutActions.workoutFlow.value?.items?.single()?.done == true)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
 
         var lateTime = workoutNow
@@ -7041,7 +7043,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Workout, lateState.screen)
             assertTrue(lateClock.render(lateScene).hasMessageBar(), "Leaving correction error is not shown")
         } finally {
-            lateScene.close()
+            lateScene.closeFrames()
         }
     }
 
@@ -7100,7 +7102,7 @@ class BybbAppTest {
             assertEquals(SetValues(seconds = 30), set.values)
             assertEquals(listOf(true, false, true, false), keep)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -7125,7 +7127,7 @@ class BybbAppTest {
             repeat(5) { prepClock.render(prepScene) }
             assertEquals(AppScreen.Home, prepState.screen)
         } finally {
-            prepScene.close()
+            prepScene.closeFrames()
         }
 
         var runningTime = workoutNow
@@ -7155,7 +7157,7 @@ class BybbAppTest {
             val set = assertNotNull(finished.items.single().sets.single())
             assertEquals(SetValues(seconds = 1), set.values)
         } finally {
-            runningScene.close()
+            runningScene.closeFrames()
         }
     }
 
@@ -7184,7 +7186,7 @@ class BybbAppTest {
             repeat(5) { clock.render(scene) }
             assertEquals(AppScreen.Home, state.screen)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -7210,7 +7212,7 @@ class BybbAppTest {
             assertEquals(1, finished.items.single().sets.size)
             assertNull(finished.items.single().timer)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -7266,7 +7268,7 @@ class BybbAppTest {
             repeat(10) { clock.render(scene) }
             assertEquals(2, goals)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -7294,7 +7296,7 @@ class BybbAppTest {
             repeat(20) { pastClock.render(pastScene) }
             assertEquals(0, pastGoals)
         } finally {
-            pastScene.close()
+            pastScene.closeFrames()
         }
 
         var lateTime = workoutNow
@@ -7321,7 +7323,7 @@ class BybbAppTest {
             repeat(10) { lateClock.render(lateScene) }
             assertEquals(0, lateGoals, "A crossing noticed more than 3 seconds late must be silent")
         } finally {
-            lateScene.close()
+            lateScene.closeFrames()
         }
     }
 
@@ -7374,11 +7376,11 @@ class BybbAppTest {
             repeat(5) { clock.render(scene) }
             assertEquals(listOf(true, false, true, false, true), keep)
 
-            scene.close()
+            scene.closeFrames()
             closed = true
             assertEquals(listOf(true, false, true, false, true, false), keep)
         } finally {
-            if (!closed) scene.close()
+            if (!closed) scene.closeFrames()
         }
     }
 
@@ -7420,7 +7422,7 @@ class BybbAppTest {
             assertEquals(1, workoutActions.correctCalls)
             assertEquals(11, workoutActions.workoutFlow.value?.items?.single()?.sets?.single()?.values?.seconds)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -7450,7 +7452,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Workout, state.screen)
             assertEquals(0, workoutActions.correctCalls)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -7536,7 +7538,7 @@ class BybbAppTest {
                 workoutActions.addedMinutes,
             )
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -7573,7 +7575,7 @@ class BybbAppTest {
             assertNotNull(scene.nodes().firstOrNull { it.text() == "Запустите таймер или прибавьте минуты" })
             Unit
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -7618,7 +7620,7 @@ class BybbAppTest {
             assertEquals(SetValues(seconds = 720), delivered.sets.single().values)
             assertTrue(delivered.done)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -7668,7 +7670,7 @@ class BybbAppTest {
             assertNotNull(scene.nodes().firstOrNull { it.text().contains("1 минута") })
             Unit
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -7730,7 +7732,7 @@ class BybbAppTest {
             waitUntil(clock, scene) { state.screen == AppScreen.Workout }
             assertNull(state.activityItemId)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -7758,7 +7760,7 @@ class BybbAppTest {
             clickNode(scene, clock, scene.nodeByText("Завершить тренировку"))
             waitUntil(clock, scene) { workoutActions.finishCalls == 1 && state.screen == AppScreen.Home }
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
 
         var cancelTime = workoutNow
@@ -7791,7 +7793,7 @@ class BybbAppTest {
                 cancelActions.cancelCalls == 1 && cancelState.screen == AppScreen.Home
             }
         } finally {
-            cancelScene.close()
+            cancelScene.closeFrames()
         }
     }
 
@@ -7828,7 +7830,7 @@ class BybbAppTest {
             repeat(10) { clock.render(scene) }
             assertEquals(1, goals)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -7857,7 +7859,7 @@ class BybbAppTest {
             repeat(20) { passedClock.render(passedScene) }
             assertEquals(0, passedGoals)
         } finally {
-            passedScene.close()
+            passedScene.closeFrames()
         }
 
         // Jumped over the plan with +5 minutes.
@@ -7889,7 +7891,7 @@ class BybbAppTest {
             repeat(10) { jumpClock.render(jumpScene) }
             assertEquals(0, jumpGoals)
         } finally {
-            jumpScene.close()
+            jumpScene.closeFrames()
         }
 
         // Noticed more than three seconds after the goal.
@@ -7917,7 +7919,7 @@ class BybbAppTest {
             repeat(10) { lateClock.render(lateScene) }
             assertEquals(0, lateGoals, "A crossing noticed more than 3 seconds late must be silent")
         } finally {
-            lateScene.close()
+            lateScene.closeFrames()
         }
     }
 
@@ -7969,7 +7971,7 @@ class BybbAppTest {
             )
             assertTrue(answers.isEmpty())
         } finally {
-            homeScene.close()
+            homeScene.closeFrames()
         }
 
         val programFlow = MutableStateFlow(
@@ -8006,7 +8008,7 @@ class BybbAppTest {
                 programState.notificationsSheet && programScene.nodes().any { it.text() == question }
             }
         } finally {
-            programScene.close()
+            programScene.closeFrames()
         }
     }
 
@@ -8088,7 +8090,7 @@ class BybbAppTest {
                 state.notificationsSheet && scene.nodes().any { it.text() == question }
             }
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -8141,7 +8143,7 @@ class BybbAppTest {
                 repeat(5) { clock.render(scene) }
                 assertEquals(listOf(expected), answers)
             } finally {
-                scene.close()
+                scene.closeFrames()
             }
         }
 
@@ -8186,7 +8188,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Home, state.screen)
             assertEquals(listOf(false), answers)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -8221,7 +8223,7 @@ class BybbAppTest {
             clock.settle(scene)
             assertFalse(scene.nodes().any { it.text() == question })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
 
         // Rotation before the answer keeps the sheet shown.
@@ -8241,7 +8243,7 @@ class BybbAppTest {
                 with(SaverScope { true }) { save(before) }
             }
         } finally {
-            firstScene.close()
+            firstScene.closeFrames()
         }
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
         assertTrue(restored.notificationsSheet)
@@ -8263,7 +8265,7 @@ class BybbAppTest {
                 with(SaverScope { true }) { save(restored) }
             }
         } finally {
-            secondScene.close()
+            secondScene.closeFrames()
         }
 
         // Rotation after the answer does not show the sheet again in this process.
@@ -8281,7 +8283,7 @@ class BybbAppTest {
             assertFalse(thirdScene.nodes().any { it.text() == question })
             assertEquals(AppScreen.Workout, answered.screen)
         } finally {
-            thirdScene.close()
+            thirdScene.closeFrames()
         }
     }
 
@@ -8339,7 +8341,7 @@ class BybbAppTest {
             assertEquals("w1", state.workoutId)
             assertEquals(1, workoutActions.startCalls)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -8386,7 +8388,7 @@ class BybbAppTest {
             clock.settle(scene)
             assertEquals(AppScreen.Home, state.screen)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -8432,7 +8434,7 @@ class BybbAppTest {
                 assertEquals(AppScreen.Home, state.screen)
                 assertFalse(state.canGoBack)
             } finally {
-                scene.close()
+                scene.closeFrames()
             }
         }
 
@@ -8508,7 +8510,7 @@ class BybbAppTest {
             assertEquals(ProgramMenu.NONE, state.menu)
             assertEquals(0, workoutActions.startCalls)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -8548,7 +8550,7 @@ class BybbAppTest {
                 with(SaverScope { true }) { save(state) }
             }
         } finally {
-            firstScene.close()
+            firstScene.closeFrames()
         }
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
         assertEquals("id-Ноги", restored.handledStartId)
@@ -8569,7 +8571,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Workout, restored.screen)
             assertEquals("w1", restored.workoutId)
         } finally {
-            secondScene.close()
+            secondScene.closeFrames()
         }
     }
 
@@ -8601,7 +8603,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Home, state.screen)
             assertFalse(state.canGoBack)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -8656,7 +8658,7 @@ class BybbAppTest {
             assertFalse(scene.nodes().any { it.text() == question })
             assertEquals(listOf(false), answers)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -8712,7 +8714,7 @@ class BybbAppTest {
             assertEquals(AppScreen.Home, state.screen)
             assertEquals(listOf(false), answers)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -8752,7 +8754,7 @@ class BybbAppTest {
             assertFalse(state.notificationsSheet)
             assertFalse(scene.nodes().any { it.text() == question })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -8809,7 +8811,7 @@ class BybbAppTest {
             assertFalse(state.notificationsSheet)
             assertFalse(scene.nodes().any { it.text() == question })
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -8968,9 +8970,9 @@ class BybbAppTest {
             result = content()
         }
         try {
-            scene.render()
+            scene.frame()
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         return requireNotNull(result) { "Text was not composed" }
     }
@@ -9056,18 +9058,17 @@ class BybbAppTest {
         xRange: IntRange,
         yRange: IntRange,
         step: Int = 2,
-    ): Boolean {
-        val bitmap = Bitmap.makeFromImage(this)
+    ): Boolean = Bitmap.makeFromImage(this).use { bitmap ->
         var y = yRange.first
         while (y <= yRange.last) {
             var x = xRange.first
             while (x <= xRange.last) {
-                if (bitmap.getColor(x, y) == color) return true
+                if (bitmap.getColor(x, y) == color) return@use true
                 x += step
             }
             y += step
         }
-        return false
+        false
     }
 
     private fun isBackgroundOnly(image: Image): Boolean {
@@ -9075,20 +9076,20 @@ class BybbAppTest {
         return colors.size == 1 && BackgroundColor in colors
     }
 
-    private fun sampledColors(image: Image): Set<Int> {
-        val bitmap = Bitmap.makeFromImage(image)
-        val colors = mutableSetOf<Int>()
-        var y = 0
-        while (y < bitmap.height) {
-            var x = 0
-            while (x < bitmap.width) {
-                colors += bitmap.getColor(x, y)
-                x += 2
+    private fun sampledColors(image: Image): Set<Int> =
+        Bitmap.makeFromImage(image).use { bitmap ->
+            val colors = mutableSetOf<Int>()
+            var y = 0
+            while (y < bitmap.height) {
+                var x = 0
+                while (x < bitmap.width) {
+                    colors += bitmap.getColor(x, y)
+                    x += 2
+                }
+                y += 2
             }
-            y += 2
+            colors
         }
-        return colors
-    }
 
     private companion object {
         const val FRAME_NANOS = 16_000_000L

@@ -11,6 +11,8 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.ui.components.ReorderItem
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.testing.saveStableScreenshot
@@ -136,8 +138,8 @@ class EditProgramScreenshotTest {
             }
         }
         try {
-            scene.render(FRAME_NANO)
-            scene.render(FRAME_NANO)
+            scene.frame(FRAME_NANO)
+            scene.frame(FRAME_NANO)
             val scrollPosition = Offset(screen.width / 2f, screen.height / 2f)
             repeat(300) {
                 scene.sendPointerEvent(
@@ -145,22 +147,22 @@ class EditProgramScreenshotTest {
                     position = scrollPosition,
                     scrollDelta = Offset(0f, 10f),
                 )
-                scene.render(FRAME_NANO)
+                scene.frame(FRAME_NANO)
             }
             val row = scene.handle("Упражнение 11: место 11 из 11")
             val start = row.boundsInRoot.center
             scene.sendPointerEvent(PointerEventType.Press, start)
-            scene.render(FRAME_NANO)
+            scene.frame(FRAME_NANO)
             val end = Offset(start.x, start.y - 70f)
             scene.sendPointerEvent(PointerEventType.Move, end)
-            scene.render(FRAME_NANO)
+            scene.frame(FRAME_NANO)
             var time = FRAME_NANO
             saveStableScreenshot("edit-program-list-ru-${screen.name.lowercase()}.png") {
                 time += 200_000_000L
-                scene.render(time)
+                scene.frame(time)
             }
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -182,24 +184,24 @@ class EditProgramScreenshotTest {
             }
         }
         try {
-            scene.render(FRAME_NANO)
-            scene.render(FRAME_NANO)
+            scene.frame(FRAME_NANO)
+            scene.frame(FRAME_NANO)
             val first = scene.handle("Приседания со штангой: место 1 из 5")
             val second = scene.handle("Жим лёжа: место 2 из 5")
             val third = scene.handle("Тяга штанги в наклоне одной рукой: место 3 из 5")
             val targetY = (first.boundsInRoot.center.y + second.boundsInRoot.center.y) / 2f
             val start = third.boundsInRoot.center
             scene.sendPointerEvent(PointerEventType.Press, start)
-            scene.render(FRAME_NANO)
+            scene.frame(FRAME_NANO)
             scene.sendPointerEvent(PointerEventType.Move, Offset(start.x, start.y + (targetY - start.y)))
-            scene.render(FRAME_NANO)
+            scene.frame(FRAME_NANO)
             var time = FRAME_NANO
             saveStableScreenshot("edit-program-drag-ru-${screen.name.lowercase()}.png") {
                 time += 200_000_000L
-                scene.render(time)
+                scene.frame(time)
             }
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
     }
 
@@ -227,7 +229,7 @@ class EditProgramScreenshotTest {
             scene.scrollDown(422f, 200f)
             scene.click(422f, 341f)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         assertEquals(listOf("save"), fired, "Save did not fire in landscape: $fired")
     }
@@ -240,7 +242,7 @@ class EditProgramScreenshotTest {
         try {
             scene.click(195f, 795f)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         assertTrue(fired.isEmpty(), "Save fired without a name: $fired")
 
@@ -249,7 +251,7 @@ class EditProgramScreenshotTest {
         try {
             namedScene.click(195f, 795f)
         } finally {
-            namedScene.close()
+            namedScene.closeFrames()
         }
         assertEquals(listOf("save"), namedFired, "Save did not fire: $namedFired")
     }
@@ -275,11 +277,11 @@ class EditProgramScreenshotTest {
             )
         }
     }.also { scene ->
-        scene.render(FRAME_NANO)
-        scene.render(FRAME_NANO)
+        scene.frame(FRAME_NANO)
+        scene.frame(FRAME_NANO)
     }
 
-    private fun ImageComposeScene.click(x: Float, y: Float, render: (ImageComposeScene) -> Unit = { it.render(FRAME_NANO) }) {
+    private fun ImageComposeScene.click(x: Float, y: Float, render: (ImageComposeScene) -> Unit = { it.frame(FRAME_NANO) }) {
         sendPointerEvent(PointerEventType.Press, Offset(x, y))
         render(this)
         sendPointerEvent(PointerEventType.Release, Offset(x, y))

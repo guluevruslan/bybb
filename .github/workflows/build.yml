@@ -31,6 +31,15 @@ jobs:
           set -o pipefail
           ./gradlew build :app:testDebugUnitTest :app:lintDebug :app:assembleDebug 2>&1 | tee build.log
 
+      - name: Report UI test memory
+        if: always()
+        shell: bash
+        run: |
+          if [ -f ui/build/ui-test-memory.txt ]; then
+            message="$(tr '\n' ' ' < ui/build/ui-test-memory.txt)"
+            echo "::notice title=UI test memory::$message"
+          fi
+
       - name: Report compiler errors and failed tests
         if: failure()
         run: |

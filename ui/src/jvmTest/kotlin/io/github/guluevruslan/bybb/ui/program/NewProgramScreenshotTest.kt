@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.screenshots
@@ -167,7 +169,7 @@ class NewProgramScreenshotTest {
             val create = scene.nodeByText("Создать программу")
             scene.click(create.center().x, create.center().y)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         assertTrue("back" in fired, "Back did not fire: $fired")
         assertTrue("color:${ProgramColor(0xC4232A).rgb}" in fired, "Main color did not fire: $fired")
@@ -181,7 +183,7 @@ class NewProgramScreenshotTest {
             val create = namedScene.nodeByText("Создать программу")
             namedScene.click(create.center().x, create.center().y)
         } finally {
-            namedScene.close()
+            namedScene.closeFrames()
         }
         assertTrue("create" in namedFired, "Create did not fire with a name: $namedFired")
 
@@ -193,7 +195,7 @@ class NewProgramScreenshotTest {
             val plank = itemsScene.nodeContaining("Планка")
             itemsScene.click(plank.center().x, plank.center().y)
         } finally {
-            itemsScene.close()
+            itemsScene.closeFrames()
         }
         assertTrue("item:squat" in itemsFired, "Item did not fire: $itemsFired")
         assertTrue("item:plank" in itemsFired, "Row tap did not fire: $itemsFired")
@@ -206,7 +208,7 @@ class NewProgramScreenshotTest {
         try {
             scene.click(195f, 636f)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         assertTrue(fired.isEmpty(), "Tap on empty sheet space fired callbacks: $fired")
 
@@ -215,7 +217,7 @@ class NewProgramScreenshotTest {
         try {
             sheetScene.click(43f, 605f)
         } finally {
-            sheetScene.close()
+            sheetScene.closeFrames()
         }
         val firstSheetColor = ProgramColor.MORE[0]
         assertTrue(
@@ -229,7 +231,7 @@ class NewProgramScreenshotTest {
         try {
             dimScene.click(195f, 200f)
         } finally {
-            dimScene.close()
+            dimScene.closeFrames()
         }
         assertTrue("sheet:false" in dimFired, "Tap on the dimmed area did not close the sheet: $dimFired")
     }
@@ -242,7 +244,7 @@ class NewProgramScreenshotTest {
             scene.scrollDown(422f, 200f)
             scene.click(422f, 341f)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         assertTrue("create" in fired, "Create did not fire in landscape: $fired")
     }
@@ -252,7 +254,7 @@ class NewProgramScreenshotTest {
         val fired = mutableListOf<String>()
         val scene = scene(itemsState, fired, width = 390, height = 380)
         try {
-            val image = scene.render(FRAME_NANO)
+            val image = scene.frame(FRAME_NANO)
             assertTrue(
                 image.isColor(Color(0xFFFFC61A).toArgb(), 20..370, 130..240),
                 "Name card is not visible with the keyboard open",
@@ -263,7 +265,7 @@ class NewProgramScreenshotTest {
             val create = scene.nodeByText("Создать программу")
             scene.click(create.center().x, create.center().y)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         assertTrue("create" in fired, "Create did not fire with the keyboard open: $fired")
     }
@@ -276,7 +278,7 @@ class NewProgramScreenshotTest {
         try {
             beforeScene.click(679f, 326f)
         } finally {
-            beforeScene.close()
+            beforeScene.closeFrames()
         }
         assertTrue(before.isEmpty(), "Last color was tappable before scrolling: $before")
 
@@ -286,7 +288,7 @@ class NewProgramScreenshotTest {
             scene.scrollDown(422f, 200f)
             scene.click(679f, 247f)
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         assertTrue(
             "color:${lastColor.rgb}" in fired,
@@ -339,15 +341,15 @@ class NewProgramScreenshotTest {
         }
     }
 
-    private fun Image.isColor(color: Int, xRange: IntRange, yRange: IntRange): Boolean {
-        val bitmap = Bitmap.makeFromImage(this)
-        for (y in yRange) {
-            for (x in xRange) {
-                if (bitmap.getColor(x, y) == color) return true
+    private fun Image.isColor(color: Int, xRange: IntRange, yRange: IntRange): Boolean =
+        Bitmap.makeFromImage(this).use { bitmap ->
+            for (y in yRange) {
+                for (x in xRange) {
+                    if (bitmap.getColor(x, y) == color) return@use true
+                }
             }
+            false
         }
-        return false
-    }
 
     private fun scene(
         state: NewProgramState,
@@ -373,7 +375,7 @@ class NewProgramScreenshotTest {
             )
         }
     }.also { scene ->
-        scene.render(FRAME_NANO)
-        scene.render(FRAME_NANO)
+        scene.frame(FRAME_NANO)
+        scene.frame(FRAME_NANO)
     }
 }

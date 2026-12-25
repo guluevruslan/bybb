@@ -1,5 +1,7 @@
 package io.github.guluevruslan.bybb.ui.home
 
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.onUiThread
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
@@ -73,9 +75,9 @@ class StatusTextTest {
             result = statusText(status, today)
         }
         try {
-            scene.render()
+            scene.frame()
         } finally {
-            scene.close()
+            scene.closeFrames()
         }
         requireNotNull(result) { "statusText did not run for $status" }
     }

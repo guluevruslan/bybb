@@ -16,6 +16,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -63,12 +65,12 @@ class WheelTest {
         val rowHeight = 48f
 
         init {
-            repeat(3) { scene.render(time) }
+            repeat(3) { scene.frame(time) }
         }
 
         fun frame(stepNanos: Long = 16_000_000L) {
             time += stepNanos
-            scene.render(time)
+            scene.frame(time)
         }
 
         fun settle() {
@@ -82,7 +84,7 @@ class WheelTest {
                 position = Offset(centerX, y),
                 timeMillis = pointerTime,
             )
-            scene.render(time)
+            scene.frame(time)
         }
 
         fun move(y: Float, waitMs: Long = 100) {
@@ -92,7 +94,7 @@ class WheelTest {
                 position = Offset(centerX, y),
                 timeMillis = pointerTime,
             )
-            scene.render(time)
+            scene.frame(time)
         }
 
         // Sends a move without rendering, so several numbers can be passed within one frame.
@@ -112,7 +114,7 @@ class WheelTest {
                 position = Offset(centerX, y),
                 timeMillis = pointerTime,
             )
-            scene.render(time)
+            scene.frame(time)
         }
 
         fun tap(y: Float) {
@@ -120,7 +122,7 @@ class WheelTest {
             release(y, waitMs = 10)
         }
 
-        fun close() = scene.close()
+        fun close() = scene.closeFrames()
 
         fun node(): SemanticsNode? =
             scene.allNodes().firstOrNull {
