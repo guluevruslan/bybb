@@ -62,6 +62,8 @@ import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.BodyPart
 import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
+import io.github.guluevruslan.bybb.ui.components.BybbIcon
+import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -86,7 +88,6 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import org.jetbrains.compose.resources.stringResource
 
-private const val CalendarPath = "M4 6 H20 V20 H4 Z M4 10 H20 M8 3 V7 M16 3 V7"
 private const val ChevronDownPath = "M6 9 L12 15 L18 9"
 
 @Composable
@@ -248,7 +249,12 @@ internal fun DateButton(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            PathIcon(path = CalendarPath, size = 22.dp, color = colors.text)
+            BybbIcon(
+                icon = BybbIconKind.CALENDAR,
+                contentDescription = null,
+                size = 22.dp,
+                color = colors.text,
+            )
             Text(
                 text = label,
                 modifier = Modifier.weight(1f),

@@ -778,12 +778,14 @@ class AppState internal constructor(
         stack.add(AppScreen.History)
     }
 
-    fun openHistoryDay(day: LocalDate) {
+    fun selectHistoryDay(day: LocalDate) {
         if (screen != AppScreen.History) return
         historyDay = day
     }
 
-    fun closeHistoryDay() {
+    fun changeHistoryMonth(target: YearMonth, current: YearMonth) {
+        if (screen != AppScreen.History) return
+        historyMonth = if (target == current) null else target
         historyDay = null
     }
 
@@ -949,7 +951,6 @@ class AppState internal constructor(
         summaryWorkoutId = id
         summaryNoteOpen = false
         summaryNoteDraft = ""
-        historyDay = null
         pastEdit = null
         stack.clear()
         stack.add(AppScreen.Home)
@@ -1272,7 +1273,6 @@ class AppState internal constructor(
             }
             screen == AppScreen.Activity -> closeActivity()
             screen == AppScreen.Summary && summaryNoteOpen -> summaryNoteOpen = false
-            screen == AppScreen.History && historyDay != null -> historyDay = null
             stack.size > 1 -> {
                 val leaving = stack.removeAt(stack.lastIndex)
                 if (leaving == AppScreen.Program) {

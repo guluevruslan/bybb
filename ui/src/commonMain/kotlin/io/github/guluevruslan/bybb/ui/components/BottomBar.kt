@@ -61,7 +61,7 @@ fun BottomBar(
             )
             BottomTab(
                 label = stringResource(Res.string.history),
-                icon = BybbIconKind.CLOCK,
+                icon = BybbIconKind.CALENDAR,
                 selected = selected == MainTab.HISTORY,
                 onClick = { if (selected != MainTab.HISTORY) onTab(MainTab.HISTORY) },
                 modifier = Modifier.weight(1f),

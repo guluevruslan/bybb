@@ -1480,7 +1480,7 @@ class PastEditAppTest {
         assertTrue(h.state.canGoBack)
         repeat(20) { h.render() }
         assertEquals(AppScreen.History, h.state.screen)
-        assertTrue(h.scene.nodes().any { it.text() == "История" })
+        assertTrue(h.scene.nodes().any { it.text() == "Календарь" })
     }
 
     @Test

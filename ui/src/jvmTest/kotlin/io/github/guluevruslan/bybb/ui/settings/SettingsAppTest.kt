@@ -421,7 +421,7 @@ class SettingsAppTest {
             assertEquals(AppScreen.Settings, h.state.screen)
             assertTrue(h.scene.nodes().any { it.text() == "Настройки" })
             assertTrue(h.scene.nodes().any { it.text() == "Тренировки" })
-            assertTrue(h.scene.nodes().none { it.text() == "История" })
+            assertTrue(h.scene.nodes().none { it.text() == "Календарь" })
 
             h.clickRow("Упражнения")
             h.settle()
@@ -433,7 +433,7 @@ class SettingsAppTest {
                 },
             )
             assertTrue(h.scene.nodes().any { it.text() == "Отдых между подходами 1:30" })
-            assertTrue(h.scene.nodes().none { it.text() == "История" })
+            assertTrue(h.scene.nodes().none { it.text() == "Календарь" })
 
             h.clickText("Настройки")
             h.settle()
@@ -446,7 +446,7 @@ class SettingsAppTest {
             assertTrue(h.scene.nodes().any { it.text() == "Уведомления Выключены" })
             assertTrue(h.scene.nodes().any { it.text() == "Язык Как в телефоне" })
             assertTrue(h.scene.nodes().any { it.text() == "Тема Как в телефоне" })
-            assertTrue(h.scene.nodes().none { it.text() == "История" })
+            assertTrue(h.scene.nodes().none { it.text() == "Календарь" })
 
             h.clickText("Настройки")
             h.settle()
@@ -468,7 +468,7 @@ class SettingsAppTest {
                 },
                 "Backup row should not state a backup time",
             )
-            assertTrue(h.scene.nodes().none { it.text() == "История" })
+            assertTrue(h.scene.nodes().none { it.text() == "Календарь" })
 
             h.clickRow("Резервная копия")
             h.settle()

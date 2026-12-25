@@ -135,17 +135,22 @@ class HistoryScreenshotTest {
         history: List<HistoryWorkout>?,
         month: YearMonth,
         programs: List<Program> = emptyList(),
-        sheetDay: LocalDate? = null,
+        selectedDay: LocalDate? = null,
     ) {
         HistoryScreen(
-            state = historyState(history = history, month = month, today = today, programs = programs),
+            state = historyState(
+                history = history,
+                month = month,
+                today = today,
+                programs = programs,
+                selectedDay = selectedDay,
+            ),
             onBack = {},
             onExport = {},
             onPrevious = {},
             onNext = {},
             onWorkout = {},
             onHome = {},
-            sheetDay = sheetDay,
         )
     }
 
@@ -222,22 +227,6 @@ class HistoryScreenshotTest {
             program("p-blue", name("Грудь", "Chest"), blue, DayOfWeek.MONDAY),
             program("p-grey", name("Кардио", "Cardio"), grey, DayOfWeek.TUESDAY),
             program("p-ink", name("Утро", "Morning"), ink, DayOfWeek.WEDNESDAY),
-        )
-    }
-
-    private fun sheetHistory(language: String): List<HistoryWorkout> {
-        val en = language == "en"
-        fun name(ru: String, eng: String) = if (en) eng else ru
-        return listOf(
-            workout("s-late", name("Спина", "Back"), red, LocalDate(2026, 12, 24), 60, hour = 18),
-            workout(
-                "s-early",
-                name("Грудь и бицепс", "Chest and biceps"),
-                blue,
-                LocalDate(2026, 12, 24),
-                45,
-                hour = 8,
-            ),
         )
     }
 
@@ -340,15 +329,26 @@ class HistoryScreenshotTest {
     }
 
     @Test
-    fun historyDaySheetRu() = screenshots(
-        name = "history-day-sheet-ru",
-        screens = listOf(TestScreen.NORMAL, TestScreen.BIG_FONT),
-    ) {
+    fun calendarDayRu() = screenshots("calendar-day-ru") {
         HistoryContent(
-            history = sheetHistory("ru"),
+            history = ringHistory("ru"),
             month = YearMonth(2026, 12),
             programs = ringPrograms("ru"),
-            sheetDay = LocalDate(2026, 12, 24),
+            selectedDay = LocalDate(2026, 12, 24),
+        )
+    }
+
+    @Test
+    fun calendarPlannedEn() = screenshots(
+        name = "calendar-planned-en",
+        locale = JavaLocale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        HistoryContent(
+            history = allHistory("en"),
+            month = YearMonth(2026, 12),
+            programs = scheduledPrograms("en"),
+            selectedDay = LocalDate(2026, 12, 31),
         )
     }
 

@@ -1,7 +1,7 @@
 <resources>
     <string name="title_workouts">Workouts</string>
     <string name="settings">Settings</string>
-    <string name="history">History</string>
+    <string name="history">Calendar</string>
     <plurals name="minutes_in">
         <item quantity="one">%1$d minute in</item>
         <item quantity="other">%1$d minutes in</item>
@@ -423,6 +423,9 @@
     <string name="history_day_finished">%1$s: %2$s</string>
     <string name="history_day_planned_part">%1$s, planned: %2$s</string>
     <string name="history_planned_note">Pale days are planned by the schedule.</string>
+    <string name="calendar_day_planned">Planned</string>
+    <string name="calendar_day_empty_past">No workout</string>
+    <string name="calendar_day_empty">No workouts planned</string>
     <string name="workout_summary">Workout summary</string>
     <string name="past_duration">Duration</string>
     <string name="past_workout_duration">Workout duration</string>
