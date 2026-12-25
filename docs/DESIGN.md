@@ -85,16 +85,17 @@ Rules:
 
 **Calendar** replaces the name History, also in the bottom bar. A switch on top chooses the calendar: Workouts or Nutrition;
 the last choice is remembered. The cycle calendar joins the switch when that section is turned on.
-- A tap on a day selects it and shows a card below the month; the card opens the workout or the diary of the day.
+- A tap on a day selects it and shows a card below the month; the card opens the workout or the diary of the day. With several
+  workouts on a day every one has its row in the card. The days keep their rings of colors.
 - Workouts: done days are filled, planned days are pale. A planned workout of today or a later day can be removed from the plan
   and returned. The schedule itself stays, there is no reminder for that day, and a norm that depends on workouts is chosen
-  again at once.
+  again at once. For a program repeated every N days a removed day counts as the start of the count.
 - Nutrition: calories of each day, colored as within, above or below the norm (5%), with an arrow so that color is not the only
   sign. Future days show the planned norm. The totals of the month are one tap away.
 
 ## Nutrition, draft
 
-Discussed on 25 December 2026. The mockups are on the canvas, page "Питание"; nothing is built yet. The main goal is that
+Discussed on 25 December 2026. The mockups are on the canvas, pages "Питание" and "Питание, тёмная"; nothing is built yet. The main goal is that
 logging food is as simple and quick as possible.
 
 Decided by the user:
