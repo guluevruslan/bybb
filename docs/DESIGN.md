@@ -72,8 +72,12 @@ Agreed as plans on 24 December 2026, not designed yet.
 - Girths, optional, in centimetres: neck, shoulders, chest, waist, hips, and right and left biceps, thigh and calf.
 
 Rules:
-- One entry screen for all measurements with a date (never in the future); only the filled fields are saved. Numbers outside
-  a sensible range are marked.
+- The main page has no common button. "Record" stands on the line of the headings "Body composition" and "Girths" and opens
+  only the fields of that part, empty, with the last value beside each; only the filled fields are saved.
+- "Record a measurement" on the page of one measurement opens a sheet for it alone with the last value already filled in, for a
+  pair with both sides. Typing replaces the value, plus and minus change it by 0.1 kg or percent and 0.5 cm.
+- Both start with today, an earlier day can be chosen, a future one cannot. Values already recorded on the chosen day are
+  shown for correction. Numbers outside a sensible range are marked.
 - Every measurement has its own page: last value, change, chart for 3 months, a year or all time, a hint how to measure, and
   the list where a record is corrected or deleted. Right and left are two lines of one chart.
 - New parameters never change a nutrition norm by themselves.
