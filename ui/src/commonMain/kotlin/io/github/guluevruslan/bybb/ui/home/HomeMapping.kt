@@ -51,7 +51,7 @@ fun homeState(
         val status = when {
             running != null && program.id == running.programId -> ProgramStatus.Running
             schedule != null -> {
-                val date = nextDay(schedule, today, program.lastWorkout)
+                val date = nextDay(schedule, today, program.lastWorkout, program.skippedDays)
                 ProgramStatus.Planned(date, schedule.timeOn(date))
             }
             else -> {

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -31,6 +32,7 @@ import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -68,6 +70,7 @@ class HistoryScreenTest {
         month: YearMonth = YearMonth(2026, 12),
         programs: List<Program> = emptyList(),
         today: LocalDate = this.today,
+        selectedDay: LocalDate? = null,
     ): HistoryState {
         var result: HistoryState? = null
         val scene = testScene(width = 390, height = 844) {
@@ -77,6 +80,7 @@ class HistoryScreenTest {
                     month = month,
                     today = today,
                     programs = programs,
+                    selectedDay = selectedDay,
                 )
             }
         }
@@ -94,6 +98,7 @@ class HistoryScreenTest {
         color: ProgramColor,
         schedule: Schedule?,
         lastWorkout: LocalDate? = null,
+        skippedDays: Set<LocalDate> = emptySet(),
     ): Program = Program(
         id = id,
         name = name,
@@ -101,6 +106,7 @@ class HistoryScreenTest {
         schedule = schedule,
         items = emptyList(),
         lastWorkout = lastWorkout,
+        skippedDays = skippedDays,
     )
 
     @Composable
@@ -108,21 +114,30 @@ class HistoryScreenTest {
         history: List<HistoryWorkout>?,
         month: YearMonth = YearMonth(2026, 12),
         programs: List<Program> = emptyList(),
+        selectedDay: LocalDate? = null,
         onBack: () -> Unit = {},
         onExport: () -> Unit = {},
         onPrevious: () -> Unit = {},
         onNext: () -> Unit = {},
         onWorkout: (String) -> Unit = {},
         onHome: () -> Unit = {},
+        onSelectDay: (LocalDate) -> Unit = {},
     ) {
         HistoryScreen(
-            state = historyState(history = history, month = month, today = today, programs = programs),
+            state = historyState(
+                history = history,
+                month = month,
+                today = today,
+                programs = programs,
+                selectedDay = selectedDay,
+            ),
             onBack = onBack,
             onExport = onExport,
             onPrevious = onPrevious,
             onNext = onNext,
             onWorkout = onWorkout,
             onHome = onHome,
+            onSelectDay = onSelectDay,
         )
     }
 
@@ -130,6 +145,7 @@ class HistoryScreenTest {
         history: List<HistoryWorkout>?,
         month: YearMonth = YearMonth(2026, 12),
         programs: List<Program> = emptyList(),
+        selectedDay: LocalDate? = null,
         width: Int = 390,
         height: Int = 844,
         fontScale: Float = 1f,
@@ -141,6 +157,7 @@ class HistoryScreenTest {
                 history = history,
                 month = month,
                 programs = programs,
+                selectedDay = selectedDay,
                 onWorkout = onWorkout,
                 onExport = onExport,
             )
@@ -240,6 +257,10 @@ class HistoryScreenTest {
                 scene.nodes().any { it.text().contains("20 ноября 2025, 58 минут") },
                 "The row date must include the year: ${scene.nodes().map { it.text() }}",
             )
+            assertTrue(
+                scene.nodes().none { it.text().startsWith("Чт, 24") },
+                "Another month without a selection must have no card",
+            )
         } finally {
             scene.closeFrames()
         }
@@ -261,7 +282,6 @@ class HistoryScreenTest {
         val allText = "Здесь появятся завершённые тренировки, а их дни в календаре окрасятся в цвет программы."
         val monthText = "В этом месяце тренировок не было."
 
-        // Before the first value of the flow neither text is shown.
         val loadingScene = sceneOf(null)
         try {
             render(loadingScene)
@@ -274,7 +294,6 @@ class HistoryScreenTest {
             loadingScene.closeFrames()
         }
 
-        // No workouts at all.
         val emptyScene = sceneOf(emptyList())
         try {
             render(emptyScene)
@@ -286,7 +305,6 @@ class HistoryScreenTest {
             emptyScene.closeFrames()
         }
 
-        // Workouts exist, but not in the shown month.
         val otherMonth = listOf(workout("w1", name = "Спина", date = LocalDate(2026, 11, 24)))
         val gapScene = sceneOf(otherMonth, month = YearMonth(2026, 12))
         try {
@@ -301,80 +319,187 @@ class HistoryScreenTest {
     }
 
     @Test
-    fun twoWorkoutsOnOneDayOpenTheSheetAndRowsStillOpenWorkouts() = withLocale(ru) {
-        val latestId = "w-late"
-        val olderId = "w-early"
+    fun everyDaySelectsAndTheCardFollowsTheSelection() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val red = ProgramColor(0xC4232A)
+        val yellow = ProgramColor(0xFFC61A)
         val history = listOf(
-            workout(latestId, name = "Ноги", color = ProgramColor(0xC4232A), hour = 18),
-            workout(olderId, name = "Спина", color = ProgramColor(0x1F3FD6), hour = 8),
-            workout("w-other", name = "Руки", date = LocalDate(2026, 12, 25)),
+            workout("late", name = "Ноги", color = red, minutes = 30, hour = 18),
+            workout("early", name = "Спина", color = blue, minutes = 58, hour = 8),
+        )
+        val programs = listOf(
+            program("p1", "Руки", yellow, weekly(DayOfWeek.THURSDAY, time = LocalTime(18, 30))),
+            program("p2", "Пресс", yellow, weekly(DayOfWeek.THURSDAY)),
         )
         val opened = mutableListOf<String>()
-        val openedDays = mutableListOf<LocalDate>()
         val scene = testScene(width = 390, height = 844) {
-            var sheetDay by remember { mutableStateOf<LocalDate?>(null) }
+            var selected by remember { mutableStateOf<LocalDate?>(null) }
             BybbTheme(dark = false) {
-                HistoryScreen(
-                    state = historyState(
-                        history = history,
-                        month = YearMonth(2026, 12),
-                        today = today,
-                    ),
-                    onBack = {},
-                    onExport = {},
-                    onPrevious = {},
-                    onNext = {},
+                Content(
+                    history = history,
+                    programs = programs,
+                    selectedDay = selected,
                     onWorkout = { opened += it },
-                    onHome = {},
-                    sheetDay = sheetDay,
-                    onDay = { date ->
-                        openedDays += date
-                        sheetDay = date
-                    },
-                    onCloseDay = { sheetDay = null },
+                    onSelectDay = { selected = it },
                 )
             }
         }
         try {
             render(scene)
 
-            // Every workout is also in the list, newest first.
-            val rows = scene.nodes().filter { node ->
-                node.text().contains("24 декабря, 58 минут")
+            // Today is selected at the start.
+            val todayNode = scene.nodes().first {
+                it.description() == "24 декабря: Спина, Ноги, по расписанию: Руки, Пресс"
             }
-            assertEquals(2, rows.size, "Expected two rows: ${rows.map { it.text() }}")
-            assertTrue(rows[0].text().startsWith("Ноги"), "Newest row must be first: ${rows.map { it.text() }}")
-            assertTrue(rows[1].text().startsWith("Спина"))
-            assertTrue(rows.all { it.boundsInRoot.height >= 60f }, "A row is lower than 60 dp")
-            scene.click(rows[1].boundsInRoot.center.x, rows[1].boundsInRoot.center.y)
-            render(scene, 2)
-            assertEquals(listOf(olderId), opened)
+            assertEquals(true, todayNode.config[SemanticsProperties.Selected])
+            assertEquals(Role.Button, todayNode.config[SemanticsProperties.Role])
+            assertTrue(SemanticsActions.OnClick in todayNode.config)
+            assertTrue(scene.nodes().any { it.text() == "Чт, 24 декабря" })
 
-            // The day with two finished workouts opens the day sheet.
-            val day = scene.nodes().first { it.description() == "24 декабря: Спина, Ноги" }
-            assertTrue(SemanticsActions.OnClick in day.config)
-            scene.click(day.boundsInRoot.center.x, day.boundsInRoot.center.y)
-            render(scene, 20)
-            assertEquals(listOf(LocalDate(2026, 12, 24)), openedDays)
-            assertEquals(listOf(olderId), opened, "A day with two finished workouts must not open one")
-            val sheetNodes = scene.nodes()
-            assertTrue(sheetNodes.any { it.text() == "24 декабря" }, "Missing sheet title")
-            val earlyRow = sheetNodes.first { it.text() == "Спина 58 минут" }
-            val lateRow = sheetNodes.first { it.text() == "Ноги 58 минут" }
-            assertTrue(earlyRow.boundsInRoot.top < lateRow.boundsInRoot.top, "Earliest row must be first")
-            assertTrue(SemanticsActions.OnClick in earlyRow.config)
-            scene.click(lateRow.boundsInRoot.center.x, lateRow.boundsInRoot.center.y)
+            // Finished rows are earliest first and open the workout.
+            val early = scene.nodes().first { it.text() == "Спина 58 минут" }
+            val late = scene.nodes().first { it.text() == "Ноги 30 минут" }
+            assertTrue(early.boundsInRoot.top < late.boundsInRoot.top, "Earliest row must be first")
+            assertTrue(SemanticsActions.OnClick in early.config)
+            assertTrue(scene.nodes().any { it.text() == "Руки По плану в 18:30" })
+            assertTrue(scene.nodes().any { it.text() == "Пресс По плану" })
+            val plannedRow = scene.nodes().first { it.text() == "Руки По плану в 18:30" }
+            assertFalse(SemanticsActions.OnClick in plannedRow.config, "A planned row does not open a workout")
+
+            scene.click(early.boundsInRoot.center.x, early.boundsInRoot.center.y)
             render(scene, 4)
-            assertEquals(listOf(olderId, latestId), opened)
+            assertEquals(listOf("early"), opened)
 
-            // Closing the sheet returns to the calendar.
-            val close = scene.nodes().first { it.description() == "Закрыть" }
-            scene.click(close.boundsInRoot.center.x, close.boundsInRoot.center.y)
-            render(scene, 20)
-            assertTrue(scene.nodes().none { it.text() == "Ноги 58 минут" })
+            // A tap on a day only selects it; it never opens a workout directly.
+            scene.click(todayNode.boundsInRoot.center.x, todayNode.boundsInRoot.center.y)
+            render(scene, 4)
+            assertEquals(listOf("early"), opened)
+
+            // An empty past day shows the past empty text.
+            val pastDay = scene.nodes().first { it.description() == "18" }
+            assertEquals(false, pastDay.config[SemanticsProperties.Selected])
+            assertEquals(Role.Button, pastDay.config[SemanticsProperties.Role])
+            scene.click(pastDay.boundsInRoot.center.x, pastDay.boundsInRoot.center.y)
+            render(scene, 4)
+            assertTrue(scene.nodes().any { it.text() == "Пт, 18 декабря" })
+            assertTrue(scene.nodes().any { it.text() == "Тренировки не было" })
+            assertEquals(true, scene.nodes().first { it.description() == "18" }.config[SemanticsProperties.Selected])
+            assertEquals(
+                false,
+                scene.nodes().first {
+                    it.description() == "24 декабря: Спина, Ноги, по расписанию: Руки, Пресс"
+                }.config[SemanticsProperties.Selected],
+            )
+
+            // An empty day today or later says that nothing is planned.
+            val futureDay = scene.nodes().first { it.description() == "28" }
+            scene.click(futureDay.boundsInRoot.center.x, futureDay.boundsInRoot.center.y)
+            render(scene, 4)
+            assertTrue(scene.nodes().any { it.text() == "Пн, 28 декабря" })
+            assertTrue(scene.nodes().any { it.text() == "Тренировок в плане нет" })
+
+            // A planned day selects and shows its programs in the card.
+            val plannedDay = scene.nodes().first {
+                it.description() == "31 декабря, по расписанию: Руки, Пресс"
+            }
+            assertEquals(Role.Button, plannedDay.config[SemanticsProperties.Role])
+            scene.click(plannedDay.boundsInRoot.center.x, plannedDay.boundsInRoot.center.y)
+            render(scene, 4)
+            assertTrue(scene.nodes().any { it.text() == "Чт, 31 декабря" })
+            assertTrue(scene.nodes().any { it.text() == "Руки По плану в 18:30" })
+            assertEquals(listOf("early"), opened, "Selecting a planned day opens no workout")
         } finally {
             scene.closeFrames()
         }
+    }
+
+    @Test
+    fun cardContentForFinishedPlannedAndEmptyDaysInBothLanguages() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val programs = listOf(
+            program("p1", "Руки", blue, weekly(DayOfWeek.THURSDAY, time = LocalTime(18, 30))),
+        )
+        val history = listOf(
+            workout("late", name = "Ноги", color = blue, minutes = 30, hour = 18),
+            workout("early", name = "Спина", color = blue, minutes = 58, hour = 8),
+        )
+        val finished = mappedState(
+            history = history,
+            selectedDay = LocalDate(2026, 12, 24),
+        )
+        val finishedCard = requireNotNull(finished.card)
+        assertEquals(LocalDate(2026, 12, 24), finishedCard.date)
+        assertEquals("Чт, 24 декабря", finishedCard.title)
+        assertEquals(listOf("early", "late"), finishedCard.rows.map { it.workoutId })
+        assertEquals(listOf("Спина", "Ноги"), finishedCard.rows.map { it.name })
+        assertEquals(listOf("58 минут", "30 минут"), finishedCard.rows.map { it.subtitle })
+        assertNull(finishedCard.emptyText)
+
+        val planned = mappedState(
+            history = emptyList(),
+            programs = programs,
+            selectedDay = LocalDate(2026, 12, 31),
+        )
+        val plannedCard = requireNotNull(planned.card)
+        assertEquals("Чт, 31 декабря", plannedCard.title)
+        assertEquals(1, plannedCard.rows.size)
+        assertNull(plannedCard.rows.single().workoutId)
+        assertEquals("Руки", plannedCard.rows.single().name)
+        assertEquals("По плану в 18:30", plannedCard.rows.single().subtitle)
+        assertNull(plannedCard.emptyText)
+
+        val withoutTime = mappedState(
+            history = emptyList(),
+            programs = listOf(program("p1", "Руки", blue, weekly(DayOfWeek.THURSDAY))),
+            selectedDay = LocalDate(2026, 12, 31),
+        )
+        assertEquals("По плану", requireNotNull(withoutTime.card).rows.single().subtitle)
+
+        val past = mappedState(history = emptyList(), selectedDay = LocalDate(2026, 12, 18))
+        assertEquals("Пт, 18 декабря", requireNotNull(past.card).title)
+        assertEquals("Тренировки не было", requireNotNull(past.card).emptyText)
+        assertTrue(requireNotNull(past.card).rows.isEmpty())
+
+        val future = mappedState(history = emptyList(), selectedDay = LocalDate(2026, 12, 28))
+        assertEquals("Тренировок в плане нет", requireNotNull(future.card).emptyText)
+
+        val todayEmpty = mappedState(history = emptyList(), selectedDay = null)
+        assertEquals(LocalDate(2026, 12, 24), requireNotNull(todayEmpty.card).date)
+        assertEquals("Тренировок в плане нет", requireNotNull(todayEmpty.card).emptyText)
+    }
+
+    @Test
+    fun cardTextsInEnglish() = withLocale(Locale.ENGLISH) {
+        val blue = ProgramColor(0x1F3FD6)
+        val programs = listOf(
+            program("p1", "Arms", blue, weekly(DayOfWeek.THURSDAY, time = LocalTime(18, 30))),
+            program("p2", "Abs", blue, weekly(DayOfWeek.THURSDAY)),
+        )
+        val history = listOf(workout("w1", name = "Back", color = blue, minutes = 58))
+        val state = mappedState(
+            history = history,
+            programs = programs,
+            selectedDay = LocalDate(2026, 12, 24),
+        )
+        val card = requireNotNull(state.card)
+        assertEquals("Thu, December 24", card.title)
+        assertEquals(listOf("Back", "Arms", "Abs"), card.rows.map { it.name })
+        assertEquals("58 minutes", card.rows[0].subtitle)
+        assertEquals("Planned at 18:30", card.rows[1].subtitle)
+        assertEquals("Planned", card.rows[2].subtitle)
+
+        val past = mappedState(
+            history = emptyList(),
+            selectedDay = LocalDate(2026, 12, 18),
+        )
+        assertEquals("Fri, December 18", requireNotNull(past.card).title)
+        assertEquals("No workout", requireNotNull(past.card).emptyText)
+
+        val future = mappedState(
+            history = emptyList(),
+            selectedDay = LocalDate(2026, 12, 28),
+        )
+        assertEquals("No workouts planned", requireNotNull(future.card).emptyText)
     }
 
     @Test
@@ -446,21 +571,6 @@ class HistoryScreenTest {
     }
 
     @Test
-    fun daysWithoutWorkoutsAreNotClickable() = withLocale(ru) {
-        val scene = sceneOf(listOf(workout("w1", name = "Спина")))
-        try {
-            render(scene)
-            val day = scene.nodes().first { it.text() == "1" }
-            assertFalse(
-                SemanticsActions.OnClick in day.config,
-                "A day without a workout must not be clickable",
-            )
-        } finally {
-            scene.closeFrames()
-        }
-    }
-
-    @Test
     fun arrowsAreDisabledAtBothLimits() = withLocale(ru) {
         val history = listOf(
             workout("dec", name = "Спина", date = LocalDate(2026, 12, 24)),
@@ -488,7 +598,6 @@ class HistoryScreenTest {
             november.closeFrames()
         }
 
-        // A future workout allows going forward past the current month, but not before it.
         val future = listOf(workout("jan", name = "Спина", date = LocalDate(2027, 1, 10)))
         val current = sceneOf(future, month = YearMonth(2026, 12))
         try {
@@ -545,20 +654,18 @@ class HistoryScreenTest {
             val nodes = scene.nodes()
 
             val planned = nodes.first { it.description() == "24 декабря, по расписанию: Спина" }
-            assertFalse(
-                SemanticsActions.OnClick in planned.config,
-                "A planned day must not be clickable",
-            )
+            assertTrue(SemanticsActions.OnClick in planned.config, "Every planned day is selectable")
+            assertEquals(Role.Button, planned.config[SemanticsProperties.Role])
             assertTrue(nodes.any { it.description() == "28 декабря, по расписанию: Спина" })
             assertTrue(nodes.any { it.description() == "31 декабря, по расписанию: Спина" })
 
             val finished = nodes.first { it.description() == "22 декабря, Ноги" }
             assertTrue(SemanticsActions.OnClick in finished.config)
 
-            // A missed Monday stays an empty day without a description.
+            // A missed Monday is an ordinary empty selectable day.
             assertTrue(nodes.none { it.description() == "21 декабря, по расписанию: Спина" })
-            val missed = nodes.first { it.text() == "21" }
-            assertFalse(SemanticsActions.OnClick in missed.config)
+            val missed = nodes.first { it.description() == "21" }
+            assertTrue(SemanticsActions.OnClick in missed.config)
 
             // Only finished workouts count in the title.
             assertTrue(nodes.any { it.text() == "Декабрь, 1 тренировка" })
@@ -584,7 +691,11 @@ class HistoryScreenTest {
             val day = scene.nodes().first {
                 it.description() == "24 декабря, по расписанию: Ноги, Спина, Руки"
             }
-            assertFalse(SemanticsActions.OnClick in day.config)
+            assertTrue(SemanticsActions.OnClick in day.config)
+            val rows = scene.nodes().map { it.text() }
+            assertTrue("Ноги По плану в 10:00" in rows, "Missing planned time row: $rows")
+            assertTrue("Спина По плану в 18:00" in rows, "Missing planned time row: $rows")
+            assertTrue("Руки По плану" in rows, "Missing planned row without time: $rows")
         } finally {
             scene.closeFrames()
         }
@@ -602,7 +713,8 @@ class HistoryScreenTest {
             val planned = plannedScene.nodes().first {
                 it.description() == "24 декабря, по расписанию: Спина"
             }
-            assertFalse(SemanticsActions.OnClick in planned.config)
+            assertTrue(SemanticsActions.OnClick in planned.config)
+            assertTrue(plannedScene.nodes().any { it.text() == "Спина По плану" })
         } finally {
             plannedScene.closeFrames()
         }
@@ -628,6 +740,10 @@ class HistoryScreenTest {
             val finished = nodes.first { it.description() == "24 декабря, Спина" }
             assertTrue(SemanticsActions.OnClick in finished.config)
             finishedScene.click(finished.boundsInRoot.center.x, finished.boundsInRoot.center.y)
+            render(finishedScene, 2)
+            assertTrue(opened.isEmpty(), "A day selects instead of opening a workout")
+            val row = finishedScene.nodes().first { it.text() == "Спина 58 минут" }
+            finishedScene.click(row.boundsInRoot.center.x, row.boundsInRoot.center.y)
             render(finishedScene, 2)
             assertEquals(listOf("w1"), opened)
         } finally {
@@ -674,7 +790,6 @@ class HistoryScreenTest {
             beforeLast.closeFrames()
         }
 
-        // Without a schedule the next arrow is disabled in the current month.
         val noSchedule = sceneOf(
             history,
             month = YearMonth(2026, 12),
@@ -688,7 +803,6 @@ class HistoryScreenTest {
             noSchedule.closeFrames()
         }
 
-        // A future month hides both empty texts.
         val emptyFuture = sceneOf(emptyList(), month = YearMonth(2027, 1), programs = programs)
         try {
             render(emptyFuture)
@@ -712,7 +826,6 @@ class HistoryScreenTest {
             nonEmptyFuture.closeFrames()
         }
 
-        // A past month without a planned day shows no pale-days note.
         val november = sceneOf(history, month = YearMonth(2026, 11), programs = programs)
         try {
             render(november)
@@ -738,8 +851,10 @@ class HistoryScreenTest {
             render(scene)
             val nodes = scene.nodes()
             val day = nodes.first { it.description() == "December 24, planned: Back" }
-            assertFalse(SemanticsActions.OnClick in day.config)
+            assertTrue(SemanticsActions.OnClick in day.config)
             assertTrue(nodes.any { it.text() == "Pale days are planned by the schedule." })
+            assertTrue(nodes.any { it.text() == "Thu, December 24" })
+            assertTrue(nodes.any { it.text() == "Back Planned" })
         } finally {
             scene.closeFrames()
         }
@@ -793,10 +908,14 @@ class HistoryScreenTest {
             "Of more than five finished workouts the latest five stay, earliest first",
         )
         assertEquals(5, day6.segments.size)
+
+        val day6Card = requireNotNull(
+            mappedState(history, selectedDay = LocalDate(2026, 12, 6)).card,
+        )
         assertEquals(
             (0 until 6).map { "d6-$it" },
-            state.dayWorkouts.getValue(6).map { it.id },
-            "The sheet keeps every finished workout of the day, earliest first",
+            day6Card.rows.map { it.workoutId },
+            "The card keeps every finished workout of the day, earliest first",
         )
     }
 
@@ -821,6 +940,10 @@ class HistoryScreenTest {
         assertEquals("24 декабря: Спина, по расписанию: Ноги", day.description)
         assertTrue(day.segments.any { it.planned })
         assertTrue(state.showPlannedHint)
+        val card = requireNotNull(state.card)
+        assertEquals(listOf("w1", null), card.rows.map { it.workoutId })
+        assertEquals(listOf("Спина", "Ноги"), card.rows.map { it.name })
+        assertEquals(listOf("58 минут", "По плану"), card.rows.map { it.subtitle })
     }
 
     @Test
@@ -833,13 +956,15 @@ class HistoryScreenTest {
         val day = state.days.first { it.day == 24 }
         assertTrue(day.segments.isEmpty(), "A program finished today has no planned segment: ${day.segments}")
         assertEquals("24", day.description)
-        assertTrue(state.dayWorkouts[24].isNullOrEmpty())
+        val card = requireNotNull(state.card)
+        assertTrue(card.rows.isEmpty())
+        assertEquals("Тренировок в плане нет", card.emptyText)
         // The same program is planned on the next scheduled day.
         assertTrue(state.days.first { it.day == 31 }.segments.isNotEmpty())
     }
 
     @Test
-    fun deletedWorkoutLeavesOnlyTheRemainingSegments() = withLocale(ru) {
+    fun deletedWorkoutLeavesOnlyTheRemainingSegmentsAndCardFollows() = withLocale(ru) {
         val blue = ProgramColor(0x1F3FD6)
         val red = ProgramColor(0xC4232A)
         val full = listOf(
@@ -850,14 +975,21 @@ class HistoryScreenTest {
         val beforeDay = before.days.first { it.day == 24 }
         assertEquals(listOf("early", "late"), beforeDay.segments.map { it.workoutId })
         assertEquals("24 декабря: Спина, Ноги", beforeDay.description)
-        assertEquals(2, before.dayWorkouts.getValue(24).size)
+        assertEquals(listOf("early", "late"), requireNotNull(before.card).rows.map { it.workoutId })
 
         val remaining = full.filterNot { it.id == "late" }
         val after = mappedState(remaining)
         val afterDay = after.days.first { it.day == 24 }
         assertEquals(listOf("early"), afterDay.segments.map { it.workoutId })
         assertEquals("24 декабря, Спина", afterDay.description)
-        assertEquals(listOf("early"), after.dayWorkouts.getValue(24).map { it.id })
+        val afterCard = requireNotNull(after.card)
+        assertEquals(listOf("early"), afterCard.rows.map { it.workoutId })
+        assertEquals(listOf("Спина"), afterCard.rows.map { it.name })
+
+        val empty = mappedState(emptyList())
+        val emptyCard = requireNotNull(empty.card)
+        assertTrue(emptyCard.rows.isEmpty())
+        assertEquals("Тренировок в плане нет", emptyCard.emptyText)
     }
 
     @Test
@@ -917,48 +1049,337 @@ class HistoryScreenTest {
     }
 
     @Test
-    fun singleFinishedTapOpensWorkoutEvenWithPlanned() = withLocale(ru) {
+    fun removedDayHasNoPlannedSegmentAndCardOffersRestore() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val schedule = weekly(DayOfWeek.MONDAY, DayOfWeek.THURSDAY, time = LocalTime(18, 30))
+        val removed = mappedState(
+            history = emptyList(),
+            programs = listOf(
+                program(
+                    "p1",
+                    "Верх тела",
+                    blue,
+                    schedule,
+                    skippedDays = setOf(today, LocalDate(2026, 12, 17), LocalDate(2026, 12, 25)),
+                ),
+            ),
+            selectedDay = today,
+        )
+        val day = removed.days.first { it.day == 24 }
+        assertTrue(day.segments.isEmpty(), "A removed program draws no planned ring")
+        assertTrue(day.hasRemoved)
+        assertEquals("24 декабря, убрана из плана: Верх тела", day.description)
+        val card = requireNotNull(removed.card)
+        assertEquals(1, card.rows.size)
+        val row = card.rows.single()
+        assertEquals("p1", row.programId)
+        assertTrue(row.removed)
+        assertEquals("Верх тела", row.name)
+        assertEquals("Убрана из плана", row.subtitle)
+        // The next scheduled days stay planned.
+        assertEquals("31 декабря, по расписанию: Верх тела", removed.days.first { it.day == 31 }.description)
+        assertEquals("28 декабря, по расписанию: Верх тела", removed.days.first { it.day == 28 }.description)
+        // A past skip and a skip on a day without a schedule are not listed as removed.
+        assertEquals("17", removed.days.first { it.day == 17 }.description)
+        assertEquals("25", removed.days.first { it.day == 25 }.description)
+
+        val restored = mappedState(
+            history = emptyList(),
+            programs = listOf(program("p1", "Верх тела", blue, schedule)),
+            selectedDay = today,
+        )
+        val restoredDay = restored.days.first { it.day == 24 }
+        assertEquals(
+            listOf(HistorySegment(blue, planned = true, workoutId = null)),
+            restoredDay.segments,
+        )
+        assertFalse(restoredDay.hasRemoved)
+        assertEquals("24 декабря, по расписанию: Верх тела", restoredDay.description)
+        val restoredCard = requireNotNull(restored.card)
+        val restoredRow = restoredCard.rows.single()
+        assertEquals("p1", restoredRow.programId)
+        assertFalse(restoredRow.removed)
+        assertEquals("По плану в 18:30", restoredRow.subtitle)
+    }
+
+    @Test
+    fun twoPlannedProgramsWithOneRemovedKeepTheOtherRing() = withLocale(ru) {
         val blue = ProgramColor(0x1F3FD6)
         val red = ProgramColor(0xC4232A)
-        val history = listOf(workout("w1", name = "Спина", color = blue))
         val programs = listOf(
-            program("p1", "Ноги", red, weekly(DayOfWeek.THURSDAY)),
+            program(
+                "p1",
+                "Верх тела",
+                blue,
+                weekly(DayOfWeek.THURSDAY),
+                skippedDays = setOf(today),
+            ),
+            program("p2", "Ноги", red, weekly(DayOfWeek.THURSDAY)),
         )
-        val openedDays = mutableListOf<LocalDate>()
-        val openedWorkouts = mutableListOf<String>()
+        val state = mappedState(
+            history = emptyList(),
+            programs = programs,
+            selectedDay = today,
+        )
+        val day = state.days.first { it.day == 24 }
+        assertEquals(
+            listOf(HistorySegment(red, planned = true, workoutId = null)),
+            day.segments,
+            "Only the remaining planned program draws a ring",
+        )
+        assertTrue(day.hasRemoved)
+        assertEquals("24 декабря, по расписанию: Ноги, убрана из плана: Верх тела", day.description)
+        val card = requireNotNull(state.card)
+        assertEquals(listOf("Верх тела", "Ноги"), card.rows.map { it.name })
+        assertEquals(listOf("p1", "p2"), card.rows.map { it.programId })
+        assertEquals(listOf(true, false), card.rows.map { it.removed })
+        assertEquals(listOf("Убрана из плана", "По плану"), card.rows.map { it.subtitle })
+
+        val next = state.days.first { it.day == 31 }
+        assertEquals("31 декабря, по расписанию: Верх тела, Ноги", next.description)
+        assertEquals(2, next.segments.size)
+    }
+
+    @Test
+    fun everyNDaysRemovedDayCountsAsStartOfTheCount() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val schedule = Schedule(Repeat.EveryDays(3))
+        val programs = listOf(
+            program(
+                "p1",
+                "Верх тела",
+                blue,
+                schedule,
+                skippedDays = setOf(today, LocalDate(2026, 12, 25)),
+            ),
+        )
+        val state = mappedState(
+            history = emptyList(),
+            programs = programs,
+            selectedDay = today,
+        )
+        val day = state.days.first { it.day == 24 }
+        assertTrue(day.segments.isEmpty())
+        assertTrue(day.hasRemoved)
+        assertEquals("24 декабря, убрана из плана: Верх тела", day.description)
+        // The count restarts from the removed day: 27 and 30 December.
+        assertEquals("27 декабря, по расписанию: Верх тела", state.days.first { it.day == 27 }.description)
+        assertEquals("30 декабря, по расписанию: Верх тела", state.days.first { it.day == 30 }.description)
+        // A skip on a day without a planned workout shifts nothing and is not listed.
+        assertFalse(state.days.first { it.day == 25 }.hasRemoved)
+        assertTrue(state.days.first { it.day == 25 }.segments.isEmpty())
+        assertEquals("25", state.days.first { it.day == 25 }.description)
+        assertEquals("28", state.days.first { it.day == 28 }.description)
+        val card = requireNotNull(state.card)
+        assertEquals("Убрана из плана", card.rows.single().subtitle)
+        assertTrue(card.rows.single().removed)
+    }
+
+    @Test
+    fun finishedWorkoutOnRemovedDayIsShownAsUsual() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val programs = listOf(
+            program(
+                "p1",
+                "Спина",
+                blue,
+                weekly(DayOfWeek.THURSDAY),
+                lastWorkout = today,
+                skippedDays = setOf(today),
+            ),
+        )
+        val history = listOf(workout("w1", name = "Спина", color = blue))
+        val state = mappedState(
+            history = history,
+            programs = programs,
+            selectedDay = today,
+        )
+        val day = state.days.first { it.day == 24 }
+        assertEquals(
+            listOf(HistorySegment(blue, planned = false, workoutId = "w1")),
+            day.segments,
+        )
+        assertFalse(day.hasRemoved)
+        assertEquals("24 декабря, Спина", day.description)
+        val card = requireNotNull(state.card)
+        val row = card.rows.single()
+        assertEquals("w1", row.workoutId)
+        assertNull(row.programId)
+        assertFalse(row.removed)
+    }
+
+    @Test
+    fun removedTextsInEnglish() = withLocale(Locale.ENGLISH) {
+        val blue = ProgramColor(0x1F3FD6)
+        val programs = listOf(
+            program(
+                "p1",
+                "Upper body",
+                blue,
+                weekly(DayOfWeek.THURSDAY, time = LocalTime(18, 30)),
+                skippedDays = setOf(today),
+            ),
+        )
+        val state = mappedState(
+            history = emptyList(),
+            programs = programs,
+            selectedDay = today,
+        )
+        val day = state.days.first { it.day == 24 }
+        assertTrue(day.hasRemoved)
+        assertEquals("December 24, removed from plan: Upper body", day.description)
+        val card = requireNotNull(state.card)
+        val row = card.rows.single()
+        assertEquals("Upper body", row.name)
+        assertEquals("Removed from plan", row.subtitle)
+
+        val planned = mappedState(
+            history = emptyList(),
+            programs = listOf(
+                program("p1", "Upper body", blue, weekly(DayOfWeek.THURSDAY, time = LocalTime(18, 30))),
+            ),
+            selectedDay = today,
+        )
+        val plannedRow = requireNotNull(planned.card).rows.single()
+        assertEquals("Planned at 18:30", plannedRow.subtitle)
+    }
+
+    @Test
+    fun cardButtonsKeepOwnNodeAndCallSkipAndRestore() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val schedule = weekly(DayOfWeek.THURSDAY, time = LocalTime(18, 30))
+        val calls = mutableListOf<String>()
         val scene = testScene(width = 390, height = 844) {
+            var skipped by remember { mutableStateOf(emptySet<LocalDate>()) }
             BybbTheme(dark = false) {
                 HistoryScreen(
                     state = historyState(
-                        history = history,
+                        history = emptyList(),
                         month = YearMonth(2026, 12),
                         today = today,
-                        programs = programs,
+                        programs = listOf(
+                            program("p1", "Верх тела", blue, schedule, skippedDays = skipped),
+                        ),
                     ),
                     onBack = {},
                     onExport = {},
                     onPrevious = {},
                     onNext = {},
-                    onWorkout = { openedWorkouts += it },
+                    onWorkout = {},
                     onHome = {},
-                    onDay = { openedDays += it },
+                    onSelectDay = {},
+                    onSkipProgram = { programId, day ->
+                        calls += "skip:$programId:$day"
+                        skipped = skipped + day
+                    },
+                    onRestoreProgram = { programId, day ->
+                        calls += "restore:$programId:$day"
+                        skipped = skipped - day
+                    },
                 )
             }
         }
         try {
             render(scene)
-            val day = scene.nodes().first {
-                it.description() == "24 декабря: Спина, по расписанию: Ноги"
-            }
-            assertTrue(SemanticsActions.OnClick in day.config)
-            scene.click(day.boundsInRoot.center.x, day.boundsInRoot.center.y)
+            val plannedRow = scene.nodes().first { it.text() == "Верх тела По плану в 18:30" }
+            assertFalse(SemanticsActions.OnClick in plannedRow.config, "The planned row is not a button")
+            val remove = scene.nodes().first { it.description() == "Убрать из плана: Верх тела" }
+            assertEquals("Убрать из плана", remove.text())
+            assertTrue(SemanticsActions.OnClick in remove.config)
+            assertTrue(remove.boundsInRoot.height >= 48f, "The button touch area must be at least 48 dp")
+            scene.click(remove.boundsInRoot.center.x, remove.boundsInRoot.center.y)
             render(scene, 4)
-            assertEquals(listOf("w1"), openedWorkouts)
-            assertTrue(openedDays.isEmpty(), "One finished workout opens directly, not through a sheet")
-            val plannedDay = scene.nodes().first {
-                it.description() == "31 декабря, по расписанию: Ноги"
+            assertEquals(listOf("skip:p1:2026-12-24"), calls)
+
+            val removedRow = scene.nodes().first { it.text() == "Верх тела Убрана из плана" }
+            assertFalse(SemanticsActions.OnClick in removedRow.config, "The removed row is not a button")
+            assertTrue(scene.nodes().any { it.text() == "Напоминания не будет." })
+            val restore = scene.nodes().first { it.description() == "Вернуть в план: Верх тела" }
+            assertEquals("Вернуть в план", restore.text())
+            assertTrue(SemanticsActions.OnClick in restore.config)
+            assertTrue(restore.boundsInRoot.height >= 48f, "The button touch area must be at least 48 dp")
+            scene.click(restore.boundsInRoot.center.x, restore.boundsInRoot.center.y)
+            render(scene, 4)
+            assertEquals(listOf("skip:p1:2026-12-24", "restore:p1:2026-12-24"), calls)
+            assertTrue(scene.nodes().any { it.text() == "Верх тела По плану в 18:30" })
+            assertFalse(scene.nodes().any { it.text() == "Убрана из плана" })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun twoProgramButtonsStandUnderTheirRowsAndSkipOnlyTheirProgram() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val red = ProgramColor(0xC4232A)
+        val calls = mutableListOf<String>()
+        val scene = testScene(width = 390, height = 844) {
+            BybbTheme(dark = false) {
+                HistoryScreen(
+                    state = historyState(
+                        history = emptyList(),
+                        month = YearMonth(2026, 12),
+                        today = today,
+                        programs = listOf(
+                            program(
+                                "p1",
+                                "Спина",
+                                blue,
+                                weekly(DayOfWeek.THURSDAY, time = LocalTime(10, 0)),
+                            ),
+                            program(
+                                "p2",
+                                "Ноги",
+                                red,
+                                weekly(DayOfWeek.THURSDAY, time = LocalTime(18, 0)),
+                            ),
+                        ),
+                    ),
+                    onBack = {},
+                    onExport = {},
+                    onPrevious = {},
+                    onNext = {},
+                    onWorkout = {},
+                    onHome = {},
+                    onSkipProgram = { programId, day -> calls += "skip:$programId:$day" },
+                    onRestoreProgram = { programId, day -> calls += "restore:$programId:$day" },
+                )
             }
-            assertFalse(SemanticsActions.OnClick in plannedDay.config)
+        }
+        try {
+            render(scene)
+            val firstRow = scene.nodes().first { it.text() == "Спина По плану в 10:00" }
+            val firstButton = scene.nodes().first { it.description() == "Убрать из плана: Спина" }
+            val secondRow = scene.nodes().first { it.text() == "Ноги По плану в 18:00" }
+            val secondButton = scene.nodes().first { it.description() == "Убрать из плана: Ноги" }
+            assertEquals("Убрать из плана", firstButton.text())
+            assertEquals("Убрать из плана", secondButton.text())
+            assertTrue(
+                firstButton.boundsInRoot.bottom <= secondRow.boundsInRoot.top,
+                "The first button lies between its row and the next row",
+            )
+            assertTrue(
+                secondButton.boundsInRoot.top >= secondRow.boundsInRoot.bottom,
+                "The second button lies under its row",
+            )
+            assertEquals(
+                4f,
+                firstButton.boundsInRoot.top - firstRow.boundsInRoot.bottom,
+                1f,
+                "Gap between a row and its button is 4 dp",
+            )
+            assertEquals(
+                14f,
+                secondRow.boundsInRoot.top - firstButton.boundsInRoot.bottom,
+                1f,
+                "Gap between programs is 14 dp",
+            )
+            assertTrue(SemanticsActions.OnClick in firstButton.config)
+            assertTrue(SemanticsActions.OnClick in secondButton.config)
+
+            scene.click(firstButton.boundsInRoot.center.x, firstButton.boundsInRoot.center.y)
+            render(scene, 4)
+            assertEquals(listOf("skip:p1:2026-12-24"), calls)
         } finally {
             scene.closeFrames()
         }

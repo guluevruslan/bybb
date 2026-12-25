@@ -12,6 +12,7 @@ import androidx.room3.RoomDatabaseConstructor
         ExerciseNoteEntity::class,
         ProgramEntity::class,
         ProgramDayEntity::class,
+        ProgramSkipEntity::class,
         ProgramItemEntity::class,
         WorkoutEntity::class,
         WorkoutItemEntity::class,

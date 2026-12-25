@@ -23,6 +23,7 @@ import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class HomeMappingTest {
@@ -38,6 +39,7 @@ class HomeMappingTest {
         schedule: Schedule? = null,
         lastWorkout: LocalDate? = null,
         items: List<ProgramItem> = emptyList(),
+        skippedDays: Set<LocalDate> = emptySet(),
     ) = Program(
         id = id,
         name = name,
@@ -45,6 +47,7 @@ class HomeMappingTest {
         schedule = schedule,
         items = items,
         lastWorkout = lastWorkout,
+        skippedDays = skippedDays,
     )
 
     private fun ownExercise(id: String, move: String) = CatalogExercise(
@@ -134,6 +137,79 @@ class HomeMappingTest {
         assertEquals(
             ProgramStatus.Planned(LocalDate(2026, 12, 26), LocalTime(10, 15)),
             state.programs.single().status,
+        )
+    }
+
+    @Test
+    fun homeUsesSkippedDaysForTheNextDay() {
+        val weekly = Schedule(
+            Repeat.Weekly(
+                mapOf(
+                    DayOfWeek.THURSDAY to LocalTime(19, 0),
+                    DayOfWeek.SATURDAY to LocalTime(10, 15),
+                ),
+            ),
+        )
+        val everyThree = Schedule(Repeat.EveryDays(3))
+        val skipped = homeState(
+            listOf(
+                program(
+                    "weekly",
+                    schedule = weekly,
+                    items = listOf(item("row")),
+                    skippedDays = setOf(today),
+                ),
+                program("every", schedule = everyThree, skippedDays = setOf(today)),
+            ),
+            today,
+            library,
+        )
+        assertTrue(skipped.programs[0].canStart, "A removed day can still be started by hand")
+        // Today is Thursday and removed: the weekly program moves to Saturday,
+        // and the every-N-days program restarts the count from the removed day.
+        assertEquals(
+            ProgramStatus.Planned(LocalDate(2026, 12, 26), LocalTime(10, 15)),
+            skipped.programs[0].status,
+        )
+        assertEquals(
+            ProgramStatus.Planned(LocalDate(2026, 12, 27), null),
+            skipped.programs[1].status,
+        )
+
+        // Restoring the day brings the program back to today at once.
+        val restored = homeState(
+            listOf(
+                program("weekly", schedule = weekly),
+                program("every", schedule = everyThree),
+            ),
+            today,
+            library,
+        )
+        assertEquals(
+            ProgramStatus.Planned(today, LocalTime(19, 0)),
+            restored.programs[0].status,
+        )
+        assertEquals(ProgramStatus.Planned(today, null), restored.programs[1].status)
+    }
+
+    @Test
+    fun skippedTodayEveryNDaysWithLastWorkoutMovesTheNextDay() {
+        val schedule = Schedule(Repeat.EveryDays(3, LocalTime(9, 0)))
+        val skipped = homeState(
+            listOf(
+                program(
+                    "p1",
+                    schedule = schedule,
+                    lastWorkout = LocalDate(2026, 12, 17),
+                    skippedDays = setOf(today),
+                ),
+            ),
+            today,
+            library,
+        )
+        assertEquals(
+            ProgramStatus.Planned(LocalDate(2026, 12, 27), LocalTime(9, 0)),
+            skipped.programs.single().status,
         )
     }
 

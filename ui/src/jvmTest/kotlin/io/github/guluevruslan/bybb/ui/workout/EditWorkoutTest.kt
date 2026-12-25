@@ -222,6 +222,9 @@ class EditWorkoutTest {
         override suspend fun setSchedule(id: String, schedule: Schedule?) = error("Not used")
         override suspend fun copy(id: String, name: String): String = error("Not used")
         override suspend fun delete(id: String) = error("Not used")
+        override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) =
+            error("Not used")
+        override suspend fun restoreDay(programId: String, day: LocalDate) = error("Not used")
     }
 
     private val noOwn = MutableStateFlow(emptyList<CatalogExercise>())

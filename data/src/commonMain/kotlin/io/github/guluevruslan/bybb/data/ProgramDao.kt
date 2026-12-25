@@ -3,6 +3,7 @@ package io.github.guluevruslan.bybb.data
 import androidx.room3.Dao
 import androidx.room3.Delete
 import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Update
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 data class ProgramSnapshot(
     val programs: List<ProgramEntity>,
     val days: List<ProgramDayEntity>,
+    val skips: List<ProgramSkipEntity>,
     val items: List<ProgramItemEntity>,
     val lastWorkouts: List<LastWorkoutRow>,
 )
@@ -122,6 +124,11 @@ interface ProgramDao {
         days: List<ProgramDayEntity>,
     ) {
         val existing = byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
+        val oldDays = daysNow(id).map { it.day }.toSet()
+        val newDays = days.map { it.day }.toSet()
+        val samePlannedDays = existing.repeatKind == repeatKind &&
+            existing.everyDays == everyDays &&
+            oldDays == newDays
         update(
             existing.copy(
                 repeatKind = repeatKind,
@@ -132,6 +139,9 @@ interface ProgramDao {
                 reminderDayBefore = reminderDayBefore,
             ),
         )
+        if (!samePlannedDays) {
+            deleteSkips(id)
+        }
         deleteDays(id)
         if (days.isNotEmpty()) {
             insertDays(days)
@@ -191,6 +201,24 @@ interface ProgramDao {
     @Query("DELETE FROM program_day WHERE program_id = :programId")
     suspend fun deleteDays(programId: String)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSkip(skip: ProgramSkipEntity)
+
+    @Query("DELETE FROM program_skip WHERE program_id = :programId AND day = :day")
+    suspend fun deleteSkip(programId: String, day: Int)
+
+    @Query("DELETE FROM program_skip WHERE program_id = :programId")
+    suspend fun deleteSkips(programId: String)
+
+    @Query("SELECT * FROM program_skip ORDER BY program_id, day")
+    suspend fun allSkipsNow(): List<ProgramSkipEntity>
+
+    @Transaction
+    suspend fun addSkip(programId: String, day: Int) {
+        byId(programId) ?: throw IllegalArgumentException("Program $programId does not exist")
+        insertSkip(ProgramSkipEntity(programId = programId, day = day))
+    }
+
     @Transaction
     suspend fun replaceSchedule(program: ProgramEntity, days: List<ProgramDayEntity>) {
         update(program)
@@ -236,6 +264,7 @@ interface ProgramDao {
     suspend fun snapshot(): ProgramSnapshot = ProgramSnapshot(
         programs = allNow(),
         days = allDaysNow(),
+        skips = allSkipsNow(),
         items = allItemsNow(),
         lastWorkouts = lastFinishedByProgramNow(),
     )

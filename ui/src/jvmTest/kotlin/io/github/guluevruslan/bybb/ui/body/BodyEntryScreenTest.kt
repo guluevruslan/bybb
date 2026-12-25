@@ -151,6 +151,14 @@ class BodyEntryScreenTest {
         override suspend fun delete(id: String) {
             error("Not used")
         }
+
+        override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) {
+            error("Not used")
+        }
+
+        override suspend fun restoreDay(programId: String, day: LocalDate) {
+            error("Not used")
+        }
     }
 
     private object FakeWorkoutActions : WorkoutActions {

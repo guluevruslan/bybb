@@ -368,6 +368,9 @@ class PastEditAppTest {
         override suspend fun setSchedule(id: String, schedule: Schedule?) = error("Not used")
         override suspend fun copy(id: String, name: String): String = error("Not used")
         override suspend fun delete(id: String) = error("Not used")
+        override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) =
+            error("Not used")
+        override suspend fun restoreDay(programId: String, day: LocalDate) = error("Not used")
     }
 
     private class Clock {
@@ -1480,7 +1483,7 @@ class PastEditAppTest {
         assertTrue(h.state.canGoBack)
         repeat(20) { h.render() }
         assertEquals(AppScreen.History, h.state.screen)
-        assertTrue(h.scene.nodes().any { it.text() == "История" })
+        assertTrue(h.scene.nodes().any { it.text() == "Календарь" })
     }
 
     @Test

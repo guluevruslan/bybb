@@ -4,6 +4,7 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.ProgramItem
+import kotlinx.datetime.LocalDate
 
 interface ProgramActions {
     suspend fun create(new: NewProgram): String
@@ -17,4 +18,6 @@ interface ProgramActions {
     suspend fun setSchedule(id: String, schedule: Schedule?)
     suspend fun copy(id: String, name: String): String
     suspend fun delete(id: String)
+    suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate)
+    suspend fun restoreDay(programId: String, day: LocalDate)
 }

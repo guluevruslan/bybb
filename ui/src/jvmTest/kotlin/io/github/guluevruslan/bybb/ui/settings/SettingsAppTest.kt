@@ -64,6 +64,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.datetime.LocalDate
 
 class SettingsAppTest {
     private val today = kotlinx.datetime.LocalDate(2026, 12, 24)
@@ -149,6 +150,14 @@ class SettingsAppTest {
         override suspend fun copy(id: String, name: String): String = error("Not used")
 
         override suspend fun delete(id: String) {
+            error("Not used")
+        }
+
+        override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) {
+            error("Not used")
+        }
+
+        override suspend fun restoreDay(programId: String, day: LocalDate) {
             error("Not used")
         }
     }
@@ -421,7 +430,7 @@ class SettingsAppTest {
             assertEquals(AppScreen.Settings, h.state.screen)
             assertTrue(h.scene.nodes().any { it.text() == "Настройки" })
             assertTrue(h.scene.nodes().any { it.text() == "Тренировки" })
-            assertTrue(h.scene.nodes().none { it.text() == "История" })
+            assertTrue(h.scene.nodes().none { it.text() == "Календарь" })
 
             h.clickRow("Упражнения")
             h.settle()
@@ -433,7 +442,7 @@ class SettingsAppTest {
                 },
             )
             assertTrue(h.scene.nodes().any { it.text() == "Отдых между подходами 1:30" })
-            assertTrue(h.scene.nodes().none { it.text() == "История" })
+            assertTrue(h.scene.nodes().none { it.text() == "Календарь" })
 
             h.clickText("Настройки")
             h.settle()
@@ -446,7 +455,7 @@ class SettingsAppTest {
             assertTrue(h.scene.nodes().any { it.text() == "Уведомления Выключены" })
             assertTrue(h.scene.nodes().any { it.text() == "Язык Как в телефоне" })
             assertTrue(h.scene.nodes().any { it.text() == "Тема Как в телефоне" })
-            assertTrue(h.scene.nodes().none { it.text() == "История" })
+            assertTrue(h.scene.nodes().none { it.text() == "Календарь" })
 
             h.clickText("Настройки")
             h.settle()
@@ -468,7 +477,7 @@ class SettingsAppTest {
                 },
                 "Backup row should not state a backup time",
             )
-            assertTrue(h.scene.nodes().none { it.text() == "История" })
+            assertTrue(h.scene.nodes().none { it.text() == "Календарь" })
 
             h.clickRow("Резервная копия")
             h.settle()

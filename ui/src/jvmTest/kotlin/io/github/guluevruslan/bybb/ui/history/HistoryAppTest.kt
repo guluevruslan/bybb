@@ -13,6 +13,7 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.schedule.Repeat
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.FinishedWorkout
 import io.github.guluevruslan.bybb.data.HistoryWorkout
@@ -40,7 +41,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.UtcOffset
 import java.util.Locale
 import kotlin.test.Test
@@ -133,6 +136,50 @@ class HistoryAppTest {
         override suspend fun setSchedule(id: String, schedule: Schedule?) = error("Not used")
         override suspend fun copy(id: String, name: String): String = error("Not used")
         override suspend fun delete(id: String) = error("Not used")
+        override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) =
+            error("Not used")
+        override suspend fun restoreDay(programId: String, day: LocalDate) = error("Not used")
+    }
+
+    private class RecordingProgramActions(
+        private val flow: MutableStateFlow<List<Program>>,
+    ) : ProgramActions {
+        val skipped = mutableListOf<Triple<String, LocalDate, LocalDate>>()
+        val restored = mutableListOf<Pair<String, LocalDate>>()
+
+        override suspend fun create(new: NewProgram): String = error("Not used")
+
+        override suspend fun changeItems(
+            id: String,
+            change: (List<ProgramItem>) -> List<ProgramItem>,
+        ) = error("Not used")
+
+        override suspend fun change(
+            id: String,
+            name: String,
+            color: ProgramColor,
+            change: (List<ProgramItem>) -> List<ProgramItem>,
+        ) = error("Not used")
+
+        override suspend fun setSchedule(id: String, schedule: Schedule?) = error("Not used")
+
+        override suspend fun copy(id: String, name: String): String = error("Not used")
+
+        override suspend fun delete(id: String) = error("Not used")
+
+        override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) {
+            skipped += Triple(programId, day, today)
+            flow.value = flow.value.map {
+                if (it.id == programId) it.copy(skippedDays = it.skippedDays + day) else it
+            }
+        }
+
+        override suspend fun restoreDay(programId: String, day: LocalDate) {
+            restored += programId to day
+            flow.value = flow.value.map {
+                if (it.id == programId) it.copy(skippedDays = it.skippedDays - day) else it
+            }
+        }
     }
 
     private class RecordingWorkoutActions : WorkoutActions {
@@ -247,11 +294,12 @@ class HistoryAppTest {
         val finishedFlow: MutableStateFlow<FinishedWorkout?> = MutableStateFlow(null),
         val bestFlow: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap()),
         val workoutActions: RecordingWorkoutActions = RecordingWorkoutActions(),
+        val programs: MutableStateFlow<List<Program>> = MutableStateFlow(emptyList()),
+        programActions: ProgramActions = NoProgramActions,
         width: Int = 390,
         height: Int = 844,
     ) {
         val clock = Clock()
-        val programs = MutableStateFlow(emptyList<Program>())
         val ownExercises = MutableStateFlow(emptyList<CatalogExercise>())
         val workout = MutableStateFlow<Workout?>(null)
         val notes = MutableStateFlow<Map<String, String>>(emptyMap())
@@ -266,7 +314,7 @@ class HistoryAppTest {
                 ownExercises = ownExercises,
                 workout = workout,
                 exerciseNotes = notes,
-                actions = NoProgramActions,
+                actions = programActions,
                 createExercise = { error("Not used") },
                 workoutActions = workoutActions,
                 today = LocalDate(2026, 12, 24),
@@ -306,14 +354,14 @@ class HistoryAppTest {
             h.clock.settle(h.scene)
             assertEquals(AppScreen.Home, h.state.screen)
 
-            h.clickNode(h.scene.tab("История"))
+            h.clickNode(h.scene.tab("Календарь"))
             h.clock.settle(h.scene)
             assertEquals(AppScreen.History, h.state.screen)
             assertEquals(listOf("Home", "Home/History"), h.state.screenPaths)
-            assertTrue(h.scene.nodes().any { it.text() == "История" })
+            assertTrue(h.scene.nodes().any { it.text() == "Календарь" })
             assertEquals(
                 true,
-                h.scene.tab("История").config[SemanticsProperties.Selected],
+                h.scene.tab("Календарь").config[SemanticsProperties.Selected],
             )
             assertEquals(
                 false,
@@ -321,7 +369,7 @@ class HistoryAppTest {
             )
 
             // A tap on the selected tab does nothing.
-            h.clickNode(h.scene.tab("История"))
+            h.clickNode(h.scene.tab("Календарь"))
             h.clock.settle(h.scene)
             assertEquals(AppScreen.History, h.state.screen)
             assertEquals(listOf("Home", "Home/History"), h.state.screenPaths)
@@ -333,7 +381,7 @@ class HistoryAppTest {
             assertEquals(listOf("Home"), h.state.screenPaths)
 
             // The Workouts tab also leads Home.
-            h.clickNode(h.scene.tab("История"))
+            h.clickNode(h.scene.tab("Календарь"))
             h.clock.settle(h.scene)
             assertEquals(AppScreen.History, h.state.screen)
             h.clickNode(h.scene.tab("Тренировки"))
@@ -342,7 +390,7 @@ class HistoryAppTest {
             assertNull(h.state.historyMonth)
 
             // System back from History leads Home.
-            h.clickNode(h.scene.tab("История"))
+            h.clickNode(h.scene.tab("Календарь"))
             h.clock.settle(h.scene)
             assertEquals(AppScreen.History, h.state.screen)
             h.state.back()
@@ -368,12 +416,21 @@ class HistoryAppTest {
             h.waitForContent()
             h.clock.settle(h.scene)
             assertTrue(h.scene.nodes().any { it.text() == "Декабрь, 1 тренировка" })
+            assertTrue(h.scene.nodes().any { it.text() == "Чт, 24 декабря" })
             val next = h.scene.nodeByDescription("Следующий месяц")
             assertTrue(SemanticsProperties.Disabled in next.config)
+
+            // A selection is cleared by a month change.
+            h.clickNode(h.scene.nodeByDescription("10"))
+            h.clock.settle(h.scene)
+            assertEquals(LocalDate(2026, 12, 10), h.state.historyDay)
+            assertTrue(h.scene.nodes().any { it.text() == "Чт, 10 декабря" })
 
             h.clickNode(h.scene.nodeByDescription("Предыдущий месяц"))
             h.clock.settle(h.scene)
             assertEquals(YearMonth(2026, 11), h.state.historyMonth)
+            assertNull(h.state.historyDay)
+            assertFalse(h.scene.nodes().any { it.text() == "Чт, 10 декабря" })
             assertTrue(h.scene.nodes().any { it.text() == "Ноябрь, 1 тренировка" })
             val previous = h.scene.nodeByDescription("Предыдущий месяц")
             assertTrue(SemanticsProperties.Disabled in previous.config)
@@ -385,9 +442,11 @@ class HistoryAppTest {
             h.clock.settle(h.scene)
             assertEquals(YearMonth(2026, 11), h.state.historyMonth)
 
+            // Returning to the current month selects today again.
             h.clickNode(h.scene.nodeByDescription("Следующий месяц"))
             h.clock.settle(h.scene)
             assertNull(h.state.historyMonth, "The current month is stored as null to follow midnight")
+            assertTodaySelected(h)
             assertTrue(h.scene.nodes().any { it.text() == "Декабрь, 1 тренировка" })
             assertTrue(
                 SemanticsProperties.Disabled in
@@ -396,6 +455,12 @@ class HistoryAppTest {
         } finally {
             h.close()
         }
+    }
+
+    private fun assertTodaySelected(h: Harness) {
+        assertTrue(h.scene.nodes().any { it.text() == "Чт, 24 декабря" })
+        val today = h.scene.nodeByDescription("24 декабря, Спина")
+        assertEquals(true, today.config[SemanticsProperties.Selected])
     }
 
     @Test
@@ -417,9 +482,17 @@ class HistoryAppTest {
             h.waitForContent()
             h.clock.settle(h.scene)
             assertTrue(h.scene.nodes().any { it.text() == "Ноябрь, 1 тренировка" })
+            assertFalse(h.scene.nodes().any { it.text().startsWith("Вт, 24 ноября") })
 
-            // The day opens the latest workout of that day.
+            // A tap on a day selects it and shows its card.
             h.clickNode(h.scene.nodeByDescription("24 ноября, Ноги"))
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.History, h.state.screen)
+            assertEquals(LocalDate(2026, 11, 24), h.state.historyDay)
+            assertTrue(h.scene.nodes().any { it.text() == "Вт, 24 ноября" })
+
+            // A row of the card opens the workout.
+            h.clickNode(h.scene.nodeByText("Ноги 30 минут"))
             h.clock.settle(h.scene)
             h.waitUntil { h.state.screen == AppScreen.Summary }
             h.waitUntil { h.scene.nodes().any { it.text() == "Что сделано" } }
@@ -430,16 +503,18 @@ class HistoryAppTest {
             assertTrue("24 ноября" in texts, "A past workout has only the date above its name: $texts")
             assertFalse(texts.any { "тренировка завершена" in it })
             assertFalse(h.scene.nodes().any { it.text() == "Готово" })
-            assertNotNull(h.scene.backRow("История"))
+            assertNotNull(h.scene.backRow("Календарь"))
 
-            // The back row returns to History with the same month.
-            h.clickNode(h.scene.backRow("История"))
+            // The back row returns to History with the same month and selection.
+            h.clickNode(h.scene.backRow("Календарь"))
             h.clock.settle(h.scene)
             assertEquals(AppScreen.History, h.state.screen)
             assertEquals(YearMonth(2026, 11), h.state.historyMonth)
+            assertEquals(LocalDate(2026, 11, 24), h.state.historyDay)
             assertTrue(h.scene.nodes().any { it.text() == "Ноябрь, 1 тренировка" })
+            assertTrue(h.scene.nodes().any { it.text() == "Вт, 24 ноября" })
 
-            // A row also opens the workout; system back returns to History.
+            // A row of the month also opens the workout; system back returns to History.
             h.clickNode(h.scene.nodeByText("Ноги 24 ноября, 30 минут"))
             h.clock.settle(h.scene)
             h.waitUntil { h.state.screen == AppScreen.Summary }
@@ -449,6 +524,7 @@ class HistoryAppTest {
             h.clock.settle(h.scene)
             assertEquals(AppScreen.History, h.state.screen)
             assertEquals(YearMonth(2026, 11), h.state.historyMonth)
+            assertEquals(LocalDate(2026, 11, 24), h.state.historyDay)
             assertTrue(h.scene.nodes().any { it.text() == "Ноябрь, 1 тренировка" })
         } finally {
             h.close()
@@ -519,6 +595,9 @@ class HistoryAppTest {
             h.waitForContent()
             h.clock.settle(h.scene)
             h.clickNode(h.scene.nodeByDescription("24 ноября, Ноги"))
+            h.clock.settle(h.scene)
+            assertEquals(LocalDate(2026, 11, 24), h.state.historyDay)
+            h.clickNode(h.scene.nodeByText("Ноги 58 минут"))
             h.waitUntil { h.state.screen == AppScreen.Summary }
             h.waitUntil { h.scene.nodes().any { it.text() == "Что сделано" } }
 
@@ -529,6 +608,7 @@ class HistoryAppTest {
             assertNull(h.state.summaryWorkoutId)
             assertEquals(listOf("Home", "Home/History"), h.state.screenPaths)
             assertEquals(YearMonth(2026, 11), h.state.historyMonth)
+            assertEquals(LocalDate(2026, 11, 24), h.state.historyDay)
             h.clock.settle(h.scene)
             assertTrue(h.scene.nodes().any { it.text() == "Ноябрь, 1 тренировка" })
         } finally {
@@ -791,6 +871,7 @@ class HistoryAppTest {
             state = AppState().apply {
                 openHistory()
                 historyMonth = YearMonth(2026, 11)
+                selectHistoryDay(LocalDate(2026, 11, 24))
                 openPastWorkout("nov")
             },
             history = historyFlow,
@@ -828,7 +909,11 @@ class HistoryAppTest {
 
             // The history flow still has the deleted workout, but it is hidden at once.
             assertTrue(historyFlow.value.any { it.id == "nov" })
+            assertEquals(LocalDate(2026, 11, 24), h.state.historyDay)
             assertTrue(h.scene.nodes().any { it.text() == "В этом месяце тренировок не было." })
+            assertTrue(h.scene.nodes().any { it.text() == "Вт, 24 ноября" })
+            assertTrue(h.scene.nodes().any { it.text() == "Тренировки не было" })
+            assertFalse(h.scene.nodes().any { it.text() == "Ноги 30 минут" })
             assertFalse(h.scene.nodes().any { it.text() == "Ноги 24 ноября, 30 минут" })
             assertFalse(h.scene.nodes().any { it.description() == "24 ноября, Ноги" })
         } finally {
@@ -1185,7 +1270,7 @@ class HistoryAppTest {
     }
 
     @Test
-    fun daySheetOpensBackClosesItAndARowOpensWorkout() = withLocale(ru) {
+    fun selectedDayCardOpensWorkoutAndSelectionSurvivesReturn() = withLocale(ru) {
         val history = listOf(
             historyWorkout(
                 "late",
@@ -1201,9 +1286,17 @@ class HistoryAppTest {
                 minutes = 58,
                 hour = 8,
             ),
+            historyWorkout(
+                "dec20",
+                name = "Руки",
+                color = ProgramColor(0xFFC61A),
+                date = LocalDate(2026, 12, 20),
+                minutes = 45,
+                hour = 12,
+            ),
         )
         val finishedFlow = MutableStateFlow<FinishedWorkout?>(
-            finished("late", "Ноги", minutes = 30),
+            finished("dec20", "Руки", LocalDate(2026, 12, 20), 45),
         )
         val h = Harness(
             state = AppState().apply { openHistory() },
@@ -1213,29 +1306,45 @@ class HistoryAppTest {
         try {
             h.waitForContent()
             h.clock.settle(h.scene)
-            h.clickNode(h.scene.nodeByDescription("24 декабря: Спина, Ноги"))
-            h.waitUntil { h.state.historyDay == LocalDate(2026, 12, 24) }
-            h.clock.settle(h.scene)
-            assertTrue(h.scene.nodes().any { it.text() == "24 декабря" })
-            assertTrue(h.scene.nodes().any { it.text() == "Спина 58 минут" })
-            assertTrue(h.scene.nodes().any { it.text() == "Ноги 30 минут" })
 
-            // Back closes the sheet and keeps History open.
-            h.state.back()
+            // Today is selected at the start with every finished workout in its card.
+            assertTrue(h.scene.nodes().any { it.text() == "Чт, 24 декабря" })
+            val earlyRow = h.scene.nodeByText("Спина 58 минут")
+            val lateRow = h.scene.nodeByText("Ноги 30 минут")
+            assertTrue(earlyRow.boundsInRoot.top < lateRow.boundsInRoot.top, "Earliest row must be first")
+            assertEquals(
+                true,
+                h.scene.nodeByDescription("24 декабря: Спина, Ноги").config[SemanticsProperties.Selected],
+            )
+
+            // Another day selects without opening a workout.
+            h.clickNode(h.scene.nodeByDescription("20 декабря, Руки"))
             h.clock.settle(h.scene)
             assertEquals(AppScreen.History, h.state.screen)
-            assertNull(h.state.historyDay)
-            assertFalse(h.scene.nodes().any { it.text() == "Спина 58 минут" })
+            assertEquals(LocalDate(2026, 12, 20), h.state.historyDay)
+            assertTrue(h.scene.nodes().any { it.text() == "Вс, 20 декабря" })
 
-            // A row of the sheet opens the workout.
-            h.clickNode(h.scene.nodeByDescription("24 декабря: Спина, Ноги"))
-            h.waitUntil { h.state.historyDay == LocalDate(2026, 12, 24) }
-            h.clock.settle(h.scene)
-            h.clickNode(h.scene.nodeByText("Ноги 30 минут"))
+            // A row of the card opens the workout.
+            h.clickNode(h.scene.nodeByText("Руки 45 минут"))
             h.waitUntil { h.state.screen == AppScreen.Summary }
             h.waitUntil { h.scene.nodes().any { it.text() == "Что сделано" } }
             h.clock.settle(h.scene)
-            assertEquals("late", h.state.summaryWorkoutId)
+            assertEquals("dec20", h.state.summaryWorkoutId)
+            assertTrue(h.state.summaryFromHistory)
+            assertNotNull(h.scene.backRow("Календарь"))
+
+            // Back returns to the calendar with the same selection and card.
+            h.state.back()
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.History, h.state.screen)
+            assertEquals(LocalDate(2026, 12, 20), h.state.historyDay)
+            assertTrue(h.scene.nodes().any { it.text() == "Вс, 20 декабря" })
+            assertTrue(h.scene.nodes().any { it.text() == "Руки 45 минут" })
+
+            // Leaving the calendar clears the selection.
+            h.state.back()
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.Home, h.state.screen)
             assertNull(h.state.historyDay)
         } finally {
             h.close()
@@ -1243,10 +1352,10 @@ class HistoryAppTest {
     }
 
     @Test
-    fun daySheetSurvivesRestoreAndClosesWhenFewerThanTwoWorkoutsRemain() = withLocale(ru) {
+    fun selectedDaySurvivesRestoreAndCardFollowsDeletedWorkout() = withLocale(ru) {
         val state = AppState().apply {
             openHistory()
-            openHistoryDay(LocalDate(2026, 12, 24))
+            selectHistoryDay(LocalDate(2026, 12, 24))
         }
         assertEquals(LocalDate(2026, 12, 24), state.historyDay)
         val saved = with(AppState.Saver) {
@@ -1279,15 +1388,146 @@ class HistoryAppTest {
             h.waitForContent()
             h.waitUntil { h.scene.nodes().any { it.text() == "Спина 58 минут" } }
             h.clock.settle(h.scene)
-            assertTrue(h.scene.nodes().any { it.text() == "24 декабря" })
+            assertTrue(h.scene.nodes().any { it.text() == "Чт, 24 декабря" })
+            assertTrue(h.scene.nodes().any { it.text() == "Ноги 30 минут" })
 
-            // When only one workout is left the sheet closes by itself.
+            // When a workout of the selected day is deleted the card follows.
             historyFlow.value = historyFlow.value.filterNot { it.id == "late" }
-            h.waitUntil { restored.historyDay == null }
+            h.waitUntil { h.scene.nodes().none { it.text() == "Ноги 30 минут" } }
             h.clock.settle(h.scene)
-            assertNull(restored.historyDay)
-            assertFalse(h.scene.nodes().any { it.text() == "Спина 58 минут" })
+            assertEquals(LocalDate(2026, 12, 24), restored.historyDay)
+            assertFalse(h.scene.nodes().any { it.text() == "Ноги 30 минут" })
+            assertTrue(h.scene.nodes().any { it.text() == "Спина 58 минут" })
             assertEquals(AppScreen.History, restored.screen)
+        } finally {
+            h.close()
+        }
+    }
+
+    private fun scheduledProgram(
+        id: String,
+        name: String,
+        schedule: Schedule,
+        skippedDays: Set<LocalDate> = emptySet(),
+    ) = Program(
+        id = id,
+        name = name,
+        color = ProgramColor(0x1F3FD6),
+        schedule = schedule,
+        items = emptyList(),
+        lastWorkout = null,
+        skippedDays = skippedDays,
+    )
+
+    private val upperBodySchedule: Schedule = Schedule(
+        Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to LocalTime(18, 30))),
+    )
+
+    @Test
+    fun skipAndRestoreFromCardAndHomeTextFollows() = withLocale(ru) {
+        val programsFlow = MutableStateFlow(
+            listOf(scheduledProgram("p1", "Верх тела", upperBodySchedule)),
+        )
+        val programActions = RecordingProgramActions(programsFlow)
+        val h = Harness(
+            state = AppState().apply { openHistory() },
+            history = MutableStateFlow(emptyList()),
+            programs = programsFlow,
+            programActions = programActions,
+        )
+        try {
+            h.waitForContent()
+            h.waitUntil { h.scene.nodes().any { it.text() == "Верх тела По плану в 18:30" } }
+            h.clock.settle(h.scene)
+            assertTrue(
+                h.scene.nodes().any { it.description() == "Убрать из плана: Верх тела" },
+            )
+            assertFalse(
+                h.scene.nodes().any { it.description() == "Вернуть в план: Верх тела" },
+            )
+
+            h.clickNode(h.scene.nodeByDescription("Убрать из плана: Верх тела"))
+            h.waitUntil { programActions.skipped.size == 1 }
+            assertEquals(Triple("p1", today, today), programActions.skipped.single())
+            h.waitUntil { h.scene.nodes().any { it.text() == "Верх тела Убрана из плана" } }
+            h.clock.settle(h.scene)
+            assertTrue(h.scene.nodes().any { it.text() == "Напоминания не будет." })
+            assertTrue(
+                h.scene.nodes().any { it.description() == "Вернуть в план: Верх тела" },
+            )
+            assertFalse(
+                h.scene.nodes().any { it.description() == "Убрать из плана: Верх тела" },
+            )
+            assertTrue(
+                h.scene.nodes().any { it.description() == "24 декабря, убрана из плана: Верх тела" },
+                "Descriptions: ${h.scene.nodes().map { it.description() }}",
+            )
+
+            h.clickNode(h.scene.nodeByDescription("Вернуть в план: Верх тела"))
+            h.waitUntil { programActions.restored.isNotEmpty() }
+            assertEquals(listOf("p1" to today), programActions.restored)
+            h.waitUntil { h.scene.nodes().any { it.text() == "Верх тела По плану в 18:30" } }
+            h.clock.settle(h.scene)
+            assertFalse(h.scene.nodes().any { it.text() == "Убрана из плана" })
+            assertFalse(h.scene.nodes().any { it.text() == "Напоминания не будет." })
+
+            // Remove again and check the Home card text uses the next planned day.
+            h.clickNode(h.scene.nodeByDescription("Убрать из плана: Верх тела"))
+            h.waitUntil { programActions.skipped.size == 2 }
+            h.waitUntil {
+                h.scene.nodes().any { it.description() == "Вернуть в план: Верх тела" }
+            }
+            h.state.back()
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.Home, h.state.screen)
+            h.waitUntil {
+                h.scene.nodes().any { node -> node.text().contains("31 декабря в 18:30") }
+            }
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun removedDayCardWorksAfterStateRestore() = withLocale(ru) {
+        val state = AppState().apply {
+            openHistory()
+            selectHistoryDay(today)
+        }
+        val saved = with(AppState.Saver) {
+            with(androidx.compose.runtime.saveable.SaverScope { true }) { save(state) }
+        }
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+        assertEquals(AppScreen.History, restored.screen)
+        assertEquals(today, restored.historyDay)
+
+        val programsFlow = MutableStateFlow(
+            listOf(
+                scheduledProgram(
+                    "p1",
+                    "Верх тела",
+                    upperBodySchedule,
+                    skippedDays = setOf(today),
+                ),
+            ),
+        )
+        val programActions = RecordingProgramActions(programsFlow)
+        val h = Harness(
+            state = restored,
+            history = MutableStateFlow(emptyList()),
+            programs = programsFlow,
+            programActions = programActions,
+        )
+        try {
+            h.waitForContent()
+            h.waitUntil { h.scene.nodes().any { it.text() == "Верх тела Убрана из плана" } }
+            h.clock.settle(h.scene)
+            assertTrue(h.scene.nodes().any { it.text() == "Чт, 24 декабря" })
+            assertTrue(h.scene.nodes().any { it.text() == "Напоминания не будет." })
+            h.clickNode(h.scene.nodeByDescription("Вернуть в план: Верх тела"))
+            h.waitUntil { programActions.restored.isNotEmpty() }
+            assertEquals(listOf("p1" to today), programActions.restored)
+            h.waitUntil { h.scene.nodes().any { it.text() == "Верх тела По плану в 18:30" } }
         } finally {
             h.close()
         }

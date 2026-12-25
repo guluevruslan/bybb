@@ -40,6 +40,7 @@ import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
+import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.BodyProfile
 import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.body.cleanBirthDate
@@ -85,6 +86,9 @@ import io.github.guluevruslan.bybb.ui.body.BodyActions
 import io.github.guluevruslan.bybb.ui.body.BodyEntryAskSheet
 import io.github.guluevruslan.bybb.ui.body.BodyEntryDraft
 import io.github.guluevruslan.bybb.ui.body.BodyEntryScreen
+import io.github.guluevruslan.bybb.ui.body.BodyMeasureDraft
+import io.github.guluevruslan.bybb.ui.body.BodyMeasureSheet
+import io.github.guluevruslan.bybb.ui.body.BodyMetricScreen
 import io.github.guluevruslan.bybb.ui.body.BodyNumberSheet
 import io.github.guluevruslan.bybb.ui.body.BodyScreen
 import io.github.guluevruslan.bybb.ui.body.BodySexSheet
@@ -95,10 +99,18 @@ import io.github.guluevruslan.bybb.ui.body.bodyEntryHasErrors
 import io.github.guluevruslan.bybb.ui.body.bodyEntrySaveValues
 import io.github.guluevruslan.bybb.ui.body.bodyEntrySetText
 import io.github.guluevruslan.bybb.ui.body.bodyMarkedDays
+import io.github.guluevruslan.bybb.ui.body.bodyMeasureFilledTexts
+import io.github.guluevruslan.bybb.ui.body.bodyMeasureHasErrors
+import io.github.guluevruslan.bybb.ui.body.bodyMeasureMarkedDays
+import io.github.guluevruslan.bybb.ui.body.bodyMeasureSaveValues
+import io.github.guluevruslan.bybb.ui.body.bodyMetricHasRecords
 import io.github.guluevruslan.bybb.ui.body.bodyState
 import io.github.guluevruslan.bybb.ui.body.changeBodyEntryDay
+import io.github.guluevruslan.bybb.ui.body.changeBodyMeasureDay
 import io.github.guluevruslan.bybb.ui.body.cleanHeightText
 import io.github.guluevruslan.bybb.ui.body.newBodyEntryDraft
+import io.github.guluevruslan.bybb.ui.body.newBodyMeasureDraft
+import io.github.guluevruslan.bybb.ui.body.newBodyMeasureEdit
 import io.github.guluevruslan.bybb.ui.body.parseHeightMillimetres
 import io.github.guluevruslan.bybb.ui.components.DateSheet
 import io.github.guluevruslan.bybb.ui.components.MenuAction
@@ -118,9 +130,12 @@ import io.github.guluevruslan.bybb.ui.generated.resources.body_enter_number
 import io.github.guluevruslan.bybb.ui.generated.resources.body_error_birth
 import io.github.guluevruslan.bybb.ui.generated.resources.body_error_height
 import io.github.guluevruslan.bybb.ui.generated.resources.body_height
+import io.github.guluevruslan.bybb.ui.generated.resources.body_measurement_deleted
 import io.github.guluevruslan.bybb.ui.generated.resources.body_saved
 import io.github.guluevruslan.bybb.ui.generated.resources.body_title
 import io.github.guluevruslan.bybb.ui.generated.resources.body_unit_cm
+import io.github.guluevruslan.bybb.ui.generated.resources.body_value_check
+import io.github.guluevruslan.bybb.ui.generated.resources.body_value_number
 import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout_confirm
 import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout_note
@@ -323,6 +338,9 @@ fun BybbApp(
         val enterNumber = stringResource(Res.string.body_enter_number)
         val checkMarked = stringResource(Res.string.body_check_marked)
         val measurementSaved = stringResource(Res.string.body_saved)
+        val measurementDeleted = stringResource(Res.string.body_measurement_deleted)
+        val measureNumberNeeded = stringResource(Res.string.body_value_number)
+        val measureNumberInvalid = stringResource(Res.string.body_value_check)
         val exerciseHasSets = stringResource(Res.string.exercise_has_sets)
         val startFailed = stringResource(Res.string.start_workout_failed)
         val dailyLimitReached = stringResource(Res.string.daily_workout_limit)
@@ -392,6 +410,9 @@ fun BybbApp(
             state.bodySheet.sheet,
             state.bodyEntry?.calendarOpen,
             state.bodyEntry?.ask,
+            state.bodyMetric,
+            state.bodyMeasure != null,
+            state.bodyMeasure?.calendarOpen,
         )
         var settledLayer by remember { mutableStateOf(layer) }
         val blocked = settledLayer != layer
@@ -900,6 +921,91 @@ fun BybbApp(
             }
         }
 
+        fun saveBodyMeasure(draft: BodyMeasureDraft) {
+            if (bodyBusy) return
+            if (bodyMeasureFilledTexts(draft).isEmpty()) {
+                showMessage(measureNumberNeeded)
+                return
+            }
+            if (bodyMeasureHasErrors(draft)) {
+                showMessage(measureNumberInvalid)
+                return
+            }
+            val values = bodyMeasureSaveValues(draft)
+            if (values.isEmpty()) {
+                showMessage(measureNumberInvalid)
+                return
+            }
+            bodyBusy = true
+            scope.launch {
+                try {
+                    writes.withLock {
+                        withContext(NonCancellable) {
+                            bodyActions.save(draft.day, values, today)
+                        }
+                    }
+                    val current = state.bodyMeasure
+                    if (
+                        current != null &&
+                        current.metric == draft.metric &&
+                        current.editing == draft.editing &&
+                        current.day == draft.day
+                    ) {
+                        state.closeBodyMeasure()
+                    }
+                    showMessage(measurementSaved)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    showMessage(saveChangesFailed)
+                } finally {
+                    bodyBusy = false
+                }
+            }
+        }
+
+        fun deleteBodyMeasure(draft: BodyMeasureDraft) {
+            if (bodyBusy) return
+            if (!draft.editing) return
+            val metric = draft.metric
+            val day = draft.day
+            bodyBusy = true
+            scope.launch {
+                try {
+                    writes.withLock {
+                        withContext(NonCancellable) {
+                            bodyActions.delete(metric, day)
+                        }
+                    }
+                    val current = state.bodyMeasure
+                    if (
+                        current != null &&
+                        current.metric == metric &&
+                        current.editing &&
+                        current.day == day
+                    ) {
+                        state.closeBodyMeasure()
+                    }
+                    val pageMetric = state.bodyMetric
+                    if (state.screen == AppScreen.BodyMetric && pageMetric != null) {
+                        val remaining = bodyRecordsState.value.filterNot {
+                            it.metric == metric && it.day == day
+                        }
+                        if (!bodyMetricHasRecords(remaining, pageMetric)) {
+                            state.closeBodyMetric()
+                        }
+                    }
+                    showMessage(measurementDeleted)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    showMessage(saveChangesFailed)
+                } finally {
+                    bodyBusy = false
+                }
+            }
+        }
+
         fun workoutSelectedIds(workout: Workout): Set<String> =
             (workout.items.map { it.exerciseId } + pendingAdds.keys).toSet() - pendingRemoves.keys
 
@@ -1351,14 +1457,33 @@ fun BybbApp(
                             onHeight = {
                                 state.openBodySheet(BodySheetState.height(profile, separator))
                             },
-                            onWeight = { showMessage(notReady) },
-                            onMetric = { showMessage(notReady) },
+                            onWeight = {
+                                if (bodyMetricHasRecords(records, BodyMetric.WEIGHT)) {
+                                    state.openBodyMetric(BodyMetric.WEIGHT)
+                                } else {
+                                    state.openBodyMeasure(
+                                        newBodyMeasureDraft(BodyMetric.WEIGHT, today, records, separator),
+                                    )
+                                }
+                            },
+                            onMetric = { metric ->
+                                if (bodyMetricHasRecords(records, metric)) {
+                                    state.openBodyMetric(metric)
+                                } else {
+                                    state.openBodyMeasure(
+                                        newBodyMeasureDraft(metric, today, records, separator),
+                                    )
+                                }
+                            },
                             onRecord = { part ->
                                 state.openBodyEntry(
                                     newBodyEntryDraft(part, today, records, separator),
                                 )
                             },
-                            modifier = if (state.bodySheet.sheet != BodySheet.NONE) {
+                            modifier = if (
+                                state.bodySheet.sheet != BodySheet.NONE ||
+                                state.bodyMeasure != null
+                            ) {
                                 Modifier.clearAndSetSemantics {}
                             } else {
                                 Modifier
@@ -1398,6 +1523,43 @@ fun BybbApp(
                                     state.bodyEntry?.let { current -> saveBodyEntry(current) }
                                 },
                                 modifier = if (draft.ask || draft.calendarOpen) {
+                                    Modifier.clearAndSetSemantics {}
+                                } else {
+                                    Modifier
+                                },
+                            )
+                        }
+                    }
+
+                    AppScreen.BodyMetric -> {
+                        val metric = state.bodyMetric
+                        val records = bodyRecordsState.value
+                        if (metric != null) {
+                            BodyMetricScreen(
+                                metric = metric,
+                                records = records,
+                                today = today,
+                                period = state.bodyPeriod,
+                                selectedDay = state.bodyDay,
+                                decimalSeparator = separator,
+                                backTitle = stringResource(Res.string.body_title),
+                                onBack = state::back,
+                                onPeriod = state::chooseBodyPeriod,
+                                onSelectDay = state::selectBodyDay,
+                                onAdd = {
+                                    state.openBodyMeasure(
+                                        newBodyMeasureDraft(metric, today, records, separator),
+                                    )
+                                },
+                                onEdit = { rowMetric, day ->
+                                    state.openBodyMeasure(
+                                        newBodyMeasureEdit(rowMetric, day, records, separator),
+                                    )
+                                },
+                                modifier = if (
+                                    state.bodyMeasure != null ||
+                                    state.bodySheet.sheet != BodySheet.NONE
+                                ) {
                                     Modifier.clearAndSetSemantics {}
                                 } else {
                                     Modifier
@@ -1472,38 +1634,43 @@ fun BybbApp(
                             month = shownMonth,
                             today = today,
                             programs = programList.orEmpty(),
+                            selectedDay = state.historyDay,
                         )
-                        val changeMonth: (YearMonth) -> Unit = { target ->
-                            state.historyMonth = if (target == currentMonth) null else target
-                        }
-                        val sheetDay = state.historyDay
-                        val sheetDayMatches = sheetDay != null && YearMonth.of(sheetDay) == shownMonth
-                        val sheetRows = if (sheetDayMatches) {
-                            historyScreenState.dayWorkouts[sheetDay!!.day].orEmpty()
-                        } else {
-                            emptyList()
-                        }
-                        val historyLoaded = historyFlowState.value != null
-                        LaunchedEffect(sheetDay, sheetDayMatches, sheetRows.size, historyLoaded) {
-                            if (
-                                sheetDay != null &&
-                                historyLoaded &&
-                                (!sheetDayMatches || sheetRows.size < 2)
-                            ) {
-                                state.closeHistoryDay()
-                            }
-                        }
                         HistoryScreen(
                             state = historyScreenState,
                             onBack = state::back,
                             onExport = { showMessage(notReady) },
-                            onPrevious = { changeMonth(shownMonth.previous()) },
-                            onNext = { changeMonth(shownMonth.next()) },
+                            onPrevious = {
+                                state.changeHistoryMonth(shownMonth.previous(), currentMonth)
+                            },
+                            onNext = {
+                                state.changeHistoryMonth(shownMonth.next(), currentMonth)
+                            },
                             onWorkout = state::openPastWorkout,
                             onHome = state::goHome,
-                            sheetDay = if (sheetDayMatches) sheetDay else null,
-                            onDay = state::openHistoryDay,
-                            onCloseDay = state::closeHistoryDay,
+                            onSelectDay = state::selectHistoryDay,
+                            onSkipProgram = { programId, day ->
+                                scope.launch {
+                                    try {
+                                        actions.skipDay(programId, day, today)
+                                    } catch (error: CancellationException) {
+                                        throw error
+                                    } catch (_: Exception) {
+                                        showMessage(saveChangesFailed)
+                                    }
+                                }
+                            },
+                            onRestoreProgram = { programId, day ->
+                                scope.launch {
+                                    try {
+                                        actions.restoreDay(programId, day)
+                                    } catch (error: CancellationException) {
+                                        throw error
+                                    } catch (_: Exception) {
+                                        showMessage(saveChangesFailed)
+                                    }
+                                }
+                            },
                         )
                     }
 
@@ -3813,6 +3980,66 @@ fun BybbApp(
 
                     BodySheet.NONE -> Unit
                 }
+            }
+
+            val bodyMeasureDraft = state.bodyMeasure
+            if (
+                bodyMeasureDraft != null &&
+                (state.screen == AppScreen.Body || state.screen == AppScreen.BodyMetric)
+            ) {
+                val records = bodyRecordsState.value
+                BodyMeasureSheet(
+                    draft = bodyMeasureDraft,
+                    records = records,
+                    today = today,
+                    decimalSeparator = separator,
+                    onDraft = state::changeBodyMeasure,
+                    onOpenDate = {
+                        state.bodyMeasure?.let { current ->
+                            state.changeBodyMeasure(
+                                current.copy(
+                                    calendarOpen = true,
+                                    calendarMonth = YearMonth.of(current.day),
+                                ),
+                            )
+                        }
+                    },
+                    onSave = { saveBodyMeasure(bodyMeasureDraft) },
+                    onDelete = { deleteBodyMeasure(bodyMeasureDraft) },
+                    onClose = state::back,
+                    modifier = if (bodyMeasureDraft.calendarOpen) {
+                        Modifier.clearAndSetSemantics {}
+                    } else {
+                        Modifier
+                    },
+                )
+            }
+
+            if (bodyMeasureDraft != null && bodyMeasureDraft.calendarOpen) {
+                val records = bodyRecordsState.value
+                DateSheet(
+                    today = today,
+                    selected = bodyMeasureDraft.day,
+                    marked = bodyMeasureMarkedDays(records, bodyMeasureDraft),
+                    month = bodyMeasureDraft.calendarMonth ?: YearMonth.of(bodyMeasureDraft.day),
+                    onMonth = { target ->
+                        state.bodyMeasure?.let { current ->
+                            state.changeBodyMeasure(current.copy(calendarMonth = target))
+                        }
+                    },
+                    onSelect = { day ->
+                        state.bodyMeasure?.let { current ->
+                            state.changeBodyMeasure(
+                                changeBodyMeasureDay(current, day, records, separator),
+                            )
+                        }
+                    },
+                    onClose = {
+                        state.bodyMeasure?.let { current ->
+                            state.changeBodyMeasure(current.copy(calendarOpen = false))
+                        }
+                    },
+                )
             }
 
             val bodyEntryDraft = state.bodyEntry

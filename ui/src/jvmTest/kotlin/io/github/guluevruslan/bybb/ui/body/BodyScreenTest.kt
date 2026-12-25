@@ -150,6 +150,14 @@ class BodyScreenTest {
         override suspend fun delete(id: String) {
             error("Not used")
         }
+
+        override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) {
+            error("Not used")
+        }
+
+        override suspend fun restoreDay(programId: String, day: LocalDate) {
+            error("Not used")
+        }
     }
 
     private object FakeWorkoutActions : WorkoutActions {
@@ -411,7 +419,7 @@ class BodyScreenTest {
     }
 
     @Test
-    fun recordButtonsOpenEntryAndRecordRowsShowNotReady(): Unit = withLocale(ru) {
+    fun recordButtonsOpenEntryAndRecordRowsOpenTheMetricPage(): Unit = withLocale(ru) {
         val records = MutableStateFlow(
             listOf(
                 BodyRecord(BodyMetric.WEIGHT, LocalDate(2026, 12, 19), 68_000),
@@ -443,11 +451,19 @@ class BodyScreenTest {
 
             h.clickRow("Жир")
             h.settle()
-            assertTrue(h.texts().any { it == "Этот экран ещё не готов" })
+            assertEquals(AppScreen.BodyMetric, h.state.screen)
+            assertTrue(h.texts().any { it == "Жир" })
+            assertTrue(h.texts().any { it == "25" })
+            assertTrue(h.texts().any { it == "Все замеры" })
+            h.state.back()
+            h.settle()
+            assertEquals(AppScreen.Body, h.state.screen)
 
             h.clickRow("Вес")
             h.settle()
-            assertTrue(h.texts().any { it == "Этот экран ещё не готов" })
+            assertEquals(AppScreen.BodyMetric, h.state.screen)
+            assertTrue(h.texts().any { it == "Вес" })
+            assertTrue(h.texts().any { it == "68" })
         } finally {
             h.scene.closeFrames()
         }

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,12 +35,14 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
@@ -57,7 +58,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.color.fill
-import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
@@ -65,6 +65,11 @@ import io.github.guluevruslan.bybb.ui.components.EditPill
 import io.github.guluevruslan.bybb.ui.components.MainTab
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.calendar_remove
+import io.github.guluevruslan.bybb.ui.generated.resources.calendar_remove_description
+import io.github.guluevruslan.bybb.ui.generated.resources.calendar_removed_note
+import io.github.guluevruslan.bybb.ui.generated.resources.calendar_restore
+import io.github.guluevruslan.bybb.ui.generated.resources.calendar_restore_description
 import io.github.guluevruslan.bybb.ui.generated.resources.export
 import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.generated.resources.history_empty
@@ -98,93 +103,93 @@ fun HistoryScreen(
     onWorkout: (String) -> Unit,
     onHome: () -> Unit,
     modifier: Modifier = Modifier,
-    sheetDay: LocalDate? = null,
-    onDay: (LocalDate) -> Unit = {},
-    onCloseDay: () -> Unit = {},
+    onSelectDay: (LocalDate) -> Unit = {},
+    onSkipProgram: (String, LocalDate) -> Unit = { _, _ -> },
+    onRestoreProgram: (String, LocalDate) -> Unit = { _, _ -> },
 ) {
     val colors = BybbTheme.colors
     val dark = colors == DarkBybbColors
-    val openDay = sheetDay?.takeIf { day -> state.dayWorkouts[day.day].orEmpty().size >= 2 }
-    val sheetRows = openDay?.let { state.dayWorkouts[it.day] }.orEmpty()
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(colors.background),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (openDay != null) Modifier.clearAndSetSemantics {} else Modifier),
-        ) {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val low = maxHeight < 480.dp
-                val scrollState = rememberScrollState()
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .safeDrawingPadding(),
-                ) {
-                    if (low) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val low = maxHeight < 480.dp
+            val scrollState = rememberScrollState()
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding(),
+            ) {
+                if (low) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(scrollState),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = 600.dp)
+                                .fillMaxWidth(),
+                        ) {
+                            HistoryHeader(state, onBack, onExport)
+                            HistoryTitle()
+                            HistoryContent(
+                                state,
+                                dark,
+                                onPrevious,
+                                onNext,
+                                onWorkout,
+                                onSelectDay,
+                                onSkipProgram,
+                                onRestoreProgram,
+                            )
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = 600.dp)
+                                .fillMaxWidth(),
+                        ) {
+                            HistoryHeader(state, onBack, onExport)
+                            HistoryTitle()
+                        }
                         Column(
                             modifier = Modifier
                                 .weight(1f)
+                                .widthIn(max = 600.dp)
                                 .fillMaxWidth()
                                 .verticalScroll(scrollState),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .widthIn(max = 600.dp)
-                                    .fillMaxWidth(),
-                            ) {
-                                HistoryHeader(state, onBack, onExport)
-                                HistoryTitle()
-                                HistoryContent(state, dark, onPrevious, onNext, onWorkout, onDay)
-                            }
-                        }
-                    } else {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .widthIn(max = 600.dp)
-                                    .fillMaxWidth(),
-                            ) {
-                                HistoryHeader(state, onBack, onExport)
-                                HistoryTitle()
-                            }
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .widthIn(max = 600.dp)
-                                    .fillMaxWidth()
-                                    .verticalScroll(scrollState),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                HistoryContent(state, dark, onPrevious, onNext, onWorkout, onDay)
-                            }
+                            HistoryContent(
+                                state,
+                                dark,
+                                onPrevious,
+                                onNext,
+                                onWorkout,
+                                onSelectDay,
+                                onSkipProgram,
+                                onRestoreProgram,
+                            )
                         }
                     }
-                    BottomBar(
-                        selected = MainTab.HISTORY,
-                        onTab = { tab -> if (tab == MainTab.WORKOUTS) onHome() },
-                    )
                 }
+                BottomBar(
+                    selected = MainTab.HISTORY,
+                    onTab = { tab -> if (tab == MainTab.WORKOUTS) onHome() },
+                )
             }
-        }
-        if (openDay != null) {
-            HistoryDaySheet(
-                date = openDay,
-                today = state.today,
-                rows = sheetRows,
-                dark = dark,
-                onWorkout = onWorkout,
-                onClose = onCloseDay,
-            )
         }
     }
 }
@@ -242,7 +247,9 @@ private fun HistoryContent(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onWorkout: (String) -> Unit,
-    onDay: (LocalDate) -> Unit,
+    onSelectDay: (LocalDate) -> Unit,
+    onSkipProgram: (String, LocalDate) -> Unit,
+    onRestoreProgram: (String, LocalDate) -> Unit,
 ) {
     val colors = BybbTheme.colors
     Column(
@@ -252,7 +259,17 @@ private fun HistoryContent(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         MonthRow(state, onPrevious, onNext)
-        CalendarGrid(state, dark, onWorkout, onDay)
+        CalendarGrid(state, dark, onSelectDay)
+        state.card?.let { card ->
+            DayCard(
+                card = card,
+                dark = dark,
+                canChange = card.date >= state.today,
+                onWorkout = onWorkout,
+                onSkip = { programId -> onSkipProgram(programId, card.date) },
+                onRestore = { programId -> onRestoreProgram(programId, card.date) },
+            )
+        }
         if (state.showPlannedHint) {
             Text(
                 text = stringResource(Res.string.history_planned_note),
@@ -295,6 +312,268 @@ private fun HistoryContent(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DayCard(
+    card: HistoryDayCard,
+    dark: Boolean,
+    canChange: Boolean,
+    onWorkout: (String) -> Unit,
+    onSkip: (String) -> Unit,
+    onRestore: (String) -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.field, RoundedCornerShape(20.dp))
+            .padding(14.dp),
+    ) {
+        Text(
+            text = card.title,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W600,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = colors.text,
+        )
+        if (card.emptyText != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = card.emptyText,
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W400,
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp,
+                ),
+                color = colors.secondaryText,
+            )
+        }
+        card.rows.forEachIndexed { index, row ->
+            Spacer(Modifier.height(if (index == 0) 10.dp else 14.dp))
+            val workoutId = row.workoutId
+            when {
+                workoutId != null -> CardWorkoutRow(row, dark, onWorkout)
+                row.removed -> CardRemovedRow(row)
+                else -> CardPlannedRow(row, dark)
+            }
+            if (row.removed) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(Res.string.calendar_removed_note),
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W400,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                    ),
+                    color = colors.text,
+                )
+            }
+            val programId = row.programId
+            if (programId != null && (row.removed || canChange)) {
+                Spacer(Modifier.height(4.dp))
+                CardActionButton(
+                    text = if (row.removed) {
+                        stringResource(Res.string.calendar_restore)
+                    } else {
+                        stringResource(Res.string.calendar_remove)
+                    },
+                    description = if (row.removed) {
+                        stringResource(Res.string.calendar_restore_description, row.name)
+                    } else {
+                        stringResource(Res.string.calendar_remove_description, row.name)
+                    },
+                    color = if (row.removed) colors.primaryText else colors.destructiveText,
+                    onClick = { if (row.removed) onRestore(programId) else onSkip(programId) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardActionButton(
+    text: String,
+    description: String,
+    color: Color,
+    onClick: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.buttonOnCard)
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W700,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = color,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun CardRemovedRow(row: HistoryCardRow) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(14.dp)
+                .background(colors.secondaryText, CircleShape),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = row.name,
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W600,
+                    fontSize = 16.sp,
+                    lineHeight = 21.6.sp,
+                ),
+                color = colors.text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = row.subtitle,
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W400,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                ),
+                color = colors.secondaryText,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CardWorkoutRow(
+    row: HistoryCardRow,
+    dark: Boolean,
+    onWorkout: (String) -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button) { row.workoutId?.let(onWorkout) },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(14.dp)
+                .background(row.color.fill(dark).toColor(), CircleShape),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = row.name,
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W600,
+                    fontSize = 16.sp,
+                    lineHeight = 21.6.sp,
+                ),
+                color = colors.text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = row.subtitle,
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W400,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                ),
+                color = colors.secondaryText,
+            )
+        }
+        BybbIcon(
+            icon = BybbIconKind.NEXT,
+            contentDescription = null,
+            size = 22.dp,
+            color = colors.text,
+        )
+    }
+}
+
+@Composable
+private fun CardPlannedRow(
+    row: HistoryCardRow,
+    dark: Boolean,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(14.dp)
+                .background(row.color.fill(dark).toColor(), CircleShape),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = row.name,
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W600,
+                    fontSize = 16.sp,
+                    lineHeight = 21.6.sp,
+                ),
+                color = colors.text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = row.subtitle,
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W400,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                ),
+                color = colors.secondaryText,
+            )
         }
     }
 }
@@ -353,7 +632,6 @@ private fun MonthArrow(
         modifier = Modifier
             .size(48.dp)
             .alpha(if (enabled) 1f else 0.35f)
-            .clip(RoundedCornerShape(24.dp))
             .semantics(mergeDescendants = true) { contentDescription = description }
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -371,8 +649,7 @@ private fun MonthArrow(
 private fun CalendarGrid(
     state: HistoryState,
     dark: Boolean,
-    onWorkout: (String) -> Unit,
-    onDay: (LocalDate) -> Unit,
+    onSelectDay: (LocalDate) -> Unit,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -460,8 +737,7 @@ private fun CalendarGrid(
                                         rowHeight = rowHeight,
                                         plainStyle = plainStyle,
                                         numberStyle = circleStyle,
-                                        onWorkout = onWorkout,
-                                        onDay = onDay,
+                                        onSelectDay = onSelectDay,
                                     )
                                 }
                             }
@@ -481,19 +757,29 @@ private fun DayCell(
     rowHeight: Dp,
     plainStyle: TextStyle,
     numberStyle: TextStyle,
-    onWorkout: (String) -> Unit,
-    onDay: (LocalDate) -> Unit,
+    onSelectDay: (LocalDate) -> Unit,
 ) {
     val colors = BybbTheme.colors
-    if (day.segments.isEmpty()) {
+    val baseModifier = Modifier
+        .fillMaxWidth()
+        .height(rowHeight)
+        .background(
+            color = if (day.selected) colors.field else Color.Transparent,
+            shape = RoundedCornerShape(12.dp),
+        )
+        .semantics(mergeDescendants = true) {
+            contentDescription = day.description
+            selected = day.selected
+        }
+        .clickable(role = Role.Button) { onSelectDay(day.date) }
+    if (day.segments.isEmpty() && !day.hasRemoved) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(rowHeight),
+            modifier = baseModifier,
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = day.day.toString(),
+                modifier = Modifier.clearAndSetSemantics {},
                 style = plainStyle,
                 color = colors.text,
                 textAlign = TextAlign.Center,
@@ -503,32 +789,46 @@ private fun DayCell(
         }
         return
     }
-    val finished = day.segments.filterNot { it.planned }
-    val onClick: (() -> Unit)? = when {
-        finished.size >= 2 -> {
-            { onDay(day.date) }
-        }
-        finished.size == 1 -> {
-            val id = finished.first().workoutId
-            if (id != null) {
-                { onWorkout(id) }
-            } else {
-                null
+    if (day.segments.isEmpty()) {
+        Box(
+            modifier = baseModifier,
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(circle)
+                    .drawBehind {
+                        val outer = size.minDimension / 2f
+                        val hole = outer * 2f / 3f
+                        val radius = (outer + hole) / 2f
+                        val width = 1.5.dp.toPx()
+                        val dash = 4.dp.toPx()
+                        drawCircle(
+                            color = colors.secondaryText,
+                            radius = radius,
+                            style = Stroke(
+                                width = width,
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash)),
+                            ),
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = day.day.toString(),
+                    modifier = Modifier.clearAndSetSemantics {},
+                    style = plainStyle,
+                    color = colors.text,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
-        else -> null
-    }
-    val baseModifier = Modifier
-        .fillMaxWidth()
-        .height(rowHeight)
-        .semantics(mergeDescendants = true) { contentDescription = day.description }
-    val modifier = if (onClick != null) {
-        baseModifier.clickable(role = Role.Button, onClick = onClick)
-    } else {
-        baseModifier
+        return
     }
     Box(
-        modifier = modifier,
+        modifier = baseModifier,
         contentAlignment = Alignment.Center,
     ) {
         RingDay(
@@ -715,55 +1015,6 @@ private fun fitInsideCircle(
 }
 
 @Composable
-private fun HistoryDaySheet(
-    date: LocalDate,
-    today: LocalDate,
-    rows: List<HistoryDayWorkout>,
-    dark: Boolean,
-    onWorkout: (String) -> Unit,
-    onClose: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    BottomSheet(
-        onClose = onClose,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 24.dp),
-    ) {
-        Text(
-            text = formatDate(date, today),
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 18.sp,
-                lineHeight = 24.3.sp,
-            ),
-            color = colors.text,
-        )
-        rows.forEachIndexed { index, workout ->
-            val subtitle = pluralStringResource(
-                Res.plurals.minutes_count,
-                workout.minutes,
-                workout.minutes,
-            )
-            HistoryRowItem(
-                row = HistoryRow(
-                    id = workout.id,
-                    name = workout.name,
-                    subtitle = subtitle,
-                    color = workout.color,
-                ),
-                dark = dark,
-                onWorkout = onWorkout,
-            )
-            if (index != rows.lastIndex) {
-                HorizontalDivider(color = colors.line, thickness = 1.dp)
-            }
-        }
-    }
-}
-
-@Composable
 private fun HistoryRowItem(
     row: HistoryRow,
     dark: Boolean,
@@ -783,8 +1034,7 @@ private fun HistoryRowItem(
         Box(
             modifier = Modifier
                 .size(14.dp)
-                .clip(CircleShape)
-                .background(row.color.fill(dark).toColor()),
+                .background(row.color.fill(dark).toColor(), CircleShape),
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(

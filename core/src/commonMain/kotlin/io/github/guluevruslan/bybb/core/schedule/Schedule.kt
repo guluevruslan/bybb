@@ -88,32 +88,45 @@ data class Schedule(val repeat: Repeat, val reminder: Reminder = Reminder.None) 
 
 /**
  * The next planned day on or after [today]. Today is skipped when the program was already
- * done on [today]. For [Repeat.EveryDays] the count starts from [lastWorkout], and the
- * program is due today when the next day is overdue or there was no workout yet.
+ * done on [today]. Days in [skipped] are passed over. For [Repeat.EveryDays] the count
+ * starts from [lastWorkout] or the latest skipped day not after [today], whichever is
+ * later, and the program is due today when the next day is overdue or there was no
+ * workout and no skipped day yet. A future skipped day only leaves its own place out.
  */
-fun nextDay(schedule: Schedule, today: LocalDate, lastWorkout: LocalDate?): LocalDate {
+fun nextDay(
+    schedule: Schedule,
+    today: LocalDate,
+    lastWorkout: LocalDate?,
+    skipped: Set<LocalDate> = emptySet(),
+): LocalDate {
     val doneToday = lastWorkout == today
     return when (val repeat = schedule.repeat) {
         is Repeat.Weekly -> {
             var day = if (doneToday) today + DatePeriod(days = 1) else today
-            while (day.dayOfWeek !in repeat.days) {
+            while (day.dayOfWeek !in repeat.days || day in skipped) {
                 day += DatePeriod(days = 1)
             }
             day
         }
 
         is Repeat.EveryDays -> {
-            if (lastWorkout == null) {
+            val latestSkip = skipped.filter { it <= today }.maxOrNull()
+            val anchor = listOfNotNull(lastWorkout, latestSkip).maxOrNull()
+            if (anchor == null) {
                 today
             } else {
-                val due = lastWorkout + DatePeriod(days = repeat.n)
-                if (due <= today) today else due
+                val due = anchor + DatePeriod(days = repeat.n)
+                var day = if (due <= today) today else due
+                while (day in skipped) {
+                    day += DatePeriod(days = repeat.n)
+                }
+                day
             }
         }
 
         is Repeat.Monthly -> {
             var day = if (doneToday) today + DatePeriod(days = 1) else today
-            while (!repeat.matches(day)) {
+            while (!repeat.matches(day) || day in skipped) {
                 day += DatePeriod(days = 1)
             }
             day
@@ -126,6 +139,7 @@ fun nextDay(schedule: Schedule, today: LocalDate, lastWorkout: LocalDate?): Loca
  *
  * The first planned day is [nextDay] for [today] and [lastWorkout]. Day-based schedules
  * repeat every matching day from there on, and [Repeat.EveryDays] repeats every `n` days.
+ * Days in [skipped] are left out.
  */
 fun plannedDays(
     schedule: Schedule,
@@ -133,16 +147,17 @@ fun plannedDays(
     to: LocalDate,
     today: LocalDate,
     lastWorkout: LocalDate?,
+    skipped: Set<LocalDate> = emptySet(),
 ): List<LocalDate> {
     if (from > to) return emptyList()
-    val first = nextDay(schedule, today, lastWorkout)
+    val first = nextDay(schedule, today, lastWorkout, skipped)
     if (first > to) return emptyList()
     val days = mutableListOf<LocalDate>()
     when (val repeat = schedule.repeat) {
         is Repeat.EveryDays -> {
             var day = first
             while (day <= to) {
-                if (day >= from) days += day
+                if (day >= from && day !in skipped) days += day
                 day += DatePeriod(days = repeat.n)
             }
         }
@@ -150,9 +165,9 @@ fun plannedDays(
         is Repeat.Weekly, is Repeat.Monthly -> {
             var day = first
             while (day <= to) {
-                if (day >= from) days += day
+                if (day >= from && day !in skipped) days += day
                 day += DatePeriod(days = 1)
-                while (day <= to && !repeat.matches(day)) {
+                while (day <= to && (!repeat.matches(day) || day in skipped)) {
                     day += DatePeriod(days = 1)
                 }
             }
@@ -169,15 +184,17 @@ data class PlannedReminder(val at: LocalDateTime, val day: LocalDate)
 
 /**
  * The first reminder strictly after [now], or null when the reminder is turned off.
- * There is no reminder for a day on which the program was done. For [Repeat.EveryDays]
- * a missed day shifts the plan: when the reminder of the due day has passed, the next
- * day is tried until a reminder is in the future.
+ * There is no reminder for a day on which the program was done or for a day in [skipped],
+ * including a reminder on the evening before that day. For [Repeat.EveryDays] a missed
+ * day shifts the plan: when the reminder of the due day has passed, the next day is
+ * tried until a reminder is in the future.
  */
 fun nextReminder(
     schedule: Schedule,
     now: LocalDateTime,
     lastWorkout: LocalDate?,
-): LocalDateTime? = nextPlannedReminder(schedule, now, lastWorkout)?.at
+    skipped: Set<LocalDate> = emptySet(),
+): LocalDateTime? = nextPlannedReminder(schedule, now, lastWorkout, skipped)?.at
 
 /**
  * The first reminder strictly after [now] with the planned day it belongs to, or null
@@ -187,15 +204,19 @@ fun nextPlannedReminder(
     schedule: Schedule,
     now: LocalDateTime,
     lastWorkout: LocalDate?,
+    skipped: Set<LocalDate> = emptySet(),
 ): PlannedReminder? {
     if (schedule.reminder is Reminder.None) return null
 
     return when (val rule = schedule.repeat) {
         is Repeat.EveryDays -> {
-            var day = nextDay(schedule, now.date, lastWorkout)
+            var day = nextDay(schedule, now.date, lastWorkout, skipped)
             var reminder = reminderAt(schedule, day)
             while (reminder == null || reminder <= now) {
                 day += DatePeriod(days = 1)
+                while (day in skipped) {
+                    day += DatePeriod(days = rule.n)
+                }
                 reminder = reminderAt(schedule, day)
             }
             PlannedReminder(reminder, day)
@@ -203,16 +224,17 @@ fun nextPlannedReminder(
 
         is Repeat.Weekly, is Repeat.Monthly -> {
             var day = now.date
-            var checked = 0
-            while (checked < 400) {
-                if (day != lastWorkout && rule.matches(day)) {
+            var result: PlannedReminder? = null
+            while (result == null) {
+                if (day != lastWorkout && day !in skipped && rule.matches(day)) {
                     val reminder = reminderAt(schedule, day)
-                    if (reminder != null && reminder > now) return PlannedReminder(reminder, day)
+                    if (reminder != null && reminder > now) {
+                        result = PlannedReminder(reminder, day)
+                    }
                 }
                 day += DatePeriod(days = 1)
-                checked++
             }
-            null
+            result
         }
     }
 }
