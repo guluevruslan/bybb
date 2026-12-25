@@ -1191,6 +1191,7 @@ class SettingsAppTest {
             SettingsScreen(
                 backTitle = "Тренировки",
                 onBack = {},
+                onBody = {},
                 onExercises = {},
                 onData = {},
                 onApp = {},

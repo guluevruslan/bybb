@@ -31,6 +31,8 @@ import io.github.guluevruslan.bybb.app.reminder.ReminderNotifications
 import io.github.guluevruslan.bybb.app.signal.SignalNotifications
 import io.github.guluevruslan.bybb.app.signal.SignalService
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.body.BodyMetric
+import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Schedule
@@ -47,6 +49,7 @@ import io.github.guluevruslan.bybb.ui.BybbApp
 import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.SettingActions
 import io.github.guluevruslan.bybb.ui.WorkoutActions
+import io.github.guluevruslan.bybb.ui.body.BodyActions
 import io.github.guluevruslan.bybb.ui.rememberAppState
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -331,6 +334,33 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            val bodyActions = remember {
+                object : BodyActions {
+                    override suspend fun save(
+                        day: LocalDate,
+                        values: Map<BodyMetric, Int>,
+                        today: LocalDate,
+                    ) {
+                        app.body.save(day, values, today)
+                    }
+
+                    override suspend fun delete(metric: BodyMetric, day: LocalDate) {
+                        app.body.delete(metric, day)
+                    }
+
+                    override suspend fun setSex(sex: Sex?) {
+                        app.body.setSex(sex)
+                    }
+
+                    override suspend fun setBirthDate(date: LocalDate?) {
+                        app.body.setBirthDate(date)
+                    }
+
+                    override suspend fun setHeight(heightMillimetres: Int?) {
+                        app.body.setHeight(heightMillimetres)
+                    }
+                }
+            }
             BackHandler(enabled = state.canGoBack) { state.back() }
             val dark = when (currentSettings.theme) {
                 ThemeChoice.SYSTEM -> isSystemInDarkTheme()
@@ -398,6 +428,9 @@ class MainActivity : ComponentActivity() {
                 history = app.workouts.history,
                 settings = app.settings.settings,
                 settingActions = settingActions,
+                bodyProfile = app.body.profile,
+                bodyRecords = app.body.records,
+                bodyActions = bodyActions,
             )
         }
     }
