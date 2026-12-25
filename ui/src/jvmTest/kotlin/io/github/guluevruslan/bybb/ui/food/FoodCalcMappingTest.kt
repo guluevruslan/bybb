@@ -90,7 +90,7 @@ class FoodCalcMappingTest {
 
     @Test
     fun viewFromParametersShowsCardResultAndWeeks() {
-        val view = calcView(paramsCalc(), calcParams(profile, records, today), "ru")
+        val view = calcView(paramsCalc(), calcParams(profile, records, today), today, "ru")
         assertEquals("Ваша норма", view.parentTitle)
         assertEquals("Калькулятор", view.title)
         assertEquals("Женщина, 30 лет, 168 см, 68 кг", view.paramsCardTitle)
@@ -108,6 +108,7 @@ class FoodCalcMappingTest {
             "Покой 1\u00A0419\u00A0ккал · Поддержание 1\u00A0951\u00A0ккал",
             result.restingText,
         )
+        assertEquals("Ниже покоя норма не опускается", result.limitedText)
         val mifflin = view.formulaRows.first { it.formula == Formula.MIFFLIN }
         val katch = view.formulaRows.first { it.formula == Formula.KATCH }
         assertTrue(mifflin.selected)
@@ -121,23 +122,24 @@ class FoodCalcMappingTest {
 
     @Test
     fun viewInEnglishUsesEnglishTexts() {
-        val view = calcView(paramsCalc(), calcParams(profile, records, today), "en")
+        val view = calcView(paramsCalc(), calcParams(profile, records, today), today, "en")
         assertEquals("Your norm", view.parentTitle)
         assertEquals("Calculator", view.title)
         assertEquals("Female, 30 years, 168 cm, 68 kg", view.paramsCardTitle)
         assertEquals("Weight and body fat (25%) from January 19", view.paramsCardSubtitle)
         val result = assertNotNull(view.result)
-        assertEquals("1,419 kcal", result.targetText)
+        assertEquals("1,419\u00A0kcal", result.targetText)
         assertEquals("P\u00A0122  F\u00A061  C\u00A095", result.macrosText)
         assertEquals("Goal 62 kg in about 13 weeks", result.goalText)
-        assertEquals("Resting 1,419 kcal · Maintaining 1,951 kcal", result.restingText)
+        assertEquals("Resting 1,419\u00A0kcal · Maintaining 1,951\u00A0kcal", result.restingText)
+        assertEquals("The norm does not go below resting", result.limitedText)
         assertEquals("Take this norm", view.takeText)
         assertEquals("Slow", view.tempoChips.first().label)
     }
 
     @Test
     fun handCalculationMatchesParameters() {
-        val view = calcView(paramsCalc(source = CalcSource.HAND), CalcParams(), "ru")
+        val view = calcView(paramsCalc(source = CalcSource.HAND), CalcParams(), today, "ru")
         assertNull(view.paramsCardTitle)
         assertNull(view.problem)
         assertEquals(2, view.sexChips.size)
@@ -149,6 +151,7 @@ class FoodCalcMappingTest {
         assertEquals("Обновить и в моих параметрах", view.updateParamsText)
         val result = assertNotNull(view.result)
         assertEquals("1\u00A0419\u00A0ккал", result.targetText)
+        assertEquals("Ниже покоя норма не опускается", result.limitedText)
         assertEquals(Macros(122, 61, 95), result.macros)
         // Body fat is unknown in the manual form, so Katch-McArdle is dimmed.
         val katch = view.formulaRows.first { it.formula == Formula.KATCH }
@@ -158,7 +161,7 @@ class FoodCalcMappingTest {
 
     @Test
     fun missingDataIsNamedAndBlocksTheResult() {
-        val params = calcView(paramsCalc(), CalcParams(), "ru")
+        val params = calcView(paramsCalc(), CalcParams(), today, "ru")
         assertEquals("Нет данных", params.paramsCardTitle)
         assertNull(params.paramsCardSubtitle)
         assertEquals("В «Моих параметрах» не хватает: пол, дата рождения, рост, вес", params.problem)
@@ -171,17 +174,29 @@ class FoodCalcMappingTest {
         val hand = calcView(
             paramsCalc(source = CalcSource.HAND).copy(ageText = "", heightText = "", weightText = ""),
             CalcParams(),
+            today,
             "ru",
         )
         assertEquals("Заполните: возраст, рост, вес", hand.problem)
         assertNull(hand.result)
         assertFalse(hand.canTake)
 
-        val badGoal = calcView(paramsCalc(goal = "999"), calcParams(profile, records, today), "ru")
+        // An unknown sex selects no chip and is named as missing.
+        val noSex = calcView(
+            paramsCalc(source = CalcSource.HAND).copy(sex = null),
+            CalcParams(),
+            today,
+            "ru",
+        )
+        assertEquals("Заполните: пол, возраст, рост, вес", noSex.problem)
+        assertNull(noSex.result)
+        assertTrue(noSex.sexChips.none { it.selected })
+
+        val badGoal = calcView(paramsCalc(goal = "999"), calcParams(profile, records, today), today, "ru")
         assertEquals("Проверьте желаемый вес", badGoal.problem)
         assertNull(badGoal.result)
 
-        val en = calcView(paramsCalc(), CalcParams(), "en")
+        val en = calcView(paramsCalc(), CalcParams(), today, "en")
         assertEquals("Missing in My parameters: sex, date of birth, height, weight", en.problem)
     }
 
@@ -191,6 +206,7 @@ class FoodCalcMappingTest {
         val dimmed = calcView(
             paramsCalc(formula = Formula.KATCH),
             calcParams(profile, noFat, today),
+            today,
             "ru",
         )
         val katch = dimmed.formulaRows.first { it.formula == Formula.KATCH }
@@ -202,6 +218,7 @@ class FoodCalcMappingTest {
         val enabled = calcView(
             paramsCalc(formula = Formula.KATCH),
             calcParams(profile, records, today),
+            today,
             "ru",
         )
         val katchOn = enabled.formulaRows.first { it.formula == Formula.KATCH }
@@ -211,6 +228,7 @@ class FoodCalcMappingTest {
         val result = assertNotNull(enabled.result)
         assertEquals("1\u00A0473\u00A0ккал", result.targetText)
         assertEquals(Macros(122, 61, 108), result.macros)
+        assertNull(result.limitedText)
     }
 
     @Test
@@ -218,18 +236,28 @@ class FoodCalcMappingTest {
         assertEquals(25, CalcTempo.SLOW.hundredthsKgPerWeek)
         assertEquals(50, CalcTempo.NORMAL.hundredthsKgPerWeek)
         assertEquals(75, CalcTempo.FAST.hundredthsKgPerWeek)
-        assertEquals(3, CalcTempo.SLOW.tenthsKgPerWeek)
-        assertEquals(5, CalcTempo.NORMAL.tenthsKgPerWeek)
-        assertEquals(8, CalcTempo.FAST.tenthsKgPerWeek)
 
         val slow = calcView(
             paramsCalc(tempo = CalcTempo.SLOW),
             calcParams(profile, records, today),
+            today,
             "ru",
         )
         val result = assertNotNull(slow.result)
-        assertEquals("1\u00A0621\u00A0ккал", result.targetText)
-        assertEquals("Цель 62 кг примерно через 20 недель", result.goalText)
+        assertEquals("1\u00A0676\u00A0ккал", result.targetText)
+        assertEquals("Цель 62 кг примерно через 24 недели", result.goalText)
+        assertNull(result.limitedText)
+
+        // The fast pace is stopped by resting, so the limited line is shown.
+        val fast = calcView(
+            paramsCalc(tempo = CalcTempo.FAST),
+            calcParams(profile, records, today),
+            today,
+            "ru",
+        )
+        val fastResult = assertNotNull(fast.result)
+        assertEquals("1\u00A0419\u00A0ккал", fastResult.targetText)
+        assertEquals("Ниже покоя норма не опускается", fastResult.limitedText)
     }
 
     @Test
@@ -237,11 +265,13 @@ class FoodCalcMappingTest {
         val view = calcView(
             paramsCalc(goal = ""),
             calcParams(profile, records, today),
+            today,
             "ru",
         )
         val result = assertNotNull(view.result)
         assertEquals("1\u00A0951\u00A0ккал", result.targetText)
         assertEquals("Цель 68 кг", result.goalText)
+        assertNull(result.limitedText)
     }
 
     @Test
@@ -250,26 +280,47 @@ class FoodCalcMappingTest {
             BodyRecord(BodyMetric.WEIGHT, LocalDate(2026, 1, 19), 68000),
             BodyRecord(BodyMetric.FAT, LocalDate(2026, 2, 3), 250),
         )
-        val view = calcView(paramsCalc(), calcParams(profile, other, today), "ru")
+        val view = calcView(paramsCalc(), calcParams(profile, other, today), today, "ru")
         assertEquals("Вес от 19 января, процент жира (25%) от 3 февраля", view.paramsCardSubtitle)
         val onlyWeight = calcView(
             paramsCalc(),
             calcParams(profile, records.filterNot { it.metric == BodyMetric.FAT }, today),
+            today,
             "ru",
         )
         assertEquals("Вес от 19 января", onlyWeight.paramsCardSubtitle)
     }
 
     @Test
+    fun datesOfAnotherYearShowTheYear() {
+        val old = listOf(
+            BodyRecord(BodyMetric.WEIGHT, LocalDate(2025, 1, 19), 68000),
+            BodyRecord(BodyMetric.FAT, LocalDate(2025, 2, 3), 250),
+        )
+        val view = calcView(paramsCalc(), calcParams(profile, old, today), today, "ru")
+        assertEquals(
+            "Вес от 19 января 2025, процент жира (25%) от 3 февраля 2025",
+            view.paramsCardSubtitle,
+        )
+        val onlyWeight = calcView(
+            paramsCalc(),
+            calcParams(profile, old.filterNot { it.metric == BodyMetric.FAT }, today),
+            today,
+            "en",
+        )
+        assertEquals("Weight from January 19, 2025", onlyWeight.paramsCardSubtitle)
+    }
+
+    @Test
     fun minorAgeShowsTheAdultNote() {
         val minorProfile = profile.copy(birthDate = LocalDate(2009, 1, 1))
-        val view = calcView(paramsCalc(), calcParams(minorProfile, records, today), "ru")
+        val view = calcView(paramsCalc(), calcParams(minorProfile, records, today), today, "ru")
         assertNotNull(view.result)
         assertEquals(
             "Расчёт для взрослых. Если вам меньше 18 лет, норму лучше подобрать с врачом.",
             view.minorNote,
         )
-        val adult = calcView(paramsCalc(), calcParams(profile, records, today), "ru")
+        val adult = calcView(paramsCalc(), calcParams(profile, records, today), today, "ru")
         assertNull(adult.minorNote)
     }
 
@@ -292,14 +343,29 @@ class FoodCalcMappingTest {
         assertNull(parseCalcWeightTenths("29,9"))
         assertNull(parseCalcWeightTenths("300,1"))
 
-        assertEquals("1", stepCalcAge("", 1))
-        assertEquals("", stepCalcAge("", -1))
+        // A step from an empty field starts from a sensible value.
+        assertEquals("30", stepCalcAge("", 1))
+        assertEquals("30", stepCalcAge("", -1))
+        assertEquals("10", stepCalcAge("10", -1))
         assertEquals("120", stepCalcAge("120", 1))
+        assertEquals("170", stepCalcHeightMm("", 1, "ru"))
+        assertEquals("170", stepCalcHeightMm("", -1, "ru"))
+        assertEquals("80", stepCalcHeightMm("80", -1, "ru"))
         assertEquals("169", stepCalcHeightMm("168", 1, "ru"))
         assertEquals("167,5", stepCalcHeightMm("168,5", -1, "ru"))
+        assertEquals("70", stepCalcWeightTenths("", 1, "ru"))
+        assertEquals("70", stepCalcWeightTenths("", -1, "ru"))
+        assertEquals("30", stepCalcWeightTenths("30", -1, "ru"))
         assertEquals("67", stepCalcWeightTenths("68", -1, "ru"))
-        assertEquals("1", stepCalcWeightTenths("", 1, "ru"))
         assertEquals("68.5", stepCalcWeightTenths("68.5", 0, "en"))
+
+        // The goal starts from the weight its placeholder shows, then +/- 1.
+        assertEquals("69", stepCalcGoalTenths("", "68", 1, "ru"))
+        assertEquals("67", stepCalcGoalTenths("", "68", -1, "ru"))
+        assertEquals("71", stepCalcGoalTenths("", "0", 1, "ru"))
+        assertEquals("61", stepCalcGoalTenths("62", "68", -1, "ru"))
+        assertEquals("30", stepCalcGoalTenths("30", "68", -1, "ru"))
+        assertEquals("300", stepCalcGoalTenths("300", "68", 1, "ru"))
     }
 
     @Test
@@ -309,18 +375,26 @@ class FoodCalcMappingTest {
             LocalDate(2018, 2, 28),
             birthDateForAge(10, LocalDate(2028, 2, 29)),
         )
+        val params = calcParams(profile, records, today)
         val hand = paramsCalc(source = CalcSource.HAND)
+        // Nothing changed: no write.
+        assertNull(calcBodyWrite(hand, params, today))
+        // Unchanged age keeps the exact birth date: only the changed weight is written.
         assertEquals(
-            BodyWrite(
-                sex = Sex.FEMALE,
-                birthDate = LocalDate(1996, 12, 24),
-                heightMillimetres = 1680,
-                weightGrams = 68000,
-                weightDay = today,
-            ),
-            calcBodyWrite(hand, today),
+            BodyWrite(weightGrams = 69000, weightDay = today),
+            calcBodyWrite(hand.copy(weightText = "69"), params, today),
         )
-        assertNull(calcBodyWrite(paramsCalc(source = CalcSource.PARAMS), today))
-        assertNull(calcBodyWrite(hand.copy(heightText = ""), today))
+        // A changed age writes the birth date computed from the age.
+        assertEquals(
+            BodyWrite(birthDate = LocalDate(1995, 12, 24)),
+            calcBodyWrite(hand.copy(ageText = "31"), params, today),
+        )
+        // A changed sex and height are written.
+        assertEquals(
+            BodyWrite(sex = Sex.MALE, heightMillimetres = 1700),
+            calcBodyWrite(hand.copy(sex = Sex.MALE, heightText = "170"), params, today),
+        )
+        assertNull(calcBodyWrite(paramsCalc(source = CalcSource.PARAMS), params, today))
+        assertNull(calcBodyWrite(hand.copy(sex = null), params, today))
     }
 }

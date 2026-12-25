@@ -121,7 +121,6 @@ internal fun FoodNormHost(
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
-    val notReady = stringResource(Res.string.screen_not_ready)
     when (state.screen) {
         FoodScreen.SETUP -> FoodSetNormScreen(
             onBack = { state.back() },
@@ -131,8 +130,6 @@ internal fun FoodNormHost(
                         CalcOrigin.SETUP,
                         calcSeed(bodyProfile, bodyRecords, today, language),
                     )
-                } else if (ready) {
-                    onMessage(notReady)
                 }
             },
             onOwn = {
@@ -656,8 +653,6 @@ private fun NormEditorHost(
                             CalcOrigin.NORM,
                             calcSeed(bodyProfile, bodyRecords, today, language),
                         )
-                    } else if (ready) {
-                        onMessage(notReady)
                     }
                 },
                 onMacroText = { index, text ->

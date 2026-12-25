@@ -110,16 +110,20 @@ class FoodCalcAppTest {
                     throw IllegalStateException("Write failed")
                 }
                 writes += write
+                val current = profileFlow.value
                 profileFlow.value = BodyProfile(
-                    sex = write.sex,
-                    birthDate = write.birthDate,
-                    heightMillimetres = write.heightMillimetres,
+                    sex = write.sex ?: current.sex,
+                    birthDate = write.birthDate ?: current.birthDate,
+                    heightMillimetres = write.heightMillimetres ?: current.heightMillimetres,
                 )
-                recordsFlow.value = recordsFlow.value + BodyRecord(
-                    metric = BodyMetric.WEIGHT,
-                    day = write.weightDay,
-                    value = write.weightGrams,
-                )
+                write.weightDay?.let { day ->
+                    val grams = write.weightGrams ?: return@let
+                    recordsFlow.value = recordsFlow.value + BodyRecord(
+                        metric = BodyMetric.WEIGHT,
+                        day = day,
+                        value = grams,
+                    )
+                }
             },
             saveNorm = { id, name, color, macros, mealListId, days, _ ->
                 calls += "saveNorm:$name:${macros.protein}/${macros.fat}/${macros.carbs}:${
@@ -429,6 +433,9 @@ class FoodCalcAppTest {
             h.setField("Желаемый вес, число", "62")
             h.waitForText("1\u00A0419\u00A0ккал")
             assertTrue(food.calls.isEmpty())
+            // Only the changed weight is written; age, height and sex stay as they are.
+            h.setField("Вес, число", "69")
+            h.waitForText("1\u00A0429\u00A0ккал")
 
             // A double tap writes once.
             h.clock.settle(h.scene)
@@ -445,16 +452,15 @@ class FoodCalcAppTest {
             assertEquals(1, food.calls.count { it == "saveBody" })
             assertEquals(
                 BodyWrite(
-                    sex = Sex.FEMALE,
-                    birthDate = LocalDate(1996, 12, 24),
-                    heightMillimetres = 1680,
-                    weightGrams = 68000,
+                    weightGrams = 69000,
                     weightDay = today,
                 ),
                 food.writes.single(),
             )
             h.waitForDesc("Название нормы")
-            assertEquals("122", h.fieldText("Белки, число"))
+            assertEquals("124", h.fieldText("Белки, число"))
+            assertEquals("62", h.fieldText("Жиры, число"))
+            assertEquals("93", h.fieldText("Углеводы, число"))
         } finally {
             h.close()
         }
@@ -473,7 +479,8 @@ class FoodCalcAppTest {
             h.clickCheckbox("Обновить и в моих параметрах")
             assertEquals(false, assertNotNull(state.calc).updateParams)
             h.setField("Желаемый вес, число", "62")
-            h.waitForText("1\u00A0419\u00A0ккал")
+            h.setField("Вес, число", "69")
+            h.waitForText("1\u00A0429\u00A0ккал")
             h.clickText("Взять эту норму")
             h.waitUntil { state.screen == FoodScreen.NORM }
             assertTrue(food.calls.isEmpty())
@@ -494,7 +501,8 @@ class FoodCalcAppTest {
             h.clickText("Ввести вручную")
             h.waitForDesc("Возраст, число")
             h.setField("Желаемый вес, число", "62")
-            h.waitForText("1\u00A0419\u00A0ккал")
+            h.setField("Вес, число", "69")
+            h.waitForText("1\u00A0429\u00A0ккал")
             food.failBodyNext = true
             h.clickText("Взять эту норму")
             h.waitUntil { h.messages.isNotEmpty() }
@@ -570,6 +578,8 @@ class FoodCalcAppTest {
 
             h.clickText("Ввести вручную")
             h.waitForDesc("Возраст, число")
+            h.waitForText("Заполните: пол, возраст, рост, вес")
+            h.clickText("Женщина")
             h.waitForText("Заполните: возраст, рост, вес")
             h.setField("Возраст, число", "30")
             h.setField("Рост, число", "168")
@@ -639,6 +649,27 @@ class FoodCalcAppTest {
             assertEquals(FoodScreen.SETUP, restored.screen)
         } finally {
             h2.close()
+        }
+    }
+
+    @Test
+    fun unchangedParametersAreNotWritten(): Unit = withLocale(ru) {
+        val food = FakeCalc(profile, records)
+        val state = FoodState(screen = FoodScreen.SETUP)
+        val h = Harness(food, state)
+        try {
+            h.clickText("Рассчитать")
+            h.waitForText("Калькулятор")
+            h.clickText("Ввести вручную")
+            h.waitForDesc("Возраст, число")
+            h.setField("Желаемый вес, число", "62")
+            h.waitForText("1\u00A0419\u00A0ккал")
+            h.clickText("Взять эту норму")
+            h.waitUntil { state.screen == FoodScreen.NORM }
+            assertTrue(food.calls.isEmpty())
+            assertTrue(food.writes.isEmpty())
+        } finally {
+            h.close()
         }
     }
 }

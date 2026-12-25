@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.body.BodyProfile
@@ -81,8 +82,8 @@ internal fun FoodCalcHost(
     val params = remember(profile, records, today) {
         calcParams(profile, records, today)
     }
-    val view = remember(calc, params, language) {
-        calcView(calc, params, language)
+    val view = remember(calc, params, today, language) {
+        calcView(calc, params, today, language)
     }
 
     fun takeNorm() {
@@ -93,7 +94,7 @@ internal fun FoodCalcHost(
         scope.launch {
             try {
                 if (current.source == CalcSource.HAND && current.updateParams) {
-                    val write = calcBodyWrite(current, today)
+                    val write = calcBodyWrite(current, params, today)
                     if (write != null) source.saveBody(write)
                 }
                 val firstMealListId = mealLists.firstOrNull()?.id
@@ -126,7 +127,7 @@ internal fun FoodCalcHost(
         onWeightText = state::changeCalcWeight,
         onWeightStep = { direction -> state.stepCalcWeight(direction, language) },
         onGoalText = state::changeCalcGoal,
-        onGoalStep = { direction -> state.stepCalcGoal(direction, language) },
+        onGoalStep = { direction -> state.stepCalcGoal(direction, language, view.goal.placeholder) },
         onUpdateParams = state::setCalcUpdateParams,
         onActivity = state::selectCalcActivity,
         onTempo = state::selectCalcTempo,
@@ -161,13 +162,17 @@ private fun FoodCalcScreen(
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    Column(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(colors.background)
             .safeDrawingPadding()
             .imePadding(),
     ) {
+        val fontScale = LocalDensity.current.fontScale
+        val compact = maxHeight < 700.dp || fontScale > 1.15f
+        val landscape = maxHeight < 480.dp
+        Column(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -354,6 +359,10 @@ private fun FoodCalcScreen(
                 if (minorNote != null) {
                     NoteText(minorNote)
                 }
+                val compactResult = view.result
+                if (compact && compactResult != null) {
+                    CalcResultLines(compactResult)
+                }
             }
         }
         Box(
@@ -373,91 +382,152 @@ private fun FoodCalcScreen(
                         .height(1.dp)
                         .background(colors.line),
                 )
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    val result = view.result
-                    if (result != null) {
-                        val fontScale = LocalDensity.current.fontScale
-                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                            val stacked = maxWidth < 340.dp * fontScale.coerceIn(1f, 1.6f)
-                            val numberStyle = TextStyle(
+                val result = view.result
+                if (landscape && result != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = result.targetText,
+                            style = TextStyle(
                                 fontFamily = typography.headingFont,
                                 fontWeight = FontWeight.W800,
                                 fontSize = 40.sp,
                                 lineHeight = 40.sp,
-                            )
-                            val macrosStyle = TextStyle(
+                            ),
+                            color = colors.text,
+                        )
+                        Text(
+                            text = result.macrosText,
+                            modifier = Modifier.weight(1f),
+                            style = TextStyle(
                                 fontFamily = typography.bodyFont,
                                 fontWeight = FontWeight.W600,
                                 fontSize = 15.sp,
                                 lineHeight = 20.sp,
-                            )
-                            if (stacked) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        text = result.targetText,
-                                        style = numberStyle,
-                                        color = colors.text,
-                                    )
-                                    Text(
-                                        text = result.macrosText,
-                                        style = macrosStyle,
-                                        color = colors.text,
-                                    )
-                                }
-                            } else {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.Bottom,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(
-                                        text = result.targetText,
-                                        modifier = Modifier.weight(1f),
-                                        style = numberStyle,
-                                        color = colors.text,
-                                    )
-                                    Text(
-                                        text = result.macrosText,
-                                        style = macrosStyle,
-                                        color = colors.text,
-                                    )
-                                }
-                            }
-                        }
-                        Text(
-                            text = result.goalText,
-                            style = TextStyle(
-                                fontFamily = typography.bodyFont,
-                                fontWeight = FontWeight.W400,
-                                fontSize = 14.sp,
-                                lineHeight = 19.sp,
                             ),
-                            color = colors.secondaryText,
+                            color = colors.text,
                         )
-                        Text(
-                            text = result.restingText,
-                            style = TextStyle(
-                                fontFamily = typography.bodyFont,
-                                fontWeight = FontWeight.W400,
-                                fontSize = 14.sp,
-                                lineHeight = 19.sp,
-                            ),
-                            color = colors.secondaryText,
+                        PrimaryButton(
+                            text = view.takeText,
+                            onClick = onTake,
+                            enabled = takeEnabled,
+                            modifier = Modifier.weight(1f),
                         )
                     }
-                    PrimaryButton(
-                        text = view.takeText,
-                        onClick = onTake,
-                        enabled = takeEnabled,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (result != null) {
+                            CalcResultCalories(result)
+                            if (!compact) {
+                                CalcResultLines(result)
+                            }
+                        }
+                        PrimaryButton(
+                            text = view.takeText,
+                            onClick = onTake,
+                            enabled = takeEnabled,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
+        }
+        }
+    }
+}
+
+@Composable
+private fun CalcResultCalories(result: CalcResultView) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val stacked = maxWidth < 340.dp * fontScale.coerceIn(1f, 1.6f)
+        val numberStyle = TextStyle(
+            fontFamily = typography.headingFont,
+            fontWeight = FontWeight.W800,
+            fontSize = 40.sp,
+            lineHeight = 40.sp,
+        )
+        val macrosStyle = TextStyle(
+            fontFamily = typography.bodyFont,
+            fontWeight = FontWeight.W600,
+            fontSize = 15.sp,
+            lineHeight = 20.sp,
+        )
+        if (stacked) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = result.targetText,
+                    style = numberStyle,
+                    color = colors.text,
+                )
+                Text(
+                    text = result.macrosText,
+                    style = macrosStyle,
+                    color = colors.text,
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = result.targetText,
+                    modifier = Modifier.weight(1f),
+                    style = numberStyle,
+                    color = colors.text,
+                )
+                Text(
+                    text = result.macrosText,
+                    style = macrosStyle,
+                    color = colors.text,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalcResultLines(result: CalcResultView) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    val style = TextStyle(
+        fontFamily = typography.bodyFont,
+        fontWeight = FontWeight.W400,
+        fontSize = 14.sp,
+        lineHeight = 19.sp,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = result.goalText,
+            style = style,
+            color = colors.secondaryText,
+        )
+        Text(
+            text = result.restingText,
+            style = style,
+            color = colors.secondaryText,
+        )
+        val limited = result.limitedText
+        if (limited != null) {
+            Text(
+                text = limited,
+                style = style,
+                color = colors.secondaryText,
+            )
         }
     }
 }
@@ -469,21 +539,38 @@ private fun CalcStepperRow(
     onStep: (Int) -> Unit,
 ) {
     val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    val density = LocalDensity.current
+    val fontScale = density.fontScale
+    val textMeasurer = rememberTextMeasurer()
+    val labelStyle = TextStyle(
+        fontFamily = typography.bodyFont,
+        fontWeight = FontWeight.W600,
+        fontSize = 16.sp,
+        lineHeight = 21.6.sp,
+    )
     Column(modifier = Modifier.fillMaxWidth()) {
-        NumberStepper(
-            label = field.label,
-            labelHint = field.labelHint,
-            value = field.value,
-            onValueChange = onText,
-            lessDescription = field.lessLabel,
-            moreDescription = field.moreLabel,
-            inputDescription = field.inputLabel,
-            onLess = { onStep(-1) },
-            onMore = { onStep(1) },
-            suffix = field.suffix.ifEmpty { null },
-            placeholder = field.placeholder,
-            modifier = Modifier.padding(vertical = 5.dp),
-        )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val fieldWidth = (88f * fontScale.coerceIn(1f, 1.5f)).dp
+            val labelWidth = maxWidth - fieldWidth - 120.dp
+            val longestWord = field.label.split(' ', '-').maxByOrNull { it.length } ?: field.label
+            val wordWidth = with(density) {
+                textMeasurer.measure(longestWord, style = labelStyle).size.width.toDp()
+            }
+            val stacked = maxWidth < 280.dp * fontScale || wordWidth > labelWidth
+            if (stacked) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = field.label,
+                        style = labelStyle,
+                        color = colors.text,
+                    )
+                    CalcStepper(field = field, onText = onText, onStep = onStep, showLabel = false)
+                }
+            } else {
+                CalcStepper(field = field, onText = onText, onStep = onStep, showLabel = true)
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -491,4 +578,27 @@ private fun CalcStepperRow(
                 .background(colors.line),
         )
     }
+}
+
+@Composable
+private fun CalcStepper(
+    field: StepField,
+    onText: (String) -> Unit,
+    onStep: (Int) -> Unit,
+    showLabel: Boolean,
+) {
+    NumberStepper(
+        label = if (showLabel) field.label else null,
+        labelHint = field.labelHint,
+        value = field.value,
+        onValueChange = onText,
+        lessDescription = field.lessLabel,
+        moreDescription = field.moreLabel,
+        inputDescription = field.inputLabel,
+        onLess = { onStep(-1) },
+        onMore = { onStep(1) },
+        suffix = field.suffix.ifEmpty { null },
+        placeholder = field.placeholder,
+        modifier = Modifier.padding(vertical = 5.dp),
+    )
 }

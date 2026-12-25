@@ -417,14 +417,17 @@ class MainActivity : ComponentActivity() {
                     bodyProfile = app.body.profile,
                     bodyRecords = app.body.records,
                     saveBody = { write ->
-                        app.body.setSex(write.sex)
-                        app.body.setBirthDate(write.birthDate)
-                        app.body.setHeight(write.heightMillimetres)
-                        app.body.save(
-                            write.weightDay,
-                            mapOf(BodyMetric.WEIGHT to write.weightGrams),
-                            write.weightDay,
-                        )
+                        write.sex?.let { app.body.setSex(it) }
+                        write.birthDate?.let { app.body.setBirthDate(it) }
+                        write.heightMillimetres?.let { app.body.setHeight(it) }
+                        write.weightGrams?.let { grams ->
+                            val day = write.weightDay ?: app.todayDate()
+                            app.body.save(
+                                day,
+                                mapOf(BodyMetric.WEIGHT to grams),
+                                day,
+                            )
+                        }
                     },
                 )
             }

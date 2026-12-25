@@ -1081,7 +1081,7 @@ class FoodState(
         if (calc != null) return
         calc = CalcUi(
             origin = origin,
-            sex = seed?.sex ?: Sex.FEMALE,
+            sex = seed?.sex,
             ageText = seed?.ageText ?: "",
             heightText = seed?.heightText ?: "",
             weightText = seed?.weightText ?: "",
@@ -1177,8 +1177,17 @@ class FoodState(
         updateCalc { it.copy(weightText = stepCalcWeightTenths(it.weightText, direction, language)) }
     }
 
-    fun stepCalcGoal(direction: Int, language: String) {
-        updateCalc { it.copy(goalWeightText = stepCalcWeightTenths(it.goalWeightText, direction, language)) }
+    fun stepCalcGoal(direction: Int, language: String, placeholder: String = "") {
+        updateCalc {
+            it.copy(
+                goalWeightText = stepCalcGoalTenths(
+                    it.goalWeightText,
+                    placeholder,
+                    direction,
+                    language,
+                ),
+            )
+        }
     }
 
     fun setCalcUpdateParams(checked: Boolean) {

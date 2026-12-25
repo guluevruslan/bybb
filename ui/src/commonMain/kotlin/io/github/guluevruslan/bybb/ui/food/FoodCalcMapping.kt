@@ -122,19 +122,35 @@ private fun calcValues(calc: CalcUi, params: CalcParams): CalcValues {
     )
 }
 
-/** The body values written when a manual result is applied, or null outside manual mode. */
-fun calcBodyWrite(calc: CalcUi, today: LocalDate): BodyWrite? {
+/**
+ * The body values written when a manual result is applied: only the values that differ
+ * from [params], or null outside manual mode or when nothing changed.
+ */
+fun calcBodyWrite(calc: CalcUi, params: CalcParams, today: LocalDate): BodyWrite? {
     if (calc.source != CalcSource.HAND) return null
-    val age = parseCalcAge(calc.ageText) ?: return null
-    val height = parseCalcHeightMm(calc.heightText) ?: return null
-    val weight = parseCalcWeightTenths(calc.weightText) ?: return null
-    return BodyWrite(
-        sex = calc.sex,
-        birthDate = birthDateForAge(age, today),
+    val sex = calc.sex?.takeIf { it != params.sex }
+    val age = parseCalcAge(calc.ageText)
+    val birthDate = if (age != null && age != params.age) birthDateForAge(age, today) else null
+    val height = parseCalcHeightMm(calc.heightText)
+        ?.takeIf { it != params.heightMillimetres }
+    val weight = parseCalcWeightTenths(calc.weightText)
+        ?.takeIf { it != params.weightTenthsKg }
+    val write = BodyWrite(
+        sex = sex,
+        birthDate = birthDate,
         heightMillimetres = height,
-        weightGrams = weight * 100,
-        weightDay = today,
+        weightGrams = weight?.let { it * 100 },
+        weightDay = if (weight != null) today else null,
     )
+    if (
+        write.sex == null &&
+        write.birthDate == null &&
+        write.heightMillimetres == null &&
+        write.weightGrams == null
+    ) {
+        return null
+    }
+    return write
 }
 
 /** One chip of the calculator. */
@@ -160,6 +176,7 @@ data class CalcResultView(
     val macrosText: String,
     val goalText: String,
     val restingText: String,
+    val limitedText: String?,
 )
 
 /** Everything the calculator screen shows. */
@@ -251,12 +268,14 @@ private val EN_MONTHS = listOf(
     "July", "August", "September", "October", "November", "December",
 )
 
-private fun dayMonthText(day: LocalDate, language: String): String {
+private fun dayMonthText(day: LocalDate, today: LocalDate, language: String): String {
     val month = day.month.ordinal
     return if (isRussian(language)) {
-        "${day.day} ${RU_MONTHS_GENITIVE[month]}"
+        val base = "${day.day} ${RU_MONTHS_GENITIVE[month]}"
+        if (day.year == today.year) base else "$base ${day.year}"
     } else {
-        "${EN_MONTHS[month]} ${day.day}"
+        val base = "${EN_MONTHS[month]} ${day.day}"
+        if (day.year == today.year) base else "$base, ${day.year}"
     }
 }
 
@@ -275,11 +294,13 @@ private fun calcSummaryText(values: CalcValues, language: String): String {
     return parts.joinToString(", ")
 }
 
-private fun calcDatesText(values: CalcValues, language: String): String? {
+private fun calcDatesText(values: CalcValues, today: LocalDate, language: String): String? {
     val ru = isRussian(language)
     val weightDay = values.weightDay
     val fatDay = values.bodyFatDay
     val fat = values.bodyFatTenthsPercent
+    val weightDate = weightDay?.let { dayMonthText(it, today, language) }
+    val fatDate = fatDay?.let { dayMonthText(it, today, language) }
     return when {
         weightDay != null && fatDay != null && fat != null -> {
             val weightPart = if (ru) "Вес" else "Weight"
@@ -291,23 +312,22 @@ private fun calcDatesText(values: CalcValues, language: String): String? {
             val from = if (ru) "от" else "from"
             if (weightDay == fatDay) {
                 if (ru) {
-                    "Вес и процент жира (${formatTenths(fat, language)}%) $from ${dayMonthText(weightDay, language)}"
+                    "Вес и процент жира (${formatTenths(fat, language)}%) $from $weightDate"
                 } else {
-                    "Weight and body fat (${formatTenths(fat, language)}%) $from ${dayMonthText(weightDay, language)}"
+                    "Weight and body fat (${formatTenths(fat, language)}%) $from $weightDate"
                 }
             } else {
-                "$weightPart $from ${dayMonthText(weightDay, language)}, " +
-                    "$fatPart $from ${dayMonthText(fatDay, language)}"
+                "$weightPart $from $weightDate, $fatPart $from $fatDate"
             }
         }
-        weightDay != null -> {
-            if (ru) "Вес от ${dayMonthText(weightDay, language)}" else "Weight from ${dayMonthText(weightDay, language)}"
+        weightDate != null -> {
+            if (ru) "Вес от $weightDate" else "Weight from $weightDate"
         }
-        fatDay != null && fat != null -> {
+        fatDate != null && fat != null -> {
             if (ru) {
-                "Процент жира (${formatTenths(fat, language)}%) от ${dayMonthText(fatDay, language)}"
+                "Процент жира (${formatTenths(fat, language)}%) от $fatDate"
             } else {
-                "Body fat (${formatTenths(fat, language)}%) from ${dayMonthText(fatDay, language)}"
+                "Body fat (${formatTenths(fat, language)}%) from $fatDate"
             }
         }
         else -> null
@@ -345,6 +365,7 @@ private fun calcRestingText(restingKcal: Int, maintainKcal: Int, language: Strin
 fun calcView(
     calc: CalcUi,
     params: CalcParams,
+    today: LocalDate,
     language: String,
 ): CalcView {
     val ru = isRussian(language)
@@ -401,7 +422,7 @@ fun calcView(
                 activity = calc.activity,
                 formula = formula,
                 goalWeightTenthsKg = values.goalTenthsKg,
-                tempoTenthsKgPerWeek = calc.tempo.tenthsKgPerWeek,
+                tempoHundredthsKgPerWeek = calc.tempo.hundredthsKgPerWeek,
             )
         }.getOrNull()
     } else {
@@ -416,6 +437,11 @@ fun calcView(
             macrosText = calcMacrosText(result.macros, language),
             goalText = calcGoalText(goalTenths, result.weeks, language),
             restingText = calcRestingText(result.restingKcal, result.maintainKcal, language),
+            limitedText = if (result.limited) {
+                if (ru) "Ниже покоя норма не опускается" else "The norm does not go below resting"
+            } else {
+                null
+            },
         )
     } else {
         null
@@ -431,7 +457,7 @@ fun calcView(
     )
 
     val paramsCardTitle = if (hand) null else calcSummaryText(values, language)
-    val paramsCardSubtitle = if (hand) null else calcDatesText(values, language)
+    val paramsCardSubtitle = if (hand) null else calcDatesText(values, today, language)
 
     return CalcView(
         parentTitle = if (ru) "Ваша норма" else "Your norm",

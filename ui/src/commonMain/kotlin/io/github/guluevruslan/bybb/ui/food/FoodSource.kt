@@ -90,13 +90,13 @@ data class FoodSource(
     val saveBody: suspend (BodyWrite) -> Unit = {},
 )
 
-/** The body values written from the calculator when its result is applied. */
+/** The body values written from the calculator when its result is applied; null fields are unchanged. */
 data class BodyWrite(
-    val sex: Sex,
-    val birthDate: LocalDate,
-    val heightMillimetres: Int,
-    val weightGrams: Int,
-    val weightDay: LocalDate,
+    val sex: Sex? = null,
+    val birthDate: LocalDate? = null,
+    val heightMillimetres: Int? = null,
+    val weightGrams: Int? = null,
+    val weightDay: LocalDate? = null,
 )
 
 /** The writes of the food screens. */

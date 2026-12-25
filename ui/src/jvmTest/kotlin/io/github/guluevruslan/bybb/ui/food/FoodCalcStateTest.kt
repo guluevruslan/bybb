@@ -156,13 +156,28 @@ class FoodCalcStateTest {
         assertEquals(Formula.MIFFLIN, assertNotNull(state.calc).formula)
         state.changeCalcGoal("")
         assertEquals("", assertNotNull(state.calc).goalWeightText)
-        state.stepCalcGoal(1, "ru")
-        assertEquals("1", assertNotNull(state.calc).goalWeightText)
+        state.stepCalcGoal(1, "ru", "90")
+        assertEquals("91", assertNotNull(state.calc).goalWeightText)
         state.changeCalcAge("")
         state.stepCalcAge(-1)
-        assertEquals("", assertNotNull(state.calc).ageText)
+        assertEquals("30", assertNotNull(state.calc).ageText)
         assertEquals("", cleanCalcInt("abc"))
         state.selectCalcSex(Sex.MALE)
         assertEquals(Sex.MALE, assertNotNull(state.calc).sex)
+    }
+
+    @Test
+    fun unknownSexStaysUnselectedAndIsSavedAsEmpty() {
+        val state = FoodState(screen = FoodScreen.SETUP)
+        state.openCalc(CalcOrigin.SETUP, CalcSeed(ageText = "30", heightText = "168", weightText = "68"))
+        assertNull(assertNotNull(state.calc).sex)
+        val saved = with(FoodState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val values = assertNotNull(saved) as List<*>
+        val calcValues = values.last() as List<*>
+        assertEquals("", calcValues[2])
+        val restored = assertNotNull(FoodState.Saver.restore(saved))
+        assertNull(assertNotNull(restored.calc).sex)
     }
 }

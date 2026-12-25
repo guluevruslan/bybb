@@ -20,17 +20,11 @@ enum class CalcSource {
     HAND,
 }
 
-/**
- * The pace of the goal. The core calculator takes tenths of a kilogram per week;
- * 0.25 and 0.75 kg round to the nearest tenth there.
- */
+/** The pace of the goal in hundredths of a kilogram per week. */
 enum class CalcTempo(val hundredthsKgPerWeek: Int) {
     SLOW(25),
     NORMAL(50),
     FAST(75),
-    ;
-
-    val tenthsKgPerWeek: Int get() = (hundredthsKgPerWeek + 5) / 10
 }
 
 /** The body values copied into the manual form when the calculator opens. */
@@ -45,7 +39,7 @@ data class CalcSeed(
 data class CalcUi(
     val origin: CalcOrigin,
     val source: CalcSource = CalcSource.PARAMS,
-    val sex: Sex = Sex.FEMALE,
+    val sex: Sex? = null,
     val ageText: String = "",
     val heightText: String = "",
     val weightText: String = "",
@@ -100,25 +94,45 @@ fun parseCalcHeightMm(text: String): Int? =
 fun parseCalcWeightTenths(text: String): Int? =
     rawCalcTenths(text)?.takeIf { it in CalculatorInput.MIN_WEIGHT_TENTHS..CalculatorInput.MAX_WEIGHT_TENTHS }
 
+private const val DEFAULT_CALC_AGE = 30
+private const val DEFAULT_CALC_HEIGHT_MM = 1700
+private const val DEFAULT_CALC_WEIGHT_TENTHS = 700
+
 fun stepCalcAge(text: String, direction: Int): String {
-    val current = text.trim().toIntOrNull() ?: 0
-    val next = (current + direction).coerceIn(0, CalculatorInput.MAX_AGE_YEARS)
-    if (text.isBlank() && next == 0) return ""
-    return next.toString()
+    val current = text.trim().takeIf { it.isNotEmpty() && it.all { c -> c in '0'..'9' } }?.toIntOrNull()
+    val next = if (current == null) DEFAULT_CALC_AGE else current + direction
+    return next.coerceIn(CalculatorInput.MIN_AGE_YEARS, CalculatorInput.MAX_AGE_YEARS).toString()
 }
 
 fun stepCalcHeightMm(text: String, direction: Int, language: String): String {
-    val current = rawCalcTenths(text) ?: 0
-    val next = (current + direction * 10).coerceIn(0, HEIGHT_MAX_MILLIMETRES)
-    if (text.isBlank() && next == 0) return ""
-    return formatTenths(next, language)
+    val current = rawCalcTenths(text)
+    val next = if (current == null) DEFAULT_CALC_HEIGHT_MM else current + direction * 10
+    return formatTenths(next.coerceIn(HEIGHT_MIN_MILLIMETRES, HEIGHT_MAX_MILLIMETRES), language)
 }
 
 fun stepCalcWeightTenths(text: String, direction: Int, language: String): String {
-    val current = rawCalcTenths(text) ?: 0
-    val next = (current + direction * 10).coerceIn(0, CalculatorInput.MAX_WEIGHT_TENTHS)
-    if (text.isBlank() && next == 0) return ""
-    return formatTenths(next, language)
+    val current = rawCalcTenths(text)
+    val next = if (current == null) DEFAULT_CALC_WEIGHT_TENTHS else current + direction * 10
+    return formatTenths(
+        next.coerceIn(CalculatorInput.MIN_WEIGHT_TENTHS, CalculatorInput.MAX_WEIGHT_TENTHS),
+        language,
+    )
+}
+
+/** Steps the goal; an empty goal starts from the weight shown in its placeholder. */
+fun stepCalcGoalTenths(
+    text: String,
+    placeholder: String,
+    direction: Int,
+    language: String,
+): String {
+    val fallback = parseCalcWeightTenths(placeholder) ?: DEFAULT_CALC_WEIGHT_TENTHS
+    val current = rawCalcTenths(text)
+    val next = if (current == null) fallback + direction * 10 else current + direction * 10
+    return formatTenths(
+        next.coerceIn(CalculatorInput.MIN_WEIGHT_TENTHS, CalculatorInput.MAX_WEIGHT_TENTHS),
+        language,
+    )
 }
 
 /** The birth date that gives [age] full years on [today]; 29 February becomes 28 February. */
@@ -134,7 +148,7 @@ internal fun saveCalcUi(ui: CalcUi?): ArrayList<Any> {
     return arrayListOf(
         ui.origin.name,
         ui.source.name,
-        ui.sex.name,
+        ui.sex?.name ?: "",
         ui.ageText,
         ui.heightText,
         ui.weightText,
@@ -151,7 +165,7 @@ internal fun restoreCalcUi(value: Any?): CalcUi? {
     if (raw.size < 11) return null
     val origin = CalcOrigin.entries.firstOrNull { it.name == raw[0] as? String } ?: return null
     val source = CalcSource.entries.firstOrNull { it.name == raw[1] as? String } ?: CalcSource.PARAMS
-    val sex = Sex.entries.firstOrNull { it.name == raw[2] as? String } ?: Sex.FEMALE
+    val sex = Sex.entries.firstOrNull { it.name == raw[2] as? String }
     val activity = Activity.entries.firstOrNull { it.name == raw[8] as? String } ?: Activity.LIGHT
     val tempo = CalcTempo.entries.firstOrNull { it.name == raw[9] as? String } ?: CalcTempo.NORMAL
     val formula = Formula.entries.firstOrNull { it.name == raw[10] as? String } ?: Formula.MIFFLIN

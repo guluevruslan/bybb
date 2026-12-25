@@ -27,7 +27,7 @@ enum class Formula {
  *
  * [heightMillimetres] is millimetres, [weightTenthsKg] and [goalWeightTenthsKg] are
  * tenths of a kilogram, [bodyFatTenthsPercent] is tenths of a percent and
- * [tempoTenthsKgPerWeek] is tenths of a kilogram per week.
+ * [tempoHundredthsKgPerWeek] is hundredths of a kilogram per week.
  */
 data class CalculatorInput(
     val sex: Sex,
@@ -38,7 +38,7 @@ data class CalculatorInput(
     val activity: Activity,
     val formula: Formula,
     val goalWeightTenthsKg: Int,
-    val tempoTenthsKgPerWeek: Int,
+    val tempoHundredthsKgPerWeek: Int,
 ) {
     init {
         require(ageYears in MIN_AGE_YEARS..MAX_AGE_YEARS) { "age out of range: $ageYears" }
@@ -54,7 +54,7 @@ data class CalculatorInput(
         require(goalWeightTenthsKg in MIN_WEIGHT_TENTHS..MAX_WEIGHT_TENTHS) {
             "goal weight out of range: $goalWeightTenthsKg"
         }
-        require(tempoTenthsKgPerWeek >= 0) { "tempo must not be negative: $tempoTenthsKgPerWeek" }
+        require(tempoHundredthsKgPerWeek >= 0) { "tempo must not be negative: $tempoHundredthsKgPerWeek" }
         require(formula != Formula.KATCH || bodyFatTenthsPercent != null) {
             "Katch-McArdle needs the body fat percentage"
         }
@@ -70,7 +70,10 @@ data class CalculatorInput(
     }
 }
 
-/** Result of the calculator. [minor] is true for an age below 18. */
+/**
+ * Result of the calculator. [minor] is true for an age below 18 and [limited] is true
+ * when resting stopped the target (maintain + change < resting).
+ */
 data class CalculatorResult(
     val restingKcal: Int,
     val maintainKcal: Int,
@@ -78,6 +81,7 @@ data class CalculatorResult(
     val macros: Macros,
     val weeks: Int?,
     val minor: Boolean = false,
+    val limited: Boolean = false,
 )
 
 /** Calorie and macro calculator. Doubles inside, rounding only in the result. */
@@ -94,13 +98,14 @@ object Calculator {
         val age = input.ageYears.toDouble()
         val resting = restingKcal(input.sex, age, heightCm, weightKg, input.bodyFatTenthsPercent, input.formula)
         val maintain = resting * input.activity.factor
-        val tempoKgPerWeek = input.tempoTenthsKgPerWeek / 10.0
+        val tempoKgPerWeek = input.tempoHundredthsKgPerWeek / 100.0
         val direction = when {
             input.goalWeightTenthsKg > input.weightTenthsKg -> 1
             input.goalWeightTenthsKg < input.weightTenthsKg -> -1
             else -> 0
         }
-        val target = maxOf(maintain + direction * tempoKgPerWeek * KCAL_PER_KG_PER_WEEK, resting)
+        val rawTarget = maintain + direction * tempoKgPerWeek * KCAL_PER_KG_PER_WEEK
+        val target = maxOf(rawTarget, resting)
         val protein = 1.8 * weightKg
         val fat = 0.9 * weightKg
         val carbs = ((target - 4.0 * protein - 9.0 * fat) / 4.0).coerceAtLeast(0.0)
@@ -122,6 +127,7 @@ object Calculator {
             ),
             weeks = weeks,
             minor = input.ageYears < ADULT_AGE,
+            limited = rawTarget < resting,
         )
     }
 
