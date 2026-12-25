@@ -73,8 +73,9 @@ Decided by the user:
 - Daily norm of protein, fat and carbohydrates: the same every day, a repeating week with different days, or different days
   placed freely over a month. The user enters own numbers or uses a calculator with a choice of formulas.
 - The first screen asks how to keep the diary: with nutrients or without them. It can be switched later in the nutrition
-  settings. Without nutrients the diary shows the food and its calories: the total of the day, a bar
-  with the share of every meal, and calories of meals and products. No norm, nothing about protein, fat and carbohydrates.
+  settings. Without nutrients the diary shows the food and its calories: the total of the day and
+  the same three bars as with a norm, but without a goal: grams and the share of calories from protein, fat and
+  carbohydrates. Products with calories only are named under the bars, because the shares are then incomplete.
 - **Norms** (name, color, protein, fat, carbohydrates) can be created in any number. The main **meal list** and the days are
   chosen right on the screen of the norm. Meal lists are saved with a name and can be shared by several norms.
 - The **days belong to the norm**, there is no common schedule screen. A norm works every day, on weekdays, by workouts (on
