@@ -75,6 +75,8 @@ Decided by the user:
 - The calculator takes its data from the future page with body parameters or by hand.
 - Meals: breakfast, lunch, dinner and snack by default; the user can make an own list, for example several lunches. The list
   too can be the same every day, weekly or free over a month. It is a list of meals, not a ready menu.
+- Names of the meals in an own list can be changed, and the order is changed by dragging.
+- Grams of protein, fat and carbohydrates change by 1 with the buttons; every number can also be typed.
 - Foods: a built-in base of simple products, own products, and dishes made of products with a standard portion. A dish is
   logged as one entry and counts with its nutrients.
 - When adding to a meal, the foods eaten most often in this same meal come first (oatmeal or omelette for breakfast).
