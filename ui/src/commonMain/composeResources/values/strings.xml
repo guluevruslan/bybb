@@ -309,6 +309,9 @@
     <string name="log_correct_previous">Correct previous</string>
     <string name="log_do_not_correct">Do not correct</string>
     <string name="log_note">Note about the exercise</string>
+    <string name="card_note_title">My note</string>
+    <string name="card_note_add">Add a note</string>
+    <string name="card_note_placeholder">For example, elbows closer to the body</string>
     <string name="log_finish">Finish exercise</string>
     <string name="log_last_time">Last time, %1$s: %2$s</string>
     <string name="log_first_time">First time with this exercise</string>

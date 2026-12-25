@@ -83,6 +83,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout_note
 import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout_question
 import io.github.guluevruslan.bybb.ui.generated.resources.card_activities
 import io.github.guluevruslan.bybb.ui.generated.resources.card_exercises
+import io.github.guluevruslan.bybb.ui.generated.resources.card_note_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.copy_name
 import io.github.guluevruslan.bybb.ui.generated.resources.decimal_separator
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_confirm
@@ -99,6 +100,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.equipment_bodyweight
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_dumbbells
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_machine
 import io.github.guluevruslan.bybb.ui.generated.resources.exercise_has_sets
+import io.github.guluevruslan.bybb.ui.generated.resources.log_note
 import io.github.guluevruslan.bybb.ui.generated.resources.make_copy
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_program_title
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_finished_workout_title
@@ -302,6 +304,7 @@ fun BybbApp(
             state.notificationsSheet,
             state.summaryNoteOpen,
             state.pastEdit?.target,
+            state.cardNoteOpen,
         )
         var settledLayer by remember { mutableStateOf(layer) }
         val blocked = settledLayer != layer
@@ -518,6 +521,17 @@ fun BybbApp(
         }
         var noteDirty by remember(logToken) { mutableStateOf(false) }
         var noteEdited by remember(logToken) { mutableStateOf(false) }
+        var lastNoteScreen by remember(logToken) { mutableStateOf(state.screen) }
+        LaunchedEffect(state.screen, logToken) {
+            if (lastNoteScreen == AppScreen.Card && state.screen == AppScreen.Log) {
+                // Back from the card: drop the draft flags of the set screen so it
+                // shows the note from the card and does not write its old text again.
+                noteEdited = false
+                noteDirty = false
+                noteText = logExerciseId?.let { exerciseNotesValue[it] } ?: ""
+            }
+            lastNoteScreen = state.screen
+        }
         LaunchedEffect(logToken, logExerciseId, exerciseNotesValue, noteEdited) {
             if (!noteEdited && logExerciseId != null) {
                 noteText = exerciseNotesValue[logExerciseId] ?: ""
@@ -662,6 +676,44 @@ fun BybbApp(
         var restBusy by remember { mutableStateOf(false) }
         var deletingSummary by remember { mutableStateOf(false) }
         val writes = remember { Mutex() }
+
+        // The draft and the exercise id survive the card itself: when the card
+        // disappears with its note sheet open, the draft is still saved once.
+        var cardNoteWasOpen by remember { mutableStateOf(false) }
+        var cardNoteSaveId by remember { mutableStateOf<String?>(null) }
+        var cardNoteSaveText by remember { mutableStateOf("") }
+        LaunchedEffect(state.cardNoteOpen, state.cardNoteDraft, state.cardNoteExerciseId) {
+            if (state.cardNoteOpen) {
+                val id = state.cardNoteExerciseId ?: return@LaunchedEffect
+                cardNoteWasOpen = true
+                cardNoteSaveId = id
+                cardNoteSaveText = state.cardNoteDraft
+            }
+        }
+        LaunchedEffect(state.cardNoteOpen) {
+            if (!state.cardNoteOpen && cardNoteWasOpen) {
+                cardNoteWasOpen = false
+                val id = cardNoteSaveId
+                val draft = cardNoteSaveText.trim()
+                cardNoteSaveId = null
+                cardNoteSaveText = ""
+                if (id != null && draft != exerciseNotesValue[id].orEmpty()) {
+                    scope.launch {
+                        try {
+                            writes.withLock {
+                                withContext(NonCancellable) {
+                                    workoutActions.setExerciseNote(id, draft)
+                                }
+                            }
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            showMessage(saveChangesFailed)
+                        }
+                    }
+                }
+            }
+        }
 
         fun workoutSelectedIds(workout: Workout): Set<String> =
             (workout.items.map { it.exerciseId } + pendingAdds.keys).toSet() - pendingRemoves.keys
@@ -2660,6 +2712,7 @@ fun BybbApp(
                                 AppScreen.Activity -> entry.name(language)
                                 else -> sectionTitle
                             }
+                            val cardNote = exerciseNotesValue[entry.id].orEmpty()
                             ExerciseCardScreen(
                                 state = ExerciseCardState(
                                     name = entry.name(language),
@@ -2668,17 +2721,42 @@ fun BybbApp(
                                     equipment = equipment,
                                     steps = steps,
                                     action = action,
+                                    note = cardNote,
                                 ),
                                 backTitle = backTitle,
                                 onBack = state::back,
                                 onAdd = onAdd,
                                 onEdit = onEdit,
                                 onDone = state::back,
-                                modifier = if (sheetShown) {
+                                modifier = if (sheetShown || state.cardNoteOpen) {
                                     Modifier.clearAndSetSemantics {}
                                 } else {
                                     Modifier
                                 },
+                                onNote = {
+                                    cardNoteWasOpen = true
+                                    cardNoteSaveId = entry.id
+                                    cardNoteSaveText = cardNote
+                                    state.openCardNote(cardNote)
+                                },
+                            )
+                        }
+                        if (state.cardNoteOpen) {
+                            TextSheet(
+                                title = stringResource(Res.string.log_note),
+                                placeholder = stringResource(Res.string.card_note_placeholder),
+                                text = state.cardNoteDraft,
+                                limit = 0,
+                                onText = { next ->
+                                    state.cardNoteDraft = next
+                                    if (state.cardNoteExerciseId != null) {
+                                        cardNoteWasOpen = true
+                                        cardNoteSaveId = state.cardNoteExerciseId
+                                        cardNoteSaveText = next
+                                    }
+                                },
+                                onClose = state::closeCardNote,
+                                onSave = state::closeCardNote,
                             )
                         }
                     }

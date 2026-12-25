@@ -36,8 +36,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.ui.components.BybbIcon
+import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
@@ -45,6 +48,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.activity_by_time
 import io.github.guluevruslan.bybb.ui.generated.resources.card_added
 import io.github.guluevruslan.bybb.ui.generated.resources.card_done
+import io.github.guluevruslan.bybb.ui.generated.resources.card_note_add
+import io.github.guluevruslan.bybb.ui.generated.resources.card_note_title
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -55,6 +60,7 @@ data class ExerciseCardState(
     val equipment: String?,
     val steps: List<String>,
     val action: CardAction,
+    val note: String = "",
 )
 
 sealed interface CardAction {
@@ -76,6 +82,7 @@ fun ExerciseCardScreen(
     onEdit: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    onNote: () -> Unit = {},
 ) {
     val colors = BybbTheme.colors
     Box(
@@ -96,6 +103,7 @@ fun ExerciseCardScreen(
                     CardTop(move = state.move, backTitle = backTitle, onBack = onBack, figureHeight = figureHeight)
                     CardBody(
                         state = state,
+                        onNote = onNote,
                         modifier = Modifier
                             .widthIn(max = 600.dp)
                             .fillMaxWidth()
@@ -126,6 +134,7 @@ fun ExerciseCardScreen(
                     ) {
                         CardBody(
                             state = state,
+                            onNote = onNote,
                             modifier = Modifier
                                 .widthIn(max = 600.dp)
                                 .fillMaxWidth()
@@ -200,6 +209,7 @@ private fun CardTop(
 @Composable
 private fun CardBody(
     state: ExerciseCardState,
+    onNote: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
@@ -222,6 +232,65 @@ private fun CardBody(
         if (state.steps.isNotEmpty()) {
             Steps(state.steps)
         }
+        NoteBlock(note = state.note, onNote = onNote)
+    }
+}
+
+@Composable
+private fun NoteBlock(note: String, onNote: () -> Unit) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    if (note.isEmpty()) {
+        TextAction(
+            text = stringResource(Res.string.card_note_add),
+            icon = BybbIconKind.PLUS,
+            onClick = onNote,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        return
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.field)
+            .clickable(role = Role.Button, onClick = onNote)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.card_note_title),
+                modifier = Modifier.weight(1f),
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W700,
+                    fontSize = 16.sp,
+                    lineHeight = 21.6.sp,
+                ),
+                color = colors.text,
+            )
+            BybbIcon(
+                icon = BybbIconKind.PEN,
+                contentDescription = null,
+                size = 18.dp,
+                color = colors.secondaryText,
+            )
+        }
+        Text(
+            text = note,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W400,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = colors.text,
+        )
     }
 }
 

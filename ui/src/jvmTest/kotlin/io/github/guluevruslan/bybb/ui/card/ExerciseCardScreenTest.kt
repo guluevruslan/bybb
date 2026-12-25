@@ -3,6 +3,7 @@ package io.github.guluevruslan.bybb.ui.card
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
@@ -57,6 +58,7 @@ class ExerciseCardScreenTest {
                 onAdd = { fired += "add" },
                 onEdit = { fired += "edit" },
                 onDone = { fired += "done" },
+                onNote = { fired += "note" },
             )
         }
     }.also { scene ->
@@ -105,6 +107,70 @@ class ExerciseCardScreenTest {
             scene.closeFrames()
         }
         assertEquals(listOf("edit", "done"), fired)
+    }
+
+    @Test
+    fun noteBlockShowsTextAsOneButtonAndOpensTheSheet() = withLocale(ru) {
+        val fired = mutableListOf<String>()
+        val note = "Локти ближе к корпусу,\nспина прямая."
+        val scene = scene(row.copy(note = note), fired)
+        try {
+            val block = scene.nodeContaining("Моя заметка")
+            assertTrue(block.text().contains(note))
+            assertEquals(Role.Button, block.config[SemanticsProperties.Role])
+            assertTrue(
+                block.boundsInRoot.height >= 48f,
+                "Note block is too low: ${block.boundsInRoot.height}",
+            )
+            assertEquals(
+                1,
+                scene.nodes().count { it.text().contains("Моя заметка") },
+                "The note block must be a single semantics node",
+            )
+            assertFalse(scene.nodes().any { it.text() == "Добавить заметку" })
+
+            scene.click(block.center().x, block.center().y)
+        } finally {
+            scene.closeFrames()
+        }
+        assertEquals(listOf("note"), fired)
+    }
+
+    @Test
+    fun activityCardShowsTheSameNoteBlock() = withLocale(ru) {
+        val fired = mutableListOf<String>()
+        val yoga = ExerciseCardState(
+            name = "Йога",
+            move = FigureMove.YOGA,
+            muscles = null,
+            equipment = null,
+            steps = emptyList(),
+            action = CardAction.Add("Добавить в программу"),
+            note = "Дышать ровно",
+        )
+        val scene = scene(yoga, fired)
+        try {
+            val block = scene.nodeContaining("Моя заметка")
+            assertTrue(block.text().contains("Дышать ровно"))
+            scene.click(block.center().x, block.center().y)
+        } finally {
+            scene.closeFrames()
+        }
+        assertEquals(listOf("note"), fired)
+    }
+
+    @Test
+    fun noNoteShowsTheAddNoteAction() = withLocale(ru) {
+        val fired = mutableListOf<String>()
+        val scene = scene(row, fired)
+        try {
+            val add = scene.nodeByText("Добавить заметку")
+            assertFalse(scene.nodes().any { it.text().contains("Моя заметка") })
+            scene.click(add.center().x, add.center().y)
+        } finally {
+            scene.closeFrames()
+        }
+        assertEquals(listOf("note"), fired)
     }
 
     @Test

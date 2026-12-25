@@ -1,9 +1,17 @@
 package io.github.guluevruslan.bybb.ui.card
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.guluevruslan.bybb.ui.components.TextSheet
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.card_note_placeholder
+import io.github.guluevruslan.bybb.ui.generated.resources.log_note
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
+import org.jetbrains.compose.resources.stringResource
 import java.util.Locale
 import kotlin.test.Test
 
@@ -63,6 +71,42 @@ class ExerciseCardScreenshotTest {
     @Test
     fun cardAddRu() = screenshots("card-add-ru") {
         Card(rowRu, "Упражнения")
+    }
+
+    @Test
+    fun cardNoteRu() = screenshots("card-note-ru") {
+        Card(
+            rowRu.copy(note = "Локти ближе к корпусу,\nспина прямая, без рывков."),
+            "Упражнения",
+        )
+    }
+
+    @Test
+    fun cardNoteSheetRu() = screenshots(
+        name = "card-note-sheet-ru",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Card(rowRu.copy(note = "Локти ближе к корпусу"), "Упражнения")
+            TextSheet(
+                title = stringResource(Res.string.log_note),
+                placeholder = stringResource(Res.string.card_note_placeholder),
+                text = "Локти ближе к корпусу",
+                limit = 0,
+                onText = {},
+                onClose = {},
+                onSave = {},
+            )
+        }
+    }
+
+    @Test
+    fun cardNoNoteEn() = screenshots(
+        name = "card-no-note-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        Card(rowEn, "Exercises")
     }
 
     @Test
