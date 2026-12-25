@@ -1,0 +1,569 @@
+package io.github.guluevruslan.bybb.ui.food
+
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.SaverScope
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Density
+import io.github.guluevruslan.bybb.core.food.Macros
+import io.github.guluevruslan.bybb.core.food.MealList
+import io.github.guluevruslan.bybb.core.food.Norm
+import io.github.guluevruslan.bybb.core.food.NormDays
+import io.github.guluevruslan.bybb.core.food.Nutrients
+import io.github.guluevruslan.bybb.data.Dish
+import io.github.guluevruslan.bybb.data.FoodDay
+import io.github.guluevruslan.bybb.data.FoodLogEntry
+import io.github.guluevruslan.bybb.data.FoodMode
+import io.github.guluevruslan.bybb.data.OwnProduct
+import io.github.guluevruslan.bybb.ui.testing.click
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.withLocale
+import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.datetime.LocalDate
+
+class FoodDiaryAppTest {
+    private val ru = Locale.forLanguageTag("ru")
+    private val today = LocalDate(2026, 12, 24)
+    private val yesterday = LocalDate(2026, 12, 23)
+    private val dayBefore = LocalDate(2026, 12, 22)
+
+    private fun grams(value: Int): Int = value * 10
+
+    private fun entry(
+        id: String,
+        day: LocalDate,
+        meal: String,
+        name: String,
+        amount: Int = grams(100),
+        kcalTenths: Int = 1000,
+        proteinTenths: Int? = 100,
+        fatTenths: Int? = 50,
+        carbsTenths: Int? = 100,
+        position: Int = 0,
+    ): FoodLogEntry = FoodLogEntry(
+        id = id,
+        day = day,
+        meal = meal,
+        position = position,
+        foodRef = null,
+        name = name,
+        state = null,
+        amount = amount,
+        nutrients = Nutrients(kcalTenths, proteinTenths, fatTenths, carbsTenths),
+        totals = null,
+        createdAt = 0L,
+    )
+
+    private fun dayWith(date: LocalDate, entries: List<FoodLogEntry>): FoodDay = FoodDay(
+        day = date,
+        entries = entries,
+        choice = null,
+        meals = null,
+        skippedMeals = emptyList(),
+        saved = null,
+    )
+
+    private fun dayWithMeal(date: LocalDate, meal: String): FoodDay = FoodDay(
+        day = date,
+        entries = emptyList(),
+        choice = null,
+        meals = listOf(meal),
+        skippedMeals = emptyList(),
+        saved = null,
+    )
+
+    private class FakeDiary {
+        val modeFlow = MutableStateFlow<FoodMode?>(FoodMode.PLAIN)
+        val plainMealsFlow = MutableStateFlow(listOf("Завтрак", "Обед", "Ужин", "Перекус"))
+        val normsFlow = MutableStateFlow(emptyList<Norm>())
+        val mealListsFlow = MutableStateFlow(emptyList<MealList>())
+        val productsFlow = MutableStateFlow(emptyList<OwnProduct>())
+        val dishesFlow = MutableStateFlow(emptyList<Dish>())
+        private val dayFlows = mutableMapOf<LocalDate, MutableStateFlow<FoodDay>>()
+        val previous = mutableMapOf<LocalDate, LocalDate?>()
+        val calls = mutableListOf<String>()
+        val copied = mutableListOf<String>()
+        var failNext = false
+        private var nextId = 1
+
+        private fun emptyDay(day: LocalDate) = FoodDay(day, emptyList(), null, null, emptyList(), null)
+
+        fun flowFor(day: LocalDate): MutableStateFlow<FoodDay> =
+            dayFlows.getOrPut(day) { MutableStateFlow(emptyDay(day)) }
+
+        fun setDay(data: FoodDay) {
+            flowFor(data.day).value = data
+        }
+
+        private fun maybeFail() {
+            if (failNext) {
+                failNext = false
+                throw IllegalStateException("Write failed")
+            }
+        }
+
+        private val dayFlow: (LocalDate) -> Flow<FoodDay> = { day -> flowFor(day) }
+
+        val source = FoodSource(
+            products = productsFlow,
+            dishes = dishesFlow,
+            day = dayFlow,
+            previousDay = { day -> previous[day] },
+            copyMeal = { fromDay, fromMeal, toDay, toMeal ->
+                calls += "copy:$fromMeal"
+                maybeFail()
+                val sourceDay = flowFor(fromDay).value
+                val matching = sourceDay.entries
+                    .filter { it.meal.trim().equals(fromMeal.trim(), ignoreCase = true) }
+                    .sortedBy { it.position }
+                nextId += 1
+                val created = matching.map { item ->
+                    item.copy(
+                        id = "copy${nextId++}",
+                        day = toDay,
+                        meal = toMeal,
+                        position = 1000 + nextId,
+                        createdAt = 1L,
+                    )
+                }
+                if (created.isNotEmpty()) {
+                    val target = flowFor(toDay).value
+                    flowFor(toDay).value = target.copy(entries = target.entries + created)
+                }
+                copied += created.map { it.id }
+                created.map { it.id }
+            },
+            setSkipped = { day, meals ->
+                calls += "skipped:${meals.joinToString("|")}"
+                maybeFail()
+                val current = flowFor(day).value
+                flowFor(day).value = current.copy(skippedMeals = meals.toList())
+            },
+            setDayMeals = { day, meals ->
+                calls += "meals:${meals?.joinToString("|")}"
+                maybeFail()
+                val current = flowFor(day).value
+                flowFor(day).value = current.copy(meals = meals)
+            },
+            remove = { id ->
+                calls += "remove:$id"
+                maybeFail()
+                var found: FoodLogEntry? = null
+                for (flow in dayFlows.values.toList()) {
+                    val current = flow.value
+                    val hit = current.entries.firstOrNull { it.id == id }
+                    if (hit != null) {
+                        found = hit
+                        flow.value = current.copy(entries = current.entries.filterNot { it.id == id })
+                        break
+                    }
+                }
+                found ?: error("Entry $id was not found")
+            },
+            mode = modeFlow,
+            plainMeals = plainMealsFlow,
+            norms = normsFlow,
+            mealLists = mealListsFlow,
+        )
+    }
+
+    private class Clock {
+        private var time = 0L
+
+        fun render(scene: ImageComposeScene) {
+            time += 16_000_000L
+            scene.frame(time)
+        }
+
+        fun settle(scene: ImageComposeScene) = repeat(20) { render(scene) }
+
+        fun click(scene: ImageComposeScene, x: Float, y: Float) {
+            scene.click(x, y) { render(it) }
+        }
+    }
+
+    private inner class Harness(
+        val food: FakeDiary = FakeDiary(),
+        val state: FoodState = FoodState(),
+        initialToday: LocalDate = today,
+        width: Int = 390,
+        height: Int = 1400,
+    ) {
+        val clock = Clock()
+        val todayState = mutableStateOf(initialToday)
+        val messages = mutableListOf<String>()
+        val scene = testScene(width = width, height = height, density = Density(1f)) {
+            BybbTheme(dark = false) {
+                FoodHost(
+                    state = state,
+                    source = food.source,
+                    actions = NoFoodActions,
+                    language = "ru",
+                    today = todayState.value,
+                    onMessage = { messages += it },
+                    onWorkouts = {},
+                    onHistory = {},
+                )
+            }
+        }
+
+        init {
+            repeat(3) { clock.render(scene) }
+        }
+
+        fun close() = scene.closeFrames()
+
+        fun waitUntil(condition: () -> Boolean) {
+            repeat(120) {
+                if (condition()) return
+                clock.render(scene)
+            }
+            assertTrue(condition(), "Condition did not become true")
+        }
+
+        fun waitForText(text: String, prefix: Boolean = false) = waitUntil {
+            scene.dnodes().any { node ->
+                val value = node.dtext()
+                (if (prefix) value.startsWith(text) else value == text) && visible(node)
+            }
+        }
+
+        fun waitForDesc(description: String) = waitUntil {
+            scene.dnodes().any { node -> node.ddesc() == description && visible(node) }
+        }
+
+        fun clickNode(node: SemanticsNode) {
+            val center = node.boundsInRoot.center
+            clock.click(scene, center.x, center.y)
+        }
+
+        fun clickText(text: String, prefix: Boolean = false) {
+            waitForText(text, prefix)
+            clock.settle(scene)
+            clickNode(scene.dnodeByText(text, prefix))
+            clock.settle(scene)
+        }
+
+        fun clickDesc(description: String) {
+            waitForDesc(description)
+            clock.settle(scene)
+            clickNode(scene.dnodeByDesc(description))
+            clock.settle(scene)
+        }
+
+        fun setField(description: String, text: String) {
+            val node = scene.dnodeByDesc(description)
+            val result = node.config[SemanticsActions.SetText].action?.invoke(AnnotatedString(text))
+            assertTrue(result == true, "Could not set the field '$description'")
+            clock.render(scene)
+        }
+
+        fun fieldText(description: String): String =
+            scene.dnodeByDesc(description).config[SemanticsProperties.EditableText].text
+    }
+
+    private fun visible(node: SemanticsNode): Boolean =
+        node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+
+    @Test
+    fun arrowsLimitsAndMidnight(): Unit = withLocale(ru) {
+        val food = FakeDiary()
+        val nextDay = LocalDate(2026, 12, 25)
+        food.setDay(dayWithMeal(today, "Сегодняшняя еда"))
+        food.setDay(dayWithMeal(nextDay, "Новогодняя еда"))
+        val h = Harness(food)
+        try {
+            h.waitForText("Сегодня")
+            h.waitForText("Сегодняшняя еда")
+            h.clickDesc("Следующий день")
+            assertTrue(h.scene.dnodes().any { it.dtext() == "Сегодня" })
+            assertEquals(today, h.state.currentDay(today))
+
+            h.clickDesc("Предыдущий день")
+            h.waitForText("Вчера")
+            assertEquals(yesterday, h.state.currentDay(today))
+            assertTrue(h.scene.dnodes().any { it.ddesc() == "Следующий день" })
+
+            h.clickDesc("Следующий день")
+            h.waitForText("Сегодняшняя еда")
+            assertTrue(h.state.followToday)
+
+            h.todayState.value = nextDay
+            h.waitForText("Новогодняя еда")
+            assertEquals(nextDay, h.state.currentDay(nextDay))
+
+            // A past day stays open when midnight comes.
+            h.clickDesc("Предыдущий день")
+            h.waitForText("Вчера")
+            assertEquals(today, h.state.currentDay(nextDay))
+            val later = LocalDate(2026, 12, 26)
+            h.todayState.value = later
+            h.clock.settle(h.scene)
+            assertEquals(today, h.state.currentDay(later))
+            h.waitForText(dayTitle(today, later, "ru"))
+        } finally {
+            h.close()
+        }
+
+        val first = LocalDate(2000, 1, 1)
+        val start = Harness(FakeDiary(), initialToday = first)
+        try {
+            start.waitForText("Сегодня")
+            start.clickDesc("Предыдущий день")
+            assertTrue(start.scene.dnodes().any { it.dtext() == "Сегодня" })
+            assertEquals(first, start.state.currentDay(first))
+            assertFalse(start.state.canPrevious(first))
+        } finally {
+            start.close()
+        }
+    }
+
+    @Test
+    fun copyShowsUndoAndUndoReturnsTheEmptyMeal(): Unit = withLocale(ru) {
+        val food = FakeDiary()
+        food.previous[today] = yesterday
+        food.setDay(
+            dayWith(
+                yesterday,
+                listOf(
+                    entry("p1", yesterday, "Обед", "Суп", grams(300), position = 0),
+                    entry("p2", yesterday, "Обед", "Хлеб", grams(60), position = 1),
+                ),
+            ),
+        )
+        val h = Harness(food)
+        try {
+            h.waitForText("Как вчера: суп, хлеб", prefix = true)
+            h.clickText("Как вчера: суп, хлеб", prefix = true)
+            h.waitForText("Отменить")
+            h.waitUntil { food.flowFor(today).value.entries.size == 2 }
+            assertEquals(2, food.copied.size)
+            h.waitUntil { h.scene.dnodes().any { it.dtext().startsWith("Обед") } }
+
+            h.clock.settle(h.scene)
+            h.clickText("Отменить")
+            h.waitUntil { food.flowFor(today).value.entries.isEmpty() }
+            h.waitUntil { h.scene.dnodes().none { it.dtext() == "Отменить" } }
+            h.waitForText("Как вчера: суп, хлеб", prefix = true)
+            assertEquals(listOf("copy:Обед", "remove:${food.copied.first()}", "remove:${food.copied.last()}"), food.calls)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun skipAndReturnAnEmptyMeal(): Unit = withLocale(ru) {
+        val h = Harness()
+        try {
+            h.waitForDesc("Обед: пропустить")
+            h.clickDesc("Обед: пропустить")
+            h.waitForText("Пропущен")
+            assertEquals(listOf("Обед"), h.food.flowFor(today).value.skippedMeals)
+            h.clock.settle(h.scene)
+            h.clickDesc("Обед: вернуть")
+            h.waitUntil { h.food.flowFor(today).value.skippedMeals.isEmpty() }
+            h.waitUntil { h.scene.dnodes().none { it.dtext() == "Пропущен" } }
+            h.waitForDesc("Обед: добавить еду")
+            assertEquals(listOf("skipped:Обед", "skipped:"), h.food.calls)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun filledMealOpensAndCollapsesAndPencilStartsAdd(): Unit = withLocale(ru) {
+        val food = FakeDiary()
+        food.setDay(dayWith(today, listOf(entry("a", today, "Завтрак", "Каша", grams(200)))))
+        val h = Harness(food)
+        try {
+            h.waitForDesc("Завтрак: раскрыть")
+            assertTrue(h.scene.dnodes().none { node -> node.dtext().startsWith("Каша") })
+            h.clickDesc("Завтрак: раскрыть")
+            h.waitForText("Каша", prefix = true)
+            assertTrue(h.state.isMealOpen("Завтрак"))
+            h.clock.settle(h.scene)
+            h.clickDesc("Завтрак: свернуть")
+            h.waitUntil { h.scene.dnodes().none { node -> node.dtext().startsWith("Каша") } }
+            assertFalse(h.state.isMealOpen("Завтрак"))
+
+            h.clock.settle(h.scene)
+            h.clickDesc("Завтрак: изменить")
+            h.waitUntil { h.state.addTarget == FoodAddTarget(today, "Завтрак") }
+            assertTrue(h.messages.contains("Этот экран ещё не готов"))
+            assertTrue(h.state.back())
+            h.clock.settle(h.scene)
+            assertEquals(null, h.state.addTarget)
+            assertTrue(h.state.screen == null || h.state.screen == FoodScreen.DIARY)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun addMealSheetSuggestsOwnNameAndKeepsInputOnFailure(): Unit = withLocale(ru) {
+        val h = Harness()
+        try {
+            h.waitForText("Приём пищи")
+            h.clickText("Приём пищи")
+            h.waitForText("Добавить приём пищи")
+            for (name in listOf("Второй завтрак", "Полдник", "Второй перекус", "Поздний ужин")) {
+                h.waitForText(name)
+            }
+            h.clock.settle(h.scene)
+            h.clickText("Полдник")
+            h.waitUntil { h.state.addMealDraft == "Полдник" }
+            h.clock.settle(h.scene)
+            h.clickText("Добавить")
+            h.waitUntil { !h.state.addMealSheetOpen }
+            h.waitUntil {
+                h.food.flowFor(today).value.meals == listOf("Завтрак", "Обед", "Ужин", "Перекус", "Полдник")
+            }
+            assertEquals(listOf("Завтрак", "Обед", "Ужин", "Перекус"), h.food.plainMealsFlow.value)
+            h.waitForText("Полдник")
+            h.waitUntil { h.scene.dnodes().any { it.ddesc() == "Полдник: добавить еду" } }
+
+            h.clock.settle(h.scene)
+            h.clickText("Приём пищи")
+            h.waitForText("Добавить приём пищи")
+            h.clock.settle(h.scene)
+            h.setField("Своё название", "обед")
+            h.clock.settle(h.scene)
+            h.clickText("Добавить")
+            h.waitForText("Такой приём пищи уже есть")
+            assertTrue(h.state.addMealSheetOpen)
+
+            h.clock.settle(h.scene)
+            h.setField("Своё название", "Второй ужин")
+            h.food.failNext = true
+            h.clock.settle(h.scene)
+            h.clickText("Добавить")
+            h.waitUntil { h.messages.any { it == "Не удалось сохранить изменения" } }
+            assertTrue(h.state.addMealSheetOpen)
+            assertEquals("Второй ужин", h.state.addMealDraft)
+            assertEquals("Второй ужин", h.fieldText("Своё название"))
+
+            h.clock.settle(h.scene)
+            h.clickText("Добавить")
+            h.waitUntil { !h.state.addMealSheetOpen }
+            h.waitUntil {
+                h.food.flowFor(today).value.meals ==
+                    listOf("Завтрак", "Обед", "Ужин", "Перекус", "Полдник", "Второй ужин")
+            }
+            h.waitUntil { h.scene.dnodes().any { it.ddesc() == "Второй ужин: добавить еду" } }
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun restoreKeepsPastDayOpenMealAndSheetInput(): Unit = withLocale(ru) {
+        val food = FakeDiary()
+        food.previous[yesterday] = dayBefore
+        food.setDay(dayWith(yesterday, listOf(entry("a", yesterday, "Завтрак", "Каша", grams(100)))))
+        food.setDay(dayWith(dayBefore, listOf(entry("b", dayBefore, "Обед", "Борщ", grams(300)))))
+        val state = FoodState(screen = FoodScreen.DIARY)
+        val h = Harness(food, state)
+        try {
+            h.waitForText("Сегодня")
+            h.clickDesc("Предыдущий день")
+            h.waitForText("Вчера")
+            h.waitForDesc("Завтрак: раскрыть")
+            h.clock.settle(h.scene)
+            h.clickDesc("Завтрак: раскрыть")
+            h.waitForText("Каша", prefix = true)
+            h.waitForText("Как накануне: борщ", prefix = true)
+
+            h.clock.settle(h.scene)
+            h.clickText("Приём пищи")
+            h.waitForText("Добавить приём пищи")
+            h.clock.settle(h.scene)
+            h.setField("Своё название", "Поздний ужин")
+            h.clock.settle(h.scene)
+
+            val saved = with(FoodState.Saver) {
+                with(SaverScope { true }) { save(state) }
+            }
+            val restored = assertNotNull(FoodState.Saver.restore(assertNotNull(saved)))
+            assertFalse(restored.followToday)
+            assertEquals(yesterday, restored.selectedDay)
+            assertTrue(restored.isMealOpen("Завтрак"))
+            assertTrue(restored.addMealSheetOpen)
+            assertEquals("Поздний ужин", restored.addMealDraft)
+        } finally {
+            h.close()
+        }
+
+        val state2 = FoodState(screen = FoodScreen.DIARY)
+        state2.goPrevious(LocalDate(2026, 12, 24))
+        state2.toggleMealOpen("Завтрак")
+        state2.openAddMealSheet()
+        state2.changeAddMealDraft("Поздний ужин")
+        val restored2 = assertNotNull(
+            FoodState.Saver.restore(
+                assertNotNull(
+                    with(FoodState.Saver) {
+                        with(SaverScope { true }) { save(state2) }
+                    },
+                ),
+            ),
+        )
+        val h2 = Harness(food, restored2)
+        try {
+            h2.waitForText("Добавить приём пищи")
+            assertEquals("Поздний ужин", h2.fieldText("Своё название"))
+            h2.state.closeAddMealSheet()
+            h2.clock.settle(h2.scene)
+            h2.waitForText("Вчера")
+            h2.waitForText("Каша", prefix = true)
+        } finally {
+            h2.close()
+        }
+    }
+
+    private fun ImageComposeScene.dnodes(): List<SemanticsNode> {
+        val result = mutableListOf<SemanticsNode>()
+        fun visit(node: SemanticsNode) {
+            result += node
+            node.children.forEach(::visit)
+        }
+        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+        return result
+    }
+
+    private fun SemanticsNode.dtext(): String =
+        if (SemanticsProperties.Text in config) {
+            config[SemanticsProperties.Text].joinToString(" ") { it.text }
+        } else {
+            ""
+        }
+
+    private fun SemanticsNode.ddesc(): String =
+        if (SemanticsProperties.ContentDescription in config) {
+            config[SemanticsProperties.ContentDescription].joinToString(" ")
+        } else {
+            ""
+        }
+
+    private fun ImageComposeScene.dnodeByText(text: String, prefix: Boolean = false): SemanticsNode =
+        dnodes().firstOrNull { node ->
+            val value = node.dtext()
+            (if (prefix) value.startsWith(text) else value == text) && visible(node)
+        } ?: error("Node '$text' was not found")
+
+    private fun ImageComposeScene.dnodeByDesc(description: String): SemanticsNode =
+        dnodes().firstOrNull { node -> node.ddesc() == description && visible(node) }
+            ?: error("Node with description '$description' was not found")
+}

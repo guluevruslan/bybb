@@ -612,4 +612,24 @@
     <string name="food_settings_title">Nutrition settings</string>
     <string name="food_count_norm">Count by norm</string>
     <string name="food_norm_plan">Norm and plan</string>
+    <string name="food_totals">Totals</string>
+    <string name="food_previous_day">Previous day</string>
+    <string name="food_next_day">Next day</string>
+    <string name="food_day_type">Day type: %1$s, change</string>
+    <string name="food_meal_expand">%1$s: show food</string>
+    <string name="food_meal_collapse">%1$s: hide food</string>
+    <string name="food_meal_edit">%1$s: edit</string>
+    <string name="food_meal_add">%1$s: add food</string>
+    <string name="food_meal_skip">%1$s: skip</string>
+    <string name="food_meal_return">%1$s: return</string>
+    <string name="food_skip_label">Skip</string>
+    <string name="food_return_label">Return</string>
+    <string name="food_meal_skipped">Skipped</string>
+    <string name="food_meal_not_logged">Not logged yet</string>
+    <string name="food_add_meal">Meal</string>
+    <string name="food_add_meal_title">Add a meal</string>
+    <string name="food_add_meal_own">Own name</string>
+    <string name="food_add">Add</string>
+    <string name="food_copied">Food added</string>
+    <string name="food_undo">Undo</string>
 </resources>

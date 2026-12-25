@@ -45,6 +45,10 @@ enum class BybbIconKind(val path: String, val filled: Boolean = false) {
     CALENDAR("M4 6 H20 V20 H4 Z M4 10 H20 M8 3 V7 M16 3 V7"),
     FOOD("M7 3 V10 M4 3 V8 A3 3 0 0 0 10 8 V3 M7 11 V21 M17 3 C14.5 5 14.5 11 17 13 V21 M17 3 V13"),
     PLAN("M4 7 H20 M4 17 H20 M9 4 V10 M15 14 V20"),
+    STATS("M4 20 H20 M7 20 V12 M12 20 V5 M17 20 V9"),
+    CHEVRON_DOWN("M6 9 L12 15 L18 9"),
+    CHEVRON_UP("M6 15 L12 9 L18 15"),
+    COPY("M9 9 H20 V20 H9 Z M5 15 H4 V4 H15 V5"),
     DRAG("M5 9 H19 M5 15 H19"),
 }
 

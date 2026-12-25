@@ -638,4 +638,24 @@
     <string name="food_settings_title">Настройка питания</string>
     <string name="food_count_norm">Считать по норме</string>
     <string name="food_norm_plan">Норма и план</string>
+    <string name="food_totals">Итоги</string>
+    <string name="food_previous_day">Предыдущий день</string>
+    <string name="food_next_day">Следующий день</string>
+    <string name="food_day_type">Тип дня: %1$s, изменить</string>
+    <string name="food_meal_expand">%1$s: раскрыть</string>
+    <string name="food_meal_collapse">%1$s: свернуть</string>
+    <string name="food_meal_edit">%1$s: изменить</string>
+    <string name="food_meal_add">%1$s: добавить еду</string>
+    <string name="food_meal_skip">%1$s: пропустить</string>
+    <string name="food_meal_return">%1$s: вернуть</string>
+    <string name="food_skip_label">Пропустить</string>
+    <string name="food_return_label">Вернуть</string>
+    <string name="food_meal_skipped">Пропущен</string>
+    <string name="food_meal_not_logged">Ещё не записан</string>
+    <string name="food_add_meal">Приём пищи</string>
+    <string name="food_add_meal_title">Добавить приём пищи</string>
+    <string name="food_add_meal_own">Своё название</string>
+    <string name="food_add">Добавить</string>
+    <string name="food_copied">Еда добавлена</string>
+    <string name="food_undo">Отменить</string>
 </resources>

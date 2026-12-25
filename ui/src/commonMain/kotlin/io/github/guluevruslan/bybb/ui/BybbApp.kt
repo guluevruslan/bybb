@@ -1712,6 +1712,7 @@ fun BybbApp(
                             source = foodSource,
                             actions = foodActions,
                             language = localeLanguage,
+                            today = today,
                             onMessage = showMessage,
                             onWorkouts = state::goHome,
                             onHistory = {
