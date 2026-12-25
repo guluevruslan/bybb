@@ -17,6 +17,7 @@ import androidx.room3.RoomDatabaseConstructor
         WorkoutItemEntity::class,
         WorkoutSetEntity::class,
         SettingEntity::class,
+        BodyRecordEntity::class,
     ],
     version = 1,
     exportSchema = true,
@@ -31,6 +32,8 @@ abstract class BybbDatabase : RoomDatabase() {
     abstract fun workoutDao(): WorkoutDao
 
     abstract fun settingDao(): SettingDao
+
+    abstract fun bodyDao(): BodyDao
 }
 
 @Suppress("NO_ACTUAL_FOR_EXPECT")

@@ -209,3 +209,10 @@ data class SettingEntity(
     @PrimaryKey val key: String,
     val value: String,
 )
+
+@Entity(tableName = "body_record", primaryKeys = ["metric", "day"])
+data class BodyRecordEntity(
+    val metric: String,
+    val day: Int,
+    val value: Int,
+)
