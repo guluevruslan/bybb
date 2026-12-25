@@ -63,6 +63,38 @@ Agreed as plans on 24 December 2026, not designed yet.
   today, with a time that has already passed: a workout cannot be added in the future. To design: days that already have a
   workout.
 
+## Nutrition, draft
+
+Discussed on 25 December 2026. The mockups are on the canvas, page "Питание"; nothing is built yet. The main goal is that
+logging food is as simple and quick as possible.
+
+Decided by the user:
+
+- Daily norm of protein, fat and carbohydrates: the same every day, a repeating week with different days, or different days
+  placed freely over a month. The user enters own numbers or uses a calculator with a choice of formulas.
+- The calculator takes its data from the future page with body parameters or by hand.
+- Meals: breakfast, lunch, dinner and snack by default; the user can make an own list, for example several lunches. The list
+  too can be the same every day, weekly or free over a month. It is a list of meals, not a ready menu.
+- Foods: a built-in base of simple products, own products, and dishes made of products with a standard portion. A dish is
+  logged as one entry and counts with its nutrients.
+- When adding to a meal, the foods eaten most often in this same meal come first (oatmeal or omelette for breakfast).
+- Supplements come later, but their nutrients count too, for example protein powder.
+- Later: reading nutrients from a photo of the package, English labels first.
+
+Proposed, to be confirmed on the mockups:
+
+- A **day type** joins a norm, a color and a list of meals. Plans only place day types: every day, by weekday, by workouts
+  (one type for a workout day, one for rest), own calendar. One day can be changed without touching the plan.
+- Formulas: Mifflin-St Jeor by default, Harris-Benedict, Katch-McArdle when body fat is known. The result is never below the
+  resting rate and is shown as a guide, not medical advice. Entering data by hand can also update the body parameters.
+- The day shows what is left, three bars and what remains for the next meals. Going over the norm is not shown in red.
+- Quick entry: one tap adds the usual portion, "as yesterday", nutrients only. Raw and cooked are separate products; pieces
+  and spoons besides grams; the weight of the cooked dish can be entered.
+- An entry keeps the nutrients it was logged with: a later correction of a product, dish or norm does not change past days
+  (to be explained to and confirmed by the user).
+- Product data: USDA FoodData Central (CC0), 300 to 500 simple products with Russian names, offline.
+- A third tab "Nutrition" at the bottom, between Workouts and History.
+
 ## Workouts, first version
 
 - Programs with an ordered list of exercises. During a workout, exercises are done in any order.
