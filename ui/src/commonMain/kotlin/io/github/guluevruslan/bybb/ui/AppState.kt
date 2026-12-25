@@ -15,6 +15,7 @@ import io.github.guluevruslan.bybb.core.body.BodyPart
 import io.github.guluevruslan.bybb.core.body.BodyPeriod
 import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.food.PeriodKind
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
@@ -760,6 +761,7 @@ class AppState internal constructor(
     fun goHome() {
         stack.clear()
         stack.add(AppScreen.Home)
+        food.leaveFood()
         log = null
         prepDraft = null
         activityItemId = null
@@ -788,6 +790,21 @@ class AppState internal constructor(
     /** Opens the Food tab from Home; the FoodState keeps its place across tab switches. */
     fun openFood() {
         if (screen != AppScreen.Home) return
+        stack.add(AppScreen.Food)
+    }
+
+    /** Opens the diary of [day] from the nutrition calendar; Back returns to the calendar. */
+    fun openFoodDay(day: LocalDate, today: LocalDate) {
+        if (screen != AppScreen.History) return
+        if (day > today) return
+        food.openDiaryFromCalendar(day, today)
+        stack.add(AppScreen.Food)
+    }
+
+    /** Opens the totals of the month from the nutrition calendar; Back returns to the calendar. */
+    fun openFoodTotals(kind: PeriodKind, anchor: LocalDate) {
+        if (screen != AppScreen.History) return
+        food.openStats(kind, anchor, fromCalendar = true)
         stack.add(AppScreen.Food)
     }
 
@@ -1338,6 +1355,8 @@ class AppState internal constructor(
                     bodyMetric = null
                     bodyPeriod = BodyPeriod.THREE_MONTHS
                     bodyDay = null
+                } else if (leaving == AppScreen.Food) {
+                    food.leaveFood()
                 }
             }
         }

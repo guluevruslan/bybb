@@ -19,6 +19,9 @@ import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.NormDays
 import io.github.guluevruslan.bybb.core.food.Nutrients
+import io.github.guluevruslan.bybb.core.food.PeriodKind
+import io.github.guluevruslan.bybb.core.food.period
+import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.EntryCounts
 import io.github.guluevruslan.bybb.data.OwnProduct
@@ -45,6 +48,7 @@ enum class FoodScreen {
     NORM,
     MEAL_LIST,
     CALC,
+    TOTALS,
 }
 
 /**
@@ -75,6 +79,10 @@ class FoodState(
     normUi: NormUi = NormUi(),
     calc: CalcUi? = null,
     daySheet: DaySheetState? = null,
+    stats: StatsUi? = null,
+    diaryBackToTotals: Boolean = false,
+    diaryFromCalendar: Boolean = false,
+    foodCalendar: FoodCalendarUi = FoodCalendarUi(),
 ) {
     /** The board chosen by the user; null shows the first entry or the diary by the mode. */
     var screen: FoodScreen? by mutableStateOf(screen)
@@ -151,6 +159,22 @@ class FoodState(
 
     /** The open day sheet with its draft norm and meal-list choice, or null when closed. */
     var daySheet: DaySheetState? by mutableStateOf(daySheet)
+        private set
+
+    /** The open totals board with its period, or null when closed. */
+    var stats: StatsUi? by mutableStateOf(stats)
+        private set
+
+    /** True when the open diary returns to the totals on Back. */
+    var diaryBackToTotals: Boolean by mutableStateOf(diaryBackToTotals)
+        private set
+
+    /** True when the Food tab was opened from the nutrition calendar. */
+    var diaryFromCalendar: Boolean by mutableStateOf(diaryFromCalendar)
+        private set
+
+    /** The month and selected day of the nutrition calendar. */
+    var foodCalendar: FoodCalendarUi by mutableStateOf(foodCalendar)
         private set
 
     /** True while a write is in flight; a second tap must not write again. */
@@ -262,11 +286,16 @@ class FoodState(
         if (daySheet != null) daySheet = null
     }
 
-    /** Chooses a norm for the day; null means follow the schedule. */
+    /** Chooses a norm for the day; null means follow the schedule. Any tap marks it touched. */
     fun selectDaySheetChoice(choice: DayChoice?) {
         val sheet = daySheet ?: return
-        if (sheet.choice == choice) return
         daySheet = sheet.copy(choice = choice, choiceTouched = true)
+    }
+
+    /** Returns the day sheet to the untouched choice after a tap on the saved row. */
+    fun resetDaySheetChoice() {
+        val sheet = daySheet ?: return
+        daySheet = sheet.copy(choice = sheet.originalChoice, choiceTouched = false)
     }
 
     /** Chooses the meal list of the day; null meals mean following the norm. */
@@ -290,6 +319,103 @@ class FoodState(
     fun finishDayMealListSave(id: String, meals: List<String>) {
         val sheet = daySheet ?: return
         daySheet = sheet.copy(listId = id, meals = meals)
+    }
+
+    /** Opens the totals board of [kind] around [anchor]; from the calendar Back leaves Food. */
+    fun openStats(kind: PeriodKind, anchor: LocalDate, fromCalendar: Boolean) {
+        stats = StatsUi(kind = kind, anchor = anchor, selectedDay = null, fromCalendar = fromCalendar)
+        diaryBackToTotals = false
+        if (fromCalendar) diaryFromCalendar = true
+        screen = FoodScreen.TOTALS
+    }
+
+    fun selectStatsKind(kind: PeriodKind, today: LocalDate) {
+        val current = stats ?: return
+        if (current.kind == kind) return
+        val anchor = minOf(current.anchor, today)
+        val shown = period(current.kind, anchor)
+        val representative = if (today >= shown.start && today <= shown.end) today else anchor
+        stats = current.copy(kind = kind, anchor = representative, selectedDay = null)
+    }
+
+    fun previousStatsPeriod(today: LocalDate) {
+        val current = stats ?: return
+        val shown = period(current.kind, minOf(current.anchor, today))
+        stats = current.copy(anchor = shown.previous().start, selectedDay = null)
+    }
+
+    fun nextStatsPeriod(today: LocalDate) {
+        val current = stats ?: return
+        val shown = period(current.kind, minOf(current.anchor, today))
+        val next = shown.next(today) ?: return
+        stats = current.copy(anchor = next.start, selectedDay = null)
+    }
+
+    fun selectStatsDay(day: LocalDate) {
+        val current = stats ?: return
+        stats = current.copy(selectedDay = day)
+    }
+
+    /** Opens the diary of [day] from the totals; Back returns to the totals. */
+    fun openDiaryFromStats(day: LocalDate, today: LocalDate) {
+        if (day > today) return
+        if (stats == null) return
+        collapseMeals()
+        followToday = day == today
+        selectedDay = if (day == today) null else day
+        diaryBackToTotals = true
+        diaryFromCalendar = false
+        screen = FoodScreen.DIARY
+    }
+
+    /** Opens the diary of [day] from the nutrition calendar; Back leaves Food for the calendar. */
+    fun openDiaryFromCalendar(day: LocalDate, today: LocalDate) {
+        if (day > today) return
+        collapseMeals()
+        followToday = day == today
+        selectedDay = if (day == today) null else day
+        diaryBackToTotals = false
+        diaryFromCalendar = true
+        stats = null
+        screen = FoodScreen.DIARY
+    }
+
+    /** The month the nutrition calendar shows. */
+    fun calendarMonth(today: LocalDate): YearMonth =
+        foodCalendar.month ?: YearMonth.of(today)
+
+    fun changeCalendarMonth(target: YearMonth, today: LocalDate) {
+        val current = YearMonth.of(today)
+        foodCalendar = foodCalendar.copy(
+            month = if (target == current) null else target,
+            selectedDay = null,
+        )
+    }
+
+    fun selectCalendarDay(day: LocalDate) {
+        foodCalendar = foodCalendar.copy(selectedDay = day)
+    }
+
+    /** Resets the boards opened from the nutrition calendar when the Food tab is left. */
+    fun leaveFood() {
+        if (stats?.fromCalendar == true) {
+            stats = null
+            diaryBackToTotals = false
+            if (screen == FoodScreen.TOTALS || screen == FoodScreen.DIARY) {
+                screen = FoodScreen.DIARY
+                followToday = true
+                selectedDay = null
+                collapseMeals()
+            }
+        }
+        if (diaryFromCalendar) {
+            diaryFromCalendar = false
+            if (screen == FoodScreen.DIARY) {
+                followToday = true
+                selectedDay = null
+                collapseMeals()
+            }
+        }
     }
 
     /** Opens the add-food screen for a meal of a day. */
@@ -739,6 +865,8 @@ class FoodState(
         return when (screen) {
             FoodScreen.MEALS, FoodScreen.SETTINGS, FoodScreen.MINE, FoodScreen.SETUP,
             FoodScreen.SETUP_CHECK -> true
+            FoodScreen.TOTALS -> stats?.fromCalendar != true
+            FoodScreen.DIARY -> diaryBackToTotals
             else -> false
         }
     }
@@ -841,6 +969,25 @@ class FoodState(
                 return true
             }
             FoodScreen.NORM, FoodScreen.MEAL_LIST -> false
+            FoodScreen.TOTALS -> {
+                if (stats?.fromCalendar == true) {
+                    false
+                } else {
+                    stats = null
+                    diaryBackToTotals = false
+                    screen = FoodScreen.DIARY
+                    true
+                }
+            }
+            FoodScreen.DIARY -> {
+                if (diaryBackToTotals) {
+                    diaryBackToTotals = false
+                    screen = FoodScreen.TOTALS
+                    true
+                } else {
+                    false
+                }
+            }
             else -> false
         }
     }
@@ -1477,6 +1624,14 @@ class FoodState(
         saveNormUi(normUi),
         saveCalcUi(calc),
         saveDaySheet(daySheet),
+        encodeFoodExtras(
+            FoodExtras(
+                stats = stats,
+                diaryBackToTotals = diaryBackToTotals,
+                diaryFromCalendar = diaryFromCalendar,
+                calendar = foodCalendar,
+            ),
+        ),
     )
 
     companion object {
@@ -1522,6 +1677,7 @@ class FoodState(
             val undo = (values.getOrNull(15) as? List<*>)
                 ?.mapNotNull { it as? String }
                 .orEmpty()
+            val extras = decodeFoodExtras(values.getOrNull(23))
             return FoodState(
                 screen = screen,
                 mealsOrigin = origin,
@@ -1544,6 +1700,10 @@ class FoodState(
                 normUi = restoreNormUi(values.getOrNull(20)),
                 calc = restoreCalcUi(values.getOrNull(21)),
                 daySheet = restoreDaySheet(values.getOrNull(22)),
+                stats = extras.stats,
+                diaryBackToTotals = extras.diaryBackToTotals,
+                diaryFromCalendar = extras.diaryFromCalendar,
+                foodCalendar = extras.calendar,
             )
         }
     }

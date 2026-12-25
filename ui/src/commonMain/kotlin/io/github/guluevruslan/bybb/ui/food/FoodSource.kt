@@ -88,6 +88,8 @@ data class FoodSource(
     val bodyProfile: Flow<BodyProfile> = flowOf(BodyProfile()),
     val bodyRecords: Flow<List<BodyRecord>> = flowOf(emptyList()),
     val saveBody: suspend (BodyWrite) -> Unit = {},
+    val calendarKind: Flow<CalendarKind> = flowOf(CalendarKind.WORKOUTS),
+    val setCalendarKind: suspend (CalendarKind) -> Unit = {},
 )
 
 /** The body values written from the calculator when its result is applied; null fields are unchanged. */

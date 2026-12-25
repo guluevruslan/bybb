@@ -176,6 +176,39 @@ fun PrimaryButton(
     }
 }
 
+@Composable
+fun CardAction(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.buttonOnCard)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W700,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = if (enabled) colors.primaryText else colors.secondaryText,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
 /** A wide neutral button on the field color, used for secondary choices. */
 @Composable
 fun SecondaryButton(

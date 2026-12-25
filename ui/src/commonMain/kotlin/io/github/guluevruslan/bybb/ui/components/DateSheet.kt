@@ -199,7 +199,7 @@ fun DateSheet(
 }
 
 @Composable
-private fun MonthArrow(
+internal fun MonthArrow(
     icon: BybbIconKind,
     description: String,
     enabled: Boolean,

@@ -18,6 +18,7 @@ import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.food.FoodEntry
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
+import io.github.guluevruslan.bybb.core.food.PeriodKind
 import io.github.guluevruslan.bybb.core.food.UsedFood
 import io.github.guluevruslan.bybb.core.food.resolveDay
 import io.github.guluevruslan.bybb.core.food.searchFood
@@ -75,6 +76,7 @@ fun FoodHost(
     programs: Flow<List<Program>> = EmptyProgramsFlow,
     workoutHistoryFlow: Flow<List<HistoryWorkout>> = EmptyWorkoutHistoryFlow,
     programActions: ProgramActions? = null,
+    onExit: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
@@ -544,7 +546,9 @@ fun FoodHost(
     fun confirmDaySheet() {
         val sheet = state.daySheet ?: return
         if (!contentReady) return
-        val needsChoice = sheet.choiceTouched && sheet.choice != sheet.originalChoice
+        val pastDay = sheet.day < today
+        val needsChoice = sheet.choiceTouched &&
+            (sheet.choice != sheet.originalChoice || pastDay)
         val needsMeals = sheet.meals != sheet.originalMeals
         if (!needsChoice && !needsMeals) {
             state.closeDaySheet()
@@ -855,7 +859,17 @@ fun FoodHost(
                 Modifier.fillMaxSize()
             },
         ) {
-            if (state.own != null || screen == FoodScreen.MINE) {
+            if (screen == FoodScreen.TOTALS) {
+                FoodStatsHost(
+                    state = state,
+                    source = source,
+                    language = language,
+                    today = today,
+                    onMessage = onMessage,
+                    onBack = { if (!state.back()) onExit() },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else if (state.own != null || screen == FoodScreen.MINE) {
                 FoodOwnHost(
                     state = state,
                     source = source,
@@ -974,7 +988,13 @@ fun FoodHost(
                             addSuggestions = mealSuggestions(language, view.usedMeals),
                             onPrevious = { state.goPrevious(today) },
                             onNext = { state.goNext(today) },
-                            onStats = { onMessage(notReady) },
+                            onStats = {
+                                if (contentReady) {
+                                    state.openStats(PeriodKind.WEEK, today, fromCalendar = false)
+                                } else {
+                                    onMessage(notReady)
+                                }
+                            },
                             onSettings = state::showSettings,
                             onNormPill = ::openDaySheet,
                             onToggleMeal = state::toggleMealOpen,
@@ -1072,7 +1092,13 @@ fun FoodHost(
                 view = daySheetViewData,
                 enabled = contentReady && !state.saving,
                 onClose = state::closeDaySheet,
-                onNorm = state::selectDaySheetChoice,
+                onNorm = { row ->
+                    if (row.key == "saved") {
+                        state.resetDaySheetChoice()
+                    } else {
+                        state.selectDaySheetChoice(row.choice)
+                    }
+                },
                 onNewNorm = ::openNewNormFromDaySheet,
                 onMealList = ::selectDaySheetMealList,
                 onNewMealList = ::openNewMealListFromDaySheet,

@@ -691,4 +691,25 @@
     <string name="food_schedule_training">By training days</string>
     <string name="food_schedule_dates">By dates</string>
     <string name="food_own_food_empty">Nothing yet</string>
+    <string name="food_stats_title">Totals</string>
+    <string name="food_stats_week">Week</string>
+    <string name="food_stats_month">Month</string>
+    <string name="food_stats_previous">Earlier</string>
+    <string name="food_stats_next">Later</string>
+    <string name="food_stats_average_unit">kcal per day on average</string>
+    <string name="food_stats_empty">No records in this period yet</string>
+    <string name="food_stats_average_title">Daily average</string>
+    <string name="food_stats_by_days">By day</string>
+    <string name="food_stats_by_weeks">By week</string>
+    <string name="food_stats_within">within norm</string>
+    <string name="food_stats_above">above norm</string>
+    <string name="food_stats_below">below norm</string>
+    <string name="food_stats_legend_eaten">eaten</string>
+    <string name="food_stats_legend_over">over norm</string>
+    <string name="food_stats_legend_norm">norm</string>
+    <string name="food_stats_open_day">Open day</string>
+    <string name="food_calendar_month_totals">Month totals</string>
+    <string name="food_calendar_legend_within">within norm</string>
+    <string name="food_calendar_legend_above">↑ above</string>
+    <string name="food_calendar_legend_below">↓ below</string>
 </resources>

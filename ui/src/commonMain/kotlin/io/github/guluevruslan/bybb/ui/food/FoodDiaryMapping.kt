@@ -306,7 +306,7 @@ private fun productCountText(count: Int, language: String): String {
     return "Without macros: $count $word"
 }
 
-private fun macroNames(language: String): Triple<String, String, String> =
+internal fun macroNames(language: String): Triple<String, String, String> =
     if (isRussian(language)) {
         Triple("Белки", "Жиры", "Углеводы")
     } else {

@@ -50,6 +50,7 @@ import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.SettingActions
 import io.github.guluevruslan.bybb.ui.WorkoutActions
 import io.github.guluevruslan.bybb.ui.body.BodyActions
+import io.github.guluevruslan.bybb.ui.food.CalendarKind
 import io.github.guluevruslan.bybb.ui.food.FoodSource
 import io.github.guluevruslan.bybb.ui.food.trainingDaysRule
 import io.github.guluevruslan.bybb.ui.rememberAppState
@@ -373,7 +374,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val foodSource = remember {
+                val prefs = getSharedPreferences("bybb", MODE_PRIVATE)
+                val calendarKindFlow = kotlinx.coroutines.flow.MutableStateFlow(
+                    CalendarKind.fromStored(prefs.getString("calendar_kind", null)),
+                )
                 FoodSource(
+                    calendarKind = calendarKindFlow,
+                    setCalendarKind = { kind ->
+                        prefs.edit().putString("calendar_kind", kind.name).apply()
+                        calendarKindFlow.value = kind
+                    },
                     products = app.food.products,
                     dishes = app.food.dishes,
                     history = app.food::history,

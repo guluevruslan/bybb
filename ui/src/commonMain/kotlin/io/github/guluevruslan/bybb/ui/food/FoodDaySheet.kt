@@ -384,7 +384,7 @@ internal fun FoodDaySheet(
     view: DaySheetView,
     enabled: Boolean,
     onClose: () -> Unit,
-    onNorm: (DayChoice?) -> Unit,
+    onNorm: (DaySheetNormRow) -> Unit,
     onNewNorm: () -> Unit,
     onMealList: (String) -> Unit,
     onNewMealList: () -> Unit,
@@ -415,7 +415,7 @@ internal fun FoodDaySheet(
                     subtitle = row.subtitle,
                     selected = row.selected,
                     color = row.color,
-                    onClick = { if (enabled) onNorm(row.choice) },
+                    onClick = { if (enabled) onNorm(row) },
                 )
             }
         }

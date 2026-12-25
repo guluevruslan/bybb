@@ -1291,6 +1291,86 @@ class FoodDiaryAppTest {
     }
 
     @Test
+    fun daySheetPastSavedRowTapsWorkForSameNormAndSavedRowResets(): Unit = withLocale(ru) {
+        val usualList = MealList("ml1", "Обычный", listOf("Завтрак", "Обед", "Ужин", "Перекус"))
+        val oldSaved = SavedNorm("Обычная", 0x1F3FD6, Macros(140, 70, 230))
+        val changed = Norm("n1", "Обычная", 0x1F3FD6, Macros(150, 70, 230), "ml1", NormDays.EveryDay, 1L)
+        fun pastDay() = FoodDay(
+            day = yesterday,
+            entries = emptyList(),
+            choice = DayChoice.Norm("n1"),
+            meals = null,
+            skippedMeals = emptyList(),
+            saved = SavedDay.WithNorm(oldSaved),
+        )
+
+        // A tap on the current norm row, even equal to the original choice, writes.
+        val food = FakeDiary().apply {
+            modeFlow.value = FoodMode.NORM
+            normsFlow.value = listOf(changed)
+            mealListsFlow.value = listOf(usualList)
+            setDay(pastDay())
+        }
+        val h = Harness(food)
+        try {
+            h.waitForText("Приём пищи")
+            h.clickDesc("Предыдущий день")
+            h.waitForText("Вчера")
+            h.waitForDesc("Тип дня: Обычная, изменить")
+            h.clickDesc("Тип дня: Обычная, изменить")
+            h.waitForTextContaining("2\u00A0110")
+            h.waitForTextContaining("2\u00A0150")
+            h.clock.settle(h.scene)
+            val savedRow = h.scene.dnodes().first {
+                SemanticsProperties.Selected in it.config &&
+                    it.dtext().contains("2\u00A0110") && visible(it)
+            }
+            assertEquals(true, savedRow.config[SemanticsProperties.Selected])
+            h.clickClickableContaining("2\u00A0150")
+            h.clock.settle(h.scene)
+            assertEquals(DayChoice.Norm("n1"), h.state.daySheet?.choice)
+            assertEquals(true, h.state.daySheet?.choiceTouched)
+            h.clickText("Готово")
+            h.waitUntil { h.state.daySheet == null }
+            assertEquals(listOf("choice:$yesterday:n1"), food.calls)
+        } finally {
+            h.close()
+        }
+
+        // Tapping another row and then the saved row returns to the untouched state.
+        val food2 = FakeDiary().apply {
+            modeFlow.value = FoodMode.NORM
+            normsFlow.value = listOf(changed)
+            mealListsFlow.value = listOf(usualList)
+            setDay(pastDay())
+        }
+        val h2 = Harness(food2)
+        try {
+            h2.waitForText("Приём пищи")
+            h2.clickDesc("Предыдущий день")
+            h2.waitForText("Вчера")
+            h2.waitForDesc("Тип дня: Обычная, изменить")
+            h2.clickDesc("Тип дня: Обычная, изменить")
+            h2.waitForTextContaining("2\u00A0110")
+            h2.clock.settle(h2.scene)
+            h2.clickClickableContaining("Без нормы")
+            h2.clock.settle(h2.scene)
+            assertEquals(DayChoice.WithoutNorm, h2.state.daySheet?.choice)
+            assertEquals(true, h2.state.daySheet?.choiceTouched)
+            h2.clickClickableContaining("2\u00A0110")
+            h2.clock.settle(h2.scene)
+            assertEquals(DayChoice.Norm("n1"), h2.state.daySheet?.choice)
+            assertEquals(false, h2.state.daySheet?.choiceTouched)
+            h2.clickText("Готово")
+            h2.waitUntil { h2.state.daySheet == null }
+            assertTrue(food2.calls.isEmpty())
+            h2.waitForDesc("Тип дня: Обычная, изменить")
+        } finally {
+            h2.close()
+        }
+    }
+
+    @Test
     fun daySheetMealChipFollowsChosenNormAndDoneWritesOnlyChoice(): Unit = withLocale(ru) {
         val usual = Norm("n1", "Обычная", 0x1F3FD6, Macros(140, 70, 230), "ml1", NormDays.EveryDay, 1L)
         val carbs = Norm("n2", "Высокие углеводы", 0xFFC61A, Macros(140, 55, 320), "ml2", NormDays.None, 2L)
