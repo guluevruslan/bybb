@@ -9,6 +9,7 @@ enum class PickerGroup(val muscle: MuscleGroup?) {
     BACK(MuscleGroup.BACK),
     CHEST(MuscleGroup.CHEST),
     LEGS(MuscleGroup.LEGS),
+    GLUTES(MuscleGroup.GLUTES),
     SHOULDERS(MuscleGroup.SHOULDERS),
     ARMS(MuscleGroup.ARMS),
     ABS(MuscleGroup.ABS),

@@ -230,6 +230,7 @@ class PastEditScreenshotTest {
             MuscleGroup.BACK -> "Спина"
             MuscleGroup.CHEST -> "Грудь"
             MuscleGroup.LEGS -> "Ноги"
+            MuscleGroup.GLUTES -> "Ягодицы"
             MuscleGroup.SHOULDERS -> "Плечи"
             MuscleGroup.ARMS -> "Руки"
             MuscleGroup.ABS -> "Пресс"

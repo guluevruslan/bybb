@@ -73,6 +73,7 @@
     <string name="group_back">Back</string>
     <string name="group_chest">Chest</string>
     <string name="group_legs">Legs</string>
+    <string name="group_glutes">Glutes</string>
     <string name="group_shoulders">Shoulders</string>
     <string name="group_arms">Arms</string>
     <string name="group_abs">Abs</string>
@@ -176,6 +177,7 @@
     <string name="save_changes_failed">Could not save the changes</string>
     <string name="edit_program">Edit program</string>
     <string name="reorder_hint">Drag the handle to change the order.</string>
+    <string name="reorder_tap_hint">Drag the handle to change the order. Tap an exercise to set it up.</string>
     <string name="reorder_remove">%1$s: remove</string>
     <string name="reorder_position">%1$s: position %2$d of %3$d</string>
     <string name="move_up">Move up</string>
@@ -307,6 +309,7 @@
     <string name="log_save_correction">Save the correction</string>
     <string name="log_warm_up">Warm-up</string>
     <string name="log_correct_previous">Correct previous</string>
+    <string name="log_set_edit_description">%1$s: correct</string>
     <string name="log_do_not_correct">Do not correct</string>
     <string name="log_note">Note about the exercise</string>
     <string name="card_note_title">My note</string>
@@ -416,6 +419,10 @@
     <string name="month_next">Next month</string>
     <string name="history_empty">Finished workouts will appear here, and their days in the calendar take the color of the program.</string>
     <string name="history_month_empty">No workouts this month.</string>
+    <string name="history_planned_day">%1$s, planned: %2$s</string>
+    <string name="history_day_finished">%1$s: %2$s</string>
+    <string name="history_day_planned_part">%1$s, planned: %2$s</string>
+    <string name="history_planned_note">Pale days are planned by the schedule.</string>
     <string name="workout_summary">Workout summary</string>
     <string name="past_duration">Duration</string>
     <string name="past_workout_duration">Workout duration</string>
@@ -463,6 +470,10 @@
     <string name="settings_theme_system">Same as phone</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
+    <string name="daily_workout_limit">You already have 5 workouts today. No more can be added.</string>
+    <string name="repeat_workout_title">&quot;%1$s&quot; is already done today</string>
+    <string name="repeat_workout_edit">Edit the finished one</string>
+    <string name="repeat_workout_another">Start another one</string>
     <plurals name="seconds_count">
         <item quantity="one">%1$d second</item>
         <item quantity="other">%1$d seconds</item>

@@ -32,6 +32,7 @@ import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.data.FinishedWorkout
+import io.github.guluevruslan.bybb.data.HistoryWorkout
 import io.github.guluevruslan.bybb.data.NewExercise
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
@@ -80,6 +81,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -289,20 +291,7 @@ class BybbAppTest {
                 group = if (activity) null else new.group,
                 kind = if (activity) SetKind.TIME else new.kind,
                 equipment = Equipment.NONE,
-                move = new.move ?: if (activity) {
-                    "yoga"
-                } else {
-                    when (new.group) {
-                        MuscleGroup.BACK -> "row"
-                        MuscleGroup.CHEST -> "bench"
-                        MuscleGroup.LEGS -> "squat"
-                        MuscleGroup.SHOULDERS -> "press"
-                        MuscleGroup.ARMS -> "curl"
-                        MuscleGroup.ABS -> "plank"
-                        MuscleGroup.CARDIO -> "squat"
-                        null -> "press"
-                    }
-                },
+                move = new.move ?: "none",
                 nameEn = new.name,
                 nameRu = new.name,
                 synonyms = emptyList(),
@@ -859,6 +848,243 @@ class BybbAppTest {
             assertNull(state.sheet)
             assertTrue(state.items.isEmpty())
             assertEquals(AppScreen.NewProgram, state.screen)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun newProgramOrderDragsSavesAndKeepsAfterPickerAndRestore(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
+                workoutActions = noWorkoutActions,
+                now = noNow,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            state.openNewProgram()
+            clock.settle(scene)
+            state.openPicker()
+            state.toggle(requireNotNull(Catalog.byId("row")))
+            state.saveSheet()
+            state.toggle(requireNotNull(Catalog.byId("squat")))
+            state.saveSheet()
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.NewProgram, state.screen)
+            assertEquals(listOf("row", "squat"), state.items.map { it.exerciseId })
+
+            state.name = "Ноги"
+            clock.render(scene)
+            val hint = "Потяните за значок, чтобы сменить порядок. " +
+                "Нажмите на упражнение, чтобы настроить его."
+            assertTrue(scene.nodes().any { it.text() == hint }, "The reorder hint is missing")
+            assertTrue(scene.nodes().none { it.text() == "1" }, "Numbers are shown in the form")
+            val beforeFigure = figurePixels(scene, clock)
+
+            val handle = scene.nodes()
+                .first { "Приседание со штангой: место 2 из 2" in it.description() }
+            val start = handle.center()
+            scene.sendPointerEvent(PointerEventType.Press, start)
+            clock.render(scene)
+            val end = Offset(start.x, start.y - 80f)
+            scene.sendPointerEvent(PointerEventType.Move, end)
+            clock.render(scene)
+            scene.sendPointerEvent(PointerEventType.Release, end)
+            clock.render(scene)
+            clock.settle(scene)
+
+            assertEquals(listOf("squat", "row"), state.items.map { it.exerciseId })
+            assertNull(state.sheet, "Drag opened the item sheet")
+            val afterFigure = figurePixels(scene, clock)
+            assertTrue(
+                beforeFigure != afterFigure,
+                "The figure of the name card did not follow the new order",
+            )
+
+            state.openPicker()
+            clock.settle(scene)
+            assertEquals(AppScreen.Picker, state.screen)
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.NewProgram, state.screen)
+            assertEquals(listOf("squat", "row"), state.items.map { it.exerciseId })
+
+            val saved = with(AppState.Saver) {
+                with(SaverScope { true }) { save(state) }
+            }
+            val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+            assertEquals(listOf("squat", "row"), restored.items.map { it.exerciseId })
+
+            val create = scene.nodeByText("Создать программу")
+            clock.click(scene, create.center().x, create.center().y)
+            repeat(10) { clock.render(scene) }
+            assertEquals(1, actions.created.size)
+            assertEquals(
+                listOf("squat", "row"),
+                actions.created.single().items.map { it.exerciseId },
+            )
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun newProgramScreenReaderActionsMoveExercises(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
+                workoutActions = noWorkoutActions,
+                now = noNow,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            state.openNewProgram()
+            state.openPicker()
+            state.toggle(requireNotNull(Catalog.byId("row")))
+            state.saveSheet()
+            state.toggle(requireNotNull(Catalog.byId("squat")))
+            state.saveSheet()
+            state.back()
+            clock.settle(scene)
+            assertEquals(listOf("row", "squat"), state.items.map { it.exerciseId })
+
+            val first = scene.nodes()
+                .first { "Тяга штанги в наклоне: место 1 из 2" in it.description() }
+            first.runAction("Переместить ниже")
+            clock.render(scene)
+            assertEquals(listOf("squat", "row"), state.items.map { it.exerciseId })
+
+            val movedDown = scene.nodes()
+                .first { "Приседание со штангой: место 1 из 2" in it.description() }
+            movedDown.runAction("Переместить ниже")
+            clock.render(scene)
+            assertEquals(listOf("row", "squat"), state.items.map { it.exerciseId })
+
+            val movedUp = scene.nodes()
+                .first { "Приседание со штангой: место 2 из 2" in it.description() }
+            movedUp.runAction("Переместить выше")
+            clock.render(scene)
+            assertEquals(listOf("squat", "row"), state.items.map { it.exerciseId })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun newProgramTapOpensSheetAndHandleDoesNot(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
+                workoutActions = noWorkoutActions,
+                now = noNow,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            state.openNewProgram()
+            state.openPicker()
+            state.toggle(requireNotNull(Catalog.byId("row")))
+            state.saveSheet()
+            state.toggle(requireNotNull(Catalog.byId("squat")))
+            state.saveSheet()
+            state.back()
+            clock.settle(scene)
+
+            val handle = scene.nodes()
+                .first { "Тяга штанги в наклоне: место 1 из 2" in it.description() }
+            clock.click(scene, handle.center().x, handle.center().y)
+            clock.render(scene)
+            assertNull(state.sheet, "Tap on the handle opened the item")
+
+            val row = scene.nodeContaining("Тяга штанги в наклоне")
+            clock.click(scene, row.center().x, row.center().y)
+            clock.settle(scene)
+            assertEquals("row", state.sheet?.exerciseId)
+            assertFalse(state.sheetIsNew)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun newProgramOneExerciseHasNoHandleAndNoHint(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
+                workoutActions = noWorkoutActions,
+                now = noNow,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            state.openNewProgram()
+            state.openPicker()
+            state.toggle(requireNotNull(Catalog.byId("row")))
+            state.saveSheet()
+            state.back()
+            clock.settle(scene)
+
+            val hint = "Потяните за значок, чтобы сменить порядок. " +
+                "Нажмите на упражнение, чтобы настроить его."
+            assertTrue(scene.nodes().none { "место" in it.description() }, "A handle is shown")
+            assertTrue(scene.nodes().none { it.text() == hint }, "The reorder hint is shown")
+
+            val row = scene.nodeContaining("Тяга штанги в наклоне")
+            clock.click(scene, row.center().x, row.center().y)
+            clock.settle(scene)
+            assertEquals("row", state.sheet?.exerciseId)
         } finally {
             scene.closeFrames()
         }
@@ -3583,6 +3809,52 @@ class BybbAppTest {
         }
     }
 
+    @Test
+    fun ownExerciseFromChosenMuscleGroupPresetsAndCreatesWithChangedGroup(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val exercises = FakeExercises()
+        val state = AppState()
+        val clock = Clock()
+        val scene = appScene(state, flow, actions, exercises)
+        try {
+            waitForContent(scene, clock)
+            state.openNewProgram()
+            clock.settle(scene)
+            state.openPicker()
+            clock.settle(scene)
+            val chest = scene.nodes().first { it.text() == "Грудь" }
+            clock.click(scene, chest.center().x, chest.center().y)
+            clock.settle(scene)
+            assertEquals(PickerGroup.CHEST, state.group)
+            val createOwn = scene.scrollUntilText(clock, "Создать своё упражнение")
+            clock.click(scene, createOwn.center().x, createOwn.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.OwnExercise, state.screen)
+            assertEquals(OwnDraft(group = MuscleGroup.CHEST), state.own)
+            val selectedChest = scene.nodes().first {
+                it.text() == "Грудь" &&
+                    it.config.valueOrNull(SemanticsProperties.Selected) == true
+            }
+            assertTrue(selectedChest.boundsInRoot.width > 0f)
+            val legs = scene.nodeByText("Ноги")
+            clock.click(scene, legs.center().x, legs.center().y)
+            clock.settle(scene)
+            assertEquals(MuscleGroup.LEGS, state.own.group)
+            scene.setTextFieldText("Название", "Жим ногами")
+            clock.render(scene)
+            val create = scene.nodeByText("Создать упражнение")
+            clock.click(scene, create.center().x, create.center().y)
+            repeat(10) { clock.render(scene) }
+            assertEquals(1, exercises.createCalls)
+            val created = exercises.created.single()
+            assertEquals("Жим ногами", created.name)
+            assertEquals(MuscleGroup.LEGS, created.group)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
     private val screenshotItems = listOf(
         ProgramItem("i-pullup", "pullup", 120, null, null, null),
         ProgramItem("i-row", "row", 120, 2500, null, null),
@@ -4573,7 +4845,12 @@ class BybbAppTest {
             publish(workout.copy(note = note.trim()))
         }
 
+        var deleteFinishedCalls = 0
+        var deleteFinishedGate: CompletableDeferred<Unit>? = null
+
         override suspend fun deleteFinished(id: String) {
+            deleteFinishedCalls += 1
+            deleteFinishedGate?.await()
             val finished = finishedFlow.value
             if (finished?.id == id) {
                 finishedFlow.value = null
@@ -4626,13 +4903,14 @@ class BybbAppTest {
 
     private fun fakeFinished(
         id: String = "w1",
+        programId: String? = null,
         name: String = "Ноги",
         note: String = "",
         items: List<WorkoutItem> = emptyList(),
         finishedAt: Instant = workoutNow,
     ) = FinishedWorkout(
         id = id,
-        programId = null,
+        programId = programId,
         name = name,
         color = ProgramColor.MAIN.first(),
         startedAt = Instant.parse("2026-12-24T18:00:00Z"),
@@ -4677,6 +4955,17 @@ class BybbAppTest {
     private fun clickNode(scene: ImageComposeScene, clock: Clock, node: SemanticsNode) {
         val center = node.center()
         clock.click(scene, center.x, center.y)
+    }
+
+    private fun scrollSlotsLeft(scene: ImageComposeScene, clock: Clock, anchor: Offset) {
+        repeat(30) {
+            scene.sendPointerEvent(
+                eventType = PointerEventType.Scroll,
+                position = anchor,
+                scrollDelta = Offset(-40f, 0f),
+            )
+            clock.render(scene)
+        }
     }
 
     private fun waitUntil(clock: Clock, scene: ImageComposeScene, condition: () -> Boolean) {
@@ -6703,6 +6992,380 @@ class BybbAppTest {
                 ),
                 sets.map { Triple(it.values, it.warmUp, it.id) },
             )
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun warmUpButtonHidesAfterWorkingSetAndReturnsDuringCorrection(): Unit = withLocale(ru) {
+        val item = fakeWorkoutItem("i-row", "row", weightStepGrams = 2500)
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+
+            // Before any working set the button is there.
+            scene.nodeByText("Разминка")
+
+            // A warm-up alone never hides it.
+            clickNode(scene, clock, scene.nodeByText("Разминка"))
+            clock.render(scene)
+            assertTrue(state.log?.warmUp == true)
+            clickNode(scene, clock, scene.nodeByText("Записать разминку"))
+            waitUntil(clock, scene) { workoutActions.logCalls == 1 }
+            waitUntil(clock, scene) {
+                workoutActions.workoutFlow.value?.items?.single()?.sets?.size == 1
+            }
+            repeat(5) { clock.render(scene) }
+            scene.nodeByText("Разминка")
+
+            // The first working set hides it and the correction button takes the whole width.
+            state.log = state.log!!.copy(values = SetValues(weightGrams = 60_000, reps = 8))
+            clock.render(scene)
+            clickNode(scene, clock, scene.nodeByText("Записать подход 1"))
+            waitUntil(clock, scene) { workoutActions.logCalls == 2 }
+            waitUntil(clock, scene) {
+                workoutActions.workoutFlow.value?.items?.single()?.sets?.size == 2
+            }
+            repeat(5) { clock.render(scene) }
+            assertFalse(scene.nodes().any { it.text() == "Разминка" })
+            val correctRect = scene.nodeByText("Исправить прошлый").boundsInRoot
+            assertEquals(16f, correctRect.left, 1f)
+            assertEquals(374f, correctRect.right, 1f)
+
+            // A correction brings the warm-up button back; cancelling hides it again.
+            clickNode(scene, clock, scene.nodeByText("Исправить прошлый"))
+            clock.render(scene)
+            scene.nodeByText("Разминка")
+            clickNode(scene, clock, scene.nodeByText("Не исправлять"))
+            clock.render(scene)
+            assertFalse(scene.nodes().any { it.text() == "Разминка" })
+
+            // A wrongly logged working set can be changed to a warm-up.
+            clickNode(scene, clock, scene.nodeByText("Исправить прошлый"))
+            clock.render(scene)
+            clickNode(scene, clock, scene.nodeByText("Разминка"))
+            clock.render(scene)
+            assertTrue(state.log?.warmUp == true)
+            clickNode(scene, clock, scene.nodeByText("Сохранить исправление"))
+            waitUntil(clock, scene) { workoutActions.correctCalls == 1 }
+            repeat(5) { clock.render(scene) }
+            assertNull(state.log?.correction)
+            assertTrue(
+                workoutActions.workoutFlow.value?.items?.single()?.sets?.all { it.warmUp } == true,
+            )
+            scene.nodeByText("Разминка")
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun tapOnFirstLoggedSetCorrectsItInPlaceAndKeepsPreparedValues(): Unit = withLocale(ru) {
+        val sets = listOf(
+            fakeWeightSet("set-1", 60_000, 8),
+            fakeWeightSet("set-2", 62_500, 8),
+            fakeWeightSet("set-3", 65_000, 8),
+        )
+        val item = fakeWorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            sets = sets,
+            weightStepGrams = 2500,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+            log = log!!.copy(values = SetValues(weightGrams = 70_000, reps = 6))
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeByDescription("60×8: исправить"))
+            clock.render(scene)
+            assertEquals("set-1", state.log?.correction?.setId)
+            assertEquals(SetValues(weightGrams = 60_000, reps = 8), state.log?.values)
+            clickNode(scene, clock, scene.nodeByDescription("Повторы: Меньше"))
+            clock.render(scene)
+            assertEquals(7, state.log?.values?.reps)
+            clickNode(scene, clock, scene.nodeByText("Сохранить исправление"))
+            waitUntil(clock, scene) { workoutActions.correctCalls == 1 }
+            repeat(5) { clock.render(scene) }
+            assertNull(state.log?.correction)
+            assertEquals(SetValues(weightGrams = 70_000, reps = 6), state.log?.values)
+            val corrected = workoutActions.workoutFlow.value!!.items.single().sets
+            assertEquals(listOf("set-1", "set-2", "set-3"), corrected.map { it.id })
+            assertEquals(
+                listOf(
+                    SetValues(weightGrams = 60_000, reps = 7),
+                    SetValues(weightGrams = 62_500, reps = 8),
+                    SetValues(weightGrams = 65_000, reps = 8),
+                ),
+                corrected.map { it.values },
+            )
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun tappingSameSlotCancelsAndAnotherSlotSwitchesWithoutSaving(): Unit = withLocale(ru) {
+        val sets = listOf(
+            fakeWeightSet("set-1", 60_000, 8),
+            fakeWeightSet("set-2", 62_500, 8),
+            fakeWeightSet("set-3", 65_000, 8),
+        )
+        val item = fakeWorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            sets = sets,
+            weightStepGrams = 2500,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+            log = log!!.copy(values = SetValues(weightGrams = 70_000, reps = 6))
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeByDescription("60×8: исправить"))
+            clock.render(scene)
+            assertEquals("set-1", state.log?.correction?.setId)
+            assertEquals(SetValues(weightGrams = 60_000, reps = 8), state.log?.values)
+
+            // The same slot cancels the correction and restores the prepared values.
+            clickNode(scene, clock, scene.nodeByDescription("60×8: исправить"))
+            clock.render(scene)
+            assertNull(state.log?.correction)
+            assertEquals(SetValues(weightGrams = 70_000, reps = 6), state.log?.values)
+
+            // Another slot replaces the open correction without saving it.
+            clickNode(scene, clock, scene.nodeByDescription("62,5×8: исправить"))
+            clock.render(scene)
+            assertEquals("set-2", state.log?.correction?.setId)
+            assertEquals(SetValues(weightGrams = 62_500, reps = 8), state.log?.values)
+            clickNode(scene, clock, scene.nodeByDescription("65×8: исправить"))
+            clock.render(scene)
+            assertEquals("set-3", state.log?.correction?.setId)
+            assertEquals(SetValues(weightGrams = 65_000, reps = 8), state.log?.values)
+
+            clickNode(scene, clock, scene.nodeByText("Не исправлять"))
+            clock.render(scene)
+            assertNull(state.log?.correction)
+            assertEquals(SetValues(weightGrams = 70_000, reps = 6), state.log?.values)
+            assertEquals(0, workoutActions.correctCalls)
+            val unchanged = workoutActions.workoutFlow.value!!.items.single().sets
+            assertEquals(sets, unchanged)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun warmUpSlotCanBeCorrectedByTap(): Unit = withLocale(ru) {
+        val sets = listOf(
+            WorkoutSet("set-1", SetValues(weightGrams = 20_000, reps = 10), warmUp = true),
+            fakeWeightSet("set-2", 60_000, 8),
+        )
+        val item = fakeWorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            sets = sets,
+            weightStepGrams = 2500,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeByDescription("20×10, разминка: исправить"))
+            clock.render(scene)
+            assertEquals("set-1", state.log?.correction?.setId)
+            assertTrue(state.log?.warmUp == true)
+            clickNode(scene, clock, scene.nodeByDescription("Повторы: Больше"))
+            clock.render(scene)
+            clickNode(scene, clock, scene.nodeByText("Сохранить исправление"))
+            waitUntil(clock, scene) { workoutActions.correctCalls == 1 }
+            repeat(5) { clock.render(scene) }
+            assertNull(state.log?.correction)
+            val corrected = workoutActions.workoutFlow.value!!.items.single().sets
+            assertEquals(listOf("set-1", "set-2"), corrected.map { it.id })
+            assertEquals(SetValues(weightGrams = 20_000, reps = 11), corrected[0].values)
+            assertTrue(corrected[0].warmUp)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun slotsAreNotClickableWithRunningTimerOrAfterStopInTheApp(): Unit = withLocale(ru) {
+        val timerItem = fakeWorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            sets = listOf(fakeWeightSet("set-1", 60_000, 8)),
+            timer = SetTimer(
+                goalSeconds = 75,
+                meters = null,
+                warmUp = false,
+                countsFrom = workoutNow - 10.seconds,
+            ),
+        )
+        val timerActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(timerItem))
+        }
+        val timerState = AppState().apply {
+            openWorkout("w1")
+            openLog(timerItem, SetKind.WEIGHT_REPS)
+        }
+        val (timerScene, timerClock) = openLogScene(timerState, timerActions)
+        try {
+            repeat(5) { timerClock.render(timerScene) }
+            timerScene.nodeByText("Стоп и записать")
+            assertFalse(timerScene.nodes().any { it.description() == "60×8: исправить" })
+            val slot = timerScene.nodeByText("60×8")
+            clickNode(timerScene, timerClock, slot)
+            timerClock.render(timerScene)
+            assertNull(timerState.log?.correction)
+        } finally {
+            timerScene.closeFrames()
+        }
+
+        val timeSets = listOf(
+            WorkoutSet("s1", SetValues(seconds = 75), warmUp = false),
+            WorkoutSet("s2", SetValues(seconds = 76), warmUp = false),
+            WorkoutSet("s3", SetValues(seconds = 77), warmUp = false),
+        )
+        val plank = fakeWorkoutItem(id = "i-plank", exerciseId = "plank", sets = timeSets)
+        val stoppedActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(plank))
+        }
+        val stoppedState = AppState().apply {
+            openWorkout("w1")
+            openLog(plank, SetKind.TIME)
+            log = log!!.afterStop(timeSets.last(), timeSets, emptyList())
+        }
+        val (stoppedScene, stoppedClock) = openLogScene(stoppedState, stoppedActions)
+        try {
+            repeat(5) { stoppedClock.render(stoppedScene) }
+            stoppedScene.nodeByText("Удалить подход")
+            assertFalse(stoppedScene.nodes().any { it.description() == "1:17: исправить" })
+            val slot = stoppedScene.nodeByText("1:16")
+            clickNode(stoppedScene, stoppedClock, slot)
+            stoppedClock.render(stoppedScene)
+            assertEquals("s3", stoppedState.log?.correction?.setId)
+        } finally {
+            stoppedScene.closeFrames()
+        }
+    }
+
+    @Test
+    fun correctPreviousButtonStillCorrectsTheLastSet(): Unit = withLocale(ru) {
+        val sets = listOf(
+            fakeWeightSet("set-1", 60_000, 8),
+            fakeWeightSet("set-2", 62_500, 8),
+            fakeWeightSet("set-3", 65_000, 8),
+        )
+        val item = fakeWorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            sets = sets,
+            weightStepGrams = 2500,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeByText("Исправить прошлый"))
+            clock.render(scene)
+            assertEquals("set-3", state.log?.correction?.setId)
+            assertEquals(SetValues(weightGrams = 65_000, reps = 8), state.log?.values)
+            clickNode(scene, clock, scene.nodeByText("Не исправлять"))
+            clock.render(scene)
+            assertNull(state.log?.correction)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun sixSetsScrollToCurrentAndFirstSetIsCorrectable(): Unit = withLocale(ru) {
+        val sets = (1..6).map { index ->
+            fakeWeightSet("set-$index", 57_500 + index * 2500, 8)
+        }
+        val item = fakeWorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            sets = sets,
+            weightStepGrams = 2500,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            val current = scene.nodeByText("7")
+            assertTrue(current.boundsInRoot.width > 0f, "CURRENT is not visible at first")
+            assertFalse(
+                scene.nodes().any {
+                    it.description() == "60×8: исправить" && it.boundsInRoot.width > 0f
+                },
+                "The first set is visible before scrolling",
+            )
+            val anchor = current.center()
+            scrollSlotsLeft(scene, clock, anchor)
+            val first = scene.nodes().firstOrNull {
+                it.description() == "60×8: исправить" &&
+                    it.boundsInRoot.width > 0f &&
+                    kotlin.math.abs(it.boundsInRoot.width - it.size.width) < 1f
+            } ?: error("The first set did not become visible after scrolling")
+            clickNode(scene, clock, first)
+            clock.render(scene)
+            assertEquals("set-1", state.log?.correction?.setId)
+            clickNode(scene, clock, scene.nodeByText("Не исправлять"))
+            clock.render(scene)
+            assertNull(state.log?.correction)
+
+            // The button scrolls its slot into view after the row was scrolled away.
+            scrollSlotsLeft(scene, clock, anchor)
+            clickNode(scene, clock, scene.nodeByText("Исправить прошлый"))
+            repeat(8) { clock.render(scene) }
+            assertEquals("set-6", state.log?.correction?.setId)
+            val last = scene.nodes().firstOrNull {
+                it.description() == "72,5×8: исправить" &&
+                    it.boundsInRoot.width > 0f &&
+                    kotlin.math.abs(it.boundsInRoot.width - it.size.width) < 1f
+            } ?: error("The corrected slot was not scrolled into view")
+            assertTrue(last.boundsInRoot.right <= 374f + 1f)
         } finally {
             scene.closeFrames()
         }
@@ -10321,6 +10984,699 @@ class BybbAppTest {
         return requireNotNull(result) { "Text was not composed" }
     }
 
+    private fun historyAt(
+        id: String,
+        programId: String? = null,
+        name: String = "Спина",
+        date: LocalDate = today,
+        hour: Int = 18,
+    ): HistoryWorkout {
+        val hourText = hour.toString().padStart(2, '0')
+        val startedAt = Instant.parse("${date}T$hourText:00:00Z")
+        return HistoryWorkout(
+            id = id,
+            programId = programId,
+            name = name,
+            color = ProgramColor.MAIN.first(),
+            startedAt = startedAt,
+            finishedAt = startedAt + 40.minutes,
+            offset = UtcOffset(seconds = 0),
+        )
+    }
+
+    private fun repeatScene(
+        flow: MutableStateFlow<List<Program>>,
+        actions: FakeActions,
+        workoutActions: FakeWorkoutActions,
+        history: Flow<List<HistoryWorkout>>,
+        state: AppState = AppState(),
+        startProgramId: () -> String? = { null },
+        onStartProgramHandled: () -> Unit = {},
+        todayValue: () -> LocalDate = { today },
+    ): Pair<ImageComposeScene, Clock> {
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = todayValue(),
+                dark = false,
+                workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
+                workoutActions = workoutActions,
+                now = { workoutNow },
+                finishedWorkout = workoutActions::finishedWorkout,
+                bestBefore = workoutActions::bestBefore,
+                history = history,
+                startProgramId = startProgramId(),
+                onStartProgramHandled = onStartProgramHandled,
+            )
+        }
+        return scene to clock
+    }
+
+    private fun repeatProgram(name: String): Program =
+        program(name, items = listOf(ProgramItem("i-row", "row", null, null, null, null)))
+
+    private fun checkRepeatSheet(
+        programName: String,
+        play: String,
+        title: String,
+        edit: String,
+        another: String,
+    ) {
+        val flow = MutableStateFlow(listOf(repeatProgram(programName)))
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions()
+        val history = MutableStateFlow(listOf(historyAt("w1", programId = "id-$programName")))
+        val state = AppState()
+        val (scene, clock) = repeatScene(flow, actions, workoutActions, history, state)
+        try {
+            waitForContent(scene, clock)
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByDescription(play))
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == title } }
+            clock.settle(scene)
+            assertEquals(0, workoutActions.startCalls)
+            assertEquals(AppScreen.Home, state.screen)
+            assertEquals("id-$programName", state.repeatProgramId)
+            assertTrue(scene.nodes().any { it.text() == edit })
+            val again = scene.nodeByText(another)
+
+            clickNode(scene, clock, again)
+            waitUntil(clock, scene) { state.screen == AppScreen.Workout }
+            clock.settle(scene)
+            assertEquals(1, workoutActions.startCalls)
+            assertNull(state.repeatProgramId)
+            assertFalse(scene.nodes().any { it.text() == title })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun repeatWorkoutSheetRu(): Unit = withLocale(ru) {
+        checkRepeatSheet(
+            programName = "Спина",
+            play = "Спина: начать тренировку",
+            title = "«Спина» сегодня уже сделана",
+            edit = "Изменить сделанную",
+            another = "Начать ещё одну",
+        )
+    }
+
+    @Test
+    fun repeatWorkoutSheetEn(): Unit = withLocale(Locale.ENGLISH) {
+        checkRepeatSheet(
+            programName = "Back",
+            play = "Back: start the workout",
+            title = "\"Back\" is already done today",
+            edit = "Edit the finished one",
+            another = "Start another one",
+        )
+    }
+
+    @Test
+    fun repeatSheetEditOpensLatestFinishedWorkoutOfProgramToday(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(repeatProgram("Спина")))
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions()
+        workoutActions.finishedFlow.value = fakeFinished(
+            id = "w-new",
+            programId = "id-Спина",
+            name = "Спина",
+            items = listOf(
+                fakeWorkoutItem(
+                    "i-row",
+                    "row",
+                    sets = listOf(fakeWeightSet("s1", 60_000, 8)),
+                    done = true,
+                ),
+            ),
+        )
+        val history = MutableStateFlow(
+            listOf(
+                historyAt("w-old", programId = "id-Спина", hour = 8),
+                historyAt("w-new", programId = "id-Спина", hour = 18),
+                historyAt("w-other", programId = "id-p2", hour = 20),
+            ),
+        )
+        val state = AppState()
+        val (scene, clock) = repeatScene(flow, actions, workoutActions, history, state)
+        try {
+            waitForContent(scene, clock)
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByDescription("Спина: начать тренировку"))
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "«Спина» сегодня уже сделана" } }
+            clock.settle(scene)
+
+            clickNode(scene, clock, scene.nodeByText("Изменить сделанную"))
+            waitUntil(clock, scene) { state.screen == AppScreen.EditPast }
+            clock.settle(scene)
+
+            assertEquals(0, workoutActions.startCalls)
+            assertNull(state.repeatProgramId)
+            assertEquals("w-new", state.summaryWorkoutId)
+            assertEquals(
+                listOf(
+                    "Home",
+                    "Home/History",
+                    "Home/History/Summary:w-new",
+                    "Home/History/Summary:w-new/EditPast:w-new",
+                ),
+                state.screenPaths,
+            )
+
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Summary, state.screen)
+            assertEquals(listOf("Home", "Home/History", "Home/History/Summary:w-new"), state.screenPaths)
+
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.History, state.screen)
+            assertEquals(listOf("Home", "Home/History"), state.screenPaths)
+
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Home, state.screen)
+            assertEquals(listOf("Home"), state.screenPaths)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun repeatSheetBackAndOutsideTapCloseWithoutStarting(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(repeatProgram("Спина")))
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions()
+        val history = MutableStateFlow(listOf(historyAt("w1", programId = "id-Спина")))
+        val state = AppState()
+        val (scene, clock) = repeatScene(flow, actions, workoutActions, history, state)
+        try {
+            waitForContent(scene, clock)
+            clock.settle(scene)
+
+            clickNode(scene, clock, scene.nodeByDescription("Спина: начать тренировку"))
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "«Спина» сегодня уже сделана" } }
+            clock.settle(scene)
+            state.back()
+            clock.settle(scene)
+            assertNull(state.repeatProgramId)
+            assertEquals(0, workoutActions.startCalls)
+            assertFalse(scene.nodes().any { it.text() == "«Спина» сегодня уже сделана" })
+
+            clickNode(scene, clock, scene.nodeByDescription("Спина: начать тренировку"))
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "«Спина» сегодня уже сделана" } }
+            clock.settle(scene)
+            clock.click(scene, 20f, 20f)
+            clock.settle(scene)
+            assertNull(state.repeatProgramId)
+            assertEquals(0, workoutActions.startCalls)
+            assertEquals(AppScreen.Home, state.screen)
+            assertFalse(scene.nodes().any { it.text() == "«Спина» сегодня уже сделана" })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun programStartAndReminderUseTheRepeatSheet(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(repeatProgram("Спина")))
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions()
+        val history = MutableStateFlow(listOf(historyAt("w1", programId = "id-Спина")))
+        val state = AppState()
+        val (scene, clock) = repeatScene(flow, actions, workoutActions, history, state)
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+
+            clickNode(scene, clock, scene.nodeByText("Начать тренировку"))
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "«Спина» сегодня уже сделана" } }
+            clock.settle(scene)
+            assertEquals(0, workoutActions.startCalls)
+            assertEquals("id-Спина", state.repeatProgramId)
+
+            clickNode(scene, clock, scene.nodeByText("Начать ещё одну"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Workout }
+            assertEquals(1, workoutActions.startCalls)
+        } finally {
+            scene.closeFrames()
+        }
+
+        val flow2 = MutableStateFlow(listOf(repeatProgram("Спина")))
+        val actions2 = FakeActions(flow2)
+        val workoutActions2 = FakeWorkoutActions()
+        val history2 = MutableStateFlow(listOf(historyAt("w1", programId = "id-Спина")))
+        val state2 = AppState()
+        val request = mutableStateOf<String?>("id-Спина")
+        val handled = mutableListOf<String>()
+        val (scene2, clock2) = repeatScene(
+            flow2,
+            actions2,
+            workoutActions2,
+            history2,
+            state2,
+            startProgramId = { request.value },
+            onStartProgramHandled = { request.value?.let { handled += it } },
+        )
+        try {
+            waitForContent(scene2, clock2)
+            waitUntil(clock2, scene2) {
+                handled == listOf("id-Спина") &&
+                    scene2.nodes().any { it.text() == "«Спина» сегодня уже сделана" }
+            }
+            clock2.settle(scene2)
+            assertEquals(AppScreen.Home, state2.screen)
+            assertEquals("id-Спина", state2.repeatProgramId)
+            assertEquals(0, workoutActions2.startCalls)
+        } finally {
+            scene2.closeFrames()
+        }
+    }
+
+    @Test
+    fun fourWorkoutsTodayStartAndFiveShowTheLimit(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(repeatProgram("Спина")))
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions()
+        val history = MutableStateFlow(
+            listOf("w1", "w2", "w3", "w4").map { historyAt(it, programId = "id-other") },
+        )
+        val state = AppState()
+        val (scene, clock) = repeatScene(flow, actions, workoutActions, history, state)
+        try {
+            waitForContent(scene, clock)
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByDescription("Спина: начать тренировку"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Workout }
+            assertEquals(1, workoutActions.startCalls)
+            assertNull(state.repeatProgramId)
+        } finally {
+            scene.closeFrames()
+        }
+
+        val flow2 = MutableStateFlow(listOf(repeatProgram("Спина")))
+        val actions2 = FakeActions(flow2)
+        val workoutActions2 = FakeWorkoutActions()
+        val history2 = MutableStateFlow(
+            listOf("w1", "w2", "w3", "w4").map { historyAt(it, programId = "id-other") } +
+                historyAt("w5", programId = "id-Спина"),
+        )
+        val state2 = AppState()
+        val (scene2, clock2) = repeatScene(flow2, actions2, workoutActions2, history2, state2)
+        try {
+            waitForContent(scene2, clock2)
+            clock2.settle(scene2)
+            clickNode(scene2, clock2, scene2.nodeByDescription("Спина: начать тренировку"))
+            val limit = "Сегодня уже 5 тренировок. Больше за день добавить нельзя."
+            waitUntil(clock2, scene2) { scene2.nodes().any { it.text() == limit } }
+            clock2.settle(scene2)
+            assertEquals(0, workoutActions2.startCalls)
+            assertEquals(AppScreen.Home, state2.screen)
+            assertNull(state2.repeatProgramId)
+            assertFalse(scene2.nodes().any { it.text() == "«Спина» сегодня уже сделана" })
+        } finally {
+            scene2.closeFrames()
+        }
+    }
+
+    @Test
+    fun dailyLimitMessageInEnglish(): Unit = withLocale(Locale.ENGLISH) {
+        val flow = MutableStateFlow(listOf(repeatProgram("Back")))
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions()
+        val history = MutableStateFlow(
+            listOf("w1", "w2", "w3", "w4", "w5").map { historyAt(it, programId = "id-other") },
+        )
+        val state = AppState()
+        val (scene, clock) = repeatScene(flow, actions, workoutActions, history, state)
+        try {
+            waitForContent(scene, clock)
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByDescription("Back: start the workout"))
+            val limit = "You already have 5 workouts today. No more can be added."
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == limit } }
+            assertEquals(0, workoutActions.startCalls)
+            assertEquals(AppScreen.Home, state.screen)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun yesterdayWorkoutsDoNotCount(): Unit = withLocale(ru) {
+        val yesterday = LocalDate(2026, 12, 23)
+        val flow = MutableStateFlow(listOf(repeatProgram("Спина")))
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions()
+        val history = MutableStateFlow(
+            listOf("w1", "w2", "w3", "w4").map { historyAt(it, date = yesterday) } +
+                historyAt("w5", programId = "id-Спина", date = yesterday),
+        )
+        val state = AppState()
+        val (scene, clock) = repeatScene(flow, actions, workoutActions, history, state)
+        try {
+            waitForContent(scene, clock)
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByDescription("Спина: начать тренировку"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Workout }
+            assertEquals(1, workoutActions.startCalls)
+            assertNull(state.repeatProgramId)
+            assertFalse(scene.nodes().any { it.text().contains("Больше за день") })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun deletedWorkoutDoesNotCount(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(repeatProgram("Спина")))
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions()
+        workoutActions.finishedFlow.value = fakeFinished(
+            id = "w5",
+            programId = "id-Спина",
+            name = "Спина",
+            items = listOf(
+                fakeWorkoutItem(
+                    "i-row",
+                    "row",
+                    sets = listOf(fakeWeightSet("s1", 60_000, 8)),
+                    done = true,
+                ),
+            ),
+        )
+        val gate = CompletableDeferred<Unit>()
+        workoutActions.deleteFinishedGate = gate
+        val history = MutableStateFlow(
+            listOf("w1", "w2", "w3", "w4").map { historyAt(it, programId = "id-other") } +
+                historyAt("w5", programId = "id-Спина"),
+        )
+        val state = AppState().apply {
+            openHistory()
+            openPastWorkout("w5")
+        }
+        val (scene, clock) = repeatScene(flow, actions, workoutActions, history, state)
+        try {
+            waitForContent(scene, clock)
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "Что сделано" } }
+            clock.settle(scene)
+
+            clickNode(scene, clock, scene.nodeByDescription("Меню"))
+            waitUntil(clock, scene) { state.menu == ProgramMenu.MAIN }
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByText("Удалить тренировку"))
+            waitUntil(clock, scene) { state.menu == ProgramMenu.ASK_DELETE }
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByText("Удалить"))
+            clock.render(scene)
+            assertEquals(1, workoutActions.deleteFinishedCalls)
+            assertTrue(history.value.any { it.id == "w5" }, "History still has the workout")
+
+            state.goHome()
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByDescription("Спина: начать тренировку"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Workout }
+            assertEquals(1, workoutActions.startCalls)
+            assertNull(state.repeatProgramId)
+
+            gate.complete(Unit)
+            clock.settle(scene)
+            assertEquals(1, workoutActions.deleteFinishedCalls)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun runningWorkoutOpensWithoutQuestionFromReminder(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(repeatProgram("Спина")))
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout(
+                id = "w-run",
+                programId = "id-Спина",
+                name = "Спина",
+                items = listOf(fakeWorkoutItem("i-row", "row")),
+            )
+        }
+        val history = MutableStateFlow(
+            listOf("w1", "w2", "w3", "w4").map { historyAt(it, programId = "id-other") } +
+                historyAt("w5", programId = "id-Спина"),
+        )
+        val state = AppState()
+        val request = mutableStateOf<String?>("id-Спина")
+        var handled = 0
+        val (scene, clock) = repeatScene(
+            flow,
+            actions,
+            workoutActions,
+            history,
+            state,
+            startProgramId = { request.value },
+            onStartProgramHandled = { handled += 1 },
+        )
+        try {
+            waitForContent(scene, clock)
+            waitUntil(clock, scene) { handled == 1 && state.screen == AppScreen.Workout }
+            clock.settle(scene)
+            assertEquals("w-run", state.workoutId)
+            assertEquals(0, workoutActions.startCalls)
+            assertNull(state.repeatProgramId)
+            assertFalse(
+                scene.nodes().any { it.text() == "Сегодня уже 5 тренировок. Больше за день добавить нельзя." },
+            )
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun lateHistoryKeepsTapAndStartsOnce(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(repeatProgram("Спина")))
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions()
+        val history = MutableSharedFlow<List<HistoryWorkout>>(replay = 1)
+        val state = AppState()
+        val (scene, clock) = repeatScene(flow, actions, workoutActions, history, state)
+        try {
+            waitForContent(scene, clock)
+            clock.settle(scene)
+            val play = scene.nodeByDescription("Спина: начать тренировку")
+            clickNode(scene, clock, play)
+            clickNode(scene, clock, play)
+            repeat(10) { clock.render(scene) }
+            assertEquals(0, workoutActions.startCalls, "Started before the history arrived")
+            assertEquals(AppScreen.Home, state.screen)
+
+            history.tryEmit(emptyList())
+            waitUntil(clock, scene) { state.screen == AppScreen.Workout }
+            clock.settle(scene)
+            assertEquals(1, workoutActions.startCalls)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun lateHistoryShowsTheRepeatSheetAfterArrival(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(repeatProgram("Спина")))
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions()
+        val history = MutableSharedFlow<List<HistoryWorkout>>(replay = 1)
+        val state = AppState()
+        val (scene, clock) = repeatScene(flow, actions, workoutActions, history, state)
+        try {
+            waitForContent(scene, clock)
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByDescription("Спина: начать тренировку"))
+            repeat(10) { clock.render(scene) }
+            assertEquals(0, workoutActions.startCalls)
+            assertNull(state.repeatProgramId)
+
+            history.tryEmit(listOf(historyAt("w1", programId = "id-Спина")))
+            waitUntil(clock, scene) {
+                scene.nodes().any { it.text() == "«Спина» сегодня уже сделана" }
+            }
+            clock.settle(scene)
+            assertEquals(0, workoutActions.startCalls)
+            assertEquals("id-Спина", state.repeatProgramId)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun repeatSheetSurvivesRestore(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(repeatProgram("Спина")))
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions()
+        val historyList = listOf(historyAt("w1", programId = "id-Спина"))
+        val state = AppState()
+        val (scene, clock) = repeatScene(flow, actions, workoutActions, flowOf(historyList), state)
+        var saved: Any? = null
+        try {
+            waitForContent(scene, clock)
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByDescription("Спина: начать тренировку"))
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == "«Спина» сегодня уже сделана" } }
+            clock.settle(scene)
+            saved = with(AppState.Saver) {
+                with(SaverScope { true }) { save(state) }
+            }
+        } finally {
+            scene.closeFrames()
+        }
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+        assertEquals("id-Спина", restored.repeatProgramId)
+        val flow2 = MutableStateFlow(listOf(repeatProgram("Спина")))
+        val actions2 = FakeActions(flow2)
+        val (scene2, clock2) = repeatScene(
+            flow2,
+            actions2,
+            workoutActions,
+            flowOf(historyList),
+            restored,
+        )
+        try {
+            waitForContent(scene2, clock2)
+            waitUntil(clock2, scene2) {
+                scene2.nodes().any { it.text() == "«Спина» сегодня уже сделана" }
+            }
+            clock2.settle(scene2)
+            clickNode(scene2, clock2, scene2.nodeByText("Начать ещё одну"))
+            waitUntil(clock2, scene2) { restored.screen == AppScreen.Workout }
+            assertEquals(1, workoutActions.startCalls)
+        } finally {
+            scene2.closeFrames()
+        }
+    }
+
+    @Test
+    fun repeatSheetClosesWhenProgramWorkoutOrDayDisappears(): Unit = withLocale(ru) {
+        val title = "«Спина» сегодня уже сделана"
+        val flow = MutableStateFlow(listOf(repeatProgram("Спина")))
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions()
+        val history = MutableStateFlow(listOf(historyAt("w1", programId = "id-Спина")))
+        val state = AppState().apply { showRepeatWorkout("id-Спина") }
+        val (scene, clock) = repeatScene(flow, actions, workoutActions, history, state)
+        try {
+            waitForContent(scene, clock)
+            waitUntil(clock, scene) { scene.nodes().any { it.text() == title } }
+            clock.settle(scene)
+
+            flow.value = emptyList()
+            clock.settle(scene)
+            assertNull(state.repeatProgramId)
+            assertFalse(scene.nodes().any { it.text() == title })
+        } finally {
+            scene.closeFrames()
+        }
+
+        val flow2 = MutableStateFlow(listOf(repeatProgram("Спина")))
+        val actions2 = FakeActions(flow2)
+        val history2 = MutableStateFlow(listOf(historyAt("w1", programId = "id-Спина")))
+        val state2 = AppState().apply { showRepeatWorkout("id-Спина") }
+        val (scene2, clock2) = repeatScene(flow2, actions2, workoutActions, history2, state2)
+        try {
+            waitForContent(scene2, clock2)
+            waitUntil(clock2, scene2) { scene2.nodes().any { it.text() == title } }
+            clock2.settle(scene2)
+
+            history2.value = emptyList()
+            clock2.settle(scene2)
+            assertNull(state2.repeatProgramId)
+            assertFalse(scene2.nodes().any { it.text() == title })
+        } finally {
+            scene2.closeFrames()
+        }
+
+        val flow3 = MutableStateFlow(listOf(repeatProgram("Спина")))
+        val actions3 = FakeActions(flow3)
+        val history3 = MutableStateFlow(listOf(historyAt("w1", programId = "id-Спина")))
+        val state3 = AppState().apply { showRepeatWorkout("id-Спина") }
+        val currentToday = mutableStateOf(today)
+        val (scene3, clock3) = repeatScene(
+            flow3,
+            actions3,
+            workoutActions,
+            history3,
+            state3,
+            todayValue = { currentToday.value },
+        )
+        try {
+            waitForContent(scene3, clock3)
+            waitUntil(clock3, scene3) { scene3.nodes().any { it.text() == title } }
+            clock3.settle(scene3)
+
+            currentToday.value = LocalDate(2026, 12, 25)
+            clock3.settle(scene3)
+            assertNull(state3.repeatProgramId)
+            assertFalse(scene3.nodes().any { it.text() == title })
+        } finally {
+            scene3.closeFrames()
+        }
+    }
+
+    @Test
+    fun repeatWorkoutRu() = screenshots("repeat-workout-ru") {
+        RepeatWorkoutContent("Спина")
+    }
+
+    @Test
+    fun repeatWorkoutEn() = screenshots(
+        name = "repeat-workout-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        RepeatWorkoutContent("Back")
+    }
+
+    @Test
+    fun repeatWorkoutLongRu() = screenshots(
+        name = "repeat-workout-long-ru",
+        screens = listOf(TestScreen.NARROW, TestScreen.NORMAL),
+    ) {
+        RepeatWorkoutContent("Спина, ноги и пресс: длинная тренировка на всю неделю")
+    }
+
+    @Composable
+    private fun RepeatWorkoutContent(programName: String) {
+        val dark = BybbTheme.colors == DarkBybbColors
+        val flow = remember {
+            MutableStateFlow(listOf(repeatProgram(programName)))
+        }
+        val actions = remember { FakeActions(flow) }
+        val workoutActions = remember { FakeWorkoutActions() }
+        val history = remember {
+            flowOf(listOf(historyAt("w1", programId = "id-$programName", name = programName)))
+        }
+        val state = remember { AppState().apply { showRepeatWorkout("id-$programName") } }
+        BybbApp(
+            state = state,
+            programs = flow,
+            ownExercises = noOwn,
+            actions = actions,
+            createExercise = noCreateExercise,
+            today = today,
+            dark = dark,
+            workout = workoutActions.workoutFlow,
+            exerciseNotes = workoutActions.notesFlow,
+            workoutActions = workoutActions,
+            now = { workoutNow },
+            history = history,
+        )
+    }
+
     private fun waitForContent(scene: ImageComposeScene, clock: Clock) {
         var content = false
         repeat(20) {
@@ -10353,6 +11709,24 @@ class BybbAppTest {
     private fun SemanticsNode.center(): Offset {
         val rect = boundsInRoot
         return Offset(rect.center.x, rect.center.y)
+    }
+
+    private fun figurePixels(scene: ImageComposeScene, clock: Clock): List<Int> {
+        val bounds = scene.nodeByDescription("Название программы").boundsInRoot
+        val image = clock.render(scene)
+        val x0 = (bounds.right + 10f).toInt().coerceIn(0, image.width - 1)
+        val x1 = (bounds.right + 120f).toInt().coerceIn(0, image.width - 1)
+        val y0 = (bounds.center.y - 40f).toInt().coerceIn(0, image.height - 1)
+        val y1 = (bounds.center.y + 40f).toInt().coerceIn(0, image.height - 1)
+        return Bitmap.makeFromImage(image).use { bitmap ->
+            buildList {
+                for (y in y0..y1) {
+                    for (x in x0..x1) {
+                        add(bitmap.getColor(x, y))
+                    }
+                }
+            }
+        }
     }
 
     private fun ImageComposeScene.nodeContaining(text: String): SemanticsNode =

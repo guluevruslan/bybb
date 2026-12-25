@@ -63,10 +63,12 @@ class HistoryAppTest {
         color: ProgramColor = ProgramColor.MAIN.first(),
         date: LocalDate = LocalDate(2026, 12, 24),
         minutes: Int = 58,
+        hour: Int = 18,
     ): HistoryWorkout {
         val month = (date.month.ordinal + 1).toString().padStart(2, '0')
         val day = date.day.toString().padStart(2, '0')
-        val startedAt = Instant.parse("${date.year}-$month-${day}T18:00:00Z")
+        val hourText = hour.toString().padStart(2, '0')
+        val startedAt = Instant.parse("${date.year}-$month-${day}T$hourText:00:00Z")
         return HistoryWorkout(
             id = id,
             name = name,
@@ -1177,6 +1179,115 @@ class HistoryAppTest {
             // The note still opens on a fresh summary.
             h.state.openSummaryNote("Новая")
             assertTrue(h.state.summaryNoteOpen)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun daySheetOpensBackClosesItAndARowOpensWorkout() = withLocale(ru) {
+        val history = listOf(
+            historyWorkout(
+                "late",
+                name = "Ноги",
+                color = ProgramColor(0xC4232A),
+                minutes = 30,
+                hour = 18,
+            ),
+            historyWorkout(
+                "early",
+                name = "Спина",
+                color = ProgramColor(0x1F3FD6),
+                minutes = 58,
+                hour = 8,
+            ),
+        )
+        val finishedFlow = MutableStateFlow<FinishedWorkout?>(
+            finished("late", "Ноги", minutes = 30),
+        )
+        val h = Harness(
+            state = AppState().apply { openHistory() },
+            history = MutableStateFlow(history),
+            finishedFlow = finishedFlow,
+        )
+        try {
+            h.waitForContent()
+            h.clock.settle(h.scene)
+            h.clickNode(h.scene.nodeByDescription("24 декабря: Спина, Ноги"))
+            h.waitUntil { h.state.historyDay == LocalDate(2026, 12, 24) }
+            h.clock.settle(h.scene)
+            assertTrue(h.scene.nodes().any { it.text() == "24 декабря" })
+            assertTrue(h.scene.nodes().any { it.text() == "Спина 58 минут" })
+            assertTrue(h.scene.nodes().any { it.text() == "Ноги 30 минут" })
+
+            // Back closes the sheet and keeps History open.
+            h.state.back()
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.History, h.state.screen)
+            assertNull(h.state.historyDay)
+            assertFalse(h.scene.nodes().any { it.text() == "Спина 58 минут" })
+
+            // A row of the sheet opens the workout.
+            h.clickNode(h.scene.nodeByDescription("24 декабря: Спина, Ноги"))
+            h.waitUntil { h.state.historyDay == LocalDate(2026, 12, 24) }
+            h.clock.settle(h.scene)
+            h.clickNode(h.scene.nodeByText("Ноги 30 минут"))
+            h.waitUntil { h.state.screen == AppScreen.Summary }
+            h.waitUntil { h.scene.nodes().any { it.text() == "Что сделано" } }
+            h.clock.settle(h.scene)
+            assertEquals("late", h.state.summaryWorkoutId)
+            assertNull(h.state.historyDay)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun daySheetSurvivesRestoreAndClosesWhenFewerThanTwoWorkoutsRemain() = withLocale(ru) {
+        val state = AppState().apply {
+            openHistory()
+            openHistoryDay(LocalDate(2026, 12, 24))
+        }
+        assertEquals(LocalDate(2026, 12, 24), state.historyDay)
+        val saved = with(AppState.Saver) {
+            with(androidx.compose.runtime.saveable.SaverScope { true }) { save(state) }
+        }
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+        assertEquals(AppScreen.History, restored.screen)
+        assertEquals(LocalDate(2026, 12, 24), restored.historyDay)
+
+        val historyFlow = MutableStateFlow(
+            listOf(
+                historyWorkout(
+                    "late",
+                    name = "Ноги",
+                    color = ProgramColor(0xC4232A),
+                    minutes = 30,
+                    hour = 18,
+                ),
+                historyWorkout(
+                    "early",
+                    name = "Спина",
+                    color = ProgramColor(0x1F3FD6),
+                    minutes = 58,
+                    hour = 8,
+                ),
+            ),
+        )
+        val h = Harness(state = restored, history = historyFlow)
+        try {
+            h.waitForContent()
+            h.waitUntil { h.scene.nodes().any { it.text() == "Спина 58 минут" } }
+            h.clock.settle(h.scene)
+            assertTrue(h.scene.nodes().any { it.text() == "24 декабря" })
+
+            // When only one workout is left the sheet closes by itself.
+            historyFlow.value = historyFlow.value.filterNot { it.id == "late" }
+            h.waitUntil { restored.historyDay == null }
+            h.clock.settle(h.scene)
+            assertNull(restored.historyDay)
+            assertFalse(h.scene.nodes().any { it.text() == "Спина 58 минут" })
+            assertEquals(AppScreen.History, restored.screen)
         } finally {
             h.close()
         }

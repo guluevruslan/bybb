@@ -451,7 +451,7 @@ class PastEditAppTest {
                 group = if (activity) null else new.group,
                 kind = if (activity) SetKind.TIME else new.kind,
                 equipment = Equipment.NONE,
-                move = new.move ?: if (activity) "yoga" else "row",
+                move = new.move ?: "none",
                 nameEn = new.name,
                 nameRu = new.name,
                 synonyms = emptyList(),

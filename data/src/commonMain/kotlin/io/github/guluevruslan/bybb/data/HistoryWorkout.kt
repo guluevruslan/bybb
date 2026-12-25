@@ -7,6 +7,7 @@ import kotlinx.datetime.UtcOffset
 /** A finished workout as the history calendar and list need it. */
 data class HistoryWorkout(
     val id: String,
+    val programId: String? = null,
     val name: String,
     val color: ProgramColor,
     override val startedAt: Instant,

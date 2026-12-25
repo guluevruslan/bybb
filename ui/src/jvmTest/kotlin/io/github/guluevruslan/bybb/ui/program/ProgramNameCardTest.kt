@@ -75,6 +75,7 @@ class ProgramNameCardTest {
                 onColor = {},
                 onColorSheet = {},
                 onSchedule = {},
+                onMove = { _, _ -> },
                 onAddItem = {},
                 onItem = {},
                 onCreate = onCreate,

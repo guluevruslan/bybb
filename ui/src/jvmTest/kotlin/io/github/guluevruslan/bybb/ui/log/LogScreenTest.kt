@@ -4,6 +4,8 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -50,7 +52,9 @@ class LogScreenTest {
     )
 
     private fun slots(current: String = "3", logged: List<String> = listOf("60×8", "60×8")) = buildList {
-        logged.takeLast(3).forEach { add(LogSlot(it, LogSlotKind.LOGGED)) }
+        logged.forEachIndexed { index, text ->
+            add(LogSlot(text, LogSlotKind.LOGGED, "set-${index + 1}"))
+        }
         add(LogSlot(current, LogSlotKind.CURRENT))
         var next = current.toIntOrNull()?.plus(1) ?: 1
         while (size < 4) {
@@ -68,9 +72,30 @@ class LogScreenTest {
         val timer: MutableState<SetTimer?> = mutableStateOf(null),
         val prepSeconds: Int = 5,
         val extendSeconds: Int = 10,
+        val showWarmUp: MutableState<Boolean> = mutableStateOf(true),
         val at: MutableState<Instant>,
+        val slots: MutableState<List<LogSlot>>? = null,
         val fired: MutableList<String> = mutableListOf(),
     )
+
+    private class Clock {
+        var time = 0L
+            private set
+
+        fun render(scene: ImageComposeScene) {
+            time += 16_000_000L
+            scene.frame(time)
+        }
+
+        fun click(scene: ImageComposeScene, node: SemanticsNode) {
+            scene.click(node.boundsInRoot.center.x, node.boundsInRoot.center.y) { render(it) }
+        }
+
+        // Renders frames for 320 ms so that a layer change settles before the next check.
+        fun settle(scene: ImageComposeScene) {
+            repeat(20) { render(scene) }
+        }
+    }
 
     private fun scene(
         host: Host,
@@ -78,6 +103,7 @@ class LogScreenTest {
         last: String? = "Прошлый раз, 21 декабря: 60×8, 60×8",
         slotList: List<LogSlot> = slots(),
         workoutName: String = "Спина и ноги",
+        clock: Clock? = null,
     ): ImageComposeScene = testScene(width = 390, height = 844, density = Density(1f)) {
         BybbTheme(dark = false) {
             LogScreen(
@@ -86,7 +112,7 @@ class LogScreenTest {
                     move = FigureMove.ROW,
                     last = last,
                     header = LogHeader(workoutName, startedAt),
-                    slots = slotList,
+                    slots = host.slots?.value ?: slotList,
                     draft = host.draft.value,
                     canCorrect = host.canCorrect.value,
                     note = host.note.value,
@@ -95,6 +121,7 @@ class LogScreenTest {
                     timer = host.timer.value,
                     prepSeconds = host.prepSeconds,
                     extendSeconds = host.extendSeconds,
+                    showWarmUp = host.showWarmUp.value,
                 ),
                 onBack = { host.fired += "back" },
                 onCard = { host.fired += "card" },
@@ -104,6 +131,7 @@ class LogScreenTest {
                 },
                 onLog = { host.fired += "log" },
                 onCorrect = { host.fired += "correct" },
+                onCorrectSet = { host.fired += "correctSet:$it" },
                 onNote = {
                     host.note.value = it
                     host.fired += "note:$it"
@@ -121,7 +149,11 @@ class LogScreenTest {
             )
         }
     }.also { scene ->
-        render(scene)
+        if (clock != null) {
+            repeat(4) { clock.render(scene) }
+        } else {
+            render(scene)
+        }
     }
 
     private fun render(scene: ImageComposeScene, frames: Int = 4) {
@@ -607,6 +639,52 @@ class LogScreenTest {
     }
 
     @Test
+    fun correctionButtonTakesTheWholeWidthWhenWarmUpIsHidden() = withLocale(ru) {
+        val working = WorkoutSet(
+            id = "s2",
+            values = SetValues(weightGrams = 62_500, reps = 8),
+            warmUp = false,
+        )
+        data class Case(val draft: LogDraft, val label: String)
+        val cases = listOf(
+            Case(draft(), "Исправить прошлый"),
+            Case(draft().startCorrection(working), "Не исправлять"),
+            Case(draft().afterStop(working, listOf(working), emptyList()), "Удалить подход"),
+        )
+        for (case in cases) {
+            val host = Host(
+                draft = mutableStateOf(case.draft),
+                showWarmUp = mutableStateOf(false),
+                at = mutableStateOf(nowAt),
+            )
+            val scene = scene(host)
+            try {
+                assertFalse(scene.nodes().any { it.text() == "Разминка" })
+                val rect = scene.nodeByText(case.label).boundsInRoot
+                assertEquals(16f, rect.left, 1f, "${case.label} does not start on the content line")
+                assertEquals(374f, rect.right, 1f, "${case.label} does not end on the content line")
+                assertEquals(44f, rect.height, 1f, "${case.label} height changed")
+            } finally {
+                scene.closeFrames()
+            }
+        }
+
+        val bothHost = Host(
+            draft = mutableStateOf(draft()),
+            at = mutableStateOf(nowAt),
+        )
+        val bothScene = scene(bothHost)
+        try {
+            val warmUp = bothScene.nodeByText("Разминка").boundsInRoot
+            val correct = bothScene.nodeByText("Исправить прошлый").boundsInRoot
+            assertEquals(warmUp.height, correct.height, 1f)
+            assertTrue(warmUp.right < correct.left, "Buttons overlap: $warmUp, $correct")
+        } finally {
+            bothScene.closeFrames()
+        }
+    }
+
+    @Test
     fun openKeypadShowsFieldNumberKeypadAndMainButtonTogether() = withLocale(ru) {
         val screens = listOf(
             Triple(320, 640, 1f),
@@ -639,6 +717,7 @@ class LogScreenTest {
                         onDraft = { host.draft.value = it },
                         onLog = {},
                         onCorrect = {},
+                        onCorrectSet = {},
                         onNote = {},
                         onExtend = {},
                         onSkip = {},
@@ -1176,6 +1255,235 @@ class LogScreenTest {
         }
     }
 
+    @Test
+    fun loggedSlotsAreButtonsWithEditDescriptionsInBothLanguages() {
+        data class Case(val locale: Locale, val set: String, val warmUp: String)
+        val cases = listOf(
+            Case(ru, "20×10: исправить", "20×10, разминка: исправить"),
+            Case(en, "20×10: correct", "20×10, warm-up: correct"),
+        )
+        for (case in cases) {
+            withLocale(case.locale) {
+                val slotList = listOf(
+                    LogSlot("20×10", LogSlotKind.WARM_UP, "s1"),
+                    LogSlot("20×10", LogSlotKind.LOGGED, "s2"),
+                    LogSlot("3", LogSlotKind.CURRENT),
+                    LogSlot("4", LogSlotKind.NEXT),
+                )
+                val host = Host(draft = mutableStateOf(draft()), at = mutableStateOf(nowAt))
+                val scene = scene(host, slotList = slotList)
+                try {
+                    val warmUp = scene.nodeByDescription(case.warmUp)
+                    assertEquals(
+                        Role.Button,
+                        warmUp.config.valueOrNull(SemanticsProperties.Role),
+                    )
+                    val set = scene.nodes().first { it.description() == case.set }
+                    assertEquals(Role.Button, set.config.valueOrNull(SemanticsProperties.Role))
+                    assertEquals(42f, set.boundsInRoot.height, 1f)
+                    scene.clickNode(set)
+                    assertTrue(
+                        "correctSet:s2" in host.fired,
+                        "Logged slot tap did not fire: ${host.fired}",
+                    )
+                    host.fired.clear()
+                    scene.clickNode(warmUp)
+                    assertTrue(
+                        "correctSet:s1" in host.fired,
+                        "Warm-up slot tap did not fire: ${host.fired}",
+                    )
+                } finally {
+                    scene.closeFrames()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun correctingWarmUpSlotKeepsItsDescription() = withLocale(ru) {
+        val set = WorkoutSet("s1", SetValues(weightGrams = 20_000, reps = 10), warmUp = true)
+        val slotList = buildLogSlots(
+            logged = listOf(LoggedSlotItem("s1", "20×10", warmUp = true)),
+            nextWorkingNumber = 1,
+            correctingSetId = "s1",
+        )
+        val host = Host(
+            draft = mutableStateOf(draft().startCorrection(set)),
+            at = mutableStateOf(nowAt),
+        )
+        val scene = scene(host, slotList = slotList)
+        try {
+            val node = scene.nodeByDescription("20×10, разминка: исправить")
+            scene.clickNode(node)
+            assertTrue("correctSet:s1" in host.fired, "Correcting slot tap did not fire: ${host.fired}")
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun slotsAreNotClickableWithRunningTimerOrAfterStop() {
+        withLocale(ru) {
+            val timer = SetTimer(
+                goalSeconds = 75,
+                meters = null,
+                warmUp = false,
+                countsFrom = nowAt,
+            )
+            val timerHost = Host(
+                draft = mutableStateOf(draft(kind = SetKind.TIME, values = SetValues(seconds = 75))),
+                timer = mutableStateOf(timer),
+                at = mutableStateOf(nowAt),
+            )
+            val timerSlots = listOf(
+                LogSlot("75", LogSlotKind.LOGGED, "s1"),
+                LogSlot("2", LogSlotKind.CURRENT),
+                LogSlot("3", LogSlotKind.NEXT),
+                LogSlot("4", LogSlotKind.NEXT),
+            )
+            val timerScene = scene(timerHost, slotList = timerSlots)
+            try {
+                assertTrue(timerScene.nodes().any { it.text() == "Стоп и записать" })
+                assertFalse(timerScene.nodes().any { it.description() == "75: исправить" })
+                val slot = timerScene.nodes().first { it.text() == "75" }
+                timerScene.clickNode(slot)
+                assertTrue(
+                    timerHost.fired.none { it.startsWith("correctSet") },
+                    "A slot fired while the timer runs: ${timerHost.fired}",
+                )
+            } finally {
+                timerScene.closeFrames()
+            }
+
+            val sets = listOf(
+                WorkoutSet("s1", SetValues(seconds = 75), warmUp = false),
+                WorkoutSet("s2", SetValues(seconds = 76), warmUp = false),
+                WorkoutSet("s3", SetValues(seconds = 77), warmUp = false),
+            )
+            val stopped = draft(kind = SetKind.TIME, values = SetValues(seconds = 75))
+                .afterStop(sets.last(), sets, emptyList())
+            val stoppedHost = Host(draft = mutableStateOf(stopped), at = mutableStateOf(nowAt))
+            val stoppedSlots = buildLogSlots(
+                logged = listOf(
+                    LoggedSlotItem("s1", "1:15", false),
+                    LoggedSlotItem("s2", "1:16", false),
+                    LoggedSlotItem("s3", "1:17", false),
+                ),
+                nextWorkingNumber = 3,
+                correctingSetId = "s3",
+            )
+            val stoppedScene = scene(stoppedHost, slotList = stoppedSlots)
+            try {
+                assertTrue(stoppedScene.nodes().any { it.text() == "Удалить подход" })
+                assertFalse(stoppedScene.nodes().any { it.description() == "1:17: исправить" })
+                val slot = stoppedScene.nodes().first { it.text() == "1:16" }
+                stoppedScene.clickNode(slot)
+                assertTrue(
+                    stoppedHost.fired.none { it.startsWith("correctSet") },
+                    "A slot fired after a stopped timer: ${stoppedHost.fired}",
+                )
+            } finally {
+                stoppedScene.closeFrames()
+            }
+        }
+    }
+
+    @Test
+    fun sixSetsScrollToCurrentAndFirstSetIsReachableAndCorrectable() = withLocale(ru) {
+        val logged = (1..6).map { LoggedSlotItem("s$it", "60×$it", false) }
+        val slotList = buildLogSlots(logged, nextWorkingNumber = 7, correctingSetId = null)
+        val host = Host(draft = mutableStateOf(draft()), at = mutableStateOf(nowAt))
+        val clock = Clock()
+        val scene = scene(host, slotList = slotList, clock = clock)
+        try {
+            val last = scene.nodeByDescription("60×6: исправить")
+            assertEquals(83.5f, last.boundsInRoot.width, 1f, "A slot cell width changed")
+            assertEquals(42f, last.boundsInRoot.height, 1f, "A slot cell height changed")
+            val current = scene.nodeByText("7")
+            assertTrue(
+                current.boundsInRoot.left > last.boundsInRoot.right,
+                "CURRENT is not after the last logged set",
+            )
+            assertTrue(
+                current.boundsInRoot.right <= 374f + 1f,
+                "CURRENT is not the last visible cell: ${current.boundsInRoot}",
+            )
+            assertTrue(
+                scene.nodes().none {
+                    it.description() == "60×1: исправить" && it.boundsInRoot.width > 0f
+                },
+                "The first set is visible before scrolling",
+            )
+            val anchor = scene.nodeByText("7").center()
+            repeat(30) {
+                scene.sendPointerEvent(
+                    eventType = PointerEventType.Scroll,
+                    position = anchor,
+                    scrollDelta = Offset(-40f, 0f),
+                )
+                clock.render(scene)
+            }
+            clock.settle(scene)
+            val first = scene.nodes().firstOrNull {
+                it.description() == "60×1: исправить" &&
+                    it.boundsInRoot.width > 0f &&
+                    kotlin.math.abs(it.boundsInRoot.width - it.size.width) < 1f
+            } ?: error("The first slot did not become visible after scrolling")
+            clock.click(scene, first)
+            assertTrue(
+                "correctSet:s1" in host.fired,
+                "First slot tap did not fire: ${host.fired}",
+            )
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun openingCorrectionScrollsItsSlotIntoView() = withLocale(ru) {
+        val logged = (1..6).map { LoggedSlotItem("s$it", "60×$it", false) }
+        val slotState = mutableStateOf(
+            buildLogSlots(logged, nextWorkingNumber = 7, correctingSetId = null),
+        )
+        val host = Host(
+            draft = mutableStateOf(draft()),
+            at = mutableStateOf(nowAt),
+            slots = slotState,
+        )
+        val clock = Clock()
+        val scene = scene(host, clock = clock)
+        try {
+            val anchor = scene.nodeByText("7").center()
+            repeat(30) {
+                scene.sendPointerEvent(
+                    eventType = PointerEventType.Scroll,
+                    position = anchor,
+                    scrollDelta = Offset(-40f, 0f),
+                )
+                clock.render(scene)
+            }
+            clock.settle(scene)
+            assertTrue(
+                scene.nodes().any {
+                    it.description() == "60×1: исправить" && it.boundsInRoot.width > 0f
+                },
+            )
+            host.draft.value = draft().startCorrection(
+                WorkoutSet("s6", SetValues(weightGrams = 60_000, reps = 6), warmUp = false),
+            )
+            slotState.value = buildLogSlots(logged, nextWorkingNumber = 7, correctingSetId = "s6")
+            repeat(8) { clock.render(scene) }
+            val corrected = scene.nodes().firstOrNull {
+                it.description() == "60×6: исправить" &&
+                    it.boundsInRoot.width > 0f &&
+                    kotlin.math.abs(it.boundsInRoot.width - it.size.width) < 1f
+            } ?: error("The corrected slot was not scrolled into view")
+            assertTrue(corrected.boundsInRoot.right <= 374f + 1f)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
     private fun sizedScene(width: Int, height: Int, fontScale: Float, host: Host): ImageComposeScene =
         testScene(
             width = width,
@@ -1197,12 +1505,14 @@ class LogScreenTest {
                         canFinish = true,
                         timer = host.timer.value,
                         prepSeconds = host.prepSeconds,
+                        showWarmUp = host.showWarmUp.value,
                     ),
                     onBack = {},
                     onCard = {},
                     onDraft = { host.draft.value = it },
                     onLog = {},
                     onCorrect = {},
+                    onCorrectSet = {},
                     onNote = {},
                     onExtend = {},
                     onSkip = {},

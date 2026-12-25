@@ -75,6 +75,7 @@
     <string name="group_back">Спина</string>
     <string name="group_chest">Грудь</string>
     <string name="group_legs">Ноги</string>
+    <string name="group_glutes">Ягодицы</string>
     <string name="group_shoulders">Плечи</string>
     <string name="group_arms">Руки</string>
     <string name="group_abs">Пресс</string>
@@ -186,6 +187,7 @@
     <string name="save_changes_failed">Не удалось сохранить изменения</string>
     <string name="edit_program">Изменить программу</string>
     <string name="reorder_hint">Потяните за значок, чтобы сменить порядок.</string>
+    <string name="reorder_tap_hint">Потяните за значок, чтобы сменить порядок. Нажмите на упражнение, чтобы настроить его.</string>
     <string name="reorder_remove">%1$s: убрать</string>
     <string name="reorder_position">%1$s: место %2$d из %3$d</string>
     <string name="move_up">Переместить выше</string>
@@ -319,6 +321,7 @@
     <string name="log_save_correction">Сохранить исправление</string>
     <string name="log_warm_up">Разминка</string>
     <string name="log_correct_previous">Исправить прошлый</string>
+    <string name="log_set_edit_description">%1$s: исправить</string>
     <string name="log_do_not_correct">Не исправлять</string>
     <string name="log_note">Заметка к упражнению</string>
     <string name="card_note_title">Моя заметка</string>
@@ -438,6 +441,10 @@
     <string name="month_next">Следующий месяц</string>
     <string name="history_empty">Здесь появятся завершённые тренировки, а их дни в календаре окрасятся в цвет программы.</string>
     <string name="history_month_empty">В этом месяце тренировок не было.</string>
+    <string name="history_planned_day">%1$s, по расписанию: %2$s</string>
+    <string name="history_day_finished">%1$s: %2$s</string>
+    <string name="history_day_planned_part">%1$s, по расписанию: %2$s</string>
+    <string name="history_planned_note">Бледным отмечены дни по расписанию.</string>
     <string name="workout_summary">Итог тренировки</string>
     <string name="past_duration">Длительность</string>
     <string name="past_workout_duration">Длительность тренировки</string>
@@ -485,6 +492,10 @@
     <string name="settings_theme_system">Как в телефоне</string>
     <string name="settings_theme_light">Светлая</string>
     <string name="settings_theme_dark">Тёмная</string>
+    <string name="daily_workout_limit">Сегодня уже 5 тренировок. Больше за день добавить нельзя.</string>
+    <string name="repeat_workout_title">«%1$s» сегодня уже сделана</string>
+    <string name="repeat_workout_edit">Изменить сделанную</string>
+    <string name="repeat_workout_another">Начать ещё одну</string>
     <plurals name="seconds_count">
         <item quantity="one">%1$d секунда</item>
         <item quantity="few">%1$d секунды</item>

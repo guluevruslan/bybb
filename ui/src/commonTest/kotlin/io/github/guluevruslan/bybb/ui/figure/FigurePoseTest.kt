@@ -30,7 +30,7 @@ class FigurePoseTest {
 
     @Test
     fun limbLengthsStayConstant() {
-        for (move in FigureMove.entries) {
+        for (move in FigureMove.entries.filter { it != FigureMove.NONE }) {
             for (t in sampleTs) {
                 val geometry = figureGeometry(move, t)
 
@@ -52,7 +52,7 @@ class FigurePoseTest {
 
     @Test
     fun figureStaysInsideViewBox() {
-        for (move in FigureMove.entries) {
+        for (move in FigureMove.entries.filter { it != FigureMove.NONE }) {
             for (t in listOf(0f, 1f)) {
                 val geometry = figureGeometry(move, t)
                 val vb = geometry.viewBox
@@ -105,7 +105,7 @@ class FigurePoseTest {
 
     @Test
     fun allMovementsProducePlateGripWhenWeighted() {
-        for (move in FigureMove.entries) {
+        for (move in FigureMove.entries.filter { it != FigureMove.NONE }) {
             val geometry = figureGeometry(move, 0f)
             assertTrue(geometry.arm.size == 3, "$move arm points")
             assertTrue(geometry.leg.size >= 3, "$move leg points")

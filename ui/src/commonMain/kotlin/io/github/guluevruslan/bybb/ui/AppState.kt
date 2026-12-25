@@ -34,6 +34,7 @@ import io.github.guluevruslan.bybb.ui.past.PastTarget
 import io.github.guluevruslan.bybb.ui.past.newPastDraft
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
 import io.github.guluevruslan.bybb.ui.picker.pickerActivity
+import io.github.guluevruslan.bybb.ui.picker.pickerSearching
 import io.github.guluevruslan.bybb.ui.schedule.ReminderChoice
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleMode
@@ -44,6 +45,7 @@ import io.github.guluevruslan.bybb.ui.schedule.weekDays
 import io.github.guluevruslan.bybb.ui.settings.SettingsAppSheet
 import io.github.guluevruslan.bybb.ui.settings.SettingsDraft
 import io.github.guluevruslan.bybb.ui.settings.SettingsSheet
+import kotlinx.datetime.LocalDate
 
 enum class AppScreen {
     Home,
@@ -114,6 +116,7 @@ class AppState internal constructor(
     summaryNoteOpen: Boolean = false,
     summaryNoteDraft: String = "",
     historyMonth: YearMonth? = null,
+    historyDay: LocalDate? = null,
     pastEdit: PastEdit? = null,
     pastId: Int = 0,
     pastScrollId: Int = 0,
@@ -122,6 +125,7 @@ class AppState internal constructor(
     cardNoteExerciseId: String? = null,
     settingsDraft: SettingsDraft = SettingsDraft(),
     settingsAppSheet: SettingsAppSheet = SettingsAppSheet.NONE,
+    repeatProgramId: String? = null,
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -140,7 +144,7 @@ class AppState internal constructor(
 
     val screen: AppScreen get() = stack.last()
 
-    val canGoBack: Boolean get() = stack.size > 1 || notificationsSheet
+    val canGoBack: Boolean get() = stack.size > 1 || notificationsSheet || repeatProgramId != null
 
     var draftId: Int = draftId
 
@@ -246,6 +250,8 @@ class AppState internal constructor(
 
     var historyMonth: YearMonth? by mutableStateOf(historyMonth)
 
+    var historyDay: LocalDate? by mutableStateOf(historyDay)
+
     var pastEdit: PastEdit? by mutableStateOf(pastEdit)
         private set
 
@@ -258,6 +264,9 @@ class AppState internal constructor(
     var settingsDraft: SettingsDraft by mutableStateOf(settingsDraft)
 
     var settingsAppSheet: SettingsAppSheet by mutableStateOf(settingsAppSheet)
+        private set
+
+    var repeatProgramId: String? by mutableStateOf(repeatProgramId)
         private set
 
     private val belowCard: List<AppScreen>
@@ -470,11 +479,21 @@ class AppState internal constructor(
         val allowed = when (screen) {
             AppScreen.Workout -> menu == ProgramMenu.NONE
             AppScreen.Home, AppScreen.Program ->
-                menu == ProgramMenu.NONE && sheet == null && !restSheet && !colorSheet
+                menu == ProgramMenu.NONE && sheet == null && !restSheet && !colorSheet &&
+                    repeatProgramId == null
             else -> false
         }
         if (!allowed) return
         notificationsSheet = true
+    }
+
+    /** Asks what to do when the program was already finished today. */
+    fun showRepeatWorkout(programId: String) {
+        if (repeatProgramId == null) repeatProgramId = programId
+    }
+
+    fun closeRepeatWorkout() {
+        repeatProgramId = null
     }
 
     fun markStartHandled(id: String) {
@@ -523,7 +542,17 @@ class AppState internal constructor(
     fun openOwn() {
         if (screen != AppScreen.Picker || sheet != null) return
         ownId += 1
-        own = OwnDraft(activity = pickerActivity(section, query))
+        val activity = pickerActivity(section, query)
+        val presetGroup = if (
+            !activity &&
+            section == CatalogSection.EXERCISE &&
+            !pickerSearching(query)
+        ) {
+            group.muscle
+        } else {
+            null
+        }
+        own = OwnDraft(activity = activity, group = presetGroup)
         colorSheet = false
         stack.add(AppScreen.OwnExercise)
     }
@@ -686,8 +715,10 @@ class AppState internal constructor(
         prepDraft = null
         activityItemId = null
         historyMonth = null
+        historyDay = null
         settingsDraft = SettingsDraft()
         settingsAppSheet = SettingsAppSheet.NONE
+        repeatProgramId = null
         resetSummary()
         resetProgram()
     }
@@ -695,7 +726,17 @@ class AppState internal constructor(
     fun openHistory() {
         if (screen != AppScreen.Home) return
         historyMonth = null
+        historyDay = null
         stack.add(AppScreen.History)
+    }
+
+    fun openHistoryDay(day: LocalDate) {
+        if (screen != AppScreen.History) return
+        historyDay = day
+    }
+
+    fun closeHistoryDay() {
+        historyDay = null
     }
 
     /** Opens Settings from Home; a double tap keeps one screen. */
@@ -770,6 +811,7 @@ class AppState internal constructor(
         summaryWorkoutId = id
         summaryNoteOpen = false
         summaryNoteDraft = ""
+        historyDay = null
         pastEdit = null
         stack.clear()
         stack.add(AppScreen.Home)
@@ -850,6 +892,7 @@ class AppState internal constructor(
         prepDraft = null
         activityItemId = null
         historyMonth = null
+        historyDay = null
         workoutId = id
         stack.clear()
         stack.add(AppScreen.Home)
@@ -864,6 +907,7 @@ class AppState internal constructor(
         activityItemId = null
         workoutId = null
         historyMonth = null
+        historyDay = null
         summaryWorkoutId = id
         summaryNoteOpen = false
         summaryNoteDraft = ""
@@ -1012,11 +1056,13 @@ class AppState internal constructor(
         editStartSheet = false
         editNoteOpen = false
         editNoteDraft = ""
+        repeatProgramId = null
     }
 
     fun back() {
         when {
             notificationsSheet -> answerNotifications(false)
+            repeatProgramId != null -> repeatProgramId = null
             restSheet -> restSheet = false
             settingsAppSheet != SettingsAppSheet.NONE -> settingsAppSheet = SettingsAppSheet.NONE
             settingsDraft.wheel -> settingsDraft = settingsDraft.copy(wheel = false)
@@ -1074,6 +1120,7 @@ class AppState internal constructor(
             }
             screen == AppScreen.Activity -> closeActivity()
             screen == AppScreen.Summary && summaryNoteOpen -> summaryNoteOpen = false
+            screen == AppScreen.History && historyDay != null -> historyDay = null
             stack.size > 1 -> {
                 val leaving = stack.removeAt(stack.lastIndex)
                 if (leaving == AppScreen.Program) {
@@ -1110,6 +1157,7 @@ class AppState internal constructor(
                     resetSummary()
                 } else if (leaving == AppScreen.History) {
                     historyMonth = null
+                    historyDay = null
                 } else if (
                     leaving == AppScreen.Settings ||
                     leaving == AppScreen.SettingsExercises ||
@@ -1229,6 +1277,8 @@ class AppState internal constructor(
                         state.settingsDraft.ownStep ?: "",
                         state.settingsDraft.prepSeconds,
                         state.settingsAppSheet.name,
+                        state.historyDay?.toString() ?: "",
+                        state.repeatProgramId ?: "",
                     )
             },
             restore = { values ->
@@ -1403,6 +1453,10 @@ class AppState internal constructor(
                             SettingsAppSheet.entries.firstOrNull { it.name == name }
                         }
                         ?: SettingsAppSheet.NONE,
+                    historyDay = (values.getOrNull(149) as? String)
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.let { value -> runCatching { LocalDate.parse(value) }.getOrNull() },
+                    repeatProgramId = (values.getOrNull(150) as? String)?.ifEmpty { null },
                 )
             },
         )

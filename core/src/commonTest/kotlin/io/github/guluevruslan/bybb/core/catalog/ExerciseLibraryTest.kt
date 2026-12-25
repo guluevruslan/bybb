@@ -82,6 +82,20 @@ class ExerciseLibraryTest {
     }
 
     @Test
+    fun searchFindsOwnExerciseByItsGroupName() {
+        val glutes = ownExercise(id = "own:g", name = "Мост", group = MuscleGroup.GLUTES)
+        val legs = ownExercise(id = "own:l", name = "Выпад", group = MuscleGroup.LEGS)
+        val library = ExerciseLibrary(listOf(glutes, legs))
+
+        for (query in listOf("ягодицы", "ягодичные", "попа", "glutes", "butt")) {
+            assertTrue("own:g" in library.search.search(query), "GLUTES not found by '$query'")
+        }
+        assertTrue("own:l" in library.search.search("ноги"), "LEGS not found by 'ноги'")
+        assertTrue("own:l" in library.search.search("legs"), "LEGS not found by 'legs'")
+        assertTrue("own:g" !in library.search.search("ноги"))
+    }
+
+    @Test
     fun searchFiltersOwnByGroupAndSection() {
         val exercise = ownExercise(id = "own:1", group = MuscleGroup.CHEST)
         val activity = ownExercise(

@@ -24,6 +24,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.summary_record_weight
 import io.github.guluevruslan.bybb.ui.generated.resources.summary_sets
 import io.github.guluevruslan.bybb.ui.generated.resources.thousands_separator
 import io.github.guluevruslan.bybb.ui.home.figureMove
+import io.github.guluevruslan.bybb.ui.home.firstFigureMove
 import io.github.guluevruslan.bybb.ui.home.formatDate
 import io.github.guluevruslan.bybb.ui.workout.resultText
 import kotlinx.datetime.LocalDate
@@ -90,7 +91,7 @@ fun summaryState(
     } else {
         null
     }
-    val figureItem = known.firstOrNull { (_, item) -> item.sets.isNotEmpty() }?.first
+    val figureEntries = known.filter { (_, item) -> item.sets.isNotEmpty() }
     val rows = known.mapNotNull { (entry, item) ->
         if (item.sets.isEmpty()) return@mapNotNull null
         val activity = entry.section == CatalogSection.ACTIVITY
@@ -113,7 +114,11 @@ fun summaryState(
         name = workout.name,
         color = workout.color,
         whenText = if (fromHistory) dateText else stringResource(Res.string.summary_finished, dateText),
-        figure = figureItem?.let { figureMove(it.move) },
+        figure = if (figureEntries.isEmpty()) {
+            null
+        } else {
+            firstFigureMove(figureEntries.map { (entry, _) -> figureMove(entry.move) })
+        },
         number = number,
         numberLabel = numberLabel,
         kg = kg,

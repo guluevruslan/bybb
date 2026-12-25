@@ -9,7 +9,7 @@ class ModelTest {
     @Test
     fun enumsHaveRequiredValues() {
         assertEquals(
-            listOf("BACK", "CHEST", "LEGS", "SHOULDERS", "ARMS", "ABS", "CARDIO"),
+            listOf("BACK", "CHEST", "LEGS", "GLUTES", "SHOULDERS", "ARMS", "ABS", "CARDIO"),
             MuscleGroup.entries.map { it.name },
         )
         assertEquals(

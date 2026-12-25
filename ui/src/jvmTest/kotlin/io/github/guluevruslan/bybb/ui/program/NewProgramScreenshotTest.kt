@@ -77,6 +77,58 @@ class NewProgramScreenshotTest {
         items = emptyList(),
     )
 
+    private val orderRuState = NewProgramState(
+        name = "Ноги и спина",
+        color = ProgramColor(0x1F3FD6),
+        scheduleText = "Вт, Сб в 19:00",
+        items = listOf(
+            NewProgramItem(
+                id = "squat",
+                name = "Приседание со штангой в глубоком диапазоне движения",
+                details = "Отдых 2:30, шаг 2,5 кг",
+                move = FigureMove.SQUAT,
+            ),
+            NewProgramItem(
+                id = "row",
+                name = "Тяга штанги в наклоне одной рукой с упором на скамью",
+                details = "Отдых 2:00, шаг 2,5 кг",
+                move = FigureMove.ROW,
+            ),
+            NewProgramItem(
+                id = "plank",
+                name = "Планка с поднятой рукой и ногой на долгое время",
+                details = "Отдых 1:00",
+                move = FigureMove.PLANK,
+            ),
+        ),
+    )
+
+    private val orderEnState = NewProgramState(
+        name = "Legs and back",
+        color = ProgramColor(0x1F3FD6),
+        scheduleText = "Tue, Sat at 19:00",
+        items = listOf(
+            NewProgramItem(
+                id = "squat",
+                name = "Deep barbell squat with a very long exercise name",
+                details = "Rest 2:30, step 2.5 kg",
+                move = FigureMove.SQUAT,
+            ),
+            NewProgramItem(
+                id = "row",
+                name = "One-arm bent-over barbell row with bench support",
+                details = "Rest 2:00, step 2.5 kg",
+                move = FigureMove.ROW,
+            ),
+            NewProgramItem(
+                id = "plank",
+                name = "Plank with a raised arm and leg for a long time",
+                details = "Rest 1:00",
+                move = FigureMove.PLANK,
+            ),
+        ),
+    )
+
     private val longState = NewProgramState(
         name = "Восстановительная тренировка после болезни и больницы",
         color = ProgramColor(0x1F3FD6),
@@ -93,6 +145,7 @@ class NewProgramScreenshotTest {
             onColor = {},
             onColorSheet = {},
             onSchedule = {},
+            onMove = { _, _ -> },
             onAddItem = {},
             onItem = {},
             onCreate = {},
@@ -138,6 +191,19 @@ class NewProgramScreenshotTest {
         screens = listOf(TestScreen.NORMAL),
     ) {
         NewProgramContent(scheduleEnState)
+    }
+
+    @Test
+    fun newProgramOrderRu() = screenshots("new-program-order-ru") {
+        NewProgramContent(orderRuState)
+    }
+
+    @Test
+    fun newProgramOrderEn() = screenshots(
+        name = "new-program-order-en",
+        locale = Locale.ENGLISH,
+    ) {
+        NewProgramContent(orderEnState)
     }
 
     @Test
@@ -369,6 +435,7 @@ class NewProgramScreenshotTest {
                 onColor = { fired += "color:${it.rgb}" },
                 onColorSheet = { fired += "sheet:$it" },
                 onSchedule = { fired += "schedule" },
+                onMove = { from, to -> fired += "move:$from:$to" },
                 onAddItem = { fired += "add" },
                 onItem = { fired += "item:$it" },
                 onCreate = { fired += "create" },

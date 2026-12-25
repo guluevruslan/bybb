@@ -18,6 +18,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.group_arms
 import io.github.guluevruslan.bybb.ui.generated.resources.group_back
 import io.github.guluevruslan.bybb.ui.generated.resources.group_cardio
 import io.github.guluevruslan.bybb.ui.generated.resources.group_chest
+import io.github.guluevruslan.bybb.ui.generated.resources.group_glutes
 import io.github.guluevruslan.bybb.ui.generated.resources.group_legs
 import io.github.guluevruslan.bybb.ui.generated.resources.group_shoulders
 import io.github.guluevruslan.bybb.ui.generated.resources.item_no_rest
@@ -90,6 +91,7 @@ private val MuscleGroup.label: StringResource
         MuscleGroup.BACK -> Res.string.group_back
         MuscleGroup.CHEST -> Res.string.group_chest
         MuscleGroup.LEGS -> Res.string.group_legs
+        MuscleGroup.GLUTES -> Res.string.group_glutes
         MuscleGroup.SHOULDERS -> Res.string.group_shoulders
         MuscleGroup.ARMS -> Res.string.group_arms
         MuscleGroup.ABS -> Res.string.group_abs

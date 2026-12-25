@@ -252,6 +252,24 @@ class LogDraftTest {
     }
 
     @Test
+    fun startCorrectionKeepsAnOpenCorrectionUntilCancelled() {
+        val first = set("s1", SetValues(weightGrams = 60_000, reps = 8))
+        val second = set("s2", SetValues(weightGrams = 65_000, reps = 6))
+        val prepared = draft(values = SetValues(weightGrams = 70_000, reps = 5))
+        val open = prepared.startCorrection(first)
+        val ignored = open.startCorrection(second)
+        assertEquals("s1", ignored.correction?.setId)
+        assertEquals(SetValues(weightGrams = 60_000, reps = 8), ignored.values)
+
+        val switched = open.cancelCorrection().startCorrection(second)
+        assertEquals("s2", switched.correction?.setId)
+        assertEquals(SetValues(weightGrams = 65_000, reps = 6), switched.values)
+        val cancelled = switched.cancelCorrection()
+        assertNull(cancelled.correction)
+        assertEquals(SetValues(weightGrams = 70_000, reps = 5), cancelled.values)
+    }
+
+    @Test
     fun afterLogPreparesNextValuesAndClearsWarmUp() {
         val d = draft(
             values = SetValues(weightGrams = 60_000, reps = 8),

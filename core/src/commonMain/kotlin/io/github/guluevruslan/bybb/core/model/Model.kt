@@ -1,13 +1,16 @@
 package io.github.guluevruslan.bybb.core.model
 
-enum class MuscleGroup {
-    BACK,
-    CHEST,
-    LEGS,
-    SHOULDERS,
-    ARMS,
-    ABS,
-    CARDIO,
+enum class MuscleGroup(
+    val searchSynonyms: List<String>,
+) {
+    BACK(listOf("спина", "back")),
+    CHEST(listOf("грудь", "chest")),
+    LEGS(listOf("ноги", "legs")),
+    GLUTES(listOf("ягодицы", "ягодичные", "попа", "glutes", "butt")),
+    SHOULDERS(listOf("плечи", "shoulders")),
+    ARMS(listOf("руки", "arms")),
+    ABS(listOf("пресс", "abs")),
+    CARDIO(listOf("кардио", "cardio")),
 }
 
 enum class SetKind {

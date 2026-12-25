@@ -9,8 +9,11 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
@@ -72,6 +75,53 @@ class OwnExerciseScreenTest {
     }
 
     @Test
+    fun ownExerciseGlutesRu() = screenshots(
+        name = "own-exercise-glutes-ru",
+        screens = listOf(TestScreen.NORMAL, TestScreen.BIG_FONT),
+    ) {
+        Content(
+            OwnDraft(
+                name = "Ягодичный мост",
+                move = "row",
+                group = MuscleGroup.GLUTES,
+                kind = SetKind.WEIGHT_REPS,
+                color = ProgramColor(0x0B7A53),
+            ),
+        )
+    }
+
+    @Test
+    fun groupChipsAreInOrderWithGlutes(): Unit = withLocale(ru) {
+        val scene = scene(empty, mutableListOf())
+        try {
+            val order = listOf("Спина", "Грудь", "Ноги", "Ягодицы", "Плечи", "Руки", "Пресс", "Кардио")
+            val nodes = scene.nodes()
+            val found = order.mapNotNull { label ->
+                nodes.firstOrNull { it.text() == label && it.boundsInRoot.width > 0f }
+                    ?.let { label to it }
+            }
+            assertEquals(order, found.map { it.first })
+            val sorted = found.sortedWith(
+                compareBy({ it.second.boundsInRoot.top.toInt() }, { it.second.boundsInRoot.left.toInt() }),
+            )
+            assertEquals(order, sorted.map { it.first })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun glutesGroupLabelEn(): Unit = withLocale(Locale.ENGLISH) {
+        val scene = scene(empty, mutableListOf())
+        try {
+            assertTrue(scene.nodes().any { it.text() == "Glutes" })
+            assertTrue(scene.nodes().any { it.text() == "Legs" })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
     fun ownExerciseEmptyRu() = screenshots(
         name = "own-exercise-empty-ru",
         screens = listOf(TestScreen.NORMAL, TestScreen.NARROW),
@@ -86,6 +136,15 @@ class OwnExerciseScreenTest {
         screens = listOf(TestScreen.NORMAL),
     ) {
         Content(filled)
+    }
+
+    @Test
+    fun ownExerciseHintEn() = screenshots(
+        name = "own-exercise-hint-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NARROW, TestScreen.BIG_FONT),
+    ) {
+        Content(empty)
     }
 
     @Test
@@ -130,10 +189,23 @@ class OwnExerciseScreenTest {
     }
 
     @Test
+    fun similarMoveChoicesNeverContainNone() {
+        for (section in CatalogSection.entries) {
+            val choices = similarMoveChoices(section)
+            assertTrue(choices.isNotEmpty(), "No move choices for $section")
+            assertTrue(
+                choices.none { it.move == FigureMove.NONE.key || figureMove(it.move) == FigureMove.NONE },
+                "A move choice for $section is NONE",
+            )
+        }
+    }
+
+    @Test
     fun moveTilesToggleAndDescribeThemselves() = withLocale(ru) {
         val fired = mutableListOf<String>()
         val scene = scene(filled, fired)
         try {
+            assertFalse(scene.nodes().any { it.description() == "none" }, "The move picker offers NONE")
             val row = scene.nodeByDescription("Тяга штанги в наклоне")
             assertEquals(true, row.config.valueOrNull(SemanticsProperties.Selected))
             scene.click(row.center().x, row.center().y)

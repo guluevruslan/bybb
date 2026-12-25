@@ -31,7 +31,9 @@ class LogScreenshotTest {
     )
 
     private fun slots(logged: List<String>, current: String, correcting: Boolean = false) = buildList {
-        logged.takeLast(3).forEach { add(LogSlot(it, LogSlotKind.LOGGED)) }
+        logged.forEachIndexed { index, text ->
+            add(LogSlot(text, LogSlotKind.LOGGED, "s${index + 1}"))
+        }
         add(LogSlot(current, if (correcting) LogSlotKind.CORRECTING else LogSlotKind.CURRENT))
         var next = current.toIntOrNull()?.plus(1) ?: 1
         while (size < 4) {
@@ -53,6 +55,7 @@ class LogScreenshotTest {
         workoutName: String = "Спина и ноги",
         timer: SetTimer? = null,
         prepSeconds: Int = 5,
+        showWarmUp: Boolean = true,
     ) = LogState(
         name = name,
         move = move,
@@ -66,6 +69,7 @@ class LogScreenshotTest {
         canFinish = canFinish,
         timer = timer,
         prepSeconds = prepSeconds,
+        showWarmUp = showWarmUp,
     )
 
     @Composable
@@ -77,6 +81,7 @@ class LogScreenshotTest {
             onDraft = {},
             onLog = {},
             onCorrect = {},
+            onCorrectSet = {},
             onNote = {},
             onExtend = {},
             onSkip = {},
@@ -94,6 +99,28 @@ class LogScreenshotTest {
     @Test
     fun logWeightRu() = screenshots("log-weight-ru") {
         Content(state(rest = RestTimer(nowAt + 72.seconds)))
+    }
+
+    @Test
+    fun logWorkingSetRu() = screenshots("log-working-set-ru") {
+        Content(state(showWarmUp = false, rest = RestTimer()))
+    }
+
+    @Test
+    fun logWorkingSetEn() = screenshots(
+        name = "log-working-set-en",
+        screens = listOf(TestScreen.NORMAL),
+        locale = java.util.Locale.ENGLISH,
+    ) {
+        Content(
+            state(
+                name = "Bent-over barbell row",
+                workoutName = "Back and legs",
+                last = "Last time, 21 December: 60×8, 60×8",
+                showWarmUp = false,
+                rest = RestTimer(),
+            ),
+        )
     }
 
     @Test
@@ -391,6 +418,52 @@ class LogScreenshotTest {
                     add(LogSlot("3", LogSlotKind.CURRENT))
                     add(LogSlot("4", LogSlotKind.NEXT))
                 },
+                draft = correcting,
+                rest = RestTimer(),
+                canFinish = true,
+            ),
+        )
+    }
+
+    @Test
+    fun logManySetsRu() = screenshots("log-many-sets-ru") {
+        val logged = listOf(
+            LoggedSlotItem("s1", "60×8", false),
+            LoggedSlotItem("s2", "62,5×8", false),
+            LoggedSlotItem("s3", "65×8", false),
+            LoggedSlotItem("s4", "65×8", false),
+            LoggedSlotItem("s5", "67,5×8", false),
+            LoggedSlotItem("s6", "67,5×8", false),
+        )
+        Content(
+            state(
+                slots = buildLogSlots(logged, nextWorkingNumber = 7, correctingSetId = null),
+                rest = RestTimer(),
+                canFinish = true,
+            ),
+        )
+    }
+
+    @Test
+    fun logCorrectFirstRu() = screenshots(
+        name = "log-correct-first-ru",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        val logged = listOf(
+            LoggedSlotItem("s1", "60×8", false),
+            LoggedSlotItem("s2", "62,5×8", false),
+            LoggedSlotItem("s3", "65×8", false),
+        )
+        val correcting = draft().startCorrection(
+            WorkoutSet(
+                id = "s1",
+                values = SetValues(weightGrams = 60_000, reps = 8),
+                warmUp = false,
+            ),
+        )
+        Content(
+            state(
+                slots = buildLogSlots(logged, nextWorkingNumber = 4, correctingSetId = "s1"),
                 draft = correcting,
                 rest = RestTimer(),
                 canFinish = true,

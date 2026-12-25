@@ -1,15 +1,27 @@
 package io.github.guluevruslan.bybb.ui.home
 
+import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.schedule.nextDay
 import io.github.guluevruslan.bybb.core.schedule.timeOn
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.Workout
+import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import kotlinx.datetime.LocalDate
 
 fun figureMove(key: String?): FigureMove =
-    FigureMove.entries.firstOrNull { it.key == key } ?: FigureMove.PRESS
+    FigureMove.entries.firstOrNull { it.key == key } ?: FigureMove.NONE
+
+fun firstFigureMove(moves: List<FigureMove?>): FigureMove =
+    moves.firstOrNull { it != null && it != FigureMove.NONE } ?: FigureMove.NONE
+
+private fun orderedRunningEntries(
+    known: List<Pair<CatalogExercise, WorkoutItem>>,
+): List<Pair<CatalogExercise, WorkoutItem>> =
+    listOfNotNull(known.firstOrNull { (_, item) -> !item.done && item.sets.isNotEmpty() }) +
+        known.filter { (_, item) -> !item.done } +
+        known
 
 fun homeState(
     programs: List<Program>,
@@ -24,17 +36,14 @@ fun homeState(
             val entry = library.byId(item.exerciseId) ?: return@mapNotNull null
             entry to item
         }
-        val current = known.firstOrNull { (_, item) -> !item.done && item.sets.isNotEmpty() }?.second
-        val figureItem = current
-            ?: known.firstOrNull { (_, item) -> !item.done }?.second
-            ?: known.firstOrNull()?.second
-        val move = figureItem?.let { library.byId(it.exerciseId)?.move }
         RunningWorkout(
             name = workout.name,
             minutes = runningMinutes.coerceAtLeast(0),
             done = known.count { it.second.done },
             total = known.size,
-            move = figureMove(move),
+            move = firstFigureMove(
+                orderedRunningEntries(known).map { (entry, _) -> figureMove(entry.move) },
+            ),
         )
     },
     programs = programs.map { program ->
@@ -50,13 +59,16 @@ fun homeState(
                 if (last != null) ProgramStatus.Last(last) else ProgramStatus.Never
             }
         }
-        val firstExercise = program.items.firstOrNull()?.exerciseId?.let(library::byId)
         val hasKnownItem = program.items.any { library.byId(it.exerciseId) != null }
         ProgramCard(
             id = program.id,
             name = program.name,
             color = program.color,
-            move = figureMove(firstExercise?.move),
+            move = firstFigureMove(
+                program.items.map { item ->
+                    library.byId(item.exerciseId)?.let { figureMove(it.move) }
+                },
+            ),
             status = status,
             canStart = running == null && hasKnownItem,
         )

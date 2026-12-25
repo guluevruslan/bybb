@@ -104,6 +104,7 @@ class WorkoutRepository(
             rows.map { row ->
                 HistoryWorkout(
                     id = row.workoutId,
+                    programId = row.programId,
                     name = row.name,
                     color = ProgramColor(row.color),
                     startedAt = Instant.fromEpochMilliseconds(row.startedAt),

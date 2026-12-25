@@ -3,6 +3,7 @@ package io.github.guluevruslan.bybb.ui.log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -89,6 +90,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.log_rest_extend
 import io.github.guluevruslan.bybb.ui.generated.resources.log_rest_extend_description
 import io.github.guluevruslan.bybb.ui.generated.resources.log_save_correction
 import io.github.guluevruslan.bybb.ui.generated.resources.log_set
+import io.github.guluevruslan.bybb.ui.generated.resources.log_set_edit_description
 import io.github.guluevruslan.bybb.ui.generated.resources.log_skip
 import io.github.guluevruslan.bybb.ui.generated.resources.log_start_now
 import io.github.guluevruslan.bybb.ui.generated.resources.log_start_timer
@@ -104,6 +106,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.log_warm_up
 import io.github.guluevruslan.bybb.ui.generated.resources.log_warm_up_action
 import io.github.guluevruslan.bybb.ui.generated.resources.log_without_timer
 import io.github.guluevruslan.bybb.ui.generated.resources.log_without_timer_description
+import io.github.guluevruslan.bybb.ui.generated.resources.past_warm_up_edit_description
 import io.github.guluevruslan.bybb.ui.generated.resources.unit_meters
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.BybbTypography
@@ -132,6 +135,7 @@ enum class LogSlotKind {
 data class LogSlot(
     val text: String,
     val kind: LogSlotKind,
+    val setId: String? = null,
 )
 
 data class LogState(
@@ -148,6 +152,7 @@ data class LogState(
     val timer: SetTimer? = null,
     val prepSeconds: Int = SetTimer.DEFAULT_PREP_SECONDS,
     val extendSeconds: Int = RestTimer.DEFAULT_EXTEND_SECONDS,
+    val showWarmUp: Boolean = true,
 )
 
 @Composable
@@ -158,6 +163,7 @@ fun LogScreen(
     onDraft: (LogDraft) -> Unit,
     onLog: () -> Unit,
     onCorrect: () -> Unit,
+    onCorrectSet: (String) -> Unit,
     onNote: (String) -> Unit,
     onExtend: () -> Unit,
     onSkip: () -> Unit,
@@ -184,6 +190,11 @@ fun LogScreen(
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
     val typingNote = noteFocused && imeVisible
     val correcting = state.draft.correction != null
+    val slotsClickable = timer == null && state.draft.correction?.afterStop != true
+    val onSlot: (LogSlot) -> Unit = { slot ->
+        val setId = slot.setId
+        if (setId != null) onCorrectSet(setId)
+    }
 
     Box(
         modifier = modifier
@@ -242,7 +253,13 @@ fun LogScreen(
                             verticalArrangement = Arrangement.spacedBy(11.dp),
                         ) {
                             LogHeading(state)
-                            Slots(state.slots, correcting = correcting)
+                            Slots(
+                                slots = state.slots,
+                                correcting = correcting,
+                                correctingWarmUp = state.draft.warmUp,
+                                clickable = slotsClickable,
+                                onSlot = onSlot,
+                            )
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -290,7 +307,13 @@ fun LogScreen(
                                 verticalArrangement = Arrangement.spacedBy(11.dp),
                             ) {
                                 LogHeading(state)
-                                Slots(state.slots, correcting = correcting)
+                                Slots(
+                                    slots = state.slots,
+                                    correcting = correcting,
+                                    correctingWarmUp = state.draft.warmUp,
+                                    clickable = slotsClickable,
+                                    onSlot = onSlot,
+                                )
                                 if (timer != null) {
                                     RunningCard(
                                         state = state,
@@ -571,24 +594,80 @@ private fun LogHeading(state: LogState) {
 }
 
 @Composable
-private fun Slots(slots: List<LogSlot>, correcting: Boolean) {
+private fun Slots(
+    slots: List<LogSlot>,
+    correcting: Boolean,
+    correctingWarmUp: Boolean,
+    clickable: Boolean,
+    onSlot: (LogSlot) -> Unit,
+) {
     val padded = if (slots.size >= SLOT_COUNT) {
-        slots.take(SLOT_COUNT)
+        slots
     } else {
         slots + List(SLOT_COUNT - slots.size) { LogSlot("", LogSlotKind.NEXT) }
     }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        padded.forEach { slot ->
-            SlotCell(slot = slot, correcting = correcting, modifier = Modifier.weight(1f))
+    val scrollState = rememberScrollState()
+    val density = LocalDensity.current
+    val currentIndex = padded.indexOfFirst { it.kind == LogSlotKind.CURRENT }
+    val correctingId = padded.firstOrNull { it.kind == LogSlotKind.CORRECTING }?.setId
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val gap = 8.dp
+        val cellWidth = ((maxWidth - gap * (SLOT_COUNT - 1)) / SLOT_COUNT).coerceAtLeast(0.dp)
+        val cellPx = with(density) { cellWidth.roundToPx() }
+        val gapPx = with(density) { gap.roundToPx() }
+        val viewportPx = constraints.maxWidth
+        fun slotStart(index: Int): Int = index * (cellPx + gapPx)
+        fun slotEnd(index: Int): Int = slotStart(index) + cellPx
+        // Opening the screen and logging a set put CURRENT as the last visible cell.
+        LaunchedEffect(currentIndex, padded.size) {
+            if (currentIndex < 0) return@LaunchedEffect
+            val target = (slotEnd(currentIndex) - viewportPx).coerceAtLeast(0)
+            scrollState.scrollTo(target)
+        }
+        // A set opened for correction is scrolled into view.
+        LaunchedEffect(correctingId, padded.size) {
+            if (correctingId == null) return@LaunchedEffect
+            val index = padded.indexOfFirst { it.setId == correctingId }
+            if (index < 0) return@LaunchedEffect
+            val start = slotStart(index)
+            val end = slotEnd(index)
+            val left = scrollState.value
+            val target = when {
+                start < left -> start
+                end > left + viewportPx -> end - viewportPx
+                else -> left
+            }
+            if (target != left) scrollState.scrollTo(target)
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(scrollState),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            padded.forEach { slot ->
+                SlotCell(
+                    slot = slot,
+                    correcting = correcting,
+                    correctingWarmUp = correctingWarmUp,
+                    clickable = clickable && slot.setId != null,
+                    onClick = { onSlot(slot) },
+                    modifier = Modifier.width(cellWidth),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun SlotCell(slot: LogSlot, correcting: Boolean, modifier: Modifier = Modifier) {
+private fun SlotCell(
+    slot: LogSlot,
+    correcting: Boolean,
+    correctingWarmUp: Boolean,
+    clickable: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     val shape = RoundedCornerShape(12.dp)
@@ -634,12 +713,28 @@ private fun SlotCell(slot: LogSlot, correcting: Boolean, modifier: Modifier = Mo
             textColor = softText
         }
     }
+    val warmUp = slot.kind == LogSlotKind.WARM_UP ||
+        (slot.kind == LogSlotKind.CORRECTING && correctingWarmUp)
+    val description = when {
+        warmUp -> stringResource(Res.string.past_warm_up_edit_description, slot.text)
+        slot.kind == LogSlotKind.LOGGED || slot.kind == LogSlotKind.CORRECTING ->
+            stringResource(Res.string.log_set_edit_description, slot.text)
+        else -> null
+    }
+    val clickModifier = if (clickable && description != null) {
+        Modifier
+            .semantics { contentDescription = description }
+            .clickable(role = Role.Button, onClick = onClick)
+    } else {
+        Modifier
+    }
     Box(
         modifier = modifier
             .height(42.dp)
             .clip(shape)
             .background(background)
             .border(2.dp, borderColor, shape)
+            .then(clickModifier)
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -691,23 +786,25 @@ private fun StepRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 44.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(warmUpBackground)
-                .semantics { selected = draft.warmUp }
-                .clickable(role = Role.Button) { onDraft(draft.toggleWarmUp()) }
-                .padding(horizontal = 6.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            FittedText(
-                text = warmUpLabel,
-                style = buttonStyle.copy(color = warmUpText),
-                minFontSize = 9.sp,
-                modifier = Modifier.fillMaxWidth().height(24.dp),
-            )
+        if (state.showWarmUp) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(warmUpBackground)
+                    .semantics { selected = draft.warmUp }
+                    .clickable(role = Role.Button) { onDraft(draft.toggleWarmUp()) }
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                FittedText(
+                    text = warmUpLabel,
+                    style = buttonStyle.copy(color = warmUpText),
+                    minFontSize = 9.sp,
+                    modifier = Modifier.fillMaxWidth().height(24.dp),
+                )
+            }
         }
         Box(
             modifier = Modifier
@@ -767,14 +864,16 @@ private fun NoteField(note: String, onNote: (String) -> Unit, onFocus: (Boolean)
                     modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    if (note.isEmpty()) {
-                        Text(
-                            text = label,
-                            style = textStyle,
-                            color = colors.secondaryText,
-                        )
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        if (note.isEmpty()) {
+                            Text(
+                                text = label,
+                                style = textStyle,
+                                color = colors.secondaryText,
+                            )
+                        }
+                        innerTextField()
                     }
-                    innerTextField()
                 }
             },
         )

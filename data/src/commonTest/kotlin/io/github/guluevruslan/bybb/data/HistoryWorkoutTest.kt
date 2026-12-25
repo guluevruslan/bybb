@@ -8,6 +8,7 @@ import io.github.guluevruslan.bybb.core.model.SetValues
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -224,6 +225,37 @@ class HistoryWorkoutTest {
             assertEquals(listOf(nextId), afterDelete.map { workout -> workout.id })
         } finally {
             emissions.stop()
+            db.close()
+        }
+    }
+
+    @Test
+    fun historyKeepsProgramIdAndNullsItWhenTheProgramIsDeleted() = runTest {
+        val db = open()
+        val h = Harness(db)
+        try {
+            seedProgram(db, "p1")
+
+            val workoutId = h.repository.start("p1")
+            val running = assertNotNull(h.repository.running.first())
+            h.repository.logSet(
+                running.items.single().id,
+                SetKind.WEIGHT_REPS,
+                SetValues(weightGrams = 50_000, reps = 5),
+                false,
+            )
+            h.now += 60.seconds
+            h.repository.finish(workoutId)
+
+            val finished = h.repository.history.first()
+            assertEquals(workoutId, finished.single().id)
+            assertEquals("p1", finished.single().programId)
+
+            db.programDao().deleteById("p1")
+            val afterDeleteProgram = h.repository.history.first()
+            assertEquals(workoutId, afterDeleteProgram.single().id)
+            assertNull(afterDeleteProgram.single().programId)
+        } finally {
             db.close()
         }
     }
