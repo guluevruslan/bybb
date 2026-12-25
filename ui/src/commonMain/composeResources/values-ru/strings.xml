@@ -396,4 +396,29 @@
     <string name="summary_note_placeholder">Как прошла тренировка</string>
     <string name="summary_done">Готово</string>
     <string name="thousands_separator">&#160;</string>
+    <string-array name="months_nominative">
+        <item>Январь</item>
+        <item>Февраль</item>
+        <item>Март</item>
+        <item>Апрель</item>
+        <item>Май</item>
+        <item>Июнь</item>
+        <item>Июль</item>
+        <item>Август</item>
+        <item>Сентябрь</item>
+        <item>Октябрь</item>
+        <item>Ноябрь</item>
+        <item>Декабрь</item>
+    </string-array>
+    <plurals name="workouts_count">
+        <item quantity="one">%1$d тренировка</item>
+        <item quantity="few">%1$d тренировки</item>
+        <item quantity="many">%1$d тренировок</item>
+        <item quantity="other">%1$d тренировки</item>
+    </plurals>
+    <string name="export">Выгрузить</string>
+    <string name="month_previous">Предыдущий месяц</string>
+    <string name="month_next">Следующий месяц</string>
+    <string name="history_empty">Здесь появятся завершённые тренировки, а их дни в календаре окрасятся в цвет программы.</string>
+    <string name="history_month_empty">В этом месяце тренировок не было.</string>
 </resources>

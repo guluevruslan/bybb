@@ -180,6 +180,8 @@ fun PrimaryButton(
 fun EditPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    text: String? = null,
+    icon: BybbIconKind? = BybbIconKind.PEN,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -189,18 +191,20 @@ fun EditPill(
             .clip(RoundedCornerShape(14.dp))
             .background(colors.field)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = if (icon == null) 16.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        BybbIcon(
-            icon = BybbIconKind.PEN,
-            contentDescription = null,
-            size = 18.dp,
-            color = colors.text,
-        )
+        if (icon != null) {
+            BybbIcon(
+                icon = icon,
+                contentDescription = null,
+                size = 18.dp,
+                color = colors.text,
+            )
+        }
         Text(
-            text = stringResource(Res.string.edit),
+            text = text ?: stringResource(Res.string.edit),
             style = TextStyle(
                 fontFamily = typography.bodyFont,
                 fontWeight = FontWeight.W700,

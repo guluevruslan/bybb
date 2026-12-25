@@ -94,6 +94,25 @@ class WorkoutRepository(
         .distinctUntilChanged()
 
     /**
+     * All finished workouts, newest first, from a light query over the workout
+     * table only. Follows finishing, deleting and changing the start.
+     */
+    val history: Flow<List<HistoryWorkout>> = workoutDao.history()
+        .map { rows ->
+            rows.map { row ->
+                HistoryWorkout(
+                    id = row.workoutId,
+                    name = row.name,
+                    color = ProgramColor(row.color),
+                    startedAt = Instant.fromEpochMilliseconds(row.startedAt),
+                    finishedAt = Instant.fromEpochMilliseconds(row.finishedAt),
+                    offset = UtcOffset(seconds = row.offsetSeconds),
+                )
+            }
+        }
+        .distinctUntilChanged()
+
+    /**
      * The best working value of each exercise of the workout in the finished
      * workouts that started before it: the weight in grams, the reps or the
      * seconds, depending on the kind of the exercise from the catalogue.

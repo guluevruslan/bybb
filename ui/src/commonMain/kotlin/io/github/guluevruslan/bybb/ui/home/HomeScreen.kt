@@ -52,8 +52,10 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.color.figureColors as coreFigureColors
 import io.github.guluevruslan.bybb.core.color.fill
+import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.MainTab
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
@@ -180,32 +182,10 @@ fun HomeScreen(
             }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(colors.line),
+        BottomBar(
+            selected = MainTab.WORKOUTS,
+            onTab = { tab -> if (tab == MainTab.HISTORY) onHistory() },
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 14.dp),
-        ) {
-            BottomTab(
-                label = stringResource(Res.string.title_workouts),
-                icon = BybbIconKind.BARBELL,
-                selected = true,
-                onClick = {},
-                modifier = Modifier.weight(1f),
-            )
-            BottomTab(
-                label = stringResource(Res.string.history),
-                icon = BybbIconKind.CLOCK,
-                selected = false,
-                onClick = onHistory,
-                modifier = Modifier.weight(1f),
-            )
-        }
     }
 }
 
@@ -685,47 +665,3 @@ private fun ProgramTile(
 // The play button covers the top right 56 dp of the card, 14 dp of which is
 // the card padding: the figure stays clear of the rest.
 private val PlayFigureInset = 42.dp
-
-@Composable
-private fun RowScope.BottomTab(
-    label: String,
-    icon: BybbIconKind,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    val tint = if (selected) colors.primaryText else colors.secondaryText
-    Column(
-        modifier = modifier
-            .heightIn(min = 56.dp)
-            .selectable(
-                selected = selected,
-                role = Role.Tab,
-                onClick = onClick,
-            )
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        BybbIcon(
-            icon = icon,
-            contentDescription = null,
-            size = 24.dp,
-            color = tint,
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = label,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W600,
-                fontSize = 13.sp,
-                lineHeight = 17.5.sp,
-            ),
-            color = tint,
-            textAlign = TextAlign.Center,
-        )
-    }
-}

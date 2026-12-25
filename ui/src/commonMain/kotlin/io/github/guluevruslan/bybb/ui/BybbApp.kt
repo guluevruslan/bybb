@@ -42,6 +42,7 @@ import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.catalog.Equipment
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.catalog.ExerciseGuides
+import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
@@ -50,6 +51,7 @@ import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.core.workout.correctedStart
 import io.github.guluevruslan.bybb.data.FinishedWorkout
+import io.github.guluevruslan.bybb.data.HistoryWorkout
 import io.github.guluevruslan.bybb.data.NewExercise
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
@@ -115,6 +117,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.workout_note_title
 import io.github.guluevruslan.bybb.ui.home.HomeScreen
 import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.home.homeState
+import io.github.guluevruslan.bybb.ui.history.HistoryScreen
+import io.github.guluevruslan.bybb.ui.history.historyState
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemSheet
 import io.github.guluevruslan.bybb.ui.item.catalogDetails
@@ -212,6 +216,7 @@ fun BybbApp(
     zone: TimeZone = TimeZone.currentSystemDefault(),
     finishedWorkout: (String) -> Flow<FinishedWorkout?> = { flowOf(null) },
     bestBefore: (String) -> Flow<Map<String, Int>> = { flowOf(emptyMap()) },
+    history: Flow<List<HistoryWorkout>> = flowOf(emptyList()),
 ) {
     BybbTheme(dark = dark) {
         val colors = BybbTheme.colors
@@ -341,6 +346,11 @@ fun BybbApp(
         LaunchedEffect(summaryId, bestBefore) {
             val id = summaryId ?: return@LaunchedEffect
             bestBefore(id).collect { summaryBest.value = it }
+        }
+
+        val historyFlowState = remember(history) { mutableStateOf<List<HistoryWorkout>?>(null) }
+        LaunchedEffect(history) {
+            history.collect { historyFlowState.value = it }
         }
 
         val hasReminder = programList?.any { program ->
@@ -586,7 +596,7 @@ fun BybbApp(
         ) {
             if (state.screen != AppScreen.Summary || summaryId == null) return@LaunchedEffect
             if (!summaryLoaded.value) return@LaunchedEffect
-            if (summaryValue.value?.id != summaryId) state.goHome()
+            if (summaryValue.value?.id != summaryId) state.leaveSummary()
         }
 
         LaunchedEffect(
@@ -928,12 +938,34 @@ fun BybbApp(
                             onRestore = { showMessage(notReady) },
                             onProgram = state::openProgram,
                             onStart = ::startWorkout,
-                            onHistory = { showMessage(notReady) },
+                            onHistory = state::openHistory,
                             modifier = if (state.notificationsSheet) {
                                 Modifier.clearAndSetSemantics {}
                             } else {
                                 Modifier
                             },
+                        )
+                    }
+
+                    AppScreen.History -> {
+                        val currentMonth = YearMonth.of(today)
+                        val shownMonth = state.historyMonth ?: currentMonth
+                        val historyScreenState = historyState(
+                            history = historyFlowState.value,
+                            month = shownMonth,
+                            today = today,
+                        )
+                        val changeMonth: (YearMonth) -> Unit = { target ->
+                            state.historyMonth = if (target == currentMonth) null else target
+                        }
+                        HistoryScreen(
+                            state = historyScreenState,
+                            onBack = state::back,
+                            onExport = { showMessage(notReady) },
+                            onPrevious = { changeMonth(shownMonth.previous()) },
+                            onNext = { changeMonth(shownMonth.next()) },
+                            onWorkout = state::openPastWorkout,
+                            onHome = state::goHome,
                         )
                     }
 
@@ -1393,8 +1425,16 @@ fun BybbApp(
                                     }
                                 }
                             }
+                            val fromHistory = state.summaryFromHistory
                             SummaryScreen(
-                                state = summaryState(finished, best, library, language, today),
+                                state = summaryState(
+                                    workout = finished,
+                                    best = best,
+                                    library = library,
+                                    language = language,
+                                    today = today,
+                                    fromHistory = fromHistory,
+                                ),
                                 onDone = state::goHome,
                                 onNote = { state.openSummaryNote(finished.note) },
                                 modifier = if (state.summaryNoteOpen) {
@@ -1402,6 +1442,7 @@ fun BybbApp(
                                 } else {
                                     Modifier
                                 },
+                                onBack = if (fromHistory) state::back else null,
                             )
                             if (state.summaryNoteOpen) {
                                 TextSheet(

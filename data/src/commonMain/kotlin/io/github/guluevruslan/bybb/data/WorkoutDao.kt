@@ -76,6 +76,15 @@ data class FinishedWorkoutRow(
     @ColumnInfo(name = "meters") val meters: Int?,
 )
 
+data class HistoryWorkoutRow(
+    @ColumnInfo(name = "workout_id") val workoutId: String,
+    @ColumnInfo(name = "name") val name: String,
+    @ColumnInfo(name = "color") val color: Int,
+    @ColumnInfo(name = "started_at") val startedAt: Long,
+    @ColumnInfo(name = "finished_at") val finishedAt: Long,
+    @ColumnInfo(name = "offset_seconds") val offsetSeconds: Int,
+)
+
 data class ExerciseMaximaRow(
     @ColumnInfo(name = "exercise_id") val exerciseId: String,
     @ColumnInfo(name = "max_weight_grams") val maxWeightGrams: Int?,
@@ -126,6 +135,15 @@ interface WorkoutDao {
 
     @Query("SELECT * FROM workout WHERE finished_at IS NOT NULL ORDER BY started_at DESC, finished_at DESC")
     fun finished(): Flow<List<WorkoutEntity>>
+
+    @Query(
+        "SELECT id AS workout_id, name AS name, color AS color, " +
+            "started_at AS started_at, finished_at AS finished_at, " +
+            "offset_seconds AS offset_seconds " +
+            "FROM workout WHERE finished_at IS NOT NULL " +
+            "ORDER BY started_at DESC, finished_at DESC",
+    )
+    fun history(): Flow<List<HistoryWorkoutRow>>
 
     @Query(
         "SELECT w.id AS workout_id, w.program_id AS program_id, w.name AS name, w.color AS color, " +

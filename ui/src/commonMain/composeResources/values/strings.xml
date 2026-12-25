@@ -376,4 +376,27 @@
     <string name="summary_note_placeholder">How the workout went</string>
     <string name="summary_done">Done</string>
     <string name="thousands_separator">,</string>
+    <string-array name="months_nominative">
+        <item>January</item>
+        <item>February</item>
+        <item>March</item>
+        <item>April</item>
+        <item>May</item>
+        <item>June</item>
+        <item>July</item>
+        <item>August</item>
+        <item>September</item>
+        <item>October</item>
+        <item>November</item>
+        <item>December</item>
+    </string-array>
+    <plurals name="workouts_count">
+        <item quantity="one">%1$d workout</item>
+        <item quantity="other">%1$d workouts</item>
+    </plurals>
+    <string name="export">Export</string>
+    <string name="month_previous">Previous month</string>
+    <string name="month_next">Next month</string>
+    <string name="history_empty">Finished workouts will appear here, and their days in the calendar take the color of the program.</string>
+    <string name="history_month_empty">No workouts this month.</string>
 </resources>

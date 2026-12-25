@@ -49,6 +49,7 @@ data class SummaryState(
     val records: List<String>,
     val rows: List<SummaryRow>,
     val note: String,
+    val past: Boolean = false,
 )
 
 @Composable
@@ -58,6 +59,7 @@ fun summaryState(
     library: ExerciseLibrary,
     language: String,
     today: LocalDate,
+    fromHistory: Boolean = false,
 ): SummaryState {
     val separator = stringResource(Res.string.decimal_separator).first()
     val thousands = stringResource(Res.string.thousands_separator)
@@ -106,10 +108,11 @@ fun summaryState(
         val previous = recordValue(record, record.previous, withUnit = false, separator)
         stringResource(Res.string.summary_record, name, current, previous)
     }
+    val dateText = formatDate(workout.date, today)
     return SummaryState(
         name = workout.name,
         color = workout.color,
-        whenText = stringResource(Res.string.summary_finished, formatDate(workout.date, today)),
+        whenText = if (fromHistory) dateText else stringResource(Res.string.summary_finished, dateText),
         figure = figureItem?.let { figureMove(it.move) },
         number = number,
         numberLabel = numberLabel,
@@ -119,6 +122,7 @@ fun summaryState(
         records = recordLines,
         rows = rows,
         note = workout.note,
+        past = fromHistory,
     )
 }
 
