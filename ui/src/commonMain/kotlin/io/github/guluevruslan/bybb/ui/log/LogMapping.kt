@@ -22,23 +22,23 @@ data class LoggedSlotItem(
 )
 
 /**
- * Builds the four slots of the log screen: at most the last three logged sets,
- * then the CURRENT slot with the number of the next working set (warm-ups are
- * not counted), then the next numbers. The set being corrected is shown as
- * CORRECTING, also when it is a warm-up.
+ * Builds the slots of the log screen: all logged sets with their ids, then the
+ * CURRENT slot with the number of the next working set (warm-ups are not
+ * counted), then the next numbers to make at least four slots. The set being
+ * corrected is shown as CORRECTING, also when it is a warm-up.
  */
 fun buildLogSlots(
     logged: List<LoggedSlotItem>,
     nextWorkingNumber: Int,
     correctingSetId: String?,
 ): List<LogSlot> {
-    val result = logged.takeLast(3).map { item ->
+    val result = logged.map { item ->
         val kind = when {
             item.setId == correctingSetId -> LogSlotKind.CORRECTING
             item.warmUp -> LogSlotKind.WARM_UP
             else -> LogSlotKind.LOGGED
         }
-        LogSlot(item.text, kind)
+        LogSlot(item.text, kind, item.setId)
     }.toMutableList()
     result += LogSlot(nextWorkingNumber.toString(), LogSlotKind.CURRENT)
     var number = nextWorkingNumber + 1

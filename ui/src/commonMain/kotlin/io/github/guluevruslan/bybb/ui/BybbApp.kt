@@ -2449,6 +2449,29 @@ fun BybbApp(
                                     val previous = effectiveSets.lastOrNull() ?: return@correctClick
                                     state.log = current.startCorrection(previous)
                                 },
+                                onCorrectSet = correctSetClick@{ setId ->
+                                    val current = state.log ?: return@correctSetClick
+                                    if (
+                                        logBusy ||
+                                        current.itemId != itemId ||
+                                        current.correction?.afterStop == true ||
+                                        item.timer != null
+                                    ) {
+                                        return@correctSetClick
+                                    }
+                                    if (current.correction?.setId == setId) {
+                                        state.log = current.cancelCorrection()
+                                        return@correctSetClick
+                                    }
+                                    val target = effectiveSets.firstOrNull { it.id == setId }
+                                        ?: return@correctSetClick
+                                    val base = if (current.correction != null) {
+                                        current.cancelCorrection()
+                                    } else {
+                                        current
+                                    }
+                                    state.log = base.startCorrection(target)
+                                },
                                 onNote = { text ->
                                     if (state.log?.itemId == itemId) {
                                         noteText = text

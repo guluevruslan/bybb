@@ -1578,6 +1578,40 @@ class AppStateTest {
     }
 
     @Test
+    fun openOwnPresetsTheChosenMuscleGroup() {
+        val state = AppState()
+        state.openNewProgram()
+        state.openPicker()
+
+        state.group = PickerGroup.CHEST
+        state.openOwn()
+        assertEquals(OwnDraft(group = MuscleGroup.CHEST), state.own)
+        state.own = state.own.copy(group = MuscleGroup.LEGS)
+        assertEquals(MuscleGroup.LEGS, state.own.group)
+        state.back()
+
+        state.group = PickerGroup.ALL
+        state.openOwn()
+        assertEquals(OwnDraft(), state.own)
+        state.back()
+
+        state.group = PickerGroup.CHEST
+        state.query = "жим"
+        state.openOwn()
+        assertEquals(OwnDraft(), state.own)
+        state.back()
+        state.query = ""
+
+        state.chooseSection(CatalogSection.ACTIVITY)
+        state.group = PickerGroup.CHEST
+        state.openOwn()
+        assertTrue(state.own.activity)
+        assertNull(state.own.group)
+        state.back()
+        assertEquals(AppScreen.Picker, state.screen)
+    }
+
+    @Test
     fun finishOwnClosesOnlyItsOwnOpeningAndOpensTheNewSheet() {
         val state = AppState()
         state.openNewProgram()

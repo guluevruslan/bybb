@@ -308,6 +308,7 @@
     <string name="log_save_correction">Save the correction</string>
     <string name="log_warm_up">Warm-up</string>
     <string name="log_correct_previous">Correct previous</string>
+    <string name="log_set_edit_description">%1$s: correct</string>
     <string name="log_do_not_correct">Do not correct</string>
     <string name="log_note">Note about the exercise</string>
     <string name="card_note_title">My note</string>

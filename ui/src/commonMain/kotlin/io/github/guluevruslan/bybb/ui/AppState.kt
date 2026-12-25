@@ -34,6 +34,7 @@ import io.github.guluevruslan.bybb.ui.past.PastTarget
 import io.github.guluevruslan.bybb.ui.past.newPastDraft
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
 import io.github.guluevruslan.bybb.ui.picker.pickerActivity
+import io.github.guluevruslan.bybb.ui.picker.pickerSearching
 import io.github.guluevruslan.bybb.ui.schedule.ReminderChoice
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleMode
@@ -541,7 +542,17 @@ class AppState internal constructor(
     fun openOwn() {
         if (screen != AppScreen.Picker || sheet != null) return
         ownId += 1
-        own = OwnDraft(activity = pickerActivity(section, query))
+        val activity = pickerActivity(section, query)
+        val presetGroup = if (
+            !activity &&
+            section == CatalogSection.EXERCISE &&
+            !pickerSearching(query)
+        ) {
+            group.muscle
+        } else {
+            null
+        }
+        own = OwnDraft(activity = activity, group = presetGroup)
         colorSheet = false
         stack.add(AppScreen.OwnExercise)
     }

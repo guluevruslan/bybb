@@ -320,6 +320,7 @@
     <string name="log_save_correction">Сохранить исправление</string>
     <string name="log_warm_up">Разминка</string>
     <string name="log_correct_previous">Исправить прошлый</string>
+    <string name="log_set_edit_description">%1$s: исправить</string>
     <string name="log_do_not_correct">Не исправлять</string>
     <string name="log_note">Заметка к упражнению</string>
     <string name="card_note_title">Моя заметка</string>

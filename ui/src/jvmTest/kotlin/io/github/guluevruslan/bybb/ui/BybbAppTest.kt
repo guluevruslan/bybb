@@ -3822,6 +3822,52 @@ class BybbAppTest {
         }
     }
 
+    @Test
+    fun ownExerciseFromChosenMuscleGroupPresetsAndCreatesWithChangedGroup(): Unit = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val exercises = FakeExercises()
+        val state = AppState()
+        val clock = Clock()
+        val scene = appScene(state, flow, actions, exercises)
+        try {
+            waitForContent(scene, clock)
+            state.openNewProgram()
+            clock.settle(scene)
+            state.openPicker()
+            clock.settle(scene)
+            val chest = scene.nodes().first { it.text() == "Грудь" }
+            clock.click(scene, chest.center().x, chest.center().y)
+            clock.settle(scene)
+            assertEquals(PickerGroup.CHEST, state.group)
+            val createOwn = scene.scrollUntilText(clock, "Создать своё упражнение")
+            clock.click(scene, createOwn.center().x, createOwn.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.OwnExercise, state.screen)
+            assertEquals(OwnDraft(group = MuscleGroup.CHEST), state.own)
+            val selectedChest = scene.nodes().first {
+                it.text() == "Грудь" &&
+                    it.config.valueOrNull(SemanticsProperties.Selected) == true
+            }
+            assertTrue(selectedChest.boundsInRoot.width > 0f)
+            val legs = scene.nodeByText("Ноги")
+            clock.click(scene, legs.center().x, legs.center().y)
+            clock.settle(scene)
+            assertEquals(MuscleGroup.LEGS, state.own.group)
+            scene.setTextFieldText("Название", "Жим ногами")
+            clock.render(scene)
+            val create = scene.nodeByText("Создать упражнение")
+            clock.click(scene, create.center().x, create.center().y)
+            repeat(10) { clock.render(scene) }
+            assertEquals(1, exercises.createCalls)
+            val created = exercises.created.single()
+            assertEquals("Жим ногами", created.name)
+            assertEquals(MuscleGroup.LEGS, created.group)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
     private val screenshotItems = listOf(
         ProgramItem("i-pullup", "pullup", 120, null, null, null),
         ProgramItem("i-row", "row", 120, 2500, null, null),
@@ -4922,6 +4968,17 @@ class BybbAppTest {
     private fun clickNode(scene: ImageComposeScene, clock: Clock, node: SemanticsNode) {
         val center = node.center()
         clock.click(scene, center.x, center.y)
+    }
+
+    private fun scrollSlotsLeft(scene: ImageComposeScene, clock: Clock, anchor: Offset) {
+        repeat(30) {
+            scene.sendPointerEvent(
+                eventType = PointerEventType.Scroll,
+                position = anchor,
+                scrollDelta = Offset(-40f, 0f),
+            )
+            clock.render(scene)
+        }
     }
 
     private fun waitUntil(clock: Clock, scene: ImageComposeScene, condition: () -> Boolean) {
@@ -7018,6 +7075,310 @@ class BybbAppTest {
                 workoutActions.workoutFlow.value?.items?.single()?.sets?.all { it.warmUp } == true,
             )
             scene.nodeByText("Разминка")
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun tapOnFirstLoggedSetCorrectsItInPlaceAndKeepsPreparedValues(): Unit = withLocale(ru) {
+        val sets = listOf(
+            fakeWeightSet("set-1", 60_000, 8),
+            fakeWeightSet("set-2", 62_500, 8),
+            fakeWeightSet("set-3", 65_000, 8),
+        )
+        val item = fakeWorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            sets = sets,
+            weightStepGrams = 2500,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+            log = log!!.copy(values = SetValues(weightGrams = 70_000, reps = 6))
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeByDescription("60×8: исправить"))
+            clock.render(scene)
+            assertEquals("set-1", state.log?.correction?.setId)
+            assertEquals(SetValues(weightGrams = 60_000, reps = 8), state.log?.values)
+            clickNode(scene, clock, scene.nodeByDescription("Повторы: Меньше"))
+            clock.render(scene)
+            assertEquals(7, state.log?.values?.reps)
+            clickNode(scene, clock, scene.nodeByText("Сохранить исправление"))
+            waitUntil(clock, scene) { workoutActions.correctCalls == 1 }
+            repeat(5) { clock.render(scene) }
+            assertNull(state.log?.correction)
+            assertEquals(SetValues(weightGrams = 70_000, reps = 6), state.log?.values)
+            val corrected = workoutActions.workoutFlow.value!!.items.single().sets
+            assertEquals(listOf("set-1", "set-2", "set-3"), corrected.map { it.id })
+            assertEquals(
+                listOf(
+                    SetValues(weightGrams = 60_000, reps = 7),
+                    SetValues(weightGrams = 62_500, reps = 8),
+                    SetValues(weightGrams = 65_000, reps = 8),
+                ),
+                corrected.map { it.values },
+            )
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun tappingSameSlotCancelsAndAnotherSlotSwitchesWithoutSaving(): Unit = withLocale(ru) {
+        val sets = listOf(
+            fakeWeightSet("set-1", 60_000, 8),
+            fakeWeightSet("set-2", 62_500, 8),
+            fakeWeightSet("set-3", 65_000, 8),
+        )
+        val item = fakeWorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            sets = sets,
+            weightStepGrams = 2500,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+            log = log!!.copy(values = SetValues(weightGrams = 70_000, reps = 6))
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeByDescription("60×8: исправить"))
+            clock.render(scene)
+            assertEquals("set-1", state.log?.correction?.setId)
+            assertEquals(SetValues(weightGrams = 60_000, reps = 8), state.log?.values)
+
+            // The same slot cancels the correction and restores the prepared values.
+            clickNode(scene, clock, scene.nodeByDescription("60×8: исправить"))
+            clock.render(scene)
+            assertNull(state.log?.correction)
+            assertEquals(SetValues(weightGrams = 70_000, reps = 6), state.log?.values)
+
+            // Another slot replaces the open correction without saving it.
+            clickNode(scene, clock, scene.nodeByDescription("62,5×8: исправить"))
+            clock.render(scene)
+            assertEquals("set-2", state.log?.correction?.setId)
+            assertEquals(SetValues(weightGrams = 62_500, reps = 8), state.log?.values)
+            clickNode(scene, clock, scene.nodeByDescription("65×8: исправить"))
+            clock.render(scene)
+            assertEquals("set-3", state.log?.correction?.setId)
+            assertEquals(SetValues(weightGrams = 65_000, reps = 8), state.log?.values)
+
+            clickNode(scene, clock, scene.nodeByText("Не исправлять"))
+            clock.render(scene)
+            assertNull(state.log?.correction)
+            assertEquals(SetValues(weightGrams = 70_000, reps = 6), state.log?.values)
+            assertEquals(0, workoutActions.correctCalls)
+            val unchanged = workoutActions.workoutFlow.value!!.items.single().sets
+            assertEquals(sets, unchanged)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun warmUpSlotCanBeCorrectedByTap(): Unit = withLocale(ru) {
+        val sets = listOf(
+            WorkoutSet("set-1", SetValues(weightGrams = 20_000, reps = 10), warmUp = true),
+            fakeWeightSet("set-2", 60_000, 8),
+        )
+        val item = fakeWorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            sets = sets,
+            weightStepGrams = 2500,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeByDescription("20×10, разминка: исправить"))
+            clock.render(scene)
+            assertEquals("set-1", state.log?.correction?.setId)
+            assertTrue(state.log?.warmUp == true)
+            clickNode(scene, clock, scene.nodeByDescription("Повторы: Больше"))
+            clock.render(scene)
+            clickNode(scene, clock, scene.nodeByText("Сохранить исправление"))
+            waitUntil(clock, scene) { workoutActions.correctCalls == 1 }
+            repeat(5) { clock.render(scene) }
+            assertNull(state.log?.correction)
+            val corrected = workoutActions.workoutFlow.value!!.items.single().sets
+            assertEquals(listOf("set-1", "set-2"), corrected.map { it.id })
+            assertEquals(SetValues(weightGrams = 20_000, reps = 11), corrected[0].values)
+            assertTrue(corrected[0].warmUp)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun slotsAreNotClickableWithRunningTimerOrAfterStopInTheApp(): Unit = withLocale(ru) {
+        val timerItem = fakeWorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            sets = listOf(fakeWeightSet("set-1", 60_000, 8)),
+            timer = SetTimer(
+                goalSeconds = 75,
+                meters = null,
+                warmUp = false,
+                countsFrom = workoutNow - 10.seconds,
+            ),
+        )
+        val timerActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(timerItem))
+        }
+        val timerState = AppState().apply {
+            openWorkout("w1")
+            openLog(timerItem, SetKind.WEIGHT_REPS)
+        }
+        val (timerScene, timerClock) = openLogScene(timerState, timerActions)
+        try {
+            repeat(5) { timerClock.render(timerScene) }
+            timerScene.nodeByText("Стоп и записать")
+            assertFalse(timerScene.nodes().any { it.description() == "60×8: исправить" })
+            val slot = timerScene.nodeByText("60×8")
+            clickNode(timerScene, timerClock, slot)
+            timerClock.render(timerScene)
+            assertNull(timerState.log?.correction)
+        } finally {
+            timerScene.closeFrames()
+        }
+
+        val timeSets = listOf(
+            WorkoutSet("s1", SetValues(seconds = 75), warmUp = false),
+            WorkoutSet("s2", SetValues(seconds = 76), warmUp = false),
+            WorkoutSet("s3", SetValues(seconds = 77), warmUp = false),
+        )
+        val plank = fakeWorkoutItem(id = "i-plank", exerciseId = "plank", sets = timeSets)
+        val stoppedActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(plank))
+        }
+        val stoppedState = AppState().apply {
+            openWorkout("w1")
+            openLog(plank, SetKind.TIME)
+            log = log!!.afterStop(timeSets.last(), timeSets, emptyList())
+        }
+        val (stoppedScene, stoppedClock) = openLogScene(stoppedState, stoppedActions)
+        try {
+            repeat(5) { stoppedClock.render(stoppedScene) }
+            stoppedScene.nodeByText("Удалить подход")
+            assertFalse(stoppedScene.nodes().any { it.description() == "1:17: исправить" })
+            val slot = stoppedScene.nodeByText("1:16")
+            clickNode(stoppedScene, stoppedClock, slot)
+            stoppedClock.render(stoppedScene)
+            assertEquals("s3", stoppedState.log?.correction?.setId)
+        } finally {
+            stoppedScene.closeFrames()
+        }
+    }
+
+    @Test
+    fun correctPreviousButtonStillCorrectsTheLastSet(): Unit = withLocale(ru) {
+        val sets = listOf(
+            fakeWeightSet("set-1", 60_000, 8),
+            fakeWeightSet("set-2", 62_500, 8),
+            fakeWeightSet("set-3", 65_000, 8),
+        )
+        val item = fakeWorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            sets = sets,
+            weightStepGrams = 2500,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeByText("Исправить прошлый"))
+            clock.render(scene)
+            assertEquals("set-3", state.log?.correction?.setId)
+            assertEquals(SetValues(weightGrams = 65_000, reps = 8), state.log?.values)
+            clickNode(scene, clock, scene.nodeByText("Не исправлять"))
+            clock.render(scene)
+            assertNull(state.log?.correction)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun sixSetsScrollToCurrentAndFirstSetIsCorrectable(): Unit = withLocale(ru) {
+        val sets = (1..6).map { index ->
+            fakeWeightSet("set-$index", 57_500 + index * 2500, 8)
+        }
+        val item = fakeWorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            sets = sets,
+            weightStepGrams = 2500,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            val current = scene.nodeByText("7")
+            assertTrue(current.boundsInRoot.width > 0f, "CURRENT is not visible at first")
+            assertFalse(
+                scene.nodes().any {
+                    it.description() == "60×8: исправить" && it.boundsInRoot.width > 0f
+                },
+                "The first set is visible before scrolling",
+            )
+            val anchor = current.center()
+            scrollSlotsLeft(scene, clock, anchor)
+            val first = scene.nodes().firstOrNull {
+                it.description() == "60×8: исправить" &&
+                    it.boundsInRoot.width > 0f &&
+                    kotlin.math.abs(it.boundsInRoot.width - it.size.width) < 1f
+            } ?: error("The first set did not become visible after scrolling")
+            clickNode(scene, clock, first)
+            clock.render(scene)
+            assertEquals("set-1", state.log?.correction?.setId)
+            clickNode(scene, clock, scene.nodeByText("Не исправлять"))
+            clock.render(scene)
+            assertNull(state.log?.correction)
+
+            // The button scrolls its slot into view after the row was scrolled away.
+            scrollSlotsLeft(scene, clock, anchor)
+            clickNode(scene, clock, scene.nodeByText("Исправить прошлый"))
+            repeat(8) { clock.render(scene) }
+            assertEquals("set-6", state.log?.correction?.setId)
+            val last = scene.nodes().firstOrNull {
+                it.description() == "72,5×8: исправить" &&
+                    it.boundsInRoot.width > 0f &&
+                    kotlin.math.abs(it.boundsInRoot.width - it.size.width) < 1f
+            } ?: error("The corrected slot was not scrolled into view")
+            assertTrue(last.boundsInRoot.right <= 374f + 1f)
         } finally {
             scene.closeFrames()
         }

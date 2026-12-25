@@ -89,6 +89,15 @@ class OwnExerciseScreenTest {
     }
 
     @Test
+    fun ownExerciseHintEn() = screenshots(
+        name = "own-exercise-hint-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NARROW, TestScreen.BIG_FONT),
+    ) {
+        Content(empty)
+    }
+
+    @Test
     fun ownActivityRu() = screenshots(
         name = "own-activity-ru",
         screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),

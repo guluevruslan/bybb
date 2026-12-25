@@ -39,7 +39,7 @@ class LogMappingTest {
     }
 
     @Test
-    fun keepsAtMostLastThreeLoggedSetsAndAlwaysCurrent() {
+    fun keepsAllLoggedSetsAndAlwaysCurrent() {
         val logged = listOf(
             logged("s1", "50×10"),
             logged("s2", "60×8"),
@@ -49,14 +49,39 @@ class LogMappingTest {
         val slots = buildLogSlots(logged, nextWorkingNumber = 5, correctingSetId = null)
         assertEquals(
             listOf(
-                LogSlot("60×8", LogSlotKind.LOGGED),
-                LogSlot("60×8", LogSlotKind.LOGGED),
-                LogSlot("62,5×8", LogSlotKind.LOGGED),
+                LogSlot("50×10", LogSlotKind.LOGGED, "s1"),
+                LogSlot("60×8", LogSlotKind.LOGGED, "s2"),
+                LogSlot("60×8", LogSlotKind.LOGGED, "s3"),
+                LogSlot("62,5×8", LogSlotKind.LOGGED, "s4"),
                 LogSlot("5", LogSlotKind.CURRENT),
             ),
             slots,
         )
-        assertEquals(4, slots.size)
+    }
+
+    @Test
+    fun mapsZeroToEightLoggedSetsAndPadsNextToAtLeastFour() {
+        for (count in 0..8) {
+            val logged = (1..count).map { logged("s$it", "60×$it") }
+            val slots = buildLogSlots(logged, nextWorkingNumber = count + 1, correctingSetId = null)
+            assertEquals(
+                (1..count).map { LogSlot("60×$it", LogSlotKind.LOGGED, "s$it") },
+                slots.take(count),
+                "count=$count logged sets",
+            )
+            assertEquals(
+                LogSlot((count + 1).toString(), LogSlotKind.CURRENT),
+                slots[count],
+                "count=$count current",
+            )
+            val expectedTotal = maxOf(count + 1, 4)
+            assertEquals(expectedTotal, slots.size, "count=$count total")
+            assertEquals(
+                ((count + 2)..expectedTotal).map { LogSlot(it.toString(), LogSlotKind.NEXT) },
+                slots.drop(count + 1),
+                "count=$count next sets",
+            )
+        }
     }
 
     @Test
@@ -75,8 +100,8 @@ class LogMappingTest {
         val slots = buildLogSlots(logged, nextWorkingSetNumber(sets), correctingSetId = null)
         assertEquals(
             listOf(
-                LogSlot("20×10", LogSlotKind.WARM_UP),
-                LogSlot("60×8", LogSlotKind.LOGGED),
+                LogSlot("20×10", LogSlotKind.WARM_UP, "s1"),
+                LogSlot("60×8", LogSlotKind.LOGGED, "s2"),
                 LogSlot("2", LogSlotKind.CURRENT),
                 LogSlot("3", LogSlotKind.NEXT),
             ),
@@ -92,18 +117,18 @@ class LogMappingTest {
             logged("s3", "60×8"),
         )
         val warmUp = buildLogSlots(sets, nextWorkingNumber = 3, correctingSetId = "s1")
-        assertEquals(LogSlotKind.CORRECTING, warmUp[0].kind)
-        assertEquals(LogSlotKind.LOGGED, warmUp[1].kind)
+        assertEquals(LogSlot("20×10", LogSlotKind.CORRECTING, "s1"), warmUp[0])
+        assertEquals(LogSlot("60×8", LogSlotKind.LOGGED, "s2"), warmUp[1])
         assertEquals(LogSlot("3", LogSlotKind.CURRENT), warmUp[3])
 
         val working = buildLogSlots(sets, nextWorkingNumber = 3, correctingSetId = "s3")
-        assertEquals(LogSlotKind.CORRECTING, working[2].kind)
+        assertEquals(LogSlot("60×8", LogSlotKind.CORRECTING, "s3"), working[2])
         assertEquals(LogSlot("3", LogSlotKind.CURRENT), working.last())
         assertEquals(4, working.size)
     }
 
     @Test
-    fun correctingOneOlderThanLastThreeStillShowsCurrent() {
+    fun correctingOneOlderThanLastThreeKeepsItInPlace() {
         val logged = listOf(
             logged("s1", "50×10"),
             logged("s2", "60×8"),
@@ -113,9 +138,10 @@ class LogMappingTest {
         val slots = buildLogSlots(logged, nextWorkingNumber = 4, correctingSetId = "s1")
         assertEquals(
             listOf(
-                LogSlot("60×8", LogSlotKind.LOGGED),
-                LogSlot("60×8", LogSlotKind.LOGGED),
-                LogSlot("60×8", LogSlotKind.LOGGED),
+                LogSlot("50×10", LogSlotKind.CORRECTING, "s1"),
+                LogSlot("60×8", LogSlotKind.LOGGED, "s2"),
+                LogSlot("60×8", LogSlotKind.LOGGED, "s3"),
+                LogSlot("60×8", LogSlotKind.LOGGED, "s4"),
                 LogSlot("4", LogSlotKind.CURRENT),
             ),
             slots,

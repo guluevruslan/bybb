@@ -301,14 +301,16 @@ fun BybbTextField(
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    if (value.isEmpty()) {
-                        Text(
-                            text = placeholder,
-                            style = textStyle,
-                            color = colors.secondaryText,
-                        )
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        if (value.isEmpty()) {
+                            Text(
+                                text = placeholder,
+                                style = textStyle,
+                                color = colors.secondaryText,
+                            )
+                        }
+                        innerTextField()
                     }
-                    innerTextField()
                 }
             },
         )
