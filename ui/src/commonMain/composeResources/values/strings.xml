@@ -468,6 +468,10 @@
     <string name="settings_theme_system">Same as phone</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
+    <string name="daily_workout_limit">You already have 5 workouts today. No more can be added.</string>
+    <string name="repeat_workout_title">&quot;%1$s&quot; is already done today</string>
+    <string name="repeat_workout_edit">Edit the finished one</string>
+    <string name="repeat_workout_another">Start another one</string>
     <plurals name="seconds_count">
         <item quantity="one">%1$d second</item>
         <item quantity="other">%1$d seconds</item>

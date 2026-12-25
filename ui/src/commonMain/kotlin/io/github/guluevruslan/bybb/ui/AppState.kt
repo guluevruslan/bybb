@@ -124,6 +124,7 @@ class AppState internal constructor(
     cardNoteExerciseId: String? = null,
     settingsDraft: SettingsDraft = SettingsDraft(),
     settingsAppSheet: SettingsAppSheet = SettingsAppSheet.NONE,
+    repeatProgramId: String? = null,
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -142,7 +143,7 @@ class AppState internal constructor(
 
     val screen: AppScreen get() = stack.last()
 
-    val canGoBack: Boolean get() = stack.size > 1 || notificationsSheet
+    val canGoBack: Boolean get() = stack.size > 1 || notificationsSheet || repeatProgramId != null
 
     var draftId: Int = draftId
 
@@ -262,6 +263,9 @@ class AppState internal constructor(
     var settingsDraft: SettingsDraft by mutableStateOf(settingsDraft)
 
     var settingsAppSheet: SettingsAppSheet by mutableStateOf(settingsAppSheet)
+        private set
+
+    var repeatProgramId: String? by mutableStateOf(repeatProgramId)
         private set
 
     private val belowCard: List<AppScreen>
@@ -474,11 +478,21 @@ class AppState internal constructor(
         val allowed = when (screen) {
             AppScreen.Workout -> menu == ProgramMenu.NONE
             AppScreen.Home, AppScreen.Program ->
-                menu == ProgramMenu.NONE && sheet == null && !restSheet && !colorSheet
+                menu == ProgramMenu.NONE && sheet == null && !restSheet && !colorSheet &&
+                    repeatProgramId == null
             else -> false
         }
         if (!allowed) return
         notificationsSheet = true
+    }
+
+    /** Asks what to do when the program was already finished today. */
+    fun showRepeatWorkout(programId: String) {
+        if (repeatProgramId == null) repeatProgramId = programId
+    }
+
+    fun closeRepeatWorkout() {
+        repeatProgramId = null
     }
 
     fun markStartHandled(id: String) {
@@ -693,6 +707,7 @@ class AppState internal constructor(
         historyDay = null
         settingsDraft = SettingsDraft()
         settingsAppSheet = SettingsAppSheet.NONE
+        repeatProgramId = null
         resetSummary()
         resetProgram()
     }
@@ -1030,11 +1045,13 @@ class AppState internal constructor(
         editStartSheet = false
         editNoteOpen = false
         editNoteDraft = ""
+        repeatProgramId = null
     }
 
     fun back() {
         when {
             notificationsSheet -> answerNotifications(false)
+            repeatProgramId != null -> repeatProgramId = null
             restSheet -> restSheet = false
             settingsAppSheet != SettingsAppSheet.NONE -> settingsAppSheet = SettingsAppSheet.NONE
             settingsDraft.wheel -> settingsDraft = settingsDraft.copy(wheel = false)
@@ -1250,6 +1267,7 @@ class AppState internal constructor(
                         state.settingsDraft.prepSeconds,
                         state.settingsAppSheet.name,
                         state.historyDay?.toString() ?: "",
+                        state.repeatProgramId ?: "",
                     )
             },
             restore = { values ->
@@ -1427,6 +1445,7 @@ class AppState internal constructor(
                     historyDay = (values.getOrNull(149) as? String)
                         ?.takeIf { it.isNotEmpty() }
                         ?.let { value -> runCatching { LocalDate.parse(value) }.getOrNull() },
+                    repeatProgramId = (values.getOrNull(150) as? String)?.ifEmpty { null },
                 )
             },
         )

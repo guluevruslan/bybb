@@ -2317,6 +2317,23 @@ class AppStateTest {
         )
     }
 
+    @Test
+    fun repeatWorkoutSheetSurvivesRestoreAndClosesOnBack() {
+        val state = AppState()
+        state.showRepeatWorkout("p1")
+        assertTrue(state.canGoBack)
+        assertEquals("p1", state.repeatProgramId)
+
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+
+        assertEquals("p1", restored.repeatProgramId)
+        assertTrue(restored.canGoBack)
+        restored.back()
+        assertNull(restored.repeatProgramId)
+        assertEquals(AppScreen.Home, restored.screen)
+        assertFalse(restored.canGoBack)
+    }
+
     private fun entry(id: String): CatalogExercise = requireNotNull(Catalog.byId(id))
 
     private fun save(state: AppState): Any? =

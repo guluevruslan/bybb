@@ -490,6 +490,10 @@
     <string name="settings_theme_system">Как в телефоне</string>
     <string name="settings_theme_light">Светлая</string>
     <string name="settings_theme_dark">Тёмная</string>
+    <string name="daily_workout_limit">Сегодня уже 5 тренировок. Больше за день добавить нельзя.</string>
+    <string name="repeat_workout_title">«%1$s» сегодня уже сделана</string>
+    <string name="repeat_workout_edit">Изменить сделанную</string>
+    <string name="repeat_workout_another">Начать ещё одну</string>
     <plurals name="seconds_count">
         <item quantity="one">%1$d секунда</item>
         <item quantity="few">%1$d секунды</item>

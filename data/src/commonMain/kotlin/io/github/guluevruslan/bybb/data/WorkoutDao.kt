@@ -79,6 +79,7 @@ data class FinishedWorkoutRow(
 
 data class HistoryWorkoutRow(
     @ColumnInfo(name = "workout_id") val workoutId: String,
+    @ColumnInfo(name = "program_id") val programId: String?,
     @ColumnInfo(name = "name") val name: String,
     @ColumnInfo(name = "color") val color: Int,
     @ColumnInfo(name = "started_at") val startedAt: Long,
@@ -148,7 +149,7 @@ interface WorkoutDao {
     fun finished(): Flow<List<WorkoutEntity>>
 
     @Query(
-        "SELECT id AS workout_id, name AS name, color AS color, " +
+        "SELECT id AS workout_id, program_id AS program_id, name AS name, color AS color, " +
             "started_at AS started_at, finished_at AS finished_at, " +
             "offset_seconds AS offset_seconds " +
             "FROM workout WHERE finished_at IS NOT NULL " +

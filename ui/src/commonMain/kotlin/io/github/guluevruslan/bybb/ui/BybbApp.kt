@@ -62,9 +62,13 @@ import io.github.guluevruslan.bybb.data.NewExercise
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
+import io.github.guluevruslan.bybb.data.StartWorkoutDecision
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
+import io.github.guluevruslan.bybb.data.latestWorkoutToday
+import io.github.guluevruslan.bybb.data.startWorkoutDecision
+import io.github.guluevruslan.bybb.data.workoutsToday
 import io.github.guluevruslan.bybb.ui.activity.ActivityScreen
 import io.github.guluevruslan.bybb.ui.activity.activityState
 import io.github.guluevruslan.bybb.ui.activity.activityUnloggedSeconds
@@ -89,6 +93,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.card_activities
 import io.github.guluevruslan.bybb.ui.generated.resources.card_exercises
 import io.github.guluevruslan.bybb.ui.generated.resources.card_note_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.copy_name
+import io.github.guluevruslan.bybb.ui.generated.resources.daily_workout_limit
 import io.github.guluevruslan.bybb.ui.generated.resources.decimal_separator
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_confirm
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_program
@@ -203,6 +208,7 @@ import io.github.guluevruslan.bybb.ui.summary.summaryState
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.workout.AskNotificationsSheet
 import io.github.guluevruslan.bybb.ui.workout.EditWorkoutScreen
+import io.github.guluevruslan.bybb.ui.workout.RepeatWorkoutSheet
 import io.github.guluevruslan.bybb.ui.workout.WorkoutScreen
 import io.github.guluevruslan.bybb.ui.workout.editWorkoutState
 import io.github.guluevruslan.bybb.ui.workout.setText
@@ -276,6 +282,7 @@ fun BybbApp(
         val saveActivityFailed = stringResource(Res.string.save_activity_failed)
         val exerciseHasSets = stringResource(Res.string.exercise_has_sets)
         val startFailed = stringResource(Res.string.start_workout_failed)
+        val dailyLimitReached = stringResource(Res.string.daily_workout_limit)
         val workoutCancelled = stringResource(Res.string.workout_cancelled)
         val titleWorkouts = stringResource(Res.string.title_workouts)
         val localeLanguage = Locale.current.language
@@ -412,9 +419,13 @@ fun BybbApp(
             bestBefore(id).collect { summaryBest.value = it }
         }
 
+        val historyLoaded = remember(history) { CompletableDeferred<Unit>() }
         val historyFlowState = remember(history) { mutableStateOf<List<HistoryWorkout>?>(null) }
         LaunchedEffect(history) {
-            history.collect { historyFlowState.value = it }
+            history.collect {
+                historyFlowState.value = it
+                historyLoaded.complete(Unit)
+            }
         }
         // A deleted workout is hidden from History until the history flow drops it,
         // so it cannot flash back between the deletion and the new list.
@@ -422,6 +433,26 @@ fun BybbApp(
         LaunchedEffect(historyFlowState.value) {
             val ids = historyFlowState.value?.map { it.id }?.toSet() ?: return@LaunchedEffect
             deletedWorkouts.keys.filterNot { it in ids }.forEach(deletedWorkouts::remove)
+        }
+
+        val repeatId = state.repeatProgramId
+        val repeatProgram = repeatId?.let { id -> programList?.firstOrNull { it.id == id } }
+        val todayHistory = historyFlowState.value?.let { list ->
+            workoutsToday(list, today, deletedWorkouts.keys)
+        }
+        val repeatWorkout = repeatId?.let { id ->
+            historyFlowState.value?.let { list ->
+                latestWorkoutToday(list, today, id, deletedWorkouts.keys)
+            }
+        }
+        LaunchedEffect(repeatId, programList, todayHistory) {
+            if (repeatId == null) return@LaunchedEffect
+            if (programList != null && programList.none { it.id == repeatId }) {
+                state.closeRepeatWorkout()
+                return@LaunchedEffect
+            }
+            if (programList == null || todayHistory == null) return@LaunchedEffect
+            if (todayHistory.none { it.programId == repeatId }) state.closeRepeatWorkout()
         }
 
         val hasReminder = programList?.any { program ->
@@ -436,6 +467,7 @@ fun BybbApp(
             state.screen == AppScreen.Program) &&
             state.menu == ProgramMenu.NONE &&
             state.sheet == null &&
+            state.repeatProgramId == null &&
             !state.restSheet &&
             !state.colorSheet &&
             hasReminder
@@ -865,11 +897,32 @@ fun BybbApp(
             }
         }
 
-        fun startWorkout(programId: String) {
+        fun launchStart(programId: String, checkDay: Boolean) {
             if (!startingWorkout) {
                 startingWorkout = true
                 scope.launch {
                     try {
+                        if (checkDay) {
+                            val running = workoutValue.value
+                            if (running != null) {
+                                state.openWorkout(running.id)
+                                return@launch
+                            }
+                            historyLoaded.await()
+                            val loaded = historyFlowState.value.orEmpty()
+                            val deleted = deletedWorkouts.keys.toSet()
+                            when (startWorkoutDecision(loaded, today, programId, deleted)) {
+                                StartWorkoutDecision.LIMIT_REACHED -> {
+                                    showMessage(dailyLimitReached)
+                                    return@launch
+                                }
+                                StartWorkoutDecision.REPEAT_PROGRAM -> {
+                                    state.showRepeatWorkout(programId)
+                                    return@launch
+                                }
+                                StartWorkoutDecision.START -> Unit
+                            }
+                        }
                         val newId = workoutActions.start(programId)
                         state.openWorkout(newId)
                         markWorkoutPending(newId)
@@ -882,6 +935,14 @@ fun BybbApp(
                     }
                 }
             }
+        }
+
+        fun startWorkout(programId: String) {
+            launchStart(programId, checkDay = true)
+        }
+
+        fun startAnotherWorkout(programId: String) {
+            launchStart(programId, checkDay = false)
         }
 
         val currentOnStartProgramHandled by rememberUpdatedState(onStartProgramHandled)
@@ -1164,7 +1225,9 @@ fun BybbApp(
                             onProgram = state::openProgram,
                             onStart = ::startWorkout,
                             onHistory = state::openHistory,
-                            modifier = if (state.notificationsSheet) {
+                            modifier = if (
+                                state.notificationsSheet || state.repeatProgramId != null
+                            ) {
                                 Modifier.clearAndSetSemantics {}
                             } else {
                                 Modifier
@@ -3222,6 +3285,27 @@ fun BybbApp(
                 )
             }
 
+            if (repeatId != null && repeatProgram != null) {
+                RepeatWorkoutSheet(
+                    programName = repeatProgram.name,
+                    onEdit = {
+                        val workoutId = repeatWorkout?.id
+                        state.closeRepeatWorkout()
+                        if (workoutId != null) {
+                            state.goHome()
+                            state.openHistory()
+                            state.openPastWorkout(workoutId)
+                            state.openEditPast()
+                        }
+                    },
+                    onStartAnother = {
+                        state.closeRepeatWorkout()
+                        startAnotherWorkout(repeatId)
+                    },
+                    onClose = state::closeRepeatWorkout,
+                )
+            }
+
             if (sheetShown && sheetDraft != null) {
                 val entry = library?.byId(sheetDraft.exerciseId)
                 if (entry != null) {
@@ -3630,7 +3714,8 @@ private fun AppProgram(
             onStart = onStart,
             onResume = onResume,
             modifier = if (
-                state.sheet != null || state.menu != ProgramMenu.NONE || state.notificationsSheet
+                state.sheet != null || state.menu != ProgramMenu.NONE ||
+                    state.notificationsSheet || state.repeatProgramId != null
             ) {
                 Modifier.clearAndSetSemantics {}
             } else {
