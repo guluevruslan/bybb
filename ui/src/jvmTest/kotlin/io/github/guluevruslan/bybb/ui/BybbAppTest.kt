@@ -6946,6 +6946,76 @@ class BybbAppTest {
     }
 
     @Test
+    fun warmUpButtonHidesAfterWorkingSetAndReturnsDuringCorrection(): Unit = withLocale(ru) {
+        val item = fakeWorkoutItem("i-row", "row", weightStepGrams = 2500)
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+
+            // Before any working set the button is there.
+            scene.nodeByText("Разминка")
+
+            // A warm-up alone never hides it.
+            clickNode(scene, clock, scene.nodeByText("Разминка"))
+            clock.render(scene)
+            assertTrue(state.log?.warmUp == true)
+            clickNode(scene, clock, scene.nodeByText("Записать разминку"))
+            waitUntil(clock, scene) { workoutActions.logCalls == 1 }
+            waitUntil(clock, scene) {
+                workoutActions.workoutFlow.value?.items?.single()?.sets?.size == 1
+            }
+            repeat(5) { clock.render(scene) }
+            scene.nodeByText("Разминка")
+
+            // The first working set hides it and the correction button takes the whole width.
+            state.log = state.log!!.copy(values = SetValues(weightGrams = 60_000, reps = 8))
+            clock.render(scene)
+            clickNode(scene, clock, scene.nodeByText("Записать подход 1"))
+            waitUntil(clock, scene) { workoutActions.logCalls == 2 }
+            waitUntil(clock, scene) {
+                workoutActions.workoutFlow.value?.items?.single()?.sets?.size == 2
+            }
+            repeat(5) { clock.render(scene) }
+            assertFalse(scene.nodes().any { it.text() == "Разминка" })
+            val correctRect = scene.nodeByText("Исправить прошлый").boundsInRoot
+            assertEquals(16f, correctRect.left, 1f)
+            assertEquals(374f, correctRect.right, 1f)
+
+            // A correction brings the warm-up button back; cancelling hides it again.
+            clickNode(scene, clock, scene.nodeByText("Исправить прошлый"))
+            clock.render(scene)
+            scene.nodeByText("Разминка")
+            clickNode(scene, clock, scene.nodeByText("Не исправлять"))
+            clock.render(scene)
+            assertFalse(scene.nodes().any { it.text() == "Разминка" })
+
+            // A wrongly logged working set can be changed to a warm-up.
+            clickNode(scene, clock, scene.nodeByText("Исправить прошлый"))
+            clock.render(scene)
+            clickNode(scene, clock, scene.nodeByText("Разминка"))
+            clock.render(scene)
+            assertTrue(state.log?.warmUp == true)
+            clickNode(scene, clock, scene.nodeByText("Сохранить исправление"))
+            waitUntil(clock, scene) { workoutActions.correctCalls == 1 }
+            repeat(5) { clock.render(scene) }
+            assertNull(state.log?.correction)
+            assertTrue(
+                workoutActions.workoutFlow.value?.items?.single()?.sets?.all { it.warmUp } == true,
+            )
+            scene.nodeByText("Разминка")
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
     fun loggingInDoneExerciseMakesItNotDone() = withLocale(ru) {
         val item = fakeWorkoutItem(
             "i-row",

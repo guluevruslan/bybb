@@ -53,6 +53,7 @@ class LogScreenshotTest {
         workoutName: String = "Спина и ноги",
         timer: SetTimer? = null,
         prepSeconds: Int = 5,
+        showWarmUp: Boolean = true,
     ) = LogState(
         name = name,
         move = move,
@@ -66,6 +67,7 @@ class LogScreenshotTest {
         canFinish = canFinish,
         timer = timer,
         prepSeconds = prepSeconds,
+        showWarmUp = showWarmUp,
     )
 
     @Composable
@@ -94,6 +96,28 @@ class LogScreenshotTest {
     @Test
     fun logWeightRu() = screenshots("log-weight-ru") {
         Content(state(rest = RestTimer(nowAt + 72.seconds)))
+    }
+
+    @Test
+    fun logWorkingSetRu() = screenshots("log-working-set-ru") {
+        Content(state(showWarmUp = false, rest = RestTimer()))
+    }
+
+    @Test
+    fun logWorkingSetEn() = screenshots(
+        name = "log-working-set-en",
+        screens = listOf(TestScreen.NORMAL),
+        locale = java.util.Locale.ENGLISH,
+    ) {
+        Content(
+            state(
+                name = "Bent-over barbell row",
+                workoutName = "Back and legs",
+                last = "Last time, 21 December: 60×8, 60×8",
+                showWarmUp = false,
+                rest = RestTimer(),
+            ),
+        )
     }
 
     @Test

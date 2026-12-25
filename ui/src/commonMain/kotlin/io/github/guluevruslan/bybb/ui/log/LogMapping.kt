@@ -52,6 +52,34 @@ fun buildLogSlots(
 /** The next working set number of an exercise after [sets] are logged. */
 fun nextWorkingSetNumber(sets: List<WorkoutSet>): Int = sharedNextWorkingSetNumber(sets)
 
+/**
+ * The effective sets of an exercise: stored sets with pending ones applied
+ * and hidden ones removed.
+ */
+fun effectiveSetsOf(
+    item: WorkoutItem,
+    pending: List<WorkoutSet>,
+    hidden: Set<String>,
+): List<WorkoutSet> {
+    val base = item.sets.filter { it.id !in hidden }
+    val visiblePending = pending.filter { it.id !in hidden }
+    if (visiblePending.isEmpty()) return base
+    val pendingById = visiblePending.associateBy { it.id }
+    val knownIds = base.map { it.id }.toSet()
+    return base.map { pendingById[it.id] ?: it } +
+        visiblePending.filter { it.id !in knownIds }
+}
+
+/**
+ * Whether the warm-up button is shown on the set screen. It stays while a set
+ * is being corrected (also after a stopped timer), while the draft itself is a
+ * warm-up (so it can be switched off), and until a working set of the exercise
+ * is logged. Warm-ups alone never hide it. [sets] are the effective sets of the
+ * exercise: pending sets included, hidden sets excluded.
+ */
+fun showWarmUpButton(sets: List<WorkoutSet>, draft: LogDraft): Boolean =
+    draft.correction != null || draft.warmUp || sets.none { !it.warmUp }
+
 /** A fresh draft prepared by the rules of core for the next set of [item]. */
 fun preparedDraft(item: WorkoutItem, kind: SetKind): LogDraft = LogDraft(
     itemId = item.id,

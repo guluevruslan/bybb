@@ -68,6 +68,7 @@ class LogScreenTest {
         val timer: MutableState<SetTimer?> = mutableStateOf(null),
         val prepSeconds: Int = 5,
         val extendSeconds: Int = 10,
+        val showWarmUp: MutableState<Boolean> = mutableStateOf(true),
         val at: MutableState<Instant>,
         val fired: MutableList<String> = mutableListOf(),
     )
@@ -95,6 +96,7 @@ class LogScreenTest {
                     timer = host.timer.value,
                     prepSeconds = host.prepSeconds,
                     extendSeconds = host.extendSeconds,
+                    showWarmUp = host.showWarmUp.value,
                 ),
                 onBack = { host.fired += "back" },
                 onCard = { host.fired += "card" },
@@ -603,6 +605,52 @@ class LogScreenTest {
             assertTrue(scene.nodes().any { it.text() == "Записать разминку" })
         } finally {
             scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun correctionButtonTakesTheWholeWidthWhenWarmUpIsHidden() = withLocale(ru) {
+        val working = WorkoutSet(
+            id = "s2",
+            values = SetValues(weightGrams = 62_500, reps = 8),
+            warmUp = false,
+        )
+        data class Case(val draft: LogDraft, val label: String)
+        val cases = listOf(
+            Case(draft(), "Исправить прошлый"),
+            Case(draft().startCorrection(working), "Не исправлять"),
+            Case(draft().afterStop(working, listOf(working), emptyList()), "Удалить подход"),
+        )
+        for (case in cases) {
+            val host = Host(
+                draft = mutableStateOf(case.draft),
+                showWarmUp = mutableStateOf(false),
+                at = mutableStateOf(nowAt),
+            )
+            val scene = scene(host)
+            try {
+                assertFalse(scene.nodes().any { it.text() == "Разминка" })
+                val rect = scene.nodeByText(case.label).boundsInRoot
+                assertEquals(16f, rect.left, 1f, "${case.label} does not start on the content line")
+                assertEquals(374f, rect.right, 1f, "${case.label} does not end on the content line")
+                assertEquals(44f, rect.height, 1f, "${case.label} height changed")
+            } finally {
+                scene.closeFrames()
+            }
+        }
+
+        val bothHost = Host(
+            draft = mutableStateOf(draft()),
+            at = mutableStateOf(nowAt),
+        )
+        val bothScene = scene(bothHost)
+        try {
+            val warmUp = bothScene.nodeByText("Разминка").boundsInRoot
+            val correct = bothScene.nodeByText("Исправить прошлый").boundsInRoot
+            assertEquals(warmUp.height, correct.height, 1f)
+            assertTrue(warmUp.right < correct.left, "Buttons overlap: $warmUp, $correct")
+        } finally {
+            bothScene.closeFrames()
         }
     }
 
@@ -1197,6 +1245,7 @@ class LogScreenTest {
                         canFinish = true,
                         timer = host.timer.value,
                         prepSeconds = host.prepSeconds,
+                        showWarmUp = host.showWarmUp.value,
                     ),
                     onBack = {},
                     onCard = {},

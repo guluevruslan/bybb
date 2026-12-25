@@ -156,8 +156,10 @@ import io.github.guluevruslan.bybb.ui.log.LogState
 import io.github.guluevruslan.bybb.ui.log.LoggedSlotItem
 import io.github.guluevruslan.bybb.ui.log.PrepSheet
 import io.github.guluevruslan.bybb.ui.log.buildLogSlots
+import io.github.guluevruslan.bybb.ui.log.effectiveSetsOf
 import io.github.guluevruslan.bybb.ui.log.logLastText
 import io.github.guluevruslan.bybb.ui.log.nextWorkingSetNumber
+import io.github.guluevruslan.bybb.ui.log.showWarmUpButton
 import io.github.guluevruslan.bybb.ui.past.EditPastScreen
 import io.github.guluevruslan.bybb.ui.past.MinutesDraft
 import io.github.guluevruslan.bybb.ui.past.PastTarget
@@ -2139,6 +2141,7 @@ fun BybbApp(
                                 timer = item.timer,
                                 prepSeconds = item.prepSeconds ?: SetTimer.DEFAULT_PREP_SECONDS,
                                 extendSeconds = appSettings.extendSeconds,
+                                showWarmUp = showWarmUpButton(effectiveSets, draft),
                             )
                             val lastSets = item.last?.sets.orEmpty()
                             val stopCorrectionDirty = draft.correction?.afterStop == true && draft.changed
@@ -3499,20 +3502,6 @@ private fun ActivityGoalEffect(
             withFrameNanos { }
         }
     }
-}
-
-private fun effectiveSetsOf(
-    item: WorkoutItem,
-    pending: List<WorkoutSet>,
-    hidden: Set<String>,
-): List<WorkoutSet> {
-    val base = item.sets.filter { it.id !in hidden }
-    val visiblePending = pending.filter { it.id !in hidden }
-    if (visiblePending.isEmpty()) return base
-    val pendingById = visiblePending.associateBy { it.id }
-    val knownIds = base.map { it.id }.toSet()
-    return base.map { pendingById[it.id] ?: it } +
-        visiblePending.filter { it.id !in knownIds }
 }
 
 @Composable

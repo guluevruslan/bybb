@@ -148,6 +148,7 @@ data class LogState(
     val timer: SetTimer? = null,
     val prepSeconds: Int = SetTimer.DEFAULT_PREP_SECONDS,
     val extendSeconds: Int = RestTimer.DEFAULT_EXTEND_SECONDS,
+    val showWarmUp: Boolean = true,
 )
 
 @Composable
@@ -691,23 +692,25 @@ private fun StepRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 44.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(warmUpBackground)
-                .semantics { selected = draft.warmUp }
-                .clickable(role = Role.Button) { onDraft(draft.toggleWarmUp()) }
-                .padding(horizontal = 6.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            FittedText(
-                text = warmUpLabel,
-                style = buttonStyle.copy(color = warmUpText),
-                minFontSize = 9.sp,
-                modifier = Modifier.fillMaxWidth().height(24.dp),
-            )
+        if (state.showWarmUp) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(warmUpBackground)
+                    .semantics { selected = draft.warmUp }
+                    .clickable(role = Role.Button) { onDraft(draft.toggleWarmUp()) }
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                FittedText(
+                    text = warmUpLabel,
+                    style = buttonStyle.copy(color = warmUpText),
+                    minFontSize = 9.sp,
+                    modifier = Modifier.fillMaxWidth().height(24.dp),
+                )
+            }
         }
         Box(
             modifier = Modifier

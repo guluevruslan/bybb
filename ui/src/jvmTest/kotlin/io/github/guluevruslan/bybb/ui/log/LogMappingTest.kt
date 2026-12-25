@@ -14,7 +14,9 @@ import kotlinx.datetime.LocalDate
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class LogMappingTest {
     private val ru = Locale.forLanguageTag("ru")
@@ -150,6 +152,70 @@ class LogMappingTest {
         assertNull(draft.field)
         assertNull(draft.correction)
     }
+
+    @Test
+    fun warmUpButtonIsShownUntilAWorkingSetIsLogged() {
+        val draft = draft()
+        val warmUp = set("s1", warmUp = true)
+        val working = set("s2", warmUp = false)
+
+        // No sets at all.
+        assertTrue(showWarmUpButton(emptyList(), draft))
+        // Only warm-ups never hide the button.
+        assertTrue(showWarmUpButton(listOf(warmUp), draft))
+        // A stored working set hides it.
+        assertFalse(showWarmUpButton(listOf(working), draft))
+        assertFalse(showWarmUpButton(listOf(warmUp, working), draft))
+
+        // A pending working set is part of the effective sets and hides it.
+        val pendingItem = item(emptyList())
+        val pendingSets = effectiveSetsOf(pendingItem, listOf(working), emptySet())
+        assertFalse(showWarmUpButton(pendingSets, draft))
+
+        // A hidden working set is not effective, so the button stays.
+        val storedItem = item(listOf(working))
+        val visibleSets = effectiveSetsOf(storedItem, emptyList(), setOf("s2"))
+        assertTrue(showWarmUpButton(visibleSets, draft))
+    }
+
+    @Test
+    fun warmUpButtonStaysDuringCorrectionAndWhenWarmUpIsOn() {
+        val working = set("s1", warmUp = false)
+        val correcting = draft().startCorrection(working)
+        assertTrue(showWarmUpButton(listOf(working), correcting))
+
+        val afterStop = draft().afterStop(working, listOf(working), emptyList())
+        assertTrue(showWarmUpButton(listOf(working), afterStop))
+
+        val warmUpDraft = draft().toggleWarmUp()
+        assertTrue(warmUpDraft.warmUp)
+        assertTrue(showWarmUpButton(listOf(working), warmUpDraft))
+    }
+
+    private fun set(id: String, warmUp: Boolean) = WorkoutSet(
+        id = id,
+        values = SetValues(weightGrams = 60_000, reps = 8),
+        warmUp = warmUp,
+    )
+
+    private fun item(sets: List<WorkoutSet>) = WorkoutItem(
+        id = "item-1",
+        exerciseId = "row",
+        restSeconds = 90,
+        weightStepGrams = 2500,
+        prepSeconds = null,
+        plannedMinutes = null,
+        done = false,
+        sets = sets,
+        last = null,
+    )
+
+    private fun draft() = LogDraft(
+        itemId = "item-1",
+        kind = SetKind.WEIGHT_REPS,
+        weightStepGrams = 2500,
+        values = SetValues(weightGrams = 60_000, reps = 8),
+    )
 
     @Test
     fun lastTextUsesDateAndWorkingSetsOnly() = withLocale(ru) {
