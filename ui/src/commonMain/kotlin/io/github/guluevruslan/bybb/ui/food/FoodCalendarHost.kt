@@ -148,15 +148,14 @@ internal fun FoodCalendarHost(
     val monthStart = LocalDate(month.year, month.month, 1)
     val monthEnd = LocalDate(month.year, month.month, grid.days)
 
-    var rangeLoaded by remember(source) { mutableStateOf(false) }
+    var loadedMonth by remember(source) { mutableStateOf<YearMonth?>(null) }
     var sums by remember { mutableStateOf(emptyList<FoodDaySum>()) }
     LaunchedEffect(source, month) {
-        rangeLoaded = false
-        sums = emptyList()
+        loadedMonth = null
         try {
             source.range(monthStart, monthEnd).collect {
                 sums = it
-                rangeLoaded = true
+                loadedMonth = month
             }
         } catch (error: CancellationException) {
             throw error
@@ -222,36 +221,42 @@ internal fun FoodCalendarHost(
             onMessage(saveFailed)
         }
     }
-    val ready = rangeLoaded && normsLoaded && trainingLoaded && modeLoaded && todayLoaded
-    if (!ready) return
-    val data = remember(month, sums, today, todayChoice, norms, trainingDays, counting) {
-        calendarData(
-            month = month,
-            today = today,
-            sums = sums,
-            todayChoice = todayChoice,
-            norms = norms,
-            isTraining = trainingDays,
-            counting = counting,
-        )
-    }
-    val view = remember(data, today, state.foodCalendar.selectedDay, language) {
-        calendarView(
-            data = data,
-            today = today,
-            selectedDay = state.foodCalendar.selectedDay,
-            language = language,
-        )
+    val ready = loadedMonth == month && normsLoaded && trainingLoaded && modeLoaded &&
+        todayLoaded
+    val view = if (ready) {
+        val data = remember(month, sums, today, todayChoice, norms, trainingDays, counting) {
+            calendarData(
+                month = month,
+                today = today,
+                sums = sums,
+                todayChoice = todayChoice,
+                norms = norms,
+                isTraining = trainingDays,
+                counting = counting,
+            )
+        }
+        remember(data, today, state.foodCalendar.selectedDay, language) {
+            calendarView(
+                data = data,
+                today = today,
+                selectedDay = state.foodCalendar.selectedDay,
+                language = language,
+            )
+        }
+    } else {
+        null
     }
     val dark = colors.background == DarkBybbColors.background
     val previousLabel = stringResource(Res.string.month_previous)
     val nextLabel = stringResource(Res.string.month_next)
     val openDayText = stringResource(Res.string.food_stats_open_day)
     val weekdayLabels = stringArrayResource(Res.array.weekdays_short)
-    val cells = remember(view.leadingEmpty, view.cells) {
+    val sourceCells = view?.cells ?: remember(month) { loadingCalendarCells(month) }
+    val leadingEmpty = view?.leadingEmpty ?: grid.leadingEmpty
+    val cells = remember(leadingEmpty, sourceCells) {
         buildList<CalendarCellView?> {
-            repeat(view.leadingEmpty) { add(null) }
-            addAll(view.cells)
+            repeat(leadingEmpty) { add(null) }
+            addAll(sourceCells)
             while (size % 7 != 0) add(null)
         }
     }
@@ -264,7 +269,7 @@ internal fun FoodCalendarHost(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = view.monthTitle,
+                text = view?.monthTitle ?: monthTitle(month, language),
                 modifier = Modifier.weight(1f).padding(end = 8.dp),
                 style = TextStyle(
                     fontFamily = typography.bodyFont,
@@ -277,13 +282,13 @@ internal fun FoodCalendarHost(
             MonthArrow(
                 icon = BybbIconKind.BACK,
                 description = previousLabel,
-                enabled = view.canPrevious,
+                enabled = view?.canPrevious ?: true,
                 onClick = { state.changeCalendarMonth(month.previous(), today) },
             )
             MonthArrow(
                 icon = BybbIconKind.NEXT,
                 description = nextLabel,
-                enabled = view.canNext,
+                enabled = view?.canNext ?: true,
                 onClick = { state.changeCalendarMonth(month.next(), today) },
             )
         }
@@ -322,6 +327,7 @@ internal fun FoodCalendarHost(
                                     CalendarDayCell(
                                         cell = cell,
                                         dark = dark,
+                                        enabled = view != null,
                                         onClick = { state.selectCalendarDay(cell.date) },
                                     )
                                 }
@@ -332,7 +338,7 @@ internal fun FoodCalendarHost(
             }
         }
         CalendarLegend(dark = dark)
-        view.card?.let { card ->
+        view?.card?.let { card ->
             OpenDayCard(
                 title = card.title,
                 subtitle = card.subtitle,
@@ -345,7 +351,21 @@ internal fun FoodCalendarHost(
         TextAction(
             text = stringResource(Res.string.food_calendar_month_totals),
             icon = BybbIconKind.STATS,
-            onClick = { onOpenTotals(view.month) },
+            onClick = { onOpenTotals(month) },
+        )
+    }
+}
+
+private fun loadingCalendarCells(month: YearMonth): List<CalendarCellView> {
+    val grid = monthGrid(month)
+    return (1..grid.days).map { day ->
+        CalendarCellView(
+            date = LocalDate(month.year, month.month, day),
+            dayNumber = day,
+            tone = CalendarTone.EMPTY,
+            secondaryText = "",
+            description = "",
+            selected = false,
         )
     }
 }
@@ -354,6 +374,7 @@ internal fun FoodCalendarHost(
 private fun CalendarDayCell(
     cell: CalendarCellView,
     dark: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     val colors = BybbTheme.colors
@@ -374,6 +395,11 @@ private fun CalendarDayCell(
         colors.text
     }
     val shape = RoundedCornerShape(12.dp)
+    val clickable = if (enabled) {
+        Modifier.clickable(role = Role.Button, onClick = onClick)
+    } else {
+        Modifier
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -386,10 +412,12 @@ private fun CalendarDayCell(
                 shape = shape,
             )
             .semantics(mergeDescendants = true) {
-                contentDescription = cell.description
-                selected = cell.selected
+                if (enabled) {
+                    contentDescription = cell.description
+                    selected = cell.selected
+                }
             }
-            .clickable(role = Role.Button, onClick = onClick)
+            .then(clickable)
             .padding(horizontal = 1.dp),
         contentAlignment = Alignment.Center,
     ) {

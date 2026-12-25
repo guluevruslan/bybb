@@ -82,16 +82,16 @@ private fun normLower(language: String): String =
 
 private fun calendarBelow(diff: Int, language: String): String =
     if (isRussian(language)) {
-        "меньше на ${numberText(diff, language)} ккал"
+        "меньше на ${kcalText(diff, language)}"
     } else {
-        "${numberText(diff, language)} kcal under"
+        "${kcalText(diff, language)} under"
     }
 
 private fun calendarAbove(diff: Int, language: String): String =
     if (isRussian(language)) {
-        "больше на ${numberText(diff, language)} ккал"
+        "больше на ${kcalText(diff, language)}"
     } else {
-        "${numberText(diff, language)} kcal over"
+        "${kcalText(diff, language)} over"
     }
 
 private fun todayText(language: String): String =
@@ -231,9 +231,9 @@ private fun cardView(
                 "${normWord(language)} ${numberText(normKcal, language)}, " +
                     dayInProgressText(language)
             } else {
-                dayInProgressText(language)
+                capitalizeText(dayInProgressText(language))
             }
-            normKcal == null -> withoutNormText(language)
+            normKcal == null -> capitalizeText(withoutNormText(language))
             cell.state.status == DayStatus.BELOW -> {
                 "${normWord(language)} ${numberText(normKcal, language)}, " +
                     calendarBelow(cell.state.remainingKcal, language)
@@ -245,7 +245,7 @@ private fun cardView(
             cell.state.status == DayStatus.WITHIN -> {
                 "${normWord(language)} ${numberText(normKcal, language)}, ${withinText(language)}"
             }
-            else -> withoutNormText(language)
+            else -> capitalizeText(withoutNormText(language))
         }
         is CalendarCell.Planned -> {
             if (isRussian(language)) "Плановая норма" else "Planned norm"
@@ -253,7 +253,7 @@ private fun cardView(
         CalendarCell.Nothing -> if (normKcal != null) {
             "${normWord(language)} ${numberText(normKcal, language)}"
         } else {
-            withoutNormText(language)
+            capitalizeText(withoutNormText(language))
         }
     }
     return CalendarCardView(

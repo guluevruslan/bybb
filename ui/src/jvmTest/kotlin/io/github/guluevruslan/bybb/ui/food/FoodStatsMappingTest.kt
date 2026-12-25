@@ -103,7 +103,7 @@ class FoodStatsMappingTest {
         assertEquals(numberText(core.averageKcal!!.toInt(), "ru"), view.averageNumber)
         assertEquals("По 3 дням с записями, без сегодняшнего", view.averageCaption)
         assertFalse(view.empty)
-        assertTrue(view.canNext)
+        assertFalse(view.canNext)
         assertTrue(view.hasNormLines)
         assertEquals(StatsCounts(within = 1, above = 1, below = 1), view.counts)
         assertEquals(7, view.bars.size)
@@ -212,7 +212,8 @@ class FoodStatsMappingTest {
         assertEquals(31, view.bars.size)
         assertEquals("1", view.bars[0].label)
         assertEquals("5", view.bars[4].label)
-        assertEquals("11", view.bars[10].label)
+        assertEquals("10", view.bars[9].label)
+        assertEquals("", view.bars[10].label)
         assertEquals("", view.bars[1].label)
         assertEquals(1, view.rows.size)
         assertEquals("21–27 декабря", view.rows[0].label)
@@ -280,8 +281,8 @@ class FoodStatsMappingTest {
         assertEquals("Dec 21–27", view.title)
         assertEquals("2,250", view.averageNumber)
         assertEquals("Over 3 days with records, today excluded", view.averageCaption)
-        assertEquals("Mon, 21 Dec: 2,000 kcal, 150 under", view.bars[0].description)
-        assertEquals("Today: 1,000 kcal, day in progress", view.bars[3].description)
+        assertEquals("Mon, 21 Dec: 2,000\u00A0kcal, 150 under", view.bars[0].description)
+        assertEquals("Today: 1,000\u00A0kcal, day in progress", view.bars[3].description)
         assertEquals("Norm 2,150, 150 under", assertNotNull(view.selected).subtitle)
     }
 
@@ -322,7 +323,7 @@ class FoodStatsMappingTest {
         assertEquals(CalendarTone.BELOW, below.tone)
         assertEquals("↓2\u00A0000", below.secondaryText)
         assertEquals(
-            "Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150 ккал",
+            "Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150\u00A0ккал",
             below.description,
         )
         assertTrue(below.selected)
@@ -339,7 +340,7 @@ class FoodStatsMappingTest {
         assertEquals(CalendarTone.ABOVE, above.tone)
         assertEquals("↑2\u00A0600", above.secondaryText)
         assertEquals(
-            "Ср, 23 декабря: 2\u00A0600\u00A0ккал, больше на 450 ккал",
+            "Ср, 23 декабря: 2\u00A0600\u00A0ккал, больше на 450\u00A0ккал",
             above.description,
         )
 
@@ -366,7 +367,7 @@ class FoodStatsMappingTest {
 
         val card = assertNotNull(view.card)
         assertEquals("Пн, 21 декабря: 2\u00A0000\u00A0ккал", card.title)
-        assertEquals("Норма 2\u00A0150, меньше на 150 ккал", card.subtitle)
+        assertEquals("Норма 2\u00A0150, меньше на 150\u00A0ккал", card.subtitle)
         assertTrue(card.canOpen)
     }
 
@@ -422,6 +423,36 @@ class FoodStatsMappingTest {
         assertEquals("Пт, 6 ноября: нет записей", card.title)
         assertEquals("Без нормы", card.subtitle)
         assertTrue(card.canOpen)
+    }
+
+    @Test
+    fun todayRowShowsDayInProgressWithoutRecords() {
+        val week = period(PeriodKind.WEEK, today)
+        val view = statsView(
+            period = week,
+            days = emptyList(),
+            today = today,
+            selectedDay = null,
+            language = "ru",
+        )
+        assertEquals(1, view.rows.size)
+        assertEquals("Сегодня", view.rows[0].label)
+        assertEquals("день идёт", view.rows[0].detail)
+        assertEquals("Сегодня: день идёт", view.bars[3].description)
+    }
+
+    @Test
+    fun standaloneSubtitleStartsWithCapitalLetter() {
+        val week = period(PeriodKind.WEEK, today)
+        val todayRu = statsView(week, emptyList(), today, today, "ru")
+        assertEquals("День идёт", assertNotNull(todayRu.selected).subtitle)
+        val todayEn = statsView(week, emptyList(), today, today, "en")
+        assertEquals("Day in progress", assertNotNull(todayEn.selected).subtitle)
+        val past = LocalDate(2026, 12, 22)
+        val pastRu = statsView(week, emptyList(), today, past, "ru")
+        assertEquals("Без нормы", assertNotNull(pastRu.selected).subtitle)
+        val pastEn = statsView(week, emptyList(), today, past, "en")
+        assertEquals("No norm", assertNotNull(pastEn.selected).subtitle)
     }
 
     @Test

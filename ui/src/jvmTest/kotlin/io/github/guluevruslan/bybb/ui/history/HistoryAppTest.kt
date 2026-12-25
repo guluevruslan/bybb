@@ -738,8 +738,15 @@ class HistoryAppTest {
             waitUntil { scene.nodes().any { it.text().isNotEmpty() } }
             clock.settle(scene)
             assertTrue(scene.nodes().any { it.text() == "Декабрь, 15 тренировок" })
-            val lastRow = "Тренировка 15"
-            val beforeTop = scene.nodes().first { it.text().startsWith(lastRow) }.boundsInRoot.top
+            val scrollRow = scene.nodes().filter { node ->
+                node.text().startsWith("Тренировка ") &&
+                    node.boundsInRoot.height >= 60f &&
+                    kotlin.math.abs(node.boundsInRoot.height - node.size.height) < 0.5f &&
+                    node.boundsInRoot.top >= 0f &&
+                    node.boundsInRoot.bottom <= 640f
+            }.maxByOrNull { it.boundsInRoot.top } ?: error("No visible history row")
+            val scrollRowText = scrollRow.text()
+            val beforeTop = scrollRow.boundsInRoot.top
             repeat(12) {
                 scene.sendPointerEvent(
                     eventType = PointerEventType.Scroll,
@@ -749,7 +756,7 @@ class HistoryAppTest {
                 clock.render(scene)
             }
             clock.render(scene, 4)
-            val afterTop = scene.nodes().first { it.text().startsWith(lastRow) }.boundsInRoot.top
+            val afterTop = scene.nodes().first { it.text() == scrollRowText }.boundsInRoot.top
             assertTrue(afterTop < beforeTop - 0.5f, "The history did not scroll: $afterTop vs $beforeTop")
 
             val visible = scene.nodes().first { node ->

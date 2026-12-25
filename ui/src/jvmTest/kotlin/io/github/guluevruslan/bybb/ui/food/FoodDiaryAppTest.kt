@@ -1121,21 +1121,21 @@ class FoodDiaryAppTest {
             h.waitForDesc("Тип дня: Обычная, изменить")
             h.clickDesc("Тип дня: Обычная, изменить")
             h.clickClickableContaining("Высокие углеводы")
-            h.clickText("Два обеда")
+            h.clickText("Обычный")
             food.failDayMealsNext = true
             h.clickText("Готово")
             h.waitUntil { h.messages.any { it == "Не удалось сохранить изменения" } }
             h.waitUntil { !h.state.saving }
             assertEquals(DayChoice.Norm("n2"), food.flowFor(today).value.choice)
             assertEquals(DayChoice.Norm("n2"), h.state.daySheet?.choice)
-            assertEquals(twoLunches.meals, h.state.daySheet?.meals)
+            assertEquals(usualList.meals, h.state.daySheet?.meals)
             assertEquals(1, food.calls.count { it == "choice:$today:n2" })
             assertEquals(1, food.calls.count { it.startsWith("meals:") })
 
             h.clock.settle(h.scene)
             h.clickText("Готово")
             h.waitUntil { h.state.daySheet == null }
-            h.waitUntil { food.flowFor(today).value.meals == twoLunches.meals }
+            h.waitUntil { food.flowFor(today).value.meals == usualList.meals }
             assertEquals(1, food.calls.count { it == "choice:$today:n2" })
             assertEquals(2, food.calls.count { it.startsWith("meals:") })
             h.waitForDesc("Тип дня: Высокие углеводы, изменить")
@@ -1158,14 +1158,14 @@ class FoodDiaryAppTest {
         val state = FoodState().apply {
             openDaySheet(today, choice = null, meals = null, listId = "ml1")
             selectDaySheetChoice(DayChoice.Norm("n2"))
-            selectDaySheetMeals("ml2", twoLunches.meals)
+            selectDaySheetMeals("ml1", usualList.meals)
         }
         val saved = with(FoodState.Saver) {
             with(SaverScope { true }) { save(state) }
         }
         val restored = assertNotNull(FoodState.Saver.restore(assertNotNull(saved)))
         assertEquals(DayChoice.Norm("n2"), restored.daySheet?.choice)
-        assertEquals(twoLunches.meals, restored.daySheet?.meals)
+        assertEquals(usualList.meals, restored.daySheet?.meals)
 
         val h = Harness(food, restored)
         try {
@@ -1180,9 +1180,9 @@ class FoodDiaryAppTest {
             h.clickText("Готово")
             h.waitUntil { restored.daySheet == null }
             h.waitUntil { food.flowFor(today).value.choice == DayChoice.Norm("n2") }
-            assertEquals(twoLunches.meals, food.flowFor(today).value.meals)
+            assertEquals(usualList.meals, food.flowFor(today).value.meals)
             assertEquals(
-                listOf("choice:$today:n2", "meals:" + twoLunches.meals.joinToString("|")),
+                listOf("choice:$today:n2", "meals:" + usualList.meals.joinToString("|")),
                 food.calls.filter { it.startsWith("choice:") || it.startsWith("meals:") },
             )
         } finally {

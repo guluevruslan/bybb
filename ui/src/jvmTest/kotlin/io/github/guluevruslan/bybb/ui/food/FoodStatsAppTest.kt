@@ -29,6 +29,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -96,6 +97,7 @@ class FoodStatsAppTest {
         val plainMealsFlow = MutableStateFlow(listOf("Завтрак", "Обед", "Ужин", "Перекус"))
         val trainingDaysFlow = MutableStateFlow<(LocalDate) -> Boolean>({ _: LocalDate -> false })
         var todayChoice: DayChoice? = null
+        var rangeGate: CompletableDeferred<Unit>? = null
         val source = FoodSource(
             mode = modeFlow,
             norms = normsFlow,
@@ -106,7 +108,10 @@ class FoodStatsAppTest {
                 if (failRange) {
                     flow { throw IllegalStateException("Range failed") }
                 } else {
-                    flowOf(sums.filter { it.day >= from && it.day <= to })
+                    flow {
+                        rangeGate?.await()
+                        emit(sums.filter { it.day >= from && it.day <= to })
+                    }
                 }
             },
             day = { date ->
@@ -327,6 +332,31 @@ class FoodStatsAppTest {
             assertFalse(h.scene.hasText("в норме"))
             assertFalse(h.scene.hasText("сверх нормы"))
             assertFalse(h.scene.hasText("Открыть день"))
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun periodSwitchKeepsTitleAndArrowsWhileRangeLoads(): Unit = withLocale(ru) {
+        val food = FakeStats(normsList = listOf(norm), sums = sums)
+        val state = FoodState().apply { openStats(PeriodKind.WEEK, today, fromCalendar = false) }
+        val h = Harness(food, state)
+        try {
+            h.waitForText("2\u00A0250")
+            val gate = CompletableDeferred<Unit>()
+            food.rangeGate = gate
+            h.clickDesc("Раньше")
+            h.waitForText("14–20 декабря")
+            assertFalse(h.scene.hasText("2\u00A0250"))
+            assertFalse(h.scene.hasText("Открыть день"))
+            h.waitForDesc("Позже")
+            h.clickDesc("Позже")
+            h.waitForText("21–27 декабря")
+            assertFalse(h.scene.hasText("2\u00A0250"))
+            gate.complete(Unit)
+            h.waitForText("2\u00A0250")
+            h.waitForText("21–27 декабря")
         } finally {
             h.close()
         }

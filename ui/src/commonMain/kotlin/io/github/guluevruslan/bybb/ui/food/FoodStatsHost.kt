@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +52,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.core.food.DayChoice
+import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.PeriodKind
 import io.github.guluevruslan.bybb.core.food.period
 import io.github.guluevruslan.bybb.data.FoodDaySum
@@ -170,15 +174,17 @@ internal fun FoodStatsHost(
         period(stats.kind, minOf(stats.anchor, today))
     }
 
-    var rangeLoaded by remember(source) { mutableStateOf(false) }
+    val rangeKey = shownPeriod.start to shownPeriod.end
+    var loadedRange by remember(source) {
+        mutableStateOf<Pair<LocalDate, LocalDate>?>(null)
+    }
     var sums by remember { mutableStateOf(emptyList<FoodDaySum>()) }
     LaunchedEffect(source, shownPeriod.start, shownPeriod.end) {
-        rangeLoaded = false
-        sums = emptyList()
+        loadedRange = null
         try {
             source.range(shownPeriod.start, shownPeriod.end).collect {
                 sums = it
-                rangeLoaded = true
+                loadedRange = rangeKey
             }
         } catch (error: CancellationException) {
             throw error
@@ -187,7 +193,7 @@ internal fun FoodStatsHost(
         }
     }
     var normsLoaded by remember(source) { mutableStateOf(false) }
-    var norms by remember { mutableStateOf(emptyList<io.github.guluevruslan.bybb.core.food.Norm>()) }
+    var norms by remember { mutableStateOf(emptyList<Norm>()) }
     LaunchedEffect(source) {
         try {
             source.norms.collect {
@@ -231,7 +237,7 @@ internal fun FoodStatsHost(
         }
     }
     var todayLoaded by remember(source) { mutableStateOf(false) }
-    var todayChoice by remember { mutableStateOf<io.github.guluevruslan.bybb.core.food.DayChoice?>(null) }
+    var todayChoice by remember { mutableStateOf<DayChoice?>(null) }
     LaunchedEffect(source, today) {
         try {
             source.day(today).collect {
@@ -244,7 +250,8 @@ internal fun FoodStatsHost(
             onMessage(saveFailed)
         }
     }
-    val ready = rangeLoaded && normsLoaded && trainingLoaded && modeLoaded && todayLoaded
+    val ready = loadedRange == rangeKey && normsLoaded && trainingLoaded && modeLoaded &&
+        todayLoaded
     val view = if (ready) {
         remember(
             shownPeriod,
@@ -334,17 +341,13 @@ internal fun FoodStatsHost(
                     PillChip(
                         text = weekLabel,
                         selected = stats.kind == PeriodKind.WEEK,
-                        onClick = {
-                            if (ready) state.selectStatsKind(PeriodKind.WEEK, today)
-                        },
+                        onClick = { state.selectStatsKind(PeriodKind.WEEK, today) },
                         modifier = Modifier.weight(1f),
                     )
                     PillChip(
                         text = monthLabel,
                         selected = stats.kind == PeriodKind.MONTH,
-                        onClick = {
-                            if (ready) state.selectStatsKind(PeriodKind.MONTH, today)
-                        },
+                        onClick = { state.selectStatsKind(PeriodKind.MONTH, today) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -366,19 +369,20 @@ internal fun FoodStatsHost(
                     MonthArrow(
                         icon = BybbIconKind.BACK,
                         description = previousLabel,
-                        enabled = ready,
-                        onClick = { if (ready) state.previousStatsPeriod(today) },
+                        enabled = true,
+                        onClick = { state.previousStatsPeriod(today) },
                     )
                     MonthArrow(
                         icon = BybbIconKind.NEXT,
                         description = nextLabel,
-                        enabled = ready && view != null && view.canNext,
-                        onClick = { if (ready) state.nextStatsPeriod(today) },
+                        enabled = shownPeriod.next(today) != null,
+                        onClick = { state.nextStatsPeriod(today) },
                     )
                 }
-                if (view != null) {
-                    if (view.empty) {
-                        Text(
+                if (view == null) {
+                    StatsChartPlaceholder()
+                } else if (view.empty) {
+                    Text(
                             text = stringResource(Res.string.food_stats_empty),
                             modifier = Modifier.fillMaxWidth(),
                             style = TextStyle(
@@ -560,9 +564,39 @@ internal fun FoodStatsHost(
                             }
                         }
                     }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatsChartPlaceholder() {
+    val colors = BybbTheme.colors
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(170.dp),
+        ) {
+            Box(modifier = Modifier.width(40.dp).fillMaxHeight())
+            Canvas(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                listOf(0f, 0.5f, 1f).forEach { fraction ->
+                    val y = size.height * (1f - fraction)
+                    drawLine(
+                        color = if (fraction <= 0f) ZeroLine else colors.line,
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = 1.dp.toPx(),
+                    )
                 }
             }
         }
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 40.dp, top = 4.dp)
+                .height(18.dp),
+        )
     }
 }
 
@@ -735,7 +769,7 @@ private fun StatsChart(
     }
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTopRounded(
+private fun DrawScope.drawTopRounded(
     color: Color,
     left: Float,
     width: Float,

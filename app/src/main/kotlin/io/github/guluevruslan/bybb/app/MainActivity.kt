@@ -57,6 +57,7 @@ import io.github.guluevruslan.bybb.ui.rememberAppState
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -375,7 +376,7 @@ class MainActivity : ComponentActivity() {
             }
             val foodSource = remember {
                 val prefs = getSharedPreferences("bybb", MODE_PRIVATE)
-                val calendarKindFlow = kotlinx.coroutines.flow.MutableStateFlow(
+                val calendarKindFlow = MutableStateFlow(
                     CalendarKind.fromStored(prefs.getString("calendar_kind", null)),
                 )
                 FoodSource(

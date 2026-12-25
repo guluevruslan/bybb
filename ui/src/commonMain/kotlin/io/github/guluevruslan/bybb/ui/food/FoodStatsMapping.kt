@@ -266,6 +266,10 @@ internal fun withinText(language: String): String =
 internal fun normWord(language: String): String =
     if (isRussian(language)) "Норма" else "Norm"
 
+/** The first letter of a standalone text in upper case. */
+internal fun capitalizeText(text: String): String =
+    if (text.isEmpty()) "" else text[0].uppercaseChar() + text.substring(1)
+
 private fun belowText(diff: Int, language: String): String =
     if (isRussian(language)) {
         "меньше на ${numberText(diff, language)}"
@@ -313,8 +317,8 @@ private fun selectedDayView(day: TotalsDay, today: LocalDate, language: String):
         day.isToday && norm != null -> {
             "${normWord(language)} ${numberText(norm, language)}, ${dayInProgressText(language)}"
         }
-        day.isToday -> dayInProgressText(language)
-        norm == null -> withoutNormText(language)
+        day.isToday -> capitalizeText(dayInProgressText(language))
+        norm == null -> capitalizeText(withoutNormText(language))
         !day.hasRecords -> "${normWord(language)} ${numberText(norm, language)}"
         else -> when (day.status) {
             DayStatus.BELOW -> {
@@ -328,7 +332,7 @@ private fun selectedDayView(day: TotalsDay, today: LocalDate, language: String):
             DayStatus.WITHIN -> {
                 "${normWord(language)} ${numberText(norm, language)}, ${withinText(language)}"
             }
-            DayStatus.NONE -> withoutNormText(language)
+            DayStatus.NONE -> capitalizeText(withoutNormText(language))
         }
     }
     return StatsSelectedDay(
@@ -391,8 +395,8 @@ private fun macroViews(totals: PeriodTotals, language: String): List<StatsMacroV
 }
 
 private fun rowDetail(day: TotalsDay, language: String): String = when {
-    !day.hasRecords -> noRecordsText(language)
     day.isToday -> dayInProgressText(language)
+    !day.hasRecords -> noRecordsText(language)
     day.normKcal == null -> withoutNormText(language)
     day.status == DayStatus.BELOW -> belowText(day.state.remainingKcal, language)
     day.status == DayStatus.ABOVE -> aboveText(-day.state.remainingKcal, language)

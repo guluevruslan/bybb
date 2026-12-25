@@ -34,6 +34,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
 
@@ -91,11 +92,17 @@ class FoodCalendarAppTest {
         val kindCalls = mutableListOf<CalendarKind>()
         var kindGate: CompletableDeferred<Unit>? = null
         var failKindNext = false
+        var rangeGate: CompletableDeferred<Unit>? = null
         val source = FoodSource(
             mode = modeFlow,
             norms = normsFlow,
             trainingDays = trainingDaysFlow,
-            range = { from, to -> flowOf(sums.filter { it.day >= from && it.day <= to }) },
+            range = { from, to ->
+                flow {
+                    rangeGate?.await()
+                    emit(sums.filter { it.day >= from && it.day <= to })
+                }
+            },
             day = { date ->
                 flowOf(
                     FoodDay(
@@ -205,22 +212,20 @@ class FoodCalendarAppTest {
         }
 
         fun clickSwitch(text: String) {
-            waitUntil {
-                scene.dnodes().any { node ->
-                    node.dtext() == text &&
-                        SemanticsProperties.Role in node.config &&
-                        node.config[SemanticsProperties.Role] == Role.Button &&
-                        visible(node)
+            fun matches(node: SemanticsNode): Boolean {
+                val role = if (SemanticsProperties.Role in node.config) {
+                    node.config[SemanticsProperties.Role]
+                } else {
+                    null
                 }
-            }
-            clock.settle(scene)
-            val node = scene.dnodes().first { node ->
-                node.dtext() == text &&
-                    SemanticsProperties.Role in node.config &&
-                    node.config[SemanticsProperties.Role] == Role.Button &&
+                return node.dtext() == text &&
+                    SemanticsProperties.Selected in node.config &&
+                    role != Role.Tab &&
                     visible(node)
             }
-            clickNode(node)
+            waitUntil { scene.dnodes().any(::matches) }
+            clock.settle(scene)
+            clickNode(scene.dnodes().first(::matches))
             clock.settle(scene)
         }
 
@@ -344,16 +349,16 @@ class FoodCalendarAppTest {
             h.waitForText("Декабрь 2026")
             h.waitForText("↑ больше")
             h.waitForText("↓ меньше")
-            h.waitForDesc("Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150 ккал")
+            h.waitForDesc("Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150\u00A0ккал")
             h.waitForDesc("Вт, 22 декабря: 2\u00A0150\u00A0ккал, в норме")
-            h.waitForDesc("Ср, 23 декабря: 2\u00A0600\u00A0ккал, больше на 450 ккал")
+            h.waitForDesc("Ср, 23 декабря: 2\u00A0600\u00A0ккал, больше на 450\u00A0ккал")
             h.waitForDesc("Сегодня: 1\u00A0000\u00A0ккал, день идёт")
             h.waitForText("Сегодня: 1\u00A0000\u00A0ккал")
             h.waitForText("Норма 2\u00A0150, день идёт")
 
-            h.clickDesc("Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150 ккал")
+            h.clickDesc("Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150\u00A0ккал")
             h.waitForText("Пн, 21 декабря: 2\u00A0000\u00A0ккал")
-            h.waitForText("Норма 2\u00A0150, меньше на 150 ккал")
+            h.waitForText("Норма 2\u00A0150, меньше на 150\u00A0ккал")
             h.clickText("Открыть день")
             assertEquals(listOf(LocalDate(2026, 12, 21)), h.openedDays)
 
@@ -396,6 +401,36 @@ class FoodCalendarAppTest {
             h.waitForText("Без нормы")
             h.clickText("Открыть день")
             assertEquals(listOf(LocalDate(2026, 11, 9)), h.openedDays)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun monthSwitchKeepsTitleAndArrowsWhileRangeLoads(): Unit = withLocale(ru) {
+        val food = FakeCalendar(
+            sums = sums,
+            normsList = listOf(norm),
+            initialKind = CalendarKind.NUTRITION,
+        )
+        val state = FoodState()
+        val h = Harness(food, state)
+        try {
+            h.waitForText("Декабрь 2026")
+            h.waitForDesc("Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150\u00A0ккал")
+            val gate = CompletableDeferred<Unit>()
+            food.rangeGate = gate
+            h.clickDesc("Предыдущий месяц")
+            h.waitForText("Ноябрь 2026")
+            h.waitForDesc("Следующий месяц")
+            assertFalse(h.scene.hasText("Открыть день"))
+            assertFalse(h.scene.dnodes().any { it.ddesc().contains("21 декабря") })
+            h.clock.settle(h.scene)
+            h.clickNode(h.scene.dnodeByText("9", prefix = false))
+            h.clock.settle(h.scene)
+            assertNull(state.foodCalendar.selectedDay)
+            gate.complete(Unit)
+            h.waitForDesc("Пн, 9 ноября: нет записей")
         } finally {
             h.close()
         }
