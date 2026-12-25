@@ -98,6 +98,7 @@ class HistoryScreenTest {
         color: ProgramColor,
         schedule: Schedule?,
         lastWorkout: LocalDate? = null,
+        skippedDays: Set<LocalDate> = emptySet(),
     ): Program = Program(
         id = id,
         name = name,
@@ -105,6 +106,7 @@ class HistoryScreenTest {
         schedule = schedule,
         items = emptyList(),
         lastWorkout = lastWorkout,
+        skippedDays = skippedDays,
     )
 
     @Composable
@@ -1044,5 +1046,269 @@ class HistoryScreenTest {
         )
         val day = state.days.first { it.day == 25 }
         assertEquals("December 25: Chest and biceps, Back, planned: Legs", day.description)
+    }
+
+    @Test
+    fun removedDayHasNoPlannedSegmentAndCardOffersRestore() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val schedule = weekly(DayOfWeek.MONDAY, DayOfWeek.THURSDAY, time = LocalTime(18, 30))
+        val removed = mappedState(
+            history = emptyList(),
+            programs = listOf(
+                program(
+                    "p1",
+                    "Верх тела",
+                    blue,
+                    schedule,
+                    skippedDays = setOf(today, LocalDate(2026, 12, 17), LocalDate(2026, 12, 25)),
+                ),
+            ),
+            selectedDay = today,
+        )
+        val day = removed.days.first { it.day == 24 }
+        assertTrue(day.segments.isEmpty(), "A removed program draws no planned ring")
+        assertTrue(day.hasRemoved)
+        assertEquals("24 декабря, убрана из плана: Верх тела", day.description)
+        val card = requireNotNull(removed.card)
+        assertEquals(1, card.rows.size)
+        val row = card.rows.single()
+        assertEquals("p1", row.programId)
+        assertTrue(row.removed)
+        assertEquals("Верх тела", row.name)
+        assertEquals("Убрана из плана", row.subtitle)
+        assertEquals("Напоминания не будет.", card.note)
+        // The next scheduled days stay planned.
+        assertEquals("31 декабря, по расписанию: Верх тела", removed.days.first { it.day == 31 }.description)
+        assertEquals("28 декабря, по расписанию: Верх тела", removed.days.first { it.day == 28 }.description)
+        // A past skip and a skip on a day without a schedule are not listed as removed.
+        assertEquals("17", removed.days.first { it.day == 17 }.description)
+        assertEquals("25", removed.days.first { it.day == 25 }.description)
+
+        val restored = mappedState(
+            history = emptyList(),
+            programs = listOf(program("p1", "Верх тела", blue, schedule)),
+            selectedDay = today,
+        )
+        val restoredDay = restored.days.first { it.day == 24 }
+        assertEquals(
+            listOf(HistorySegment(blue, planned = true, workoutId = null)),
+            restoredDay.segments,
+        )
+        assertFalse(restoredDay.hasRemoved)
+        assertEquals("24 декабря, по расписанию: Верх тела", restoredDay.description)
+        val restoredCard = requireNotNull(restored.card)
+        val restoredRow = restoredCard.rows.single()
+        assertEquals("p1", restoredRow.programId)
+        assertFalse(restoredRow.removed)
+        assertEquals("По плану в 18:30", restoredRow.subtitle)
+        assertNull(restoredCard.note)
+    }
+
+    @Test
+    fun twoPlannedProgramsWithOneRemovedKeepTheOtherRing() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val red = ProgramColor(0xC4232A)
+        val programs = listOf(
+            program(
+                "p1",
+                "Верх тела",
+                blue,
+                weekly(DayOfWeek.THURSDAY),
+                skippedDays = setOf(today),
+            ),
+            program("p2", "Ноги", red, weekly(DayOfWeek.THURSDAY)),
+        )
+        val state = mappedState(
+            history = emptyList(),
+            programs = programs,
+            selectedDay = today,
+        )
+        val day = state.days.first { it.day == 24 }
+        assertEquals(
+            listOf(HistorySegment(red, planned = true, workoutId = null)),
+            day.segments,
+            "Only the remaining planned program draws a ring",
+        )
+        assertTrue(day.hasRemoved)
+        assertEquals("24 декабря, по расписанию: Ноги, убрана из плана: Верх тела", day.description)
+        val card = requireNotNull(state.card)
+        assertEquals(listOf("Верх тела", "Ноги"), card.rows.map { it.name })
+        assertEquals(listOf("p1", "p2"), card.rows.map { it.programId })
+        assertEquals(listOf(true, false), card.rows.map { it.removed })
+        assertEquals(listOf("Убрана из плана", "По плану"), card.rows.map { it.subtitle })
+        assertEquals("Напоминания не будет.", card.note)
+
+        val next = state.days.first { it.day == 31 }
+        assertEquals("31 декабря, по расписанию: Верх тела, Ноги", next.description)
+        assertEquals(2, next.segments.size)
+    }
+
+    @Test
+    fun everyNDaysRemovedDayCountsAsStartOfTheCount() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val schedule = Schedule(Repeat.EveryDays(3))
+        val programs = listOf(
+            program(
+                "p1",
+                "Верх тела",
+                blue,
+                schedule,
+                skippedDays = setOf(today, LocalDate(2026, 12, 25)),
+            ),
+        )
+        val state = mappedState(
+            history = emptyList(),
+            programs = programs,
+            selectedDay = today,
+        )
+        val day = state.days.first { it.day == 24 }
+        assertTrue(day.segments.isEmpty())
+        assertTrue(day.hasRemoved)
+        assertEquals("24 декабря, убрана из плана: Верх тела", day.description)
+        // The count restarts from the removed day: 27 and 30 December.
+        assertEquals("27 декабря, по расписанию: Верх тела", state.days.first { it.day == 27 }.description)
+        assertEquals("30 декабря, по расписанию: Верх тела", state.days.first { it.day == 30 }.description)
+        // A skip on a day without a planned workout shifts nothing and is not listed.
+        assertFalse(state.days.first { it.day == 25 }.hasRemoved)
+        assertTrue(state.days.first { it.day == 25 }.segments.isEmpty())
+        assertEquals("25", state.days.first { it.day == 25 }.description)
+        assertEquals("28", state.days.first { it.day == 28 }.description)
+        val card = requireNotNull(state.card)
+        assertEquals("Убрана из плана", card.rows.single().subtitle)
+        assertTrue(card.rows.single().removed)
+    }
+
+    @Test
+    fun finishedWorkoutOnRemovedDayIsShownAsUsual() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val programs = listOf(
+            program(
+                "p1",
+                "Спина",
+                blue,
+                weekly(DayOfWeek.THURSDAY),
+                lastWorkout = today,
+                skippedDays = setOf(today),
+            ),
+        )
+        val history = listOf(workout("w1", name = "Спина", color = blue))
+        val state = mappedState(
+            history = history,
+            programs = programs,
+            selectedDay = today,
+        )
+        val day = state.days.first { it.day == 24 }
+        assertEquals(
+            listOf(HistorySegment(blue, planned = false, workoutId = "w1")),
+            day.segments,
+        )
+        assertFalse(day.hasRemoved)
+        assertEquals("24 декабря, Спина", day.description)
+        val card = requireNotNull(state.card)
+        val row = card.rows.single()
+        assertEquals("w1", row.workoutId)
+        assertNull(row.programId)
+        assertFalse(row.removed)
+        assertNull(card.note)
+    }
+
+    @Test
+    fun removedTextsInEnglish() = withLocale(Locale.ENGLISH) {
+        val blue = ProgramColor(0x1F3FD6)
+        val programs = listOf(
+            program(
+                "p1",
+                "Upper body",
+                blue,
+                weekly(DayOfWeek.THURSDAY, time = LocalTime(18, 30)),
+                skippedDays = setOf(today),
+            ),
+        )
+        val state = mappedState(
+            history = emptyList(),
+            programs = programs,
+            selectedDay = today,
+        )
+        val day = state.days.first { it.day == 24 }
+        assertTrue(day.hasRemoved)
+        assertEquals("December 24, removed from plan: Upper body", day.description)
+        val card = requireNotNull(state.card)
+        val row = card.rows.single()
+        assertEquals("Upper body", row.name)
+        assertEquals("Removed from plan", row.subtitle)
+        assertEquals("No reminder will be sent.", card.note)
+
+        val planned = mappedState(
+            history = emptyList(),
+            programs = listOf(
+                program("p1", "Upper body", blue, weekly(DayOfWeek.THURSDAY, time = LocalTime(18, 30))),
+            ),
+            selectedDay = today,
+        )
+        val plannedRow = requireNotNull(planned.card).rows.single()
+        assertEquals("Planned at 18:30", plannedRow.subtitle)
+        assertNull(requireNotNull(planned.card).note)
+    }
+
+    @Test
+    fun cardButtonsKeepOwnNodeAndCallSkipAndRestore() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val schedule = weekly(DayOfWeek.THURSDAY, time = LocalTime(18, 30))
+        val calls = mutableListOf<String>()
+        val scene = testScene(width = 390, height = 844) {
+            var skipped by remember { mutableStateOf(emptySet<LocalDate>()) }
+            BybbTheme(dark = false) {
+                HistoryScreen(
+                    state = historyState(
+                        history = emptyList(),
+                        month = YearMonth(2026, 12),
+                        today = today,
+                        programs = listOf(
+                            program("p1", "Верх тела", blue, schedule, skippedDays = skipped),
+                        ),
+                    ),
+                    onBack = {},
+                    onExport = {},
+                    onPrevious = {},
+                    onNext = {},
+                    onWorkout = {},
+                    onHome = {},
+                    onSelectDay = {},
+                    onSkipProgram = { programId, day ->
+                        calls += "skip:$programId:$day"
+                        skipped = skipped + day
+                    },
+                    onRestoreProgram = { programId, day ->
+                        calls += "restore:$programId:$day"
+                        skipped = skipped - day
+                    },
+                )
+            }
+        }
+        try {
+            render(scene)
+            val plannedRow = scene.nodes().first { it.text() == "Верх тела По плану в 18:30" }
+            assertFalse(SemanticsActions.OnClick in plannedRow.config, "The planned row is not a button")
+            val remove = scene.nodes().first { it.text() == "Убрать из плана" }
+            assertTrue(SemanticsActions.OnClick in remove.config)
+            assertTrue(remove.boundsInRoot.height >= 48f, "The button touch area must be at least 48 dp")
+            scene.click(remove.boundsInRoot.center.x, remove.boundsInRoot.center.y)
+            render(scene, 4)
+            assertEquals(listOf("skip:p1:2026-12-24"), calls)
+
+            val removedRow = scene.nodes().first { it.text() == "Верх тела Убрана из плана" }
+            assertFalse(SemanticsActions.OnClick in removedRow.config, "The removed row is not a button")
+            assertTrue(scene.nodes().any { it.text() == "Напоминания не будет." })
+            val restore = scene.nodes().first { it.text() == "Вернуть в план" }
+            assertTrue(SemanticsActions.OnClick in restore.config)
+            assertTrue(restore.boundsInRoot.height >= 48f, "The button touch area must be at least 48 dp")
+            scene.click(restore.boundsInRoot.center.x, restore.boundsInRoot.center.y)
+            render(scene, 4)
+            assertEquals(listOf("skip:p1:2026-12-24", "restore:p1:2026-12-24"), calls)
+            assertTrue(scene.nodes().any { it.text() == "Верх тела По плану в 18:30" })
+            assertFalse(scene.nodes().any { it.text() == "Убрана из плана" })
+        } finally {
+            scene.closeFrames()
+        }
     }
 }

@@ -1649,6 +1649,28 @@ fun BybbApp(
                             onWorkout = state::openPastWorkout,
                             onHome = state::goHome,
                             onSelectDay = state::selectHistoryDay,
+                            onSkipProgram = { programId, day ->
+                                scope.launch {
+                                    try {
+                                        actions.skipDay(programId, day, today)
+                                    } catch (error: CancellationException) {
+                                        throw error
+                                    } catch (_: Exception) {
+                                        showMessage(saveChangesFailed)
+                                    }
+                                }
+                            },
+                            onRestoreProgram = { programId, day ->
+                                scope.launch {
+                                    try {
+                                        actions.restoreDay(programId, day)
+                                    } catch (error: CancellationException) {
+                                        throw error
+                                    } catch (_: Exception) {
+                                        showMessage(saveChangesFailed)
+                                    }
+                                }
+                            },
                         )
                     }
 

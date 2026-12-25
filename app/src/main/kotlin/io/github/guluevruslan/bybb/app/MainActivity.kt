@@ -140,6 +140,14 @@ class MainActivity : ComponentActivity() {
                     override suspend fun delete(id: String) {
                         app.programs.delete(id)
                     }
+
+                    override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) {
+                        app.programs.skipDay(programId, day, today)
+                    }
+
+                    override suspend fun restoreDay(programId: String, day: LocalDate) {
+                        app.programs.restoreDay(programId, day)
+                    }
                 }
             }
             val workoutActions = remember {

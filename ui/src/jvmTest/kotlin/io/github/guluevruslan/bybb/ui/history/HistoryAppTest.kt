@@ -13,6 +13,7 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.schedule.Repeat
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.FinishedWorkout
 import io.github.guluevruslan.bybb.data.HistoryWorkout
@@ -40,7 +41,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.UtcOffset
 import java.util.Locale
 import kotlin.test.Test
@@ -133,6 +136,50 @@ class HistoryAppTest {
         override suspend fun setSchedule(id: String, schedule: Schedule?) = error("Not used")
         override suspend fun copy(id: String, name: String): String = error("Not used")
         override suspend fun delete(id: String) = error("Not used")
+        override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) =
+            error("Not used")
+        override suspend fun restoreDay(programId: String, day: LocalDate) = error("Not used")
+    }
+
+    private class RecordingProgramActions(
+        private val flow: MutableStateFlow<List<Program>>,
+    ) : ProgramActions {
+        val skipped = mutableListOf<Triple<String, LocalDate, LocalDate>>()
+        val restored = mutableListOf<Pair<String, LocalDate>>()
+
+        override suspend fun create(new: NewProgram): String = error("Not used")
+
+        override suspend fun changeItems(
+            id: String,
+            change: (List<ProgramItem>) -> List<ProgramItem>,
+        ) = error("Not used")
+
+        override suspend fun change(
+            id: String,
+            name: String,
+            color: ProgramColor,
+            change: (List<ProgramItem>) -> List<ProgramItem>,
+        ) = error("Not used")
+
+        override suspend fun setSchedule(id: String, schedule: Schedule?) = error("Not used")
+
+        override suspend fun copy(id: String, name: String): String = error("Not used")
+
+        override suspend fun delete(id: String) = error("Not used")
+
+        override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) {
+            skipped += Triple(programId, day, today)
+            flow.value = flow.value.map {
+                if (it.id == programId) it.copy(skippedDays = it.skippedDays + day) else it
+            }
+        }
+
+        override suspend fun restoreDay(programId: String, day: LocalDate) {
+            restored += programId to day
+            flow.value = flow.value.map {
+                if (it.id == programId) it.copy(skippedDays = it.skippedDays - day) else it
+            }
+        }
     }
 
     private class RecordingWorkoutActions : WorkoutActions {
@@ -247,11 +294,12 @@ class HistoryAppTest {
         val finishedFlow: MutableStateFlow<FinishedWorkout?> = MutableStateFlow(null),
         val bestFlow: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap()),
         val workoutActions: RecordingWorkoutActions = RecordingWorkoutActions(),
+        val programs: MutableStateFlow<List<Program>> = MutableStateFlow(emptyList()),
+        programActions: ProgramActions = NoProgramActions,
         width: Int = 390,
         height: Int = 844,
     ) {
         val clock = Clock()
-        val programs = MutableStateFlow(emptyList<Program>())
         val ownExercises = MutableStateFlow(emptyList<CatalogExercise>())
         val workout = MutableStateFlow<Workout?>(null)
         val notes = MutableStateFlow<Map<String, String>>(emptyMap())
@@ -266,7 +314,7 @@ class HistoryAppTest {
                 ownExercises = ownExercises,
                 workout = workout,
                 exerciseNotes = notes,
-                actions = NoProgramActions,
+                actions = programActions,
                 createExercise = { error("Not used") },
                 workoutActions = workoutActions,
                 today = LocalDate(2026, 12, 24),
@@ -1351,6 +1399,125 @@ class HistoryAppTest {
             assertFalse(h.scene.nodes().any { it.text() == "Ноги 30 минут" })
             assertTrue(h.scene.nodes().any { it.text() == "Спина 58 минут" })
             assertEquals(AppScreen.History, restored.screen)
+        } finally {
+            h.close()
+        }
+    }
+
+    private fun scheduledProgram(
+        id: String,
+        name: String,
+        schedule: Schedule,
+        skippedDays: Set<LocalDate> = emptySet(),
+    ) = Program(
+        id = id,
+        name = name,
+        color = ProgramColor(0x1F3FD6),
+        schedule = schedule,
+        items = emptyList(),
+        lastWorkout = null,
+        skippedDays = skippedDays,
+    )
+
+    private val upperBodySchedule: Schedule = Schedule(
+        Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to LocalTime(18, 30))),
+    )
+
+    @Test
+    fun skipAndRestoreFromCardAndHomeTextFollows() = withLocale(ru) {
+        val programsFlow = MutableStateFlow(
+            listOf(scheduledProgram("p1", "Верх тела", upperBodySchedule)),
+        )
+        val programActions = RecordingProgramActions(programsFlow)
+        val h = Harness(
+            state = AppState().apply { openHistory() },
+            history = MutableStateFlow(emptyList()),
+            programs = programsFlow,
+            programActions = programActions,
+        )
+        try {
+            h.waitForContent()
+            h.waitUntil { h.scene.nodes().any { it.text() == "Верх тела По плану в 18:30" } }
+            h.clock.settle(h.scene)
+            assertTrue(h.scene.nodes().any { it.text() == "Убрать из плана" })
+            assertFalse(h.scene.nodes().any { it.text() == "Вернуть в план" })
+
+            h.clickNode(h.scene.nodeByText("Убрать из плана"))
+            h.waitUntil { programActions.skipped.size == 1 }
+            assertEquals(Triple("p1", today, today), programActions.skipped.single())
+            h.waitUntil { h.scene.nodes().any { it.text() == "Верх тела Убрана из плана" } }
+            h.clock.settle(h.scene)
+            assertTrue(h.scene.nodes().any { it.text() == "Напоминания не будет." })
+            assertTrue(h.scene.nodes().any { it.text() == "Вернуть в план" })
+            assertFalse(h.scene.nodes().any { it.text() == "Убрать из плана" })
+            assertTrue(
+                h.scene.nodes().any { it.description() == "24 декабря, убрана из плана: Верх тела" },
+                "Descriptions: ${h.scene.nodes().map { it.description() }}",
+            )
+
+            h.clickNode(h.scene.nodeByText("Вернуть в план"))
+            h.waitUntil { programActions.restored.isNotEmpty() }
+            assertEquals(listOf("p1" to today), programActions.restored)
+            h.waitUntil { h.scene.nodes().any { it.text() == "Верх тела По плану в 18:30" } }
+            h.clock.settle(h.scene)
+            assertFalse(h.scene.nodes().any { it.text() == "Убрана из плана" })
+            assertFalse(h.scene.nodes().any { it.text() == "Напоминания не будет." })
+
+            // Remove again and check the Home card text uses the next planned day.
+            h.clickNode(h.scene.nodeByText("Убрать из плана"))
+            h.waitUntil { programActions.skipped.size == 2 }
+            h.waitUntil { h.scene.nodes().any { it.text() == "Вернуть в план" } }
+            h.state.back()
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.Home, h.state.screen)
+            h.waitUntil {
+                h.scene.nodes().any { node -> node.text().contains("31 декабря в 18:30") }
+            }
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun removedDayCardWorksAfterStateRestore() = withLocale(ru) {
+        val state = AppState().apply {
+            openHistory()
+            selectHistoryDay(today)
+        }
+        val saved = with(AppState.Saver) {
+            with(androidx.compose.runtime.saveable.SaverScope { true }) { save(state) }
+        }
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+        assertEquals(AppScreen.History, restored.screen)
+        assertEquals(today, restored.historyDay)
+
+        val programsFlow = MutableStateFlow(
+            listOf(
+                scheduledProgram(
+                    "p1",
+                    "Верх тела",
+                    upperBodySchedule,
+                    skippedDays = setOf(today),
+                ),
+            ),
+        )
+        val programActions = RecordingProgramActions(programsFlow)
+        val h = Harness(
+            state = restored,
+            history = MutableStateFlow(emptyList()),
+            programs = programsFlow,
+            programActions = programActions,
+        )
+        try {
+            h.waitForContent()
+            h.waitUntil { h.scene.nodes().any { it.text() == "Верх тела Убрана из плана" } }
+            h.clock.settle(h.scene)
+            assertTrue(h.scene.nodes().any { it.text() == "Чт, 24 декабря" })
+            assertTrue(h.scene.nodes().any { it.text() == "Напоминания не будет." })
+            h.clickNode(h.scene.nodeByText("Вернуть в план"))
+            h.waitUntil { programActions.restored.isNotEmpty() }
+            assertEquals(listOf("p1" to today), programActions.restored)
+            h.waitUntil { h.scene.nodes().any { it.text() == "Верх тела По плану в 18:30" } }
         } finally {
             h.close()
         }

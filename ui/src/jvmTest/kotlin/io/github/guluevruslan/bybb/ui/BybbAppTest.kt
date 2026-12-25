@@ -263,6 +263,14 @@ class BybbAppTest {
             stored = stored.filterNot { it.id == id }
             publish()
         }
+
+        override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) {
+            error("Not used")
+        }
+
+        override suspend fun restoreDay(programId: String, day: LocalDate) {
+            error("Not used")
+        }
     }
 
     private class FakeExercises(

@@ -424,6 +424,11 @@
     <string name="history_day_planned_part">%1$s, planned: %2$s</string>
     <string name="history_planned_note">Pale days are planned by the schedule.</string>
     <string name="calendar_day_planned">Planned</string>
+    <string name="history_day_removed_part">%1$s, removed from plan: %2$s</string>
+    <string name="calendar_day_removed">Removed from plan</string>
+    <string name="calendar_remove">Remove from the plan</string>
+    <string name="calendar_restore">Return to the plan</string>
+    <string name="calendar_removed_note">No reminder will be sent.</string>
     <string name="calendar_day_empty_past">No workout</string>
     <string name="calendar_day_empty">No workouts planned</string>
     <string name="workout_summary">Workout summary</string>

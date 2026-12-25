@@ -99,6 +99,14 @@ class WorkoutIntegrationTest {
             override suspend fun delete(id: String) {
                 repository.delete(id)
             }
+
+            override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) {
+                repository.skipDay(programId, day, today)
+            }
+
+            override suspend fun restoreDay(programId: String, day: LocalDate) {
+                repository.restoreDay(programId, day)
+            }
         }
 
     private fun workoutActions(repository: WorkoutRepository): WorkoutActions =

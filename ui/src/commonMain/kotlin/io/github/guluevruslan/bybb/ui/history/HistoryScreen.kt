@@ -28,12 +28,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
@@ -63,6 +65,8 @@ import io.github.guluevruslan.bybb.ui.components.EditPill
 import io.github.guluevruslan.bybb.ui.components.MainTab
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.calendar_remove
+import io.github.guluevruslan.bybb.ui.generated.resources.calendar_restore
 import io.github.guluevruslan.bybb.ui.generated.resources.export
 import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.generated.resources.history_empty
@@ -97,6 +101,8 @@ fun HistoryScreen(
     onHome: () -> Unit,
     modifier: Modifier = Modifier,
     onSelectDay: (LocalDate) -> Unit = {},
+    onSkipProgram: (String, LocalDate) -> Unit = { _, _ -> },
+    onRestoreProgram: (String, LocalDate) -> Unit = { _, _ -> },
 ) {
     val colors = BybbTheme.colors
     val dark = colors == DarkBybbColors
@@ -128,7 +134,16 @@ fun HistoryScreen(
                         ) {
                             HistoryHeader(state, onBack, onExport)
                             HistoryTitle()
-                            HistoryContent(state, dark, onPrevious, onNext, onWorkout, onSelectDay)
+                            HistoryContent(
+                                state,
+                                dark,
+                                onPrevious,
+                                onNext,
+                                onWorkout,
+                                onSelectDay,
+                                onSkipProgram,
+                                onRestoreProgram,
+                            )
                         }
                     }
                 } else {
@@ -154,7 +169,16 @@ fun HistoryScreen(
                                 .verticalScroll(scrollState),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            HistoryContent(state, dark, onPrevious, onNext, onWorkout, onSelectDay)
+                            HistoryContent(
+                                state,
+                                dark,
+                                onPrevious,
+                                onNext,
+                                onWorkout,
+                                onSelectDay,
+                                onSkipProgram,
+                                onRestoreProgram,
+                            )
                         }
                     }
                 }
@@ -221,6 +245,8 @@ private fun HistoryContent(
     onNext: () -> Unit,
     onWorkout: (String) -> Unit,
     onSelectDay: (LocalDate) -> Unit,
+    onSkipProgram: (String, LocalDate) -> Unit,
+    onRestoreProgram: (String, LocalDate) -> Unit,
 ) {
     val colors = BybbTheme.colors
     Column(
@@ -232,7 +258,14 @@ private fun HistoryContent(
         MonthRow(state, onPrevious, onNext)
         CalendarGrid(state, dark, onSelectDay)
         state.card?.let { card ->
-            DayCard(card, dark, onWorkout)
+            DayCard(
+                card = card,
+                dark = dark,
+                canChange = card.date >= state.today,
+                onWorkout = onWorkout,
+                onSkip = { programId -> onSkipProgram(programId, card.date) },
+                onRestore = { programId -> onRestoreProgram(programId, card.date) },
+            )
         }
         if (state.showPlannedHint) {
             Text(
@@ -284,10 +317,15 @@ private fun HistoryContent(
 private fun DayCard(
     card: HistoryDayCard,
     dark: Boolean,
+    canChange: Boolean,
     onWorkout: (String) -> Unit,
+    onSkip: (String) -> Unit,
+    onRestore: (String) -> Unit,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
+    val removeText = stringResource(Res.string.calendar_remove)
+    val restoreText = stringResource(Res.string.calendar_restore)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -319,11 +357,109 @@ private fun DayCard(
         }
         card.rows.forEach { row ->
             val workoutId = row.workoutId
-            if (workoutId != null) {
-                CardWorkoutRow(row, dark, onWorkout)
-            } else {
-                CardPlannedRow(row, dark)
+            when {
+                workoutId != null -> CardWorkoutRow(row, dark, onWorkout)
+                row.removed -> CardRemovedRow(row)
+                else -> CardPlannedRow(row, dark)
             }
+        }
+        if (card.note != null) {
+            Text(
+                text = card.note,
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W400,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                ),
+                color = colors.text,
+            )
+        }
+        card.rows.forEach { row ->
+            val programId = row.programId
+            if (programId != null && (row.removed || canChange)) {
+                CardActionButton(
+                    text = if (row.removed) restoreText else removeText,
+                    color = if (row.removed) colors.primaryText else colors.destructiveText,
+                    onClick = { if (row.removed) onRestore(programId) else onSkip(programId) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardActionButton(
+    text: String,
+    color: Color,
+    onClick: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.buttonOnCard)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W700,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = color,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun CardRemovedRow(row: HistoryCardRow) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(14.dp)
+                .background(colors.secondaryText, CircleShape),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = row.name,
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W600,
+                    fontSize = 16.sp,
+                    lineHeight = 21.6.sp,
+                ),
+                color = colors.text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = row.subtitle,
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W400,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                ),
+                color = colors.secondaryText,
+            )
         }
     }
 }
@@ -623,7 +759,7 @@ private fun DayCell(
             selected = day.selected
         }
         .clickable(role = Role.Button) { onSelectDay(day.date) }
-    if (day.segments.isEmpty()) {
+    if (day.segments.isEmpty() && !day.hasRemoved) {
         Box(
             modifier = baseModifier,
             contentAlignment = Alignment.Center,
@@ -637,6 +773,44 @@ private fun DayCell(
                 maxLines = 1,
                 softWrap = false,
             )
+        }
+        return
+    }
+    if (day.segments.isEmpty()) {
+        Box(
+            modifier = baseModifier,
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(circle)
+                    .drawBehind {
+                        val outer = size.minDimension / 2f
+                        val hole = outer * 2f / 3f
+                        val radius = (outer + hole) / 2f
+                        val width = 1.5.dp.toPx()
+                        val dash = 4.dp.toPx()
+                        drawCircle(
+                            color = colors.secondaryText,
+                            radius = radius,
+                            style = Stroke(
+                                width = width,
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash)),
+                            ),
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = day.day.toString(),
+                    modifier = Modifier.clearAndSetSemantics {},
+                    style = plainStyle,
+                    color = colors.text,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
         }
         return
     }

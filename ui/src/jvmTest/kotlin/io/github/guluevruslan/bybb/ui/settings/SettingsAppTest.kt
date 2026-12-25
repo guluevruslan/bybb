@@ -64,6 +64,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.datetime.LocalDate
 
 class SettingsAppTest {
     private val today = kotlinx.datetime.LocalDate(2026, 12, 24)
@@ -149,6 +150,14 @@ class SettingsAppTest {
         override suspend fun copy(id: String, name: String): String = error("Not used")
 
         override suspend fun delete(id: String) {
+            error("Not used")
+        }
+
+        override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) {
+            error("Not used")
+        }
+
+        override suspend fun restoreDay(programId: String, day: LocalDate) {
             error("Not used")
         }
     }

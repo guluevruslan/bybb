@@ -28,6 +28,7 @@ import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.UtcOffset
 import java.util.Locale as JavaLocale
 import kotlin.test.Test
@@ -349,6 +350,50 @@ class HistoryScreenshotTest {
             month = YearMonth(2026, 12),
             programs = scheduledPrograms("en"),
             selectedDay = LocalDate(2026, 12, 31),
+        )
+    }
+
+    private fun removedProgram(language: String): Program = Program(
+        id = "p1",
+        name = if (language == "en") "Upper body" else "Верх тела",
+        color = blue,
+        schedule = Schedule(
+            Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to LocalTime(18, 30))),
+        ),
+        items = emptyList(),
+        lastWorkout = null,
+        skippedDays = setOf(today),
+    )
+
+    @Test
+    fun calendarRemovedRu() = screenshots(
+        name = "calendar-removed-ru",
+        screens = listOf(
+            TestScreen.NORMAL,
+            TestScreen.NARROW,
+            TestScreen.BIG_FONT,
+            TestScreen.NORMAL_DARK,
+        ),
+    ) {
+        HistoryContent(
+            history = emptyList(),
+            month = YearMonth(2026, 12),
+            programs = listOf(removedProgram("ru")),
+            selectedDay = today,
+        )
+    }
+
+    @Test
+    fun calendarRemovedEn() = screenshots(
+        name = "calendar-removed-en",
+        locale = JavaLocale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        HistoryContent(
+            history = emptyList(),
+            month = YearMonth(2026, 12),
+            programs = listOf(removedProgram("en")),
+            selectedDay = today,
         )
     }
 

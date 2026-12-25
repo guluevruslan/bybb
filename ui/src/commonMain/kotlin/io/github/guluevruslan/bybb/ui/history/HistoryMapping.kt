@@ -12,8 +12,11 @@ import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_day_empty
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_day_empty_past
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_day_planned
+import io.github.guluevruslan.bybb.ui.generated.resources.calendar_day_removed
+import io.github.guluevruslan.bybb.ui.generated.resources.calendar_removed_note
 import io.github.guluevruslan.bybb.ui.generated.resources.history_day_finished
 import io.github.guluevruslan.bybb.ui.generated.resources.history_day_planned_part
+import io.github.guluevruslan.bybb.ui.generated.resources.history_day_removed_part
 import io.github.guluevruslan.bybb.ui.generated.resources.history_planned_day
 import io.github.guluevruslan.bybb.ui.generated.resources.minutes_count
 import io.github.guluevruslan.bybb.ui.generated.resources.months_nominative
@@ -43,6 +46,7 @@ data class HistoryDay(
     val segments: List<HistorySegment>,
     val description: String,
     val selected: Boolean = false,
+    val hasRemoved: Boolean = false,
 )
 
 data class HistoryRow(
@@ -57,6 +61,8 @@ data class HistoryCardRow(
     val name: String,
     val subtitle: String,
     val color: ProgramColor,
+    val programId: String? = null,
+    val removed: Boolean = false,
 )
 
 data class HistoryDayCard(
@@ -64,6 +70,7 @@ data class HistoryDayCard(
     val title: String,
     val rows: List<HistoryCardRow>,
     val emptyText: String?,
+    val note: String? = null,
 )
 
 data class HistoryState(
@@ -85,9 +92,11 @@ data class HistoryState(
 
 private data class PlannedDay(
     val order: Int,
+    val programId: String,
     val name: String,
     val color: ProgramColor,
     val time: LocalTime?,
+    val removed: Boolean = false,
 )
 
 @Composable
@@ -108,15 +117,40 @@ fun historyState(
     val firstDate = LocalDate(month.year, month.month, 1)
     val lastDate = LocalDate(month.year, month.month, grid.days)
     val plannedByDay = mutableMapOf<Int, MutableList<PlannedDay>>()
+    val removedByDay = mutableMapOf<Int, MutableList<PlannedDay>>()
     programs.forEachIndexed { index, program ->
         val schedule = program.schedule ?: return@forEachIndexed
-        plannedDays(schedule, firstDate, lastDate, today, program.lastWorkout).forEach { date ->
+        val skipped = program.skippedDays
+        plannedDays(schedule, firstDate, lastDate, today, program.lastWorkout, skipped).forEach { date ->
             if (program.lastWorkout == date) return@forEach
             plannedByDay.getOrPut(date.day) { mutableListOf() } += PlannedDay(
                 order = index,
+                programId = program.id,
                 name = program.name,
                 color = program.color,
                 time = schedule.timeOn(date),
+            )
+        }
+        skipped.filter { date ->
+            date >= today &&
+                date >= firstDate &&
+                date <= lastDate &&
+                date in plannedDays(
+                    schedule,
+                    firstDate,
+                    lastDate,
+                    today,
+                    program.lastWorkout,
+                    skipped - date,
+                )
+        }.forEach { date ->
+            removedByDay.getOrPut(date.day) { mutableListOf() } += PlannedDay(
+                order = index,
+                programId = program.id,
+                name = program.name,
+                color = program.color,
+                time = schedule.timeOn(date),
+                removed = true,
             )
         }
     }
@@ -130,6 +164,7 @@ fun historyState(
         val date = LocalDate(month.year, month.month, day)
         val finished = finishedByDay[day].orEmpty()
         val planned = plannedByDay[day]?.sortedWith(plannedOrder).orEmpty()
+        val removed = removedByDay[day]?.sortedWith(plannedOrder).orEmpty()
         val shownFinished = if (finished.size > MaxSegments) {
             finished.takeLast(MaxSegments)
         } else {
@@ -144,26 +179,40 @@ fun historyState(
         val segments = finishedSegments + plannedSegments
         val dateText = formatDate(date, today)
         val description = when {
-            segments.isEmpty() -> day.toString()
-            finished.isEmpty() -> stringResource(
-                Res.string.history_planned_day,
-                dateText,
-                planned.joinToString(", ") { it.name },
-            )
-            planned.isEmpty() && finished.size == 1 -> "$dateText, ${finished.first().name}"
+            segments.isEmpty() && removed.isEmpty() -> day.toString()
             else -> {
-                val base = stringResource(
-                    Res.string.history_day_finished,
-                    dateText,
-                    finished.joinToString(", ") { it.name },
-                )
-                if (planned.isEmpty()) {
+                val base = when {
+                    segments.isEmpty() -> dateText
+                    finished.isEmpty() -> stringResource(
+                        Res.string.history_planned_day,
+                        dateText,
+                        planned.joinToString(", ") { it.name },
+                    )
+                    planned.isEmpty() && finished.size == 1 -> "$dateText, ${finished.first().name}"
+                    else -> {
+                        val finishedText = stringResource(
+                            Res.string.history_day_finished,
+                            dateText,
+                            finished.joinToString(", ") { it.name },
+                        )
+                        if (planned.isEmpty()) {
+                            finishedText
+                        } else {
+                            stringResource(
+                                Res.string.history_day_planned_part,
+                                finishedText,
+                                planned.joinToString(", ") { it.name },
+                            )
+                        }
+                    }
+                }
+                if (removed.isEmpty()) {
                     base
                 } else {
                     stringResource(
-                        Res.string.history_day_planned_part,
+                        Res.string.history_day_removed_part,
                         base,
-                        planned.joinToString(", ") { it.name },
+                        removed.joinToString(", ") { it.name },
                     )
                 }
             }
@@ -174,6 +223,7 @@ fun historyState(
             segments = segments,
             description = description,
             selected = date == selected,
+            hasRemoved = removed.isNotEmpty(),
         )
     }
     val rows = monthWorkouts.sortedByDescending { it.startedAt }.map { workout ->
@@ -188,6 +238,7 @@ fun historyState(
     val card = if (selected != null) {
         val finished = finishedByDay[selected.day].orEmpty()
         val planned = plannedByDay[selected.day]?.sortedWith(plannedOrder).orEmpty()
+        val removed = removedByDay[selected.day]?.sortedWith(plannedOrder).orEmpty()
         val cardRows = finished.map { workout ->
             HistoryCardRow(
                 workoutId = workout.id,
@@ -199,12 +250,18 @@ fun historyState(
                 ),
                 color = workout.color,
             )
-        } + planned.map { entry ->
+        } + (planned + removed).sortedWith(plannedOrder).map { entry ->
             HistoryCardRow(
                 workoutId = null,
                 name = entry.name,
-                subtitle = plannedSubtitle(entry.time),
+                subtitle = if (entry.removed) {
+                    stringResource(Res.string.calendar_day_removed)
+                } else {
+                    plannedSubtitle(entry.time)
+                },
                 color = entry.color,
+                programId = entry.programId,
+                removed = entry.removed,
             )
         }
         val weekdays = stringArrayResource(Res.array.weekdays_short)
@@ -216,11 +273,17 @@ fun historyState(
         } else {
             null
         }
+        val note = if (removed.isNotEmpty()) {
+            stringResource(Res.string.calendar_removed_note)
+        } else {
+            null
+        }
         HistoryDayCard(
             date = selected,
             title = "$weekday, ${formatDate(selected, today)}",
             rows = cardRows,
             emptyText = emptyText,
+            note = note,
         )
     } else {
         null
