@@ -670,7 +670,7 @@ class BodyScreenTest {
             assertEquals("14.03.1996", h.scene.textFieldText("Дата рождения"))
 
             // Deleting the last digits keeps the cursor at the end.
-            h.selectText("Дата рождения", 7, 10)
+            h.selectText("Дата рождения", 8, 10)
             h.insertTextAtCursor("Дата рождения", "")
             assertEquals("14.03.19", h.state.bodySheet.input)
             assertEquals("14.03.19", h.scene.textFieldText("Дата рождения"))
