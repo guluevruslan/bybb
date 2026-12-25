@@ -80,6 +80,11 @@
     <string name="group_arms">Руки</string>
     <string name="group_abs">Пресс</string>
     <string name="group_cardio">Кардио</string>
+    <string name="activity_group_gym">Кардио в зале</string>
+    <string name="activity_group_outdoors">На улице</string>
+    <string name="activity_group_water">Вода</string>
+    <string name="activity_group_calm">Спокойные</string>
+    <string name="activity_group_games">Группы и игры</string>
     <string name="add_named">Добавить: %1$s</string>
     <string name="remove_named">Убрать: %1$s</string>
     <string name="picker_none">Такого упражнения нет</string>

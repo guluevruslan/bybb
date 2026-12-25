@@ -78,6 +78,11 @@
     <string name="group_arms">Arms</string>
     <string name="group_abs">Abs</string>
     <string name="group_cardio">Cardio</string>
+    <string name="activity_group_gym">Cardio machines</string>
+    <string name="activity_group_outdoors">Outdoors</string>
+    <string name="activity_group_water">Water</string>
+    <string name="activity_group_calm">Calm</string>
+    <string name="activity_group_games">Classes and games</string>
     <string name="add_named">Add: %1$s</string>
     <string name="remove_named">Remove: %1$s</string>
     <string name="picker_none">There is no such exercise</string>

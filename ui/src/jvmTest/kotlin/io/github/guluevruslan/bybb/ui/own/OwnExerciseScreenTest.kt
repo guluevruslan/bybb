@@ -1,6 +1,9 @@
 package io.github.guluevruslan.bybb.ui.own
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsNode
@@ -8,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.unit.Density
+import io.github.guluevruslan.bybb.core.catalog.Catalog
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
@@ -71,7 +75,15 @@ class OwnExerciseScreenTest {
 
     @Test
     fun ownExerciseRu() = screenshots("own-exercise-ru") {
-        Content(filled)
+        Content(
+            OwnDraft(
+                name = "Приседания",
+                move = "squat",
+                group = MuscleGroup.LEGS,
+                kind = SetKind.WEIGHT_REPS,
+                color = ProgramColor(0x0B7A53),
+            ),
+        )
     }
 
     @Test
@@ -197,6 +209,88 @@ class OwnExerciseScreenTest {
                 choices.none { it.move == FigureMove.NONE.key || figureMove(it.move) == FigureMove.NONE },
                 "A move choice for $section is NONE",
             )
+        }
+    }
+
+    @Test
+    fun backChoicesContainOnlyBackFiguresWithoutDuplicates() {
+        val choices = similarMoveChoices(CatalogSection.EXERCISE, MuscleGroup.BACK)
+        val backMoves = Catalog.all
+            .filter { it.section == CatalogSection.EXERCISE && it.group == MuscleGroup.BACK }
+            .map { it.move }
+            .toSet()
+        assertTrue(choices.isNotEmpty(), "No back figures")
+        assertTrue(choices.all { it.group == MuscleGroup.BACK }, "A choice is not a back exercise")
+        assertEquals(choices.size, choices.map { it.move }.distinct().size, "Duplicate back figures")
+        assertEquals(backMoves, choices.map { it.move }.toSet())
+    }
+
+    @Test
+    fun cardioShowsAllExerciseFigures() {
+        val choices = similarMoveChoices(CatalogSection.EXERCISE, MuscleGroup.CARDIO)
+        val allMoves = Catalog.all
+            .filter { it.section == CatalogSection.EXERCISE && figureMove(it.move) != FigureMove.NONE }
+            .map { it.move }
+            .distinct()
+        assertEquals(allMoves, choices.map { it.move })
+    }
+
+    @Test
+    fun choosingTreadmillStoresRun() = withLocale(ru) {
+        val fired = mutableListOf<String>()
+        val scene = scene(OwnDraft(activity = true, name = "Бег"), fired)
+        try {
+            val treadmill = scene.nodeByDescription("Беговая дорожка")
+            scene.click(treadmill.center().x, treadmill.center().y)
+            assertTrue("move:run" in fired, "Treadmill did not store the figure key: $fired")
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun figureChosenBeforeGroupChangeStaysSelectedAndFirst() = withLocale(ru) {
+        var draft by mutableStateOf(
+            OwnDraft(name = "Приседания", move = "pullup", group = MuscleGroup.BACK),
+        )
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbTheme(dark = false) {
+                OwnExerciseScreen(
+                    draft = draft,
+                    colorSheet = false,
+                    onBack = {},
+                    onName = { draft = draft.copy(name = it) },
+                    onMove = { draft = draft.copy(move = it) },
+                    onGroup = { draft = draft.copy(group = it) },
+                    onKind = { draft = draft.copy(kind = it) },
+                    onColor = { draft = draft.copy(color = it) },
+                    onColorSheet = {},
+                    onCreate = {},
+                )
+            }
+        }
+        scene.frame(FRAME_NANO)
+        scene.frame(FRAME_NANO)
+        try {
+            val legs = scene.nodeByText("Ноги")
+            scene.click(legs.center().x, legs.center().y)
+            scene.frame(FRAME_NANO)
+            assertEquals(MuscleGroup.LEGS, draft.group)
+            val moveNames = (Catalog.all.map { it.name("ru") } + "Подтягивания").toSet()
+            val tiles = scene.nodes()
+                .filter {
+                    it.description() in moveNames && it.boundsInRoot.width > 0f
+                }
+                .sortedBy { it.boundsInRoot.left }
+            assertTrue(tiles.isNotEmpty(), "No move tiles")
+            assertEquals("Подтягивания", tiles.first().description())
+            assertEquals(
+                true,
+                tiles.first().config.valueOrNull(SemanticsProperties.Selected),
+                "The previously chosen figure is not selected",
+            )
+        } finally {
+            scene.closeFrames()
         }
     }
 

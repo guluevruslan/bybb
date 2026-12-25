@@ -3422,6 +3422,7 @@ fun BybbApp(
                                             details = catalogDetails(entry, state.query, localeLanguage),
                                             move = figureMove(entry.move),
                                             chosen = entry.id in selected,
+                                            activityGroup = entry.activityGroup,
                                         )
                                     },
                                     chosenCount = selected.size,
@@ -3493,6 +3494,7 @@ fun BybbApp(
                                             },
                                             move = figureMove(entry.move),
                                             chosen = false,
+                                            activityGroup = entry.activityGroup,
                                         )
                                     },
                                     chosenCount = 0,
@@ -3533,6 +3535,7 @@ fun BybbApp(
                                             details = catalogDetails(entry, state.query, localeLanguage),
                                             move = figureMove(entry.move),
                                             chosen = program.items.any { it.exerciseId == entry.id },
+                                            activityGroup = entry.activityGroup,
                                         )
                                     },
                                     chosenCount = program.items.size,
@@ -3603,6 +3606,7 @@ fun BybbApp(
                                         details = catalogDetails(entry, state.query, localeLanguage),
                                         move = figureMove(entry.move),
                                         chosen = state.items.any { it.exerciseId == entry.id },
+                                        activityGroup = entry.activityGroup,
                                     )
                                 },
                                 chosenCount = state.items.size,

@@ -24,6 +24,7 @@ import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.click
+import io.github.guluevruslan.bybb.ui.testing.screenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
@@ -82,6 +83,7 @@ class PickerScreenshotTest {
                 details = detailsOverride[entry.id] ?: details(entry, language),
                 move = FigureMove.entries.first { it.key == entry.move },
                 chosen = entry.id in chosen,
+                activityGroup = entry.activityGroup,
             )
         }
         return draft.copy(items = items)
@@ -171,6 +173,136 @@ class PickerScreenshotTest {
     @Test
     fun pickerActivitiesRu() = screenshots("picker-activities-ru") {
         PickerContent(buildState(section = CatalogSection.ACTIVITY))
+    }
+
+    @Test
+    fun pickerActivitiesEn() = screenshots(
+        name = "picker-activities-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        PickerContent(buildState(language = "en", section = CatalogSection.ACTIVITY))
+    }
+
+    @Test
+    fun pickerActivitiesDark() = screenshot(
+        fileName = "picker-activities-dark.png",
+        width = 390,
+        height = 844,
+        dark = true,
+    ) {
+        PickerContent(buildState(section = CatalogSection.ACTIVITY))
+    }
+
+    @Test
+    fun pickerActivitiesNarrow() = screenshot(
+        fileName = "picker-activities-narrow.png",
+        width = 320,
+        height = 693,
+    ) {
+        PickerContent(buildState(section = CatalogSection.ACTIVITY))
+    }
+
+    @Test
+    fun activityHeadingsAppearInOrderInActivitySection(): Unit = withLocale(ru) {
+        val scene = scene(
+            buildState(section = CatalogSection.ACTIVITY),
+            mutableListOf(),
+            height = 4000,
+        )
+        try {
+            val expected = listOf(
+                "Кардио в зале",
+                "На улице",
+                "Вода",
+                "Спокойные",
+                "Группы и игры",
+            )
+            val nodes = scene.nodes()
+            val found = expected.map { heading ->
+                val node = nodes.firstOrNull { it.text() == heading }
+                assertTrue(node != null, "Heading '$heading' is missing")
+                assertTrue(
+                    SemanticsProperties.Heading in node.config,
+                    "'$heading' is not marked as a heading",
+                )
+                heading to node
+            }
+            assertEquals(
+                expected,
+                found.sortedBy { it.second.boundsInRoot.top }.map { it.first },
+                "Headings are not in the ActivityGroup order",
+            )
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun ownActivityStandsAboveTheFirstHeading(): Unit = withLocale(ru) {
+        val base = buildState(section = CatalogSection.ACTIVITY)
+        val own = PickerItem(
+            id = "own:activity",
+            name = "Моя растяжка",
+            details = "Занятие, своё",
+            move = FigureMove.NONE,
+            chosen = false,
+        )
+        val scene = scene(
+            base.copy(items = listOf(own) + base.items),
+            mutableListOf(),
+            height = 4000,
+        )
+        try {
+            val nodes = scene.nodes()
+            val ownRow = nodes.firstOrNull { it.text() == "Моя растяжка" }
+            assertTrue(ownRow != null, "The own activity is missing")
+            val firstHeading = nodes.firstOrNull { it.text() == "Кардио в зале" }
+            assertTrue(firstHeading != null, "The first heading is missing")
+            assertTrue(
+                ownRow.boundsInRoot.top < firstHeading.boundsInRoot.top,
+                "The own activity is not above the first heading",
+            )
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun noHeadingsWhileSearchingOrAmongExercises(): Unit = withLocale(ru) {
+        val headings = setOf(
+            "Кардио в зале",
+            "На улице",
+            "Вода",
+            "Спокойные",
+            "Группы и игры",
+        )
+        val searching = scene(
+            buildState(section = CatalogSection.ACTIVITY, query = "бег"),
+            mutableListOf(),
+            height = 4000,
+        )
+        try {
+            assertTrue(
+                searching.nodes().none { it.text() in headings },
+                "Headings are shown while searching",
+            )
+        } finally {
+            searching.closeFrames()
+        }
+        val exercising = scene(
+            buildState(section = CatalogSection.EXERCISE),
+            mutableListOf(),
+            height = 4000,
+        )
+        try {
+            assertTrue(
+                exercising.nodes().none { it.text() in headings },
+                "Headings are shown among exercises",
+            )
+        } finally {
+            exercising.closeFrames()
+        }
     }
 
     @Test
