@@ -4,10 +4,12 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsConfiguration
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
@@ -266,26 +268,204 @@ class LogScreenTest {
         )
         val scene = scene(host)
         try {
-            assertTrue(scene.nodes().any { it.text() == "Отдых" })
-            assertTrue(scene.nodes().any { it.text() == "1:12" })
+            assertTrue(
+                scene.nodes().any { it.description() == "Отдых 1:12, прибавить 10 секунд" },
+            )
             assertFalse(scene.nodes().any { it.text() == "Закончить упражнение" })
 
-            scene.clickNode(scene.nodeByText("+30 с"))
+            scene.clickNode(scene.nodeByDescription("Отдых 1:12, прибавить 10 секунд"))
             assertTrue("extend" in host.fired)
-            scene.clickNode(scene.nodeByText("Дальше"))
+            scene.clickNode(scene.nodeByText("Продолжить"))
             assertTrue("skip" in host.fired)
 
             host.at.value = nowAt + 30.seconds
             render(scene)
-            assertTrue(scene.nodes().any { it.text() == "0:42" }, "Clock did not tick")
+            assertTrue(
+                scene.nodes().any { it.description() == "Отдых 0:42, прибавить 10 секунд" },
+                "Clock did not tick",
+            )
 
             host.at.value = nowAt + 72.seconds
             render(scene)
-            assertFalse(scene.nodes().any { it.text() == "Отдых" }, "Rest bar did not disappear")
-            assertFalse(scene.nodes().any { it.text() == "0:42" })
+            assertFalse(
+                scene.nodes().any { it.description().startsWith("Отдых ") },
+                "Rest bar did not disappear",
+            )
             assertTrue(scene.nodes().any { it.text() == "Закончить упражнение" })
         } finally {
             scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun restBarTapOnClockOrPlusCallsExtendOnceAndContinueCallsSkip() = withLocale(ru) {
+        val host = Host(
+            draft = mutableStateOf(draft()),
+            rest = mutableStateOf(RestTimer(nowAt + 72.seconds)),
+            at = mutableStateOf(nowAt),
+        )
+        val scene = scene(host)
+        try {
+            val clock = scene.unmergedNodeByText("Отдых 1:12")
+            scene.clickNode(clock)
+            assertEquals(listOf("extend"), host.fired)
+
+            host.fired.clear()
+            val plus = scene.unmergedNodeByText("+10")
+            scene.clickNode(plus)
+            assertEquals(listOf("extend"), host.fired)
+
+            host.fired.clear()
+            // The left button is one merged node with the description and both texts.
+            val extendButton = scene.nodeByDescription("Отдых 1:12, прибавить 10 секунд")
+            assertEquals(
+                androidx.compose.ui.semantics.Role.Button,
+                extendButton.config.valueOrNull(SemanticsProperties.Role),
+            )
+            assertFalse(SemanticsProperties.LiveRegion in extendButton.config)
+            assertEquals(
+                listOf("Отдых 1:12", "+10"),
+                extendButton.config.valueOrNull(SemanticsProperties.Text)?.map { it.text },
+            )
+            scene.clickNode(extendButton)
+            assertEquals(listOf("extend"), host.fired)
+
+            host.fired.clear()
+            val skip = scene.nodeByText("Продолжить")
+            scene.clickNode(skip)
+            assertEquals(listOf("skip"), host.fired)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun restBarFitsEverySizeLanguageAndClockWithoutCuttingText() {
+        data class Case(val width: Int, val height: Int, val fontScale: Float)
+        val sizes = listOf(
+            Case(320, 640, 1f),
+            Case(390, 844, 1f),
+            Case(430, 932, 1f),
+            Case(844, 390, 1f),
+            Case(320, 640, 2f),
+            Case(390, 844, 2f),
+            Case(430, 932, 2f),
+            Case(844, 390, 2f),
+        )
+        val clocks = listOf(45 to "0:45", 600 to "10:00")
+        for (locale in listOf(ru, en)) {
+            val russian = locale == ru
+            for (case in sizes) {
+                for ((seconds, clockText) in clocks) {
+                    withLocale(locale) {
+                        val host = Host(
+                            draft = mutableStateOf(draft()),
+                            rest = mutableStateOf(RestTimer(nowAt + seconds.seconds)),
+                            at = mutableStateOf(nowAt),
+                        )
+                        val scene = sizedScene(
+                            case.width,
+                            case.height,
+                            case.fontScale,
+                            host,
+                        )
+                        try {
+                            val clock = scene.unmergedNodeByText(
+                                if (russian) "Отдых $clockText" else "Rest $clockText",
+                            )
+                            val plus = scene.unmergedNodeByText("+10")
+                            val skipText = if (russian) "Продолжить" else "Continue"
+                            val skipButton = scene.nodeByText(skipText)
+                            val skip = scene.unmergedNodeByText(skipText)
+                            val extend = scene.nodeByDescription(
+                                if (russian) {
+                                    "Отдых $clockText, прибавить 10 секунд"
+                                } else {
+                                    "Rest $clockText, add 10 seconds"
+                                },
+                            )
+                            val label = "${case.width}x${case.height}@${case.fontScale} " +
+                                "$clockText $locale"
+                            val extendRect = extend.boundsInRoot
+                            val skipRect = skipButton.boundsInRoot
+                            val clockRect = clock.boundsInRoot
+                            val plusRect = plus.boundsInRoot
+                            for ((name, rect) in listOf(
+                                "left" to extendRect,
+                                "right" to skipRect,
+                            )) {
+                                assertTrue(
+                                    rect.width > 0f &&
+                                        rect.height > 0f &&
+                                        rect.left >= -1f &&
+                                        rect.right <= case.width + 1f &&
+                                        rect.top >= -1f &&
+                                        rect.bottom <= case.height + 1f,
+                                    "$label: $name button is not inside the screen: $rect",
+                                )
+                                assertTrue(
+                                    rect.height >= 60f - 1f,
+                                    "$label: $name button is shorter than 60 dp: $rect",
+                                )
+                            }
+                            assertTrue(
+                                extendRect.right <= skipRect.left + 1f,
+                                "$label: buttons overlap: $extendRect, $skipRect",
+                            )
+                            assertTrue(
+                                clockRect.right <= plusRect.left + 1f,
+                                "$label: clock overlaps +10: $clockRect, $plusRect",
+                            )
+                            assertTrue(
+                                plusRect.right <= extendRect.right + 1f,
+                                "$label: +10 is outside the left button: $plusRect, $extendRect",
+                            )
+                            assertTrue(
+                                plusRect.left - clockRect.right >= 8f - 1f,
+                                "$label: gap between clock and +10 is under 8 dp: " +
+                                    "$clockRect, $plusRect",
+                            )
+                            for ((name, node) in listOf(
+                                "clock" to clock,
+                                "plus" to plus,
+                                "skip" to skip,
+                            )) {
+                                val layouts = mutableListOf<TextLayoutResult>()
+                                val got = node.config[SemanticsActions.GetTextLayoutResult]
+                                    .action
+                                    ?.invoke(layouts) == true
+                                assertTrue(got && layouts.isNotEmpty(), "$label: no layout for $name")
+                                for (layout in layouts) {
+                                    assertTrue(
+                                        layout.lineCount == 1,
+                                        "$label: $name wraps: ${layout.lineCount} lines",
+                                    )
+                                    assertTrue(
+                                        layout.getLineRight(0) - layout.getLineLeft(0) <=
+                                            node.boundsInRoot.width + 1f,
+                                        "$label: $name text is wider than the node: " +
+                                            "${layout.getLineRight(0) - layout.getLineLeft(0)} vs " +
+                                            "${node.boundsInRoot.width}",
+                                    )
+                                    assertTrue(
+                                        layout.getLineBottom(0) - layout.getLineTop(0) <=
+                                            node.boundsInRoot.height + 1f,
+                                        "$label: $name line is taller than the node",
+                                    )
+                                    assertTrue(
+                                        kotlin.math.abs(node.size.width - node.boundsInRoot.width) <= 1f &&
+                                            kotlin.math.abs(node.size.height - node.boundsInRoot.height) <= 1f,
+                                        "$label: $name is clipped: size ${node.size}, " +
+                                            "bounds ${node.boundsInRoot}",
+                                    )
+                                }
+                            }
+                        } finally {
+                            scene.closeFrames()
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -299,7 +479,9 @@ class LogScreenTest {
         val scene = scene(host)
         try {
             assertTrue(scene.nodes().any { it.text() == "Отдых 1:12" })
-            assertFalse(scene.nodes().any { it.text() == "Отдых" })
+            assertFalse(
+                scene.nodes().any { it.description() == "Отдых 1:12, прибавить 10 секунд" },
+            )
         } finally {
             scene.closeFrames()
         }
@@ -504,27 +686,6 @@ class LogScreenTest {
     }
 
     @Test
-    fun restBarLabelAndTimeShareABaselineAndFitBigFont() = withLocale(ru) {
-        val rest = RestTimer(nowAt + 600.seconds)
-        val host = Host(
-            draft = mutableStateOf(draft()),
-            rest = mutableStateOf(rest),
-            at = mutableStateOf(nowAt),
-        )
-        val scene = sizedScene(320, 640, 1.5f, host)
-        try {
-            val title = scene.nodeByText("Отдых").boundsInRoot
-            val time = scene.nodeByText("10:00").boundsInRoot
-            assertTrue(title.width > 0f && time.width > 0f)
-            assertTrue(time.left >= title.right - 1f, "Time overlaps the label: $title, $time")
-            assertTrue(time.right <= 320f + 1f, "Time does not fit on 320 dp: $time")
-            assertTrue(time.height > 0f)
-        } finally {
-            scene.closeFrames()
-        }
-    }
-
-    @Test
     fun headerClockAndRestTextEndOnTheContentRightLine() = withLocale(ru) {
         val host = Host(draft = mutableStateOf(draft()), at = mutableStateOf(nowAt))
         val scene = scene(host)
@@ -650,7 +811,7 @@ class LogScreenTest {
             // The note, value blocks and the bottom bar are hidden while running.
             assertFalse(scene.nodes().any { it.text() == "Заметка к упражнению" })
             assertFalse(scene.nodes().any { it.text() == "Цель" && it.boundsInRoot.height > 0f })
-            assertFalse(scene.nodes().any { it.text() == "Отдых" })
+            assertFalse(scene.nodes().any { it.description().startsWith("Отдых ") })
             assertFalse(scene.nodes().any { it.text() == "Закончить упражнение" })
 
             host.at.value = start + 2.seconds
@@ -823,7 +984,9 @@ class LogScreenTest {
             )
             assertTrue(scene.nodes().any { it.text() == "Готово" })
             assertTrue(scene.nodes().any { it.text() == "Удалить подход" })
-            assertTrue(scene.nodes().any { it.text() == "Отдых" })
+            assertTrue(
+                scene.nodes().any { it.description() == "Отдых 1:12, прибавить 10 секунд" },
+            )
             assertFalse(scene.nodes().any { it.text() == "Запустить таймер" })
             assertFalse(scene.nodes().any { it.text() == "Без таймера" })
 
@@ -1039,6 +1202,21 @@ class LogScreenTest {
         semanticsOwners.forEach { visit(it.rootSemanticsNode) }
         return result
     }
+
+    private fun ImageComposeScene.unmergedNodes(): List<SemanticsNode> {
+        val result = mutableListOf<SemanticsNode>()
+        fun visit(node: SemanticsNode) {
+            result += node
+            node.children.forEach(::visit)
+        }
+        semanticsOwners.forEach { visit(it.unmergedRootSemanticsNode) }
+        return result
+    }
+
+    private fun ImageComposeScene.unmergedNodeByText(text: String): SemanticsNode =
+        unmergedNodes().firstOrNull { node ->
+            node.text() == text && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+        } ?: error("Unmerged node '$text' was not found")
 
     private fun SemanticsNode.description(): String =
         config.valueOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ") ?: ""

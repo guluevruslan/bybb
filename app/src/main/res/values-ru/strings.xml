@@ -18,8 +18,8 @@
     <string name="notification_workout_in_progress">Идёт тренировка</string>
     <string name="notification_rest_title">Отдых</string>
     <string name="notification_rest_text">%1$s, подход %2$d</string>
-    <string name="notification_extend">+30 с</string>
-    <string name="notification_skip">Дальше</string>
+    <string name="notification_extend">+%1$d с</string>
+    <string name="notification_skip">Продолжить</string>
     <string name="notification_timer_progress">Цель %1$s</string>
     <string name="notification_activity_progress">План: %1$s</string>
     <string name="notification_time_for_set">Пора на подход %1$d</string>

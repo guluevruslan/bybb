@@ -3906,6 +3906,14 @@ class BybbAppTest {
                 collectText { itemDetails(ItemDraft("row", ItemKind.WEIGHT)) },
             )
             assertEquals(
+                "No rest timer, step 2.5 kg",
+                collectText { itemDetails(ItemDraft("row", ItemKind.WEIGHT, restSeconds = 0)) },
+            )
+            assertEquals(
+                "No rest timer",
+                collectText { itemDetails(ItemDraft("pullup", ItemKind.REPS, restSeconds = 0)) },
+            )
+            assertEquals(
                 "30 minutes",
                 collectText { itemDetails(ItemDraft("yoga", ItemKind.ACTIVITY)) },
             )
@@ -3920,6 +3928,14 @@ class BybbAppTest {
             assertEquals(
                 "Отдых 1:30, шаг 2,5 кг",
                 collectText { itemDetails(ItemDraft("row", ItemKind.WEIGHT)) },
+            )
+            assertEquals(
+                "Без таймера отдыха, шаг 2,5 кг",
+                collectText { itemDetails(ItemDraft("row", ItemKind.WEIGHT, restSeconds = 0)) },
+            )
+            assertEquals(
+                "Без таймера отдыха",
+                collectText { itemDetails(ItemDraft("pullup", ItemKind.REPS, restSeconds = 0)) },
             )
             assertEquals(
                 "30 минут",
@@ -6585,19 +6601,20 @@ class BybbAppTest {
             clickNode(scene, clock, scene.nodeByText("Записать подход 1"))
             waitUntil(clock, scene) { workoutActions.logCalls == 1 }
             repeat(5) { clock.render(scene) }
-            scene.nodeByText("Отдых")
-            scene.nodeByText("1:30")
+            scene.nodeByDescription("Отдых 1:30, прибавить 10 секунд")
 
             // Leaving the log screen and coming back keeps the rest.
             state.back()
             clock.settle(scene)
             assertEquals(AppScreen.Workout, state.screen)
-            assertTrue(scene.nodes().none { it.text() == "Отдых" }, "Workout has a rest bar")
+            assertTrue(
+                scene.nodes().none { it.description().startsWith("Отдых ") },
+                "Workout has a rest bar",
+            )
             clickNode(scene, clock, scene.nodeContaining("Тяга штанги в наклоне"))
             waitUntil(clock, scene) { state.screen == AppScreen.Log }
             repeat(5) { clock.render(scene) }
-            scene.nodeByText("Отдых")
-            scene.nodeByText("1:30")
+            scene.nodeByDescription("Отдых 1:30, прибавить 10 секунд")
         } finally {
             scene.closeFrames()
         }
@@ -6610,30 +6627,182 @@ class BybbAppTest {
             clickNode(secondScene, secondClock, secondScene.nodeContaining("Тяга штанги в наклоне"))
             waitUntil(secondClock, secondScene) { restarted.screen == AppScreen.Log }
             secondClock.settle(secondScene)
-            secondScene.nodeByText("1:30")
+            secondScene.nodeByDescription("Отдых 1:30, прибавить 10 секунд")
 
             // The clock ticks with a changing now.
             currentTime = Instant.parse("2026-12-24T18:24:30Z")
             workoutActions.now = currentTime
             repeat(5) { secondClock.render(secondScene) }
-            secondScene.nodeByText("1:00")
+            secondScene.nodeByDescription("Отдых 1:00, прибавить 10 секунд")
 
-            clickNode(secondScene, secondClock, secondScene.nodeByText("+30 с"))
+            clickNode(
+                secondScene,
+                secondClock,
+                secondScene.nodeByDescription("Отдых 1:00, прибавить 10 секунд"),
+            )
             waitUntil(secondClock, secondScene) { workoutActions.extendCalls == 1 }
             repeat(5) { secondClock.render(secondScene) }
             assertEquals(
-                RestTimer(Instant.parse("2026-12-24T18:26:00Z")),
+                RestTimer(Instant.parse("2026-12-24T18:25:40Z")),
                 workoutActions.workoutFlow.value?.rest,
             )
-            secondScene.nodeByText("1:30")
+            secondScene.nodeByDescription("Отдых 1:10, прибавить 10 секунд")
 
-            clickNode(secondScene, secondClock, secondScene.nodeByText("Дальше"))
+            clickNode(secondScene, secondClock, secondScene.nodeByText("Продолжить"))
             waitUntil(secondClock, secondScene) { workoutActions.skipCalls == 1 }
             repeat(5) { secondClock.render(secondScene) }
-            assertTrue(secondScene.nodes().none { it.text() == "Отдых" })
+            assertTrue(secondScene.nodes().none { it.description().startsWith("Отдых ") })
             assertTrue(secondScene.nodes().any { it.text() == "Закончить упражнение" })
         } finally {
             secondScene.closeFrames()
+        }
+    }
+
+    @Test
+    fun loggingASetWithRestZeroStartsNoRestBar() = withLocale(ru) {
+        var currentTime = Instant.parse("2026-12-24T18:24:00Z")
+        val item = fakeWorkoutItem(
+            "i-row",
+            "row",
+            restSeconds = 0,
+            weightStepGrams = 2500,
+        )
+        val workoutFlow = MutableStateFlow<Workout?>(
+            fakeWorkout("w1", items = listOf(item)),
+        )
+        val workoutActions = FakeWorkoutActions(workoutFlow).apply { now = currentTime }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions, now = { currentTime })
+        try {
+            repeat(5) { clock.render(scene) }
+            state.log = state.log!!.copy(values = SetValues(weightGrams = 60_000, reps = 8))
+            clock.render(scene)
+            clickNode(scene, clock, scene.nodeByText("Записать подход 1"))
+            waitUntil(clock, scene) { workoutActions.logCalls == 1 }
+            repeat(5) { clock.render(scene) }
+            assertNull(workoutActions.workoutFlow.value?.rest?.endsAt)
+            assertTrue(
+                scene.nodes().none { it.description().startsWith("Отдых ") } &&
+                    scene.nodes().none { "+10" in it.text() },
+                "Rest bar appeared for an exercise without a rest timer",
+            )
+            assertTrue(scene.nodes().any { it.text() == "Закончить упражнение" })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun sheetRestTimerSwitchHidesShowsRestRowAndSavesZero() = withLocale(ru) {
+        val item = ProgramItem("i-row", "row", 91, 2500, null, null)
+        val flow = MutableStateFlow(listOf(program("Спина", items = listOf(item))))
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
+                workoutActions = noWorkoutActions,
+                now = noNow,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+
+            clock.click(scene, 82f, 285f)
+            clock.settle(scene)
+            assertEquals("row", state.sheet?.exerciseId)
+            assertTrue(scene.nodes().any { it.description() == "Отдых 1:31, изменить" })
+            val toggle = scene.nodeContaining("Таймер отдыха")
+            assertTrue(toggle.text().contains("Запускается после каждого подхода"))
+            clock.click(scene, toggle.center().x, toggle.center().y)
+            clock.settle(scene)
+            assertEquals(0, state.sheet?.restSeconds)
+            assertEquals(91, state.sheet?.restBeforeOff)
+            assertFalse(scene.nodes().any { it.description() == "Отдых 1:31, изменить" })
+            assertTrue(
+                scene.nodeContaining("Таймер отдыха").text()
+                    .contains("Можно отдыхать сколько угодно"),
+            )
+
+            val toggleOn = scene.nodeContaining("Таймер отдыха")
+            clock.click(scene, toggleOn.center().x, toggleOn.center().y)
+            clock.settle(scene)
+            assertEquals(91, state.sheet?.restSeconds)
+            assertTrue(scene.nodes().any { it.description() == "Отдых 1:31, изменить" })
+
+            val toggleOff = scene.nodeContaining("Таймер отдыха")
+            clock.click(scene, toggleOff.center().x, toggleOff.center().y)
+            clock.settle(scene)
+            assertEquals(0, state.sheet?.restSeconds)
+            val save = scene.nodeByText("Сохранить")
+            clock.click(scene, save.center().x, save.center().y)
+            clock.settle(scene)
+            assertEquals(0, flow.value.single().items.single().restSeconds)
+            assertNull(state.sheet)
+            assertTrue(scene.nodes().any { "Без таймера отдыха, шаг 2,5 кг" in it.text() })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun storedZeroRestOpensSheetWithTimerOffAndRestoresNinety() = withLocale(ru) {
+        val item = ProgramItem("i-row", "row", 0, 2500, null, null)
+        val flow = MutableStateFlow(listOf(program("Спина", items = listOf(item))))
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
+                workoutActions = noWorkoutActions,
+                now = noNow,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+            assertTrue(scene.nodes().any { "Без таймера отдыха, шаг 2,5 кг" in it.text() })
+
+            clock.click(scene, 82f, 285f)
+            clock.settle(scene)
+            assertEquals("row", state.sheet?.exerciseId)
+            assertEquals(0, state.sheet?.restSeconds)
+            assertEquals(90, state.sheet?.restBeforeOff)
+            assertFalse(scene.nodes().any { it.text() == "Отдых между подходами" })
+            val toggle = scene.nodeContaining("Таймер отдыха")
+            assertTrue(toggle.text().contains("Можно отдыхать сколько угодно"))
+            clock.click(scene, toggle.center().x, toggle.center().y)
+            clock.settle(scene)
+            assertEquals(90, state.sheet?.restSeconds)
+            assertTrue(scene.nodes().any { it.description() == "Отдых 1:30, изменить" })
+        } finally {
+            scene.closeFrames()
         }
     }
 

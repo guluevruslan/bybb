@@ -6,7 +6,7 @@ import kotlin.time.Instant
 
 /**
  * Rest timer stored as the instant when the rest ends, so it survives closing
- * the app. Only logging a new set starts it; the user's +30 s or skip change it.
+ * the app. Only logging a new set starts it; the user's +10 s or skip change it.
  */
 data class RestTimer(
     val endsAt: Instant? = null,
@@ -37,6 +37,6 @@ data class RestTimer(
     }
 
     companion object {
-        const val EXTEND_SECONDS = 30
+        const val EXTEND_SECONDS = 10
     }
 }

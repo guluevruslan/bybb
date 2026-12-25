@@ -31,6 +31,7 @@ class ItemDraftTest {
         assertNull(d.ownStep)
         assertEquals(5, d.prepSeconds)
         assertEquals(30, d.minutes)
+        assertEquals(90, d.restBeforeOff)
         assertEquals(listOf(500, 1000, 1250, 2500, 5000), ItemDraft.STEPS)
     }
 
@@ -41,7 +42,10 @@ class ItemDraftTest {
         assertEquals(80, draft().restBy(-10).restSeconds)
         assertEquals(80, draft().restBy(-1000).restSeconds)
         assertEquals(100, draft().restBy(1000).restSeconds)
-        assertEquals(0, draft().restSeconds(0).restBy(-10).restSeconds)
+        var lowered = draft()
+        repeat(20) { lowered = lowered.restBy(-10) }
+        assertEquals(10, lowered.restSeconds)
+        assertEquals(10, draft().restSeconds(0).restBy(-10).restSeconds)
         assertEquals(600, draft().restSeconds(600).restBy(10).restSeconds)
     }
 
@@ -52,10 +56,48 @@ class ItemDraftTest {
         assertEquals(100, draft().restSeconds(90).restBy(1).restSeconds)
         assertEquals(80, draft().restSeconds(90).restBy(-1).restSeconds)
         assertEquals(10, draft().restSeconds(0).restBy(1).restSeconds)
-        assertEquals(0, draft().restSeconds(5).restBy(-1).restSeconds)
+        assertEquals(10, draft().restSeconds(5).restBy(-1).restSeconds)
+        assertEquals(10, draft().restSeconds(10).restBy(-1).restSeconds)
         assertEquals(600, draft().restSeconds(595).restBy(1).restSeconds)
         assertEquals(590, draft().restSeconds(600).restBy(-1).restSeconds)
         assertEquals(95, draft().restSeconds(95).restBy(0).restSeconds)
+    }
+
+    @Test
+    fun restTimerSwitchKeepsThePreviousValue() {
+        val off = draft().withRestTimer(false)
+        assertEquals(0, off.restSeconds)
+        assertEquals(90, off.restBeforeOff)
+        assertEquals(90, off.withRestTimer(true).restSeconds)
+
+        val custom = draft().restSeconds(130).withRestTimer(false)
+        assertEquals(0, custom.restSeconds)
+        assertEquals(130, custom.restBeforeOff)
+        assertEquals(130, custom.withRestTimer(true).restSeconds)
+
+        val stillOff = custom.withRestTimer(false)
+        assertEquals(0, stillOff.restSeconds)
+        assertEquals(130, stillOff.restBeforeOff)
+        assertEquals(130, stillOff.withRestTimer(true).restSeconds)
+    }
+
+    @Test
+    fun zeroFromTheWheelsTurnsTheTimerOff() {
+        val off = draft().restSeconds(140).withRest(0)
+        assertEquals(0, off.restSeconds)
+        assertEquals(140, off.restBeforeOff)
+        assertEquals(140, off.withRestTimer(true).restSeconds)
+
+        assertEquals(120, draft().withRest(120).restSeconds)
+        assertEquals(5, draft().withRest(5).restSeconds)
+    }
+
+    @Test
+    fun storedZeroStartsWithTheTimerOff() {
+        val stored = draft().restSeconds(0)
+        assertEquals(0, stored.restSeconds)
+        assertEquals(90, stored.restBeforeOff)
+        assertEquals(90, stored.withRestTimer(true).restSeconds)
     }
 
     @Test

@@ -124,6 +124,14 @@ class ItemMappingTest {
     }
 
     @Test
+    fun toDraftKeepsStoredZeroRest() {
+        val draft = assertNotNull(ProgramItem("id", "row", 0, 2500, null, null).toDraft(library, ','))
+        assertEquals(0, draft.restSeconds)
+        assertEquals(90, draft.restBeforeOff)
+        assertEquals(0, draft.toProgramItem().restSeconds)
+    }
+
+    @Test
     fun toDraftKeepsKindsAndValues() {
         val weight = ProgramItem("id", "squat", 105, 5000, null, null).toDraft(library, '.')
         assertEquals(

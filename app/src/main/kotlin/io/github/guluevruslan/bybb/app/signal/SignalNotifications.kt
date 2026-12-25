@@ -19,6 +19,7 @@ import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.format.Format
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.data.SignalKind
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
@@ -128,7 +129,7 @@ object SignalNotifications {
                 if (text != null) builder.setContentText(text)
                 builder.addAction(
                     R.drawable.ic_signal,
-                    context.getString(R.string.notification_extend),
+                    context.getString(R.string.notification_extend, RestTimer.EXTEND_SECONDS),
                     restAction(context, ACTION_EXTEND, REQUEST_EXTEND),
                 )
                 builder.addAction(

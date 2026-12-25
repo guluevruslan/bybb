@@ -19,6 +19,7 @@ import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.click
+import io.github.guluevruslan.bybb.ui.testing.screenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
@@ -124,6 +125,37 @@ class ItemSheetScreenshotTest {
             saveText = "Сохранить",
             onHow = {},
             removeText = "Убрать из программы",
+        )
+    }
+
+    @Test
+    fun itemRestOffRu() = screenshot(
+        fileName = "item-rest-off-ru.png",
+        width = 390,
+        height = 844,
+    ) {
+        Sheet(
+            name = "Тяга штанги в наклоне",
+            move = FigureMove.ROW,
+            draft = rowDraft.withRestTimer(false),
+            saveText = "Добавить в программу",
+            onHow = {},
+        )
+    }
+
+    @Test
+    fun itemRestOffDarkRu() = screenshot(
+        fileName = "item-rest-off-dark-ru.png",
+        width = 390,
+        height = 844,
+        dark = true,
+    ) {
+        Sheet(
+            name = "Тяга штанги в наклоне",
+            move = FigureMove.ROW,
+            draft = rowDraft.withRestTimer(false),
+            saveText = "Добавить в программу",
+            onHow = {},
         )
     }
 
@@ -279,7 +311,7 @@ class ItemSheetScreenshotTest {
     fun tapEmptySheetSpaceDoesNothing() = withLocale(ru) {
         val s = itemScene(rowDraft)
         try {
-            s.tap(195, 490, LightBybbColors.sheet.toArgb(), "Empty sheet space")
+            s.tap(8, 500, LightBybbColors.sheet.toArgb(), "Empty sheet space")
             assertTrue(s.fired.isEmpty(), "Tap on empty sheet space fired callbacks: ${s.fired}")
             assertEquals(rowDraft, s.draft.value, "Tap on empty sheet space changed the draft")
         } finally {

@@ -20,6 +20,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.group_cardio
 import io.github.guluevruslan.bybb.ui.generated.resources.group_chest
 import io.github.guluevruslan.bybb.ui.generated.resources.group_legs
 import io.github.guluevruslan.bybb.ui.generated.resources.group_shoulders
+import io.github.guluevruslan.bybb.ui.generated.resources.item_no_rest
+import io.github.guluevruslan.bybb.ui.generated.resources.item_no_rest_step
 import io.github.guluevruslan.bybb.ui.generated.resources.item_rest
 import io.github.guluevruslan.bybb.ui.generated.resources.item_rest_step
 import io.github.guluevruslan.bybb.ui.generated.resources.minutes_count
@@ -38,15 +40,26 @@ fun itemDetails(draft: ItemDraft): String {
             draft.minutes,
             draft.minutes,
         )
-        ItemKind.WEIGHT -> stringResource(
-            Res.string.item_rest_step,
-            Format.duration(draft.restSeconds),
-            Format.weight(draft.weightStepGrams ?: draft.stepGrams, separator),
-        )
-        ItemKind.REPS, ItemKind.TIMED -> stringResource(
-            Res.string.item_rest,
-            Format.duration(draft.restSeconds),
-        )
+        ItemKind.WEIGHT -> if (draft.restSeconds == 0) {
+            stringResource(
+                Res.string.item_no_rest_step,
+                Format.weight(draft.weightStepGrams ?: draft.stepGrams, separator),
+            )
+        } else {
+            stringResource(
+                Res.string.item_rest_step,
+                Format.duration(draft.restSeconds),
+                Format.weight(draft.weightStepGrams ?: draft.stepGrams, separator),
+            )
+        }
+        ItemKind.REPS, ItemKind.TIMED -> if (draft.restSeconds == 0) {
+            stringResource(Res.string.item_no_rest)
+        } else {
+            stringResource(
+                Res.string.item_rest,
+                Format.duration(draft.restSeconds),
+            )
+        }
     }
 }
 
