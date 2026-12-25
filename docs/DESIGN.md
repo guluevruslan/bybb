@@ -77,7 +77,8 @@ Decided by the user:
 - **Norms** (name, color, protein, fat, carbohydrates) and **meal lists** (name and the meals in it) are separate things and
   can be created in any number. The **schedule** joins them: every day, by weekday, by workouts, own calendar. The user
   selects one or several days and picks a norm and a meal list for them; a new one can be created right there.
-- The first setup goes step by step: norm, meals, schedule. After it the diary opens. The same three parts are in the
+- The first setup goes step by step: norm, meals, schedule. The meals step shows the
+  ready list open, to be edited in place and confirmed. After it the diary opens. The same three parts are in the
   nutrition settings. The norm and the meal list of today can be changed without touching the schedule.
 - The name of a norm, meal list, product or dish is typed right in the heading of its screen.
 - The calculator takes its data from the future page with body parameters or by hand.
