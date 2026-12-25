@@ -33,6 +33,54 @@ data class Nutrients(
 }
 
 /**
+ * Nutrients entered as numbers in tenths of a kilocalorie and of a gram.
+ *
+ * Either all three macros are known or none of them. The totals of a meal can be much
+ * larger than the nutrients for 100 g, so the limits are wider than in [Nutrients].
+ */
+data class FoodTotals(
+    val kcal: Int,
+    val protein: Int? = null,
+    val fat: Int? = null,
+    val carbs: Int? = null,
+) {
+    init {
+        require(kcal in 0..MAX_KCAL) { "kcal out of range: $kcal" }
+        val macros = listOf(protein, fat, carbs)
+        val set = macros.count { it != null }
+        require(set == 0 || set == 3) { "all three macros must be set or none of them" }
+        for (value in macros) {
+            if (value != null) require(value in 0..MAX_MACRO) { "macro out of range: $value" }
+        }
+    }
+
+    /** True when protein, fat and carbohydrates are known. */
+    val complete: Boolean get() = protein != null
+
+    /** The exact eaten values: one tenth is 1000 units of [Eaten]. */
+    fun toEaten(): Eaten {
+        val protein = protein
+        return if (protein == null) {
+            Eaten(kcal.toLong() * UNITS_PER_TENTH, 0, 0, 0, 1)
+        } else {
+            Eaten(
+                kcal = kcal.toLong() * UNITS_PER_TENTH,
+                protein = protein.toLong() * UNITS_PER_TENTH,
+                fat = fat!!.toLong() * UNITS_PER_TENTH,
+                carbs = carbs!!.toLong() * UNITS_PER_TENTH,
+                incomplete = 0,
+            )
+        }
+    }
+
+    companion object {
+        const val MAX_KCAL = 99_999
+        const val MAX_MACRO = 9_999
+        private const val UNITS_PER_TENTH = 1_000L
+    }
+}
+
+/**
  * Nutrients eaten, summed exactly without rounding.
  *
  * Every field is in units of 1/10000 of a kilocalorie or of a gram. That unit is exact:
@@ -124,6 +172,64 @@ fun eaten(nutrients: Nutrients, amount: Int): Eaten {
             incomplete = 0,
         )
     }
+}
+
+/** A part of a dish: [nutrients] per 100 g and [amount] in tenths of a gram. */
+data class DishPart(
+    val nutrients: Nutrients,
+    val amount: Int,
+) {
+    init {
+        require(amount in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) {
+            "amount out of range: $amount"
+        }
+    }
+}
+
+/**
+ * Nutrients of a dish for 100 g from its [parts] and the [totalWeight] of the cooked dish
+ * in tenths of a gram (null = the sum of the parts). Values are rounded half up and
+ * limited to the limits of [Nutrients], so a small cooked weight never throws.
+ * If any part has no macros, the dish has no macros either.
+ */
+fun dishNutrients(parts: List<DishPart>, totalWeight: Int? = null): Nutrients {
+    require(parts.isNotEmpty()) { "A dish needs at least one part" }
+    require(totalWeight == null || totalWeight in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) {
+        "total weight out of range: $totalWeight"
+    }
+    val weight = totalWeight?.toLong() ?: parts.sumOf { it.amount.toLong() }
+    require(weight > 0) { "The weight of a dish must be positive" }
+    fun per100(sum: Long): Long = (2L * sum + weight) / (2L * weight)
+    fun limited(value: Long, max: Int): Int = value.coerceAtMost(max.toLong()).toInt()
+    val kcal = limited(per100(parts.sumOf { it.nutrients.kcal.toLong() * it.amount }), Nutrients.MAX_KCAL)
+    if (!parts.all { it.nutrients.complete }) return Nutrients(kcal)
+    fun macro(select: (Nutrients) -> Int): Int = limited(
+        per100(parts.sumOf { select(it.nutrients).toLong() * it.amount }),
+        Nutrients.MAX_MACRO,
+    )
+    return Nutrients(
+        kcal = kcal,
+        protein = macro { it.protein!! },
+        fat = macro { it.fat!! },
+        carbs = macro { it.carbs!! },
+    )
+}
+
+/**
+ * True when [dishNutrients] with [parts] and [totalWeight] did not have to limit any value.
+ * A dish is saved only when its nutrients fit the limits for 100 g.
+ */
+fun dishWeightFits(parts: List<DishPart>, totalWeight: Int? = null): Boolean {
+    if (parts.isEmpty()) return false
+    if (totalWeight != null && totalWeight !in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) return false
+    val weight = totalWeight?.toLong() ?: parts.sumOf { it.amount.toLong() }
+    if (weight <= 0L) return false
+    fun per100(sum: Long): Long = (2L * sum + weight) / (2L * weight)
+    if (per100(parts.sumOf { it.nutrients.kcal.toLong() * it.amount }) > Nutrients.MAX_KCAL) return false
+    if (!parts.all { it.nutrients.complete }) return true
+    return per100(parts.sumOf { it.nutrients.protein!!.toLong() * it.amount }) <= Nutrients.MAX_MACRO &&
+        per100(parts.sumOf { it.nutrients.fat!!.toLong() * it.amount }) <= Nutrients.MAX_MACRO &&
+        per100(parts.sumOf { it.nutrients.carbs!!.toLong() * it.amount }) <= Nutrients.MAX_MACRO
 }
 
 /** Limits of an amount of food in tenths of a gram. */

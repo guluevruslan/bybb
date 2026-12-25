@@ -99,4 +99,26 @@ class NutrientsTest {
         assertFailsWith<IllegalArgumentException> { eaten(product, 100000) }
         assertEquals(1000L * 99999, eaten(product, 99999).kcal)
     }
+
+    @Test
+    fun foodTotalsAllowLargeMealsAndConvertExactly() {
+        val lunch = FoodTotals(12000, 500, 400, 1500)
+        assertTrue(lunch.complete)
+        val eatenLunch = lunch.toEaten()
+        assertEquals(12_000_000L, eatenLunch.kcal)
+        assertEquals(1_500_000L, eatenLunch.carbs)
+        assertEquals(1200, eatenLunch.kcalRounded())
+        assertEquals(150, eatenLunch.carbsGrams())
+        assertEquals(0, eatenLunch.incomplete)
+
+        val onlyKcal = FoodTotals(99_999)
+        assertFalse(onlyKcal.complete)
+        assertEquals(1, onlyKcal.toEaten().incomplete)
+        assertEquals(10_000, onlyKcal.toEaten().kcalRounded())
+
+        assertFailsWith<IllegalArgumentException> { FoodTotals(100_000) }
+        assertFailsWith<IllegalArgumentException> { FoodTotals(-1) }
+        assertFailsWith<IllegalArgumentException> { FoodTotals(100, 10_000, 0, 0) }
+        assertFailsWith<IllegalArgumentException> { FoodTotals(100, 10) }
+    }
 }

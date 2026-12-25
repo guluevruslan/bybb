@@ -19,6 +19,14 @@ import androidx.room3.RoomDatabaseConstructor
         WorkoutSetEntity::class,
         SettingEntity::class,
         BodyRecordEntity::class,
+        FoodProductEntity::class,
+        FoodDishEntity::class,
+        FoodDishPartEntity::class,
+        FoodEntryEntity::class,
+        FoodDayEntity::class,
+        FoodNormEntity::class,
+        FoodNormDateEntity::class,
+        MealListEntity::class,
     ],
     version = 1,
     exportSchema = true,
@@ -35,6 +43,10 @@ abstract class BybbDatabase : RoomDatabase() {
     abstract fun settingDao(): SettingDao
 
     abstract fun bodyDao(): BodyDao
+
+    abstract fun foodDao(): FoodDao
+
+    abstract fun normDao(): NormDao
 }
 
 @Suppress("NO_ACTUAL_FOR_EXPECT")
