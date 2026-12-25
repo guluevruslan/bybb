@@ -282,6 +282,45 @@ fun newOwnProductEditor(target: FoodAddTarget?, plain: Boolean, name: String): O
         name = name.take(OWN_NAME_MAX),
     )
 
+/** What a saved product looks like, used to tell whether the editor changed it. */
+fun ownProductOriginal(product: OwnProduct): OwnOriginal {
+    val nutrients = product.nutrients
+    return OwnOriginal(
+        name = product.name,
+        kcal = nutrients.kcal,
+        protein = nutrients.protein,
+        fat = nutrients.fat,
+        carbs = nutrients.carbs,
+        portion = product.portion,
+        totalWeight = null,
+        parts = emptyList(),
+        nutrients = nutrients,
+    )
+}
+
+/** What a saved dish looks like, used to tell whether the editor changed it. */
+fun ownDishOriginal(dish: Dish): OwnOriginal {
+    val nutrients = dish.nutrients
+    return OwnOriginal(
+        name = dish.name,
+        kcal = nutrients.kcal,
+        protein = nutrients.protein,
+        fat = nutrients.fat,
+        carbs = nutrients.carbs,
+        portion = dish.portion,
+        totalWeight = dish.totalWeight,
+        parts = dish.parts.map { part ->
+            OwnSnapshotPart(
+                ref = part.foodRef,
+                title = part.name,
+                nutrients = part.nutrients,
+                amount = part.amount,
+            )
+        },
+        nutrients = nutrients,
+    )
+}
+
 /** The editor of an existing product; a product without macros opens in the plain form. */
 fun ownProductEditor(product: OwnProduct, language: String): OwnEditor {
     val nutrients = product.nutrients
@@ -296,17 +335,7 @@ fun ownProductEditor(product: OwnProduct, language: String): OwnEditor {
         fatText = nutrients.fat?.let { formatTenths(it, language) }.orEmpty(),
         carbsText = nutrients.carbs?.let { formatTenths(it, language) }.orEmpty(),
         portionText = formatTenths(product.portion, language),
-        original = OwnOriginal(
-            name = product.name,
-            kcal = nutrients.kcal,
-            protein = nutrients.protein,
-            fat = nutrients.fat,
-            carbs = nutrients.carbs,
-            portion = product.portion,
-            totalWeight = null,
-            parts = emptyList(),
-            nutrients = nutrients,
-        ),
+        original = ownProductOriginal(product),
     )
 }
 
@@ -320,21 +349,12 @@ fun newOwnDishEditor(target: FoodAddTarget?, name: String): OwnEditor =
 
 /** The editor of an existing dish. */
 fun ownDishEditor(dish: Dish, language: String): OwnEditor {
-    val nutrients = dish.nutrients
     val parts = dish.parts.map { part ->
         OwnPart(
             ref = part.foodRef,
             title = part.name,
             nutrients = part.nutrients,
             amountText = formatTenths(part.amount, language),
-        )
-    }
-    val snapshotParts = dish.parts.map { part ->
-        OwnSnapshotPart(
-            ref = part.foodRef,
-            title = part.name,
-            nutrients = part.nutrients,
-            amount = part.amount,
         )
     }
     return OwnEditor(
@@ -344,17 +364,7 @@ fun ownDishEditor(dish: Dish, language: String): OwnEditor {
         portionText = formatTenths(dish.portion, language),
         parts = parts,
         weightText = dish.totalWeight?.let { formatTenths(it, language) }.orEmpty(),
-        original = OwnOriginal(
-            name = dish.name,
-            kcal = nutrients.kcal,
-            protein = nutrients.protein,
-            fat = nutrients.fat,
-            carbs = nutrients.carbs,
-            portion = dish.portion,
-            totalWeight = dish.totalWeight,
-            parts = snapshotParts,
-            nutrients = nutrients,
-        ),
+        original = ownDishOriginal(dish),
     )
 }
 

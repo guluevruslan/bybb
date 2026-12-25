@@ -233,7 +233,8 @@ class FoodOwnMappingTest {
         assertEquals("Продукт", view.addProductText)
         assertEquals("Готовое блюдо", view.cookedTitle)
         assertEquals("Вес готового", view.weight.label)
-        assertEquals("800", view.weight.value)
+        assertEquals("", view.weight.value)
+        assertEquals("800", view.weight.placeholder)
         assertEquals("г", view.weight.suffix)
         assertEquals("Моя порция", view.portion.label)
         assertEquals("300", view.portion.value)
@@ -251,7 +252,8 @@ class FoodOwnMappingTest {
         assertEquals("Порций в блюде: 5", withWeight.portion.labelHint)
 
         val empty = ownDishView(newOwnDishEditor(null, ""), "ru")
-        assertEquals("0", empty.weight.value)
+        assertEquals("", empty.weight.value)
+        assertEquals("0", empty.weight.placeholder)
         assertNull(empty.portion.labelHint)
         assertTrue(empty.nutrients.isEmpty())
         assertFalse(empty.canSave)
@@ -479,7 +481,7 @@ class FoodOwnMappingTest {
         val rows = ownSearchRows(results, "ru")
         assertEquals(1, rows.size)
         assertEquals("Творог домашний", rows[0].title)
-        assertEquals("1 порция, 298\u00A0ккал", rows[0].subtitle)
+        assertEquals("1\u00A0порция, 298\u00A0ккал", rows[0].subtitle)
 
         val editor = newOwnDishEditor(null, "Плов").copy(searchOpen = true, searchQuery = "щщ")
         val empty = ownSearchView(editor, emptyList(), "ru", resultsReady = true)
@@ -497,6 +499,13 @@ class FoodOwnMappingTest {
         assertEquals(
             "Блюдо: Плов",
             ownUnsavedSubtitle(newOwnDishEditor(null, "Плов"), "ru"),
+        )
+        assertNull(ownSaveBlocker(ownProductEditor(product(), "ru"), "ru"))
+        assertEquals("Укажите название", ownSaveBlocker(newOwnProductEditor(null, false, ""), "ru"))
+        assertEquals("Enter a name", ownSaveBlocker(newOwnProductEditor(null, false, ""), "en"))
+        assertEquals(
+            "Добавьте продукты",
+            ownSaveBlocker(newOwnDishEditor(null, "Плов"), "ru"),
         )
         assertEquals("Удалить продукт?", ownDeleteQuestion(OwnKind.PRODUCT, "ru"))
         assertEquals("Удалить блюдо?", ownDeleteQuestion(OwnKind.DISH, "ru"))

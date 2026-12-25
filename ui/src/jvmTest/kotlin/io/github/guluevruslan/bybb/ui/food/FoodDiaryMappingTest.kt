@@ -297,6 +297,17 @@ class FoodDiaryMappingTest {
             products = emptyList(),
             dishes = emptyList(),
             language = "en",
+            norms = listOf(
+                io.github.guluevruslan.bybb.core.food.Norm(
+                    id = "n1",
+                    name = "Norm",
+                    color = 0x1F3FD6,
+                    macros = Macros(140, 70, 230),
+                    mealListId = "ml1",
+                    days = io.github.guluevruslan.bybb.core.food.NormDays.EveryDay,
+                    taken = 1L,
+                ),
+            ),
         )
         assertEquals("Left", english.card.headline)
         assertEquals("eaten 100", english.card.eatenText)

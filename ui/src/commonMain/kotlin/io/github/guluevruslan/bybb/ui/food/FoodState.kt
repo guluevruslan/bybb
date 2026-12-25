@@ -345,6 +345,31 @@ class FoodState(
         own = ownDishEditor(dish, language)
     }
 
+    /**
+     * Remembers the product just saved by the editor. If adding it to the meal fails,
+     * the next save updates this product instead of creating a second one.
+     */
+    fun ownProductCreated(id: String, product: OwnProduct) {
+        updateOwn { editor ->
+            if (editor.kind != OwnKind.PRODUCT || (editor.editId != null && editor.editId != id)) {
+                editor
+            } else {
+                editor.copy(editId = id, original = ownProductOriginal(product))
+            }
+        }
+    }
+
+    /** Remembers the dish just saved by the editor, for a retry after a failed add. */
+    fun ownDishCreated(id: String, dish: Dish) {
+        updateOwn { editor ->
+            if (editor.kind != OwnKind.DISH || (editor.editId != null && editor.editId != id)) {
+                editor
+            } else {
+                editor.copy(editId = id, original = ownDishOriginal(dish))
+            }
+        }
+    }
+
     /** Opens the list "Own products and dishes" from the nutrition settings. */
     fun openMine() {
         if (screen != FoodScreen.SETTINGS || own != null) return

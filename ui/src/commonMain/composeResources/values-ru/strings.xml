@@ -681,4 +681,5 @@
     <string name="food_mine_title">Свои продукты и блюда</string>
     <string name="save_changes_title">Сохранить изменения?</string>
     <string name="save_changes_discard">Не сохранять</string>
+    <string name="save_changes_stay">Вернуться</string>
 </resources>

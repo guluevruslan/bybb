@@ -14,6 +14,7 @@ data class StepField(
     val label: String,
     val labelHint: String?,
     val value: String,
+    val placeholder: String,
     val suffix: String,
     val lessLabel: String,
     val moreLabel: String,
@@ -125,12 +126,20 @@ private fun gramsUnit(language: String): String = if (isRussian(language)) "г" 
 
 private fun kcalUnit(language: String): String = if (isRussian(language)) "ккал" else "kcal"
 
-private fun stepField(label: String, hint: String?, value: String, suffix: String, language: String): StepField {
+private fun stepField(
+    label: String,
+    hint: String?,
+    value: String,
+    suffix: String,
+    language: String,
+    placeholder: String = "0",
+): StepField {
     val ru = isRussian(language)
     return StepField(
         label = label,
         labelHint = hint,
         value = value,
+        placeholder = placeholder,
         suffix = suffix,
         lessLabel = "$label: ${if (ru) "меньше" else "less"}",
         moreLabel = "$label: ${if (ru) "больше" else "more"}",
@@ -242,13 +251,13 @@ fun ownDishView(editor: OwnEditor, language: String): OwnDishView {
     val grams = gramsUnit(language)
     val sum = ownPartsSum(editor.parts)
     val sumText = if (sum == null) "" else formatTenths(sum, language)
-    val weightValue = editor.weightText.ifBlank { sumText }
     val weight = stepField(
         label = if (ru) "Вес готового" else "Cooked weight",
         hint = null,
-        value = weightValue,
+        value = editor.weightText,
         suffix = grams,
         language = language,
+        placeholder = sumText.ifEmpty { "0" },
     )
     val portionHint = portionCountText(values.weightValue, values.portion, language)
     val portion = stepField(
@@ -530,6 +539,57 @@ fun ownUnsavedSubtitle(editor: OwnEditor, language: String): String {
     }
     val name = editor.name.trim().ifEmpty { untitledFood(language) }
     return "$kind: $name"
+}
+
+/** A short line about what is missing when the editor cannot be saved, or null when it can. */
+fun ownSaveBlocker(editor: OwnEditor, language: String): String? {
+    val ru = isRussian(language)
+    return when (editor.kind) {
+        OwnKind.PRODUCT -> {
+            val values = ownProductValues(editor)
+            when {
+                values.name.isEmpty() ->
+                    if (ru) "Укажите название" else "Enter a name"
+                editor.plain && values.nutrients == null ->
+                    if (ru) "Укажите калории" else "Enter calories"
+                values.limitError ->
+                    if (ru) {
+                        "Белки, жиры и углеводы вместе не больше 100 г"
+                    } else {
+                        "Protein, fat and carbs together must not exceed 100 g"
+                    }
+                values.nutrients == null ->
+                    if (ru) "Заполните белки, жиры и углеводы" else "Enter protein, fat and carbs"
+                values.portion == null ->
+                    if (ru) "Укажите вес порции" else "Enter the portion weight"
+                else -> null
+            }
+        }
+        OwnKind.DISH -> {
+            val values = ownDishValues(editor)
+            when {
+                values.name.isEmpty() ->
+                    if (ru) "Укажите название" else "Enter a name"
+                editor.parts.isEmpty() ->
+                    if (ru) "Добавьте продукты" else "Add products"
+                values.parts.isEmpty() ->
+                    if (ru) "Проверьте вес продуктов" else "Check the product amounts"
+                editor.weightText.isNotBlank() && parseGramText(editor.weightText) == null ->
+                    if (ru) "Проверьте вес готового блюда" else "Check the cooked weight"
+                values.limitError ->
+                    if (ru) {
+                        "Состав не помещается в 100 г продукта"
+                    } else {
+                        "The dish gives values above the limits per 100 g"
+                    }
+                values.nutrients == null ->
+                    if (ru) "Проверьте вес готового блюда" else "Check the cooked weight"
+                values.portion == null ->
+                    if (ru) "Укажите вес порции" else "Enter the portion weight"
+                else -> null
+            }
+        }
+    }
 }
 
 /** The question of the delete confirmation sheet. */

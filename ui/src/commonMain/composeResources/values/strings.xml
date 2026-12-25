@@ -654,5 +654,6 @@
     <string name="food_unit_grams">g</string>
     <string name="food_mine_title">Own products and dishes</string>
     <string name="save_changes_title">Save changes?</string>
-    <string name="save_changes_discard">Don\'t save</string>
+    <string name="save_changes_discard">Discard</string>
+    <string name="save_changes_stay">Stay</string>
 </resources>

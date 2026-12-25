@@ -224,6 +224,26 @@ class FoodOwnStateTest {
     }
 
     @Test
+    fun createdFoodKeepsItsIdForRetryAndSaver() {
+        val state = FoodState()
+        state.openOwnProduct(null, false, "Кекс")
+        state.changeOwnProtein("10")
+        val editor = assertNotNull(state.own)
+        val product = ownProductFrom(editor, ownProductValues(editor)).copy(id = "own:1")
+        state.ownProductCreated("own:1", product)
+        val marked = assertNotNull(state.own)
+        assertEquals("own:1", marked.editId)
+        assertFalse(ownDirty(marked))
+
+        val saved = with(FoodState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val restored = assertNotNull(FoodState.Saver.restore(assertNotNull(saved)))
+        assertEquals("own:1", restored.own?.editId)
+        assertFalse(ownDirty(assertNotNull(restored.own)))
+    }
+
+    @Test
     fun saverKeepsProductEditorWithOriginalAndRecalc() {
         val state = FoodState()
         state.openOwnProductEdit(savedProduct, "ru")

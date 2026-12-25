@@ -119,6 +119,7 @@ internal fun FoodOwnHost(
                     val target = current.target
                     if (current.editId == null) {
                         val id = source.saveProduct(product)
+                        state.ownProductCreated(id, product)
                         if (target != null) {
                             source.addItem(
                                 target.day,
@@ -132,7 +133,27 @@ internal fun FoodOwnHost(
                                 ),
                             )
                             onMessage(addedToMealText(target.meal, product.name, product.portion, language))
+                            state.changeAddQuery("")
                         }
+                        state.closeOwn()
+                    } else if (target != null) {
+                        if (ownDirty(current)) {
+                            source.updateProduct(product, Recalculate.NOT, today)
+                            state.ownProductCreated(product.id, product)
+                        }
+                        source.addItem(
+                            target.day,
+                            target.meal,
+                            FoodToLog(
+                                foodRef = current.editId,
+                                name = product.name,
+                                state = null,
+                                amount = product.portion,
+                                nutrients = product.nutrients,
+                            ),
+                        )
+                        onMessage(addedToMealText(target.meal, product.name, product.portion, language))
+                        state.changeAddQuery("")
                         state.closeOwn()
                     } else if (!ownNutrientsChanged(current, values.nutrients)) {
                         source.updateProduct(product, Recalculate.NOT, today)
@@ -164,6 +185,7 @@ internal fun FoodOwnHost(
                     val target = current.target
                     if (current.editId == null) {
                         val id = source.saveDish(dish)
+                        state.ownDishCreated(id, dish)
                         if (target != null) {
                             val nutrients = requireNotNull(values.nutrients)
                             val portion = requireNotNull(values.portion)
@@ -179,7 +201,29 @@ internal fun FoodOwnHost(
                                 ),
                             )
                             onMessage(addedToMealText(target.meal, dish.name, portion, language))
+                            state.changeAddQuery("")
                         }
+                        state.closeOwn()
+                    } else if (target != null) {
+                        if (ownDirty(current)) {
+                            source.updateDish(dish, Recalculate.NOT, today)
+                            state.ownDishCreated(dish.id, dish)
+                        }
+                        val nutrients = requireNotNull(values.nutrients)
+                        val portion = requireNotNull(values.portion)
+                        source.addItem(
+                            target.day,
+                            target.meal,
+                            FoodToLog(
+                                foodRef = current.editId,
+                                name = dish.name,
+                                state = null,
+                                amount = portion,
+                                nutrients = nutrients,
+                            ),
+                        )
+                        onMessage(addedToMealText(target.meal, dish.name, portion, language))
+                        state.changeAddQuery("")
                         state.closeOwn()
                     } else if (!ownNutrientsChanged(current, values.nutrients)) {
                         source.updateDish(dish, Recalculate.NOT, today)
@@ -359,6 +403,7 @@ internal fun FoodOwnHost(
                     state.closeOwn()
                 },
                 onStay = state::closeOwnUnsaved,
+                blocked = ownSaveBlocker(editor, language),
             )
         }
     }

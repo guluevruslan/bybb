@@ -136,6 +136,7 @@ private fun StepperRow(
             onLess = { onStep(-1) },
             onMore = { onStep(1) },
             suffix = field.suffix,
+            placeholder = field.placeholder,
             modifier = Modifier.padding(vertical = 5.dp),
         )
         Box(
@@ -430,14 +431,49 @@ internal fun FoodDishScreen(
                 ) {
                     SectionHeading(view.productsTitle)
                     for (part in view.parts) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 5.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = part.title,
+                                        style = TextStyle(
+                                            fontFamily = BybbTheme.typography.bodyFont,
+                                            fontWeight = FontWeight.W600,
+                                            fontSize = 16.sp,
+                                            lineHeight = 21.6.sp,
+                                        ),
+                                        color = colors.text,
+                                    )
+                                    if (part.kcalText.isNotEmpty()) {
+                                        Text(
+                                            text = part.kcalText,
+                                            style = TextStyle(
+                                                fontFamily = BybbTheme.typography.bodyFont,
+                                                fontWeight = FontWeight.W400,
+                                                fontSize = 13.sp,
+                                                lineHeight = 17.sp,
+                                            ),
+                                            color = colors.secondaryText,
+                                        )
+                                    }
+                                }
+                                RemovePartButton(
+                                    description = part.removeLabel,
+                                    onClick = { onPartRemove(part.index) },
+                                )
+                            }
                             NumberStepper(
-                                label = part.title,
-                                labelHint = part.kcalText.ifEmpty { null },
+                                label = null,
+                                labelHint = null,
                                 value = part.value,
                                 onValueChange = { text -> onPartAmount(part.index, text) },
                                 lessDescription = part.lessLabel,
@@ -446,13 +482,7 @@ internal fun FoodDishScreen(
                                 onLess = { onPartStep(part.index, -1) },
                                 onMore = { onPartStep(part.index, 1) },
                                 suffix = view.weight.suffix,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(vertical = 5.dp),
-                            )
-                            RemovePartButton(
-                                description = part.removeLabel,
-                                onClick = { onPartRemove(part.index) },
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                         Box(
