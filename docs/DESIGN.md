@@ -137,6 +137,8 @@ Agreed as plans on 24 December 2026, not designed yet.
 - A tap on any logged set, or the button for the previous one, opens it for correction. The set is replaced in place and
   then the values prepared for the next set return.
 - Last result and a note for each exercise.
+- An own exercise or activity without a chosen picture shows a neutral barbell icon everywhere, never a figure picked by
+  the app. The picture of a program comes from its first exercise that has one.
 - Exercise catalogue with muscle groups and the user's own exercises. It opens on all groups. Search works in every
   app language at once (a Russian interface also finds English names), tolerates typos and the wrong keyboard layout,
   and knows synonyms. The first release has 100 to 150 exercises.
