@@ -1,7 +1,6 @@
 # Design
 
-Status: the look of the workout part is approved, the foundation (logic, theme,
-figures, database) is implemented, the screens are not.
+Status: workouts, body parameters and the calendar are built; nutrition is designed and being built.
 
 ## Goal
 
@@ -26,13 +25,16 @@ supplements, the menstrual cycle, activity and sleep.
 
 ## Order of work
 
-1. Workouts
-2. Body state: weight, height, measurements, body fat, muscle, water
-3. Health Connect: energy, steps, distance, heart rate, sleep (the Google Fit API reaches end of service at the end of
-   2026)
-4. Food diary and supplements
-5. Menstrual cycle
-6. Lab results
+Before the first release (set by the user on 25 December 2026):
+
+1. Workouts, body parameters, calendar: built
+2. Nutrition with macros
+3. Supplements and medicines
+4. What is still missing from the base, bugs, a walk through the code, optimisation
+5. Release on Google Play and, in parallel, the iOS version
+
+After the first release: Health Connect and HealthKit (energy, steps, distance, heart rate, sleep), backup to the cloud, menstrual
+cycle, lab results.
 
 Export and statistics grow with every step. Goals and links between metrics in statistics are planned. The "Today"
 screen is under discussion. Water, wellbeing, progress photos and reminders come later.
@@ -95,7 +97,7 @@ the last choice is remembered. The cycle calendar joins the switch when that sec
 
 ## Nutrition, draft
 
-Discussed on 25 December 2026. The mockups are on the canvas, pages "Питание" and "Питание, тёмная"; nothing is built yet. The main goal is that
+Discussed on 25 December 2026. The mockups are on the canvas, pages "Питание" and "Питание, тёмная". The main goal is that
 logging food is as simple and quick as possible.
 
 Decided by the user:
