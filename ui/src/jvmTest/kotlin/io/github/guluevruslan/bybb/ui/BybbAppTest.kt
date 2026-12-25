@@ -2179,7 +2179,9 @@ class BybbAppTest {
             assertTrue(scene.nodes().any { it.text() == "Изменить программу" })
             assertTrue(scene.nodes().any { it.text() == "Для программы «Ноги»" })
 
-            val add = scene.nodes().first { it.description().startsWith("Добавить:") }
+            scene.setTextFieldText("Найти упражнение", "Тяга штанги в наклоне")
+            clock.settle(scene)
+            val add = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
             clock.click(scene, add.center().x, add.center().y)
             clock.settle(scene)
             val addToProgram = scene.nodeByText("Добавить в программу")
@@ -7964,7 +7966,9 @@ class BybbAppTest {
         try {
             waitForContent(scene, clock)
             clock.settle(scene)
-            val add = scene.nodes().first { it.description().startsWith("Добавить:") }
+            scene.setTextFieldText("Найти упражнение", "Тяга штанги в наклоне")
+            clock.settle(scene)
+            val add = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
             clock.click(scene, add.center().x, add.center().y)
             clock.settle(scene)
             assertEquals(expected, state.sheet)
@@ -8025,7 +8029,9 @@ class BybbAppTest {
             assertEquals(AppScreen.Picker, state.screen)
             assertTrue(state.pickerForProgram)
 
-            val add = scene.nodes().first { it.description().startsWith("Добавить:") }
+            scene.setTextFieldText("Найти упражнение", "Тяга штанги в наклоне")
+            clock.settle(scene)
+            val add = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
             clock.click(scene, add.center().x, add.center().y)
             clock.settle(scene)
             assertEquals(expected, state.sheet)
@@ -8070,7 +8076,9 @@ class BybbAppTest {
             assertEquals(AppScreen.Picker, state.screen)
             assertTrue(state.pickerForWorkout)
 
-            val add = scene.nodes().first { it.description().startsWith("Добавить:") }
+            scene.setTextFieldText("Найти упражнение", "Тяга штанги в наклоне")
+            clock.settle(scene)
+            val add = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
             clock.click(scene, add.center().x, add.center().y)
             clock.settle(scene)
             assertEquals(expected, state.sheet)

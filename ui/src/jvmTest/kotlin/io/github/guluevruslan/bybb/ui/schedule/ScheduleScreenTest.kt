@@ -544,21 +544,30 @@ class ScheduleScreenTest {
             host.settle()
             assertEquals(ScheduleSheetState(ScheduleSheet.AT), host.sheet.value)
             val error = "Choose a time before the start: 8:00"
-            assertNotNull(host.nodeWithText(error))
+            // The wheel opens at 7:00, one hour before the start.
+            assertNull(host.nodeWithText(error))
+            assertEquals(
+                "7",
+                host.wheelNode("Hours").config.valueOrNull(SemanticsProperties.StateDescription),
+            )
 
-            // Done is dimmed and does nothing while the time is not before the start.
+            // Drag to 8:00: Done is dimmed and does nothing while the time is not before the start.
+            host.dragWheel("Hours", rows = 1f)
+            host.settle()
+            assertNotNull(host.nodeWithText(error))
             host.clickText("Done")
             host.settle()
             assertEquals(ScheduleSheetState(ScheduleSheet.AT), host.sheet.value)
             assertEquals(ReminderChoice.LEAD, host.draft.value.reminder)
 
-            host.dragWheel("Hours", rows = -1f)
-            assertNotNull(host.nodeWithText(error))
-            host.clickText("Done")
+            host.dragWheel("Hours", rows = 1f)
             host.settle()
-            assertEquals(ScheduleSheetState(ScheduleSheet.AT), host.sheet.value)
+            assertNotNull(host.nodeWithText(error))
 
             host.dragWheel("Hours", rows = -1f)
+            host.settle()
+            host.dragWheel("Hours", rows = -1f)
+            host.settle()
             assertNull(host.nodeWithText(error))
             host.clickText("Done")
             host.settle()
@@ -588,13 +597,16 @@ class ScheduleScreenTest {
             host.clickText("At a chosen time")
             host.settle()
             host.dragWheel("Hours", rows = 1f)
+            host.settle()
             host.dragWheel("Hours", rows = 1f)
+            host.settle()
             // 11:00 is not before the Saturday start of 11:00.
             assertNotNull(host.nodeWithText("Choose a time before the start: 11:00"))
             host.clickText("Done")
             host.settle()
             assertEquals(ScheduleSheetState(ScheduleSheet.AT), host.sheet.value)
             host.dragWheel("Hours", rows = -1f)
+            host.settle()
             assertNull(host.nodeWithText("Choose a time before the start: 11:00"))
             host.clickText("Done")
             host.settle()

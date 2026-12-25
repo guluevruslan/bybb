@@ -87,7 +87,7 @@ class PickerMappingTest {
         assertTrue("bench" in press)
         assertTrue("press" in press)
 
-        val none = pickerIds(library, "абв", CatalogSection.EXERCISE, PickerGroup.ALL)
+        val none = pickerIds(library, "щщщщ", CatalogSection.EXERCISE, PickerGroup.ALL)
         assertTrue(none.isEmpty())
     }
 

@@ -90,6 +90,9 @@ class PickerScreenshotTest {
     }
 
     private fun details(entry: CatalogExercise, language: String): String {
+        if (entry.section == CatalogSection.ACTIVITY) {
+            return if (language == "ru") "Занятие, по времени" else "Activity, by time"
+        }
         val group = when (entry.group) {
             MuscleGroup.BACK -> if (language == "ru") "Спина" else "Back"
             MuscleGroup.CHEST -> if (language == "ru") "Грудь" else "Chest"
@@ -255,7 +258,7 @@ class PickerScreenshotTest {
         )
         try {
             val nodes = scene.nodes()
-            val ownRow = nodes.firstOrNull { it.text() == "Моя растяжка" }
+            val ownRow = nodes.firstOrNull { "Моя растяжка" in it.text() }
             assertTrue(ownRow != null, "The own activity is missing")
             val firstHeading = nodes.firstOrNull { it.text() == "Кардио в зале" }
             assertTrue(firstHeading != null, "The first heading is missing")

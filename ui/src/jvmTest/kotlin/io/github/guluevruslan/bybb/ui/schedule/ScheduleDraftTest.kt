@@ -174,9 +174,10 @@ class ScheduleDraftTest {
         )
         // Still before both starts.
         assertEquals(ReminderChoice.AT, base.withDayTime(saturday, 660).reminder)
-        // Saturday moved to 8:00, which is before the 9:00 reminder.
-        assertEquals(ReminderChoice.LEAD, base.withDayTime(saturday, 480).reminder)
+        // Without separate times the common 19:00 start counts, so AT stays valid.
+        assertEquals(ReminderChoice.AT, base.withDayTime(saturday, 480).reminder)
         // Separate times: the earliest chosen start governs the reminder.
+        assertEquals(ReminderChoice.LEAD, base.withPerDay(true).withDayTime(saturday, 480).reminder)
         assertEquals(ReminderChoice.LEAD, base.withPerDay(true).withDayTime(saturday, 540).reminder)
         // Toggling days: adding a day that starts before the reminder turns AT into LEAD.
         val withMonday = base.copy(days = setOf(tuesday), dayMinutes = emptyMap()).toggleDay(saturday)
@@ -434,7 +435,6 @@ class ScheduleDraftTest {
             Reminder.None,
             Reminder.Before(60),
             Reminder.Before(30),
-            Reminder.Before(0),
             Reminder.Before(45),
             Reminder.Before(1),
             Reminder.Before(1439),
