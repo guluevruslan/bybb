@@ -76,7 +76,8 @@ Rules:
   only the fields of that part, empty, with the last value beside each; only the filled fields are saved.
 - "Record a measurement" on the page of one measurement opens a sheet for it alone with the last value already filled in, for a
   pair with both sides. Typing replaces the value, plus and minus change it by 0.1 kg or percent and 0.5 cm.
-- Both start with today, an earlier day can be chosen, a future one cannot. Values already recorded on the chosen day are
+- Both start with today. A tap on the date opens a month calendar where days with such a record have a dot; future days cannot
+  be chosen. Values already recorded on the chosen day are
   shown for correction. Numbers outside a sensible range are marked.
 - Every measurement has its own page: last value, change, chart for 3 months, a year or all time, a hint how to measure, and
   the list where a record is corrected or deleted. Right and left are two lines of one chart.
