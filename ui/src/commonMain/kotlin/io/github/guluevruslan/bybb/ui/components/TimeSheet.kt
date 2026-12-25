@@ -23,10 +23,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -98,13 +103,14 @@ fun TimeSheet(
     onClear: (() -> Unit)? = null,
     clearText: String = "",
     errorText: String? = null,
-    problem: ((first: Int, second: Int) -> String?)? = null,
+    problemText: String? = null,
+    isProblem: ((first: Int, second: Int) -> Boolean)? = null,
     modifier: Modifier = Modifier,
 ) {
     var chosenFirst by rememberSaveable { mutableStateOf(WheelMath.wrap(first, kind.firstSize)) }
     var chosenSecond by rememberSaveable { mutableStateOf(WheelMath.wrap(second, kind.secondSize)) }
-    val problemText = problem?.invoke(chosenFirst, chosenSecond)
-    val canDone = problemText == null
+    val hasProblem = problemText != null && (isProblem?.invoke(chosenFirst, chosenSecond) ?: true)
+    val canDone = !hasProblem
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val visibleRows = if (maxHeight < 480.dp) 3 else 5
@@ -138,17 +144,22 @@ fun TimeSheet(
                     textAlign = TextAlign.Center,
                 )
             }
-            SheetButtons(
-                onCancel = onCancel,
-                onDone = { if (canDone) onDone(chosenFirst, chosenSecond) },
-                doneEnabled = canDone,
-            )
             if (problemText != null) {
                 val colors = BybbTheme.colors
                 val typography = BybbTheme.typography
+                val problemModifier = if (hasProblem) {
+                    Modifier
+                        .fillMaxWidth()
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                } else {
+                    Modifier
+                        .fillMaxWidth()
+                        .alpha(0f)
+                        .clearAndSetSemantics {}
+                }
                 Text(
                     text = problemText,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = problemModifier,
                     style = TextStyle(
                         fontFamily = typography.bodyFont,
                         fontWeight = FontWeight.W600,
@@ -159,6 +170,11 @@ fun TimeSheet(
                     textAlign = TextAlign.Center,
                 )
             }
+            SheetButtons(
+                onCancel = onCancel,
+                onDone = { if (canDone) onDone(chosenFirst, chosenSecond) },
+                doneEnabled = canDone,
+            )
             if (onClear != null) {
                 ClearButton(text = clearText, onClick = onClear)
             }
