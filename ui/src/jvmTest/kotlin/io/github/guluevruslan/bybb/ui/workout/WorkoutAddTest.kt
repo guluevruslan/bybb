@@ -20,6 +20,7 @@ import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.data.LastResult
+import io.github.guluevruslan.bybb.data.FinishedWorkout
 import io.github.guluevruslan.bybb.data.NewExercise
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
@@ -40,8 +41,10 @@ import io.github.guluevruslan.bybb.ui.testing.withLocale
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.UtcOffset
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -1135,6 +1138,30 @@ class WorkoutAddTest {
         val running = workout(
             items = listOf(item("i-x", "own-x"), item("i-yoga", "own-yoga")),
         )
+        val finished = FinishedWorkout(
+            id = "w1",
+            programId = "p1",
+            name = "Своя",
+            color = ProgramColor.MAIN.first(),
+            startedAt = start,
+            finishedAt = Instant.parse("2026-12-24T18:30:00Z"),
+            offset = UtcOffset(seconds = 0),
+            note = "",
+            items = listOf(
+                item(
+                    "i-x",
+                    "own-x",
+                    sets = listOf(
+                        WorkoutSet(
+                            "s1",
+                            SetValues(weightGrams = 60_000, reps = 8),
+                            warmUp = false,
+                        ),
+                    ),
+                ),
+                item("i-yoga", "own-yoga"),
+            ),
+        )
 
         fun check(
             screen: AppScreen,
@@ -1165,6 +1192,8 @@ class WorkoutAddTest {
                     exerciseNotes = noNotes,
                     now = { actions.now },
                     zone = TimeZone.UTC,
+                    finishedWorkout = { id -> flowOf(finished.takeIf { it.id == id }) },
+                    bestBefore = { flowOf(emptyMap()) },
                 )
             }
             try {
@@ -1196,5 +1225,6 @@ class WorkoutAddTest {
             "Своя тяга",
         )
         check(AppScreen.EditWorkout, { openEditWorkout() }, "Своя тяга")
+        check(AppScreen.Summary, { openSummary("w1") }, "Своя тяга")
     }
 }

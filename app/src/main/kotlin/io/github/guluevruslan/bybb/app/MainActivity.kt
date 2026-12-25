@@ -282,6 +282,8 @@ class MainActivity : ComponentActivity() {
                     startProgramId = null
                     intent?.removeExtra(ReminderNotifications.EXTRA_START_PROGRAM_ID)
                 },
+                finishedWorkout = app.workouts::finishedWorkout,
+                bestBefore = app.workouts::bestBefore,
             )
         }
     }

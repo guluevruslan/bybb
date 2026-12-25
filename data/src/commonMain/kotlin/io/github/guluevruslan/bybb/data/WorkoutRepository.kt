@@ -1,6 +1,8 @@
 package io.github.guluevruslan.bybb.data
 
+import io.github.guluevruslan.bybb.core.catalog.Catalog
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
@@ -10,6 +12,7 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
@@ -81,6 +84,46 @@ class WorkoutRepository(
     val exerciseNotes: Flow<Map<String, String>> = exerciseDao.allNotes()
         .map { rows -> rows.associate { it.exerciseId to it.note } }
         .distinctUntilChanged()
+
+    /**
+     * A finished workout with its items and sets, or null when it does not
+     * exist or is still running. Follows every change of the three tables.
+     */
+    fun finishedWorkout(id: String): Flow<FinishedWorkout?> = workoutDao.finishedRows(id)
+        .map { rows -> toFinishedWorkout(rows) }
+        .distinctUntilChanged()
+
+    /**
+     * The best working value of each exercise of the workout in the finished
+     * workouts that started before it: the weight in grams, the reps or the
+     * seconds, depending on the kind of the exercise from the catalogue.
+     * An exercise without an earlier working set has no entry.
+     */
+    fun bestBefore(id: String): Flow<Map<String, Int>> = combine(
+        workoutDao.maxBefore(id),
+        workoutDao.workoutExerciseIds(id),
+        exerciseDao.all(),
+    ) { maxima, exerciseIds, own ->
+        val ownById = own.associateBy { it.id }
+        val ids = exerciseIds.toSet()
+        val best = mutableMapOf<String, Int>()
+        for (row in maxima) {
+            if (row.exerciseId !in ids) continue
+            val catalogEntry = Catalog.byId(row.exerciseId)
+            val ownEntry = ownById[row.exerciseId]
+            val section = catalogEntry?.section ?: ownEntry?.section ?: CatalogSection.EXERCISE
+            if (section == CatalogSection.ACTIVITY) continue
+            val kind = catalogEntry?.kind ?: ownEntry?.kind ?: SetKind.WEIGHT_REPS
+            val value = when (kind) {
+                SetKind.WEIGHT_REPS -> row.maxWeightGrams
+                SetKind.REPS -> row.maxReps
+                SetKind.TIME -> row.maxSeconds
+                SetKind.DISTANCE_TIME -> null
+            }
+            if (value != null) best[row.exerciseId] = value
+        }
+        best.toMap()
+    }.distinctUntilChanged()
 
     suspend fun start(programId: String): String {
         val at = now()
@@ -280,6 +323,54 @@ class WorkoutRepository(
             rest = RestTimer(first.restEndsAt?.let(Instant::fromEpochMilliseconds)),
             items = items,
             lastLoggedItemId = lastLoggedItemId,
+        )
+    }
+
+    private fun toFinishedWorkout(rows: List<FinishedWorkoutRow>): FinishedWorkout? {
+        val first = rows.firstOrNull() ?: return null
+        val items = rows
+            .filter { it.itemId != null }
+            .groupBy { it.itemId!! }
+            .values
+            .map { itemRows ->
+                val head = itemRows.first()
+                WorkoutItem(
+                    id = head.itemId!!,
+                    exerciseId = head.exerciseId!!,
+                    restSeconds = head.restSeconds,
+                    weightStepGrams = head.weightStepGrams,
+                    prepSeconds = head.prepSeconds,
+                    plannedMinutes = head.plannedMinutes,
+                    done = true,
+                    sets = itemRows
+                        .filter { it.setId != null }
+                        .map { row ->
+                            WorkoutSet(
+                                id = row.setId!!,
+                                values = SetValues(
+                                    weightGrams = row.weightGrams,
+                                    reps = row.reps,
+                                    seconds = row.seconds,
+                                    meters = row.meters,
+                                ),
+                                warmUp = row.warmUp ?: false,
+                            )
+                        },
+                    last = null,
+                    timer = null,
+                    activity = ActivityTimer(),
+                )
+            }
+        return FinishedWorkout(
+            id = first.workoutId,
+            programId = first.programId,
+            name = first.name,
+            color = ProgramColor(first.color),
+            startedAt = Instant.fromEpochMilliseconds(first.startedAt),
+            finishedAt = Instant.fromEpochMilliseconds(first.finishedAt),
+            offset = UtcOffset(seconds = first.offsetSeconds),
+            note = first.note,
+            items = items,
         )
     }
 }

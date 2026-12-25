@@ -1,0 +1,154 @@
+package io.github.guluevruslan.bybb.ui.summary
+
+import androidx.compose.runtime.Composable
+import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
+import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.format.Format
+import io.github.guluevruslan.bybb.core.model.CatalogSection
+import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.workout.ExerciseResult
+import io.github.guluevruslan.bybb.core.workout.LoggedSet
+import io.github.guluevruslan.bybb.core.workout.Record
+import io.github.guluevruslan.bybb.core.workout.records
+import io.github.guluevruslan.bybb.core.workout.workoutTotals
+import io.github.guluevruslan.bybb.data.FinishedWorkout
+import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.decimal_separator
+import io.github.guluevruslan.bybb.ui.generated.resources.log_warm_up
+import io.github.guluevruslan.bybb.ui.generated.resources.summary_activities
+import io.github.guluevruslan.bybb.ui.generated.resources.summary_finished
+import io.github.guluevruslan.bybb.ui.generated.resources.summary_minutes
+import io.github.guluevruslan.bybb.ui.generated.resources.summary_record
+import io.github.guluevruslan.bybb.ui.generated.resources.summary_record_weight
+import io.github.guluevruslan.bybb.ui.generated.resources.summary_sets
+import io.github.guluevruslan.bybb.ui.generated.resources.thousands_separator
+import io.github.guluevruslan.bybb.ui.home.figureMove
+import io.github.guluevruslan.bybb.ui.home.formatDate
+import io.github.guluevruslan.bybb.ui.workout.resultText
+import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+data class SummaryRow(
+    val id: String,
+    val name: String,
+    val result: String,
+)
+
+data class SummaryState(
+    val name: String,
+    val color: ProgramColor,
+    val whenText: String,
+    val figure: FigureMove?,
+    val number: String,
+    val numberLabel: String,
+    val kg: String?,
+    val minutes: String,
+    val minutesLabel: String,
+    val records: List<String>,
+    val rows: List<SummaryRow>,
+    val note: String,
+)
+
+@Composable
+fun summaryState(
+    workout: FinishedWorkout,
+    best: Map<String, Int>,
+    library: ExerciseLibrary,
+    language: String,
+    today: LocalDate,
+): SummaryState {
+    val separator = stringResource(Res.string.decimal_separator).first()
+    val thousands = stringResource(Res.string.thousands_separator)
+    val known = workout.items.mapNotNull { item ->
+        val entry = library.byId(item.exerciseId) ?: return@mapNotNull null
+        entry to item
+    }
+    val results = known.map { (entry, item) ->
+        ExerciseResult(
+            exerciseId = item.exerciseId,
+            kind = entry.kind,
+            activity = entry.section == CatalogSection.ACTIVITY,
+            sets = item.sets.map { LoggedSet(it.values, it.warmUp) },
+        )
+    }
+    val totals = workoutTotals(results)
+    val bestRecords = records(results, best)
+    val activitiesOnly = totals.sets == 0 && totals.activities > 0
+    val number = if (activitiesOnly) totals.activities.toString() else totals.sets.toString()
+    val numberLabel = if (activitiesOnly) {
+        pluralStringResource(Res.plurals.summary_activities, totals.activities)
+    } else {
+        pluralStringResource(Res.plurals.summary_sets, totals.sets)
+    }
+    val kg = if (totals.hasWeight) {
+        val whole = (totals.volumeGrams + 500) / 1000
+        groupDigits(whole, thousands)
+    } else {
+        null
+    }
+    val figureItem = known.firstOrNull { (_, item) -> item.sets.isNotEmpty() }?.first
+    val rows = known.mapNotNull { (entry, item) ->
+        if (item.sets.isEmpty()) return@mapNotNull null
+        val activity = entry.section == CatalogSection.ACTIVITY
+        val result = resultText(entry.kind, item.sets, activity)
+            .ifEmpty { stringResource(Res.string.log_warm_up) }
+        SummaryRow(
+            id = item.id,
+            name = entry.name(language),
+            result = result,
+        )
+    }
+    val recordLines = bestRecords.mapNotNull { record ->
+        val name = library.byId(record.exerciseId)?.name(language) ?: return@mapNotNull null
+        val current = recordValue(record, record.value, withUnit = true, separator)
+        val previous = recordValue(record, record.previous, withUnit = false, separator)
+        stringResource(Res.string.summary_record, name, current, previous)
+    }
+    return SummaryState(
+        name = workout.name,
+        color = workout.color,
+        whenText = stringResource(Res.string.summary_finished, formatDate(workout.date, today)),
+        figure = figureItem?.let { figureMove(it.move) },
+        number = number,
+        numberLabel = numberLabel,
+        kg = kg,
+        minutes = workout.minutes.toString(),
+        minutesLabel = pluralStringResource(Res.plurals.summary_minutes, workout.minutes),
+        records = recordLines,
+        rows = rows,
+        note = workout.note,
+    )
+}
+
+@Composable
+private fun recordValue(
+    record: Record,
+    value: Int,
+    withUnit: Boolean,
+    separator: Char,
+): String = when (record.kind) {
+    SetKind.WEIGHT_REPS -> {
+        val weight = Format.weight(value, separator)
+        if (withUnit) {
+            stringResource(Res.string.summary_record_weight, weight)
+        } else {
+            weight
+        }
+    }
+    SetKind.REPS -> value.toString()
+    SetKind.TIME -> Format.duration(value)
+    SetKind.DISTANCE_TIME -> ""
+}
+
+/** Whole digits grouped by three, from the right. */
+internal fun groupDigits(value: Long, separator: String): String {
+    val digits = value.toString()
+    val result = StringBuilder()
+    for (index in digits.indices) {
+        if (index > 0 && (digits.length - index) % 3 == 0) result.append(separator)
+        result.append(digits[index])
+    }
+    return result.toString()
+}

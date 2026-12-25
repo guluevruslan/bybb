@@ -274,7 +274,6 @@
     <string name="warmup_in_progress">Warm-up, set %1$d in progress</string>
     <string name="last_time">Last time %1$s</string>
     <string name="start_workout_failed">Could not start the workout</string>
-    <string name="workout_saved">Workout saved</string>
     <string name="workout_cancelled">Workout cancelled</string>
     <string name="menu_workout_title">Workout “%1$s”</string>
     <string name="cancel_workout">Cancel workout</string>
@@ -356,4 +355,25 @@
         <item quantity="one">%1$d set</item>
         <item quantity="other">%1$d sets</item>
     </plurals>
+    <string name="summary_finished">%1$s, workout finished</string>
+    <string name="summary_kg_lifted">kg lifted</string>
+    <plurals name="summary_sets">
+        <item quantity="one">set</item>
+        <item quantity="other">sets</item>
+    </plurals>
+    <plurals name="summary_activities">
+        <item quantity="one">activity</item>
+        <item quantity="other">activities</item>
+    </plurals>
+    <plurals name="summary_minutes">
+        <item quantity="one">minute</item>
+        <item quantity="other">minutes</item>
+    </plurals>
+    <string name="summary_records">New records</string>
+    <string name="summary_record">%1$s: %2$s, was %3$s</string>
+    <string name="summary_record_weight">%1$s&#160;kg</string>
+    <string name="summary_done_section">What was done</string>
+    <string name="summary_note_placeholder">How the workout went</string>
+    <string name="summary_done">Done</string>
+    <string name="thousands_separator">,</string>
 </resources>

@@ -48,6 +48,7 @@ enum class AppScreen {
     EditWorkout,
     Activity,
     Log,
+    Summary,
 }
 
 enum class ProgramMenu {
@@ -93,6 +94,9 @@ class AppState internal constructor(
     editStartSheet: Boolean = false,
     editNoteOpen: Boolean = false,
     editNoteDraft: String = "",
+    summaryWorkoutId: String? = null,
+    summaryNoteOpen: Boolean = false,
+    summaryNoteDraft: String = "",
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -199,6 +203,14 @@ class AppState internal constructor(
 
     var editNoteDraft: String by mutableStateOf(editNoteDraft)
 
+    var summaryWorkoutId: String? by mutableStateOf(summaryWorkoutId)
+        private set
+
+    var summaryNoteOpen: Boolean by mutableStateOf(summaryNoteOpen)
+        private set
+
+    var summaryNoteDraft: String by mutableStateOf(summaryNoteDraft)
+
     private val belowCard: List<AppScreen>
         get() = if (screen == AppScreen.Card && stack.size > 1) {
             stack.subList(0, stack.size - 1)
@@ -248,6 +260,7 @@ class AppState internal constructor(
                     AppScreen.EditWorkout -> "EditWorkout:${workoutId.orEmpty()}"
                     AppScreen.Activity -> "Activity:$activityId"
                     AppScreen.Log -> "Log:${log?.itemId.orEmpty()}"
+                    AppScreen.Summary -> "Summary:${summaryWorkoutId.orEmpty()}"
                 }
             }
             var path = ""
@@ -535,6 +548,7 @@ class AppState internal constructor(
         log = null
         prepDraft = null
         activityItemId = null
+        resetSummary()
         resetProgram()
     }
 
@@ -550,6 +564,7 @@ class AppState internal constructor(
     fun openWorkout(id: String) {
         if (screen == AppScreen.Workout && workoutId == id) return
         resetProgram()
+        resetSummary()
         log = null
         prepDraft = null
         activityItemId = null
@@ -557,6 +572,31 @@ class AppState internal constructor(
         stack.clear()
         stack.add(AppScreen.Home)
         stack.add(AppScreen.Workout)
+    }
+
+    /** Replaces the running workout (or History later) with the summary of a finished one. */
+    fun openSummary(id: String) {
+        resetProgram()
+        log = null
+        prepDraft = null
+        activityItemId = null
+        workoutId = null
+        summaryWorkoutId = id
+        summaryNoteOpen = false
+        summaryNoteDraft = ""
+        stack.clear()
+        stack.add(AppScreen.Home)
+        stack.add(AppScreen.Summary)
+    }
+
+    fun openSummaryNote(note: String) {
+        if (screen != AppScreen.Summary) return
+        summaryNoteDraft = note
+        summaryNoteOpen = true
+    }
+
+    fun closeSummaryNote() {
+        summaryNoteOpen = false
     }
 
     fun leaveWorkout(id: String) {
@@ -644,6 +684,12 @@ class AppState internal constructor(
         stack.removeAt(stack.lastIndex)
     }
 
+    private fun resetSummary() {
+        summaryWorkoutId = null
+        summaryNoteOpen = false
+        summaryNoteDraft = ""
+    }
+
     private fun resetProgram() {
         programId = null
         menu = ProgramMenu.NONE
@@ -713,6 +759,7 @@ class AppState internal constructor(
                 }
             }
             screen == AppScreen.Activity -> closeActivity()
+            screen == AppScreen.Summary && summaryNoteOpen -> summaryNoteOpen = false
             stack.size > 1 -> {
                 val leaving = stack.removeAt(stack.lastIndex)
                 if (leaving == AppScreen.Program) {
@@ -748,6 +795,8 @@ class AppState internal constructor(
                     editStartSheet = false
                     editNoteOpen = false
                     editNoteDraft = ""
+                } else if (leaving == AppScreen.Summary) {
+                    resetSummary()
                 }
             }
         }
@@ -837,6 +886,9 @@ class AppState internal constructor(
                         state.editStartSheet,
                         state.editNoteOpen,
                         state.editNoteDraft,
+                        state.summaryWorkoutId ?: "",
+                        state.summaryNoteOpen,
+                        state.summaryNoteDraft,
                     )
             },
             restore = { values ->
@@ -941,6 +993,9 @@ class AppState internal constructor(
                     editStartSheet = values.getOrNull(99) as? Boolean ?: false,
                     editNoteOpen = values.getOrNull(100) as? Boolean ?: false,
                     editNoteDraft = values.getOrNull(101) as? String ?: "",
+                    summaryWorkoutId = (values.getOrNull(102) as? String)?.ifEmpty { null },
+                    summaryNoteOpen = values.getOrNull(103) as? Boolean ?: false,
+                    summaryNoteDraft = values.getOrNull(104) as? String ?: "",
                 )
             },
         )

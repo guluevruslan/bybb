@@ -286,7 +286,6 @@
     <string name="warmup_in_progress">Разминка, идёт подход %1$d</string>
     <string name="last_time">Прошлый раз %1$s</string>
     <string name="start_workout_failed">Не удалось начать тренировку</string>
-    <string name="workout_saved">Тренировка сохранена</string>
     <string name="workout_cancelled">Тренировка отменена</string>
     <string name="menu_workout_title">Тренировка «%1$s»</string>
     <string name="cancel_workout">Отменить тренировку</string>
@@ -370,4 +369,31 @@
         <item quantity="many">%1$d подходов</item>
         <item quantity="other">%1$d подхода</item>
     </plurals>
+    <string name="summary_finished">%1$s, тренировка завершена</string>
+    <string name="summary_kg_lifted">кг поднято</string>
+    <plurals name="summary_sets">
+        <item quantity="one">подход</item>
+        <item quantity="few">подхода</item>
+        <item quantity="many">подходов</item>
+        <item quantity="other">подхода</item>
+    </plurals>
+    <plurals name="summary_activities">
+        <item quantity="one">занятие</item>
+        <item quantity="few">занятия</item>
+        <item quantity="many">занятий</item>
+        <item quantity="other">занятия</item>
+    </plurals>
+    <plurals name="summary_minutes">
+        <item quantity="one">минута</item>
+        <item quantity="few">минуты</item>
+        <item quantity="many">минут</item>
+        <item quantity="other">минуты</item>
+    </plurals>
+    <string name="summary_records">Новые рекорды</string>
+    <string name="summary_record">%1$s: %2$s, было %3$s</string>
+    <string name="summary_record_weight">%1$s&#160;кг</string>
+    <string name="summary_done_section">Что сделано</string>
+    <string name="summary_note_placeholder">Как прошла тренировка</string>
+    <string name="summary_done">Готово</string>
+    <string name="thousands_separator">&#160;</string>
 </resources>

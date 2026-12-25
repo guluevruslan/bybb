@@ -33,8 +33,9 @@ import kotlinx.datetime.UtcOffset
 import java.io.File
 import java.nio.file.Files
 import java.util.Locale
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.ReentrantLock
 import javax.swing.SwingUtilities
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
@@ -218,18 +219,50 @@ class WorkoutIntegrationTest {
             }
         }
 
-    // Tracks the four LaunchedEffect collectors inside BybbApp. A scene must be
-    // closed and its collectors finished before the database is closed.
+    // Tracks the LaunchedEffect collectors inside BybbApp as they start: the
+    // four always-on flows and the two summary flows while a summary is open.
+    // A scene must be closed and its collectors finished before the database is closed.
     private class SceneFlows {
-        private val pending = CountDownLatch(4)
+        private val lock = ReentrantLock()
+        private val changed = lock.newCondition()
+        private var active = 0
 
-        fun <T> track(flow: Flow<T>): Flow<T> = flow.onCompletion { pending.countDown() }
+        fun <T> track(flow: Flow<T>): Flow<T> {
+            lock.lock()
+            try {
+                active += 1
+            } finally {
+                lock.unlock()
+            }
+            val finished = AtomicBoolean(false)
+            return flow.onCompletion {
+                if (finished.compareAndSet(false, true)) {
+                    lock.lock()
+                    try {
+                        active -= 1
+                        changed.signalAll()
+                    } finally {
+                        lock.unlock()
+                    }
+                }
+            }
+        }
 
         fun awaitCollected() {
-            assertTrue(
-                pending.await(10, TimeUnit.SECONDS),
-                "Scene flow collectors did not finish before the database closed",
-            )
+            lock.lock()
+            try {
+                val deadline = System.currentTimeMillis() + 10_000
+                while (active > 0) {
+                    val left = deadline - System.currentTimeMillis()
+                    assertTrue(
+                        left > 0,
+                        "Scene flow collectors did not finish before the database closed",
+                    )
+                    changed.await(left, TimeUnit.MILLISECONDS)
+                }
+            } finally {
+                lock.unlock()
+            }
         }
     }
 
@@ -266,6 +299,8 @@ class WorkoutIntegrationTest {
                 exerciseNotes = flows.track(workouts.exerciseNotes),
                 workoutActions = workoutActions,
                 now = now,
+                finishedWorkout = { id -> flows.track(workouts.finishedWorkout(id)) },
+                bestBefore = { id -> flows.track(workouts.bestBefore(id)) },
             )
         }
     }
@@ -536,6 +571,22 @@ class WorkoutIntegrationTest {
                 nodes().any { textOf(it) == "Завершить тренировку" && it.boundsInRoot.width > 0f }
             }
             clickText("Завершить тренировку")
+            waitUntil(currentScene, visibleState, advanceFrame, "summary screen") {
+                restored.screen == AppScreen.Summary
+            }
+            waitUntil(currentScene, visibleState, advanceFrame, "summary totals") {
+                nodes().any { textOf(it) == "Планка" && it.boundsInRoot.width > 0f } &&
+                    nodes().any { textOf(it) == "0:40, 0:15" && it.boundsInRoot.width > 0f }
+            }
+            assertEquals("24 декабря, тренировка завершена", textOf(visibleNode("24 декабря, тренировка завершена")))
+            assertEquals("2", textOf(visibleNode("2")))
+            assertEquals("подхода", textOf(visibleNode("подхода")))
+            assertEquals("1", textOf(visibleNode("1")))
+            assertEquals("минута", textOf(visibleNode("минута")))
+            assertTrue(nodes().none { textOf(it) == "кг поднято" })
+            assertTrue(nodes().none { textOf(it) == "Новые рекорды" })
+            settle()
+            clickText("Готово")
             waitUntil(currentScene, visibleState, advanceFrame, "home screen") { restored.screen == AppScreen.Home }
             awaitFlow("finished workout", runningAgain) { it == null }
 
@@ -780,8 +831,25 @@ class WorkoutIntegrationTest {
             }
             settle()
 
-            // Finish the workout and return home.
+            // Finish the workout and open its summary.
             clickText("Завершить тренировку")
+            waitUntil(currentScene, visibleState, advanceFrame, "summary screen") {
+                restored.screen == AppScreen.Summary
+            }
+            waitUntil(currentScene, visibleState, advanceFrame, "summary totals") {
+                nodes().any { textOf(it) == "1\u00A0448" && it.boundsInRoot.width > 0f }
+            }
+            assertEquals("24 декабря, тренировка завершена", textOf(visibleNode("24 декабря, тренировка завершена")))
+            assertEquals("3", textOf(visibleNode("3")))
+            assertEquals("подхода", textOf(visibleNode("подхода")))
+            assertEquals("кг поднято", textOf(visibleNode("кг поднято")))
+            assertEquals("1", textOf(visibleNode("1")))
+            assertEquals("минута", textOf(visibleNode("минута")))
+            assertEquals("Тяга штанги в наклоне", textOf(visibleNode("Тяга штанги в наклоне")))
+            assertEquals("60×8, 60×8, 61×8", textOf(visibleNode("60×8, 60×8, 61×8")))
+            assertTrue(nodes().none { textOf(it) == "Новые рекорды" })
+            settle()
+            clickText("Готово")
             waitUntil(currentScene, visibleState, advanceFrame, "home screen") { restored.screen == AppScreen.Home }
             awaitFlow("finished workout", runningAgain) { it == null }
             waitUntil(currentScene, visibleState, advanceFrame, "home last workout date") {
@@ -995,6 +1063,22 @@ class WorkoutIntegrationTest {
             }
 
             clickText("Завершить тренировку")
+            waitUntil(currentScene, visibleState, advanceFrame, "summary screen") {
+                restored.screen == AppScreen.Summary
+            }
+            waitUntil(currentScene, visibleState, advanceFrame, "summary totals") {
+                nodes().any { textOf(it) == "занятие" && it.boundsInRoot.width > 0f }
+            }
+            assertEquals("24 декабря, тренировка завершена", textOf(visibleNode("24 декабря, тренировка завершена")))
+            assertEquals("1", textOf(visibleNode("1")))
+            assertEquals("занятие", textOf(visibleNode("занятие")))
+            assertEquals("минута", textOf(visibleNode("минута")))
+            assertEquals("Йога", textOf(visibleNode("Йога")))
+            assertEquals("25 с", textOf(visibleNode("25 с")))
+            assertTrue(nodes().none { textOf(it) == "подхода" })
+            assertTrue(nodes().none { textOf(it) == "кг поднято" })
+            settle()
+            clickText("Готово")
             waitUntil(currentScene, visibleState, advanceFrame, "home after finish") { restored.screen == AppScreen.Home }
             awaitFlow("finished activity workout", runningAgain) { it == null }
 
