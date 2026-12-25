@@ -111,6 +111,9 @@ fun foodDisplayName(name: String, state: String?, language: String): String {
 
 private fun kcalWord(language: String): String = if (isRussian(language)) "ккал" else "kcal"
 
+private fun kcalLine(kcal: Int, language: String): String =
+    "${numberText(kcal, language)}\u00A0${kcalWord(language)}"
+
 private fun safeUnits(units: List<FoodUnit>): List<FoodUnit> =
     units.ifEmpty { listOf(FoodUnit.GRAM) }
 
@@ -169,14 +172,10 @@ fun foodEntries(
 
 private fun unitsForRef(
     ref: String?,
-    products: List<OwnProduct>,
-    dishes: List<Dish>,
+    allEntries: List<FoodEntry>,
 ): List<FoodUnit> {
     if (ref == null) return listOf(FoodUnit.GRAM)
-    FoodBase.find(ref)?.let { return productUnits(it) }
-    products.firstOrNull { it.id == ref }?.let { return ownProductUnits(it) }
-    dishes.firstOrNull { it.id == ref }?.let { return dishUnits(it) }
-    return listOf(FoodUnit.GRAM)
+    return allEntries.firstOrNull { it.ref == ref }?.units ?: listOf(FoodUnit.GRAM)
 }
 
 /** The latest amount of [ref] eaten in a meal of [kind], or null. */
@@ -191,13 +190,6 @@ fun lastUsedAmount(history: List<UsedFood>, ref: String, kind: MealKind): Int? {
     return best?.amount
 }
 
-private fun macrosText(eaten: Eaten, language: String): String {
-    val names = shortMacroNames(language)
-    return "${names.first} ${eaten.proteinGrams()} " +
-        "${names.second} ${eaten.fatGrams()} " +
-        "${names.third} ${eaten.carbsGrams()}"
-}
-
 /** The line under a food name: amount, calories and, with a norm, macros. */
 fun foodItemSubtitle(
     nutrients: Nutrients,
@@ -208,8 +200,8 @@ fun foodItemSubtitle(
 ): String {
     val safeAmount = amount.coerceIn(FoodLimits.MIN_AMOUNT, FoodLimits.MAX_AMOUNT)
     val eatenFood = eaten(nutrients, safeAmount)
-    val kcal = "${numberText(eatenFood.kcalRounded(), language)} ${kcalWord(language)}"
-    val base = "${countText(safeUnits(units), safeAmount, language)}, $kcal"
+    val base = "${countText(safeUnits(units), safeAmount, language)}, " +
+        kcalLine(eatenFood.kcalRounded(), language)
     return if (hasNorm && nutrients.complete) {
         "$base, ${macrosText(eatenFood, language)}"
     } else {
@@ -229,7 +221,7 @@ private fun foodEntrySubtitle(
         return foodItemSubtitle(nutrients, amount, units, language, hasNorm)
     }
     val eatenFood = entry.eaten
-    val kcal = "${numberText(eatenFood.kcalRounded(), language)} ${kcalWord(language)}"
+    val kcal = kcalLine(eatenFood.kcalRounded(), language)
     val complete = entry.totals?.complete == true
     return if (hasNorm && complete) {
         "$kcal, ${macrosText(eatenFood, language)}"
@@ -250,6 +242,7 @@ fun mealEntries(day: FoodDay?, meal: String): List<FoodLogEntry> {
 /** The repeat card when the meal is empty and the previous day has food in this meal. */
 fun repeatOffer(
     day: LocalDate,
+    today: LocalDate,
     data: FoodDay,
     previous: FoodDay?,
     meal: String,
@@ -259,14 +252,9 @@ fun repeatOffer(
     if (previous == null) return null
     val previousEntries = mealEntries(previous, meal)
     if (previousEntries.isEmpty()) return null
-    val adjacent = previous.day.toEpochDays() == day.toEpochDays() - 1
-    val ru = isRussian(language)
-    val prefix = when {
-        adjacent -> if (ru) "Как вчера" else "Like yesterday"
-        else -> if (ru) "Как в прошлый раз" else "Like last time"
-    }
+    val prefix = copyMealPrefix(day, today, previous.day, language)
     val kcal = Eaten.sum(previousEntries.map { it.eaten }).kcalRounded()
-    val title = "$prefix, ${numberText(kcal, language)} ${kcalWord(language)}"
+    val title = "$prefix, ${kcalLine(kcal, language)}"
     val subtitle = previousEntries
         .map { lowerFirst(foodDisplayName(it.name, it.state, language)) }
         .filter { it.isNotEmpty() }
@@ -322,13 +310,12 @@ fun frequentRows(
     history: List<UsedFood>,
     kind: MealKind,
     today: LocalDate,
-    products: List<OwnProduct>,
-    dishes: List<Dish>,
+    allEntries: List<FoodEntry>,
     language: String,
     hasNorm: Boolean,
     recordedRefs: Set<String>,
 ): List<FoodAddRow> {
-    val entriesByRef = foodEntries(language, products, dishes).associateBy { it.ref }
+    val entriesByRef = allEntries.associateBy { it.ref }
     val rows = mutableListOf<FoodAddRow>()
     val seen = mutableSetOf<String>()
     for (item in frequentFood(history, kind, today, FREQUENT_LIMIT)) {
@@ -340,8 +327,9 @@ fun frequentRows(
         if (rows.size >= FREQUENT_LIMIT) break
         if (!seen.add(key)) continue
         val product = FoodBase.find(key) ?: continue
+        val entry = entriesByRef[key] ?: product.toEntry(language)
         rows += rowFor(
-            entry = product.toEntry(language),
+            entry = entry,
             amount = product.usualAmount,
             language = language,
             hasNorm = hasNorm,
@@ -369,12 +357,11 @@ fun searchRows(
 /** The recorded rows of a meal. */
 fun recordRows(
     entries: List<FoodLogEntry>,
-    products: List<OwnProduct>,
-    dishes: List<Dish>,
+    allEntries: List<FoodEntry>,
     language: String,
     hasNorm: Boolean,
 ): List<FoodRecordRow> = entries.map { entry ->
-    val units = unitsForRef(entry.foodRef, products, dishes)
+    val units = unitsForRef(entry.foodRef, allEntries)
     FoodRecordRow(
         id = entry.id,
         ref = entry.foodRef,
@@ -387,7 +374,8 @@ fun recordRows(
 
 /**
  * The whole add-food screen for [meal] of [day]. [searchResults] comes from [searchFood]
- * for [query] and is computed outside composition.
+ * for [query] and is computed outside composition; [resultsReady] is false while they
+ * still belong to the previous query.
  */
 fun foodAddView(
     day: LocalDate,
@@ -396,15 +384,15 @@ fun foodAddView(
     previous: FoodDay?,
     today: LocalDate,
     hasNorm: Boolean,
-    products: List<OwnProduct>,
-    dishes: List<Dish>,
+    allEntries: List<FoodEntry>,
     history: List<UsedFood>,
     query: String,
     searchResults: List<FoodEntry>,
     language: String,
+    resultsReady: Boolean = true,
 ): FoodAddView {
     val entries = mealEntries(data, meal)
-    val recorded = recordRows(entries, products, dishes, language, hasNorm)
+    val recorded = recordRows(entries, allEntries, language, hasNorm)
     val recordedRefs = entries.mapNotNull { it.foodRef }.toSet()
     val searching = query.isNotBlank()
     val kind = mealKind(meal)
@@ -417,17 +405,17 @@ fun foodAddView(
     val frequent = if (searching) {
         emptyList()
     } else {
-        frequentRows(history, kind, today, products, dishes, language, hasNorm, recordedRefs)
+        frequentRows(history, kind, today, allEntries, language, hasNorm, recordedRefs)
     }
-    val repeat = if (searching) null else repeatOffer(day, data, previous, meal, language)
+    val repeat = if (searching) null else repeatOffer(day, today, data, previous, meal, language)
     val totalKcal = Eaten.sum(entries.map { it.eaten }).kcalRounded()
     val doneText = if (entries.isEmpty()) {
         if (ru) "Готово" else "Done"
     } else {
         if (ru) {
-            "Готово, ${numberText(totalKcal, language)} ккал"
+            "Готово, ${kcalLine(totalKcal, language)}"
         } else {
-            "Done, ${numberText(totalKcal, language)} kcal"
+            "Done, ${kcalLine(totalKcal, language)}"
         }
     }
     val frequentTitle = if (ru) {
@@ -446,7 +434,7 @@ fun foodAddView(
         frequent = frequent,
         resultsTitle = if (ru) "Нашлось" else "Found",
         results = results,
-        notFound = searching && results.isEmpty(),
+        notFound = searching && resultsReady && results.isEmpty(),
         totalKcal = totalKcal,
         doneText = doneText,
     )
@@ -550,7 +538,7 @@ fun numbersView(
         protein = sheet.protein,
         fat = sheet.fat,
         carbs = sheet.carbs,
-        kcalText = "${numberText(kcal, language)} ${kcalWord(language)}",
+        kcalText = kcalLine(kcal, language),
         canConfirm = ready && numbersHasValue(sheet.protein, sheet.fat, sheet.carbs),
     )
 }

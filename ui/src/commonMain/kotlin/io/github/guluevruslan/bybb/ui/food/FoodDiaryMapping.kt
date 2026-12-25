@@ -2,11 +2,13 @@ package io.github.guluevruslan.bybb.ui.food
 
 import io.github.guluevruslan.bybb.core.food.DaySummary
 import io.github.guluevruslan.bybb.core.food.DayTarget
+import io.github.guluevruslan.bybb.core.food.Eaten
 import io.github.guluevruslan.bybb.core.food.FoodBase
 import io.github.guluevruslan.bybb.core.food.FoodUnit
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.MealEntry
 import io.github.guluevruslan.bybb.core.food.MealList
+import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.SavedNorm
 import io.github.guluevruslan.bybb.core.food.bestUnit
 import io.github.guluevruslan.bybb.core.food.countOf
@@ -33,6 +35,7 @@ enum class DiaryMealState {
 /** One food entry shown inside an open meal. */
 data class DiaryEntryLine(
     val id: String,
+    val meal: String,
     val name: String,
     val amountText: String,
     val kcalText: String,
@@ -130,7 +133,7 @@ internal fun gramsText(amount: Int, language: String): String {
     } else {
         "${numberText(whole, language)}${if (isRussian(language)) "," else "."}$fraction"
     }
-    return "$number ${if (isRussian(language)) "г" else "g"}"
+    return "$number\u00A0${if (isRussian(language)) "г" else "g"}"
 }
 
 private data class UnitForms(
@@ -195,7 +198,7 @@ fun countText(units: List<FoodUnit>, amount: Int, language: String): String {
     } else {
         if (ru) russianPlural(whole, forms) else englishPlural(whole, forms)
     }
-    return "${decimalText(count, language)} $word"
+    return "${decimalText(count, language)}\u00A0$word"
 }
 
 private val RU_WEEKDAYS = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
@@ -270,6 +273,7 @@ private fun entryUnits(
 
 private fun entryLine(
     entry: FoodLogEntry,
+    meal: String,
     products: List<OwnProduct>,
     dishes: List<Dish>,
     language: String,
@@ -286,6 +290,7 @@ private fun entryLine(
     }
     return DiaryEntryLine(
         id = entry.id,
+        meal = meal,
         name = name,
         amountText = amountText,
         kcalText = numberText(entry.eaten.kcalRounded(), language),
@@ -315,12 +320,42 @@ internal fun shortMacroNames(language: String): Triple<String, String, String> =
         Triple("P", "F", "C")
     }
 
+/** The short macros of [eaten] with non-breaking spaces inside each letter and number pair. */
+internal fun macrosText(eaten: Eaten, language: String): String {
+    val names = shortMacroNames(language)
+    return "${names.first}\u00A0${eaten.proteinGrams()} " +
+        "${names.second}\u00A0${eaten.fatGrams()} " +
+        "${names.third}\u00A0${eaten.carbsGrams()}"
+}
+
+/** The kcal text with a non-breaking space before the unit. */
+internal fun kcalText(kcal: Int, language: String): String {
+    val word = if (isRussian(language)) "ккал" else "kcal"
+    return "${numberText(kcal, language)}\u00A0$word"
+}
+
+/** The prefix of the copy-meal action for a previous day. */
+internal fun copyMealPrefix(
+    day: LocalDate,
+    today: LocalDate,
+    previousDay: LocalDate,
+    language: String,
+): String {
+    val ru = isRussian(language)
+    val adjacent = previousDay == dayBefore(day)
+    return when {
+        adjacent && day < today -> if (ru) "Как накануне" else "Like the day before"
+        adjacent -> if (ru) "Как вчера" else "Like yesterday"
+        else -> if (ru) "Как в прошлый раз" else "Like last time"
+    }
+}
+
 private fun proteinLeftText(openMeals: List<String>, grams: Int, language: String): String {
     val meals = joinMeals(openMeals, language)
     return if (isRussian(language)) {
-        "На $meals осталось $grams г белка"
+        "На $meals осталось $grams\u00A0г белка"
     } else {
-        "$grams g of protein left for $meals"
+        "$grams\u00A0g of protein left for $meals"
     }
 }
 
@@ -376,10 +411,13 @@ fun diaryView(
     products: List<OwnProduct>,
     dishes: List<Dish>,
     language: String,
+    norms: List<Norm> = emptyList(),
 ): DiaryView {
     val ru = isRussian(language)
     val normMeals = norm?.let { target ->
-        val list = target.normId?.let { id -> mealLists.firstOrNull { it.id == id }?.meals }
+        val list = target.normId
+            ?.let { id -> norms.firstOrNull { it.id == id }?.mealListId }
+            ?.let { listId -> mealLists.firstOrNull { it.id == listId }?.meals }
         list ?: defaultMeals(language)
     }
     val effectivePlain = plainMeals.map { it.trim() }.filter { it.isNotEmpty() }
@@ -402,14 +440,14 @@ fun diaryView(
         .sortedBy { it.position }
         .groupBy { mealKey(it.meal) }
     val isPast = day < today
-    val adjacentPrevious = previous != null && previous.day == dayBefore(day)
-    val copyPrefix = when {
-        adjacentPrevious && isPast -> if (ru) "Как накануне" else "Like the day before"
-        adjacentPrevious -> if (ru) "Как вчера" else "Like yesterday"
-        else -> if (ru) "Как в прошлый раз" else "Like last time"
+    val copyPrefix = if (previous != null) {
+        copyMealPrefix(day, today, previous.day, language)
+    } else if (ru) {
+        "Как в прошлый раз"
+    } else {
+        "Like last time"
     }
 
-    val macros = shortMacroNames(language)
     val meals = summary.meals.map { mealSummary ->
         val key = mealKey(mealSummary.name)
         val mealEntries = entriesByMeal[key].orEmpty()
@@ -420,13 +458,9 @@ fun diaryView(
         }
         val kcal = mealSummary.eaten.kcalRounded()
         val summaryText = if (norm != null) {
-            val p = mealSummary.eaten.proteinGrams()
-            val f = mealSummary.eaten.fatGrams()
-            val c = mealSummary.eaten.carbsGrams()
-            "${numberText(kcal, language)} ${if (ru) "ккал" else "kcal"}, " +
-                "${macros.first} $p ${macros.second} $f ${macros.third} $c"
+            "${kcalText(kcal, language)}, ${macrosText(mealSummary.eaten, language)}"
         } else {
-            "${numberText(kcal, language)} ${if (ru) "ккал" else "kcal"}"
+            kcalText(kcal, language)
         }
         val copyNames = previousByMeal[key].orEmpty()
             .map { lowerFirst(displayName(it)) }
@@ -442,7 +476,7 @@ fun diaryView(
             name = mealSummary.name,
             state = state,
             summaryText = summaryText,
-            entries = mealEntries.map { entryLine(it, products, dishes, language) },
+            entries = mealEntries.map { entryLine(it, mealSummary.name, products, dishes, language) },
             copyText = copyText,
         )
     }
@@ -473,7 +507,7 @@ fun diaryView(
             DiaryBar(
                 label = label,
                 fraction = (share ?: 0) / 100f,
-                valueText = "$grams $gramUnit",
+                valueText = "$grams\u00A0$gramUnit",
                 detailText = if (share != null) " $share%" else "",
             )
         }
@@ -504,7 +538,7 @@ fun diaryView(
                 label = label,
                 fraction = progress.fraction.toFloat().coerceIn(0f, 1f),
                 valueText = progress.eaten.toString(),
-                detailText = if (ru) " из ${progress.target} $unit" else " of ${progress.target} $unit",
+                detailText = if (ru) " из\u00A0${progress.target}\u00A0$unit" else " of\u00A0${progress.target}\u00A0$unit",
             )
         }
         val over = remaining < 0
@@ -537,9 +571,9 @@ fun diaryView(
                 "eaten ${numberText(eatenKcal, language)}"
             },
             normText = if (ru) {
-                "из ${numberText(normKcal ?: 0, language)} ккал"
+                "из\u00A0${numberText(normKcal ?: 0, language)}\u00A0ккал"
             } else {
-                "of ${numberText(normKcal ?: 0, language)} kcal"
+                "of\u00A0${numberText(normKcal ?: 0, language)}\u00A0kcal"
             },
             bars = bars,
             note = note,

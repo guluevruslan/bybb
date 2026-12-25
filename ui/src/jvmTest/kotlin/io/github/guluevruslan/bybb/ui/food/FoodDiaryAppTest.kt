@@ -414,7 +414,7 @@ class FoodDiaryAppTest {
             assertTrue(h.scene.dnodes().none { node -> node.dtext().startsWith("Каша") })
             assertTrue(h.scene.dnodes().none { node -> node.ddesc() == "Завтрак: раскрыть" })
             val row = h.scene.dnodeByText("Завтрак", prefix = true)
-            assertTrue(row.dtext().contains("200 ккал"))
+            assertTrue(row.dtext().contains("200\u00A0ккал"))
             h.clock.settle(h.scene)
             h.clickText("Завтрак", prefix = true)
             h.waitForText("Каша", prefix = true)
@@ -427,11 +427,70 @@ class FoodDiaryAppTest {
             h.clock.settle(h.scene)
             h.clickDesc("Завтрак: изменить")
             h.waitUntil { h.state.addTarget == FoodAddTarget(today, "Завтрак") }
-            assertTrue(h.messages.contains("Этот экран ещё не готов"))
-            assertTrue(h.state.back())
+            h.waitForText("Уже записано")
+            h.waitForText("Питание")
+            h.waitForText("Завтрак")
+            h.waitForDesc("Поиск еды")
+            assertTrue(h.messages.none { it == "Этот экран ещё не готов" })
             h.clock.settle(h.scene)
-            assertEquals(null, h.state.addTarget)
+            h.clickText("Питание")
+            h.waitUntil { h.state.addTarget == null }
+            h.waitForText("Съедено")
             assertTrue(h.state.screen == null || h.state.screen == FoodScreen.DIARY)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun tapOnRecordedFoodOpensItsPortionSheet(): Unit = withLocale(ru) {
+        val food = FakeDiary()
+        food.setDay(dayWith(today, listOf(entry("a", today, "Завтрак", "Каша", grams(200)))))
+        val state = FoodState().apply { toggleMealOpen("Завтрак") }
+        val h = Harness(food, state)
+        try {
+            h.waitForText("Каша", prefix = true)
+            h.clock.settle(h.scene)
+            h.clickText("Каша", prefix = true)
+            h.waitForDesc("Количество")
+            h.waitForText("200\u00A0г")
+            h.waitForText("Сохранить")
+            assertEquals(FoodAddTarget(today, "Завтрак"), h.state.addTarget)
+            assertNotNull(h.state.portion)
+            h.clock.settle(h.scene)
+            h.clickText("Убрать")
+            h.waitUntil { h.state.portion == null }
+            assertEquals("remove:a", food.calls.last())
+            assertTrue(h.state.addTarget != null)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun normShowsItsOwnMealNames(): Unit = withLocale(ru) {
+        val food = FakeDiary()
+        food.modeFlow.value = FoodMode.NORM
+        val norm = Norm(
+            "n1",
+            "Обычная",
+            0x1F3FD6,
+            Macros(140, 70, 230),
+            "ml1",
+            NormDays.EveryDay,
+            1L,
+        )
+        food.normsFlow.value = listOf(norm)
+        food.mealListsFlow.value = listOf(
+            MealList("ml1", "Main", listOf("Завтрак", "Второй завтрак", "Ужин")),
+        )
+        val h = Harness(food)
+        try {
+            h.waitForText("Обычная")
+            h.waitForText("Второй завтрак")
+            h.waitForText("Завтрак")
+            h.waitForText("Ужин")
+            assertTrue(h.scene.dnodes().none { it.dtext() == "Обед" && visible(it) })
         } finally {
             h.close()
         }

@@ -42,6 +42,12 @@ import org.jetbrains.compose.resources.stringResource
 private const val UndoDurationNanos = 5_000_000_000L
 private const val HISTORY_DAYS = 60L
 
+/** Search results together with the query they were computed for. */
+private data class SearchResults(
+    val query: String,
+    val results: List<FoodEntry>,
+)
+
 /**
  * The host of the Food tab: chooses the board from the saved mode and the FoodState,
  * collects the mode, meals, diary flows, and runs the writes.
@@ -228,7 +234,8 @@ fun FoodHost(
         return
     }
 
-    val day = dayData?.takeIf { it.day == viewedDay } ?: FoodDay(
+    val storedDay = dayData?.takeIf { it.day == viewedDay }
+    val day = storedDay ?: FoodDay(
         day = viewedDay,
         entries = emptyList(),
         choice = null,
@@ -245,18 +252,34 @@ fun FoodHost(
         isTraining = trainingDays,
         counting = mode == FoodMode.NORM,
     )
-    val view = diaryView(
-        day = selectedDay,
-        today = today,
-        data = day,
-        norm = norm,
-        mealLists = mealLists,
-        plainMeals = plainMeals,
-        previous = previousData,
-        products = products,
-        dishes = dishes,
-        language = language,
-    )
+    val view = remember(
+        selectedDay,
+        viewedDay,
+        storedDay,
+        today,
+        norm,
+        mealLists,
+        plainMeals,
+        previousData,
+        products,
+        dishes,
+        norms,
+        language,
+    ) {
+        diaryView(
+            day = selectedDay,
+            today = today,
+            data = day,
+            norm = norm,
+            mealLists = mealLists,
+            plainMeals = plainMeals,
+            previous = previousData,
+            products = products,
+            dishes = dishes,
+            language = language,
+            norms = norms,
+        )
+    }
     val contentReady = dayLoaded &&
         normsLoaded &&
         mealListsLoaded &&
@@ -273,32 +296,48 @@ fun FoodHost(
             emptyList()
         }
     }
-    var searchResults by remember { mutableStateOf(emptyList<FoodEntry>()) }
+    var searchState by remember { mutableStateOf(SearchResults("", emptyList())) }
     LaunchedEffect(state.addQuery, allFoodEntries) {
         val query = state.addQuery
-        searchResults = if (query.isNotBlank() && allFoodEntries.isNotEmpty()) {
+        val results = if (query.isNotBlank() && allFoodEntries.isNotEmpty()) {
             searchFood(allFoodEntries, query)
         } else {
             emptyList()
         }
+        searchState = SearchResults(query, results)
     }
-    val addView = if (addTarget != null) {
-        foodAddView(
-            day = viewedDay,
-            meal = addTarget.meal,
-            data = day,
-            previous = previousData,
-            today = today,
-            hasNorm = norm != null,
-            products = products,
-            dishes = dishes,
-            history = history,
-            query = state.addQuery,
-            searchResults = searchResults,
-            language = language,
-        )
-    } else {
-        null
+    val query = state.addQuery
+    val addView = remember(
+        viewedDay,
+        addTarget?.meal,
+        storedDay,
+        previousData,
+        today,
+        norm != null,
+        allFoodEntries,
+        history,
+        query,
+        searchState,
+        language,
+    ) {
+        if (addTarget == null) {
+            null
+        } else {
+            foodAddView(
+                day = viewedDay,
+                meal = addTarget.meal,
+                data = day,
+                previous = previousData,
+                today = today,
+                hasNorm = norm != null,
+                allEntries = allFoodEntries,
+                history = history,
+                query = query,
+                searchResults = searchState.results,
+                language = language,
+                resultsReady = searchState.query == query,
+            )
+        }
     }
     val portion = state.portion
     val portionViewData = portion?.let { portionView(it, norm != null, language) }
@@ -490,6 +529,27 @@ fun FoodHost(
         )
     }
 
+    fun openDiaryEntry(line: DiaryEntryLine) {
+        val dayEntries = storedDay?.entries ?: return
+        val entry = dayEntries.firstOrNull { it.id == line.id } ?: return
+        val row = recordRows(
+            entries = listOf(entry),
+            allEntries = allFoodEntries,
+            language = language,
+            hasNorm = norm != null,
+        ).firstOrNull() ?: return
+        state.openAdd(selectedDay, line.meal)
+        state.showPortion(
+            entryPortionSheet(
+                entry = row.entry,
+                day = selectedDay,
+                meal = line.meal,
+                units = row.units,
+                language = language,
+            ),
+        )
+    }
+
     fun repeatMeal() {
         val target = state.addTarget ?: return
         if (!addReady) return
@@ -560,7 +620,7 @@ fun FoodHost(
 
     val sheetOpen = state.mealSheetOpen && screen == FoodScreen.MEALS
     val addSheetOpen = state.addMealSheetOpen && screen == FoodScreen.DIARY
-    val covered = sheetOpen || addSheetOpen
+    val covered = sheetOpen
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -657,7 +717,7 @@ fun FoodHost(
                             onAddMealDraft = state::changeAddMealDraft,
                             onAddMealClose = state::closeAddMealSheet,
                             onAddMealConfirm = ::confirmAddMeal,
-                            onEntry = { onMessage(notReady) },
+                            onEntry = ::openDiaryEntry,
                             onWorkouts = onWorkouts,
                             onHistory = onHistory,
                         )

@@ -344,7 +344,7 @@ class FoodAddAppTest {
         val h = Harness(food)
         try {
             h.waitForTextContaining("Яйцо варёное")
-            h.waitForTextContaining("1 штука, 78 ккал, Б 6 Ж 5 У 1")
+            h.waitForTextContaining("1\u00A0штука, 78\u00A0ккал, Б\u00A06 Ж\u00A05 У\u00A01")
             h.clickDesc("Яйцо варёное: добавить")
             h.waitUntil { food.calls.isNotEmpty() }
             assertEquals(
@@ -353,7 +353,7 @@ class FoodAddAppTest {
             )
             h.waitForDesc("Яйцо варёное: убрать")
             h.waitForText("Уже записано")
-            h.waitForText("Готово, 78 ккал")
+            h.waitForText("Готово, 78\u00A0ккал")
 
             h.clickDesc("Яйцо варёное: убрать")
             h.waitUntil { food.calls.size == 2 }
@@ -376,16 +376,16 @@ class FoodAddAppTest {
             h.clickClickableContaining("Яйцо варёное")
             h.waitForDesc("Количество")
             assertEquals("1", h.fieldText("Количество"))
-            h.waitForText("шт., это 50 г")
+            h.waitForText("шт., это 50\u00A0г")
 
             h.clickText("г")
             h.waitUntil { h.fieldText("Количество") == "50" }
-            h.waitForText("50 г")
+            h.waitForText("50\u00A0г")
             h.clickText("шт.")
             h.waitUntil { h.fieldText("Количество") == "1" }
 
             h.setField("Количество", "2,5")
-            h.waitForText("шт., это 125 г")
+            h.waitForText("шт., это 125\u00A0г")
             h.clickText("Добавить")
             h.waitUntil { food.calls.isNotEmpty() }
             assertEquals(
@@ -419,19 +419,19 @@ class FoodAddAppTest {
         try {
             h.waitForText("Уже записано")
             h.waitForTextContaining("Яйцо варёное")
-            h.waitForTextContaining("2 штуки, 155 ккал")
+            h.waitForTextContaining("2\u00A0штуки, 155\u00A0ккал")
             h.clickClickableContaining("Яйцо варёное")
             h.waitForDesc("Количество")
             assertEquals("2", h.fieldText("Количество"))
             h.clickDesc("Больше")
             h.waitUntil { h.fieldText("Количество") == "2,5" }
-            h.waitForText("шт., это 125 г")
+            h.waitForText("шт., это 125\u00A0г")
             h.waitForText("Сохранить")
             h.clickText("Сохранить")
             h.waitUntil { food.calls.isNotEmpty() }
             assertEquals(listOf("update:e1:1250"), food.calls)
             h.waitUntil { !h.scene.dnodes().any { it.ddesc() == "Количество" && visible(it) } }
-            h.waitForTextContaining("2,5 штуки, 194 ккал")
+            h.waitForTextContaining("2,5\u00A0штуки, 194\u00A0ккал")
 
             h.clickClickableContaining("Яйцо варёное")
             h.waitForDesc("Количество")
@@ -439,7 +439,7 @@ class FoodAddAppTest {
             h.waitUntil { food.calls.size == 2 }
             assertEquals("remove:e1", food.calls.last())
             h.waitUntil { !h.scene.dnodes().any { it.ddesc() == "Количество" && visible(it) } }
-            h.waitForTextContaining("1 штука, 78 ккал, Б 6 Ж 5 У 1")
+            h.waitForTextContaining("1\u00A0штука, 78\u00A0ккал, Б\u00A06 Ж\u00A05 У\u00A01")
         } finally {
             h.close()
         }
@@ -470,7 +470,7 @@ class FoodAddAppTest {
         )
         val h = Harness(food)
         try {
-            h.waitForText("Как вчера, 430 ккал")
+            h.waitForText("Как вчера, 430\u00A0ккал")
             h.waitForText("Повторить")
             h.clickText("Повторить")
             h.waitUntil { food.calls.isNotEmpty() }
@@ -478,9 +478,9 @@ class FoodAddAppTest {
                 listOf("copy:2026-12-23:Завтрак:2026-12-24:Завтрак"),
                 food.calls,
             )
-            h.waitUntil { !h.hasText("Как вчера, 430 ккал") }
+            h.waitUntil { !h.hasText("Как вчера, 430\u00A0ккал") }
             h.waitForText("Уже записано")
-            h.waitForText("Готово, 430 ккал")
+            h.waitForText("Готово, 430\u00A0ккал")
         } finally {
             h.close()
         }
@@ -523,7 +523,7 @@ class FoodAddAppTest {
             h.setField("Белки", "20")
             h.setField("Жиры", "10")
             h.setField("Углеводы", "30")
-            h.waitForText("290 ккал")
+            h.waitForText("290\u00A0ккал")
             h.clickText("Добавить")
             h.waitUntil { food.calls.isNotEmpty() }
             assertEquals(
@@ -531,13 +531,13 @@ class FoodAddAppTest {
                 food.calls,
             )
             h.waitForText("Уже записано")
-            h.waitForTextContaining("290 ккал, Б 20 Ж 10 У 30")
-            h.waitForText("Готово, 290 ккал")
+            h.waitForTextContaining("290\u00A0ккал, Б\u00A020 Ж\u00A010 У\u00A030")
+            h.waitForText("Готово, 290\u00A0ккал")
 
             h.clickText("Только БЖУ")
             h.waitForDesc("Белки")
             h.setField("Белки", "10")
-            h.waitForText("40 ккал")
+            h.waitForText("40\u00A0ккал")
             h.clickText("Добавить")
             h.waitUntil { food.calls.size == 2 }
             assertEquals("numbers:Обед:400:100:0:0:Без названия", food.calls.last())
@@ -554,8 +554,8 @@ class FoodAddAppTest {
         try {
             h.waitForTextContaining("Часто на завтрак")
             assertTrue(h.scene.dnodes().none { it.dtext() == "Только БЖУ" && visible(it) })
-            h.waitForTextContaining("1 штука, 78 ккал")
-            assertTrue(h.scene.dnodes().none { it.dtext().contains("Б 6 Ж 5") && visible(it) })
+            h.waitForTextContaining("1\u00A0штука, 78\u00A0ккал")
+            assertTrue(h.scene.dnodes().none { it.dtext().contains("Б\u00A06 Ж\u00A05") && visible(it) })
         } finally {
             h.close()
         }
@@ -591,7 +591,7 @@ class FoodAddAppTest {
         try {
             h.waitForDesc("Количество")
             assertEquals("2,5", h.fieldText("Количество"))
-            h.waitForText("шт., это 125 г")
+            h.waitForText("шт., это 125\u00A0г")
             h.clickText("Добавить")
             h.waitUntil { food.calls.isNotEmpty() }
             assertEquals(

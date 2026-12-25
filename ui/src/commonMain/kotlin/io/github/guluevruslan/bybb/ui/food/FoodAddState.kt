@@ -59,10 +59,11 @@ private fun splitDecimal(text: String): Pair<String, String>? {
     return whole to fraction
 }
 
+/** Formats without thousands groups so the text can be read back from an input field. */
 private fun formatScaled(value: Int, scale: Int, language: String): String {
     val whole = value / scale
     val fraction = value % scale
-    val wholeText = numberText(whole, language)
+    val wholeText = whole.toString()
     if (fraction == 0) return wholeText
     val digits = if (scale == 100) 2 else 1
     val fracText = fraction.toString().padStart(digits, '0').trimEnd('0')
@@ -88,11 +89,18 @@ fun maxFoodCount(unit: FoodUnit): Int {
 fun foodCountStep(unit: FoodUnit): Int =
     if (unit.kind == FoodUnitKind.GRAM) 1000 else 50
 
-/** Moves the typed count by one step ([direction] -1 or +1). */
+/**
+ * Moves the typed count by one step ([direction] -1 or +1). Minus never goes below one
+ * step: at or below a step the value stays at that step.
+ */
 fun stepFoodCount(unit: FoodUnit, countText: String, direction: Int, language: String): String {
     val current = parseFoodCount(countText) ?: 0
     val step = foodCountStep(unit)
-    val next = (current + direction * step).coerceIn(1, maxFoodCount(unit))
+    val next = if (direction < 0) {
+        (current - step).coerceAtLeast(step)
+    } else {
+        (current + step).coerceAtMost(maxFoodCount(unit))
+    }
     return formatFoodCount(next, language)
 }
 

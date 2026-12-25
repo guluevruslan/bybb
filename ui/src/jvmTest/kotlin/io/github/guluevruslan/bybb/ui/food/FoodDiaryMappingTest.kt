@@ -97,56 +97,56 @@ class FoodDiaryMappingTest {
         val teaspoonUnits = listOf(teaspoon, FoodUnit.GRAM)
         val gramUnits = listOf(FoodUnit.GRAM)
 
-        assertEquals("1 ломтик", countText(sliceUnits, 200, "ru"))
-        assertEquals("2 ломтика", countText(sliceUnits, 400, "ru"))
-        assertEquals("5 ломтиков", countText(sliceUnits, 1000, "ru"))
-        assertEquals("11 ломтиков", countText(sliceUnits, 2200, "ru"))
-        assertEquals("21 ломтик", countText(sliceUnits, 4200, "ru"))
-        assertEquals("22 ломтика", countText(sliceUnits, 4400, "ru"))
-        assertEquals("1 порция", countText(portionUnits, 1800, "ru"))
-        assertEquals("1 чашка", countText(cupUnits, 2000, "ru"))
-        assertEquals("2 столовые ложки", countText(spoonUnits, 280, "ru"))
-        assertEquals("160 г", countText(gramUnits, 1600, "ru"))
-        assertEquals("137,5 г", countText(gramUnits, 1375, "ru"))
+        assertEquals("1\u00A0ломтик", countText(sliceUnits, 200, "ru"))
+        assertEquals("2\u00A0ломтика", countText(sliceUnits, 400, "ru"))
+        assertEquals("5\u00A0ломтиков", countText(sliceUnits, 1000, "ru"))
+        assertEquals("11\u00A0ломтиков", countText(sliceUnits, 2200, "ru"))
+        assertEquals("21\u00A0ломтик", countText(sliceUnits, 4200, "ru"))
+        assertEquals("22\u00A0ломтика", countText(sliceUnits, 4400, "ru"))
+        assertEquals("1\u00A0порция", countText(portionUnits, 1800, "ru"))
+        assertEquals("1\u00A0чашка", countText(cupUnits, 2000, "ru"))
+        assertEquals("2\u00A0столовые ложки", countText(spoonUnits, 280, "ru"))
+        assertEquals("160\u00A0г", countText(gramUnits, 1600, "ru"))
+        assertEquals("137,5\u00A0г", countText(gramUnits, 1375, "ru"))
 
         // Fractional counts use the genitive singular form for every unit.
-        assertEquals("0,5 штуки", countText(pieceUnits, 300, "ru"))
-        assertEquals("1,5 штуки", countText(pieceUnits, 900, "ru"))
-        assertEquals("0,5 ломтика", countText(sliceUnits, 100, "ru"))
-        assertEquals("1,5 ломтика", countText(sliceUnits, 300, "ru"))
-        assertEquals("0,5 столовой ложки", countText(spoonUnits, 70, "ru"))
-        assertEquals("1,5 столовой ложки", countText(spoonUnits, 210, "ru"))
-        assertEquals("0,5 чайной ложки", countText(teaspoonUnits, 25, "ru"))
-        assertEquals("1,5 чайной ложки", countText(teaspoonUnits, 75, "ru"))
-        assertEquals("0,5 стакана", countText(glassUnits, 1000, "ru"))
-        assertEquals("1,5 стакана", countText(glassUnits, 3000, "ru"))
-        assertEquals("0,5 чашки", countText(cupUnits, 1000, "ru"))
-        assertEquals("1,5 чашки", countText(cupUnits, 3000, "ru"))
-        assertEquals("0,5 порции", countText(portionUnits, 900, "ru"))
-        assertEquals("1,5 порции", countText(portionUnits, 2700, "ru"))
-        assertEquals("0,5 г", countText(gramUnits, 5, "ru"))
-        assertEquals("1,5 г", countText(gramUnits, 15, "ru"))
+        assertEquals("0,5\u00A0штуки", countText(pieceUnits, 300, "ru"))
+        assertEquals("1,5\u00A0штуки", countText(pieceUnits, 900, "ru"))
+        assertEquals("0,5\u00A0ломтика", countText(sliceUnits, 100, "ru"))
+        assertEquals("1,5\u00A0ломтика", countText(sliceUnits, 300, "ru"))
+        assertEquals("0,5\u00A0столовой ложки", countText(spoonUnits, 70, "ru"))
+        assertEquals("1,5\u00A0столовой ложки", countText(spoonUnits, 210, "ru"))
+        assertEquals("0,5\u00A0чайной ложки", countText(teaspoonUnits, 25, "ru"))
+        assertEquals("1,5\u00A0чайной ложки", countText(teaspoonUnits, 75, "ru"))
+        assertEquals("0,5\u00A0стакана", countText(glassUnits, 1000, "ru"))
+        assertEquals("1,5\u00A0стакана", countText(glassUnits, 3000, "ru"))
+        assertEquals("0,5\u00A0чашки", countText(cupUnits, 1000, "ru"))
+        assertEquals("1,5\u00A0чашки", countText(cupUnits, 3000, "ru"))
+        assertEquals("0,5\u00A0порции", countText(portionUnits, 900, "ru"))
+        assertEquals("1,5\u00A0порции", countText(portionUnits, 2700, "ru"))
+        assertEquals("0,5\u00A0г", countText(gramUnits, 5, "ru"))
+        assertEquals("1,5\u00A0г", countText(gramUnits, 15, "ru"))
 
-        assertEquals("1 slice", countText(sliceUnits, 200, "en"))
-        assertEquals("2 slices", countText(sliceUnits, 400, "en"))
-        assertEquals("0.5 slices", countText(sliceUnits, 100, "en"))
-        assertEquals("1.5 slices", countText(sliceUnits, 300, "en"))
-        assertEquals("0.5 portions", countText(portionUnits, 900, "en"))
-        assertEquals("1.5 portions", countText(portionUnits, 2700, "en"))
-        assertEquals("0.5 cups", countText(cupUnits, 1000, "en"))
-        assertEquals("1.5 cups", countText(cupUnits, 3000, "en"))
-        assertEquals("0.5 glasses", countText(glassUnits, 1000, "en"))
-        assertEquals("1.5 glasses", countText(glassUnits, 3000, "en"))
-        assertEquals("2 tablespoons", countText(spoonUnits, 280, "en"))
-        assertEquals("0.5 tablespoons", countText(spoonUnits, 70, "en"))
-        assertEquals("1.5 teaspoons", countText(teaspoonUnits, 75, "en"))
-        assertEquals("1 piece", countText(pieceUnits, 600, "en"))
-        assertEquals("2 pieces", countText(pieceUnits, 1200, "en"))
-        assertEquals("0.5 pieces", countText(pieceUnits, 300, "en"))
-        assertEquals("1.5 pieces", countText(pieceUnits, 900, "en"))
-        assertEquals("160 g", countText(gramUnits, 1600, "en"))
-        assertEquals("0.5 g", countText(gramUnits, 5, "en"))
-        assertEquals("1.5 g", countText(gramUnits, 15, "en"))
+        assertEquals("1\u00A0slice", countText(sliceUnits, 200, "en"))
+        assertEquals("2\u00A0slices", countText(sliceUnits, 400, "en"))
+        assertEquals("0.5\u00A0slices", countText(sliceUnits, 100, "en"))
+        assertEquals("1.5\u00A0slices", countText(sliceUnits, 300, "en"))
+        assertEquals("0.5\u00A0portions", countText(portionUnits, 900, "en"))
+        assertEquals("1.5\u00A0portions", countText(portionUnits, 2700, "en"))
+        assertEquals("0.5\u00A0cups", countText(cupUnits, 1000, "en"))
+        assertEquals("1.5\u00A0cups", countText(cupUnits, 3000, "en"))
+        assertEquals("0.5\u00A0glasses", countText(glassUnits, 1000, "en"))
+        assertEquals("1.5\u00A0glasses", countText(glassUnits, 3000, "en"))
+        assertEquals("2\u00A0tablespoons", countText(spoonUnits, 280, "en"))
+        assertEquals("0.5\u00A0tablespoons", countText(spoonUnits, 70, "en"))
+        assertEquals("1.5\u00A0teaspoons", countText(teaspoonUnits, 75, "en"))
+        assertEquals("1\u00A0piece", countText(pieceUnits, 600, "en"))
+        assertEquals("2\u00A0pieces", countText(pieceUnits, 1200, "en"))
+        assertEquals("0.5\u00A0pieces", countText(pieceUnits, 300, "en"))
+        assertEquals("1.5\u00A0pieces", countText(pieceUnits, 900, "en"))
+        assertEquals("160\u00A0g", countText(gramUnits, 1600, "en"))
+        assertEquals("0.5\u00A0g", countText(gramUnits, 5, "en"))
+        assertEquals("1.5\u00A0g", countText(gramUnits, 15, "en"))
     }
 
     @Test
@@ -200,25 +200,25 @@ class FoodDiaryMappingTest {
         assertNull(card.eatenText)
         assertNull(card.normText)
         assertEquals(listOf("Белки", "Жиры", "Углеводы"), card.bars.map { it.label })
-        assertEquals("20 г", card.bars[0].valueText)
+        assertEquals("20\u00A0г", card.bars[0].valueText)
         assertEquals(" 32%", card.bars[0].detailText)
         assertEquals(0.32f, card.bars[0].fraction, 0.001f)
-        assertEquals("10 г", card.bars[1].valueText)
+        assertEquals("10\u00A0г", card.bars[1].valueText)
         assertEquals(" 36%", card.bars[1].detailText)
-        assertEquals("20 г", card.bars[2].valueText)
+        assertEquals("20\u00A0г", card.bars[2].valueText)
         assertEquals(" 32%", card.bars[2].detailText)
         assertEquals("Полоски показывают, откуда калории", card.note)
         assertEquals("Без БЖУ: 1 продукт", card.extraNote)
 
         val breakfast = view.meals.first { it.name == "Завтрак" }
         assertEquals(DiaryMealState.FILLED, breakfast.state)
-        assertEquals("250 ккал", breakfast.summaryText)
+        assertEquals("250\u00A0ккал", breakfast.summaryText)
         assertEquals(listOf("Каша", "Яблоко"), breakfast.entries.map { it.name })
-        assertEquals("200 г", breakfast.entries[0].amountText)
+        assertEquals("200\u00A0г", breakfast.entries[0].amountText)
         assertEquals("200", breakfast.entries[0].kcalText)
         val dinner = view.meals.first { it.name == "Обед" }
         assertEquals(DiaryMealState.EMPTY, dinner.state)
-        assertEquals("0 ккал", dinner.summaryText)
+        assertEquals("0\u00A0ккал", dinner.summaryText)
         assertNull(dinner.copyText)
         assertEquals(listOf("Завтрак", "Обед"), view.plannedMeals)
 
@@ -242,7 +242,8 @@ class FoodDiaryMappingTest {
         assertEquals("kcal", english.card.unitText)
         assertEquals("Without macros: 1 product", english.card.extraNote)
         assertEquals(listOf("Protein", "Fat", "Carbs"), english.card.bars.map { it.label })
-        assertEquals("250 kcal", english.meals.first().summaryText)
+        assertEquals("20\u00A0g", english.card.bars[0].valueText)
+        assertEquals("250\u00A0kcal", english.meals.first().summaryText)
     }
 
     @Test
@@ -269,18 +270,18 @@ class FoodDiaryMappingTest {
         assertEquals("Осталось", card.headline)
         assertEquals("2\u00A0010", card.bigNumber)
         assertEquals("съедено 100", card.eatenText)
-        assertEquals("из 2\u00A0110 ккал", card.normText)
+        assertEquals("из\u00A02\u00A0110\u00A0ккал", card.normText)
         assertEquals("30", card.bars[0].valueText)
-        assertEquals(" из 140 г", card.bars[0].detailText)
+        assertEquals(" из\u00A0140\u00A0г", card.bars[0].detailText)
         assertEquals(30f / 140f, card.bars[0].fraction, 0.001f)
         assertEquals("20", card.bars[1].valueText)
-        assertEquals(" из 70 г", card.bars[1].detailText)
+        assertEquals(" из\u00A070\u00A0г", card.bars[1].detailText)
         assertEquals("20", card.bars[2].valueText)
-        assertEquals(" из 230 г", card.bars[2].detailText)
-        assertEquals("На обед, ужин и перекус осталось 110 г белка", card.note)
+        assertEquals(" из\u00A0230\u00A0г", card.bars[2].detailText)
+        assertEquals("На обед, ужин и перекус осталось 110\u00A0г белка", card.note)
         assertNull(card.extraNote)
         val breakfast = view.meals.first()
-        assertEquals("100 ккал, Б 30 Ж 20 У 20", breakfast.summaryText)
+        assertEquals("100\u00A0ккал, Б\u00A030 Ж\u00A020 У\u00A020", breakfast.summaryText)
 
         val englishEntries = listOf(
             entry("a", today, "Breakfast", "Porridge", grams(100), 1000, 300, 200, 200),
@@ -299,9 +300,9 @@ class FoodDiaryMappingTest {
         )
         assertEquals("Left", english.card.headline)
         assertEquals("eaten 100", english.card.eatenText)
-        assertEquals("of 2,110 kcal", english.card.normText)
-        assertEquals("100 kcal, P 30 F 20 C 20", english.meals.first().summaryText)
-        assertEquals("110 g of protein left for lunch", english.card.note)
+        assertEquals("of\u00A02,110\u00A0kcal", english.card.normText)
+        assertEquals("100\u00A0kcal, P\u00A030 F\u00A020 C\u00A020", english.meals.first().summaryText)
+        assertEquals("110\u00A0g of protein left for lunch", english.card.note)
     }
 
     @Test
@@ -400,7 +401,7 @@ class FoodDiaryMappingTest {
         )
         val dinner = view.meals.first { it.name == "Ужин" }
         assertEquals("Как вчера: рыба", dinner.copyText)
-        assertEquals("0 ккал", dinner.summaryText)
+        assertEquals("0\u00A0ккал", dinner.summaryText)
 
         val englishPrevious = day(
             yesterday,
@@ -488,7 +489,7 @@ class FoodDiaryMappingTest {
     fun entriesUseUnitsOfProductsAndShowTotals() {
         val entries = listOf(
             entry("a", today, "Завтрак", "Яйцо", grams(110), 1430, 126, 95, 7, foodRef = "egg"),
-            entry("b", today, "Завтрак", "Свой хлеб", grams(40), 2500, foodRef = "own:x"),
+            entry("b", today, "Завтрак", "Свой хлеб", grams(40), 2500, 80, 30, 500, foodRef = "own:x"),
             entry("c", today, "Завтрак", "Омлет", null, 0, totals = FoodTotals(2750, 200, 180, 10)),
         )
         val own = listOf(
@@ -512,13 +513,45 @@ class FoodDiaryMappingTest {
             language = "ru",
         )
         val lines = view.meals.first().entries
-        assertEquals("2 штуки", lines[0].amountText)
+        assertEquals("2\u00A0штуки", lines[0].amountText)
         assertEquals("157", lines[0].kcalText)
-        assertEquals("1 порция", lines[1].amountText)
+        assertEquals("1\u00A0порция", lines[1].amountText)
         assertEquals("100", lines[1].kcalText)
         assertEquals("", lines[2].amountText)
         assertEquals("275", lines[2].kcalText)
         assertNull(view.card.extraNote)
+    }
+
+    @Test
+    fun normOpensItsOwnMealListById() {
+        val norms = listOf(
+            io.github.guluevruslan.bybb.core.food.Norm(
+                id = "n1",
+                name = "Обычная",
+                color = 0x1F3FD6,
+                macros = Macros(140, 70, 230),
+                mealListId = "ml1",
+                days = io.github.guluevruslan.bybb.core.food.NormDays.EveryDay,
+                taken = 1L,
+            ),
+        )
+        val lists = listOf(MealList("ml1", "Main", listOf("Завтрак", "Второй завтрак", "Ужин")))
+        val view = diaryView(
+            day = today,
+            today = today,
+            data = day(today),
+            norm = target(),
+            mealLists = lists,
+            plainMeals = emptyList(),
+            previous = null,
+            products = emptyList(),
+            dishes = emptyList(),
+            language = "ru",
+            norms = norms,
+        )
+        assertEquals(listOf("Завтрак", "Второй завтрак", "Ужин"), view.meals.map { it.name })
+        assertEquals(listOf("Завтрак", "Второй завтрак", "Ужин"), view.plannedMeals)
+        assertTrue(view.meals.none { it.name == "Обед" })
     }
 
     @Test

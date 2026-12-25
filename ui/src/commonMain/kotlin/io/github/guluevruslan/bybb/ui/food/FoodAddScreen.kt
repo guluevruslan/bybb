@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,10 +24,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -117,6 +120,9 @@ internal fun FoodAddScreen(
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     val scroll = rememberScrollState()
+    LaunchedEffect(view.query) {
+        scroll.scrollTo(0)
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -201,7 +207,7 @@ internal fun FoodAddScreen(
                                 icon = BybbIconKind.PLUS,
                                 onClick = onOwnProduct,
                             )
-                        } else {
+                        } else if (view.results.isNotEmpty()) {
                             SectionTitle(view.resultsTitle)
                             for (row in view.results) {
                                 AddChoiceRow(row = row, onOpen = onRow, onToggle = onToggle)
@@ -700,44 +706,75 @@ private fun PortionSheet(
 @Composable
 private fun NutrientGrid(cells: List<NutrientCell>) {
     val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(colors.field)
-            .padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        for (cell in cells) {
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = cell.value,
-                    style = TextStyle(
-                        fontFamily = typography.bodyFont,
-                        fontWeight = FontWeight.W700,
-                        fontSize = 20.sp,
-                        lineHeight = 26.sp,
-                    ),
-                    color = colors.text,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = cell.label,
-                    style = TextStyle(
-                        fontFamily = typography.bodyFont,
-                        fontWeight = FontWeight.W400,
-                        fontSize = 13.sp,
-                        lineHeight = 17.sp,
-                    ),
-                    color = colors.secondaryText,
-                    textAlign = TextAlign.Center,
-                )
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val inner = (maxWidth - 24.dp).coerceAtLeast(0.dp)
+        val gaps = 8.dp * (cells.size - 1).coerceAtLeast(0)
+        val perCell = if (cells.isEmpty()) 0.dp else (inner - gaps) / cells.size
+        val twoRows = cells.size == 4 && perCell < 72.dp * fontScale
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(colors.field)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (twoRows) {
+                for (rowCells in cells.chunked(2)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (cell in rowCells) {
+                            NutrientCellView(cell = cell, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    for (cell in cells) {
+                        NutrientCellView(cell = cell, modifier = Modifier.weight(1f))
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun NutrientCellView(cell: NutrientCell, modifier: Modifier = Modifier) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = cell.value,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W700,
+                fontSize = 20.sp,
+                lineHeight = 26.sp,
+            ),
+            color = colors.text,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = cell.label,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W400,
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
+            ),
+            color = colors.secondaryText,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
