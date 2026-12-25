@@ -14,14 +14,14 @@ class FrequentFoodTest {
     @Test
     fun countsMostFrequentInMealKindAndKeepsLastAmount() {
         val history = listOf(
-            UsedFood("oat", "breakfast", day(1), 400),
-            UsedFood("egg", "breakfast", day(1), 1100),
-            UsedFood("oat", "breakfast", day(2), 500),
-            UsedFood("egg", "breakfast", day(3), 1000),
-            UsedFood("oat", "breakfast", today, 450),
-            UsedFood("egg", "lunch", day(1), 2000),
+            UsedFood("oat", "Завтрак", day(1), 400),
+            UsedFood("egg", "Завтрак", day(1), 1100),
+            UsedFood("oat", "Второй завтрак", day(2), 500),
+            UsedFood("egg", "Second breakfast", day(3), 1000),
+            UsedFood("oat", "Завтрак", today, 450),
+            UsedFood("egg", "Lunch", day(1), 2000),
         )
-        val result = frequentFood(history, "breakfast", today, 5)
+        val result = frequentFood(history, MealKind.BREAKFAST, today, 5)
         assertEquals(listOf(FrequentFood("oat", 450), FrequentFood("egg", 1100)), result)
     }
 
@@ -34,7 +34,7 @@ class FrequentFoodTest {
         )
         assertEquals(
             listOf(FrequentFood("newest", 300), FrequentFood("recent", 200), FrequentFood("old", 100)),
-            frequentFood(history, "breakfast", today, 3),
+            frequentFood(history, MealKind.BREAKFAST, today, 3),
         )
     }
 
@@ -48,7 +48,7 @@ class FrequentFoodTest {
         )
         assertEquals(
             listOf(FrequentFood("today", 100), FrequentFood("edge", 100)),
-            frequentFood(history, "breakfast", today, 10),
+            frequentFood(history, MealKind.BREAKFAST, today, 10),
         )
     }
 
@@ -60,9 +60,12 @@ class FrequentFoodTest {
             UsedFood("c", "breakfast", day(2), 100),
             UsedFood("d", "breakfast", day(3), 100),
         )
-        assertEquals(listOf("a", "b"), frequentFood(history, "breakfast", today, 2).map { it.ref })
-        assertEquals(emptyList(), frequentFood(history, "breakfast", today, 0))
-        assertEquals(emptyList(), frequentFood(history, "dinner", today, 10))
-        assertEquals(emptyList(), frequentFood(emptyList(), "breakfast", today, 10))
+        assertEquals(
+            listOf("a", "b"),
+            frequentFood(history, MealKind.BREAKFAST, today, 2).map { it.ref },
+        )
+        assertEquals(emptyList(), frequentFood(history, MealKind.BREAKFAST, today, 0))
+        assertEquals(emptyList(), frequentFood(history, MealKind.DINNER, today, 10))
+        assertEquals(emptyList(), frequentFood(emptyList(), MealKind.BREAKFAST, today, 10))
     }
 }

@@ -4,7 +4,7 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 
-/** One logged food entry, as far as the frequent food list needs it. */
+/** One logged food entry, as far as the frequent food list needs it. [mealKind] is the meal name. */
 data class UsedFood(
     val ref: String,
     val mealKind: String,
@@ -19,13 +19,14 @@ data class FrequentFood(
 )
 
 /**
- * The refs eaten most often in [mealKind] over the last 60 days before and including [today].
+ * The refs eaten most often in meals of [kind] over the last 60 days before and including [today].
+ * Meal names are matched by [mealKind], so "Завтрак" and "Второй завтрак" share the same kind.
  * Ties go to the latest day. Each ref comes with the amount of its latest entry in this kind of meal.
  * Returns at most [limit] items.
  */
 fun frequentFood(
     history: List<UsedFood>,
-    mealKind: String,
+    kind: MealKind,
     today: LocalDate,
     limit: Int,
 ): List<FrequentFood> {
@@ -40,7 +41,7 @@ fun frequentFood(
 
     val stats = LinkedHashMap<String, Stat>()
     for (item in history) {
-        if (item.mealKind != mealKind) continue
+        if (mealKind(item.mealKind) != kind) continue
         if (item.day < from || item.day > today) continue
         val stat = stats.getOrPut(item.ref) { Stat(item.ref) }
         stat.count++
