@@ -37,6 +37,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.new_program
 import io.github.guluevruslan.bybb.ui.generated.resources.reorder_tap_hint
 import io.github.guluevruslan.bybb.ui.generated.resources.schedule_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
+import io.github.guluevruslan.bybb.ui.home.firstFigureMove
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -84,7 +85,11 @@ fun NewProgramScreen(
                 name = state.name,
                 onName = onName,
                 color = state.color,
-                move = state.items.firstOrNull()?.move ?: FigureMove.PRESS,
+                move = if (state.items.isEmpty()) {
+                    FigureMove.PRESS
+                } else {
+                    firstFigureMove(state.items.map { it.move })
+                },
             )
             ProgramColorBlock(
                 selected = state.color,

@@ -9,8 +9,11 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
@@ -139,10 +142,23 @@ class OwnExerciseScreenTest {
     }
 
     @Test
+    fun similarMoveChoicesNeverContainNone() {
+        for (section in CatalogSection.entries) {
+            val choices = similarMoveChoices(section)
+            assertTrue(choices.isNotEmpty(), "No move choices for $section")
+            assertTrue(
+                choices.none { it.move == FigureMove.NONE.key || figureMove(it.move) == FigureMove.NONE },
+                "A move choice for $section is NONE",
+            )
+        }
+    }
+
+    @Test
     fun moveTilesToggleAndDescribeThemselves() = withLocale(ru) {
         val fired = mutableListOf<String>()
         val scene = scene(filled, fired)
         try {
+            assertFalse(scene.nodes().any { it.description() == "none" }, "The move picker offers NONE")
             val row = scene.nodeByDescription("Тяга штанги в наклоне")
             assertEquals(true, row.config.valueOrNull(SemanticsProperties.Selected))
             scene.click(row.center().x, row.center().y)

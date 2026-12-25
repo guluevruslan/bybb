@@ -37,6 +37,7 @@ enum class FigureMove(val key: String) {
     WALK("walk"),
     BIKE("bike"),
     SWIM("swim"),
+    NONE("none"),
 }
 
 sealed interface FigurePathCommand

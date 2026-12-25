@@ -114,7 +114,7 @@ class ExerciseRepositoryTest {
             val firstItem = repository.own.first().first { it.id == first }
             assertNull(firstItem.group)
             assertEquals(SetKind.TIME, firstItem.kind)
-            assertEquals("yoga", firstItem.move)
+            assertEquals("none", firstItem.move)
             assertTrue(firstItem.own)
 
             val secondItem = repository.own.first().first { it.id == second }
@@ -128,25 +128,25 @@ class ExerciseRepositoryTest {
     }
 
     @Test
-    fun defaultMoveFollowsTheMuscleGroup() = runTest {
+    fun moveIsNoneWithoutFigureForEveryGroupAndActivity() = runTest {
         val db = open()
         try {
             val repository = ExerciseRepository(db)
-            val expected = mapOf(
-                MuscleGroup.BACK to "row",
-                MuscleGroup.CHEST to "bench",
-                MuscleGroup.LEGS to "squat",
-                MuscleGroup.SHOULDERS to "press",
-                MuscleGroup.ARMS to "curl",
-                MuscleGroup.ABS to "plank",
-                MuscleGroup.CARDIO to "squat",
-            )
-            for ((group, move) in expected) {
+            val ids = mutableListOf<String>()
+            for (group in MuscleGroup.entries) {
                 val id = repository.create(exercise(name = "Своё ${group.name}", group = group))
+                ids += id
                 val item = repository.own.first().first { it.id == id }
-                assertEquals(move, item.move, group.name)
+                assertEquals("none", item.move, group.name)
                 assertEquals(SetKind.WEIGHT_REPS, item.kind, group.name)
+                assertNull(db.exerciseDao().byId(id)?.figure, group.name)
             }
+            val activityId = repository.create(activity(name = "Своё занятие"))
+            ids += activityId
+            val own = repository.own.first().associateBy { it.id }
+            assertEquals("none", own.getValue(activityId).move)
+            assertEquals(listOf("none"), ids.map { own.getValue(it).move }.distinct())
+            assertNull(db.exerciseDao().byId(activityId)?.figure)
         } finally {
             db.close()
         }
@@ -199,13 +199,13 @@ class ExerciseRepositoryTest {
             val own = repository.own.first().associateBy { it.id }
             val exercise = assertNotNull(own["own:exercise"])
             assertEquals(SetKind.WEIGHT_REPS, exercise.kind)
-            assertEquals("press", exercise.move)
+            assertEquals("none", exercise.move)
             assertNull(exercise.group)
             assertNull(exercise.color)
 
             val activity = assertNotNull(own["own:activity"])
             assertEquals(SetKind.TIME, activity.kind)
-            assertEquals("yoga", activity.move)
+            assertEquals("none", activity.move)
             assertEquals(MuscleGroup.BACK, activity.group)
             assertEquals(ProgramColor(0x1F3FD6), activity.color)
         } finally {

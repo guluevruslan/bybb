@@ -138,6 +138,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.workout_cancelled
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_note_title
 import io.github.guluevruslan.bybb.ui.home.HomeScreen
 import io.github.guluevruslan.bybb.ui.home.figureMove
+import io.github.guluevruslan.bybb.ui.home.firstFigureMove
 import io.github.guluevruslan.bybb.ui.home.formatDate
 import io.github.guluevruslan.bybb.ui.home.homeState
 import io.github.guluevruslan.bybb.ui.history.HistoryScreen
@@ -1424,9 +1425,15 @@ fun BybbApp(
                             val editState = EditProgramState(
                                 name = state.name,
                                 color = state.color,
-                                move = state.items.firstNotNullOfOrNull { draft ->
-                                    library.byId(draft.exerciseId)?.let { figureMove(it.move) }
-                                } ?: FigureMove.PRESS,
+                                move = if (state.items.isEmpty()) {
+                                    FigureMove.PRESS
+                                } else {
+                                    firstFigureMove(
+                                        state.items.map { draft ->
+                                            library.byId(draft.exerciseId)?.let { figureMove(it.move) }
+                                        },
+                                    )
+                                },
                                 items = state.items.mapNotNull { draft ->
                                     val entry = library.byId(draft.exerciseId) ?: return@mapNotNull null
                                     ReorderItem(id = draft.exerciseId, name = entry.name(localeLanguage))

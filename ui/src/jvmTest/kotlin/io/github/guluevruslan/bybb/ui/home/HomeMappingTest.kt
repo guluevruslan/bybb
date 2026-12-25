@@ -13,6 +13,7 @@ import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.Workout
+import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -42,6 +43,19 @@ class HomeMappingTest {
         schedule = schedule,
         items = items,
         lastWorkout = lastWorkout,
+    )
+
+    private fun ownExercise(id: String, move: String) = CatalogExercise(
+        id = id,
+        section = CatalogSection.EXERCISE,
+        group = MuscleGroup.BACK,
+        kind = SetKind.WEIGHT_REPS,
+        equipment = Equipment.NONE,
+        move = move,
+        nameEn = "Своё упражнение",
+        nameRu = "Своё упражнение",
+        synonyms = emptyList(),
+        own = true,
     )
 
     private fun item(exerciseId: String) = ProgramItem(
@@ -81,7 +95,7 @@ class HomeMappingTest {
             listOf(ProgramColor(0xFFC61A), ProgramColor.MAIN.first(), ProgramColor.MAIN.first(), ProgramColor.MAIN.first()),
             state.programs.map { it.color },
         )
-        assertEquals(List(4) { FigureMove.PRESS }, state.programs.map { it.move })
+        assertEquals(List(4) { FigureMove.NONE }, state.programs.map { it.move })
 
         // Thursday today: the next weekly day is today at 19:00.
         assertEquals(
@@ -145,19 +159,86 @@ class HomeMappingTest {
     }
 
     @Test
-    fun cardFigureFallsBackToPressForUnknownOrMissingItem() {
+    fun cardFigureUsesTheFirstItemWithAPicture() {
+        val own = ownExercise(id = "own:no-picture", move = "none")
+        val customLibrary = ExerciseLibrary(listOf(own))
         val state = homeState(
             listOf(
                 program("unknown", items = listOf(item("unknown-id"), item("squat"))),
                 program("missing", items = emptyList()),
+                program("ownThenCurl", items = listOf(item("own:no-picture"), item("curl"))),
+                program("onlyOwn", items = listOf(item("own:no-picture"))),
             ),
             today,
-            library,
+            customLibrary,
         )
         assertEquals(
-            listOf(FigureMove.PRESS, FigureMove.PRESS),
+            listOf(FigureMove.SQUAT, FigureMove.NONE, FigureMove.CURL, FigureMove.NONE),
             state.programs.map { it.move },
         )
+    }
+
+    @Test
+    fun runningWorkoutFigureUsesTheFirstExerciseWithAPicture() {
+        val own = ownExercise(id = "own:no-picture", move = "none")
+        val customLibrary = ExerciseLibrary(listOf(own))
+        fun workout(vararg exerciseIds: String) = Workout(
+            id = "w1",
+            programId = "p1",
+            name = "Тренировка",
+            color = ProgramColor.MAIN.first(),
+            startedAt = Instant.parse("2026-12-24T18:00:00Z"),
+            note = "",
+            rest = RestTimer(),
+            items = exerciseIds.mapIndexed { index, exerciseId ->
+                WorkoutItem(
+                    id = "item-$index",
+                    exerciseId = exerciseId,
+                    restSeconds = null,
+                    weightStepGrams = null,
+                    prepSeconds = null,
+                    plannedMinutes = null,
+                    done = index == 0,
+                    sets = emptyList(),
+                    last = null,
+                )
+            },
+        )
+
+        val withPicture = homeState(
+            listOf(program("p1", items = listOf(item("own:no-picture"), item("squat")))),
+            today,
+            customLibrary,
+            running = workout("unknown-id", "own:no-picture", "squat"),
+        )
+        assertEquals(FigureMove.SQUAT, withPicture.running?.move)
+
+        val withoutPicture = homeState(
+            listOf(program("p1", items = listOf(item("own:no-picture")))),
+            today,
+            customLibrary,
+            running = workout("own:no-picture", "unknown-id"),
+        )
+        assertEquals(FigureMove.NONE, withoutPicture.running?.move)
+    }
+
+    @Test
+    fun figureMoveMapsKeysAndFallsBackToNone() {
+        assertEquals(FigureMove.ROW, figureMove("row"))
+        assertEquals(FigureMove.YOGA, figureMove("yoga"))
+        assertEquals(FigureMove.NONE, figureMove("none"))
+        assertEquals(FigureMove.NONE, figureMove(null))
+        assertEquals(FigureMove.NONE, figureMove("unknown"))
+    }
+
+    @Test
+    fun firstFigureMoveSkipsNoneAndMissingMoves() {
+        assertEquals(
+            FigureMove.CURL,
+            firstFigureMove(listOf(null, FigureMove.NONE, FigureMove.CURL, FigureMove.ROW)),
+        )
+        assertEquals(FigureMove.NONE, firstFigureMove(listOf(null, FigureMove.NONE)))
+        assertEquals(FigureMove.NONE, firstFigureMove(emptyList()))
     }
 
     @Test

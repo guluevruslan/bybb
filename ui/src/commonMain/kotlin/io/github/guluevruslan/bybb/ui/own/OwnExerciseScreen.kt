@@ -73,6 +73,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.own_name_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.own_set_kind
 import io.github.guluevruslan.bybb.ui.generated.resources.own_similar_move
 import io.github.guluevruslan.bybb.ui.generated.resources.section_exercises
+import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.item.muscleGroupLabel
 import io.github.guluevruslan.bybb.ui.program.ProgramColorBlock
 import io.github.guluevruslan.bybb.ui.program.ProgramFormScaffold
@@ -86,6 +87,9 @@ private fun ProgramColor.toUiColor(): Color = Color(0xFF000000L or rgb.toLong())
 
 private fun figureMoveOrNull(key: String?): FigureMove? =
     key?.let { value -> FigureMove.entries.firstOrNull { it.key == value } }
+
+internal fun similarMoveChoices(section: CatalogSection): List<CatalogExercise> =
+    Catalog.all.filter { it.section == section && figureMove(it.move) != FigureMove.NONE }
 
 private fun Modifier.bleedHorizontally(horizontal: Dp): Modifier = layout { measurable, constraints ->
     val bleed = horizontal.roundToPx()
@@ -300,7 +304,7 @@ private fun MovesRow(
     val colors = BybbTheme.colors
     val language = Locale.current.language
     val section = if (draft.activity) CatalogSection.ACTIVITY else CatalogSection.EXERCISE
-    val entries = Catalog.all.filter { it.section == section }
+    val entries = similarMoveChoices(section)
     Row(
         modifier = Modifier
             .bleedHorizontally(16.dp)
@@ -331,7 +335,7 @@ private fun MoveTile(
     borderColor: Color,
 ) {
     val colors = BybbTheme.colors
-    val move = figureMoveOrNull(entry.move) ?: FigureMove.PRESS
+    val move = figureMove(entry.move)
     Box(
         modifier = Modifier
             .size(66.dp)

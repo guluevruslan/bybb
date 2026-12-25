@@ -291,20 +291,7 @@ class BybbAppTest {
                 group = if (activity) null else new.group,
                 kind = if (activity) SetKind.TIME else new.kind,
                 equipment = Equipment.NONE,
-                move = new.move ?: if (activity) {
-                    "yoga"
-                } else {
-                    when (new.group) {
-                        MuscleGroup.BACK -> "row"
-                        MuscleGroup.CHEST -> "bench"
-                        MuscleGroup.LEGS -> "squat"
-                        MuscleGroup.SHOULDERS -> "press"
-                        MuscleGroup.ARMS -> "curl"
-                        MuscleGroup.ABS -> "plank"
-                        MuscleGroup.CARDIO -> "squat"
-                        null -> "press"
-                    }
-                },
+                move = new.move ?: "none",
                 nameEn = new.name,
                 nameRu = new.name,
                 synonyms = emptyList(),

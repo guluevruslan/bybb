@@ -286,13 +286,18 @@ class WorkoutAddTest {
     private val noPrograms = MutableStateFlow(emptyList<Program>())
     private val noNotes = MutableStateFlow(emptyMap<String, String>())
 
-    private fun ownEntry(id: String, name: String, own: Boolean = true) = CatalogExercise(
+    private fun ownEntry(
+        id: String,
+        name: String,
+        own: Boolean = true,
+        move: String = "row",
+    ) = CatalogExercise(
         id = id,
         section = CatalogSection.EXERCISE,
         group = MuscleGroup.BACK,
         kind = SetKind.WEIGHT_REPS,
         equipment = Equipment.NONE,
-        move = "row",
+        move = move,
         nameEn = name,
         nameRu = name,
         synonyms = emptyList(),
@@ -329,7 +334,7 @@ class WorkoutAddTest {
         var createdOwn = 0
         val createExercise: suspend (NewExercise) -> String = { new ->
             val id = "own:${createdOwn++}"
-            ownFlow.value = listOf(ownEntry(id, new.name)) + ownFlow.value
+            ownFlow.value = listOf(ownEntry(id, new.name, move = new.move ?: "none")) + ownFlow.value
             id
         }
         val state = AppState().apply { openWorkout(workout.id) }

@@ -62,7 +62,7 @@ private fun ExerciseEntity.toCatalogExercise(): CatalogExercise {
         group = muscleGroup,
         kind = if (activity) SetKind.TIME else kind ?: SetKind.WEIGHT_REPS,
         equipment = Equipment.NONE,
-        move = figure ?: defaultMove(section, muscleGroup),
+        move = figure ?: NO_FIGURE_MOVE,
         nameEn = name,
         nameRu = name,
         synonyms = emptyList(),
@@ -71,16 +71,4 @@ private fun ExerciseEntity.toCatalogExercise(): CatalogExercise {
     )
 }
 
-private fun defaultMove(section: CatalogSection, group: MuscleGroup?): String {
-    if (section == CatalogSection.ACTIVITY) return "yoga"
-    return when (group) {
-        MuscleGroup.BACK -> "row"
-        MuscleGroup.CHEST -> "bench"
-        MuscleGroup.LEGS -> "squat"
-        MuscleGroup.SHOULDERS -> "press"
-        MuscleGroup.ARMS -> "curl"
-        MuscleGroup.ABS -> "plank"
-        MuscleGroup.CARDIO -> "squat"
-        null -> "press"
-    }
-}
+private const val NO_FIGURE_MOVE = "none"

@@ -18,10 +18,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import kotlin.math.min
 
 data class FigureColors(
@@ -40,8 +43,8 @@ fun Figure(
     contentDescription: String? = null,
     t: Float? = null,
 ) {
-    if (!animated || t != null) {
-        val phase = t ?: 0f
+    if (!animated || t != null || move == FigureMove.NONE) {
+        val phase = if (move == FigureMove.NONE) 0f else (t ?: 0f)
         FigureCanvas(move, colors, contentDescription, modifier) { phase }
     } else {
         val transition = rememberInfiniteTransition(label = "figure")
@@ -79,8 +82,36 @@ private fun FigureCanvas(
             .then(semanticsModifier)
             .clipToBounds(),
     ) {
-        val geometry = figureGeometry(move, phase())
-        drawFigure(geometry, colors)
+        if (move == FigureMove.NONE) {
+            drawPlaceholder(colors)
+        } else {
+            val geometry = figureGeometry(move, phase())
+            drawFigure(geometry, colors)
+        }
+    }
+}
+
+private fun DrawScope.drawPlaceholder(colors: FigureColors) {
+    val side = min(size.width, size.height)
+    val iconSize = side / 2f
+    if (iconSize <= 0f) return
+    val iconScale = iconSize / 24f
+    val left = (size.width - iconSize) / 2f
+    val top = (size.height - iconSize) / 2f
+    val path = PathParser().parsePathString(BybbIconKind.BARBELL.path).toPath()
+    withTransform({
+        translate(left, top)
+        scale(iconScale, iconScale, pivot = Offset.Zero)
+    }) {
+        drawPath(
+            path = path,
+            color = colors.body,
+            style = Stroke(
+                width = 2.2f,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round,
+            ),
+        )
     }
 }
 
