@@ -74,41 +74,78 @@ fun FoodHost(
             mealsLoaded = true
         }
     }
+    var normsLoaded by remember(source) { mutableStateOf(false) }
     var norms by remember { mutableStateOf(emptyList<Norm>()) }
-    LaunchedEffect(source.norms) {
-        source.norms.collect { norms = it }
+    LaunchedEffect(source) {
+        source.norms.collect {
+            norms = it
+            normsLoaded = true
+        }
     }
+    var mealListsLoaded by remember(source) { mutableStateOf(false) }
     var mealLists by remember { mutableStateOf(emptyList<MealList>()) }
-    LaunchedEffect(source.mealLists) {
-        source.mealLists.collect { mealLists = it }
+    LaunchedEffect(source) {
+        source.mealLists.collect {
+            mealLists = it
+            mealListsLoaded = true
+        }
     }
+    var productsLoaded by remember(source) { mutableStateOf(false) }
     var products by remember { mutableStateOf(emptyList<OwnProduct>()) }
-    LaunchedEffect(source.products) {
-        source.products.collect { products = it }
+    LaunchedEffect(source) {
+        source.products.collect {
+            products = it
+            productsLoaded = true
+        }
     }
+    var dishesLoaded by remember(source) { mutableStateOf(false) }
     var dishes by remember { mutableStateOf(emptyList<Dish>()) }
-    LaunchedEffect(source.dishes) {
-        source.dishes.collect { dishes = it }
+    LaunchedEffect(source) {
+        source.dishes.collect {
+            dishes = it
+            dishesLoaded = true
+        }
+    }
+    var trainingLoaded by remember(source) { mutableStateOf(false) }
+    var trainingDays by remember(source) {
+        mutableStateOf<(LocalDate) -> Boolean>({ _: LocalDate -> false })
+    }
+    LaunchedEffect(source) {
+        source.trainingDays.collect {
+            trainingDays = it
+            trainingLoaded = true
+        }
     }
 
     val screen = state.screen ?: if (mode == null) FoodScreen.FIRST else FoodScreen.DIARY
     val selectedDay = state.currentDay(today)
+    var dayLoaded by remember(source) { mutableStateOf(false) }
     var dayData by remember { mutableStateOf<FoodDay?>(null) }
     LaunchedEffect(source, selectedDay) {
         dayData = null
+        dayLoaded = false
         try {
-            source.day(selectedDay).collect { dayData = it }
+            source.day(selectedDay).collect {
+                if (it.day == selectedDay) {
+                    dayData = it
+                    dayLoaded = true
+                }
+            }
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            Unit
+            dayData = null
+            dayLoaded = false
+            onMessage(saveFailed)
         }
     }
+    var previousLoaded by remember(source) { mutableStateOf(false) }
     var previousDate by remember { mutableStateOf<LocalDate?>(null) }
     var previousData by remember { mutableStateOf<FoodDay?>(null) }
     LaunchedEffect(source, selectedDay) {
         previousDate = null
         previousData = null
+        previousLoaded = false
         val prev = try {
             source.previousDay(selectedDay)
         } catch (error: CancellationException) {
@@ -116,14 +153,19 @@ fun FoodHost(
         } catch (_: Exception) {
             null
         }
-        if (prev != null) {
+        if (prev == null) {
+            previousLoaded = true
+        } else {
             previousDate = prev
             try {
-                source.day(prev).collect { previousData = it }
+                source.day(prev).collect {
+                    previousData = it
+                    previousLoaded = true
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                Unit
+                previousLoaded = true
             }
         }
     }
@@ -160,7 +202,7 @@ fun FoodHost(
         choice = day.choice,
         saved = day.saved,
         norms = norms,
-        isTraining = { false },
+        isTraining = trainingDays,
         counting = mode == FoodMode.NORM,
     )
     val view = diaryView(
@@ -175,6 +217,14 @@ fun FoodHost(
         dishes = dishes,
         language = language,
     )
+    val contentReady = dayLoaded &&
+        normsLoaded &&
+        mealListsLoaded &&
+        productsLoaded &&
+        dishesLoaded &&
+        trainingLoaded &&
+        mealsLoaded &&
+        previousLoaded
 
     fun saveMeals() {
         if (!state.canDone()) return
@@ -231,6 +281,7 @@ fun FoodHost(
     }
 
     fun copyMeal(meal: String) {
+        if (!contentReady) return
         val from = previousDate ?: return
         val toDay = selectedDay
         runWrite {
@@ -263,6 +314,7 @@ fun FoodHost(
     }
 
     fun skipMeal(meal: String) {
+        if (!contentReady) return
         val toDay = selectedDay
         val skipped = day.skippedMeals
         runWrite {
@@ -271,6 +323,7 @@ fun FoodHost(
     }
 
     fun returnMeal(meal: String) {
+        if (!contentReady) return
         val toDay = selectedDay
         val skipped = day.skippedMeals.filterNot { it.trim().equals(meal.trim(), ignoreCase = true) }
         runWrite {
@@ -279,6 +332,7 @@ fun FoodHost(
     }
 
     fun confirmAddMeal() {
+        if (!contentReady) return
         val name = state.validateAddMeal(view.usedMeals) ?: return
         val toDay = selectedDay
         val meals = view.plannedMeals + name
@@ -334,6 +388,7 @@ fun FoodHost(
                     }
                     FoodDiaryScreen(
                         view = view,
+                        contentReady = contentReady,
                         expanded = state.expandedMeals,
                         undoVisible = state.undoIds.isNotEmpty(),
                         addSheetOpen = addSheetOpen,

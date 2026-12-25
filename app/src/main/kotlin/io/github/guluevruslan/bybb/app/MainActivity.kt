@@ -51,10 +51,12 @@ import io.github.guluevruslan.bybb.ui.SettingActions
 import io.github.guluevruslan.bybb.ui.WorkoutActions
 import io.github.guluevruslan.bybb.ui.body.BodyActions
 import io.github.guluevruslan.bybb.ui.food.FoodSource
+import io.github.guluevruslan.bybb.ui.food.trainingDaysRule
 import io.github.guluevruslan.bybb.ui.rememberAppState
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -397,6 +399,12 @@ class MainActivity : ComponentActivity() {
                     countEntries = app.food::countEntries,
                     norms = app.norms.norms,
                     mealLists = app.norms.mealLists,
+                    trainingDays = combine(
+                        app.programs.programs,
+                        app.workouts.history,
+                    ) { programList, history ->
+                        trainingDaysRule(app.todayDate(), programList, history)
+                    },
                     mode = app.norms.mode,
                     plainMeals = app.norms.plainMeals,
                     saveNorm = app.norms::saveNorm,

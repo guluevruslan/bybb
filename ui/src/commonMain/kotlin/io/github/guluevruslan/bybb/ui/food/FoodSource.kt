@@ -71,6 +71,7 @@ data class FoodSource(
     },
     val norms: Flow<List<Norm>> = flowOf(emptyList()),
     val mealLists: Flow<List<MealList>> = flowOf(emptyList()),
+    val trainingDays: Flow<(LocalDate) -> Boolean> = flowOf({ _: LocalDate -> false }),
     val mode: Flow<FoodMode?> = flowOf(null),
     val plainMeals: Flow<List<String>> = flowOf(emptyList()),
     val saveNorm: suspend (String?, String, Int, Macros, String, NormDays, Boolean) -> String =

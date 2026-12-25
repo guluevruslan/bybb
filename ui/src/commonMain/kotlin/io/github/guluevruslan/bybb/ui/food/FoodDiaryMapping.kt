@@ -133,28 +133,33 @@ private fun gramsText(amount: Int, language: String): String {
     return "$number ${if (isRussian(language)) "г" else "g"}"
 }
 
-private data class UnitForms(val one: String, val few: String, val many: String)
+private data class UnitForms(
+    val one: String,
+    val few: String,
+    val many: String,
+    val fraction: String,
+)
 
 private fun russianForms(kind: FoodUnitKind): UnitForms = when (kind) {
-    FoodUnitKind.PIECE -> UnitForms("штука", "штуки", "штук")
-    FoodUnitKind.SLICE -> UnitForms("ломтик", "ломтика", "ломтиков")
-    FoodUnitKind.TABLESPOON -> UnitForms("столовая ложка", "столовые ложки", "столовых ложек")
-    FoodUnitKind.TEASPOON -> UnitForms("чайная ложка", "чайные ложки", "чайных ложек")
-    FoodUnitKind.GLASS -> UnitForms("стакан", "стакана", "стаканов")
-    FoodUnitKind.CUP -> UnitForms("чашка", "чашки", "чашек")
-    FoodUnitKind.PORTION -> UnitForms("порция", "порции", "порций")
-    FoodUnitKind.GRAM -> UnitForms("г", "г", "г")
+    FoodUnitKind.PIECE -> UnitForms("штука", "штуки", "штук", "штуки")
+    FoodUnitKind.SLICE -> UnitForms("ломтик", "ломтика", "ломтиков", "ломтика")
+    FoodUnitKind.TABLESPOON -> UnitForms("столовая ложка", "столовые ложки", "столовых ложек", "столовой ложки")
+    FoodUnitKind.TEASPOON -> UnitForms("чайная ложка", "чайные ложки", "чайных ложек", "чайной ложки")
+    FoodUnitKind.GLASS -> UnitForms("стакан", "стакана", "стаканов", "стакана")
+    FoodUnitKind.CUP -> UnitForms("чашка", "чашки", "чашек", "чашки")
+    FoodUnitKind.PORTION -> UnitForms("порция", "порции", "порций", "порции")
+    FoodUnitKind.GRAM -> UnitForms("г", "г", "г", "г")
 }
 
 private fun englishForms(kind: FoodUnitKind): UnitForms = when (kind) {
-    FoodUnitKind.PIECE -> UnitForms("piece", "pieces", "pieces")
-    FoodUnitKind.SLICE -> UnitForms("slice", "slices", "slices")
-    FoodUnitKind.TABLESPOON -> UnitForms("tablespoon", "tablespoons", "tablespoons")
-    FoodUnitKind.TEASPOON -> UnitForms("teaspoon", "teaspoons", "teaspoons")
-    FoodUnitKind.GLASS -> UnitForms("glass", "glasses", "glasses")
-    FoodUnitKind.CUP -> UnitForms("cup", "cups", "cups")
-    FoodUnitKind.PORTION -> UnitForms("portion", "portions", "portions")
-    FoodUnitKind.GRAM -> UnitForms("g", "g", "g")
+    FoodUnitKind.PIECE -> UnitForms("piece", "pieces", "pieces", "pieces")
+    FoodUnitKind.SLICE -> UnitForms("slice", "slices", "slices", "slices")
+    FoodUnitKind.TABLESPOON -> UnitForms("tablespoon", "tablespoons", "tablespoons", "tablespoons")
+    FoodUnitKind.TEASPOON -> UnitForms("teaspoon", "teaspoons", "teaspoons", "teaspoons")
+    FoodUnitKind.GLASS -> UnitForms("glass", "glasses", "glasses", "glasses")
+    FoodUnitKind.CUP -> UnitForms("cup", "cups", "cups", "cups")
+    FoodUnitKind.PORTION -> UnitForms("portion", "portions", "portions", "portions")
+    FoodUnitKind.GRAM -> UnitForms("g", "g", "g", "g")
 }
 
 private fun russianPlural(count: Int, forms: UnitForms): String {
@@ -186,7 +191,7 @@ fun countText(units: List<FoodUnit>, amount: Int, language: String): String {
     val fraction = count % 100
     val forms = if (ru) russianForms(unit.kind) else englishForms(unit.kind)
     val word = if (fraction != 0) {
-        if (ru) forms.few else englishPlural(2, forms)
+        if (ru) forms.fraction else englishPlural(2, forms)
     } else {
         if (ru) russianPlural(whole, forms) else englishPlural(whole, forms)
     }
@@ -289,7 +294,7 @@ private fun entryLine(
 
 private fun productCountText(count: Int, language: String): String {
     if (isRussian(language)) {
-        val forms = UnitForms("продукт", "продукта", "продуктов")
+        val forms = UnitForms("продукт", "продукта", "продуктов", "продуктов")
         return "Без БЖУ: $count ${russianPlural(count, forms)}"
     }
     val word = if (count == 1) "product" else "products"
@@ -397,10 +402,11 @@ fun diaryView(
         .sortedBy { it.position }
         .groupBy { mealKey(it.meal) }
     val isPast = day < today
-    val copyPrefix = if (isPast) {
-        if (ru) "Как накануне" else "Like the day before"
-    } else {
-        if (ru) "Как вчера" else "Like yesterday"
+    val adjacentPrevious = previous != null && previous.day == dayBefore(day)
+    val copyPrefix = when {
+        adjacentPrevious && isPast -> if (ru) "Как накануне" else "Like the day before"
+        adjacentPrevious -> if (ru) "Как вчера" else "Like yesterday"
+        else -> if (ru) "Как в прошлый раз" else "Like last time"
     }
 
     val macros = shortMacroNames(language)

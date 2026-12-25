@@ -95,6 +95,7 @@ private fun normColor(rgb: Int?): Color =
 @Composable
 internal fun FoodDiaryScreen(
     view: DiaryView,
+    contentReady: Boolean,
     expanded: Set<String>,
     undoVisible: Boolean,
     addSheetOpen: Boolean,
@@ -276,45 +277,47 @@ internal fun FoodDiaryScreen(
                         .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    DayCard(card = view.card, barColors = barColors)
-                    for (meal in view.meals) {
-                        val key = meal.name.trim().lowercase()
-                        MealBlock(
-                            meal = meal,
-                            expanded = key in expanded,
-                            onToggle = { onToggleMeal(meal.name) },
-                            onEdit = { onEditMeal(meal.name) },
-                            onAddFood = { onAddFood(meal.name) },
-                            onCopy = { onCopyMeal(meal.name) },
-                            onSkip = { onSkipMeal(meal.name) },
-                            onReturn = { onReturnMeal(meal.name) },
-                            onEntry = onEntry,
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .clickable(role = Role.Button, onClick = onAddMealOpen),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        BybbIcon(
-                            icon = BybbIconKind.PLUS,
-                            contentDescription = null,
-                            size = 24.dp,
-                            color = colors.primaryText,
-                        )
-                        Text(
-                            text = stringResource(Res.string.food_add_meal),
-                            style = TextStyle(
-                                fontFamily = typography.bodyFont,
-                                fontWeight = FontWeight.W700,
-                                fontSize = 16.sp,
-                                lineHeight = 21.6.sp,
-                            ),
-                            color = colors.primaryText,
-                        )
+                    if (contentReady) {
+                        DayCard(card = view.card, barColors = barColors)
+                        for (meal in view.meals) {
+                            val key = meal.name.trim().lowercase()
+                            MealBlock(
+                                meal = meal,
+                                expanded = key in expanded,
+                                onToggle = { onToggleMeal(meal.name) },
+                                onEdit = { onEditMeal(meal.name) },
+                                onAddFood = { onAddFood(meal.name) },
+                                onCopy = { onCopyMeal(meal.name) },
+                                onSkip = { onSkipMeal(meal.name) },
+                                onReturn = { onReturnMeal(meal.name) },
+                                onEntry = onEntry,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .clickable(role = Role.Button, onClick = onAddMealOpen),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            BybbIcon(
+                                icon = BybbIconKind.PLUS,
+                                contentDescription = null,
+                                size = 24.dp,
+                                color = colors.primaryText,
+                            )
+                            Text(
+                                text = stringResource(Res.string.food_add_meal),
+                                style = TextStyle(
+                                    fontFamily = typography.bodyFont,
+                                    fontWeight = FontWeight.W700,
+                                    fontSize = 16.sp,
+                                    lineHeight = 21.6.sp,
+                                ),
+                                color = colors.primaryText,
+                            )
+                        }
                     }
                 }
             }
@@ -699,8 +702,11 @@ private fun MealBlock(
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 52.dp)
-                            .clickable(role = Role.Button, onClick = onToggle)
-                            .semantics { contentDescription = expandLabel },
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = expandLabel,
+                                onClick = onToggle,
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {

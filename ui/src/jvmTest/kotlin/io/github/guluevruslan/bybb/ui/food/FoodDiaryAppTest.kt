@@ -30,8 +30,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.datetime.LocalDate
 
 class FoodDiaryAppTest {
@@ -92,12 +95,16 @@ class FoodDiaryAppTest {
         val mealListsFlow = MutableStateFlow(emptyList<MealList>())
         val productsFlow = MutableStateFlow(emptyList<OwnProduct>())
         val dishesFlow = MutableStateFlow(emptyList<Dish>())
+        val trainingDaysFlow = MutableStateFlow<(LocalDate) -> Boolean>({ _: LocalDate -> false })
         private val dayFlows = mutableMapOf<LocalDate, MutableStateFlow<FoodDay>>()
         val previous = mutableMapOf<LocalDate, LocalDate?>()
         val calls = mutableListOf<String>()
         val copied = mutableListOf<String>()
         var failNext = false
         private var nextId = 1
+        val lateDays = mutableSetOf<LocalDate>()
+        val failingDays = mutableSetOf<LocalDate>()
+        private val dayGates = mutableMapOf<LocalDate, CompletableDeferred<Unit>>()
 
         private fun emptyDay(day: LocalDate) = FoodDay(day, emptyList(), null, null, emptyList(), null)
 
@@ -108,6 +115,10 @@ class FoodDiaryAppTest {
             flowFor(data.day).value = data
         }
 
+        fun releaseDay(day: LocalDate) {
+            dayGates.getOrPut(day) { CompletableDeferred() }.complete(Unit)
+        }
+
         private fun maybeFail() {
             if (failNext) {
                 failNext = false
@@ -115,7 +126,16 @@ class FoodDiaryAppTest {
             }
         }
 
-        private val dayFlow: (LocalDate) -> Flow<FoodDay> = { day -> flowFor(day) }
+        private val dayFlow: (LocalDate) -> Flow<FoodDay> = { day ->
+            when {
+                day in failingDays -> flow { throw IllegalStateException("Day failed") }
+                day in lateDays -> flow {
+                    dayGates.getOrPut(day) { CompletableDeferred() }.await()
+                    emitAll(flowFor(day))
+                }
+                else -> flowFor(day)
+            }
+        }
 
         val source = FoodSource(
             products = productsFlow,
@@ -177,6 +197,7 @@ class FoodDiaryAppTest {
             plainMeals = plainMealsFlow,
             norms = normsFlow,
             mealLists = mealListsFlow,
+            trainingDays = trainingDaysFlow,
         )
     }
 
@@ -389,13 +410,17 @@ class FoodDiaryAppTest {
         food.setDay(dayWith(today, listOf(entry("a", today, "Завтрак", "Каша", grams(200)))))
         val h = Harness(food)
         try {
-            h.waitForDesc("Завтрак: раскрыть")
+            h.waitForText("Завтрак", prefix = true)
             assertTrue(h.scene.dnodes().none { node -> node.dtext().startsWith("Каша") })
-            h.clickDesc("Завтрак: раскрыть")
+            assertTrue(h.scene.dnodes().none { node -> node.ddesc() == "Завтрак: раскрыть" })
+            val row = h.scene.dnodeByText("Завтрак", prefix = true)
+            assertTrue(row.dtext().contains("200 ккал"))
+            h.clock.settle(h.scene)
+            h.clickText("Завтрак", prefix = true)
             h.waitForText("Каша", prefix = true)
             assertTrue(h.state.isMealOpen("Завтрак"))
             h.clock.settle(h.scene)
-            h.clickDesc("Завтрак: свернуть")
+            h.clickText("Завтрак", prefix = true)
             h.waitUntil { h.scene.dnodes().none { node -> node.dtext().startsWith("Каша") } }
             assertFalse(h.state.isMealOpen("Завтрак"))
 
@@ -469,6 +494,108 @@ class FoodDiaryAppTest {
     }
 
     @Test
+    fun trainingDayNormShowsItsOwnPill(): Unit = withLocale(ru) {
+        val food = FakeDiary()
+        val usual = Norm("n1", "Обычная", 0x1F3FD6, Macros(140, 70, 230), "ml1", NormDays.EveryDay, 1L)
+        val training = Norm(
+            "n2",
+            "Тренировочная",
+            0xFFC61A,
+            Macros(160, 60, 300),
+            "ml1",
+            NormDays.ByTraining(training = true, rest = false),
+            2L,
+        )
+        food.normsFlow.value = listOf(usual, training)
+        food.modeFlow.value = FoodMode.NORM
+        food.trainingDaysFlow.value = { day -> day == today }
+        val h = Harness(food)
+        try {
+            h.waitForText("Сегодня")
+            h.waitForText("Тренировочная")
+            assertTrue(h.scene.dnodes().none { it.dtext() == "Обычная" })
+
+            h.clickDesc("Предыдущий день")
+            h.waitForText("Вчера")
+            h.waitForText("Обычная")
+            assertTrue(h.scene.dnodes().none { it.dtext() == "Тренировочная" })
+
+            h.clock.settle(h.scene)
+            food.trainingDaysFlow.value = { day -> day == yesterday }
+            h.waitForText("Тренировочная")
+            assertTrue(h.scene.dnodes().none { it.dtext() == "Обычная" })
+
+            h.clock.settle(h.scene)
+            h.clickDesc("Следующий день")
+            h.waitForText("Сегодня")
+            h.waitForText("Обычная")
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun lateDayFlowShowsSlotsOnlyAfterDataArrives(): Unit = withLocale(ru) {
+        val food = FakeDiary()
+        food.lateDays += today
+        food.setDay(dayWith(today, listOf(entry("a", today, "Завтрак", "Каша", grams(200)))))
+        val h = Harness(food)
+        try {
+            h.waitForText("Сегодня")
+            h.clock.settle(h.scene)
+            assertTrue(h.scene.dnodes().any { it.ddesc() == "Предыдущий день" })
+            assertTrue(h.scene.dnodes().none { it.dtext() == "Съедено" })
+            assertTrue(h.scene.dnodes().none { it.dtext() == "Ещё не записан" })
+            assertTrue(h.scene.dnodes().none { it.dtext() == "Приём пищи" })
+
+            food.releaseDay(today)
+            h.waitForText("Съедено")
+            h.waitForText("Завтрак", prefix = true)
+        } finally {
+            h.close()
+        }
+
+        val food2 = FakeDiary()
+        food2.setDay(dayWith(today, listOf(entry("a", today, "Завтрак", "Каша", grams(200)))))
+        food2.setDay(dayWith(yesterday, listOf(entry("b", yesterday, "Обед", "Борщ", grams(300)))))
+        food2.lateDays += yesterday
+        val h2 = Harness(food2)
+        try {
+            h2.waitForText("Съедено")
+            h2.waitForText("Завтрак", prefix = true)
+            h2.clickDesc("Предыдущий день")
+            h2.waitForText("Вчера")
+            h2.clock.settle(h2.scene)
+            assertTrue(h2.scene.dnodes().none { it.dtext() == "Съедено" })
+            assertTrue(h2.scene.dnodes().none { it.dtext().startsWith("Завтрак") })
+            assertTrue(h2.scene.dnodes().none { it.dtext().startsWith("Обед") })
+
+            food2.releaseDay(yesterday)
+            h2.waitForText("Съедено")
+            h2.waitForText("Обед", prefix = true)
+        } finally {
+            h2.close()
+        }
+    }
+
+    @Test
+    fun dayErrorShowsTheMessageOnceAndKeepsTheDayHidden(): Unit = withLocale(ru) {
+        val food = FakeDiary()
+        food.failingDays += today
+        val h = Harness(food)
+        try {
+            h.waitForText("Сегодня")
+            h.waitUntil { h.messages.isNotEmpty() }
+            h.clock.settle(h.scene)
+            assertEquals(listOf("Не удалось сохранить изменения"), h.messages)
+            assertTrue(h.scene.dnodes().none { it.dtext() == "Съедено" })
+            assertTrue(h.scene.dnodes().none { it.dtext() == "Ещё не записан" })
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
     fun restoreKeepsPastDayOpenMealAndSheetInput(): Unit = withLocale(ru) {
         val food = FakeDiary()
         food.previous[yesterday] = dayBefore
@@ -480,9 +607,9 @@ class FoodDiaryAppTest {
             h.waitForText("Сегодня")
             h.clickDesc("Предыдущий день")
             h.waitForText("Вчера")
-            h.waitForDesc("Завтрак: раскрыть")
+            h.waitForText("Завтрак", prefix = true)
             h.clock.settle(h.scene)
-            h.clickDesc("Завтрак: раскрыть")
+            h.clickText("Завтрак", prefix = true)
             h.waitForText("Каша", prefix = true)
             h.waitForText("Как накануне: борщ", prefix = true)
 

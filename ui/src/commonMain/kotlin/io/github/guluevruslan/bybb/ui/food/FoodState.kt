@@ -113,6 +113,7 @@ class FoodState(
     fun goPrevious(today: LocalDate) {
         val current = currentDay(today)
         if (current <= FIRST_FOOD_DAY) return
+        collapseMeals()
         followToday = false
         selectedDay = LocalDate.fromEpochDays(current.toEpochDays() - 1)
     }
@@ -122,6 +123,7 @@ class FoodState(
         val current = currentDay(today)
         if (current >= today) return
         val next = LocalDate.fromEpochDays(current.toEpochDays() + 1)
+        collapseMeals()
         if (next >= today) {
             followToday = true
             selectedDay = null
@@ -339,23 +341,26 @@ class FoodState(
         mealDraft,
         mealError?.name ?: "",
         followToday,
-        selectedDay?.toEpochDays() ?: NO_DAY,
+        selectedDay?.toString() ?: "",
         ArrayList(expandedMeals.sorted()),
         addMealSheetOpen,
         addMealDraft,
         addMealError?.name ?: "",
-        addTarget?.day?.toEpochDays() ?: NO_DAY,
+        addTarget?.day?.toString() ?: "",
         addTarget?.meal ?: "",
         ArrayList(undoIds),
     )
 
     companion object {
-        private const val NO_DAY = Int.MIN_VALUE
-
         val Saver: Saver<FoodState, Any> = listSaver(
             save = { it.saveValues() },
             restore = { values -> restore(values) },
         )
+
+        private fun restoreDay(value: Any?): LocalDate? =
+            (value as? String)
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() }
 
         fun restore(values: List<*>): FoodState {
             val screenName = values.getOrNull(0) as? String ?: ""
@@ -373,23 +378,18 @@ class FoodState(
                 MealChoice(names[index], marked.getOrNull(index) ?: false)
             }
             val errorName = values.getOrNull(6) as? String ?: ""
-            val selectedEpoch = values.getOrNull(8) as? Int ?: NO_DAY
-            val selectedDay = if (selectedEpoch == NO_DAY) {
-                null
-            } else {
-                LocalDate.fromEpochDays(selectedEpoch)
-            }
+            val selectedDay = restoreDay(values.getOrNull(8))
             val expanded = (values.getOrNull(9) as? List<*>)
                 ?.mapNotNull { it as? String }
                 .orEmpty()
                 .toSet()
             val addErrorName = values.getOrNull(12) as? String ?: ""
-            val targetEpoch = values.getOrNull(13) as? Int ?: NO_DAY
+            val targetDay = restoreDay(values.getOrNull(13))
             val targetMeal = values.getOrNull(14) as? String ?: ""
-            val target = if (targetEpoch == NO_DAY || targetMeal.isEmpty()) {
+            val target = if (targetDay == null || targetMeal.isEmpty()) {
                 null
             } else {
-                FoodAddTarget(LocalDate.fromEpochDays(targetEpoch), targetMeal)
+                FoodAddTarget(targetDay, targetMeal)
             }
             val undo = (values.getOrNull(15) as? List<*>)
                 ?.mapNotNull { it as? String }

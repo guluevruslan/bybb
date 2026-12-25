@@ -82,30 +82,30 @@ class FoodScreenshotTest {
 
     private val breakfastEntries = listOf(
         entry(
-            "b1", today, "Завтрак", "Омлет с сыром", grams(160), 1720, 940, 1400, 180,
+            "b1", today, "Завтрак", "Омлет с сыром", grams(160), 1720, 75, 63, 12,
             position = 0,
         ),
         entry(
-            "b2", today, "Завтрак", "Хлеб цельнозерновой", grams(40), 3500, 1200, 500, 4500,
+            "b2", today, "Завтрак", "Хлеб цельнозерновой", grams(40), 3700, 100, 75, 500,
             position = 1, foodRef = "cheese-gouda",
         ),
         entry(
-            "b3", today, "Завтрак", "Кофе с молоком", grams(200), 350, 100, 150, 500,
+            "b3", today, "Завтрак", "Кофе с молоком", grams(200), 350, 75, 65, 50,
             position = 2, foodRef = "coffee",
         ),
     )
 
     private val lunchEntries = listOf(
         entry(
-            "l1", today, "Обед", "Лосось запечённый", grams(150), 2060, 2210, 1230, 0,
+            "l1", today, "Обед", "Лосось запечённый", grams(150), 2000, 220, 100, 0,
             position = 0,
         ),
         entry(
-            "l2", today, "Обед", "Гречка варёная", grams(180), 920, 340, 60, 1990,
+            "l2", today, "Обед", "Гречка варёная", grams(180), 1000, 22, 6, 167,
             position = 1,
         ),
         entry(
-            "l3", today, "Обед", "Овощной салат", grams(200), 800, 300, 600, 300,
+            "l3", today, "Обед", "Овощной салат", grams(200), 750, 85, 5, 150,
             position = 2,
         ),
     )
@@ -122,10 +122,11 @@ class FoodScreenshotTest {
     private val usualPrevious = FoodDay(
         day = yesterday,
         entries = listOf(
-            entry("p1", yesterday, "Ужин", "Лосось запечённый", grams(150), 2060, 2210, 1230, 0),
-            entry("p2", yesterday, "Ужин", "Гречка варёная", grams(180), 920, 340, 60, 1990, position = 1),
-            entry("p3", yesterday, "Ужин", "Овощной салат", grams(200), 800, 300, 600, 300, position = 2),
-            entry("p4", yesterday, "Перекус", "Яблоко", grams(180), 520, 5, 2, 138, position = 0),
+            entry("p1", yesterday, "Ужин", "Лосось запечённый", grams(150), 2000, 220, 100, 0),
+            entry("p2", yesterday, "Ужин", "Гречка", grams(180), 1000, 22, 6, 167, position = 1),
+            entry("p3", yesterday, "Ужин", "Овощной салат", grams(200), 750, 85, 5, 150, position = 2),
+            entry("p0", yesterday, "Перекус", "Протеин порошковый", grams(50), 3600, 400, 40, 100),
+            entry("p4", yesterday, "Перекус", "Яблоко", grams(180), 520, 5, 2, 138, position = 1),
         ),
         choice = null,
         meals = null,
@@ -135,9 +136,7 @@ class FoodScreenshotTest {
 
     private val plainDay = FoodDay(
         day = today,
-        entries = breakfastEntries + lunchEntries + listOf(
-            entry("s1", today, "Перекус", "Яблоко", grams(180), 520),
-        ),
+        entries = breakfastEntries + lunchEntries,
         choice = null,
         meals = null,
         skippedMeals = emptyList(),
@@ -147,13 +146,13 @@ class FoodScreenshotTest {
     private val pastDay = FoodDay(
         day = yesterday,
         entries = listOf(
-            entry("a1", yesterday, "Завтрак", "Каша овсяная", grams(250), 710, 250, 150, 1200),
-            entry("a2", yesterday, "Завтрак", "Хлеб цельнозерновой", grams(40), 3500, 1200, 500, 4500, 1),
-            entry("a3", yesterday, "Обед", "Борщ", grams(300), 500, 200, 500, 500),
-            entry("a4", yesterday, "Обед", "Куриная грудка запечённая", grams(150), 1650, 3100, 360, 0, 1),
-            entry("a5", yesterday, "Обед", "Гречка варёная", grams(180), 920, 340, 60, 1990, 2),
-            entry("a6", yesterday, "Ужин", "Лосось запечённый", grams(150), 2060, 2210, 1230, 0),
-            entry("a7", yesterday, "Ужин", "Овощной салат", grams(200), 750, 300, 600, 300, 1),
+            entry("a1", yesterday, "Завтрак", "Каша овсяная", grams(250), 800, 41, 32, 132),
+            entry("a2", yesterday, "Завтрак", "Хлеб цельнозерновой", grams(40), 3125, 66, 92, 233, 1),
+            entry("a3", yesterday, "Обед", "Борщ", grams(300), 470, 38, 5, 38),
+            entry("a4", yesterday, "Обед", "Куриная грудка запечённая", grams(150), 1667, 300, 80, 0, 1),
+            entry("a5", yesterday, "Обед", "Гречка варёная", grams(180), 1000, 44, 6, 167, 2),
+            entry("a6", yesterday, "Ужин", "Лосось запечённый", grams(150), 2000, 201, 167, 0),
+            entry("a7", yesterday, "Ужин", "Овощной салат", grams(200), 785, 26, 23, 46, 1),
         ),
         choice = null,
         meals = listOf("Завтрак", "Обед", "Второй обед", "Ужин", "Перекус"),
@@ -164,15 +163,15 @@ class FoodScreenshotTest {
     private val englishDay = FoodDay(
         day = today,
         entries = listOf(
-            entry("e1", today, "Breakfast", "Cheese omelette", grams(160), 1720, 940, 1400, 180),
+            entry("e1", today, "Breakfast", "Cheese omelette", grams(160), 1720, 75, 63, 12),
             entry(
-                "e2", today, "Breakfast", "Wholegrain bread", grams(40), 3500, 1200, 500, 4500,
+                "e2", today, "Breakfast", "Wholegrain bread", grams(40), 3700, 100, 75, 500,
                 position = 1, foodRef = "cheese-gouda",
             ),
-            entry("e3", today, "Breakfast", "Coffee with milk", grams(200), 350, 100, 150, 500, 2, "coffee"),
-            entry("e4", today, "Lunch", "Baked salmon", grams(150), 2060, 2210, 1230, 0),
-            entry("e5", today, "Lunch", "Buckwheat", grams(180), 920, 340, 60, 1990, 1),
-            entry("e6", today, "Lunch", "Vegetable salad", grams(200), 800, 300, 600, 300, 2),
+            entry("e3", today, "Breakfast", "Coffee with milk", grams(200), 350, 75, 65, 50, 2, "coffee"),
+            entry("e4", today, "Lunch", "Baked salmon", grams(150), 2000, 220, 100, 0),
+            entry("e5", today, "Lunch", "Buckwheat", grams(180), 1000, 22, 6, 167, 1),
+            entry("e6", today, "Lunch", "Vegetable salad", grams(200), 750, 85, 5, 150, 2),
             entry("e7", today, "Snack", "Apple", grams(180), 520),
         ),
         choice = null,
@@ -184,9 +183,9 @@ class FoodScreenshotTest {
     private val englishPrevious = FoodDay(
         day = yesterday,
         entries = listOf(
-            entry("f1", yesterday, "Dinner", "Baked salmon", grams(150), 2060, 2210, 1230, 0),
-            entry("f2", yesterday, "Dinner", "Buckwheat", grams(180), 920, 340, 60, 1990, 1),
-            entry("f3", yesterday, "Dinner", "Vegetable salad", grams(200), 800, 300, 600, 300, 2),
+            entry("f1", yesterday, "Dinner", "Baked salmon", grams(150), 2000, 220, 100, 0),
+            entry("f2", yesterday, "Dinner", "Buckwheat", grams(180), 1000, 22, 6, 167, 1),
+            entry("f3", yesterday, "Dinner", "Vegetable salad", grams(200), 750, 85, 5, 150, 2),
             entry("f4", yesterday, "Snack", "Apple", grams(180), 520, 5, 2, 138),
         ),
         choice = null,
@@ -198,11 +197,11 @@ class FoodScreenshotTest {
     private val pastPrevious = FoodDay(
         day = dayBefore,
         entries = listOf(
-            entry("q1", dayBefore, "Второй обед", "Борщ", grams(300), 500, 200, 500, 500),
-            entry("q2", dayBefore, "Второй обед", "Хлеб цельнозерновой", grams(40), 3500, 1200, 500, 4500, 1),
-            entry("q3", dayBefore, "Второй обед", "Куриная грудка", grams(150), 1650, 3100, 360, 0, 2),
-            entry("q4", dayBefore, "Перекус", "Миндаль", grams(30), 5790, 2110, 4990, 2160),
-            entry("q5", dayBefore, "Перекус", "Банан", grams(120), 890, 110, 30, 2280, 1),
+            entry("q1", dayBefore, "Второй обед", "Борщ", grams(300), 500, 200, 100, 500),
+            entry("q2", dayBefore, "Второй обед", "Хлеб цельнозерновой", grams(40), 3125, 80, 50, 480, 1, "cheese-gouda"),
+            entry("q3", dayBefore, "Второй обед", "Куриная грудка", grams(150), 1650, 300, 36, 0, 2),
+            entry("q4", dayBefore, "Перекус", "Миндаль", grams(30), 5790, 211, 499, 216),
+            entry("q5", dayBefore, "Перекус", "Банан", grams(120), 890, 11, 3, 228, 1),
         ),
         choice = null,
         meals = null,
@@ -212,10 +211,17 @@ class FoodScreenshotTest {
 
     private val overDay = FoodDay(
         day = today,
-        entries = breakfastEntries + lunchEntries + listOf(
-            entry("d1", today, "Ужин", "Стейк", grams(200), 2340, 2790, 1270, 0),
-            entry("d2", today, "Ужин", "Картофель", grams(200), 860, 170, 10, 2000, 1),
-            entry("s1", today, "Перекус", "Орехи", grams(100), 5790, 2110, 4990, 2160),
+        entries = listOf(
+            entry("o1", today, "Завтрак", "Омлет с сыром", grams(200), 1500, 90, 100, 15),
+            entry("o2", today, "Завтрак", "Хлеб цельнозерновой", grams(60), 3000, 150, 100, 400, 1, "cheese-gouda"),
+            entry("o3", today, "Завтрак", "Кофе с молоком", grams(300), 502, 47, 36, 20, 2, "coffee"),
+            entry("o4", today, "Обед", "Лосось запечённый", grams(200), 2000, 225, 80, 0),
+            entry("o5", today, "Обед", "Гречка варёная", grams(180), 1000, 23, 6, 167, 1),
+            entry("o6", today, "Обед", "Овощной салат", grams(200), 704, 31, 1, 250, 2),
+            entry("o7", today, "Ужин", "Стейк", grams(200), 2500, 250, 119, 0),
+            entry("o8", today, "Ужин", "Картофель", grams(200), 709, 17, 11, 250, 1),
+            entry("o9", today, "Перекус", "Протеин порошковый", grams(50), 3600, 400, 40, 100),
+            entry("o10", today, "Перекус", "Банан", grams(120), 1108, 43, 8, 408, 1),
         ),
         choice = null,
         meals = null,

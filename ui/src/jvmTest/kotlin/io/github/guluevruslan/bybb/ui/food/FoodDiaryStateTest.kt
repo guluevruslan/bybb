@@ -18,7 +18,7 @@ class FoodDiaryStateTest {
     fun arrowsMoveBetweenDaysAndStopAtTheLimits() {
         val state = FoodState()
         assertEquals(today, state.currentDay(today))
-        assertFalse(state.canPrevious(today))
+        assertTrue(state.canPrevious(today))
         assertFalse(state.canNext(today))
 
         state.goNext(today)
@@ -76,6 +76,19 @@ class FoodDiaryStateTest {
         assertEquals(yesterday, state.currentDay(following))
         val later = LocalDate(2026, 12, 26)
         assertEquals(yesterday, state.currentDay(later))
+    }
+
+    @Test
+    fun changingTheDayCollapsesOpenMeals() {
+        val state = FoodState()
+        state.toggleMealOpen("Завтрак")
+        state.goPrevious(today)
+        assertTrue(state.expandedMeals.isEmpty())
+
+        state.toggleMealOpen("Обед")
+        assertTrue(state.isMealOpen("Обед"))
+        state.goNext(today)
+        assertTrue(state.expandedMeals.isEmpty())
     }
 
     @Test
@@ -166,6 +179,19 @@ class FoodDiaryStateTest {
         assertEquals(MealError.DUPLICATE, restored.addMealError)
         assertEquals(FoodAddTarget(LocalDate(2026, 12, 23), "Обед"), restored.addTarget)
         assertEquals(listOf("e1", "e2"), restored.undoIds)
+    }
+
+    @Test
+    fun saverIgnoresBrokenDates() {
+        val state = FoodState(screen = FoodScreen.DIARY)
+        state.goPrevious(today)
+        state.openAdd(today, "Обед")
+        val values = state.saveValues().toMutableList()
+        values[8] = 12345
+        values[13] = "not-a-date"
+        val restored = FoodState.restore(values)
+        assertNull(restored.selectedDay)
+        assertNull(restored.addTarget)
     }
 
     @Test

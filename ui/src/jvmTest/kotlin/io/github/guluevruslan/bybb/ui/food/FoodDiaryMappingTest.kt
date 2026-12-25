@@ -81,16 +81,20 @@ class FoodDiaryMappingTest {
 
     @Test
     fun countTextUsesPluralFormsInRussianAndEnglish() {
-        val slice = FoodUnit(FoodUnitKind.SLICE, 200)
         val piece = FoodUnit(FoodUnitKind.PIECE, 600)
-        val portion = FoodUnit(FoodUnitKind.PORTION, 1800)
-        val cup = FoodUnit(FoodUnitKind.CUP, 2000)
+        val slice = FoodUnit(FoodUnitKind.SLICE, 200)
         val spoon = FoodUnit(FoodUnitKind.TABLESPOON, 140)
+        val teaspoon = FoodUnit(FoodUnitKind.TEASPOON, 50)
+        val glass = FoodUnit(FoodUnitKind.GLASS, 2000)
+        val cup = FoodUnit(FoodUnitKind.CUP, 2000)
+        val portion = FoodUnit(FoodUnitKind.PORTION, 1800)
         val sliceUnits = listOf(slice, FoodUnit.GRAM)
         val pieceUnits = listOf(piece, FoodUnit.GRAM)
         val portionUnits = listOf(portion, FoodUnit.GRAM)
         val cupUnits = listOf(cup, FoodUnit.GRAM)
+        val glassUnits = listOf(glass, FoodUnit.GRAM)
         val spoonUnits = listOf(spoon, FoodUnit.GRAM)
+        val teaspoonUnits = listOf(teaspoon, FoodUnit.GRAM)
         val gramUnits = listOf(FoodUnit.GRAM)
 
         assertEquals("1 ломтик", countText(sliceUnits, 200, "ru"))
@@ -99,23 +103,50 @@ class FoodDiaryMappingTest {
         assertEquals("11 ломтиков", countText(sliceUnits, 2200, "ru"))
         assertEquals("21 ломтик", countText(sliceUnits, 4200, "ru"))
         assertEquals("22 ломтика", countText(sliceUnits, 4400, "ru"))
-        assertEquals("0,5 порции", countText(portionUnits, 900, "ru"))
         assertEquals("1 порция", countText(portionUnits, 1800, "ru"))
-        assertEquals("1,5 чашки", countText(cupUnits, 3000, "ru"))
         assertEquals("1 чашка", countText(cupUnits, 2000, "ru"))
         assertEquals("2 столовые ложки", countText(spoonUnits, 280, "ru"))
         assertEquals("160 г", countText(gramUnits, 1600, "ru"))
         assertEquals("137,5 г", countText(gramUnits, 1375, "ru"))
+
+        // Fractional counts use the genitive singular form for every unit.
+        assertEquals("0,5 штуки", countText(pieceUnits, 300, "ru"))
         assertEquals("1,5 штуки", countText(pieceUnits, 900, "ru"))
+        assertEquals("0,5 ломтика", countText(sliceUnits, 100, "ru"))
+        assertEquals("1,5 ломтика", countText(sliceUnits, 300, "ru"))
+        assertEquals("0,5 столовой ложки", countText(spoonUnits, 70, "ru"))
+        assertEquals("1,5 столовой ложки", countText(spoonUnits, 210, "ru"))
+        assertEquals("0,5 чайной ложки", countText(teaspoonUnits, 25, "ru"))
+        assertEquals("1,5 чайной ложки", countText(teaspoonUnits, 75, "ru"))
+        assertEquals("0,5 стакана", countText(glassUnits, 1000, "ru"))
+        assertEquals("1,5 стакана", countText(glassUnits, 3000, "ru"))
+        assertEquals("0,5 чашки", countText(cupUnits, 1000, "ru"))
+        assertEquals("1,5 чашки", countText(cupUnits, 3000, "ru"))
+        assertEquals("0,5 порции", countText(portionUnits, 900, "ru"))
+        assertEquals("1,5 порции", countText(portionUnits, 2700, "ru"))
+        assertEquals("0,5 г", countText(gramUnits, 5, "ru"))
+        assertEquals("1,5 г", countText(gramUnits, 15, "ru"))
 
         assertEquals("1 slice", countText(sliceUnits, 200, "en"))
         assertEquals("2 slices", countText(sliceUnits, 400, "en"))
+        assertEquals("0.5 slices", countText(sliceUnits, 100, "en"))
+        assertEquals("1.5 slices", countText(sliceUnits, 300, "en"))
         assertEquals("0.5 portions", countText(portionUnits, 900, "en"))
+        assertEquals("1.5 portions", countText(portionUnits, 2700, "en"))
+        assertEquals("0.5 cups", countText(cupUnits, 1000, "en"))
         assertEquals("1.5 cups", countText(cupUnits, 3000, "en"))
+        assertEquals("0.5 glasses", countText(glassUnits, 1000, "en"))
+        assertEquals("1.5 glasses", countText(glassUnits, 3000, "en"))
         assertEquals("2 tablespoons", countText(spoonUnits, 280, "en"))
+        assertEquals("0.5 tablespoons", countText(spoonUnits, 70, "en"))
+        assertEquals("1.5 teaspoons", countText(teaspoonUnits, 75, "en"))
         assertEquals("1 piece", countText(pieceUnits, 600, "en"))
         assertEquals("2 pieces", countText(pieceUnits, 1200, "en"))
+        assertEquals("0.5 pieces", countText(pieceUnits, 300, "en"))
+        assertEquals("1.5 pieces", countText(pieceUnits, 900, "en"))
         assertEquals("160 g", countText(gramUnits, 1600, "en"))
+        assertEquals("0.5 g", countText(gramUnits, 5, "en"))
+        assertEquals("1.5 g", countText(gramUnits, 15, "en"))
     }
 
     @Test
@@ -251,10 +282,13 @@ class FoodDiaryMappingTest {
         val breakfast = view.meals.first()
         assertEquals("100 ккал, Б 30 Ж 20 У 20", breakfast.summaryText)
 
+        val englishEntries = listOf(
+            entry("a", today, "Breakfast", "Porridge", grams(100), 1000, 300, 200, 200),
+        )
         val english = diaryView(
             day = today,
             today = today,
-            data = day(today, entries),
+            data = day(today, englishEntries),
             norm = target(),
             mealLists = listOf(MealList("ml1", "Main", listOf("Breakfast", "Lunch"))),
             plainMeals = emptyList(),
@@ -267,7 +301,7 @@ class FoodDiaryMappingTest {
         assertEquals("eaten 100", english.card.eatenText)
         assertEquals("of 2,110 kcal", english.card.normText)
         assertEquals("100 kcal, P 30 F 20 C 20", english.meals.first().summaryText)
-        assertEquals("100 g of protein left for lunch", english.card.note)
+        assertEquals("110 g of protein left for lunch", english.card.note)
     }
 
     @Test
@@ -367,12 +401,93 @@ class FoodDiaryMappingTest {
         val dinner = view.meals.first { it.name == "Ужин" }
         assertEquals("Как вчера: рыба", dinner.copyText)
         assertEquals("0 ккал", dinner.summaryText)
+
+        val englishPrevious = day(
+            yesterday,
+            listOf(entry("p1", yesterday, "Dinner", "Fish", grams(150), 2000)),
+        )
+        val english = diaryView(
+            day = today,
+            today = today,
+            data = day(today),
+            norm = null,
+            mealLists = emptyList(),
+            plainMeals = listOf("Breakfast", "Dinner"),
+            previous = englishPrevious,
+            products = emptyList(),
+            dishes = emptyList(),
+            language = "en",
+        )
+        assertEquals("Like yesterday: fish", english.meals.first { it.name == "Dinner" }.copyText)
+    }
+
+    @Test
+    fun copyLabelIsLikeLastTimeWhenPreviousIsOlder() {
+        val older = LocalDate(2026, 12, 20)
+        val oldDay = day(
+            older,
+            listOf(entry("p1", older, "Ужин", "Рыба", grams(150), 2000)),
+        )
+        val todayView = diaryView(
+            day = today,
+            today = today,
+            data = day(today),
+            norm = null,
+            mealLists = emptyList(),
+            plainMeals = listOf("Завтрак", "Ужин"),
+            previous = oldDay,
+            products = emptyList(),
+            dishes = emptyList(),
+            language = "ru",
+        )
+        assertEquals(
+            "Как в прошлый раз: рыба",
+            todayView.meals.first { it.name == "Ужин" }.copyText,
+        )
+
+        val pastView = diaryView(
+            day = yesterday,
+            today = today,
+            data = day(yesterday),
+            norm = null,
+            mealLists = emptyList(),
+            plainMeals = listOf("Завтрак", "Ужин"),
+            previous = oldDay,
+            products = emptyList(),
+            dishes = emptyList(),
+            language = "ru",
+        )
+        assertEquals(
+            "Как в прошлый раз: рыба",
+            pastView.meals.first { it.name == "Ужин" }.copyText,
+        )
+
+        val englishOld = day(
+            older,
+            listOf(entry("p1", older, "Dinner", "Fish", grams(150), 2000)),
+        )
+        val english = diaryView(
+            day = today,
+            today = today,
+            data = day(today),
+            norm = null,
+            mealLists = emptyList(),
+            plainMeals = listOf("Breakfast", "Dinner"),
+            previous = englishOld,
+            products = emptyList(),
+            dishes = emptyList(),
+            language = "en",
+        )
+        assertEquals(
+            "Like last time: fish",
+            english.meals.first { it.name == "Dinner" }.copyText,
+        )
     }
 
     @Test
     fun entriesUseUnitsOfProductsAndShowTotals() {
         val entries = listOf(
-            entry("a", today, "Завтрак", "Яйцо", grams(110), 1430, 1260, 950, 70, foodRef = "egg"),
+            entry("a", today, "Завтрак", "Яйцо", grams(110), 1430, 126, 95, 7, foodRef = "egg"),
             entry("b", today, "Завтрак", "Свой хлеб", grams(40), 2500, foodRef = "own:x"),
             entry("c", today, "Завтрак", "Омлет", null, 0, totals = FoodTotals(2750, 200, 180, 10)),
         )
@@ -422,7 +537,7 @@ class FoodDiaryMappingTest {
     @Test
     fun unplannedMealWithEntriesIsShownAfterPlannedOnes() {
         val entries = listOf(
-            entry("a", today, "Поздний ужин", "Творог", grams(200), 1210, 1700, 500, 200),
+            entry("a", today, "Поздний ужин", "Творог", grams(200), 1590, 165, 90, 20),
         )
         val view = diaryView(
             day = today,
