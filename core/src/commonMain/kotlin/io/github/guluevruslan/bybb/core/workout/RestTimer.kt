@@ -25,7 +25,11 @@ data class RestTimer(
         return if (durationSeconds == 0) RestTimer(null) else RestTimer(now + durationSeconds.seconds)
     }
 
-    fun extend(): RestTimer = endsAt?.let { RestTimer(it + EXTEND_SECONDS.seconds) } ?: this
+    /** Adds [seconds] to a running timer; a positive duration is required. */
+    fun extend(seconds: Int): RestTimer {
+        require(seconds > 0) { "seconds must be positive, was $seconds" }
+        return endsAt?.let { RestTimer(it + seconds.seconds) } ?: this
+    }
 
     fun skip(): RestTimer = RestTimer(null)
 
@@ -37,6 +41,6 @@ data class RestTimer(
     }
 
     companion object {
-        const val EXTEND_SECONDS = 10
+        const val DEFAULT_EXTEND_SECONDS = 10
     }
 }

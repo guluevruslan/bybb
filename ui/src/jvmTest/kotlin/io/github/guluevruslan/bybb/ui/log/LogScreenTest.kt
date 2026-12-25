@@ -67,6 +67,7 @@ class LogScreenTest {
         val canFinish: MutableState<Boolean> = mutableStateOf(true),
         val timer: MutableState<SetTimer?> = mutableStateOf(null),
         val prepSeconds: Int = 5,
+        val extendSeconds: Int = 10,
         val at: MutableState<Instant>,
         val fired: MutableList<String> = mutableListOf(),
     )
@@ -93,6 +94,7 @@ class LogScreenTest {
                     canFinish = host.canFinish.value,
                     timer = host.timer.value,
                     prepSeconds = host.prepSeconds,
+                    extendSeconds = host.extendSeconds,
                 ),
                 onBack = { host.fired += "back" },
                 onCard = { host.fired += "card" },
@@ -292,6 +294,29 @@ class LogScreenTest {
                 "Rest bar did not disappear",
             )
             assertTrue(scene.nodes().any { it.text() == "Закончить упражнение" })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun restBarUsesExtendSecondsFromSettings() = withLocale(ru) {
+        val host = Host(
+            draft = mutableStateOf(draft()),
+            rest = mutableStateOf(RestTimer(nowAt + 72.seconds)),
+            at = mutableStateOf(nowAt),
+            extendSeconds = 15,
+        )
+        val scene = scene(host)
+        try {
+            val button = scene.nodeByDescription("Отдых 1:12, прибавить 15 секунд")
+            assertEquals(
+                listOf("Отдых 1:12", "+15"),
+                button.config.valueOrNull(SemanticsProperties.Text)?.map { it.text },
+            )
+            assertFalse(scene.nodes().any { it.text() == "+10" })
+            scene.clickNode(button)
+            assertEquals(listOf("extend"), host.fired)
         } finally {
             scene.closeFrames()
         }

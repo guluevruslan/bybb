@@ -9,6 +9,7 @@ import androidx.room3.Transaction
 import androidx.room3.Update
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
@@ -649,6 +650,9 @@ interface WorkoutDao {
         setItemDone(itemId, done)
     }
 
+    @Query("SELECT value FROM setting WHERE `key` = :key")
+    suspend fun settingValue(key: String): String?
+
     @Transaction
     suspend fun extendWorkoutRest(workoutId: String, nowMillis: Long) {
         val workout = runningWorkout(workoutId)
@@ -657,7 +661,9 @@ interface WorkoutDao {
         val timer = RestTimer(Instant.fromEpochMilliseconds(endsAt))
         val now = Instant.fromEpochMilliseconds(nowMillis)
         if (!timer.isRunning(now)) return
-        setRestEndsAt(workoutId, timer.extend().endsAt?.toEpochMilliseconds())
+        // Read inside this transaction, so the app and the notification add the same time.
+        val seconds = AppSettings.extendSecondsOr(settingValue(SettingKeys.EXTEND_SECONDS))
+        setRestEndsAt(workoutId, timer.extend(seconds).endsAt?.toEpochMilliseconds())
     }
 
     @Transaction

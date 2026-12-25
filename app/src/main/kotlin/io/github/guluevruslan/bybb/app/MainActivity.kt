@@ -36,6 +36,7 @@ import io.github.guluevruslan.bybb.data.signals
 import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.BybbApp
 import io.github.guluevruslan.bybb.ui.ProgramActions
+import io.github.guluevruslan.bybb.ui.SettingActions
 import io.github.guluevruslan.bybb.ui.WorkoutActions
 import io.github.guluevruslan.bybb.ui.rememberAppState
 import kotlin.time.Clock
@@ -269,6 +270,25 @@ class MainActivity : ComponentActivity() {
                         app.workouts.deleteFinishedSet(setId)
                 }
             }
+            val settingActions = remember {
+                object : SettingActions {
+                    override suspend fun setRestSeconds(seconds: Int) {
+                        app.settings.setRestSeconds(seconds)
+                    }
+
+                    override suspend fun setExtendSeconds(seconds: Int) {
+                        app.settings.setExtendSeconds(seconds)
+                    }
+
+                    override suspend fun setWeightStepGrams(grams: Int) {
+                        app.settings.setWeightStepGrams(grams)
+                    }
+
+                    override suspend fun setPrepSeconds(seconds: Int) {
+                        app.settings.setPrepSeconds(seconds)
+                    }
+                }
+            }
             BackHandler(enabled = state.canGoBack) { state.back() }
             val dark = isSystemInDarkTheme()
             val view = LocalView.current
@@ -323,6 +343,8 @@ class MainActivity : ComponentActivity() {
                 bestBefore = app.workouts::bestBefore,
                 bestSets = app.workouts::bestSets,
                 history = app.workouts.history,
+                settings = app.settings.settings,
+                settingActions = settingActions,
             )
         }
     }

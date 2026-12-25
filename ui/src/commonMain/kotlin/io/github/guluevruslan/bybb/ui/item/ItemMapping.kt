@@ -2,7 +2,35 @@ package io.github.guluevruslan.bybb.ui.item
 
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.format.Format
+import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.data.ProgramItem
+
+/** The stored preset and own step for [grams]: an unknown step opens as the own step. */
+fun stepFields(grams: Int, decimalSeparator: Char): Pair<Int, String?> =
+    if (grams in ItemDraft.STEPS) {
+        grams to null
+    } else {
+        AppSettings.DEFAULT_WEIGHT_STEP_GRAMS to Format.weight(grams, decimalSeparator)
+    }
+
+/** A draft of a new exercise prefilled from the application [settings]. */
+fun newItemDraft(
+    exerciseId: String,
+    kind: ItemKind,
+    settings: AppSettings,
+    decimalSeparator: Char,
+): ItemDraft {
+    val step = settings.weightStepGrams
+    val knownStep = step in ItemDraft.STEPS
+    return ItemDraft(
+        exerciseId = exerciseId,
+        kind = kind,
+        restSeconds = settings.restSeconds,
+        stepGrams = if (knownStep) step else AppSettings.DEFAULT_WEIGHT_STEP_GRAMS,
+        ownStep = if (knownStep) null else Format.weight(step, decimalSeparator),
+        prepSeconds = settings.prepSeconds,
+    )
+}
 
 fun ItemDraft.toProgramItem(): ProgramItem = ProgramItem(
     id = "",
@@ -16,15 +44,15 @@ fun ItemDraft.toProgramItem(): ProgramItem = ProgramItem(
 fun ProgramItem.toDraft(library: ExerciseLibrary, decimalSeparator: Char): ItemDraft? {
     val entry = library.byId(exerciseId) ?: return null
     val kind = itemKind(entry.section, entry.kind)
-    val step = weightStepGrams ?: 2500
-    val knownStep = step in ItemDraft.STEPS
+    val step = weightStepGrams ?: AppSettings.DEFAULT_WEIGHT_STEP_GRAMS
+    val (stepGrams, ownStep) = stepFields(step, decimalSeparator)
     return ItemDraft(
         exerciseId = exerciseId,
         kind = kind,
-        restSeconds = restSeconds ?: 90,
-        stepGrams = if (knownStep) step else 2500,
-        ownStep = if (knownStep) null else Format.weight(step, decimalSeparator),
-        prepSeconds = prepSeconds ?: 5,
+        restSeconds = restSeconds ?: AppSettings.DEFAULT_REST_SECONDS,
+        stepGrams = stepGrams,
+        ownStep = ownStep,
+        prepSeconds = prepSeconds ?: AppSettings.DEFAULT_PREP_SECONDS,
         minutes = plannedMinutes ?: 30,
     )
 }

@@ -16,11 +16,13 @@ import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.ui.components.moved
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
 import io.github.guluevruslan.bybb.ui.item.itemKind
+import io.github.guluevruslan.bybb.ui.item.newItemDraft
 import io.github.guluevruslan.bybb.ui.log.LogCorrection
 import io.github.guluevruslan.bybb.ui.log.LogDraft
 import io.github.guluevruslan.bybb.ui.log.LogField
@@ -39,6 +41,8 @@ import io.github.guluevruslan.bybb.ui.schedule.ScheduleSheet
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleSheetState
 import io.github.guluevruslan.bybb.ui.schedule.dayIndex
 import io.github.guluevruslan.bybb.ui.schedule.weekDays
+import io.github.guluevruslan.bybb.ui.settings.SettingsDraft
+import io.github.guluevruslan.bybb.ui.settings.SettingsSheet
 
 enum class AppScreen {
     Home,
@@ -56,6 +60,9 @@ enum class AppScreen {
     Log,
     Summary,
     EditPast,
+    Settings,
+    SettingsExercises,
+    SettingsData,
 }
 
 enum class ProgramMenu {
@@ -111,6 +118,7 @@ class AppState internal constructor(
     cardNoteOpen: Boolean = false,
     cardNoteDraft: String = "",
     cardNoteExerciseId: String? = null,
+    settingsDraft: SettingsDraft = SettingsDraft(),
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -244,6 +252,8 @@ class AppState internal constructor(
     var pastScrollId: Int by mutableStateOf(pastScrollId)
         private set
 
+    var settingsDraft: SettingsDraft by mutableStateOf(settingsDraft)
+
     private val belowCard: List<AppScreen>
         get() = if (screen == AppScreen.Card && stack.size > 1) {
             stack.subList(0, stack.size - 1)
@@ -322,6 +332,9 @@ class AppState internal constructor(
                     AppScreen.Log -> "Log:${log?.itemId.orEmpty()}"
                     AppScreen.Summary -> "Summary:${summaryWorkoutId.orEmpty()}"
                     AppScreen.EditPast -> "EditPast:${summaryWorkoutId.orEmpty()}"
+                    AppScreen.Settings -> "Settings"
+                    AppScreen.SettingsExercises -> "SettingsExercises"
+                    AppScreen.SettingsData -> "SettingsData"
                 }
             }
             var path = ""
@@ -508,7 +521,12 @@ class AppState internal constructor(
         stack.add(AppScreen.OwnExercise)
     }
 
-    fun finishOwn(token: Int, id: String) {
+    fun finishOwn(
+        token: Int,
+        id: String,
+        settings: AppSettings = AppSettings(),
+        decimalSeparator: Char = '.',
+    ) {
         if (screen != AppScreen.OwnExercise || ownId != token) return
         val created = own.toNewExercise()
         if (pickerForPast) {
@@ -525,9 +543,11 @@ class AppState internal constructor(
         group = PickerGroup.ALL
         section = created.section
         openSheet(
-            draft = ItemDraft(
+            draft = newItemDraft(
                 exerciseId = id,
                 kind = itemKind(created.section, created.kind),
+                settings = settings,
+                decimalSeparator = decimalSeparator,
             ),
             isNew = true,
         )
@@ -548,15 +568,21 @@ class AppState internal constructor(
         openPastEdit(target, draft)
     }
 
-    fun toggle(entry: CatalogExercise) {
+    fun toggle(
+        entry: CatalogExercise,
+        settings: AppSettings = AppSettings(),
+        decimalSeparator: Char = '.',
+    ) {
         if (items.any { it.exerciseId == entry.id }) {
             items = items.filterNot { it.exerciseId == entry.id }
             return
         }
         openSheet(
-            draft = ItemDraft(
+            draft = newItemDraft(
                 exerciseId = entry.id,
                 kind = itemKind(entry.section, entry.kind),
+                settings = settings,
+                decimalSeparator = decimalSeparator,
             ),
             isNew = true,
         )
@@ -653,6 +679,7 @@ class AppState internal constructor(
         prepDraft = null
         activityItemId = null
         historyMonth = null
+        settingsDraft = SettingsDraft()
         resetSummary()
         resetProgram()
     }
@@ -661,6 +688,51 @@ class AppState internal constructor(
         if (screen != AppScreen.Home) return
         historyMonth = null
         stack.add(AppScreen.History)
+    }
+
+    /** Opens Settings from Home; a double tap keeps one screen. */
+    fun openSettings() {
+        if (screen != AppScreen.Home) return
+        settingsDraft = SettingsDraft()
+        stack.add(AppScreen.Settings)
+    }
+
+    fun openSettingsExercises() {
+        if (screen != AppScreen.Settings) return
+        settingsDraft = SettingsDraft()
+        stack.add(AppScreen.SettingsExercises)
+    }
+
+    fun openSettingsData() {
+        if (screen != AppScreen.Settings) return
+        settingsDraft = SettingsDraft()
+        stack.add(AppScreen.SettingsData)
+    }
+
+    fun openSettingsSheet(draft: SettingsDraft) {
+        if (screen != AppScreen.SettingsExercises || settingsDraft.sheet != SettingsSheet.NONE) {
+            return
+        }
+        settingsDraft = draft
+    }
+
+    fun changeSettingsDraft(draft: SettingsDraft) {
+        if (settingsDraft.sheet == SettingsSheet.NONE) return
+        settingsDraft = draft
+    }
+
+    fun openSettingsWheel() {
+        if (screen != AppScreen.SettingsExercises) return
+        if (settingsDraft.sheet != SettingsSheet.REST) return
+        settingsDraft = settingsDraft.copy(wheel = true)
+    }
+
+    fun closeSettingsWheel() {
+        settingsDraft = settingsDraft.copy(wheel = false)
+    }
+
+    fun closeSettingsSheet() {
+        settingsDraft = SettingsDraft()
     }
 
     /** Opens a finished workout from History; back from it returns to History. */
@@ -922,6 +994,8 @@ class AppState internal constructor(
         when {
             notificationsSheet -> answerNotifications(false)
             restSheet -> restSheet = false
+            settingsDraft.wheel -> settingsDraft = settingsDraft.copy(wheel = false)
+            settingsDraft.sheet != SettingsSheet.NONE -> settingsDraft = SettingsDraft()
             screen == AppScreen.EditWorkout && editNoteOpen -> editNoteOpen = false
             screen == AppScreen.EditWorkout && editStartSheet -> editStartSheet = false
             screen == AppScreen.Card && cardNoteOpen -> cardNoteOpen = false
@@ -1011,6 +1085,12 @@ class AppState internal constructor(
                     resetSummary()
                 } else if (leaving == AppScreen.History) {
                     historyMonth = null
+                } else if (
+                    leaving == AppScreen.Settings ||
+                    leaving == AppScreen.SettingsExercises ||
+                    leaving == AppScreen.SettingsData
+                ) {
+                    settingsDraft = SettingsDraft()
                 }
             }
         }
@@ -1109,6 +1189,18 @@ class AppState internal constructor(
                         state.cardNoteOpen,
                         state.cardNoteDraft,
                         state.cardNoteExerciseId ?: "",
+                    ) +
+                    listOf(
+                        state.settingsDraft.sheet.name,
+                        state.settingsDraft.wheel,
+                        state.settingsDraft.restSeconds,
+                        state.settingsDraft.restBeforeOff ?: -1,
+                        state.settingsDraft.extendPreset ?: -1,
+                        state.settingsDraft.extendOwn,
+                        state.settingsDraft.stepGrams,
+                        state.settingsDraft.ownStep != null,
+                        state.settingsDraft.ownStep ?: "",
+                        state.settingsDraft.prepSeconds,
                     )
             },
             restore = { values ->
@@ -1256,6 +1348,28 @@ class AppState internal constructor(
                     cardNoteOpen = values.getOrNull(135) as? Boolean ?: false,
                     cardNoteDraft = values.getOrNull(136) as? String ?: "",
                     cardNoteExerciseId = (values.getOrNull(137) as? String)?.ifEmpty { null },
+                    settingsDraft = SettingsDraft(
+                        sheet = (values.getOrNull(138) as? String)
+                            ?.let { name ->
+                                SettingsSheet.entries.firstOrNull { it.name == name }
+                            }
+                            ?: SettingsSheet.NONE,
+                        wheel = values.getOrNull(139) as? Boolean ?: false,
+                        restSeconds = values.getOrNull(140) as? Int
+                            ?: AppSettings.DEFAULT_REST_SECONDS,
+                        restBeforeOff = (values.getOrNull(141) as? Int)?.takeIf { it >= 0 },
+                        extendPreset = (values.getOrNull(142) as? Int)?.takeIf { it >= 0 },
+                        extendOwn = values.getOrNull(143) as? String ?: "",
+                        stepGrams = values.getOrNull(144) as? Int
+                            ?: AppSettings.DEFAULT_WEIGHT_STEP_GRAMS,
+                        ownStep = if (values.getOrNull(145) as? Boolean == true) {
+                            values.getOrNull(146) as? String ?: ""
+                        } else {
+                            null
+                        },
+                        prepSeconds = values.getOrNull(147) as? Int
+                            ?: AppSettings.DEFAULT_PREP_SECONDS,
+                    ),
                 )
             },
         )

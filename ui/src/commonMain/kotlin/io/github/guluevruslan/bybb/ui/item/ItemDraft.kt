@@ -2,6 +2,7 @@ package io.github.guluevruslan.bybb.ui.item
 
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.settings.AppSettings
 
 enum class ItemKind {
     WEIGHT,
@@ -20,12 +21,12 @@ fun itemKind(section: CatalogSection, kind: SetKind): ItemKind = when {
 data class ItemDraft(
     val exerciseId: String,
     val kind: ItemKind,
-    val restSeconds: Int = 90,
-    val stepGrams: Int = 2500,
+    val restSeconds: Int = AppSettings.DEFAULT_REST_SECONDS,
+    val stepGrams: Int = AppSettings.DEFAULT_WEIGHT_STEP_GRAMS,
     val ownStep: String? = null,
-    val prepSeconds: Int = 5,
+    val prepSeconds: Int = AppSettings.DEFAULT_PREP_SECONDS,
     val minutes: Int = 30,
-    val restBeforeOff: Int = 90,
+    val restBeforeOff: Int? = null,
 ) {
     fun restBy(direction: Int): ItemDraft {
         val next = when {
@@ -49,10 +50,16 @@ data class ItemDraft(
         else -> copy(restSeconds = seconds.coerceIn(1, MAX_REST_SECONDS))
     }
 
-    fun withRestTimer(on: Boolean): ItemDraft = when {
-        on && restSeconds == 0 -> copy(
-            restSeconds = restBeforeOff.coerceIn(1, MAX_REST_SECONDS),
-        )
+    fun withRestTimer(
+        on: Boolean,
+        defaultRestSeconds: Int = AppSettings.DEFAULT_REST_SECONDS,
+    ): ItemDraft = when {
+        on && restSeconds == 0 -> {
+            val remembered = restBeforeOff ?: defaultRestSeconds
+                .takeIf { it in 1..MAX_REST_SECONDS }
+                ?: AppSettings.DEFAULT_REST_SECONDS
+            copy(restSeconds = remembered.coerceIn(1, MAX_REST_SECONDS))
+        }
         !on && restSeconds > 0 -> copy(restSeconds = 0, restBeforeOff = restSeconds)
         else -> this
     }
@@ -80,29 +87,39 @@ data class ItemDraft(
         get() = kind != ItemKind.WEIGHT || weightStepGrams != null
 
     companion object {
-        val STEPS = listOf(500, 1000, 1250, 2500, 5000)
+        val STEPS = AppSettings.WEIGHT_STEP_PRESETS
 
-        private const val MAX_REST_SECONDS = 600
-        private const val MIN_REST_SECONDS = 10
+        private const val MAX_REST_SECONDS = AppSettings.MAX_REST_SECONDS
+        private const val MIN_REST_SECONDS = AppSettings.MIN_REST_SECONDS
         private const val REST_STEP_SECONDS = 10
-        private const val MAX_PREP_SECONDS = 60
+        private const val MAX_PREP_SECONDS = AppSettings.MAX_PREP_SECONDS
         private const val MIN_MINUTES = 5
         private const val MAX_MINUTES = 600
-        private const val MIN_STEP_GRAMS = 100
-        private const val MAX_STEP_GRAMS = 50_000
+        private const val MIN_STEP_GRAMS = AppSettings.MIN_WEIGHT_STEP_GRAMS
+        private const val MAX_STEP_GRAMS = AppSettings.MAX_WEIGHT_STEP_GRAMS
 
-        private fun parseOwnStep(text: String): Int? {
-            val separator = text.indexOfFirst { it == ',' || it == '.' }
-            val wholeText = if (separator < 0) text else text.substring(0, separator)
-            val fractionText = if (separator < 0) "" else text.substring(separator + 1)
-            if (separator >= 0 && fractionText.isEmpty()) return null
-            if (fractionText.any { it !in '0'..'9' }) return null
-            if (wholeText.length !in 1..2 || wholeText.any { it !in '0'..'9' }) return null
-            if (fractionText.length > 2) return null
-            val whole = wholeText.toInt()
-            val fraction = if (fractionText.isEmpty()) 0 else fractionText.padEnd(3, '0').toInt()
-            val grams = whole * 1000 + fraction
-            return if (grams in MIN_STEP_GRAMS..MAX_STEP_GRAMS) grams else null
-        }
+        private fun parseOwnStep(text: String): Int? = parseWeightStepGrams(text)
+    }
+}
+
+/**
+ * Parses a typed weight step in kilograms with an optional comma or dot and up to
+ * two decimals. Returns grams within the allowed range, or null for invalid text.
+ */
+fun parseWeightStepGrams(text: String): Int? {
+    val separator = text.indexOfFirst { it == ',' || it == '.' }
+    val wholeText = if (separator < 0) text else text.substring(0, separator)
+    val fractionText = if (separator < 0) "" else text.substring(separator + 1)
+    if (separator >= 0 && fractionText.isEmpty()) return null
+    if (fractionText.any { it !in '0'..'9' }) return null
+    if (wholeText.length !in 1..2 || wholeText.any { it !in '0'..'9' }) return null
+    if (fractionText.length > 2) return null
+    val whole = wholeText.toInt()
+    val fraction = if (fractionText.isEmpty()) 0 else fractionText.padEnd(3, '0').toInt()
+    val grams = whole * 1000 + fraction
+    return if (grams in AppSettings.MIN_WEIGHT_STEP_GRAMS..AppSettings.MAX_WEIGHT_STEP_GRAMS) {
+        grams
+    } else {
+        null
     }
 }

@@ -1,39 +1,18 @@
 package io.github.guluevruslan.bybb.ui.log
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
-import io.github.guluevruslan.bybb.ui.components.BybbIcon
-import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.NumberRow
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.log_done
@@ -98,110 +77,6 @@ fun PrepSheet(
         PrimaryButton(
             text = stringResource(Res.string.log_done),
             onClick = onDone,
-        )
-    }
-}
-
-@Composable
-private fun NumberRow(
-    label: String,
-    value: String,
-    lessDescription: String,
-    moreDescription: String,
-    onLess: () -> Unit,
-    onMore: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    val fontScale = LocalDensity.current.fontScale
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val stacked = maxWidth < 230.dp * fontScale + 90.dp
-        val labelContent: @Composable () -> Unit = {
-            Text(
-                text = label,
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W600,
-                    fontSize = 16.sp,
-                    lineHeight = 21.6.sp,
-                ),
-                color = colors.text,
-            )
-        }
-        val controls: @Composable () -> Unit = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                StepButton(
-                    icon = BybbIconKind.MINUS,
-                    description = lessDescription,
-                    onClick = onLess,
-                )
-                Text(
-                    text = value,
-                    modifier = Modifier
-                        .widthIn(min = 62.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite },
-                    style = TextStyle(
-                        fontFamily = typography.headingFont,
-                        fontWeight = FontWeight.W800,
-                        fontSize = 34.sp,
-                        lineHeight = 34.sp,
-                    ),
-                    color = colors.text,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                )
-                StepButton(
-                    icon = BybbIconKind.PLUS,
-                    description = moreDescription,
-                    onClick = onMore,
-                )
-            }
-        }
-        if (stacked) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                labelContent()
-                controls()
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    labelContent()
-                }
-                controls()
-            }
-        }
-    }
-}
-
-@Composable
-private fun StepButton(
-    icon: BybbIconKind,
-    description: String,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    Box(
-        modifier = Modifier
-            .width(56.dp)
-            .height(52.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(colors.field)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        BybbIcon(
-            icon = icon,
-            contentDescription = null,
-            size = 24.dp,
-            color = colors.text,
         )
     }
 }

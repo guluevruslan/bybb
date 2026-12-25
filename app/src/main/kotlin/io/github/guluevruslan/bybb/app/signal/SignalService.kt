@@ -14,6 +14,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.github.guluevruslan.bybb.app.BybbApplication
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
+import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSignal
@@ -27,6 +28,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -126,7 +128,9 @@ class SignalService : Service() {
                     library = ExerciseLibrary(own)
                 }
             }
-            app.workouts.running.collectLatest { workout ->
+            combine(app.workouts.running, app.settings.settings) { workout, settings ->
+                workout to settings
+            }.collectLatest { (workout, settings) ->
                 if (workout == null) {
                     schedule.forgetWorkout()
                     stopWhenIdle()
@@ -135,12 +139,16 @@ class SignalService : Service() {
                 if (schedule.trackNewRestOrTimer(workout, Clock.System.now())) {
                     SignalNotifications.cancelAlert(this@SignalService)
                 }
-                runWorkout(app, workout)
+                runWorkout(app, workout, settings)
             }
         }
     }
 
-    private suspend fun runWorkout(app: BybbApplication, workout: Workout) {
+    private suspend fun runWorkout(
+        app: BybbApplication,
+        workout: Workout,
+        settings: AppSettings,
+    ) {
         while (true) {
             val now = Clock.System.now()
             val signal = schedule.next(workout, now) ?: break
@@ -149,7 +157,14 @@ class SignalService : Service() {
                 continue
             }
             val item = signal.itemId?.let { id -> workout.items.firstOrNull { it.id == id } }
-            val progress = SignalNotifications.progress(this, library, workout, signal, item)
+            val progress = SignalNotifications.progress(
+                this,
+                library,
+                workout,
+                signal,
+                item,
+                settings.extendSeconds,
+            )
             lastShown = progress
             showForeground(progress)
             val leftMillis = (signal.at - now).inWholeMilliseconds
