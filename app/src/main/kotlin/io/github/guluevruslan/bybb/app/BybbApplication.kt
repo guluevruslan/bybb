@@ -5,16 +5,20 @@ import io.github.guluevruslan.bybb.app.reminder.ReminderNotifications
 import io.github.guluevruslan.bybb.app.reminder.Reminders
 import io.github.guluevruslan.bybb.app.signal.SignalNotifications
 import io.github.guluevruslan.bybb.app.signal.SignalSchedule
+import io.github.guluevruslan.bybb.data.BodyRepository
 import io.github.guluevruslan.bybb.data.BybbDatabase
 import io.github.guluevruslan.bybb.data.ExerciseRepository
 import io.github.guluevruslan.bybb.data.ProgramRepository
 import io.github.guluevruslan.bybb.data.SettingRepository
 import io.github.guluevruslan.bybb.data.WorkoutRepository
 import io.github.guluevruslan.bybb.data.openDatabase
+import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 class BybbApplication : Application() {
     private val database: BybbDatabase by lazy { openDatabase(this) }
@@ -26,6 +30,12 @@ class BybbApplication : Application() {
     val workouts: WorkoutRepository by lazy { WorkoutRepository(database) }
 
     val settings: SettingRepository by lazy { SettingRepository(database) }
+
+    val body: BodyRepository by lazy {
+        BodyRepository(database) {
+            Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+        }
+    }
 
     /** The process scope used by reminder broadcasts and flows. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

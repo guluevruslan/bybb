@@ -10,6 +10,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
+import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.model.CatalogSection
@@ -18,6 +19,8 @@ import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.data.WorkoutItem
+import io.github.guluevruslan.bybb.ui.body.BodySheet
+import io.github.guluevruslan.bybb.ui.body.BodySheetState
 import io.github.guluevruslan.bybb.ui.components.moved
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
@@ -67,6 +70,7 @@ enum class AppScreen {
     SettingsExercises,
     SettingsData,
     SettingsApp,
+    Body,
 }
 
 enum class ProgramMenu {
@@ -126,6 +130,7 @@ class AppState internal constructor(
     settingsDraft: SettingsDraft = SettingsDraft(),
     settingsAppSheet: SettingsAppSheet = SettingsAppSheet.NONE,
     repeatProgramId: String? = null,
+    bodySheet: BodySheetState = BodySheetState(),
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -144,7 +149,9 @@ class AppState internal constructor(
 
     val screen: AppScreen get() = stack.last()
 
-    val canGoBack: Boolean get() = stack.size > 1 || notificationsSheet || repeatProgramId != null
+    val canGoBack: Boolean
+        get() = stack.size > 1 || notificationsSheet || repeatProgramId != null ||
+            bodySheet.sheet != BodySheet.NONE
 
     var draftId: Int = draftId
 
@@ -269,6 +276,9 @@ class AppState internal constructor(
     var repeatProgramId: String? by mutableStateOf(repeatProgramId)
         private set
 
+    var bodySheet: BodySheetState by mutableStateOf(bodySheet)
+        private set
+
     private val belowCard: List<AppScreen>
         get() = if (screen == AppScreen.Card && stack.size > 1) {
             stack.subList(0, stack.size - 1)
@@ -351,6 +361,7 @@ class AppState internal constructor(
                     AppScreen.SettingsExercises -> "SettingsExercises"
                     AppScreen.SettingsData -> "SettingsData"
                     AppScreen.SettingsApp -> "SettingsApp"
+                    AppScreen.Body -> "Body"
                 }
             }
             var path = ""
@@ -718,6 +729,7 @@ class AppState internal constructor(
         historyDay = null
         settingsDraft = SettingsDraft()
         settingsAppSheet = SettingsAppSheet.NONE
+        bodySheet = BodySheetState()
         repeatProgramId = null
         resetSummary()
         resetProgram()
@@ -763,6 +775,27 @@ class AppState internal constructor(
         if (screen != AppScreen.Settings) return
         settingsAppSheet = SettingsAppSheet.NONE
         stack.add(AppScreen.SettingsApp)
+    }
+
+    /** Opens My parameters from Settings; a double tap keeps one screen. */
+    fun openBody() {
+        if (screen != AppScreen.Settings) return
+        bodySheet = BodySheetState()
+        stack.add(AppScreen.Body)
+    }
+
+    fun openBodySheet(sheet: BodySheetState) {
+        if (screen != AppScreen.Body || bodySheet.sheet != BodySheet.NONE) return
+        bodySheet = sheet
+    }
+
+    fun changeBodySheet(sheet: BodySheetState) {
+        if (bodySheet.sheet == BodySheet.NONE) return
+        bodySheet = sheet
+    }
+
+    fun closeBodySheet() {
+        bodySheet = BodySheetState()
     }
 
     fun openSettingsAppSheet(sheet: SettingsAppSheet) {
@@ -1063,6 +1096,7 @@ class AppState internal constructor(
         when {
             notificationsSheet -> answerNotifications(false)
             repeatProgramId != null -> repeatProgramId = null
+            bodySheet.sheet != BodySheet.NONE -> bodySheet = BodySheetState()
             restSheet -> restSheet = false
             settingsAppSheet != SettingsAppSheet.NONE -> settingsAppSheet = SettingsAppSheet.NONE
             settingsDraft.wheel -> settingsDraft = settingsDraft.copy(wheel = false)
@@ -1166,6 +1200,8 @@ class AppState internal constructor(
                 ) {
                     settingsDraft = SettingsDraft()
                     settingsAppSheet = SettingsAppSheet.NONE
+                } else if (leaving == AppScreen.Body) {
+                    bodySheet = BodySheetState()
                 }
             }
         }
@@ -1279,6 +1315,10 @@ class AppState internal constructor(
                         state.settingsAppSheet.name,
                         state.historyDay?.toString() ?: "",
                         state.repeatProgramId ?: "",
+                        state.bodySheet.sheet.name,
+                        state.bodySheet.sex?.name ?: "",
+                        state.bodySheet.input,
+                        state.bodySheet.error,
                     )
             },
             restore = { values ->
@@ -1457,6 +1497,17 @@ class AppState internal constructor(
                         ?.takeIf { it.isNotEmpty() }
                         ?.let { value -> runCatching { LocalDate.parse(value) }.getOrNull() },
                     repeatProgramId = (values.getOrNull(150) as? String)?.ifEmpty { null },
+                    bodySheet = BodySheetState(
+                        sheet = (values.getOrNull(151) as? String)
+                            ?.let { name ->
+                                BodySheet.entries.firstOrNull { it.name == name }
+                            }
+                            ?: BodySheet.NONE,
+                        sex = (values.getOrNull(152) as? String)?.ifEmpty { null }
+                            ?.let { name -> Sex.entries.firstOrNull { it.name == name } },
+                        input = values.getOrNull(153) as? String ?: "",
+                        error = values.getOrNull(154) as? Boolean ?: false,
+                    ),
                 )
             },
         )

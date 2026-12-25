@@ -41,6 +41,7 @@ enum class BybbIconKind(val path: String, val filled: Boolean = false) {
     PLAY("M8 5 L19 12 L8 19 Z", filled = true),
     DATABASE("M4 6 A8 3 0 1 0 20 6 A8 3 0 1 0 4 6 M4 6 V18 A8 3 0 0 0 20 18 V6 M4 12 A8 3 0 0 0 20 12"),
     PHONE("M8 3 H16 A2 2 0 0 1 18 5 V19 A2 2 0 0 1 16 21 H8 A2 2 0 0 1 6 19 V5 A2 2 0 0 1 8 3 M11 18 H13"),
+    PERSON("M12 4 A4 4 0 1 0 12 12 A4 4 0 1 0 12 4 M4 21 C4 16 8 14.5 12 14.5 C16 14.5 20 16 20 21"),
 }
 
 @Composable

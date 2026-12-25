@@ -35,10 +35,16 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
+import io.github.guluevruslan.bybb.core.body.BodyProfile
+import io.github.guluevruslan.bybb.core.body.BodyRecord
+import io.github.guluevruslan.bybb.core.body.cleanBirthDate
+import io.github.guluevruslan.bybb.core.body.isValidHeight
+import io.github.guluevruslan.bybb.core.body.parseBirthDate
 import io.github.guluevruslan.bybb.core.catalog.Equipment
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.catalog.ExerciseGuides
@@ -75,6 +81,16 @@ import io.github.guluevruslan.bybb.ui.activity.activityUnloggedSeconds
 import io.github.guluevruslan.bybb.ui.card.CardAction
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardScreen
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
+import io.github.guluevruslan.bybb.ui.body.BodyActions
+import io.github.guluevruslan.bybb.ui.body.BodyNumberSheet
+import io.github.guluevruslan.bybb.ui.body.BodyScreen
+import io.github.guluevruslan.bybb.ui.body.BodySexSheet
+import io.github.guluevruslan.bybb.ui.body.BodySheet
+import io.github.guluevruslan.bybb.ui.body.BodySheetState
+import io.github.guluevruslan.bybb.ui.body.NoBodyActions
+import io.github.guluevruslan.bybb.ui.body.bodyState
+import io.github.guluevruslan.bybb.ui.body.cleanHeightText
+import io.github.guluevruslan.bybb.ui.body.parseHeightMillimetres
 import io.github.guluevruslan.bybb.ui.components.MenuAction
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
 import io.github.guluevruslan.bybb.ui.components.ReorderItem
@@ -85,6 +101,12 @@ import io.github.guluevruslan.bybb.ui.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_program
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_workout
+import io.github.guluevruslan.bybb.ui.generated.resources.body_birth
+import io.github.guluevruslan.bybb.ui.generated.resources.body_birth_why
+import io.github.guluevruslan.bybb.ui.generated.resources.body_error_birth
+import io.github.guluevruslan.bybb.ui.generated.resources.body_error_height
+import io.github.guluevruslan.bybb.ui.generated.resources.body_height
+import io.github.guluevruslan.bybb.ui.generated.resources.body_unit_cm
 import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout_confirm
 import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout_note
@@ -272,6 +294,9 @@ fun BybbApp(
     history: Flow<List<HistoryWorkout>> = flowOf(emptyList()),
     settings: Flow<AppSettings> = flowOf(AppSettings()),
     settingActions: SettingActions = NoSettingActions,
+    bodyProfile: Flow<BodyProfile> = flowOf(BodyProfile()),
+    bodyRecords: Flow<List<BodyRecord>> = flowOf(emptyList()),
+    bodyActions: BodyActions = NoBodyActions,
 ) {
     BybbTheme(dark = dark) {
         val colors = BybbTheme.colors
@@ -347,6 +372,7 @@ fun BybbApp(
             state.settingsDraft.sheet,
             state.settingsDraft.wheel,
             state.settingsAppSheet,
+            state.bodySheet.sheet,
         )
         var settledLayer by remember { mutableStateOf(layer) }
         val blocked = settledLayer != layer
@@ -395,6 +421,15 @@ fun BybbApp(
             settings.collect { settingsState.value = it }
         }
         val appSettings = settingsState.value
+
+        val bodyProfileState = remember(bodyProfile) { mutableStateOf(BodyProfile()) }
+        LaunchedEffect(bodyProfile) {
+            bodyProfile.collect { bodyProfileState.value = it }
+        }
+        val bodyRecordsState = remember(bodyRecords) { mutableStateOf<List<BodyRecord>>(emptyList()) }
+        LaunchedEffect(bodyRecords) {
+            bodyRecords.collect { bodyRecordsState.value = it }
+        }
 
         // While finish() is in flight the running workout may leave the flow
         // before the summary opens: keep showing the last known workout and do
@@ -1240,9 +1275,37 @@ fun BybbApp(
                         SettingsScreen(
                             backTitle = titleWorkouts,
                             onBack = state::back,
+                            onBody = state::openBody,
                             onExercises = state::openSettingsExercises,
                             onData = state::openSettingsData,
                             onApp = state::openSettingsApp,
+                        )
+                    }
+
+                    AppScreen.Body -> {
+                        val profile = bodyProfileState.value
+                        val records = bodyRecordsState.value
+                        BodyScreen(
+                            state = bodyState(profile, records, today, separator),
+                            backTitle = stringResource(Res.string.settings),
+                            onBack = state::back,
+                            onSex = {
+                                state.openBodySheet(BodySheetState.sex(profile))
+                            },
+                            onBirthDate = {
+                                state.openBodySheet(BodySheetState.birth(profile))
+                            },
+                            onHeight = {
+                                state.openBodySheet(BodySheetState.height(profile, separator))
+                            },
+                            onWeight = { showMessage(notReady) },
+                            onMetric = { showMessage(notReady) },
+                            onRecord = { showMessage(notReady) },
+                            modifier = if (state.bodySheet.sheet != BodySheet.NONE) {
+                                Modifier.clearAndSetSemantics {}
+                            } else {
+                                Modifier
+                            },
                         )
                     }
 
@@ -3543,6 +3606,115 @@ fun BybbApp(
                     }
 
                     SettingsAppSheet.NONE -> Unit
+                }
+            }
+
+            val bodySheetDraft = state.bodySheet
+            if (
+                state.screen == AppScreen.Body &&
+                bodySheetDraft.sheet != BodySheet.NONE
+            ) {
+                when (bodySheetDraft.sheet) {
+                    BodySheet.SEX -> {
+                        BodySexSheet(
+                            draft = bodySheetDraft,
+                            onDraft = state::changeBodySheet,
+                            onDone = {
+                                val chosen = bodySheetDraft.sex
+                                writeSetting(
+                                    write = { bodyActions.setSex(chosen) },
+                                    close = state::closeBodySheet,
+                                )
+                            },
+                            onClose = state::back,
+                        )
+                    }
+
+                    BodySheet.HEIGHT -> {
+                        BodyNumberSheet(
+                            title = stringResource(Res.string.body_height),
+                            text = bodySheetDraft.input,
+                            unit = stringResource(Res.string.body_unit_cm),
+                            hint = null,
+                            error = if (bodySheetDraft.error) {
+                                stringResource(Res.string.body_error_height)
+                            } else {
+                                null
+                            },
+                            fieldWidth = 140.dp,
+                            keyboardType = KeyboardType.Decimal,
+                            clean = ::cleanHeightText,
+                            onText = { raw ->
+                                state.changeBodySheet(
+                                    bodySheetDraft.copy(
+                                        input = raw,
+                                        error = false,
+                                    ),
+                                )
+                            },
+                            onSave = {
+                                val value = if (bodySheetDraft.input.isEmpty()) {
+                                    null
+                                } else {
+                                    parseHeightMillimetres(bodySheetDraft.input)
+                                        ?.takeIf(::isValidHeight)
+                                }
+                                if (bodySheetDraft.input.isNotEmpty() && value == null) {
+                                    state.changeBodySheet(bodySheetDraft.copy(error = true))
+                                } else {
+                                    writeSetting(
+                                        write = { bodyActions.setHeight(value) },
+                                        close = state::closeBodySheet,
+                                    )
+                                }
+                            },
+                            onClose = state::back,
+                        )
+                    }
+
+                    BodySheet.BIRTH -> {
+                        val currentToday = { today }
+                        BodyNumberSheet(
+                            title = stringResource(Res.string.body_birth),
+                            text = bodySheetDraft.input,
+                            unit = null,
+                            hint = stringResource(Res.string.body_birth_why),
+                            error = if (bodySheetDraft.error) {
+                                stringResource(Res.string.body_error_birth)
+                            } else {
+                                null
+                            },
+                            fieldWidth = 230.dp,
+                            keyboardType = KeyboardType.Number,
+                            clean = ::cleanBirthDate,
+                            onText = { raw ->
+                                state.changeBodySheet(
+                                    bodySheetDraft.copy(
+                                        input = raw,
+                                        error = false,
+                                    ),
+                                )
+                            },
+                            onSave = {
+                                val value = if (bodySheetDraft.input.isEmpty()) {
+                                    null
+                                } else {
+                                    parseBirthDate(bodySheetDraft.input, currentToday())
+                                }
+                                if (bodySheetDraft.input.isNotEmpty() && value == null) {
+                                    state.changeBodySheet(bodySheetDraft.copy(error = true))
+                                } else {
+                                    writeSetting(
+                                        write = { bodyActions.setBirthDate(value) },
+                                        close = state::closeBodySheet,
+                                    )
+                                }
+                            },
+                            onClose = state::back,
+                        )
+                    }
+
+                    BodySheet.NONE -> Unit
                 }
             }
 

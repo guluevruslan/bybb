@@ -39,6 +39,7 @@ class SettingsScreenshotTest {
             SettingsScreen(
                 backTitle = stringResource(Res.string.title_workouts),
                 onBack = {},
+                onBody = {},
                 onExercises = {},
                 onData = {},
                 onApp = {},
