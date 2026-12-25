@@ -525,4 +525,23 @@
         <item quantity="one">%1$d year</item>
         <item quantity="other">%1$d years</item>
     </plurals>
+    <string name="body_yesterday">Yesterday</string>
+    <string name="body_date_description">Date: %1$s</string>
+    <string name="body_fill_hint">Fill in only what you measured.</string>
+    <string name="body_was">was %1$s</string>
+    <string name="body_check_number">check the number</string>
+    <string name="body_save_count">Save: %1$d</string>
+    <string name="body_enter_number">Enter at least one number</string>
+    <string name="body_check_marked">Check the marked numbers</string>
+    <string name="body_saved">Measurement saved</string>
+    <string name="body_ask_title">Save changes?</string>
+    <string name="body_discard">Do not save</string>
+    <string name="body_marked_legend">has a measurement</string>
+    <string name="body_day_marked">%1$s, has a measurement</string>
+    <string name="body_metric_biceps_right">Biceps, right</string>
+    <string name="body_metric_biceps_left">Biceps, left</string>
+    <string name="body_metric_thigh_right">Thigh, right</string>
+    <string name="body_metric_thigh_left">Thigh, left</string>
+    <string name="body_metric_calf_right">Calf, right</string>
+    <string name="body_metric_calf_left">Calf, left</string>
 </resources>

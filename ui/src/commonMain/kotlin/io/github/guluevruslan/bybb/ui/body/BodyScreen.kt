@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.body.BodyMetric
+import io.github.guluevruslan.bybb.core.body.BodyPart
 import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
@@ -80,7 +81,7 @@ fun BodyScreen(
     onHeight: () -> Unit,
     onWeight: () -> Unit,
     onMetric: (BodyMetric) -> Unit,
-    onRecord: () -> Unit,
+    onRecord: (BodyPart) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
@@ -146,7 +147,7 @@ fun BodyScreen(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         SectionHeader(
                             title = stringResource(Res.string.body_composition),
-                            onRecord = onRecord,
+                            onRecord = { onRecord(BodyPart.COMPOSITION) },
                         )
                         if (state.compositionEmpty) {
                             EmptyPartText(stringResource(Res.string.body_empty_composition))
@@ -162,7 +163,7 @@ fun BodyScreen(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         SectionHeader(
                             title = stringResource(Res.string.body_girth),
-                            onRecord = onRecord,
+                            onRecord = { onRecord(BodyPart.GIRTH) },
                         )
                         if (state.girthEmpty) {
                             EmptyPartText(stringResource(Res.string.body_empty_girth))

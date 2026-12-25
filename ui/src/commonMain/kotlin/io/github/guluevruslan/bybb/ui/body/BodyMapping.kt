@@ -19,7 +19,11 @@ import io.github.guluevruslan.bybb.ui.generated.resources.body_birth
 import io.github.guluevruslan.bybb.ui.generated.resources.body_birth_sub
 import io.github.guluevruslan.bybb.ui.generated.resources.body_height
 import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_biceps
+import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_biceps_left
+import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_biceps_right
 import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_calf
+import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_calf_left
+import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_calf_right
 import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_chest
 import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_fat
 import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_hips
@@ -28,6 +32,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_neck
 import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_shoulders
 import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_sub
 import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_thigh
+import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_thigh_left
+import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_thigh_right
 import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_waist
 import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_water
 import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_weight
@@ -333,8 +339,20 @@ private fun metricName(metric: BodyMetric): String = when (metric) {
     BodyMetric.CALF_RIGHT, BodyMetric.CALF_LEFT -> stringResource(Res.string.body_metric_calf)
 }
 
+/** The name of [metric] on the entry screen, right and left as separate rows. */
 @Composable
-private fun unitText(unit: BodyUnit): String = when (unit) {
+internal fun entryMetricName(metric: BodyMetric): String = when (metric) {
+    BodyMetric.BICEPS_RIGHT -> stringResource(Res.string.body_metric_biceps_right)
+    BodyMetric.BICEPS_LEFT -> stringResource(Res.string.body_metric_biceps_left)
+    BodyMetric.THIGH_RIGHT -> stringResource(Res.string.body_metric_thigh_right)
+    BodyMetric.THIGH_LEFT -> stringResource(Res.string.body_metric_thigh_left)
+    BodyMetric.CALF_RIGHT -> stringResource(Res.string.body_metric_calf_right)
+    BodyMetric.CALF_LEFT -> stringResource(Res.string.body_metric_calf_left)
+    else -> metricName(metric)
+}
+
+@Composable
+internal fun unitText(unit: BodyUnit): String = when (unit) {
     BodyUnit.KILOGRAM -> stringResource(Res.string.body_unit_kg)
     BodyUnit.PERCENT -> stringResource(Res.string.body_unit_percent)
     BodyUnit.CENTIMETRE -> stringResource(Res.string.body_unit_cm)

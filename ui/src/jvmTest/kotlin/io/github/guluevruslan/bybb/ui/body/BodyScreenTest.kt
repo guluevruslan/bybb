@@ -411,7 +411,7 @@ class BodyScreenTest {
     }
 
     @Test
-    fun recordButtonsAndRecordRowsShowNotReady(): Unit = withLocale(ru) {
+    fun recordButtonsOpenEntryAndRecordRowsShowNotReady(): Unit = withLocale(ru) {
         val records = MutableStateFlow(
             listOf(
                 BodyRecord(BodyMetric.WEIGHT, LocalDate(2026, 12, 19), 68_000),
@@ -424,11 +424,22 @@ class BodyScreenTest {
 
             h.clickDescription("Записать: Состав тела")
             h.settle()
-            assertTrue(h.texts().any { it == "Этот экран ещё не готов" })
+            assertEquals(AppScreen.BodyEntry, h.state.screen)
+            assertTrue(h.texts().any { it == "Состав тела" })
+            assertTrue(h.texts().any { it == "Жир" })
+            assertFalse(h.texts().any { it == "Шея" })
+            h.state.back()
+            h.settle()
+            assertEquals(AppScreen.Body, h.state.screen)
 
             h.clickDescription("Записать: Обхваты")
             h.settle()
-            assertTrue(h.texts().any { it == "Этот экран ещё не готов" })
+            assertEquals(AppScreen.BodyEntry, h.state.screen)
+            assertTrue(h.texts().any { it == "Обхваты" })
+            assertTrue(h.texts().any { it == "Шея" })
+            assertFalse(h.texts().any { it == "Жир" })
+            h.state.back()
+            h.settle()
 
             h.clickRow("Жир")
             h.settle()
