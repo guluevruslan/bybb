@@ -159,3 +159,44 @@ equipment or the grip. Figures that exist already: `row`, `squat`, `bench`, `pul
 | 118 | Mountain climber | Скалолаз | body weight | time | `climber` |
 | 119 | Ab wheel rollout | Ролик для пресса | ab wheel | reps | `rollout` |
 | 120 | Dead bug | Мёртвый жук | body weight | reps | `deadbug` |
+
+## Activities
+
+The list was approved by the user on 25 December 2026: 32 activities in five groups. They are logged as time and highlight no
+muscles. The words in "Search also" are synonyms for the search. Figures that existed before: `yoga`, `meditation`, `stretch`, `run`, `walk`,
+`bike`, `swim`.
+
+| # | Group | English | Russian | Search also (Russian) | Figure |
+|---|---|---|---|---|---|
+| 1 | Gym cardio | Treadmill | Беговая дорожка | бег, ходьба | `run` |
+| 2 | Gym cardio | Exercise bike | Велотренажёр | | `exbike` |
+| 3 | Gym cardio | Elliptical | Эллипс | | `elliptical` |
+| 4 | Gym cardio | Rowing machine | Гребной тренажёр | | `rower` |
+| 5 | Gym cardio | Stair climber | Степпер | лестница, подъём по ступеням | `stepper` |
+| 6 | Gym cardio | Jump rope | Скакалка | | `rope` |
+| 7 | Outdoors | Running | Бег | | `run` |
+| 8 | Outdoors | Walking | Ходьба | | `walk` |
+| 9 | Outdoors | Cycling | Велосипед | | `bike` |
+| 10 | Outdoors | Nordic walking | Скандинавская ходьба | с палками | `nordic` |
+| 11 | Outdoors | Hiking | Поход | с рюкзаком | `hike` |
+| 12 | Outdoors | Cross-country skiing | Лыжи | беговые | `ski` |
+| 13 | Outdoors | Skiing and snowboarding | Горные лыжи и сноуборд | | `downhill` |
+| 14 | Outdoors | Skating | Коньки и ролики | | `skate` |
+| 15 | Water | Swimming | Плавание | | `swim` |
+| 16 | Water | Water aerobics | Аквааэробика | | `aqua` |
+| 17 | Calm | Yoga | Йога | | `yoga` |
+| 18 | Calm | Stretching | Растяжка | | `stretch` |
+| 19 | Calm | Meditation | Медитация | | `meditation` |
+| 20 | Calm | Breathing | Дыхание | дыхательные упражнения | `meditation` |
+| 21 | Calm | Pilates | Пилатес | | `pilates` |
+| 22 | Calm | Mobility | Суставная гимнастика | разминка, мобильность | `mobility` |
+| 23 | Calm | Foam rolling | Массажный ролик | | `foam` |
+| 24 | Groups and games | Aerobics | Аэробика | | `aerobics` |
+| 25 | Groups and games | Dancing | Танцы | | `dance` |
+| 26 | Groups and games | Circuit training | Круговая тренировка | интервалы, кроссфит | `ropes` |
+| 27 | Groups and games | Boxing and martial arts | Бокс и единоборства | | `boxing` |
+| 28 | Groups and games | Football | Футбол | | `football` |
+| 29 | Groups and games | Basketball | Баскетбол | | `basketball` |
+| 30 | Groups and games | Volleyball | Волейбол | | `volleyball` |
+| 31 | Groups and games | Tennis | Теннис | настольный, падел, бадминтон | `tennis` |
+| 32 | Groups and games | Climbing | Скалолазание | | `climb` |
