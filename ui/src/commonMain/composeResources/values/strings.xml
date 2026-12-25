@@ -632,4 +632,24 @@
     <string name="food_add">Add</string>
     <string name="food_copied">Food added</string>
     <string name="food_undo">Undo</string>
+    <string name="food_search_food">Food search</string>
+    <string name="food_search_placeholder">Product or dish</string>
+    <string name="food_repeat">Repeat</string>
+    <string name="food_only_macros">Macros only</string>
+    <string name="food_own_product">Own product</string>
+    <string name="food_own_dish">Own dish</string>
+    <string name="food_already_recorded">Already recorded</string>
+    <string name="food_found">Found</string>
+    <string name="food_nothing_found">Nothing found</string>
+    <string name="food_save">Save</string>
+    <string name="food_remove">Remove</string>
+    <string name="food_add_item">%1$s: add</string>
+    <string name="food_remove_item">%1$s: remove</string>
+    <string name="food_portion_open">%1$s: amount</string>
+    <string name="food_quantity">Amount</string>
+    <string name="food_protein">Protein</string>
+    <string name="food_fat">Fat</string>
+    <string name="food_carbs">Carbs</string>
+    <string name="food_calories">Calories</string>
+    <string name="food_unit_grams">g</string>
 </resources>

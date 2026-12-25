@@ -658,4 +658,24 @@
     <string name="food_add">Добавить</string>
     <string name="food_copied">Еда добавлена</string>
     <string name="food_undo">Отменить</string>
+    <string name="food_search_food">Поиск еды</string>
+    <string name="food_search_placeholder">Продукт или блюдо</string>
+    <string name="food_repeat">Повторить</string>
+    <string name="food_only_macros">Только БЖУ</string>
+    <string name="food_own_product">Свой продукт</string>
+    <string name="food_own_dish">Своё блюдо</string>
+    <string name="food_already_recorded">Уже записано</string>
+    <string name="food_found">Нашлось</string>
+    <string name="food_nothing_found">Ничего не нашлось</string>
+    <string name="food_save">Сохранить</string>
+    <string name="food_remove">Убрать</string>
+    <string name="food_add_item">%1$s: добавить</string>
+    <string name="food_remove_item">%1$s: убрать</string>
+    <string name="food_portion_open">%1$s: количество</string>
+    <string name="food_quantity">Количество</string>
+    <string name="food_protein">Белки</string>
+    <string name="food_fat">Жиры</string>
+    <string name="food_carbs">Углеводы</string>
+    <string name="food_calories">Калории</string>
+    <string name="food_unit_grams">г</string>
 </resources>

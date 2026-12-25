@@ -89,7 +89,7 @@ data class DiaryView(
     val usedMeals: List<String>,
 )
 
-private fun isRussian(language: String): Boolean = language == "ru"
+internal fun isRussian(language: String): Boolean = language == "ru"
 
 private fun dayBefore(day: LocalDate): LocalDate =
     LocalDate.fromEpochDays(day.toEpochDays() - 1)
@@ -122,7 +122,7 @@ private fun decimalText(hundredths: Int, language: String): String {
     return text
 }
 
-private fun gramsText(amount: Int, language: String): String {
+internal fun gramsText(amount: Int, language: String): String {
     val whole = amount / 10
     val fraction = amount % 10
     val number = if (fraction == 0) {
@@ -215,7 +215,7 @@ fun dayTitle(day: LocalDate, today: LocalDate, language: String): String {
     return "${weekdays[weekday]}, ${day.day} ${months[month]}"
 }
 
-private fun lowerFirst(text: String): String {
+internal fun lowerFirst(text: String): String {
     if (text.isEmpty()) return text
     return text[0].lowercaseChar() + text.substring(1)
 }
@@ -308,7 +308,7 @@ private fun macroNames(language: String): Triple<String, String, String> =
         Triple("Protein", "Fat", "Carbs")
     }
 
-private fun shortMacroNames(language: String): Triple<String, String, String> =
+internal fun shortMacroNames(language: String): Triple<String, String, String> =
     if (isRussian(language)) {
         Triple("Б", "Ж", "У")
     } else {
