@@ -550,11 +550,13 @@ class ScheduleScreenTest {
                 "7",
                 host.wheelNode("Hours").config.valueOrNull(SemanticsProperties.StateDescription),
             )
+            val hoursBounds = host.wheelNode("Hours").boundsInRoot
 
             // Drag to 8:00: Done is dimmed and does nothing while the time is not before the start.
             host.dragWheel("Hours", rows = 1f)
             host.settle()
             assertNotNull(host.nodeWithText(error))
+            assertEquals(hoursBounds, host.wheelNode("Hours").boundsInRoot)
             host.clickText("Done")
             host.settle()
             assertEquals(ScheduleSheetState(ScheduleSheet.AT), host.sheet.value)

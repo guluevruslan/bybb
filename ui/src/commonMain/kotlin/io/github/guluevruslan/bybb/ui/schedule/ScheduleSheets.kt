@@ -112,10 +112,11 @@ internal fun ReminderAtSheet(
         kind = TimeSheetKind.CLOCK,
         onCancel = onClose,
         onDone = { hours, mins -> onDone(draft.withOwnTime(hours * 60 + mins)) },
-        problem = if (earliest == null) {
+        problemText = problemText,
+        isProblem = if (earliest == null) {
             null
         } else {
-            { hours, mins -> if (hours * 60 + mins >= earliest) problemText else null }
+            { hours, mins -> hours * 60 + mins >= earliest }
         },
     )
 }

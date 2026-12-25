@@ -460,7 +460,7 @@ class ScheduleDraftTest {
     }
 
     private fun atFits(repeat: Repeat, time: LocalTime): Boolean = when (repeat) {
-        is Repeat.Weekly -> repeat.days.values.any { start -> start == null || time < start }
+        is Repeat.Weekly -> repeat.days.values.all { start -> start == null || time < start }
         is Repeat.EveryDays -> repeat.time?.let { time < it } ?: true
         is Repeat.Monthly -> repeat.time?.let { time < it } ?: true
     }
