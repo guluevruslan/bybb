@@ -26,7 +26,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -285,6 +284,7 @@ private fun MeasureField(
     }
     var lastExternal by remember(metric) { mutableStateOf(text) }
     var wasFocused by remember(metric) { mutableStateOf(false) }
+    var selectAllPending by remember(metric) { mutableStateOf(false) }
     SideEffect {
         if (text != lastExternal) {
             lastExternal = text
@@ -314,6 +314,16 @@ private fun MeasureField(
             BasicTextField(
                 value = value,
                 onValueChange = { raw ->
+                    if (selectAllPending) {
+                        selectAllPending = false
+                        if (raw.text == value.text) {
+                            value = raw.copy(
+                                selection = TextRange(0, raw.text.length),
+                                composition = null,
+                            )
+                            return@BasicTextField
+                        }
+                    }
                     val cleaned = BodyInput.clean(raw.text)
                     val next = if (cleaned == raw.text) {
                         raw
@@ -333,14 +343,15 @@ private fun MeasureField(
                     .semantics { contentDescription = name }
                     .onFocusChanged { state ->
                         if (state.isFocused && !wasFocused) {
-                            scope.launch {
-                                requester.bringIntoView()
-                                withFrameNanos { }
-                                value = value.copy(
-                                    selection = TextRange(0, value.text.length),
-                                    composition = null,
-                                )
-                            }
+                            selectAllPending = true
+                            value = value.copy(
+                                selection = TextRange(0, value.text.length),
+                                composition = null,
+                            )
+                            scope.launch { requester.bringIntoView() }
+                        } else if (!state.isFocused && wasFocused) {
+                            selectAllPending = false
+                            value = value.copy(selection = TextRange(value.text.length))
                         }
                         wasFocused = state.isFocused
                     },

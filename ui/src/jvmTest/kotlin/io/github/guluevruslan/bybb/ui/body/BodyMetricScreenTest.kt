@@ -440,6 +440,8 @@ class BodyMetricScreenTest {
             assertTrue(h.texts().any { it == "19 декабря: 68" })
 
             // Typing replaces the selected value.
+            h.clickNode(h.scene.nodeByDescription("Вес"))
+            h.settle()
             h.insertTextAtCursor("Вес", "70")
             assertEquals("70", h.state.bodyMeasure?.values?.get(BodyMetric.WEIGHT))
 
