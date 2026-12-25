@@ -51,6 +51,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.food_done
 import io.github.guluevruslan.bybb.ui.generated.resources.food_how
 import io.github.guluevruslan.bybb.ui.generated.resources.food_meals_hint
 import io.github.guluevruslan.bybb.ui.generated.resources.food_meals_title
+import io.github.guluevruslan.bybb.ui.generated.resources.food_mine_title
 import io.github.guluevruslan.bybb.ui.generated.resources.food_norm_plan
 import io.github.guluevruslan.bybb.ui.generated.resources.food_own_meal
 import io.github.guluevruslan.bybb.ui.generated.resources.food_settings_title
@@ -324,9 +325,11 @@ internal fun FoodMealsScreen(
 internal fun FoodSettingsScreen(
     counting: Boolean,
     mealsSubtitle: String,
+    ownFoodValue: String,
     onBack: () -> Unit,
     onCountingChange: (Boolean) -> Unit,
     onMeals: () -> Unit,
+    onOwnFood: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     SettingsScaffold(
@@ -349,6 +352,11 @@ internal fun FoodSettingsScreen(
                 onClick = onMeals,
             )
         }
+        SettingsRow(
+            title = stringResource(Res.string.food_mine_title),
+            value = ownFoodValue,
+            onClick = onOwnFood,
+        )
     }
 }
 

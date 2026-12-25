@@ -1,0 +1,365 @@
+package io.github.guluevruslan.bybb.ui.food
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import io.github.guluevruslan.bybb.core.food.FoodUnit
+import io.github.guluevruslan.bybb.core.food.searchFood
+import io.github.guluevruslan.bybb.data.Dish
+import io.github.guluevruslan.bybb.data.FoodToLog
+import io.github.guluevruslan.bybb.data.OwnProduct
+import io.github.guluevruslan.bybb.data.Recalculate
+import io.github.guluevruslan.bybb.ui.components.MenuSheet
+import io.github.guluevruslan.bybb.ui.components.UnsavedChangesSheet
+import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.delete_confirm
+import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
+import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * The host of the own food screens: the list "Own products and dishes", the product and
+ * dish editors with their sheets, and the writes of all of them.
+ */
+@Composable
+internal fun FoodOwnHost(
+    state: FoodState,
+    source: FoodSource,
+    language: String,
+    today: LocalDate,
+    plainByDefault: Boolean,
+    products: List<OwnProduct>,
+    dishes: List<Dish>,
+    productsLoaded: Boolean,
+    dishesLoaded: Boolean,
+    addReady: Boolean,
+    onMessage: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val scope = rememberCoroutineScope()
+    val saveFailed = stringResource(Res.string.save_changes_failed)
+    val sectionsLoaded = productsLoaded && dishesLoaded
+    val editor = state.own
+
+    if (editor == null) {
+        if (!sectionsLoaded) {
+            Box(modifier = modifier.fillMaxSize().background(colors.background))
+            return
+        }
+        val view = remember(products, dishes, language) { mineView(products, dishes, language) }
+        FoodMineScreen(
+            view = view,
+            onBack = { state.back() },
+            onRow = { row ->
+                when (row.kind) {
+                    OwnKind.PRODUCT -> products.firstOrNull { it.id == row.id }
+                        ?.let { state.openOwnProductEdit(it, language) }
+                    OwnKind.DISH -> dishes.firstOrNull { it.id == row.id }
+                        ?.let { state.openOwnDishEdit(it, language) }
+                }
+            },
+            onProduct = { state.openOwnProduct(target = null, plain = plainByDefault, name = "") },
+            onDish = { state.openOwnDish(target = null, name = "") },
+            modifier = modifier,
+        )
+        return
+    }
+
+    val ready = sectionsLoaded && (editor.target == null || addReady)
+    val dishEntries = remember(language, products, sectionsLoaded) {
+        if (sectionsLoaded) foodEntries(language, products, emptyList()) else emptyList()
+    }
+    val searchQuery = editor.searchQuery
+    val searchResults = remember(searchQuery, dishEntries) {
+        if (searchQuery.isNotBlank() && dishEntries.isNotEmpty()) {
+            searchFood(dishEntries, searchQuery)
+        } else {
+            emptyList()
+        }
+    }
+    val searchView = remember(editor, searchResults, language) {
+        ownSearchView(editor = editor, results = searchResults, language = language, resultsReady = true)
+    }
+    val productView = if (editor.kind == OwnKind.PRODUCT) {
+        remember(editor, language) { ownProductView(editor, language) }
+    } else {
+        null
+    }
+    val dishView = if (editor.kind == OwnKind.DISH) {
+        remember(editor, language) { ownDishView(editor, language) }
+    } else {
+        null
+    }
+    val recalc = editor.recalc
+    val recalcViewData = if (recalc != null) {
+        remember(recalc, editor.name, language) { recalcView(recalc, editor.name, language) }
+    } else {
+        null
+    }
+
+    fun saveOwn() {
+        val current = state.own ?: return
+        if (!ready) return
+        if (current.kind == OwnKind.PRODUCT) {
+            val values = ownProductValues(current)
+            if (!values.canSave) return
+            if (!state.beginWrite()) return
+            scope.launch {
+                try {
+                    val product = ownProductFrom(current, values)
+                    val target = current.target
+                    if (current.editId == null) {
+                        val id = source.saveProduct(product)
+                        if (target != null) {
+                            source.addItem(
+                                target.day,
+                                target.meal,
+                                FoodToLog(
+                                    foodRef = id,
+                                    name = product.name,
+                                    state = null,
+                                    amount = product.portion,
+                                    nutrients = product.nutrients,
+                                ),
+                            )
+                            onMessage(addedToMealText(target.meal, product.name, product.portion, language))
+                        }
+                        state.closeOwn()
+                    } else if (!ownNutrientsChanged(current, values.nutrients)) {
+                        source.updateProduct(product, Recalculate.NOT, today)
+                        state.closeOwn()
+                    } else {
+                        val counts = source.countEntries(current.editId, today)
+                        if (counts.allTime <= 0) {
+                            source.updateProduct(product, Recalculate.NOT, today)
+                            state.closeOwn()
+                        } else {
+                            state.openRecalc(counts)
+                        }
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    onMessage(saveFailed)
+                } finally {
+                    state.endWrite()
+                }
+            }
+        } else {
+            val values = ownDishValues(current)
+            if (!values.canSave) return
+            if (!state.beginWrite()) return
+            scope.launch {
+                try {
+                    val dish = ownDishFrom(current, values)
+                    val target = current.target
+                    if (current.editId == null) {
+                        val id = source.saveDish(dish)
+                        if (target != null) {
+                            val nutrients = requireNotNull(values.nutrients)
+                            val portion = requireNotNull(values.portion)
+                            source.addItem(
+                                target.day,
+                                target.meal,
+                                FoodToLog(
+                                    foodRef = id,
+                                    name = dish.name,
+                                    state = null,
+                                    amount = portion,
+                                    nutrients = nutrients,
+                                ),
+                            )
+                            onMessage(addedToMealText(target.meal, dish.name, portion, language))
+                        }
+                        state.closeOwn()
+                    } else if (!ownNutrientsChanged(current, values.nutrients)) {
+                        source.updateDish(dish, Recalculate.NOT, today)
+                        state.closeOwn()
+                    } else {
+                        val counts = source.countEntries(current.editId, today)
+                        if (counts.allTime <= 0) {
+                            source.updateDish(dish, Recalculate.NOT, today)
+                            state.closeOwn()
+                        } else {
+                            state.openRecalc(counts)
+                        }
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    onMessage(saveFailed)
+                } finally {
+                    state.endWrite()
+                }
+            }
+        }
+    }
+
+    fun confirmRecalc() {
+        val current = state.own ?: return
+        val sheet = current.recalc ?: return
+        if (!ready) return
+        if (!state.beginWrite()) return
+        scope.launch {
+            try {
+                if (current.kind == OwnKind.PRODUCT) {
+                    val values = ownProductValues(current)
+                    if (values.canSave) {
+                        source.updateProduct(ownProductFrom(current, values), sheet.choice, today)
+                        state.closeRecalc()
+                        state.closeOwn()
+                    }
+                } else {
+                    val values = ownDishValues(current)
+                    if (values.canSave) {
+                        source.updateDish(ownDishFrom(current, values), sheet.choice, today)
+                        state.closeRecalc()
+                        state.closeOwn()
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                onMessage(saveFailed)
+            } finally {
+                state.endWrite()
+            }
+        }
+    }
+
+    fun confirmDelete() {
+        val current = state.own ?: return
+        val id = current.editId ?: return
+        if (!ready) return
+        if (!state.beginWrite()) return
+        scope.launch {
+            try {
+                when (current.kind) {
+                    OwnKind.PRODUCT -> source.archiveProduct(id)
+                    OwnKind.DISH -> source.archiveDish(id)
+                }
+                state.cancelOwnDelete()
+                state.closeOwn()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                onMessage(saveFailed)
+            } finally {
+                state.endWrite()
+            }
+        }
+    }
+
+    val covered = editor.searchOpen || editor.deleteAsk || recalc != null || editor.unsavedAsk
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background),
+    ) {
+        Box(
+            modifier = if (covered) {
+                Modifier.fillMaxSize().clearAndSetSemantics {}
+            } else {
+                Modifier.fillMaxSize()
+            },
+        ) {
+            if (productView != null) {
+                FoodProductScreen(
+                    view = productView,
+                    onBack = { state.back() },
+                    onName = state::changeOwnName,
+                    onKcal = state::changeOwnKcal,
+                    onKcalStep = { direction -> state.stepOwnKcal(direction, language) },
+                    onProtein = state::changeOwnProtein,
+                    onProteinStep = { direction -> state.stepOwnProtein(direction, language) },
+                    onFat = state::changeOwnFat,
+                    onFatStep = { direction -> state.stepOwnFat(direction, language) },
+                    onCarbs = state::changeOwnCarbs,
+                    onCarbsStep = { direction -> state.stepOwnCarbs(direction, language) },
+                    onSetMacros = state::setOwnPlain,
+                    onPortion = state::changeOwnPortion,
+                    onPortionStep = { direction -> state.stepOwnPortion(direction, language) },
+                    onDelete = state::askOwnDelete,
+                    onSave = ::saveOwn,
+                )
+            } else if (dishView != null) {
+                FoodDishScreen(
+                    view = dishView,
+                    onBack = { state.back() },
+                    onName = state::changeOwnName,
+                    onPartAmount = state::changeOwnPartAmount,
+                    onPartStep = { index, direction -> state.stepOwnPartAmount(index, direction, language) },
+                    onPartRemove = state::removeOwnPart,
+                    onAddProduct = state::showOwnPartSearch,
+                    onWeight = state::changeOwnWeight,
+                    onWeightStep = { direction -> state.stepOwnWeight(direction, language) },
+                    onPortion = state::changeOwnPortion,
+                    onPortionStep = { direction -> state.stepOwnPortion(direction, language) },
+                    onDelete = state::askOwnDelete,
+                    onSave = ::saveOwn,
+                )
+            }
+        }
+        if (editor.searchOpen) {
+            OwnPartSearchSheet(
+                view = searchView,
+                query = editor.searchQuery,
+                onQuery = state::changeOwnPartQuery,
+                onPick = { row ->
+                    val entry = searchResults.firstOrNull { it.ref == row.ref }
+                    if (entry != null) {
+                        val amount = entry.units.firstOrNull()?.amount ?: FoodUnit.GRAM_AMOUNT
+                        state.addOwnPart(entry.ref, row.title, entry.nutrients, amount, language)
+                    }
+                },
+                onClose = state::closeOwnPartSearch,
+            )
+        }
+        if (editor.deleteAsk) {
+            val confirm = stringResource(Res.string.delete_confirm)
+            MenuSheet(
+                title = "",
+                actions = emptyList(),
+                danger = "",
+                question = ownDeleteQuestion(editor.kind, language),
+                note = ownDeleteNote(language),
+                confirm = confirm,
+                asking = true,
+                onAsk = {},
+                onConfirm = ::confirmDelete,
+                onClose = state::cancelOwnDelete,
+            )
+        }
+        if (recalc != null && recalcViewData != null) {
+            RecalcSheetView(
+                view = recalcViewData,
+                onSelect = state::selectRecalc,
+                onConfirm = ::confirmRecalc,
+                onClose = state::closeRecalc,
+            )
+        }
+        if (editor.unsavedAsk) {
+            UnsavedChangesSheet(
+                subtitle = ownUnsavedSubtitle(editor, language),
+                onSave = {
+                    state.closeOwnUnsaved()
+                    saveOwn()
+                },
+                onDiscard = {
+                    state.closeOwnUnsaved()
+                    state.closeOwn()
+                },
+                onStay = state::closeOwnUnsaved,
+            )
+        }
+    }
+}

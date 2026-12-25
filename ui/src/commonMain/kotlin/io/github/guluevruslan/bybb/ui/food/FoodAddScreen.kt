@@ -704,7 +704,7 @@ private fun PortionSheet(
 }
 
 @Composable
-private fun NutrientGrid(cells: List<NutrientCell>) {
+internal fun NutrientGrid(cells: List<NutrientCell>) {
     val colors = BybbTheme.colors
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {

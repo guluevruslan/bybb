@@ -1,0 +1,240 @@
+package io.github.guluevruslan.bybb.ui.food
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import io.github.guluevruslan.bybb.core.food.FoodBase
+import io.github.guluevruslan.bybb.core.food.FoodProduct
+import io.github.guluevruslan.bybb.core.food.Macros
+import io.github.guluevruslan.bybb.core.food.MealList
+import io.github.guluevruslan.bybb.core.food.Norm
+import io.github.guluevruslan.bybb.core.food.NormDays
+import io.github.guluevruslan.bybb.core.food.Nutrients
+import io.github.guluevruslan.bybb.data.Dish
+import io.github.guluevruslan.bybb.data.DishPart
+import io.github.guluevruslan.bybb.data.EntryCounts
+import io.github.guluevruslan.bybb.data.FoodDay
+import io.github.guluevruslan.bybb.data.FoodMode
+import io.github.guluevruslan.bybb.data.OwnProduct
+import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.screenshots
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertNotNull
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.LocalDate
+
+class FoodOwnScreenshotTest {
+    private val today = LocalDate(2026, 12, 24)
+
+    private val usualNorm = Norm(
+        id = "n1",
+        name = "Обычная",
+        color = 0x1F3FD6,
+        macros = Macros(140, 70, 230),
+        mealListId = "ml1",
+        days = NormDays.EveryDay,
+        taken = 1L,
+    )
+
+    private val curd = OwnProduct(
+        id = "own:1",
+        name = "Творог домашний",
+        nutrients = Nutrients(1490, 140, 90, 30),
+        portion = 2000,
+    )
+
+    private val kefir = OwnProduct(
+        id = "own:2",
+        name = "Кефир",
+        nutrients = Nutrients(510),
+        portion = 2000,
+    )
+
+    private val englishCurd = OwnProduct(
+        id = "own:1",
+        name = "Homemade curd",
+        nutrients = Nutrients(1490, 140, 90, 30),
+        portion = 2000,
+    )
+
+    private fun dishPart(product: FoodProduct, name: String, grams: Int): DishPart = DishPart(
+        foodRef = product.key,
+        name = name,
+        amount = grams * 10,
+        nutrients = product.nutrients,
+    )
+
+    private fun plovDish(): Dish {
+        val chicken = assertNotNull(FoodBase.find("chicken-breast-raw"))
+        val rice = assertNotNull(FoodBase.find("rice-dry"))
+        val carrot = assertNotNull(FoodBase.find("carrot"))
+        val oil = assertNotNull(FoodBase.find("oil-sunflower"))
+        return Dish(
+            id = "dish:1",
+            name = "Плов с курицей",
+            totalWeight = 1500 * 10,
+            portion = 300 * 10,
+            parts = listOf(
+                dishPart(chicken, "Куриная грудка, сырая", 500),
+                dishPart(rice, "Рис, сухой", 300),
+                dishPart(carrot, "Морковь", 200),
+                dishPart(oil, "Масло подсолнечное", 50),
+            ),
+        )
+    }
+
+    private fun FoodState.addPart(product: FoodProduct, language: String, grams: String) {
+        showOwnPartSearch()
+        addOwnPart(
+            ref = product.key,
+            title = foodDisplayName(product.nameRu, product.stateRu, language),
+            nutrients = product.nutrients,
+            usualAmount = product.usualAmount,
+            language = language,
+        )
+        changeOwnPartAmount(assertNotNull(own).parts.lastIndex, grams)
+    }
+
+    @Composable
+    private fun OwnContent(
+        state: FoodState,
+        products: List<OwnProduct> = emptyList(),
+        dishes: List<Dish> = emptyList(),
+        language: String = "ru",
+        hasNorm: Boolean = true,
+    ) {
+        val plain = if (language == "ru") {
+            listOf("Завтрак", "Обед", "Ужин", "Перекус")
+        } else {
+            listOf("Breakfast", "Lunch", "Dinner", "Snack")
+        }
+        val norm = if (hasNorm) usualNorm.copy(name = if (language == "ru") "Обычная" else "Norm") else null
+        val source = remember(products, dishes, language, hasNorm) {
+            FoodSource(
+                mode = flowOf(if (hasNorm) FoodMode.NORM else FoodMode.PLAIN),
+                plainMeals = flowOf(plain),
+                norms = flowOf(listOfNotNull(norm)),
+                mealLists = flowOf(if (hasNorm) listOf(MealList("ml1", "Main", plain)) else emptyList()),
+                products = flowOf(products),
+                dishes = flowOf(dishes),
+                day = { date -> flowOf(FoodDay(date, emptyList(), null, null, emptyList(), null)) },
+                previousDay = { null },
+            )
+        }
+        FoodHost(
+            state = state,
+            source = source,
+            actions = NoFoodActions,
+            language = language,
+            today = today,
+            onMessage = {},
+            onWorkouts = {},
+            onHistory = {},
+        )
+    }
+
+    @Test
+    fun foodProduct() = screenshots(
+        name = "food-product",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        val state = remember {
+            FoodState().apply {
+                openOwnProductEdit(curd, "ru")
+                changeOwnProtein("17")
+            }
+        }
+        OwnContent(state = state, products = listOf(curd))
+    }
+
+    @Test
+    fun foodProductPlain() = screenshots(
+        name = "food-product-plain",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        val state = remember {
+            FoodState().apply { openOwnProductEdit(kefir, "ru") }
+        }
+        OwnContent(state = state, products = listOf(kefir))
+    }
+
+    @Test
+    fun foodProductEn() = screenshots(
+        name = "food-product-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        val state = remember {
+            FoodState().apply {
+                openOwnProductEdit(englishCurd, "en")
+                changeOwnProtein("17")
+            }
+        }
+        OwnContent(state = state, products = listOf(englishCurd), language = "en")
+    }
+
+    @Test
+    fun foodDish() = screenshots(
+        name = "food-dish",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.BIG_FONT),
+    ) {
+        val state = remember {
+            val chicken = assertNotNull(FoodBase.find("chicken-breast-raw"))
+            val rice = assertNotNull(FoodBase.find("rice-dry"))
+            val carrot = assertNotNull(FoodBase.find("carrot"))
+            val oil = assertNotNull(FoodBase.find("oil-sunflower"))
+            FoodState().apply {
+                openAdd(today, "Завтрак")
+                openOwnDish(addTarget, "Плов с курицей")
+                addPart(chicken, "ru", "500")
+                addPart(rice, "ru", "300")
+                addPart(carrot, "ru", "200")
+                addPart(oil, "ru", "50")
+                changeOwnWeight("1500")
+                changeOwnPortion("300")
+            }
+        }
+        OwnContent(state = state)
+    }
+
+    @Test
+    fun foodRecalc() = screenshots(
+        name = "food-recalc",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        val state = remember {
+            FoodState().apply {
+                openOwnProductEdit(curd, "ru")
+                changeOwnProtein("17")
+                openRecalc(EntryCounts(sevenDays = 3, thirtyDays = 11, allTime = 26))
+            }
+        }
+        OwnContent(state = state, products = listOf(curd))
+    }
+
+    @Test
+    fun foodMine() = screenshots(
+        name = "food-mine",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        val state = remember {
+            FoodState(screen = FoodScreen.SETTINGS).apply { openMine() }
+        }
+        OwnContent(state = state, products = listOf(curd), dishes = listOf(plovDish()))
+    }
+
+    @Test
+    fun foodUnsaved() = screenshots(
+        name = "food-unsaved",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        val state = remember {
+            FoodState().apply {
+                openOwnProductEdit(curd, "ru")
+                changeOwnProtein("17")
+                openOwnUnsaved()
+            }
+        }
+        OwnContent(state = state, products = listOf(curd))
+    }
+}

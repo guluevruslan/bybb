@@ -678,4 +678,7 @@
     <string name="food_carbs">Углеводы</string>
     <string name="food_calories">Калории</string>
     <string name="food_unit_grams">г</string>
+    <string name="food_mine_title">Свои продукты и блюда</string>
+    <string name="save_changes_title">Сохранить изменения?</string>
+    <string name="save_changes_discard">Не сохранять</string>
 </resources>

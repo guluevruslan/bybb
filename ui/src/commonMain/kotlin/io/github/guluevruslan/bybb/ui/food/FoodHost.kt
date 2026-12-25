@@ -633,7 +633,21 @@ fun FoodHost(
                 Modifier.fillMaxSize()
             },
         ) {
-            if (addTarget != null && addView != null) {
+            if (state.own != null || screen == FoodScreen.MINE) {
+                FoodOwnHost(
+                    state = state,
+                    source = source,
+                    language = language,
+                    today = today,
+                    plainByDefault = mode != FoodMode.NORM,
+                    products = products,
+                    dishes = dishes,
+                    productsLoaded = productsLoaded,
+                    dishesLoaded = dishesLoaded,
+                    addReady = addReady,
+                    onMessage = onMessage,
+                )
+            } else if (addTarget != null && addView != null) {
                 FoodAddScreen(
                     view = addView,
                     ready = addReady,
@@ -643,8 +657,16 @@ fun FoodHost(
                     onQuery = state::changeAddQuery,
                     onRepeat = ::repeatMeal,
                     onOnlyMacros = ::openNumbers,
-                    onOwnProduct = { onMessage(notReady) },
-                    onOwnDish = { onMessage(notReady) },
+                    onOwnProduct = {
+                        if (addTarget != null) {
+                            state.openOwnProduct(addTarget, plain = norm == null, name = state.addQuery.trim())
+                        }
+                    },
+                    onOwnDish = {
+                        if (addTarget != null) {
+                            state.openOwnDish(addTarget, name = state.addQuery.trim())
+                        }
+                    },
                     onRow = ::openRow,
                     onToggle = ::toggleRow,
                     onRecord = ::openRecord,
@@ -725,12 +747,19 @@ fun FoodHost(
                     FoodScreen.SETTINGS -> FoodSettingsScreen(
                         counting = mode == FoodMode.NORM,
                         mealsSubtitle = mealsSummary(plainMeals, language),
+                        ownFoodValue = if (productsLoaded && dishesLoaded) {
+                            ownFoodSummary(products, dishes, language)
+                        } else {
+                            ""
+                        },
                         onBack = { state.back() },
                         onCountingChange = ::changeCounting,
                         onMeals = {
                             state.openMeals(plainMeals, language, FoodScreen.SETTINGS)
                         },
+                        onOwnFood = state::openMine,
                     )
+                    FoodScreen.MINE -> Unit
                 }
             }
         }

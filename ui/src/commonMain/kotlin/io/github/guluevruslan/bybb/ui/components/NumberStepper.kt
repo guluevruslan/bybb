@@ -49,6 +49,7 @@ fun NumberStepper(
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
     label: String? = null,
+    labelHint: String? = null,
     hint: String? = null,
     suffix: String? = null,
     placeholder: String = "0",
@@ -78,6 +79,7 @@ fun NumberStepper(
             onMore = onMore,
             modifier = modifier,
             label = label,
+            labelHint = labelHint,
             suffix = suffix,
             placeholder = placeholder,
         )
@@ -232,6 +234,7 @@ private fun SmallNumberStepper(
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
     label: String?,
+    labelHint: String?,
     suffix: String?,
     placeholder: String,
 ) {
@@ -251,16 +254,30 @@ private fun SmallNumberStepper(
         val stacked = maxWidth < 280.dp * fontScale
         val labelContent: @Composable () -> Unit = {
             if (label != null) {
-                Text(
-                    text = label,
-                    style = TextStyle(
-                        fontFamily = typography.bodyFont,
-                        fontWeight = FontWeight.W600,
-                        fontSize = 16.sp,
-                        lineHeight = 21.6.sp,
-                    ),
-                    color = colors.text,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = label,
+                        style = TextStyle(
+                            fontFamily = typography.bodyFont,
+                            fontWeight = FontWeight.W600,
+                            fontSize = 16.sp,
+                            lineHeight = 21.6.sp,
+                        ),
+                        color = colors.text,
+                    )
+                    if (!labelHint.isNullOrEmpty()) {
+                        Text(
+                            text = labelHint,
+                            style = TextStyle(
+                                fontFamily = typography.bodyFont,
+                                fontWeight = FontWeight.W400,
+                                fontSize = 13.sp,
+                                lineHeight = 17.sp,
+                            ),
+                            color = colors.secondaryText,
+                        )
+                    }
+                }
             }
         }
         val controls: @Composable () -> Unit = {

@@ -1,0 +1,838 @@
+package io.github.guluevruslan.bybb.ui.food
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.data.Recalculate
+import io.github.guluevruslan.bybb.ui.components.BottomSheet
+import io.github.guluevruslan.bybb.ui.components.BybbIcon
+import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.NumberStepper
+import io.github.guluevruslan.bybb.ui.components.PrimaryButton
+import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.SearchField
+import io.github.guluevruslan.bybb.ui.components.SheetTitle
+import io.github.guluevruslan.bybb.ui.components.TextAction
+import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.food_nothing_found
+import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+private fun HeadingField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    val style = TextStyle(
+        fontFamily = typography.headingFont,
+        fontWeight = FontWeight.W800,
+        fontSize = 40.sp,
+        lineHeight = 40.sp,
+    )
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = placeholder },
+        textStyle = style.copy(color = colors.text),
+        cursorBrush = SolidColor(colors.primaryText),
+        decorationBox = { innerTextField ->
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            style = style,
+                            color = colors.secondaryText,
+                        )
+                    }
+                    innerTextField()
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(colors.secondaryText),
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun SectionHeading(text: String) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Text(
+        text = text,
+        style = TextStyle(
+            fontFamily = typography.bodyFont,
+            fontWeight = FontWeight.W700,
+            fontSize = 16.sp,
+            lineHeight = 21.6.sp,
+        ),
+        color = colors.text,
+    )
+}
+
+@Composable
+private fun StepperRow(
+    field: StepField,
+    onText: (String) -> Unit,
+    onStep: (Int) -> Unit,
+) {
+    val colors = BybbTheme.colors
+    Column(modifier = Modifier.fillMaxWidth()) {
+        NumberStepper(
+            label = field.label,
+            labelHint = field.labelHint,
+            value = field.value,
+            onValueChange = onText,
+            lessDescription = field.lessLabel,
+            moreDescription = field.moreLabel,
+            inputDescription = field.inputLabel,
+            onLess = { onStep(-1) },
+            onMore = { onStep(1) },
+            suffix = field.suffix,
+            modifier = Modifier.padding(vertical = 5.dp),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(colors.line),
+        )
+    }
+}
+
+@Composable
+private fun DestructiveAction(
+    text: String,
+    onClick: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = text,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W700,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = colors.destructiveText,
+        )
+    }
+}
+
+@Composable
+private fun NoteText(text: String) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Text(
+        text = text,
+        style = TextStyle(
+            fontFamily = typography.bodyFont,
+            fontWeight = FontWeight.W400,
+            fontSize = 14.sp,
+            lineHeight = 19.sp,
+        ),
+        color = colors.secondaryText,
+    )
+}
+
+@Composable
+private fun ErrorText(text: String) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Text(
+        text = text,
+        style = TextStyle(
+            fontFamily = typography.bodyFont,
+            fontWeight = FontWeight.W400,
+            fontSize = 14.sp,
+            lineHeight = 19.sp,
+        ),
+        color = colors.destructiveText,
+    )
+}
+
+@Composable
+private fun BottomAction(
+    text: String,
+    enabled: Boolean,
+    onSave: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 20.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        PrimaryButton(
+            text = text,
+            onClick = onSave,
+            enabled = enabled,
+            modifier = Modifier
+                .widthIn(max = 600.dp)
+                .fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun OwnHeader(
+    parentTitle: String,
+    onBack: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 600.dp)
+                .fillMaxWidth(),
+        ) {
+            ScreenHeader(
+                title = parentTitle,
+                onBack = onBack,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun FoodProductScreen(
+    view: OwnProductView,
+    onBack: () -> Unit,
+    onName: (String) -> Unit,
+    onKcal: (String) -> Unit,
+    onKcalStep: (Int) -> Unit,
+    onProtein: (String) -> Unit,
+    onProteinStep: (Int) -> Unit,
+    onFat: (String) -> Unit,
+    onFatStep: (Int) -> Unit,
+    onCarbs: (String) -> Unit,
+    onCarbsStep: (Int) -> Unit,
+    onSetMacros: () -> Unit,
+    onPortion: (String) -> Unit,
+    onPortionStep: (Int) -> Unit,
+    onDelete: () -> Unit,
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    val scroll = rememberScrollState()
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .safeDrawingPadding()
+            .imePadding(),
+    ) {
+        OwnHeader(parentTitle = view.parentTitle, onBack = onBack)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(scroll)
+                    .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                HeadingField(
+                    value = view.name,
+                    onValueChange = onName,
+                    placeholder = view.namePlaceholder,
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SectionHeading(view.sectionTitle)
+                    val kcalRow = view.kcalRow
+                    if (kcalRow != null) {
+                        StepperRow(field = kcalRow, onText = onKcal, onStep = onKcalStep)
+                    }
+                    for (index in view.macros.indices) {
+                        val field = view.macros[index]
+                        when (index) {
+                            0 -> StepperRow(field = field, onText = onProtein, onStep = onProteinStep)
+                            1 -> StepperRow(field = field, onText = onFat, onStep = onFatStep)
+                            2 -> StepperRow(field = field, onText = onCarbs, onStep = onCarbsStep)
+                        }
+                    }
+                    val limitText = view.limitText
+                    if (limitText != null) {
+                        ErrorText(limitText)
+                    }
+                    if (kcalRow == null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = view.kcalLabel,
+                                style = TextStyle(
+                                    fontFamily = typography.bodyFont,
+                                    fontWeight = FontWeight.W700,
+                                    fontSize = 18.sp,
+                                    lineHeight = 24.sp,
+                                ),
+                                color = colors.text,
+                            )
+                            Text(
+                                text = view.kcalValueText,
+                                style = TextStyle(
+                                    fontFamily = typography.bodyFont,
+                                    fontWeight = FontWeight.W700,
+                                    fontSize = 18.sp,
+                                    lineHeight = 24.sp,
+                                ),
+                                color = colors.text,
+                            )
+                        }
+                    }
+                    val setMacros = view.setMacrosText
+                    if (setMacros != null) {
+                        TextAction(
+                            text = setMacros,
+                            icon = BybbIconKind.PLUS,
+                            onClick = onSetMacros,
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SectionHeading(view.portionTitle)
+                    StepperRow(field = view.portion, onText = onPortion, onStep = onPortionStep)
+                }
+                val deleteText = view.deleteText
+                if (deleteText != null) {
+                    DestructiveAction(text = deleteText, onClick = onDelete)
+                }
+            }
+        }
+        BottomAction(text = view.saveText, enabled = view.canSave, onSave = onSave)
+    }
+}
+
+@Composable
+internal fun FoodDishScreen(
+    view: OwnDishView,
+    onBack: () -> Unit,
+    onName: (String) -> Unit,
+    onPartAmount: (Int, String) -> Unit,
+    onPartStep: (Int, Int) -> Unit,
+    onPartRemove: (Int) -> Unit,
+    onAddProduct: () -> Unit,
+    onWeight: (String) -> Unit,
+    onWeightStep: (Int) -> Unit,
+    onPortion: (String) -> Unit,
+    onPortionStep: (Int) -> Unit,
+    onDelete: () -> Unit,
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val scroll = rememberScrollState()
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .safeDrawingPadding()
+            .imePadding(),
+    ) {
+        OwnHeader(parentTitle = view.parentTitle, onBack = onBack)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(scroll)
+                    .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                HeadingField(
+                    value = view.name,
+                    onValueChange = onName,
+                    placeholder = view.namePlaceholder,
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SectionHeading(view.productsTitle)
+                    for (part in view.parts) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            NumberStepper(
+                                label = part.title,
+                                labelHint = part.kcalText.ifEmpty { null },
+                                value = part.value,
+                                onValueChange = { text -> onPartAmount(part.index, text) },
+                                lessDescription = part.lessLabel,
+                                moreDescription = part.moreLabel,
+                                inputDescription = part.inputLabel,
+                                onLess = { onPartStep(part.index, -1) },
+                                onMore = { onPartStep(part.index, 1) },
+                                suffix = view.weight.suffix,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(vertical = 5.dp),
+                            )
+                            RemovePartButton(
+                                description = part.removeLabel,
+                                onClick = { onPartRemove(part.index) },
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(colors.line),
+                        )
+                    }
+                    TextAction(
+                        text = view.addProductText,
+                        icon = BybbIconKind.PLUS,
+                        onClick = onAddProduct,
+                    )
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SectionHeading(view.cookedTitle)
+                    StepperRow(field = view.weight, onText = onWeight, onStep = onWeightStep)
+                    StepperRow(field = view.portion, onText = onPortion, onStep = onPortionStep)
+                }
+                if (view.nutrients.isNotEmpty()) {
+                    NutrientGrid(cells = view.nutrients)
+                }
+                NoteText(view.note)
+                val limitText = view.limitText
+                if (limitText != null) {
+                    ErrorText(limitText)
+                }
+                val deleteText = view.deleteText
+                if (deleteText != null) {
+                    DestructiveAction(text = deleteText, onClick = onDelete)
+                }
+            }
+        }
+        BottomAction(text = view.saveText, enabled = view.canSave, onSave = onSave)
+    }
+}
+
+@Composable
+private fun RemovePartButton(
+    description: String,
+    onClick: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        BybbIcon(
+            icon = BybbIconKind.BIN,
+            contentDescription = null,
+            size = 20.dp,
+            color = colors.destructiveText,
+        )
+    }
+}
+
+@Composable
+internal fun FoodMineScreen(
+    view: MineView,
+    onBack: () -> Unit,
+    onRow: (MineRow) -> Unit,
+    onProduct: () -> Unit,
+    onDish: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    val scroll = rememberScrollState()
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .safeDrawingPadding(),
+    ) {
+        OwnHeader(parentTitle = view.parentTitle, onBack = onBack)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(scroll)
+                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(
+                    text = view.title,
+                    style = TextStyle(
+                        fontFamily = typography.headingFont,
+                        fontWeight = FontWeight.W800,
+                        fontSize = 42.sp,
+                        lineHeight = 42.sp,
+                    ),
+                    color = colors.text,
+                )
+                if (view.rows.isEmpty()) {
+                    NoteText(view.emptyText)
+                } else {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        for (row in view.rows) {
+                            MineRowView(row = row, onClick = { onRow(row) })
+                        }
+                    }
+                }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    TextAction(
+                        text = view.addProductText,
+                        icon = BybbIconKind.PLUS,
+                        onClick = onProduct,
+                    )
+                    TextAction(
+                        text = view.addDishText,
+                        icon = BybbIconKind.PLUS,
+                        onClick = onDish,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MineRowView(
+    row: MineRow,
+    onClick: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 66.dp)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                Text(
+                    text = row.title,
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W600,
+                        fontSize = 16.sp,
+                        lineHeight = 21.6.sp,
+                    ),
+                    color = colors.text,
+                )
+                Text(
+                    text = row.subtitle,
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W400,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                    ),
+                    color = colors.secondaryText,
+                )
+            }
+            BybbIcon(
+                icon = BybbIconKind.NEXT,
+                contentDescription = null,
+                size = 22.dp,
+                color = colors.text,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(colors.line),
+        )
+    }
+}
+
+/** The product search sheet of a dish. */
+@Composable
+internal fun OwnPartSearchSheet(
+    view: OwnSearchView,
+    query: String,
+    onQuery: (String) -> Unit,
+    onPick: (OwnSearchRow) -> Unit,
+    onClose: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    BottomSheet(
+        onClose = onClose,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 20.dp),
+        spacing = 12.dp,
+    ) {
+        SheetTitle(view.title)
+        SearchField(
+            value = query,
+            onValueChange = onQuery,
+            placeholder = view.placeholder,
+            description = view.searchDescription,
+        )
+        if (view.empty) {
+            Text(
+                text = stringResource(Res.string.food_nothing_found),
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W700,
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
+                ),
+                color = colors.text,
+            )
+        }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            for (row in view.rows) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 60.dp)
+                            .clickable(role = Role.Button, onClick = { onPick(row) })
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = row.title,
+                                style = TextStyle(
+                                    fontFamily = typography.bodyFont,
+                                    fontWeight = FontWeight.W600,
+                                    fontSize = 16.sp,
+                                    lineHeight = 21.6.sp,
+                                ),
+                                color = colors.text,
+                            )
+                            Text(
+                                text = row.subtitle,
+                                style = TextStyle(
+                                    fontFamily = typography.bodyFont,
+                                    fontWeight = FontWeight.W400,
+                                    fontSize = 14.sp,
+                                    lineHeight = 19.sp,
+                                ),
+                                color = colors.secondaryText,
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(colors.line),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The "Recalculate past entries?" sheet. */
+@Composable
+internal fun RecalcSheetView(
+    view: RecalcView,
+    onSelect: (Recalculate) -> Unit,
+    onConfirm: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    BottomSheet(
+        onClose = onClose,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 8.dp),
+        spacing = 12.dp,
+        footer = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                PrimaryButton(
+                    text = view.confirmText,
+                    onClick = onConfirm,
+                    modifier = Modifier
+                        .widthIn(max = 600.dp)
+                        .fillMaxWidth(),
+                )
+            }
+        },
+    ) {
+        Text(
+            text = view.title,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W700,
+                fontSize = 20.sp,
+                lineHeight = 27.sp,
+            ),
+            color = colors.text,
+        )
+        Text(
+            text = view.body,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W400,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = colors.secondaryText,
+        )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            for (option in view.options) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 60.dp)
+                        .clickable(role = Role.RadioButton, onClick = { onSelect(option.choice) })
+                        .semantics { selected = option.selected }
+                        .padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    RadioDot(selected = option.selected)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = option.title,
+                            style = TextStyle(
+                                fontFamily = typography.bodyFont,
+                                fontWeight = FontWeight.W600,
+                                fontSize = 16.sp,
+                                lineHeight = 21.6.sp,
+                            ),
+                            color = colors.text,
+                        )
+                        Text(
+                            text = option.subtitle,
+                            style = TextStyle(
+                                fontFamily = typography.bodyFont,
+                                fontWeight = FontWeight.W400,
+                                fontSize = 14.sp,
+                                lineHeight = 19.sp,
+                            ),
+                            color = colors.secondaryText,
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(colors.line),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RadioDot(selected: Boolean) {
+    val colors = BybbTheme.colors
+    Box(
+        modifier = Modifier
+            .size(22.dp)
+            .border(
+                width = if (selected) 7.dp else 2.dp,
+                color = if (selected) colors.primaryText else colors.secondaryText,
+                shape = CircleShape,
+            ),
+    )
+}
