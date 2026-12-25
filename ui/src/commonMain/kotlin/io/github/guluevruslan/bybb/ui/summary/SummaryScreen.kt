@@ -48,10 +48,12 @@ import io.github.guluevruslan.bybb.core.color.fill
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
+import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.generated.resources.note_none
 import io.github.guluevruslan.bybb.ui.generated.resources.summary_done
 import io.github.guluevruslan.bybb.ui.generated.resources.summary_done_section
@@ -70,6 +72,7 @@ fun SummaryScreen(
     onDone: () -> Unit,
     onNote: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
 ) {
     val colors = BybbTheme.colors
     Box(
@@ -100,7 +103,7 @@ fun SummaryScreen(
                                 .widthIn(max = contentWidth)
                                 .fillMaxWidth(),
                         ) {
-                            SummaryHeader(state)
+                            SummaryHeader(state, onBack)
                             SummaryContent(state, onNote)
                         }
                     }
@@ -113,7 +116,7 @@ fun SummaryScreen(
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        SummaryHeader(state)
+                        SummaryHeader(state, onBack)
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -121,29 +124,40 @@ fun SummaryScreen(
                                 .verticalScroll(rememberScrollState()),
                         ) {
                             SummaryContent(state, onNote)
+                            if (state.past) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .windowInsetsPadding(
+                                            WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
+                                        ),
+                                )
+                            }
                         }
                     }
                 }
-                PrimaryButton(
-                    text = stringResource(Res.string.summary_done),
-                    onClick = onDone,
-                    background = colors.text,
-                    textColor = colors.background,
-                    modifier = Modifier
-                        .widthIn(max = contentWidth)
-                        .fillMaxWidth()
-                        .windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-                        )
-                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 20.dp),
-                )
+                if (!state.past) {
+                    PrimaryButton(
+                        text = stringResource(Res.string.summary_done),
+                        onClick = onDone,
+                        background = colors.text,
+                        textColor = colors.background,
+                        modifier = Modifier
+                            .widthIn(max = contentWidth)
+                            .fillMaxWidth()
+                            .windowInsetsPadding(
+                                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                            )
+                            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 20.dp),
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SummaryHeader(state: SummaryState) {
+private fun SummaryHeader(state: SummaryState, onBack: (() -> Unit)?) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     val dark = colors == DarkBybbColors
@@ -174,65 +188,82 @@ private fun SummaryHeader(state: SummaryState) {
         modifier = Modifier
             .fillMaxWidth()
             .background(background)
-            .statusBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .statusBarsPadding(),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = state.whenText,
-                    style = whenStyle,
-                )
-                Text(
-                    text = state.name,
-                    style = titleStyle,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            val figure = state.figure
-            if (figure != null) {
-                Figure(
-                    move = figure,
-                    colors = figureColors,
-                    animated = false,
-                    modifier = Modifier.size(130.dp),
-                )
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SummaryFigureNumber(
-                value = state.number,
-                label = state.numberLabel,
+        if (state.past && onBack != null) {
+            ScreenHeader(
+                title = stringResource(Res.string.history),
+                onBack = onBack,
                 color = textColor,
-                modifier = Modifier.weight(1f),
             )
-            val kg = state.kg
-            if (kg != null) {
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = if (state.past) 4.dp else 24.dp,
+                    bottom = 18.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = state.whenText,
+                        style = whenStyle,
+                    )
+                    Text(
+                        text = state.name,
+                        style = titleStyle,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                val figure = state.figure
+                if (figure != null) {
+                    Figure(
+                        move = figure,
+                        colors = figureColors,
+                        animated = false,
+                        modifier = Modifier.size(130.dp),
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 SummaryFigureNumber(
-                    value = kg,
-                    label = stringResource(Res.string.summary_kg_lifted),
+                    value = state.number,
+                    label = state.numberLabel,
+                    color = textColor,
+                    modifier = Modifier.weight(1f),
+                )
+                val kg = state.kg
+                if (kg != null) {
+                    SummaryFigureNumber(
+                        value = kg,
+                        label = stringResource(Res.string.summary_kg_lifted),
+                        color = textColor,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                SummaryFigureNumber(
+                    value = state.minutes,
+                    label = state.minutesLabel,
                     color = textColor,
                     modifier = Modifier.weight(1f),
                 )
             }
-            SummaryFigureNumber(
-                value = state.minutes,
-                label = state.minutesLabel,
-                color = textColor,
-                modifier = Modifier.weight(1f),
-            )
         }
     }
 }

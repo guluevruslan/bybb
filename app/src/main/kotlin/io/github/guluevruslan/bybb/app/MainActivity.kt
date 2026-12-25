@@ -239,6 +239,7 @@ class MainActivity : ComponentActivity() {
             val lightStatusBars = state.screen != AppScreen.Card &&
                 state.screen != AppScreen.Log &&
                 state.screen != AppScreen.Activity &&
+                state.screen != AppScreen.Summary &&
                 !dark
             SideEffect {
                 val controller = WindowCompat.getInsetsController(window, view)
@@ -284,6 +285,7 @@ class MainActivity : ComponentActivity() {
                 },
                 finishedWorkout = app.workouts::finishedWorkout,
                 bestBefore = app.workouts::bestBefore,
+                history = app.workouts.history,
             )
         }
     }

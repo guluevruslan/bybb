@@ -8,18 +8,12 @@ import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.asTimeZone
 import kotlinx.datetime.toLocalDateTime
 
-/** A finished workout with its items and sets, as the summary and history see it. */
-data class FinishedWorkout(
-    val id: String,
-    val programId: String?,
-    val name: String,
-    val color: ProgramColor,
-    val startedAt: Instant,
-    val finishedAt: Instant,
-    val offset: UtcOffset,
-    val note: String,
-    val items: List<WorkoutItem>,
-) {
+/** The time of a finished workout with the offset it was done at. */
+interface WorkoutTiming {
+    val startedAt: Instant
+    val finishedAt: Instant
+    val offset: UtcOffset
+
     /** The local day of the start with the offset stored with the workout. */
     val date: LocalDate
         get() = startedAt.toLocalDateTime(offset.asTimeZone()).date
@@ -32,3 +26,16 @@ data class FinishedWorkout(
             return rounded.coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
         }
 }
+
+/** A finished workout with its items and sets, as the summary and history see it. */
+data class FinishedWorkout(
+    val id: String,
+    val programId: String?,
+    val name: String,
+    val color: ProgramColor,
+    override val startedAt: Instant,
+    override val finishedAt: Instant,
+    override val offset: UtcOffset,
+    val note: String,
+    val items: List<WorkoutItem>,
+) : WorkoutTiming

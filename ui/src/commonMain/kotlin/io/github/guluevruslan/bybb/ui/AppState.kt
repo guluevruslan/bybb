@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
@@ -37,6 +38,7 @@ import io.github.guluevruslan.bybb.ui.schedule.weekDays
 
 enum class AppScreen {
     Home,
+    History,
     NewProgram,
     EditProgram,
     Program,
@@ -97,6 +99,7 @@ class AppState internal constructor(
     summaryWorkoutId: String? = null,
     summaryNoteOpen: Boolean = false,
     summaryNoteDraft: String = "",
+    historyMonth: YearMonth? = null,
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -211,6 +214,8 @@ class AppState internal constructor(
 
     var summaryNoteDraft: String by mutableStateOf(summaryNoteDraft)
 
+    var historyMonth: YearMonth? by mutableStateOf(historyMonth)
+
     private val belowCard: List<AppScreen>
         get() = if (screen == AppScreen.Card && stack.size > 1) {
             stack.subList(0, stack.size - 1)
@@ -241,6 +246,11 @@ class AppState internal constructor(
     val editsProgramDirectly: Boolean
         get() = screen == AppScreen.Program || pickerForProgram
 
+    val summaryFromHistory: Boolean
+        get() = screen == AppScreen.Summary &&
+            stack.size >= 2 &&
+            stack[stack.size - 2] == AppScreen.History
+
     internal val screens: List<AppScreen> get() = stack
 
     // Full path keys of the stack, one per screen from the bottom to the top.
@@ -249,6 +259,7 @@ class AppState internal constructor(
             val tokens = stack.map { screen ->
                 when (screen) {
                     AppScreen.Home -> "Home"
+                    AppScreen.History -> "History"
                     AppScreen.NewProgram -> "NewProgram:$draftId"
                     AppScreen.EditProgram -> "EditProgram:$draftId"
                     AppScreen.Program -> "Program:${programId.orEmpty()}"
@@ -548,8 +559,39 @@ class AppState internal constructor(
         log = null
         prepDraft = null
         activityItemId = null
+        historyMonth = null
         resetSummary()
         resetProgram()
+    }
+
+    fun openHistory() {
+        if (screen != AppScreen.Home) return
+        historyMonth = null
+        stack.add(AppScreen.History)
+    }
+
+    /** Opens a finished workout from History; back from it returns to History. */
+    fun openPastWorkout(id: String) {
+        if (screen != AppScreen.History) return
+        resetProgram()
+        log = null
+        prepDraft = null
+        activityItemId = null
+        workoutId = null
+        summaryWorkoutId = id
+        summaryNoteOpen = false
+        summaryNoteDraft = ""
+        stack.clear()
+        stack.add(AppScreen.Home)
+        stack.add(AppScreen.History)
+        stack.add(AppScreen.Summary)
+    }
+
+    /** Leaves the summary for the screen below it: Home after finishing, History from the history. */
+    fun leaveSummary() {
+        if (screen != AppScreen.Summary) return
+        if (stack.size > 1) stack.removeAt(stack.lastIndex)
+        resetSummary()
     }
 
     fun leaveProgram(id: String) {
@@ -568,19 +610,21 @@ class AppState internal constructor(
         log = null
         prepDraft = null
         activityItemId = null
+        historyMonth = null
         workoutId = id
         stack.clear()
         stack.add(AppScreen.Home)
         stack.add(AppScreen.Workout)
     }
 
-    /** Replaces the running workout (or History later) with the summary of a finished one. */
+    /** Replaces the running workout with the summary of a finished one. */
     fun openSummary(id: String) {
         resetProgram()
         log = null
         prepDraft = null
         activityItemId = null
         workoutId = null
+        historyMonth = null
         summaryWorkoutId = id
         summaryNoteOpen = false
         summaryNoteDraft = ""
@@ -797,6 +841,8 @@ class AppState internal constructor(
                     editNoteDraft = ""
                 } else if (leaving == AppScreen.Summary) {
                     resetSummary()
+                } else if (leaving == AppScreen.History) {
+                    historyMonth = null
                 }
             }
         }
@@ -889,6 +935,7 @@ class AppState internal constructor(
                         state.summaryWorkoutId ?: "",
                         state.summaryNoteOpen,
                         state.summaryNoteDraft,
+                        state.historyMonth?.let { "${it.year}-${it.month}" } ?: "",
                     )
             },
             restore = { values ->
@@ -996,9 +1043,19 @@ class AppState internal constructor(
                     summaryWorkoutId = (values.getOrNull(102) as? String)?.ifEmpty { null },
                     summaryNoteOpen = values.getOrNull(103) as? Boolean ?: false,
                     summaryNoteDraft = values.getOrNull(104) as? String ?: "",
+                    historyMonth = yearMonthOf(values.getOrNull(105) as? String),
                 )
             },
         )
+
+        private fun yearMonthOf(value: String?): YearMonth? {
+            val parts = value?.split("-", limit = 2) ?: return null
+            if (parts.size != 2) return null
+            val year = parts[0].toIntOrNull() ?: return null
+            val month = parts[1].toIntOrNull() ?: return null
+            if (month !in 1..12) return null
+            return YearMonth(year, month)
+        }
 
         private fun logValues(draft: LogDraft?): List<Any> {
             if (draft == null) {
