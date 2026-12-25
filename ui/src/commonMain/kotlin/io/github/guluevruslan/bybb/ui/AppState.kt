@@ -44,6 +44,7 @@ import io.github.guluevruslan.bybb.ui.schedule.weekDays
 import io.github.guluevruslan.bybb.ui.settings.SettingsAppSheet
 import io.github.guluevruslan.bybb.ui.settings.SettingsDraft
 import io.github.guluevruslan.bybb.ui.settings.SettingsSheet
+import kotlinx.datetime.LocalDate
 
 enum class AppScreen {
     Home,
@@ -114,6 +115,7 @@ class AppState internal constructor(
     summaryNoteOpen: Boolean = false,
     summaryNoteDraft: String = "",
     historyMonth: YearMonth? = null,
+    historyDay: LocalDate? = null,
     pastEdit: PastEdit? = null,
     pastId: Int = 0,
     pastScrollId: Int = 0,
@@ -245,6 +247,8 @@ class AppState internal constructor(
     var summaryNoteDraft: String by mutableStateOf(summaryNoteDraft)
 
     var historyMonth: YearMonth? by mutableStateOf(historyMonth)
+
+    var historyDay: LocalDate? by mutableStateOf(historyDay)
 
     var pastEdit: PastEdit? by mutableStateOf(pastEdit)
         private set
@@ -686,6 +690,7 @@ class AppState internal constructor(
         prepDraft = null
         activityItemId = null
         historyMonth = null
+        historyDay = null
         settingsDraft = SettingsDraft()
         settingsAppSheet = SettingsAppSheet.NONE
         resetSummary()
@@ -695,7 +700,17 @@ class AppState internal constructor(
     fun openHistory() {
         if (screen != AppScreen.Home) return
         historyMonth = null
+        historyDay = null
         stack.add(AppScreen.History)
+    }
+
+    fun openHistoryDay(day: LocalDate) {
+        if (screen != AppScreen.History) return
+        historyDay = day
+    }
+
+    fun closeHistoryDay() {
+        historyDay = null
     }
 
     /** Opens Settings from Home; a double tap keeps one screen. */
@@ -770,6 +785,7 @@ class AppState internal constructor(
         summaryWorkoutId = id
         summaryNoteOpen = false
         summaryNoteDraft = ""
+        historyDay = null
         pastEdit = null
         stack.clear()
         stack.add(AppScreen.Home)
@@ -850,6 +866,7 @@ class AppState internal constructor(
         prepDraft = null
         activityItemId = null
         historyMonth = null
+        historyDay = null
         workoutId = id
         stack.clear()
         stack.add(AppScreen.Home)
@@ -864,6 +881,7 @@ class AppState internal constructor(
         activityItemId = null
         workoutId = null
         historyMonth = null
+        historyDay = null
         summaryWorkoutId = id
         summaryNoteOpen = false
         summaryNoteDraft = ""
@@ -1074,6 +1092,7 @@ class AppState internal constructor(
             }
             screen == AppScreen.Activity -> closeActivity()
             screen == AppScreen.Summary && summaryNoteOpen -> summaryNoteOpen = false
+            screen == AppScreen.History && historyDay != null -> historyDay = null
             stack.size > 1 -> {
                 val leaving = stack.removeAt(stack.lastIndex)
                 if (leaving == AppScreen.Program) {
@@ -1110,6 +1129,7 @@ class AppState internal constructor(
                     resetSummary()
                 } else if (leaving == AppScreen.History) {
                     historyMonth = null
+                    historyDay = null
                 } else if (
                     leaving == AppScreen.Settings ||
                     leaving == AppScreen.SettingsExercises ||
@@ -1229,6 +1249,7 @@ class AppState internal constructor(
                         state.settingsDraft.ownStep ?: "",
                         state.settingsDraft.prepSeconds,
                         state.settingsAppSheet.name,
+                        state.historyDay?.toString() ?: "",
                     )
             },
             restore = { values ->
@@ -1403,6 +1424,9 @@ class AppState internal constructor(
                             SettingsAppSheet.entries.firstOrNull { it.name == name }
                         }
                         ?: SettingsAppSheet.NONE,
+                    historyDay = (values.getOrNull(149) as? String)
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.let { value -> runCatching { LocalDate.parse(value) }.getOrNull() },
                 )
             },
         )

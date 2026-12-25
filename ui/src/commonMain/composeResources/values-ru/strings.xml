@@ -440,6 +440,8 @@
     <string name="history_empty">Здесь появятся завершённые тренировки, а их дни в календаре окрасятся в цвет программы.</string>
     <string name="history_month_empty">В этом месяце тренировок не было.</string>
     <string name="history_planned_day">%1$s, по расписанию: %2$s</string>
+    <string name="history_day_finished">%1$s: %2$s</string>
+    <string name="history_day_planned_part">%1$s, по расписанию: %2$s</string>
     <string name="history_planned_note">Бледным отмечены дни по расписанию.</string>
     <string name="workout_summary">Итог тренировки</string>
     <string name="past_duration">Длительность</string>

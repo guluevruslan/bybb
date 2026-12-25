@@ -1,12 +1,12 @@
 package io.github.guluevruslan.bybb.ui.history
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,7 +30,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -49,8 +56,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
-import io.github.guluevruslan.bybb.core.color.figureColors as coreFigureColors
 import io.github.guluevruslan.bybb.core.color.fill
+import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
@@ -63,14 +70,19 @@ import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.generated.resources.history_empty
 import io.github.guluevruslan.bybb.ui.generated.resources.history_month_empty
 import io.github.guluevruslan.bybb.ui.generated.resources.history_planned_note
+import io.github.guluevruslan.bybb.ui.generated.resources.minutes_count
 import io.github.guluevruslan.bybb.ui.generated.resources.month_next
 import io.github.guluevruslan.bybb.ui.generated.resources.month_previous
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
 import io.github.guluevruslan.bybb.ui.generated.resources.weekdays_short
+import io.github.guluevruslan.bybb.ui.home.formatDate
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
+import kotlin.math.PI
 import kotlin.math.hypot
 import kotlin.math.pow
+import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -86,71 +98,93 @@ fun HistoryScreen(
     onWorkout: (String) -> Unit,
     onHome: () -> Unit,
     modifier: Modifier = Modifier,
+    sheetDay: LocalDate? = null,
+    onDay: (LocalDate) -> Unit = {},
+    onCloseDay: () -> Unit = {},
 ) {
     val colors = BybbTheme.colors
+    val dark = colors == DarkBybbColors
+    val openDay = sheetDay?.takeIf { day -> state.dayWorkouts[day.day].orEmpty().size >= 2 }
+    val sheetRows = openDay?.let { state.dayWorkouts[it.day] }.orEmpty()
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(colors.background),
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val low = maxHeight < 480.dp
-            val scrollState = rememberScrollState()
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .safeDrawingPadding(),
-            ) {
-                if (low) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .verticalScroll(scrollState),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .widthIn(max = 600.dp)
-                                .fillMaxWidth(),
-                        ) {
-                            HistoryHeader(state, onBack, onExport)
-                            HistoryTitle()
-                            HistoryContent(state, onPrevious, onNext, onWorkout)
-                        }
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .widthIn(max = 600.dp)
-                                .fillMaxWidth(),
-                        ) {
-                            HistoryHeader(state, onBack, onExport)
-                            HistoryTitle()
-                        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (openDay != null) Modifier.clearAndSetSemantics {} else Modifier),
+        ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val low = maxHeight < 480.dp
+                val scrollState = rememberScrollState()
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .safeDrawingPadding(),
+                ) {
+                    if (low) {
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .widthIn(max = 600.dp)
                                 .fillMaxWidth()
                                 .verticalScroll(scrollState),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            HistoryContent(state, onPrevious, onNext, onWorkout)
+                            Column(
+                                modifier = Modifier
+                                    .widthIn(max = 600.dp)
+                                    .fillMaxWidth(),
+                            ) {
+                                HistoryHeader(state, onBack, onExport)
+                                HistoryTitle()
+                                HistoryContent(state, dark, onPrevious, onNext, onWorkout, onDay)
+                            }
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .widthIn(max = 600.dp)
+                                    .fillMaxWidth(),
+                            ) {
+                                HistoryHeader(state, onBack, onExport)
+                                HistoryTitle()
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .widthIn(max = 600.dp)
+                                    .fillMaxWidth()
+                                    .verticalScroll(scrollState),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                HistoryContent(state, dark, onPrevious, onNext, onWorkout, onDay)
+                            }
                         }
                     }
+                    BottomBar(
+                        selected = MainTab.HISTORY,
+                        onTab = { tab -> if (tab == MainTab.WORKOUTS) onHome() },
+                    )
                 }
-                BottomBar(
-                    selected = MainTab.HISTORY,
-                    onTab = { tab -> if (tab == MainTab.WORKOUTS) onHome() },
-                )
             }
+        }
+        if (openDay != null) {
+            HistoryDaySheet(
+                date = openDay,
+                today = state.today,
+                rows = sheetRows,
+                dark = dark,
+                onWorkout = onWorkout,
+                onClose = onCloseDay,
+            )
         }
     }
 }
@@ -204,12 +238,13 @@ private fun HistoryTitle() {
 @Composable
 private fun HistoryContent(
     state: HistoryState,
+    dark: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onWorkout: (String) -> Unit,
+    onDay: (LocalDate) -> Unit,
 ) {
     val colors = BybbTheme.colors
-    val dark = colors == DarkBybbColors
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -217,7 +252,7 @@ private fun HistoryContent(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         MonthRow(state, onPrevious, onNext)
-        CalendarGrid(state, dark, onWorkout)
+        CalendarGrid(state, dark, onWorkout, onDay)
         if (state.showPlannedHint) {
             Text(
                 text = stringResource(Res.string.history_planned_note),
@@ -337,6 +372,7 @@ private fun CalendarGrid(
     state: HistoryState,
     dark: Boolean,
     onWorkout: (String) -> Unit,
+    onDay: (LocalDate) -> Unit,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -365,6 +401,7 @@ private fun CalendarGrid(
         val cellWidthPx = constraints.maxWidth / 7f
         val defaultDiameterPx = with(density) { 38.dp.toPx() }
         val gapPx = with(density) { 6.dp.toPx() }
+        val numberGapPx = with(density) { 3.dp.toPx() }
         val widestNumber = remember(boldStyle, textMeasurer) {
             (10..31)
                 .map { it.toString() }
@@ -375,10 +412,11 @@ private fun CalendarGrid(
             diagonalOf(widestNumber, boldStyle, textMeasurer)
         }
         val circlePx = minOf(cellWidthPx, maxOf(defaultDiameterPx, widestDiagonalPx + gapPx))
+        val holePx = circlePx * 2f / 3f
         val circle = with(density) { circlePx.toDp() }
         val rowHeight = maxOf(44.dp, circle)
-        val circleStyle = remember(widestNumber, circlePx, gapPx, boldStyle, textMeasurer) {
-            fitInsideCircle(widestNumber, circlePx, boldStyle, gapPx, textMeasurer)
+        val circleStyle = remember(widestNumber, holePx, numberGapPx, boldStyle, textMeasurer) {
+            fitInsideCircle(widestNumber, holePx, boldStyle, numberGapPx, textMeasurer)
         }
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -421,8 +459,9 @@ private fun CalendarGrid(
                                         circle = circle,
                                         rowHeight = rowHeight,
                                         plainStyle = plainStyle,
-                                        circleStyle = circleStyle,
+                                        numberStyle = circleStyle,
                                         onWorkout = onWorkout,
+                                        onDay = onDay,
                                     )
                                 }
                             }
@@ -441,80 +480,193 @@ private fun DayCell(
     circle: Dp,
     rowHeight: Dp,
     plainStyle: TextStyle,
-    circleStyle: TextStyle,
-    onWorkout: (String) -> Unit,
-) {
-    val colors = BybbTheme.colors
-    when {
-        day.workoutId != null && day.color != null -> {
-            DayCircle(day, day.color, circle, rowHeight, circleStyle, dark) {
-                onWorkout(day.workoutId)
-            }
-        }
-
-        day.planned && day.color != null -> {
-            PlannedDay(day, day.color, circle, rowHeight, circleStyle, dark)
-        }
-
-        else -> {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(rowHeight),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = day.day.toString(),
-                    style = plainStyle,
-                    color = colors.text,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlannedDay(
-    day: HistoryDay,
-    color: ProgramColor,
-    circle: Dp,
-    rowHeight: Dp,
     numberStyle: TextStyle,
-    dark: Boolean,
+    onWorkout: (String) -> Unit,
+    onDay: (LocalDate) -> Unit,
 ) {
     val colors = BybbTheme.colors
-    val fillColor = color.fill(dark).toColor()
-    val ringColor = if (contrastRatio(fillColor, colors.background) < 3.0) {
-        colors.secondaryText
-    } else {
-        fillColor
-    }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(rowHeight)
-            .semantics(mergeDescendants = true) { contentDescription = day.description },
-        contentAlignment = Alignment.Center,
-    ) {
+    if (day.segments.isEmpty()) {
         Box(
             modifier = Modifier
-                .size(circle)
-                .clip(CircleShape)
-                .background(fillColor.copy(alpha = 0.25f))
-                .border(1.5.dp, ringColor.copy(alpha = 0.6f), CircleShape),
+                .fillMaxWidth()
+                .height(rowHeight),
             contentAlignment = Alignment.Center,
         ) {
-            BasicText(
+            Text(
                 text = day.day.toString(),
-                modifier = Modifier.clearAndSetSemantics {},
-                style = numberStyle.copy(color = colors.text),
+                style = plainStyle,
+                color = colors.text,
+                textAlign = TextAlign.Center,
                 maxLines = 1,
                 softWrap = false,
             )
         }
+        return
+    }
+    val finished = day.segments.filterNot { it.planned }
+    val onClick: (() -> Unit)? = when {
+        finished.size >= 2 -> {
+            { onDay(day.date) }
+        }
+        finished.size == 1 -> {
+            val id = finished.first().workoutId
+            if (id != null) {
+                { onWorkout(id) }
+            } else {
+                null
+            }
+        }
+        else -> null
+    }
+    val baseModifier = Modifier
+        .fillMaxWidth()
+        .height(rowHeight)
+        .semantics(mergeDescendants = true) { contentDescription = day.description }
+    val modifier = if (onClick != null) {
+        baseModifier.clickable(role = Role.Button, onClick = onClick)
+    } else {
+        baseModifier
+    }
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center,
+    ) {
+        RingDay(
+            day = day,
+            circle = circle,
+            numberStyle = numberStyle,
+            dark = dark,
+        )
+    }
+}
+
+@Composable
+private fun RingDay(
+    day: HistoryDay,
+    circle: Dp,
+    numberStyle: TextStyle,
+    dark: Boolean,
+) {
+    val colors = BybbTheme.colors
+    val background = colors.background
+    val fills = day.segments.map { segment -> segment.color.fill(dark).toColor() }
+    val outlines = day.segments.map { segment ->
+        if (!segment.planned) {
+            null
+        } else {
+            val fillColor = segment.color.fill(dark).toColor()
+            if (contrastRatio(fillColor, background) < 1.4) {
+                colors.secondaryText
+            } else {
+                fillColor
+            }
+        }
+    }
+    Box(
+        modifier = Modifier
+            .size(circle)
+            .drawBehind {
+                val outer = size.minDimension / 2f
+                val hole = outer * 2f / 3f
+                val ring = outer - hole
+                val strokeRadius = (outer + hole) / 2f
+                val gapPx = 1.5.dp.toPx()
+                val outlinePx = 1.5.dp.toPx()
+                val count = day.segments.size
+                if (count == 1) {
+                    val segment = day.segments[0]
+                    if (!segment.planned) {
+                        drawCircle(
+                            color = fills[0],
+                            radius = strokeRadius,
+                            style = Stroke(width = ring),
+                        )
+                    } else {
+                        drawCircle(
+                            color = fills[0].copy(alpha = 0.25f),
+                            radius = strokeRadius,
+                            style = Stroke(width = ring),
+                        )
+                        val outlineColor = (outlines[0] ?: fills[0]).copy(alpha = 0.6f)
+                        drawCircle(
+                            color = outlineColor,
+                            radius = outer - outlinePx / 2f,
+                            style = Stroke(width = outlinePx),
+                        )
+                        drawCircle(
+                            color = outlineColor,
+                            radius = hole + outlinePx / 2f,
+                            style = Stroke(width = outlinePx),
+                        )
+                    }
+                    return@drawBehind
+                }
+                val step = 360f / count
+                val gapAngle = if (count > 1 && strokeRadius > 0f) {
+                    (gapPx / strokeRadius) * (180f / PI.toFloat())
+                } else {
+                    0f
+                }
+                val sweep = step - gapAngle
+                day.segments.forEachIndexed { index, segment ->
+                    val start = -90f + index * step + gapAngle / 2f
+                    if (!segment.planned) {
+                        drawArc(
+                            color = fills[index],
+                            startAngle = start,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            topLeft = Offset(center.x - strokeRadius, center.y - strokeRadius),
+                            size = Size(strokeRadius * 2f, strokeRadius * 2f),
+                            style = Stroke(width = ring, cap = StrokeCap.Butt),
+                        )
+                    } else {
+                        val outerInset = outer - outlinePx / 2f
+                        val innerInset = hole + outlinePx / 2f
+                        val path = Path().apply {
+                            arcTo(
+                                rect = Rect(
+                                    left = center.x - outerInset,
+                                    top = center.y - outerInset,
+                                    right = center.x + outerInset,
+                                    bottom = center.y + outerInset,
+                                ),
+                                startAngleDegrees = start,
+                                sweepAngleDegrees = sweep,
+                                forceMoveTo = true,
+                            )
+                            arcTo(
+                                rect = Rect(
+                                    left = center.x - innerInset,
+                                    top = center.y - innerInset,
+                                    right = center.x + innerInset,
+                                    bottom = center.y + innerInset,
+                                ),
+                                startAngleDegrees = start + sweep,
+                                sweepAngleDegrees = -sweep,
+                                forceMoveTo = false,
+                            )
+                            close()
+                        }
+                        drawPath(path, fills[index].copy(alpha = 0.25f))
+                        val outline = outlines[index] ?: fills[index]
+                        drawPath(
+                            path = path,
+                            color = outline.copy(alpha = 0.6f),
+                            style = Stroke(width = outlinePx),
+                        )
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(
+            text = day.day.toString(),
+            modifier = Modifier.clearAndSetSemantics {},
+            style = numberStyle.copy(color = colors.text),
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 
@@ -532,45 +684,6 @@ private fun relativeLuminance(color: Color): Double {
     return 0.2126 * channel(color.red) +
         0.7152 * channel(color.green) +
         0.0722 * channel(color.blue)
-}
-
-@Composable
-private fun DayCircle(
-    day: HistoryDay,
-    color: ProgramColor,
-    circle: Dp,
-    rowHeight: Dp,
-    numberStyle: TextStyle,
-    dark: Boolean,
-    onClick: () -> Unit,
-) {
-    val palette = coreFigureColors(color)
-    val background = color.fill(dark).toColor()
-    val textColor = palette.text.toColor()
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(rowHeight)
-            .semantics(mergeDescendants = true) { contentDescription = day.description }
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(circle)
-                .clip(CircleShape)
-                .background(background),
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(
-                text = day.day.toString(),
-                modifier = Modifier.clearAndSetSemantics {},
-                style = numberStyle.copy(color = textColor),
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
-    }
 }
 
 private fun diagonalOf(text: String, style: TextStyle, textMeasurer: TextMeasurer): Float {
@@ -599,6 +712,55 @@ private fun fitInsideCircle(
         size -= 1f
     }
     return style.copy(fontSize = 8.sp)
+}
+
+@Composable
+private fun HistoryDaySheet(
+    date: LocalDate,
+    today: LocalDate,
+    rows: List<HistoryDayWorkout>,
+    dark: Boolean,
+    onWorkout: (String) -> Unit,
+    onClose: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    BottomSheet(
+        onClose = onClose,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 24.dp),
+    ) {
+        Text(
+            text = formatDate(date, today),
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W700,
+                fontSize = 18.sp,
+                lineHeight = 24.3.sp,
+            ),
+            color = colors.text,
+        )
+        rows.forEachIndexed { index, workout ->
+            val subtitle = pluralStringResource(
+                Res.plurals.minutes_count,
+                workout.minutes,
+                workout.minutes,
+            )
+            HistoryRowItem(
+                row = HistoryRow(
+                    id = workout.id,
+                    name = workout.name,
+                    subtitle = subtitle,
+                    color = workout.color,
+                ),
+                dark = dark,
+                onWorkout = onWorkout,
+            )
+            if (index != rows.lastIndex) {
+                HorizontalDivider(color = colors.line, thickness = 1.dp)
+            }
+        }
+    }
 }
 
 @Composable

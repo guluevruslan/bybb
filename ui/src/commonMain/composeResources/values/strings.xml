@@ -418,6 +418,8 @@
     <string name="history_empty">Finished workouts will appear here, and their days in the calendar take the color of the program.</string>
     <string name="history_month_empty">No workouts this month.</string>
     <string name="history_planned_day">%1$s, planned: %2$s</string>
+    <string name="history_day_finished">%1$s: %2$s</string>
+    <string name="history_day_planned_part">%1$s, planned: %2$s</string>
     <string name="history_planned_note">Pale days are planned by the schedule.</string>
     <string name="workout_summary">Workout summary</string>
     <string name="past_duration">Duration</string>

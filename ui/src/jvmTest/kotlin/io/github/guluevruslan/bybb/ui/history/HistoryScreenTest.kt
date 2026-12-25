@@ -1,6 +1,10 @@
 package io.github.guluevruslan.bybb.ui.history
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -41,10 +45,14 @@ class HistoryScreenTest {
         color: ProgramColor = ProgramColor.MAIN.first(),
         date: LocalDate = LocalDate(2026, 12, 24),
         minutes: Int = 58,
+        hour: Int = 12,
+        minute: Int = 0,
     ): HistoryWorkout {
         val month = (date.month.ordinal + 1).toString().padStart(2, '0')
         val day = date.day.toString().padStart(2, '0')
-        val startedAt = Instant.parse("${date.year}-$month-${day}T12:00:00Z")
+        val hourText = hour.toString().padStart(2, '0')
+        val minuteText = minute.toString().padStart(2, '0')
+        val startedAt = Instant.parse("${date.year}-$month-${day}T$hourText:$minuteText:00Z")
         return HistoryWorkout(
             id = id,
             name = name,
@@ -53,6 +61,31 @@ class HistoryScreenTest {
             finishedAt = startedAt + minutes.minutes,
             offset = UtcOffset(seconds = 0),
         )
+    }
+
+    private fun mappedState(
+        history: List<HistoryWorkout>?,
+        month: YearMonth = YearMonth(2026, 12),
+        programs: List<Program> = emptyList(),
+        today: LocalDate = this.today,
+    ): HistoryState {
+        var result: HistoryState? = null
+        val scene = testScene(width = 390, height = 844) {
+            BybbTheme(dark = false) {
+                result = historyState(
+                    history = history,
+                    month = month,
+                    today = today,
+                    programs = programs,
+                )
+            }
+        }
+        try {
+            render(scene, 4)
+            return requireNotNull(result)
+        } finally {
+            scene.closeFrames()
+        }
     }
 
     private fun program(
@@ -268,22 +301,42 @@ class HistoryScreenTest {
     }
 
     @Test
-    fun twoWorkoutsOnOneDayUseTheLatestForTheCircleAndTap() = withLocale(ru) {
-        val latestId = "w-latest"
-        val olderId = "w-older"
+    fun twoWorkoutsOnOneDayOpenTheSheetAndRowsStillOpenWorkouts() = withLocale(ru) {
+        val latestId = "w-late"
+        val olderId = "w-early"
         val history = listOf(
-            workout(latestId, name = "Ноги", color = ProgramColor(0xC4232A)),
-            workout(olderId, name = "Спина", color = ProgramColor(0x1F3FD6)),
+            workout(latestId, name = "Ноги", color = ProgramColor(0xC4232A), hour = 18),
+            workout(olderId, name = "Спина", color = ProgramColor(0x1F3FD6), hour = 8),
             workout("w-other", name = "Руки", date = LocalDate(2026, 12, 25)),
         )
         val opened = mutableListOf<String>()
-        val scene = sceneOf(history, onWorkout = { opened += it })
+        val openedDays = mutableListOf<LocalDate>()
+        val scene = testScene(width = 390, height = 844) {
+            var sheetDay by remember { mutableStateOf<LocalDate?>(null) }
+            BybbTheme(dark = false) {
+                HistoryScreen(
+                    state = historyState(
+                        history = history,
+                        month = YearMonth(2026, 12),
+                        today = today,
+                    ),
+                    onBack = {},
+                    onExport = {},
+                    onPrevious = {},
+                    onNext = {},
+                    onWorkout = { opened += it },
+                    onHome = {},
+                    sheetDay = sheetDay,
+                    onDay = { date ->
+                        openedDays += date
+                        sheetDay = date
+                    },
+                    onCloseDay = { sheetDay = null },
+                )
+            }
+        }
         try {
             render(scene)
-            val day = scene.nodes().first { it.description() == "24 декабря, Ноги" }
-            scene.click(day.boundsInRoot.center.x, day.boundsInRoot.center.y)
-            render(scene, 2)
-            assertEquals(listOf(latestId), opened)
 
             // Every workout is also in the list, newest first.
             val rows = scene.nodes().filter { node ->
@@ -295,14 +348,37 @@ class HistoryScreenTest {
             assertTrue(rows.all { it.boundsInRoot.height >= 60f }, "A row is lower than 60 dp")
             scene.click(rows[1].boundsInRoot.center.x, rows[1].boundsInRoot.center.y)
             render(scene, 2)
-            assertEquals(listOf(latestId, olderId), opened)
+            assertEquals(listOf(olderId), opened)
+
+            // The day with two finished workouts opens the day sheet.
+            val day = scene.nodes().first { it.description() == "24 декабря: Спина, Ноги" }
+            assertTrue(SemanticsActions.OnClick in day.config)
+            scene.click(day.boundsInRoot.center.x, day.boundsInRoot.center.y)
+            render(scene, 20)
+            assertEquals(listOf(LocalDate(2026, 12, 24)), openedDays)
+            assertEquals(listOf(olderId), opened, "A day with two finished workouts must not open one")
+            val sheetNodes = scene.nodes()
+            assertTrue(sheetNodes.any { it.text() == "24 декабря" }, "Missing sheet title")
+            val earlyRow = sheetNodes.first { it.text() == "Спина 58 минут" }
+            val lateRow = sheetNodes.first { it.text() == "Ноги 58 минут" }
+            assertTrue(earlyRow.boundsInRoot.top < lateRow.boundsInRoot.top, "Earliest row must be first")
+            assertTrue(SemanticsActions.OnClick in earlyRow.config)
+            scene.click(lateRow.boundsInRoot.center.x, lateRow.boundsInRoot.center.y)
+            render(scene, 4)
+            assertEquals(listOf(olderId, latestId), opened)
+
+            // Closing the sheet returns to the calendar.
+            val close = scene.nodes().first { it.description() == "Закрыть" }
+            scene.click(close.boundsInRoot.center.x, close.boundsInRoot.center.y)
+            render(scene, 20)
+            assertTrue(scene.nodes().none { it.text() == "Ноги 58 минут" })
         } finally {
             scene.closeFrames()
         }
     }
 
     @Test
-    fun dayNumberUsesTheTextColorOfTheProgram() = withLocale(ru) {
+    fun ringNumberUsesTheTextColorInsideTheHole() = withLocale(ru) {
         val blue = ProgramColor(0x1F3FD6)
         val scene = sceneOf(listOf(workout("w1", name = "Спина", color = blue)))
         try {
@@ -310,24 +386,60 @@ class HistoryScreenTest {
             val day = scene.nodes().first { it.description() == "24 декабря, Спина" }
             val center = day.boundsInRoot.center
             val image = scene.frame(16_000_000L * 5)
-            val lightPixels = Bitmap.makeFromImage(image).use { bitmap ->
+            val textPixels = Bitmap.makeFromImage(image).use { bitmap ->
                 var count = 0
-                for (dy in -16..16) {
-                    for (dx in -16..16) {
-                        if (dx * dx + dy * dy > 16 * 16) continue
+                for (dy in -12..12) {
+                    for (dx in -12..12) {
+                        if (dx * dx + dy * dy > 12 * 12) continue
                         val color = bitmap.getColor((center.x + dx).toInt(), (center.y + dy).toInt())
                         val r = (color shr 16) and 0xFF
                         val g = (color shr 8) and 0xFF
                         val b = color and 0xFF
-                        if (r >= 240 && g >= 240 && b >= 240) count += 1
+                        if (r < 80 && g < 80 && b < 80) count += 1
                     }
                 }
                 count
             }
             assertTrue(
-                lightPixels >= 3,
-                "The number in a blue day must use the white text color, found $lightPixels light pixels",
+                textPixels >= 3,
+                "The number in the hole must use the dark text color, found $textPixels dark pixels",
             )
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun ringOfTwoColorsShowsBothColors() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val red = ProgramColor(0xC4232A)
+        val history = listOf(
+            workout("late", name = "Ноги", color = red, hour = 18),
+            workout("early", name = "Спина", color = blue, hour = 8),
+        )
+        val scene = sceneOf(history)
+        try {
+            render(scene)
+            val day = scene.nodes().first { it.description() == "24 декабря: Спина, Ноги" }
+            val center = day.boundsInRoot.center
+            val image = scene.frame(16_000_000L * 5)
+            var bluePixels = 0
+            var redPixels = 0
+            Bitmap.makeFromImage(image).use { bitmap ->
+                for (dy in -20..20) {
+                    for (dx in -20..20) {
+                        if (dx * dx + dy * dy > 20 * 20) continue
+                        val color = bitmap.getColor((center.x + dx).toInt(), (center.y + dy).toInt())
+                        val r = (color shr 16) and 0xFF
+                        val g = (color shr 8) and 0xFF
+                        val b = color and 0xFF
+                        if (b >= 180 && r <= 70 && g <= 100) bluePixels += 1
+                        if (r >= 160 && g <= 70 && b <= 80) redPixels += 1
+                    }
+                }
+            }
+            assertTrue(bluePixels >= 10, "The blue arc is missing: $bluePixels pixels")
+            assertTrue(redPixels >= 10, "The red arc is missing: $redPixels pixels")
         } finally {
             scene.closeFrames()
         }
@@ -498,7 +610,15 @@ class HistoryScreenTest {
         val opened = mutableListOf<String>()
         val finishedScene = sceneOf(
             listOf(workout("w1", name = "Спина", color = blue)),
-            programs = programs,
+            programs = listOf(
+                program(
+                    "p1",
+                    "Спина",
+                    blue,
+                    weekly(DayOfWeek.MONDAY, DayOfWeek.THURSDAY),
+                    lastWorkout = today,
+                ),
+            ),
             onWorkout = { opened += it },
         )
         try {
@@ -620,6 +740,225 @@ class HistoryScreenTest {
             val day = nodes.first { it.description() == "December 24, planned: Back" }
             assertFalse(SemanticsActions.OnClick in day.config)
             assertTrue(nodes.any { it.text() == "Pale days are planned by the schedule." })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun finishedSegmentsKeepEarliestOrderAndLatestFive() = withLocale(ru) {
+        val colors = ProgramColor.MAIN
+        val history = mutableListOf<HistoryWorkout>()
+        history += workout("d1", name = "Один", color = colors[0], date = LocalDate(2026, 12, 1), hour = 10)
+        history += workout("d2-late", name = "Позже", color = colors[1], date = LocalDate(2026, 12, 2), hour = 18)
+        history += workout("d2-early", name = "Раньше", color = colors[2], date = LocalDate(2026, 12, 2), hour = 8)
+        for (i in 0 until 5) {
+            history += workout(
+                "d5-$i",
+                name = "Пять $i",
+                color = colors[i],
+                date = LocalDate(2026, 12, 5),
+                hour = 7 + i * 2,
+            )
+        }
+        for (i in 5 downTo 0) {
+            history += workout(
+                "d6-$i",
+                name = "Шесть $i",
+                color = colors[i],
+                date = LocalDate(2026, 12, 6),
+                hour = 7 + i * 2,
+            )
+        }
+        val state = mappedState(history)
+
+        val day1 = state.days.first { it.day == 1 }
+        assertEquals(listOf("d1"), day1.segments.map { it.workoutId })
+        assertTrue(day1.segments.none { it.planned })
+        assertEquals("1 декабря, Один", day1.description)
+
+        val day2 = state.days.first { it.day == 2 }
+        assertEquals(listOf("d2-early", "d2-late"), day2.segments.map { it.workoutId })
+        assertEquals(listOf(colors[2], colors[1]), day2.segments.map { it.color })
+        assertEquals("2 декабря: Раньше, Позже", day2.description)
+
+        val day5 = state.days.first { it.day == 5 }
+        assertEquals((0 until 5).map { "d5-$it" }, day5.segments.map { it.workoutId })
+        assertEquals(5, day5.segments.size)
+
+        val day6 = state.days.first { it.day == 6 }
+        assertEquals(
+            listOf("d6-1", "d6-2", "d6-3", "d6-4", "d6-5"),
+            day6.segments.map { it.workoutId },
+            "Of more than five finished workouts the latest five stay, earliest first",
+        )
+        assertEquals(5, day6.segments.size)
+        assertEquals(
+            (0 until 6).map { "d6-$it" },
+            state.dayWorkouts.getValue(6).map { it.id },
+            "The sheet keeps every finished workout of the day, earliest first",
+        )
+    }
+
+    @Test
+    fun mixedDayPutsFinishedFirstThenPlannedAndSkipsDoneProgram() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val red = ProgramColor(0xC4232A)
+        val programs = listOf(
+            program("p-done", "Спина", blue, weekly(DayOfWeek.THURSDAY), lastWorkout = today),
+            program("p-planned", "Ноги", red, weekly(DayOfWeek.THURSDAY)),
+        )
+        val history = listOf(workout("w1", name = "Спина", color = blue))
+        val state = mappedState(history, programs = programs)
+        val day = state.days.first { it.day == 24 }
+        assertEquals(
+            listOf(
+                HistorySegment(blue, planned = false, workoutId = "w1"),
+                HistorySegment(red, planned = true, workoutId = null),
+            ),
+            day.segments,
+        )
+        assertEquals("24 декабря: Спина, по расписанию: Ноги", day.description)
+        assertTrue(day.segments.any { it.planned })
+        assertTrue(state.showPlannedHint)
+    }
+
+    @Test
+    fun plannedProgramDoneTodayLeavesNoPlannedSegment() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val programs = listOf(
+            program("p1", "Спина", blue, weekly(DayOfWeek.THURSDAY), lastWorkout = today),
+        )
+        val state = mappedState(emptyList(), programs = programs)
+        val day = state.days.first { it.day == 24 }
+        assertTrue(day.segments.isEmpty(), "A program finished today has no planned segment: ${day.segments}")
+        assertEquals("24", day.description)
+        assertTrue(state.dayWorkouts[24].isNullOrEmpty())
+        // The same program is planned on the next scheduled day.
+        assertTrue(state.days.first { it.day == 31 }.segments.isNotEmpty())
+    }
+
+    @Test
+    fun deletedWorkoutLeavesOnlyTheRemainingSegments() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val red = ProgramColor(0xC4232A)
+        val full = listOf(
+            workout("late", name = "Ноги", color = red, hour = 18),
+            workout("early", name = "Спина", color = blue, hour = 8),
+        )
+        val before = mappedState(full)
+        val beforeDay = before.days.first { it.day == 24 }
+        assertEquals(listOf("early", "late"), beforeDay.segments.map { it.workoutId })
+        assertEquals("24 декабря: Спина, Ноги", beforeDay.description)
+        assertEquals(2, before.dayWorkouts.getValue(24).size)
+
+        val remaining = full.filterNot { it.id == "late" }
+        val after = mappedState(remaining)
+        val afterDay = after.days.first { it.day == 24 }
+        assertEquals(listOf("early"), afterDay.segments.map { it.workoutId })
+        assertEquals("24 декабря, Спина", afterDay.description)
+        assertEquals(listOf("early"), after.dayWorkouts.getValue(24).map { it.id })
+    }
+
+    @Test
+    fun mixedDescriptionInRussian() = withLocale(ru) {
+        val state = mappedState(
+            history = listOf(
+                workout(
+                    "w1",
+                    name = "Грудь и бицепс",
+                    color = ProgramColor(0x1F3FD6),
+                    date = LocalDate(2026, 12, 25),
+                    hour = 8,
+                ),
+                workout(
+                    "w2",
+                    name = "Спина",
+                    color = ProgramColor(0xC4232A),
+                    date = LocalDate(2026, 12, 25),
+                    hour = 18,
+                ),
+            ),
+            programs = listOf(
+                program("p1", "Ноги", ProgramColor(0xFFC61A), weekly(DayOfWeek.FRIDAY)),
+            ),
+            today = LocalDate(2026, 12, 25),
+        )
+        val day = state.days.first { it.day == 25 }
+        assertEquals("25 декабря: Грудь и бицепс, Спина, по расписанию: Ноги", day.description)
+    }
+
+    @Test
+    fun mixedDescriptionInEnglish() = withLocale(Locale.ENGLISH) {
+        val state = mappedState(
+            history = listOf(
+                workout(
+                    "w1",
+                    name = "Chest and biceps",
+                    color = ProgramColor(0x1F3FD6),
+                    date = LocalDate(2026, 12, 25),
+                    hour = 8,
+                ),
+                workout(
+                    "w2",
+                    name = "Back",
+                    color = ProgramColor(0xC4232A),
+                    date = LocalDate(2026, 12, 25),
+                    hour = 18,
+                ),
+            ),
+            programs = listOf(
+                program("p1", "Legs", ProgramColor(0xFFC61A), weekly(DayOfWeek.FRIDAY)),
+            ),
+            today = LocalDate(2026, 12, 25),
+        )
+        val day = state.days.first { it.day == 25 }
+        assertEquals("December 25: Chest and biceps, Back, planned: Legs", day.description)
+    }
+
+    @Test
+    fun singleFinishedTapOpensWorkoutEvenWithPlanned() = withLocale(ru) {
+        val blue = ProgramColor(0x1F3FD6)
+        val red = ProgramColor(0xC4232A)
+        val history = listOf(workout("w1", name = "Спина", color = blue))
+        val programs = listOf(
+            program("p1", "Ноги", red, weekly(DayOfWeek.THURSDAY)),
+        )
+        val openedDays = mutableListOf<LocalDate>()
+        val openedWorkouts = mutableListOf<String>()
+        val scene = testScene(width = 390, height = 844) {
+            BybbTheme(dark = false) {
+                HistoryScreen(
+                    state = historyState(
+                        history = history,
+                        month = YearMonth(2026, 12),
+                        today = today,
+                        programs = programs,
+                    ),
+                    onBack = {},
+                    onExport = {},
+                    onPrevious = {},
+                    onNext = {},
+                    onWorkout = { openedWorkouts += it },
+                    onHome = {},
+                    onDay = { openedDays += it },
+                )
+            }
+        }
+        try {
+            render(scene)
+            val day = scene.nodes().first {
+                it.description() == "24 декабря: Спина, по расписанию: Ноги"
+            }
+            assertTrue(SemanticsActions.OnClick in day.config)
+            scene.click(day.boundsInRoot.center.x, day.boundsInRoot.center.y)
+            render(scene, 4)
+            assertEquals(listOf("w1"), openedWorkouts)
+            assertTrue(openedDays.isEmpty(), "One finished workout opens directly, not through a sheet")
+            val plannedDay = scene.nodes().first {
+                it.description() == "31 декабря, по расписанию: Ноги"
+            }
+            assertFalse(SemanticsActions.OnClick in plannedDay.config)
         } finally {
             scene.closeFrames()
         }

@@ -49,10 +49,12 @@ class HistoryScreenshotTest {
         color: ProgramColor,
         date: LocalDate,
         minutes: Int,
+        hour: Int = 18,
     ): HistoryWorkout {
         val month = (date.month.ordinal + 1).toString().padStart(2, '0')
         val day = date.day.toString().padStart(2, '0')
-        val startedAt = Instant.parse("${date.year}-$month-${day}T18:00:00Z")
+        val hourText = hour.toString().padStart(2, '0')
+        val startedAt = Instant.parse("${date.year}-$month-${day}T$hourText:00:00Z")
         return HistoryWorkout(
             id = id,
             name = name,
@@ -133,6 +135,7 @@ class HistoryScreenshotTest {
         history: List<HistoryWorkout>?,
         month: YearMonth,
         programs: List<Program> = emptyList(),
+        sheetDay: LocalDate? = null,
     ) {
         HistoryScreen(
             state = historyState(history = history, month = month, today = today, programs = programs),
@@ -142,6 +145,99 @@ class HistoryScreenshotTest {
             onNext = {},
             onWorkout = {},
             onHome = {},
+            sheetDay = sheetDay,
+        )
+    }
+
+    private fun ringHistory(language: String): List<HistoryWorkout> {
+        val en = language == "en"
+        fun name(ru: String, eng: String) = if (en) eng else ru
+        val list = mutableListOf<HistoryWorkout>()
+        // Days with 1, 2, 3, 4 and 5 finished workouts, using every program color.
+        list += workout("d1", name("Спина", "Back"), blue, LocalDate(2026, 12, 1), 55, hour = 8)
+        list += workout("d2-b", name("Ноги", "Legs"), red, LocalDate(2026, 12, 2), 60, hour = 18)
+        list += workout("d2-a", name("Спина", "Back"), blue, LocalDate(2026, 12, 2), 52, hour = 8)
+        list += workout("d3-c", name("Спина", "Back"), ink, LocalDate(2026, 12, 3), 48, hour = 18)
+        list += workout("d3-b", name("Утро", "Morning"), green, LocalDate(2026, 12, 3), 40, hour = 13)
+        list += workout("d3-a", name("Руки", "Arms"), yellow, LocalDate(2026, 12, 3), 50, hour = 8)
+        list += workout("d4-d", name("Утро", "Morning"), green, LocalDate(2026, 12, 4), 45, hour = 19)
+        list += workout("d4-c", name("Ноги", "Legs"), yellow, LocalDate(2026, 12, 4), 51, hour = 14)
+        list += workout("d4-b", name("Грудь и плечи", "Chest and shoulders"), red, LocalDate(2026, 12, 4), 58, hour = 11)
+        list += workout("d4-a", name("Спина", "Back"), blue, LocalDate(2026, 12, 4), 49, hour = 8)
+        list += workout("d5-e", name("Кардио", "Cardio"), yellow, LocalDate(2026, 12, 5), 35, hour = 20)
+        list += workout("d5-d", name("Руки", "Arms"), red, LocalDate(2026, 12, 5), 44, hour = 16)
+        list += workout("d5-c", name("Ноги", "Legs"), blue, LocalDate(2026, 12, 5), 53, hour = 13)
+        list += workout("d5-b", name("Грудь", "Chest"), grey, LocalDate(2026, 12, 5), 47, hour = 10)
+        list += workout("d5-a", name("Спина", "Back"), ink, LocalDate(2026, 12, 5), 61, hour = 7)
+        // Single days across the rest of the month.
+        val singleDays = listOf(
+            8 to blue,
+            9 to red,
+            10 to yellow,
+            11 to green,
+            12 to ink,
+            14 to grey,
+            15 to blue,
+            16 to red,
+            17 to yellow,
+            18 to green,
+            19 to ink,
+            20 to grey,
+            21 to blue,
+            22 to red,
+            23 to yellow,
+        )
+        singleDays.forEachIndexed { index, (day, color) ->
+            val date = LocalDate(2026, 12, day)
+            list += workout(
+                id = "s$day",
+                name = name("Спина", "Back"),
+                color = color,
+                date = date,
+                minutes = 45 + index,
+                hour = 18,
+            )
+        }
+        // A mixed today: one finished workout plus three planned programs.
+        list += workout("d24", name("Грудь и бицепс", "Chest and biceps"), blue, LocalDate(2026, 12, 24), 62, hour = 17)
+        return list.sortedByDescending { it.startedAt }
+    }
+
+    private fun ringPrograms(language: String): List<Program> {
+        val en = language == "en"
+        fun name(ru: String, eng: String) = if (en) eng else ru
+        fun program(id: String, name: String, color: ProgramColor, vararg days: DayOfWeek) =
+            Program(
+                id = id,
+                name = name,
+                color = color,
+                schedule = Schedule(Repeat.Weekly(days.associateWith { null })),
+                items = emptyList(),
+                lastWorkout = null,
+            )
+        return listOf(
+            program("p-red", name("Спина", "Back"), red, DayOfWeek.MONDAY, DayOfWeek.THURSDAY),
+            program("p-yellow", name("Ноги", "Legs"), yellow, DayOfWeek.THURSDAY),
+            program("p-green", name("Руки", "Arms"), green, DayOfWeek.THURSDAY, DayOfWeek.SATURDAY),
+            program("p-blue", name("Грудь", "Chest"), blue, DayOfWeek.MONDAY),
+            program("p-grey", name("Кардио", "Cardio"), grey, DayOfWeek.TUESDAY),
+            program("p-ink", name("Утро", "Morning"), ink, DayOfWeek.WEDNESDAY),
+        )
+    }
+
+    private fun sheetHistory(language: String): List<HistoryWorkout> {
+        val en = language == "en"
+        fun name(ru: String, eng: String) = if (en) eng else ru
+        return listOf(
+            workout("s-late", name("Спина", "Back"), red, LocalDate(2026, 12, 24), 60, hour = 18),
+            workout(
+                "s-early",
+                name("Грудь и бицепс", "Chest and biceps"),
+                blue,
+                LocalDate(2026, 12, 24),
+                45,
+                hour = 8,
+            ),
         )
     }
 
@@ -218,6 +314,41 @@ class HistoryScreenshotTest {
             history = allHistory("ru"),
             month = YearMonth(2027, 1),
             programs = scheduledPrograms("ru"),
+        )
+    }
+
+    @Test
+    fun historyRingsRu() = screenshots("history-rings-ru") {
+        HistoryContent(
+            history = ringHistory("ru"),
+            month = YearMonth(2026, 12),
+            programs = ringPrograms("ru"),
+        )
+    }
+
+    @Test
+    fun historyRingsEn() = screenshots(
+        name = "history-rings-en",
+        locale = JavaLocale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        HistoryContent(
+            history = ringHistory("en"),
+            month = YearMonth(2026, 12),
+            programs = ringPrograms("en"),
+        )
+    }
+
+    @Test
+    fun historyDaySheetRu() = screenshots(
+        name = "history-day-sheet-ru",
+        screens = listOf(TestScreen.NORMAL, TestScreen.BIG_FONT),
+    ) {
+        HistoryContent(
+            history = sheetHistory("ru"),
+            month = YearMonth(2026, 12),
+            programs = ringPrograms("ru"),
+            sheetDay = LocalDate(2026, 12, 24),
         )
     }
 

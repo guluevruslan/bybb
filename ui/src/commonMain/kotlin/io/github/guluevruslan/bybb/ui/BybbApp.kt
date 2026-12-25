@@ -1252,6 +1252,23 @@ fun BybbApp(
                         val changeMonth: (YearMonth) -> Unit = { target ->
                             state.historyMonth = if (target == currentMonth) null else target
                         }
+                        val sheetDay = state.historyDay
+                        val sheetDayMatches = sheetDay != null && YearMonth.of(sheetDay) == shownMonth
+                        val sheetRows = if (sheetDayMatches) {
+                            historyScreenState.dayWorkouts[sheetDay!!.day].orEmpty()
+                        } else {
+                            emptyList()
+                        }
+                        val historyLoaded = historyFlowState.value != null
+                        LaunchedEffect(sheetDay, sheetDayMatches, sheetRows.size, historyLoaded) {
+                            if (
+                                sheetDay != null &&
+                                historyLoaded &&
+                                (!sheetDayMatches || sheetRows.size < 2)
+                            ) {
+                                state.closeHistoryDay()
+                            }
+                        }
                         HistoryScreen(
                             state = historyScreenState,
                             onBack = state::back,
@@ -1260,6 +1277,9 @@ fun BybbApp(
                             onNext = { changeMonth(shownMonth.next()) },
                             onWorkout = state::openPastWorkout,
                             onHome = state::goHome,
+                            sheetDay = if (sheetDayMatches) sheetDay else null,
+                            onDay = state::openHistoryDay,
+                            onCloseDay = state::closeHistoryDay,
                         )
                     }
 
