@@ -18,7 +18,7 @@ import io.github.guluevruslan.bybb.core.catalog.Equipment
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
-import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame

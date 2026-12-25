@@ -45,7 +45,7 @@ import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
-import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.activity_by_time
 import io.github.guluevruslan.bybb.ui.generated.resources.card_added

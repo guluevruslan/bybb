@@ -9,7 +9,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
-import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame

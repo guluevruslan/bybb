@@ -59,7 +59,7 @@ import io.github.guluevruslan.bybb.ui.components.MainTab
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
-import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.continue_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.create_program

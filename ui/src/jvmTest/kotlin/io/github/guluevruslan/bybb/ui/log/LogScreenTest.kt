@@ -18,7 +18,7 @@ import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.data.WorkoutSet
-import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame

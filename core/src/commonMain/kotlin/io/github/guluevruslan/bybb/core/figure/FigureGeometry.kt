@@ -9,6 +9,11 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
+const val FIGURE_CYCLE_MS = 2800
+
+fun cosineEase(phase: Float): Float =
+    (0.5 - 0.5 * cos(phase.toDouble() * 2.0 * PI)).toFloat()
+
 data class Point(val x: Float, val y: Float)
 
 data class ViewBox(val x: Float, val y: Float, val width: Float, val height: Float)

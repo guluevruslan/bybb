@@ -1,6 +1,6 @@
 package io.github.guluevruslan.bybb.ui.workout
 
-import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import kotlin.time.Instant
 
 data class WorkoutState(

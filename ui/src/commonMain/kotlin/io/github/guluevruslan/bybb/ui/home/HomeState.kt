@@ -1,7 +1,7 @@
 package io.github.guluevruslan.bybb.ui.home
 
 import io.github.guluevruslan.bybb.core.color.ProgramColor
-import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 

@@ -12,7 +12,7 @@ import io.github.guluevruslan.bybb.core.workout.Record
 import io.github.guluevruslan.bybb.core.workout.records
 import io.github.guluevruslan.bybb.core.workout.workoutTotals
 import io.github.guluevruslan.bybb.data.FinishedWorkout
-import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.decimal_separator
 import io.github.guluevruslan.bybb.ui.generated.resources.log_warm_up

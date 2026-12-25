@@ -2,7 +2,7 @@ package io.github.guluevruslan.bybb.ui.activity
 
 import androidx.compose.runtime.Composable
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
-import io.github.guluevruslan.bybb.ui.figure.FigureMove
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import java.util.Locale
