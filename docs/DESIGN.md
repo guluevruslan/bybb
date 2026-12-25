@@ -142,6 +142,8 @@ Agreed as plans on 24 December 2026, not designed yet.
 - Exercise catalogue with muscle groups and the user's own exercises. It opens on all groups. Search works in every
   app language at once (a Russian interface also finds English names), tolerates typos and the wrong keyboard layout,
   and knows synonyms. The first release has 100 to 150 exercises.
+  Muscle groups: back, chest, legs, glutes, shoulders, arms, abs, cardio. Glutes need their own set of exercises when
+  the catalogue is filled (hip thrust, glute bridge, Romanian deadlift, lunges, kickbacks, hip abduction).
 - History with a calendar. Past workouts can be deleted and corrected: duration, any set, warm-up mark, new and removed
   sets, a forgotten exercise. Every change is saved at once, and totals and records are recalculated. An exercise with no
   sets is not shown in the summary. The last set cannot be removed; the whole workout is deleted instead.
