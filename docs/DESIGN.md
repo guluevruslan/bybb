@@ -72,10 +72,11 @@ Decided by the user:
 
 - Daily norm of protein, fat and carbohydrates: the same every day, a repeating week with different days, or different days
   placed freely over a month. The user enters own numbers or uses a calculator with a choice of formulas.
-- The first screen asks how to keep the diary: with nutrients or without them. It can be switched later in the nutrition
-  settings. Without nutrients the diary shows the food and its calories: the total of the day and
+- The first screen asks how to keep the diary: "With a norm" or "Without a norm" (in Russian "С нормой" and "Без
+  нормы"). It can be switched later in the nutrition
+  settings. Without a norm the diary shows the food and its calories: the total of the day and
   the same three bars as with a norm, but without a goal: grams and the share of calories from protein, fat and
-  carbohydrates. Products with calories only are named under the bars, because the shares are then incomplete.
+  carbohydrates. Products with calories only are counted under the bars, because the shares are then incomplete.
 - **Norms** (name, color, protein, fat, carbohydrates) can be created in any number. The main **meal list** and the days are
   chosen right on the screen of the norm. Meal lists are saved with a name and can be shared by several norms.
 - The **days belong to the norm**, there is no common schedule screen. A norm works every day, on weekdays, by workouts (on
@@ -85,21 +86,22 @@ Decided by the user:
 - Days without a norm are listed under the norms; on these days the diary only counts what was eaten.
 - A norm can have **no schedule**: it takes no days and is picked in the diary when needed. This is the default for every norm
   after the first one.
-- The button next to "Today" shows the current norm or "No nutrients". It opens a list: no nutrients, or any norm with the
+- The button next to "Today" shows the current norm or "Without a norm". It opens a list: without a norm, or any norm with the
   calories that would remain today. The choice changes only this day and can be made at any time, in both diary modes. The app
   never suggests changing the norm when the day goes over it: this is the person's decision, and the overrun stays visible
   so that mistakes can be followed later.
+- A recorded meal counts as done: it gets a check mark and is collapsed to its name and total. A tap on it shows the food.
 - An empty meal in the diary has a plus, a filled one has a pencil. The pencil opens the same screen with the recorded food
   on top ("Already recorded"): portions can be changed, food removed or added.
 - When counting is turned on and norms already exist, the app offers them: all with their own days (default), one of them for
   every day, or a new norm. The setup is not repeated.
-- Without nutrients everything stays simple: a checklist of the usual meals plus own ones, the same every day, no schedule.
+- Without a norm everything stays simple: a checklist of the usual meals plus own ones, the same every day, no schedule.
   The meals can be reordered by dragging. An own product needs only its calories; protein, fat and carbohydrates are optional.
   It has to cover most days; a special day is edited in the diary.
 - In the diary a meal can be skipped or added for this day only; the main list does not change. With nutrients the norm and
   the meal list of today can be changed too.
 - First setup with nutrients: the norm (calculated or typed, with its meals and days), then a summary to check, edit and
-  confirm. Without nutrients: only the checklist of meals. Then the diary opens.
+  confirm. Without a norm: only the checklist of meals. Then the diary opens.
 - The name of a norm, meal list, product or dish is typed right in the heading of its screen.
 - The calculator takes its data from the future page with body parameters or by hand.
 - Meals: breakfast, lunch, dinner and snack by default; the user can make an own list, for example several lunches. The list
