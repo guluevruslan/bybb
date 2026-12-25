@@ -716,7 +716,11 @@ class BybbAppTest {
         }
         try {
             waitForContent(scene, clock)
-            clock.click(scene, 358f, 40f)
+            state.openSettings()
+            state.openSettingsData()
+            clock.settle(scene)
+            val export = scene.nodeByText("Выгрузка", prefix = true)
+            clock.click(scene, export.center().x, export.center().y)
             repeat(3) { clock.render(scene) }
             assertTrue(clock.renderSameTime(scene).hasMessageBar(), "Not ready message is not shown")
             saveStableScreenshot("app-message-ru.png") { clock.renderSameTime(scene) }

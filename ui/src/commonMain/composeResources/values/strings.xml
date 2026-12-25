@@ -433,4 +433,27 @@
     <string name="past_delete_activity">Delete activity</string>
     <string name="past_add_exercise">Add exercise</string>
     <string name="past_last_entry">This is the last entry. You can delete the whole workout on its page.</string>
+    <string name="settings_exercises">Exercises</string>
+    <string name="settings_exercises_sub">Rest, weight step, preparation</string>
+    <string name="settings_data">Data</string>
+    <string name="settings_data_sub">Backup, export</string>
+    <string name="settings_app">App</string>
+    <string name="settings_app_sub">Notifications, language, theme</string>
+    <string name="settings_exercises_note">Rest, step and preparation are applied when you add a new exercise. You can change them in each exercise.</string>
+    <string name="settings_add_rest">Add to rest</string>
+    <string name="settings_weight_step">Weight step</string>
+    <string name="settings_prep">Preparation before the timer</string>
+    <string name="settings_default_title">Default</string>
+    <string name="settings_step_value">%1$s kg</string>
+    <string name="settings_extend_note">How much the yellow button adds during rest. One value for all exercises.</string>
+    <string name="settings_extend_own_hint">From 1 to 300 seconds</string>
+    <string name="settings_extend_own_description">Your own added time in seconds</string>
+    <string name="settings_backup">Backup</string>
+    <string name="settings_backup_not_ready">Not ready yet</string>
+    <string name="settings_export">Export</string>
+    <string name="settings_export_sub">Workouts in one text file</string>
+    <plurals name="seconds_count">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
 </resources>

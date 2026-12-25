@@ -136,11 +136,39 @@ class SettingRepositoryTest {
     }
 
     @Test
+    fun restZeroAndExactSecondsRoundTrip() = runTest {
+        val db = open()
+        try {
+            val repository = SettingRepository(db)
+            repository.setRestSeconds(0)
+            assertEquals(0, repository.settings.first().restSeconds)
+            assertEquals("0", db.settingDao().value("rest_seconds"))
+
+            repository.setRestSeconds(1)
+            assertEquals(1, repository.settings.first().restSeconds)
+
+            repository.setRestSeconds(5)
+            assertEquals(5, repository.settings.first().restSeconds)
+
+            repository.setRestSeconds(600)
+            assertEquals(600, repository.settings.first().restSeconds)
+
+            db.settingDao().put(SettingEntity("rest_seconds", "601"))
+            assertEquals(AppSettings.DEFAULT_REST_SECONDS, repository.settings.first().restSeconds)
+
+            db.settingDao().put(SettingEntity("rest_seconds", "-1"))
+            assertEquals(AppSettings.DEFAULT_REST_SECONDS, repository.settings.first().restSeconds)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun settersRejectOutOfRangeNumbers() = runTest {
         val db = open()
         try {
             val repository = SettingRepository(db)
-            assertFailsWith<IllegalArgumentException> { repository.setRestSeconds(9) }
+            assertFailsWith<IllegalArgumentException> { repository.setRestSeconds(-1) }
             assertFailsWith<IllegalArgumentException> { repository.setRestSeconds(601) }
             assertFailsWith<IllegalArgumentException> { repository.setExtendSeconds(0) }
             assertFailsWith<IllegalArgumentException> { repository.setExtendSeconds(301) }

@@ -57,7 +57,7 @@ data class AppSettings(
     }
 
     companion object {
-        const val MIN_REST_SECONDS = 10
+        const val MIN_REST_SECONDS = 0
         const val MAX_REST_SECONDS = ExerciseSettings.MAX_REST_SECONDS
         const val DEFAULT_REST_SECONDS = 90
 

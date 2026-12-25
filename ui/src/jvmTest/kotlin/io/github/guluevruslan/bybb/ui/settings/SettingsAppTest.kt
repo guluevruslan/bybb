@@ -1,0 +1,1165 @@
+package io.github.guluevruslan.bybb.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.SaverScope
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsConfiguration
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Density
+import io.github.guluevruslan.bybb.core.catalog.Catalog
+import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
+import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.schedule.Schedule
+import io.github.guluevruslan.bybb.core.settings.AppSettings
+import io.github.guluevruslan.bybb.core.workout.RestTimer
+import io.github.guluevruslan.bybb.data.NewExercise
+import io.github.guluevruslan.bybb.data.NewProgram
+import io.github.guluevruslan.bybb.data.Program
+import io.github.guluevruslan.bybb.data.ProgramItem
+import io.github.guluevruslan.bybb.data.Workout
+import io.github.guluevruslan.bybb.data.WorkoutItem
+import io.github.guluevruslan.bybb.data.WorkoutSet
+import io.github.guluevruslan.bybb.ui.settings.SettingsDataScreen
+import io.github.guluevruslan.bybb.ui.settings.SettingsDraft
+import io.github.guluevruslan.bybb.ui.settings.SettingsExercisesScreen
+import io.github.guluevruslan.bybb.ui.settings.SettingsExtendSheet
+import io.github.guluevruslan.bybb.ui.settings.SettingsPrepSheet
+import io.github.guluevruslan.bybb.ui.settings.SettingsRestSheet
+import io.github.guluevruslan.bybb.ui.settings.SettingsScreen
+import io.github.guluevruslan.bybb.ui.settings.SettingsSheet
+import io.github.guluevruslan.bybb.ui.settings.SettingsStepSheet
+import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.click
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.withLocale
+import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+
+class SettingsAppTest {
+    private val today = kotlinx.datetime.LocalDate(2026, 12, 24)
+    private val ru = Locale.forLanguageTag("ru")
+    private val workoutNow = Instant.parse("2026-12-24T18:24:00Z")
+    private val noCreateExercise: suspend (NewExercise) -> String = { error("Not used") }
+
+    private class Clock {
+        var time = 0L
+            private set
+
+        fun render(scene: ImageComposeScene, stepNanos: Long = FRAME_NANOS) {
+            time += stepNanos
+            scene.frame(time)
+        }
+
+        fun click(scene: ImageComposeScene, x: Float, y: Float) {
+            scene.click(x, y) { render(it) }
+        }
+
+        // Renders frames for 300 ms so that a layer change settles before the next tap.
+        fun settle(scene: ImageComposeScene) {
+            repeat(20) { render(scene) }
+        }
+    }
+
+    private class FakeSettingActions(
+        private val flow: MutableStateFlow<AppSettings>,
+    ) : SettingActions {
+        val calls = mutableListOf<String>()
+        var failNext = 0
+        var gate: CompletableDeferred<Unit>? = null
+
+        private suspend fun record(call: String, apply: (AppSettings) -> AppSettings) {
+            calls += call
+            gate?.await()
+            if (failNext > 0) {
+                failNext -= 1
+                throw IllegalStateException("Write failed")
+            }
+            flow.value = apply(flow.value)
+        }
+
+        override suspend fun setRestSeconds(seconds: Int) =
+            record("rest:$seconds") { it.copy(restSeconds = seconds) }
+
+        override suspend fun setExtendSeconds(seconds: Int) =
+            record("extend:$seconds") { it.copy(extendSeconds = seconds) }
+
+        override suspend fun setWeightStepGrams(grams: Int) =
+            record("step:$grams") { it.copy(weightStepGrams = grams) }
+
+        override suspend fun setPrepSeconds(seconds: Int) =
+            record("prep:$seconds") { it.copy(prepSeconds = seconds) }
+    }
+
+    private class FakeProgramActions : ProgramActions {
+        override suspend fun create(new: NewProgram): String = error("Not used")
+
+        override suspend fun changeItems(id: String, change: (List<ProgramItem>) -> List<ProgramItem>) {
+            error("Not used")
+        }
+
+        override suspend fun change(
+            id: String,
+            name: String,
+            color: ProgramColor,
+            change: (List<ProgramItem>) -> List<ProgramItem>,
+        ) {
+            error("Not used")
+        }
+
+        override suspend fun setSchedule(id: String, schedule: Schedule?) {
+            error("Not used")
+        }
+
+        override suspend fun copy(id: String, name: String): String = error("Not used")
+
+        override suspend fun delete(id: String) {
+            error("Not used")
+        }
+    }
+
+    private class MiniWorkoutActions : WorkoutActions {
+        val workoutFlow = MutableStateFlow<Workout?>(null)
+        val notesFlow = MutableStateFlow<Map<String, String>>(emptyMap())
+        var extendCalls = 0
+
+        override suspend fun start(programId: String): String = error("Not used")
+
+        override suspend fun finish(id: String) {
+            error("Not used")
+        }
+
+        override suspend fun cancel(id: String) {
+            error("Not used")
+        }
+
+        override suspend fun logSet(
+            itemId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ): String = error("Not used")
+
+        override suspend fun correctSet(
+            setId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ) {
+            error("Not used")
+        }
+
+        override suspend fun deleteSet(setId: String) {
+            error("Not used")
+        }
+
+        override suspend fun setDone(itemId: String, done: Boolean) {
+            error("Not used")
+        }
+
+        override suspend fun extendRest(workoutId: String) {
+            extendCalls += 1
+        }
+
+        override suspend fun skipRest(workoutId: String) {
+            error("Not used")
+        }
+
+        override suspend fun startTimer(
+            itemId: String,
+            goalSeconds: Int,
+            meters: Int?,
+            warmUp: Boolean,
+        ) {
+            error("Not used")
+        }
+
+        override suspend fun skipTimerPrep(itemId: String) {
+            error("Not used")
+        }
+
+        override suspend fun cancelTimer(itemId: String) {
+            error("Not used")
+        }
+
+        override suspend fun stopTimer(itemId: String): WorkoutSet? = error("Not used")
+
+        override suspend fun setPrep(itemId: String, seconds: Int) {
+            error("Not used")
+        }
+
+        override suspend fun setExerciseNote(exerciseId: String, note: String) {
+            error("Not used")
+        }
+
+        override suspend fun startActivity(itemId: String) {
+            error("Not used")
+        }
+
+        override suspend fun pauseActivity(itemId: String) {
+            error("Not used")
+        }
+
+        override suspend fun addActivityMinutes(itemId: String, minutes: Int) {
+            error("Not used")
+        }
+
+        override suspend fun logActivity(itemId: String): WorkoutSet? = error("Not used")
+
+        override suspend fun setStart(workoutId: String, at: Instant) {
+            error("Not used")
+        }
+
+        override suspend fun addItem(
+            workoutId: String,
+            exerciseId: String,
+            restSeconds: Int?,
+            weightStepGrams: Int?,
+            prepSeconds: Int?,
+            plannedMinutes: Int?,
+        ): String = error("Not used")
+
+        override suspend fun removeItem(itemId: String) {
+            error("Not used")
+        }
+
+        override suspend fun moveItem(itemId: String, toIndex: Int) {
+            error("Not used")
+        }
+
+        override suspend fun setNote(workoutId: String, note: String) {
+            error("Not used")
+        }
+
+        override suspend fun deleteFinished(id: String) {
+            error("Not used")
+        }
+
+        override suspend fun setFinishedMinutes(workoutId: String, minutes: Int) {
+            error("Not used")
+        }
+
+        override suspend fun addFinishedItem(workoutId: String, exerciseId: String): String =
+            error("Not used")
+
+        override suspend fun addFinishedSet(
+            itemId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ): String = error("Not used")
+
+        override suspend fun correctFinishedSet(
+            setId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ) {
+            error("Not used")
+        }
+
+        override suspend fun setFinishedActivity(itemId: String, seconds: Int) {
+            error("Not used")
+        }
+
+        override suspend fun deleteFinishedSet(setId: String): Boolean = error("Not used")
+    }
+
+    private inner class Harness(
+        val state: AppState,
+        val settingsFlow: MutableStateFlow<AppSettings>,
+        val settingActions: FakeSettingActions,
+        val workoutActions: MiniWorkoutActions,
+        val clock: Clock,
+        val scene: ImageComposeScene,
+    ) {
+        fun settle() = clock.settle(scene)
+
+        fun clickNode(node: SemanticsNode) {
+            val center = node.center()
+            clock.click(scene, center.x, center.y)
+        }
+
+        fun clickText(text: String) = clickNode(scene.nodeByText(text))
+
+        fun clickRow(title: String) = clickNode(scene.nodeByClickableTextPrefix(title))
+
+        fun clickDescription(description: String) =
+            clickNode(scene.nodeByDescription(description))
+
+        fun waitUntil(condition: () -> Boolean) {
+            repeat(40) {
+                if (condition()) return
+                clock.render(scene)
+            }
+            assertTrue(condition(), "Condition did not become true")
+        }
+
+        fun setTextFieldText(description: String, text: String) {
+            scene.setTextFieldText(description, text)
+            clock.render(scene)
+        }
+    }
+
+    private fun openHarness(
+        state: AppState = AppState(),
+        settingsFlow: MutableStateFlow<AppSettings> = MutableStateFlow(AppSettings()),
+        settingActions: FakeSettingActions? = null,
+        workoutActions: MiniWorkoutActions = MiniWorkoutActions(),
+    ): Harness {
+        val actions = settingActions ?: FakeSettingActions(settingsFlow)
+        val programs = MutableStateFlow(emptyList<Program>())
+        val own = MutableStateFlow(emptyList<CatalogExercise>())
+        val programActions = FakeProgramActions()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = programs,
+                ownExercises = own,
+                actions = programActions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = workoutActions.workoutFlow,
+                exerciseNotes = workoutActions.notesFlow,
+                workoutActions = workoutActions,
+                now = { workoutNow },
+                settings = settingsFlow,
+                settingActions = actions,
+            )
+        }
+        return Harness(state, settingsFlow, actions, workoutActions, clock, scene)
+    }
+
+    private fun openExercises(h: Harness) {
+        h.state.openSettings()
+        h.state.openSettingsExercises()
+        h.settle()
+        assertEquals(AppScreen.SettingsExercises, h.state.screen)
+    }
+
+    private fun workoutWithRest(): Workout {
+        val item = WorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            restSeconds = 60,
+            weightStepGrams = 2500,
+            prepSeconds = null,
+            plannedMinutes = null,
+            done = false,
+            sets = emptyList(),
+            last = null,
+        )
+        return Workout(
+            id = "w1",
+            programId = null,
+            name = "Ноги",
+            color = ProgramColor.MAIN.first(),
+            startedAt = Instant.parse("2026-12-24T18:00:00Z"),
+            note = "",
+            rest = RestTimer(workoutNow + 72.seconds),
+            items = listOf(item),
+        )
+    }
+
+    @Test
+    fun navigationEveryScreenAndBack(): Unit = withLocale(ru) {
+        val h = openHarness()
+        try {
+            h.settle()
+            h.clickDescription("Настройки")
+            h.settle()
+            assertEquals(AppScreen.Settings, h.state.screen)
+            assertTrue(h.scene.nodes().any { it.text() == "Настройки" })
+            assertTrue(h.scene.nodes().any { it.text() == "Тренировки" })
+            assertTrue(h.scene.nodes().none { it.text() == "История" })
+
+            h.clickRow("Упражнения")
+            h.settle()
+            assertEquals(AppScreen.SettingsExercises, h.state.screen)
+            assertTrue(h.scene.nodes().any { it.text() == "Настройки" })
+            assertTrue(
+                h.scene.nodes().any {
+                    it.text().startsWith("Отдых, шаг и подготовка подставятся")
+                },
+            )
+            assertTrue(h.scene.nodes().any { it.text() == "Отдых между подходами 1:30" })
+            assertTrue(h.scene.nodes().none { it.text() == "История" })
+
+            h.clickText("Настройки")
+            h.settle()
+            assertEquals(AppScreen.Settings, h.state.screen)
+
+            h.clickRow("Приложение")
+            h.settle()
+            assertEquals(AppScreen.Settings, h.state.screen)
+            assertTrue(h.scene.nodes().any { it.text() == "Этот экран ещё не готов" })
+
+            h.clickRow("Данные")
+            h.settle()
+            assertEquals(AppScreen.SettingsData, h.state.screen)
+            assertTrue(h.scene.nodes().any { it.text() == "Резервная копия Пока не готова" })
+            assertTrue(
+                h.scene.nodes().any {
+                    it.text() == "Выгрузка Тренировки одним текстовым файлом"
+                },
+            )
+            assertTrue(
+                h.scene.nodes().none { node ->
+                    val value = node.text()
+                    "Google" in value || "3:12" in value || "сегодня" in value.lowercase()
+                },
+                "Backup row should not state a backup time",
+            )
+            assertTrue(h.scene.nodes().none { it.text() == "История" })
+
+            h.clickRow("Резервная копия")
+            h.settle()
+            assertTrue(h.scene.nodes().any { it.text() == "Этот экран ещё не готов" })
+
+            h.clickRow("Выгрузка")
+            h.settle()
+            assertTrue(h.scene.nodes().any { it.text() == "Этот экран ещё не готов" })
+
+            h.state.back()
+            h.settle()
+            assertEquals(AppScreen.Settings, h.state.screen)
+            h.clickText("Тренировки")
+            h.settle()
+            assertEquals(AppScreen.Home, h.state.screen)
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun exercisesRowsShowTheSettingsFlowValues(): Unit = withLocale(ru) {
+        val h = openHarness()
+        try {
+            openExercises(h)
+            assertTrue(h.scene.nodes().any { it.text() == "Отдых между подходами 1:30" })
+            assertTrue(h.scene.nodes().any { it.text() == "Прибавлять к отдыху 10 секунд" })
+            assertTrue(h.scene.nodes().any { it.text() == "Шаг веса 2,5 кг" })
+            assertTrue(
+                h.scene.nodes().any { it.text() == "Подготовка перед таймером 5 секунд" },
+            )
+
+            h.settingsFlow.value = AppSettings(
+                restSeconds = 0,
+                extendSeconds = 7,
+                weightStepGrams = 3000,
+                prepSeconds = 0,
+            )
+            repeat(5) { h.clock.render(h.scene) }
+            assertTrue(
+                h.scene.nodes().any {
+                    it.text() == "Отдых между подходами Без таймера отдыха"
+                },
+            )
+            assertTrue(h.scene.nodes().any { it.text() == "Прибавлять к отдыху 7 секунд" })
+            assertTrue(h.scene.nodes().any { it.text() == "Шаг веса 3 кг" })
+            assertTrue(
+                h.scene.nodes().any {
+                    it.text() == "Подготовка перед таймером Без подготовки"
+                },
+            )
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun restSheetSwitchWheelSaveAndCancel(): Unit = withLocale(ru) {
+        val h = openHarness()
+        try {
+            openExercises(h)
+            h.clickRow("Отдых между подходами")
+            h.settle()
+            assertEquals(SettingsSheet.REST, h.state.settingsDraft.sheet)
+            assertTrue(h.scene.nodes().any { it.text() == "По умолчанию" })
+            assertTrue(
+                h.scene.nodes().any {
+                    it.text() == "Таймер отдыха Запускается после каждого подхода"
+                },
+            )
+            assertTrue(h.scene.nodes().any { it.text() == "1:30" })
+
+            h.clickDescription("Отдых меньше на 10 секунд")
+            h.clock.render(h.scene)
+            assertEquals(80, h.state.settingsDraft.restSeconds)
+            assertTrue(h.scene.nodes().any { it.text() == "1:20" })
+
+            h.clickNode(h.scene.nodeContaining("Таймер отдыха"))
+            h.clock.render(h.scene)
+            assertEquals(0, h.state.settingsDraft.restSeconds)
+            assertEquals(80, h.state.settingsDraft.restBeforeOff)
+            assertTrue(
+                h.scene.nodes().any {
+                    it.text() == "Таймер отдыха Можно отдыхать сколько угодно"
+                },
+            )
+            assertTrue(h.scene.nodes().none { it.text() == "1:20" })
+
+            h.clickNode(h.scene.nodeContaining("Таймер отдыха"))
+            h.clock.render(h.scene)
+            assertEquals(80, h.state.settingsDraft.restSeconds)
+            assertTrue(h.scene.nodes().any { it.text() == "1:20" })
+
+            h.clickDescription("Отдых 1:20, изменить")
+            h.settle()
+            assertTrue(h.state.settingsDraft.wheel)
+            h.clickText("Отмена")
+            h.settle()
+            assertFalse(h.state.settingsDraft.wheel)
+            assertEquals(SettingsSheet.REST, h.state.settingsDraft.sheet)
+            assertEquals(80, h.state.settingsDraft.restSeconds)
+
+            h.clickDescription("Отдых 1:20, изменить")
+            h.settle()
+            h.clickText("Готово")
+            h.settle()
+            assertFalse(h.state.settingsDraft.wheel)
+            assertEquals(80, h.state.settingsDraft.restSeconds)
+            assertTrue(h.scene.nodes().any { it.text() == "По умолчанию" })
+
+            // Tapping outside the sheet closes it and changes nothing.
+            h.clickNodeAt(195f, 100f)
+            h.settle()
+            assertEquals(SettingsSheet.NONE, h.state.settingsDraft.sheet)
+            assertEquals(90, h.settingsFlow.value.restSeconds)
+            assertTrue(h.settingActions.calls.isEmpty())
+            assertTrue(h.scene.nodes().any { it.text() == "Отдых между подходами 1:30" })
+
+            h.clickRow("Отдых между подходами")
+            h.settle()
+            h.clickDescription("Отдых больше на 10 секунд")
+            h.clock.render(h.scene)
+            assertEquals(100, h.state.settingsDraft.restSeconds)
+            h.clickText("Сохранить")
+            h.waitUntil {
+                h.state.settingsDraft.sheet == SettingsSheet.NONE &&
+                    h.settingsFlow.value.restSeconds == 100
+            }
+            h.settle()
+            assertEquals(listOf("rest:100"), h.settingActions.calls)
+            assertTrue(
+                h.scene.nodes().any { it.text() == "Отдых между подходами 1:40" },
+            )
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun extendSheetChoicesOwnValidationSaveAndBackCancel(): Unit = withLocale(ru) {
+        val h = openHarness()
+        try {
+            openExercises(h)
+            h.clickRow("Прибавлять к отдыху")
+            h.settle()
+            assertEquals(SettingsSheet.EXTEND, h.state.settingsDraft.sheet)
+            for (label in listOf("5 секунд", "10 секунд", "15 секунд", "20 секунд", "30 секунд")) {
+                assertTrue(h.scene.nodes().any { it.text() == label }, "Missing choice $label")
+            }
+            assertTrue(h.scene.nodes().any { it.text() == "Свой" })
+            assertTrue(
+                h.scene.nodes().any {
+                    it.text() == "Столько прибавит жёлтая кнопка во время отдыха. " +
+                        "Одно значение для всех упражнений."
+                },
+            )
+
+            h.clickText("20 секунд")
+            h.clock.render(h.scene)
+            assertEquals(20, h.state.settingsDraft.extendPreset)
+            h.clickText("Сохранить")
+            h.waitUntil {
+                h.state.settingsDraft.sheet == SettingsSheet.NONE &&
+                    h.settingsFlow.value.extendSeconds == 20
+            }
+            h.settle()
+            assertEquals(listOf("extend:20"), h.settingActions.calls)
+            assertTrue(h.scene.nodes().any { it.text() == "Прибавлять к отдыху 20 секунд" })
+
+            h.clickRow("Прибавлять к отдыху")
+            h.settle()
+            h.clickText("Свой")
+            h.clock.render(h.scene)
+            assertNull(h.state.settingsDraft.extendPreset)
+            assertTrue(h.scene.nodes().any { it.text() == "От 1 до 300 секунд" })
+
+            val invalid = listOf("0", "301", "")
+            for (text in invalid) {
+                h.setTextFieldText("Своё время прибавки в секундах", text)
+                assertFalse(h.state.settingsDraft.extendValid, "Extend '$text' should be invalid")
+                h.clickText("Сохранить")
+                repeat(3) { h.clock.render(h.scene) }
+                assertEquals(1, h.settingActions.calls.size, "Invalid extend '$text' was saved")
+            }
+
+            h.setTextFieldText("Своё время прибавки в секундах", "7")
+            assertTrue(h.state.settingsDraft.extendValid)
+            h.clickText("Сохранить")
+            h.waitUntil {
+                h.state.settingsDraft.sheet == SettingsSheet.NONE &&
+                    h.settingsFlow.value.extendSeconds == 7
+            }
+            h.settle()
+            assertEquals(listOf("extend:20", "extend:7"), h.settingActions.calls)
+            assertTrue(h.scene.nodes().any { it.text() == "Прибавлять к отдыху 7 секунд" })
+
+            // Back closes the sheet without saving.
+            h.clickRow("Прибавлять к отдыху")
+            h.settle()
+            h.clickText("15 секунд")
+            h.clock.render(h.scene)
+            h.state.back()
+            h.settle()
+            assertEquals(SettingsSheet.NONE, h.state.settingsDraft.sheet)
+            assertEquals(2, h.settingActions.calls.size)
+            assertEquals(7, h.settingsFlow.value.extendSeconds)
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun stepSheetPresetsAndOwnValidationSave(): Unit = withLocale(ru) {
+        val h = openHarness()
+        try {
+            openExercises(h)
+            h.clickRow("Шаг веса")
+            h.settle()
+            assertEquals(SettingsSheet.STEP, h.state.settingsDraft.sheet)
+            assertTrue(h.scene.nodes().any { it.text() == "Шаг веса, кг" })
+            for (label in listOf("0,5", "1", "1,25", "2,5", "5", "Свой")) {
+                assertTrue(h.scene.nodes().any { it.text() == label }, "Missing step $label")
+            }
+
+            h.clickText("5")
+            h.clock.render(h.scene)
+            assertEquals(5000, h.state.settingsDraft.stepGrams)
+            h.clickText("Сохранить")
+            h.waitUntil {
+                h.state.settingsDraft.sheet == SettingsSheet.NONE &&
+                    h.settingsFlow.value.weightStepGrams == 5000
+            }
+            h.settle()
+            assertEquals(listOf("step:5000"), h.settingActions.calls)
+            assertTrue(h.scene.nodes().any { it.text() == "Шаг веса 5 кг" })
+
+            h.clickRow("Шаг веса")
+            h.settle()
+            h.clickText("Свой")
+            h.clock.render(h.scene)
+            assertEquals("", h.state.settingsDraft.ownStep)
+
+            for (text in listOf("0,05", "51")) {
+                h.setTextFieldText("Свой шаг веса в килограммах", text)
+                assertFalse(h.state.settingsDraft.stepValid, "Step '$text' should be invalid")
+                h.clickText("Сохранить")
+                repeat(3) { h.clock.render(h.scene) }
+                assertEquals(1, h.settingActions.calls.size, "Invalid step '$text' was saved")
+            }
+
+            h.setTextFieldText("Свой шаг веса в килограммах", "1,5")
+            assertTrue(h.state.settingsDraft.stepValid)
+            h.clickText("Сохранить")
+            h.waitUntil {
+                h.state.settingsDraft.sheet == SettingsSheet.NONE &&
+                    h.settingsFlow.value.weightStepGrams == 1500
+            }
+            h.settle()
+            assertEquals(listOf("step:5000", "step:1500"), h.settingActions.calls)
+            assertTrue(h.scene.nodes().any { it.text() == "Шаг веса 1,5 кг" })
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun prepSheetLimitsAndZeroValueText(): Unit = withLocale(ru) {
+        val h = openHarness()
+        try {
+            openExercises(h)
+            h.clickRow("Подготовка перед таймером")
+            h.settle()
+            assertEquals(SettingsSheet.PREP, h.state.settingsDraft.sheet)
+            assertTrue(h.scene.nodes().any { it.text() == "5" })
+
+            repeat(6) { h.clickDescription("Подготовка меньше на секунду") }
+            h.clock.render(h.scene)
+            assertEquals(0, h.state.settingsDraft.prepSeconds)
+            assertTrue(h.scene.nodes().any { it.text() == "0" })
+
+            h.clickDescription("Подготовка меньше на секунду")
+            h.clock.render(h.scene)
+            assertEquals(0, h.state.settingsDraft.prepSeconds)
+
+            h.clickDescription("Подготовка больше на секунду")
+            h.clock.render(h.scene)
+            assertEquals(1, h.state.settingsDraft.prepSeconds)
+
+            h.clickText("Сохранить")
+            h.waitUntil {
+                h.state.settingsDraft.sheet == SettingsSheet.NONE &&
+                    h.settingsFlow.value.prepSeconds == 1
+            }
+            h.settle()
+            assertEquals(listOf("prep:1"), h.settingActions.calls)
+            assertTrue(
+                h.scene.nodes().any {
+                    it.text() == "Подготовка перед таймером 1 секунда"
+                },
+            )
+
+            h.settingsFlow.value = h.settingsFlow.value.copy(prepSeconds = 0)
+            repeat(5) { h.clock.render(h.scene) }
+            assertTrue(
+                h.scene.nodes().any {
+                    it.text() == "Подготовка перед таймером Без подготовки"
+                },
+            )
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun saveErrorKeepsSheetAndSecondTryWrites(): Unit = withLocale(ru) {
+        val h = openHarness()
+        try {
+            h.settingActions.failNext = 1
+            openExercises(h)
+            h.clickRow("Подготовка перед таймером")
+            h.settle()
+            h.clickDescription("Подготовка больше на секунду")
+            h.clock.render(h.scene)
+            assertEquals(6, h.state.settingsDraft.prepSeconds)
+
+            h.clickText("Сохранить")
+            h.waitUntil { h.settingActions.calls.size == 1 }
+            h.settle()
+            assertEquals(SettingsSheet.PREP, h.state.settingsDraft.sheet)
+            assertEquals(6, h.state.settingsDraft.prepSeconds)
+            assertEquals(5, h.settingsFlow.value.prepSeconds)
+            assertTrue(h.scene.nodes().any { it.text() == "Не удалось сохранить изменения" })
+
+            h.clickText("Сохранить")
+            h.waitUntil {
+                h.state.settingsDraft.sheet == SettingsSheet.NONE &&
+                    h.settingsFlow.value.prepSeconds == 6
+            }
+            h.settle()
+            assertEquals(listOf("prep:6", "prep:6"), h.settingActions.calls)
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun doubleTapWritesOnce(): Unit = withLocale(ru) {
+        val h = openHarness()
+        try {
+            openExercises(h)
+            h.clickRow("Подготовка перед таймером")
+            h.settle()
+            val gate = CompletableDeferred<Unit>()
+            h.settingActions.gate = gate
+
+            h.clickText("Сохранить")
+            h.clock.render(h.scene)
+            h.clickText("Сохранить")
+            h.clock.render(h.scene)
+            assertEquals(SettingsSheet.PREP, h.state.settingsDraft.sheet)
+
+            gate.complete(Unit)
+            h.waitUntil { h.state.settingsDraft.sheet == SettingsSheet.NONE }
+            h.settle()
+            assertEquals(1, h.settingActions.calls.size)
+            assertEquals(5, h.settingsFlow.value.prepSeconds)
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun restoredOpenSheetKeepsTypedTextAndSaves(): Unit = withLocale(ru) {
+        val settingsFlow = MutableStateFlow(AppSettings())
+        val settingActions = FakeSettingActions(settingsFlow)
+        val h = openHarness(settingsFlow = settingsFlow, settingActions = settingActions)
+        var saved: Any? = null
+        try {
+            openExercises(h)
+            h.clickRow("Прибавлять к отдыху")
+            h.settle()
+            h.clickText("Свой")
+            h.clock.render(h.scene)
+            h.setTextFieldText("Своё время прибавки в секундах", "7")
+            assertTrue(h.state.settingsDraft.extendValid)
+            saved = assertNotNull(saveState(h.state))
+        } finally {
+            h.scene.closeFrames()
+        }
+
+        val restored = assertNotNull(AppState.Saver.restore(saved))
+        assertEquals(AppScreen.SettingsExercises, restored.screen)
+        assertEquals(SettingsSheet.EXTEND, restored.settingsDraft.sheet)
+        assertEquals("7", restored.settingsDraft.extendOwn)
+
+        val h2 = openHarness(
+            state = restored,
+            settingsFlow = settingsFlow,
+            settingActions = settingActions,
+        )
+        try {
+            h2.settle()
+            assertEquals(
+                "7",
+                h2.scene.textFieldText("Своё время прибавки в секундах"),
+            )
+            h2.clickText("Сохранить")
+            h2.waitUntil { restored.settingsDraft.sheet == SettingsSheet.NONE }
+            h2.settle()
+            assertEquals(listOf("extend:7"), settingActions.calls)
+            assertEquals(7, settingsFlow.value.extendSeconds)
+        } finally {
+            h2.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun changedDefaultsApplyToNewExerciseAndRestBar(): Unit = withLocale(ru) {
+        val h = openHarness()
+        try {
+            openExercises(h)
+            h.clickRow("Отдых между подходами")
+            h.settle()
+            repeat(3) { h.clickDescription("Отдых больше на 10 секунд") }
+            h.clock.render(h.scene)
+            assertEquals(120, h.state.settingsDraft.restSeconds)
+            h.clickText("Сохранить")
+            h.waitUntil {
+                h.state.settingsDraft.sheet == SettingsSheet.NONE &&
+                    h.settingsFlow.value.restSeconds == 120
+            }
+            h.settle()
+
+            // A new exercise takes the changed default.
+            h.state.goHome()
+            h.state.openNewProgram()
+            h.state.openPicker()
+            h.state.toggle(
+                requireNotNull(Catalog.byId("row")),
+                h.settingsFlow.value,
+                ',',
+            )
+            assertEquals(120, h.state.sheet?.restSeconds)
+            h.state.goHome()
+
+            // The rest bar takes the changed added time.
+            h.settle()
+            h.clickDescription("Настройки")
+            h.settle()
+            h.clickRow("Упражнения")
+            h.settle()
+            h.clickRow("Прибавлять к отдыху")
+            h.settle()
+            h.clickText("20 секунд")
+            h.clock.render(h.scene)
+            h.clickText("Сохранить")
+            h.waitUntil {
+                h.state.settingsDraft.sheet == SettingsSheet.NONE &&
+                    h.settingsFlow.value.extendSeconds == 20
+            }
+            h.settle()
+
+            val workout = workoutWithRest()
+            h.workoutActions.workoutFlow.value = workout
+            h.state.goHome()
+            h.state.openWorkout("w1")
+            h.state.openLog(workout.items.single(), SetKind.WEIGHT_REPS)
+            h.waitUntil {
+                h.scene.nodes().any { it.description() == "Отдых 1:12, прибавить 20 секунд" }
+            }
+            val button = h.scene.nodeByDescription("Отдых 1:12, прибавить 20 секунд")
+            assertTrue("+20" in button.text())
+            assertTrue(h.scene.nodes().none { "+10" in it.text() })
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun closingEverySheetWithoutSaveChangesNothing(): Unit = withLocale(ru) {
+        val h = openHarness()
+        try {
+            openExercises(h)
+            h.clickRow("Отдых между подходами")
+            h.settle()
+            h.clickDescription("Отдых больше на 10 секунд")
+            h.clock.render(h.scene)
+            h.state.back()
+            h.settle()
+            assertEquals(SettingsSheet.NONE, h.state.settingsDraft.sheet)
+
+            h.clickRow("Прибавлять к отдыху")
+            h.settle()
+            h.clickText("20 секунд")
+            h.clock.render(h.scene)
+            h.state.back()
+            h.settle()
+            assertEquals(SettingsSheet.NONE, h.state.settingsDraft.sheet)
+
+            h.clickRow("Шаг веса")
+            h.settle()
+            h.clickText("5")
+            h.clock.render(h.scene)
+            h.state.back()
+            h.settle()
+            assertEquals(SettingsSheet.NONE, h.state.settingsDraft.sheet)
+
+            h.clickRow("Подготовка перед таймером")
+            h.settle()
+            h.clickDescription("Подготовка больше на секунду")
+            h.clock.render(h.scene)
+            h.state.back()
+            h.settle()
+            assertEquals(SettingsSheet.NONE, h.state.settingsDraft.sheet)
+
+            assertEquals(AppSettings(), h.settingsFlow.value)
+            assertTrue(h.settingActions.calls.isEmpty())
+            assertTrue(h.scene.nodes().any { it.text() == "Отдых между подходами 1:30" })
+            assertTrue(h.scene.nodes().any { it.text() == "Прибавлять к отдыху 10 секунд" })
+            assertTrue(h.scene.nodes().any { it.text() == "Шаг веса 2,5 кг" })
+            assertTrue(
+                h.scene.nodes().any { it.text() == "Подготовка перед таймером 5 секунд" },
+            )
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun everyScreenSizeFitsAndButtonsAreLargeEnough(): Unit = withLocale(ru) {
+        checkSizes("settings") {
+            SettingsScreen(
+                backTitle = "Тренировки",
+                onBack = {},
+                onExercises = {},
+                onData = {},
+                onApp = {},
+            )
+        }
+        checkSizes("exercises") {
+            SettingsExercisesScreen(
+                settings = AppSettings(),
+                backTitle = "Настройки",
+                onBack = {},
+                onRest = {},
+                onExtend = {},
+                onStep = {},
+                onPrep = {},
+            )
+        }
+        checkSizes("data") {
+            SettingsDataScreen(
+                backTitle = "Настройки",
+                onBack = {},
+                onBackup = {},
+                onExport = {},
+            )
+        }
+        checkSizes("rest") {
+            SettingsRestSheet(
+                draft = SettingsDraft.forRest(AppSettings()),
+                onDraft = {},
+                onWheel = {},
+                onSave = {},
+                onClose = {},
+            )
+        }
+        checkSizes("extend") {
+            SettingsExtendSheet(
+                draft = SettingsDraft.forExtend(AppSettings()),
+                onDraft = {},
+                onSave = {},
+                onClose = {},
+            )
+        }
+        checkSizes("extendOwn") {
+            SettingsExtendSheet(
+                draft = SettingsDraft.forExtend(AppSettings()).withExtendOwn("7"),
+                onDraft = {},
+                onSave = {},
+                onClose = {},
+            )
+        }
+        checkSizes("step") {
+            SettingsStepSheet(
+                draft = SettingsDraft.forStep(AppSettings(), ','),
+                onDraft = {},
+                onSave = {},
+                onClose = {},
+            )
+        }
+        checkSizes("prep") {
+            SettingsPrepSheet(
+                draft = SettingsDraft.forPrep(AppSettings()),
+                onDraft = {},
+                onSave = {},
+                onClose = {},
+            )
+        }
+    }
+
+    private fun checkSizes(name: String, content: @Composable () -> Unit) {
+        for (screen in TestScreen.entries) {
+            val scene = testScene(
+                width = screen.width,
+                height = screen.height,
+                density = Density(1f, screen.fontScale),
+            ) {
+                BybbTheme(dark = screen.dark) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(BybbTheme.colors.background),
+                    ) {
+                        content()
+                    }
+                }
+            }
+            try {
+                var time = 0L
+                repeat(3) {
+                    time += FRAME_NANO
+                    scene.frame(time)
+                }
+                for (node in scene.nodes()) {
+                    val bounds = node.boundsInRoot
+                    if (bounds.width <= 0.5f || bounds.height <= 0.5f) continue
+                    val role = node.config.valueOrNull(SemanticsProperties.Role)
+                    val button = role == Role.Button ||
+                        role == Role.Switch ||
+                        role == Role.RadioButton ||
+                        role == Role.Tab
+                    if (button) {
+                        val layoutHeight = node.size.height.toFloat()
+                        assertTrue(
+                            layoutHeight >= 47.5f,
+                            "$name/${screen.name}: button '${node.text()}${node.description()}' " +
+                                "is only $layoutHeight dp high",
+                        )
+                    }
+                    assertTrue(
+                        bounds.left >= -1f && bounds.right <= screen.width + 1f,
+                        "$name/${screen.name}: node '${node.text()}' is cut horizontally: $bounds",
+                    )
+                }
+            } finally {
+                scene.closeFrames()
+            }
+        }
+    }
+
+    private fun Harness.clickNodeAt(x: Float, y: Float) {
+        clock.click(scene, x, y)
+    }
+
+    private fun saveState(state: AppState): Any? =
+        with(AppState.Saver) {
+            with(SaverScope { true }) {
+                save(state)
+            }
+        }
+
+    private fun ImageComposeScene.nodes(): List<SemanticsNode> {
+        val result = mutableListOf<SemanticsNode>()
+        fun visit(node: SemanticsNode) {
+            result += node
+            node.children.forEach(::visit)
+        }
+        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+        return result
+    }
+
+    private fun <T> SemanticsConfiguration.valueOrNull(key: SemanticsPropertyKey<T>): T? =
+        if (key in this) this[key] else null
+
+    private fun SemanticsNode.description(): String =
+        config.valueOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ") ?: ""
+
+    private fun SemanticsNode.text(): String =
+        config.valueOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: ""
+
+    private fun SemanticsNode.center(): Offset {
+        val rect = boundsInRoot
+        return Offset(rect.center.x, rect.center.y)
+    }
+
+    private fun ImageComposeScene.nodeContaining(text: String): SemanticsNode =
+        nodes().firstOrNull { node ->
+            text in node.text() && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+        } ?: error("Node containing '$text' was not found")
+
+    private fun ImageComposeScene.nodeByText(text: String): SemanticsNode =
+        nodes().firstOrNull { node ->
+            node.text() == text && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+        } ?: error("Node '$text' was not found")
+
+    private fun ImageComposeScene.nodeByClickableTextPrefix(title: String): SemanticsNode =
+        nodes().firstOrNull { node ->
+            SemanticsActions.OnClick in node.config &&
+                node.text().startsWith(title) &&
+                node.boundsInRoot.width > 0f &&
+                node.boundsInRoot.height > 0f
+        } ?: error("Clickable node '$title' was not found")
+
+    private fun ImageComposeScene.nodeByDescription(description: String): SemanticsNode =
+        nodes().firstOrNull { node ->
+            node.description() == description &&
+                node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+        } ?: error("Node with description '$description' was not found")
+
+    private fun ImageComposeScene.textFieldText(description: String): String {
+        val node = nodeByDescription(description)
+        return node.config.valueOrNull(SemanticsProperties.EditableText)?.text ?: ""
+    }
+
+    private fun ImageComposeScene.setTextFieldText(description: String, text: String) {
+        val node = nodeByDescription(description)
+        val action = node.config[SemanticsActions.SetText]
+        val result = action.action?.invoke(AnnotatedString(text))
+        assertTrue(result == true, "Could not set the text field $description")
+    }
+
+    private companion object {
+        const val FRAME_NANOS = 16_000_000L
+    }
+}

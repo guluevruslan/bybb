@@ -242,6 +242,17 @@ class ItemMappingTest {
     }
 
     @Test
+    fun newItemDraftWithZeroDefaultRestStartsOffAndSwitchGivesNinety() {
+        val settings = AppSettings(restSeconds = 0)
+        val draft = newItemDraft("row", ItemKind.WEIGHT, settings, ',')
+        assertEquals(0, draft.restSeconds)
+        assertNull(draft.restBeforeOff)
+        val on = draft.withRestTimer(true, defaultRestSeconds = settings.restSeconds)
+        assertEquals(90, on.restSeconds)
+        assertEquals(90, on.toProgramItem().restSeconds)
+    }
+
+    @Test
     fun withDraftReplacesInPlaceAndAppends() {
         val items = listOf(
             ProgramItem("id-row", "row", 90, 2500, null, null),

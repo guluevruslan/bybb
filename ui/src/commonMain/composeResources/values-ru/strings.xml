@@ -455,4 +455,29 @@
     <string name="past_delete_activity">Удалить занятие</string>
     <string name="past_add_exercise">Добавить упражнение</string>
     <string name="past_last_entry">Это последняя запись. Удалить можно всю тренировку, на её странице.</string>
+    <string name="settings_exercises">Упражнения</string>
+    <string name="settings_exercises_sub">Отдых, шаг веса, подготовка</string>
+    <string name="settings_data">Данные</string>
+    <string name="settings_data_sub">Резервная копия, выгрузка</string>
+    <string name="settings_app">Приложение</string>
+    <string name="settings_app_sub">Уведомления, язык, тема</string>
+    <string name="settings_exercises_note">Отдых, шаг и подготовка подставятся, когда вы добавите новое упражнение. В каждом упражнении их можно изменить.</string>
+    <string name="settings_add_rest">Прибавлять к отдыху</string>
+    <string name="settings_weight_step">Шаг веса</string>
+    <string name="settings_prep">Подготовка перед таймером</string>
+    <string name="settings_default_title">По умолчанию</string>
+    <string name="settings_step_value">%1$s кг</string>
+    <string name="settings_extend_note">Столько прибавит жёлтая кнопка во время отдыха. Одно значение для всех упражнений.</string>
+    <string name="settings_extend_own_hint">От 1 до 300 секунд</string>
+    <string name="settings_extend_own_description">Своё время прибавки в секундах</string>
+    <string name="settings_backup">Резервная копия</string>
+    <string name="settings_backup_not_ready">Пока не готова</string>
+    <string name="settings_export">Выгрузка</string>
+    <string name="settings_export_sub">Тренировки одним текстовым файлом</string>
+    <plurals name="seconds_count">
+        <item quantity="one">%1$d секунда</item>
+        <item quantity="few">%1$d секунды</item>
+        <item quantity="many">%1$d секунд</item>
+        <item quantity="other">%1$d секунды</item>
+    </plurals>
 </resources>

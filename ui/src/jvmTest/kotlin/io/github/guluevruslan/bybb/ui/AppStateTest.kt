@@ -2234,7 +2234,7 @@ class AppStateTest {
         assertEquals("row", restored.cardNoteExerciseId)
 
         // An older, shorter saved list restores without the card note fields.
-        val older = assertNotNull(AppState.Saver.restore(saved.dropLast(3)))
+        val older = assertNotNull(AppState.Saver.restore(saved.dropLast(13)))
         assertEquals(AppScreen.Card, older.screen)
         assertEquals("row", older.cardId)
         assertFalse(older.cardNoteOpen)
@@ -2300,6 +2300,7 @@ class AppStateTest {
             state.sheet,
         )
 
+        state.back()
         state.openOwn()
         state.own = OwnDraft(name = "Своя тяга", group = MuscleGroup.BACK)
         state.finishOwn(state.ownId, "own:new", settings, ',')

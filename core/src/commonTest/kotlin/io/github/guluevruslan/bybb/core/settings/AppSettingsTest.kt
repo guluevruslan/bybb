@@ -18,7 +18,7 @@ class AppSettingsTest {
 
     @Test
     fun limitsAndPresets() {
-        assertEquals(10, AppSettings.MIN_REST_SECONDS)
+        assertEquals(0, AppSettings.MIN_REST_SECONDS)
         assertEquals(600, AppSettings.MAX_REST_SECONDS)
         assertEquals(1, AppSettings.MIN_EXTEND_SECONDS)
         assertEquals(300, AppSettings.MAX_EXTEND_SECONDS)
@@ -32,7 +32,7 @@ class AppSettingsTest {
 
     @Test
     fun valuesOutOfLimitsAreRejected() {
-        assertFailsWith<IllegalArgumentException> { AppSettings(restSeconds = 9) }
+        assertFailsWith<IllegalArgumentException> { AppSettings(restSeconds = -1) }
         assertFailsWith<IllegalArgumentException> { AppSettings(restSeconds = 601) }
         assertFailsWith<IllegalArgumentException> { AppSettings(extendSeconds = 0) }
         assertFailsWith<IllegalArgumentException> { AppSettings(extendSeconds = 301) }
@@ -45,10 +45,14 @@ class AppSettingsTest {
     @Test
     fun parsersFallBackToDefaults() {
         assertEquals(120, AppSettings.restSecondsOr("120"))
+        assertEquals(0, AppSettings.restSecondsOr("0"))
+        assertEquals(1, AppSettings.restSecondsOr("1"))
+        assertEquals(600, AppSettings.restSecondsOr("600"))
+        assertEquals(5, AppSettings.restSecondsOr("5"))
         assertEquals(90, AppSettings.restSecondsOr(null))
         assertEquals(90, AppSettings.restSecondsOr(""))
         assertEquals(90, AppSettings.restSecondsOr("abc"))
-        assertEquals(90, AppSettings.restSecondsOr("5"))
+        assertEquals(90, AppSettings.restSecondsOr("-1"))
         assertEquals(90, AppSettings.restSecondsOr("601"))
 
         assertEquals(15, AppSettings.extendSecondsOr("15"))
