@@ -240,6 +240,11 @@ class MainActivity : ComponentActivity() {
                         app.workouts.setFinishedMinutes(workoutId, minutes)
                     }
 
+                    override suspend fun addFinishedItem(
+                        workoutId: String,
+                        exerciseId: String,
+                    ): String = app.workouts.addFinishedItem(workoutId, exerciseId)
+
                     override suspend fun addFinishedSet(
                         itemId: String,
                         kind: SetKind,
