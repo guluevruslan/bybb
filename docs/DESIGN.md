@@ -81,6 +81,8 @@ Decided by the user:
 - **One day has one norm.** When the chosen days overlap with other norms, the app lists them and asks: give the days to this
   norm or choose other days. The other norm then shows "every day, except Mon, Wed". A deleted norm gives its days back.
 - Days without a norm are listed under the norms; on these days the diary only counts what was eaten.
+- When counting is turned on and norms already exist, the app offers them: all with their own days (default), one of them for
+  every day, or a new norm. The setup is not repeated.
 - Without nutrients everything stays simple: a checklist of the usual meals plus own ones, the same every day, no schedule.
   It has to cover most days; a special day is edited in the diary.
 - In the diary a meal can be skipped or added for this day only; the main list does not change. With nutrients the norm and
