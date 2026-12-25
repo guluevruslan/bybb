@@ -6,6 +6,7 @@ import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.HistoryWorkout
 import io.github.guluevruslan.bybb.data.Program
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
@@ -19,13 +20,17 @@ class TrainingDaysTest {
     private val nextThursday = LocalDate(2026, 12, 31)
     private val friday = LocalDate(2026, 12, 25)
 
-    private fun program(skipped: Set<LocalDate> = emptySet()) = Program(
+    private fun program(
+        skipped: Set<LocalDate> = emptySet(),
+        name: String = "Тренировка",
+        lastWorkout: LocalDate? = null,
+    ) = Program(
         id = "p1",
-        name = "Тренировка",
+        name = name,
         color = ProgramColor.MAIN.first(),
         schedule = Schedule(Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to null))),
         items = emptyList(),
-        lastWorkout = null,
+        lastWorkout = lastWorkout,
         skippedDays = skipped,
     )
 
@@ -70,5 +75,38 @@ class TrainingDaysTest {
             listOf(workout(today)),
         )
         assertTrue(recorded(today))
+    }
+
+    @Test
+    fun dayTrainingInfoNamesPlannedRemovedAndDoneSources() {
+        val planned = dayTrainingInfo(today, today, listOf(program(name = "Ноги")), emptyList())
+        assertEquals(listOf(TrainingProgram("p1", "Ноги")), planned.planned)
+        assertTrue(planned.removed.isEmpty())
+        assertTrue(planned.done.isEmpty())
+
+        val removed = dayTrainingInfo(
+            today,
+            today,
+            listOf(program(skipped = setOf(today), name = "Ноги")),
+            emptyList(),
+        )
+        assertTrue(removed.planned.isEmpty())
+        assertEquals(listOf(TrainingProgram("p1", "Ноги")), removed.removed)
+
+        // A finished workout of the program is not planned again.
+        val done = dayTrainingInfo(
+            today,
+            today,
+            listOf(program(name = "Ноги", lastWorkout = today)),
+            listOf(workout(today)),
+        )
+        assertTrue(done.planned.isEmpty())
+        assertEquals(listOf("Тренировка"), done.done)
+
+        // Past days only know finished workouts.
+        val past = dayTrainingInfo(friday, nextThursday, listOf(program(name = "Ноги")), listOf(workout(friday)))
+        assertTrue(past.planned.isEmpty())
+        assertTrue(past.removed.isEmpty())
+        assertEquals(listOf("Тренировка"), past.done)
     }
 }

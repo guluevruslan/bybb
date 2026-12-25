@@ -1191,7 +1191,7 @@ class FoodNormAppTest {
                 NormDays.Weekdays(setOf(DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)),
                 state.normUi.editor?.days,
             )
-            h.waitForText("Ср, Пт")
+            h.waitForTextContaining("Ср, Пт")
             assertTrue(food.calls.isEmpty())
 
             // Closing the sheet without Готово discards the choice.
@@ -1230,7 +1230,7 @@ class FoodNormAppTest {
             h.clickText("По тренировкам")
             h.waitForDesc("День тренировки, занят: Обычная")
             h.waitForDesc("День отдыха, занят: Обычная")
-            h.clickDesc("День тренировки")
+            h.clickDesc("День тренировки, занят: Обычная")
             h.waitForText("День тренировки")
             h.clickText("Готово")
             h.waitForNoText("Готово")
@@ -1238,8 +1238,8 @@ class FoodNormAppTest {
                 NormDays.ByTraining(training = true, rest = false),
                 state.normUi.editor?.days,
             )
-            h.waitForText("По тренировкам")
-            h.waitForText("тренировки")
+            h.waitForTextContaining("По тренировкам")
+            h.waitForTextContaining("тренировки")
         } finally {
             h.close()
         }
@@ -1280,8 +1280,8 @@ class FoodNormAppTest {
                 NormDays.Dates(setOf(LocalDate(2026, 12, 24), LocalDate(2027, 1, 7))),
                 dateState.normUi.editor?.days,
             )
-            h2.waitForText("Свои даты")
-            h2.waitForText("выбранные даты")
+            h2.waitForTextContaining("Свои даты")
+            h2.waitForTextContaining("выбранные даты")
 
             // The only other norm is this norm itself, so it saves at once.
             h2.clickText("Сохранить")
@@ -1315,7 +1315,7 @@ class FoodNormAppTest {
             h.clickDesc("Среда, занят: Обычная")
             h.clickText("Готово")
             h.waitForNoText("Готово")
-            h.waitForText("Пн, Ср")
+            h.waitForTextContaining("Пн, Ср")
 
             h.clickText("Сохранить")
             h.waitForText("Дни пересекаются")
@@ -1363,7 +1363,7 @@ class FoodNormAppTest {
         }
         val h2 = Harness(giveFood, giveState)
         try {
-            h2.waitForText("Пн")
+            h2.waitForTextContaining("Пн")
             h2.clickText("Сохранить")
             h2.waitForText("Отдать норме «Тренировка»")
             h2.clickText("Отдать норме «Тренировка»")

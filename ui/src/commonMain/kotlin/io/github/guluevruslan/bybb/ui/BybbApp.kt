@@ -1725,6 +1725,9 @@ fun BybbApp(
                                 state.goHome()
                                 state.openHistory()
                             },
+                            programs = programs,
+                            workoutHistoryFlow = history,
+                            programActions = actions,
                         )
                     }
 

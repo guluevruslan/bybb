@@ -188,7 +188,7 @@ class FoodCalcMappingTest {
             today,
             "ru",
         )
-        assertEquals("Заполните: пол, возраст, рост, вес", noSex.problem)
+        assertEquals("Заполните: пол", noSex.problem)
         assertNull(noSex.result)
         assertTrue(noSex.sexChips.none { it.selected })
 

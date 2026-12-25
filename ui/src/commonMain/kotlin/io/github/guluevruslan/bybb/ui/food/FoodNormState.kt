@@ -23,6 +23,7 @@ enum class NormOrigin {
     SETUP_CHECK,
     SETTINGS,
     PICK,
+    DAY,
 }
 
 /** Where the norm picker sheet was opened: the first entry or the settings. */
@@ -35,6 +36,7 @@ enum class NormPickFrom {
 enum class MealListOrigin {
     SETTINGS,
     NORM,
+    DAY,
 }
 
 /** The saved values of a norm, used to tell whether the editor changed it. */

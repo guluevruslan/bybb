@@ -349,10 +349,17 @@ class FoodNormMappingTest {
         assertEquals("Пн, Ср", rows[0].subtitle)
         assertEquals(0x1F3FD6, rows[0].color)
         assertEquals(
-            "7 января",
+            "ближайший день: 7 января",
             clashDaysText(
                 io.github.guluevruslan.bybb.core.food.ClashDays.SomeDays(LocalDate(2027, 1, 7)),
                 "ru",
+            ),
+        )
+        assertEquals(
+            "nearest day: January 7",
+            clashDaysText(
+                io.github.guluevruslan.bybb.core.food.ClashDays.SomeDays(LocalDate(2027, 1, 7)),
+                "en",
             ),
         )
         assertEquals(

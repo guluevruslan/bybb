@@ -8,16 +8,25 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
+import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.food.DayChoice
 import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.NormDays
 import io.github.guluevruslan.bybb.core.food.Nutrients
+import io.github.guluevruslan.bybb.core.schedule.Repeat
+import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.FoodDay
 import io.github.guluevruslan.bybb.data.FoodLogEntry
 import io.github.guluevruslan.bybb.data.FoodMode
+import io.github.guluevruslan.bybb.data.HistoryWorkout
+import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.OwnProduct
+import io.github.guluevruslan.bybb.data.Program
+import io.github.guluevruslan.bybb.data.ProgramItem
+import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
@@ -29,12 +38,14 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
 class FoodDiaryAppTest {
@@ -96,11 +107,14 @@ class FoodDiaryAppTest {
         val productsFlow = MutableStateFlow(emptyList<OwnProduct>())
         val dishesFlow = MutableStateFlow(emptyList<Dish>())
         val trainingDaysFlow = MutableStateFlow<(LocalDate) -> Boolean>({ _: LocalDate -> false })
+        val programsFlow = MutableStateFlow(emptyList<Program>())
+        val workoutHistoryFlow = MutableStateFlow(emptyList<HistoryWorkout>())
         private val dayFlows = mutableMapOf<LocalDate, MutableStateFlow<FoodDay>>()
         val previous = mutableMapOf<LocalDate, LocalDate?>()
         val calls = mutableListOf<String>()
         val copied = mutableListOf<String>()
         var failNext = false
+        var failDayMealsNext = false
         private var nextId = 1
         val lateDays = mutableSetOf<LocalDate>()
         val failingDays = mutableSetOf<LocalDate>()
@@ -174,9 +188,19 @@ class FoodDiaryAppTest {
             },
             setDayMeals = { day, meals ->
                 calls += "meals:${meals?.joinToString("|")}"
+                if (failDayMealsNext) {
+                    failDayMealsNext = false
+                    throw IllegalStateException("Write failed")
+                }
                 maybeFail()
                 val current = flowFor(day).value
                 flowFor(day).value = current.copy(meals = meals)
+            },
+            setChoice = { day, choice ->
+                calls += "choice:$day:${choiceCode(choice)}"
+                maybeFail()
+                val current = flowFor(day).value
+                flowFor(day).value = current.copy(choice = choice)
             },
             remove = { id ->
                 calls += "remove:$id"
@@ -216,12 +240,68 @@ class FoodDiaryAppTest {
         }
     }
 
+    /** Applies skipping and restoring to the flows of [food], as the repositories do in the app. */
+    private class FakeDiaryProgramActions(
+        private val food: FakeDiary,
+        private val today: LocalDate,
+    ) : ProgramActions {
+        val calls = mutableListOf<String>()
+
+        private fun updateTraining() {
+            food.trainingDaysFlow.value = trainingDaysRule(
+                today = today,
+                programs = food.programsFlow.value,
+                history = food.workoutHistoryFlow.value,
+            )
+        }
+
+        override suspend fun create(new: NewProgram): String = error("Not used")
+        override suspend fun changeItems(
+            id: String,
+            change: (List<ProgramItem>) -> List<ProgramItem>,
+        ) = error("Not used")
+        override suspend fun change(
+            id: String,
+            name: String,
+            color: ProgramColor,
+            change: (List<ProgramItem>) -> List<ProgramItem>,
+        ) = error("Not used")
+        override suspend fun setSchedule(id: String, schedule: Schedule?) = error("Not used")
+        override suspend fun copy(id: String, name: String): String = error("Not used")
+        override suspend fun delete(id: String) = error("Not used")
+
+        override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) {
+            calls += "skip:$programId:$day"
+            food.programsFlow.value = food.programsFlow.value.map { program ->
+                if (program.id == programId) {
+                    program.copy(skippedDays = program.skippedDays + day)
+                } else {
+                    program
+                }
+            }
+            updateTraining()
+        }
+
+        override suspend fun restoreDay(programId: String, day: LocalDate) {
+            calls += "restore:$programId:$day"
+            food.programsFlow.value = food.programsFlow.value.map { program ->
+                if (program.id == programId) {
+                    program.copy(skippedDays = program.skippedDays - day)
+                } else {
+                    program
+                }
+            }
+            updateTraining()
+        }
+    }
+
     private inner class Harness(
         val food: FakeDiary = FakeDiary(),
         val state: FoodState = FoodState(),
         initialToday: LocalDate = today,
         width: Int = 390,
         height: Int = 1400,
+        val programActions: ProgramActions = NoDiaryProgramActions,
     ) {
         val clock = Clock()
         val todayState = mutableStateOf(initialToday)
@@ -237,6 +317,9 @@ class FoodDiaryAppTest {
                     onMessage = { messages += it },
                     onWorkouts = {},
                     onHistory = {},
+                    programs = food.programsFlow,
+                    workoutHistoryFlow = food.workoutHistoryFlow,
+                    programActions = programActions,
                 )
             }
         }
@@ -264,6 +347,28 @@ class FoodDiaryAppTest {
 
         fun waitForDesc(description: String) = waitUntil {
             scene.dnodes().any { node -> node.ddesc() == description && visible(node) }
+        }
+
+        fun waitForTextContaining(text: String) = waitUntil {
+            scene.dnodes().any { node -> node.dtext().contains(text) && visible(node) }
+        }
+
+        fun clickClickableContaining(text: String) {
+            waitUntil {
+                scene.dnodes().any { node ->
+                    node.dtext().contains(text) &&
+                        SemanticsActions.OnClick in node.config &&
+                        visible(node)
+                }
+            }
+            clock.settle(scene)
+            val node = scene.dnodes().first { node ->
+                node.dtext().contains(text) &&
+                    SemanticsActions.OnClick in node.config &&
+                    visible(node)
+            }
+            clickNode(node)
+            clock.settle(scene)
         }
 
         fun clickNode(node: SemanticsNode) {
@@ -719,6 +824,392 @@ class FoodDiaryAppTest {
         }
     }
 
+    @Test
+    fun daySheetChoosesAndRemovesNormInBothModes(): Unit = withLocale(ru) {
+        val usual = Norm("n1", "Обычная", 0x1F3FD6, Macros(140, 70, 230), "ml1", NormDays.EveryDay, 1L)
+        val carbs = Norm("n2", "Высокие углеводы", 0xFFC61A, Macros(140, 55, 320), "ml2", NormDays.None, 2L)
+        val usualList = MealList("ml1", "Обычный", listOf("Завтрак", "Обед", "Ужин", "Перекус"))
+        val twoLunches = MealList(
+            "ml2",
+            "Два обеда",
+            listOf("Завтрак", "Обед", "Второй обед", "Ужин", "Перекус"),
+        )
+
+        val food = FakeDiary().apply {
+            modeFlow.value = FoodMode.NORM
+            normsFlow.value = listOf(usual, carbs)
+            mealListsFlow.value = listOf(usualList, twoLunches)
+            setDay(dayWith(today, listOf(entry("a", today, "Завтрак", "Каша", grams(200), 1000, 100, 50, 100))))
+        }
+        val h = Harness(food)
+        try {
+            h.waitForText("Обычная")
+            h.waitForText("Приём пищи")
+            h.clickDesc("Тип дня: Обычная, изменить")
+            h.waitForText("Сегодня")
+            h.waitForTextContaining("Без нормы")
+            h.waitForTextContaining("Только сколько съедено")
+            h.waitForTextContaining("2\u00A0110\u00A0ккал, останется 1\u00A0910, по расписанию")
+            h.waitForTextContaining("2\u00A0335\u00A0ккал, останется 2\u00A0135")
+            h.waitForText("Новая норма")
+            h.waitForText("Обычный")
+            h.waitForText("Два обеда")
+            h.waitForText("Изменится только этот день. На каждый день – в настройке питания.")
+
+            h.clickClickableContaining("Высокие углеводы")
+            h.clock.settle(h.scene)
+            h.clickText("Готово")
+            h.waitUntil { food.flowFor(today).value.choice == DayChoice.Norm("n2") }
+            h.waitForDesc("Тип дня: Высокие углеводы, изменить")
+            assertEquals(
+                listOf("choice:$today:n2"),
+                food.calls.filter { it.startsWith("choice:") || it.startsWith("meals:") },
+            )
+
+            // Choosing the schedule norm again removes the own choice.
+            h.clickDesc("Тип дня: Высокие углеводы, изменить")
+            h.waitForTextContaining("по расписанию")
+            h.clickClickableContaining("Обычная")
+            h.clock.settle(h.scene)
+            h.clickText("Готово")
+            h.waitUntil { food.flowFor(today).value.choice == null }
+            h.waitForDesc("Тип дня: Обычная, изменить")
+            assertTrue(food.calls.contains("choice:$today:none"))
+        } finally {
+            h.close()
+        }
+
+        // In plain mode a chosen norm applies for this day, and "Without norm" removes it.
+        val plainFood = FakeDiary().apply {
+            modeFlow.value = FoodMode.PLAIN
+            normsFlow.value = listOf(usual)
+            mealListsFlow.value = listOf(usualList)
+        }
+        val h2 = Harness(plainFood)
+        try {
+            h2.waitForText("Приём пищи")
+            h2.waitForDesc("Тип дня: Без нормы, изменить")
+            h2.clickDesc("Тип дня: Без нормы, изменить")
+            h2.waitForTextContaining("Только сколько съедено")
+            h2.clock.settle(h2.scene)
+            assertTrue(
+                h2.scene.dnodes().none { node ->
+                    node.dtext().contains("по расписанию") && visible(node)
+                },
+            )
+            h2.clickClickableContaining("Обычная")
+            h2.clock.settle(h2.scene)
+            h2.clickText("Готово")
+            h2.waitUntil { plainFood.flowFor(today).value.choice == DayChoice.Norm("n1") }
+            h2.waitForDesc("Тип дня: Обычная, изменить")
+
+            h2.clickDesc("Тип дня: Обычная, изменить")
+            h2.waitForTextContaining("Без нормы")
+            h2.clickClickableContaining("Без нормы")
+            h2.clock.settle(h2.scene)
+            h2.clickText("Готово")
+            h2.waitUntil { plainFood.flowFor(today).value.choice == DayChoice.WithoutNorm }
+            h2.waitForDesc("Тип дня: Без нормы, изменить")
+            assertEquals(
+                listOf("choice:$today:n1", "choice:$today:without"),
+                plainFood.calls.filter { it.startsWith("choice:") },
+            )
+        } finally {
+            h2.close()
+        }
+
+        // Without norms the sheet offers only "Without norm" and creating a norm.
+        val emptyFood = FakeDiary().apply { modeFlow.value = FoodMode.PLAIN }
+        val h3 = Harness(emptyFood)
+        try {
+            h3.waitForText("Приём пищи")
+            h3.waitForDesc("Тип дня: Без нормы, изменить")
+            h3.clickDesc("Тип дня: Без нормы, изменить")
+            h3.waitForTextContaining("Без нормы")
+            h3.waitForText("Создать норму")
+            h3.clock.settle(h3.scene)
+            assertTrue(h3.scene.dnodes().none { it.dtext() == "Новая норма" && visible(it) })
+        } finally {
+            h3.close()
+        }
+    }
+
+    @Test
+    fun daySheetChangesOnlyThePastDayAndShowsItsRemainingCalories(): Unit = withLocale(ru) {
+        val usual = Norm("n1", "Обычная", 0x1F3FD6, Macros(140, 70, 230), "ml1", NormDays.EveryDay, 1L)
+        val carbs = Norm("n2", "Высокие углеводы", 0xFFC61A, Macros(140, 55, 320), "ml2", NormDays.None, 2L)
+        val food = FakeDiary().apply {
+            modeFlow.value = FoodMode.NORM
+            normsFlow.value = listOf(usual, carbs)
+            mealListsFlow.value = listOf(
+                MealList("ml1", "Обычный", listOf("Завтрак", "Обед", "Ужин", "Перекус")),
+                MealList("ml2", "Два обеда", listOf("Завтрак", "Второй обед", "Ужин", "Перекус")),
+            )
+            setDay(
+                dayWith(
+                    yesterday,
+                    listOf(entry("y1", yesterday, "Завтрак", "Каша", grams(200), 1000, 100, 50, 100)),
+                ),
+            )
+        }
+        val h = Harness(food)
+        try {
+            h.waitForText("Приём пищи")
+            h.waitForDesc("Тип дня: Обычная, изменить")
+            h.clickDesc("Предыдущий день")
+            h.waitForText("Вчера")
+            h.waitForTextContaining("200\u00A0ккал")
+            h.waitForDesc("Тип дня: Обычная, изменить")
+            h.clickDesc("Тип дня: Обычная, изменить")
+            h.waitForText("Вчера")
+            h.waitForTextContaining("2\u00A0110\u00A0ккал, останется 1\u00A0910, по расписанию")
+            h.clickClickableContaining("Высокие углеводы")
+            h.clock.settle(h.scene)
+            h.clickText("Готово")
+            h.waitUntil { food.flowFor(yesterday).value.choice == DayChoice.Norm("n2") }
+            assertEquals(listOf("choice:$yesterday:n2"), food.calls)
+            assertNull(food.flowFor(today).value.choice)
+            h.waitForDesc("Тип дня: Высокие углеводы, изменить")
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun daySheetChangesMealListAndKeepsRecordedMeals(): Unit = withLocale(ru) {
+        val usual = Norm("n1", "Обычная", 0x1F3FD6, Macros(140, 70, 230), "ml1", NormDays.EveryDay, 1L)
+        val usualList = MealList("ml1", "Обычный", listOf("Завтрак", "Обед", "Ужин", "Перекус"))
+        val twoLunches = MealList("ml2", "Два обеда", listOf("Завтрак", "Второй обед", "Ужин"))
+        val food = FakeDiary().apply {
+            modeFlow.value = FoodMode.NORM
+            normsFlow.value = listOf(usual)
+            mealListsFlow.value = listOf(usualList, twoLunches)
+            setDay(
+                dayWith(
+                    today,
+                    listOf(entry("s1", today, "Перекус", "Яблоко", grams(200), 500, 5, 2, 120)),
+                ),
+            )
+        }
+        val h = Harness(food)
+        try {
+            h.waitForText("Перекус", prefix = true)
+            h.clickDesc("Тип дня: Обычная, изменить")
+            h.waitForText("Обычный")
+            h.waitForText("Два обеда")
+            h.clickText("Два обеда")
+            h.clock.settle(h.scene)
+            h.clickText("Готово")
+            h.waitUntil { food.flowFor(today).value.meals == twoLunches.meals }
+            h.waitForText("Второй обед", prefix = true)
+            h.waitForText("Перекус", prefix = true)
+            assertEquals(
+                listOf("meals:" + twoLunches.meals.joinToString("|")),
+                food.calls.filter { it.startsWith("choice:") || it.startsWith("meals:") },
+            )
+
+            // Opening and closing the sheet changes nothing.
+            h.clickDesc("Тип дня: Обычная, изменить")
+            h.waitForText("Два обеда")
+            h.clock.settle(h.scene)
+            h.clickText("Готово")
+            h.waitUntil { h.state.daySheet == null }
+            assertEquals(
+                listOf("meals:" + twoLunches.meals.joinToString("|")),
+                food.calls.filter { it.startsWith("choice:") || it.startsWith("meals:") },
+            )
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun trainingProgramIsRemovedAndReturnedAndNormFollows(): Unit = withLocale(ru) {
+        val usual = Norm("n1", "Обычная", 0x1F3FD6, Macros(140, 70, 230), "ml1", NormDays.EveryDay, 1L)
+        val training = Norm(
+            "n2",
+            "Тренировочная",
+            0xFFC61A,
+            Macros(160, 60, 300),
+            "ml1",
+            NormDays.ByTraining(training = true, rest = false),
+            2L,
+        )
+        val program = Program(
+            id = "p1",
+            name = "Ноги",
+            color = ProgramColor.MAIN.first(),
+            schedule = Schedule(Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to null))),
+            items = emptyList(),
+            lastWorkout = null,
+            skippedDays = emptySet(),
+        )
+        val food = FakeDiary().apply {
+            modeFlow.value = FoodMode.NORM
+            normsFlow.value = listOf(usual, training)
+            mealListsFlow.value = listOf(
+                MealList("ml1", "Обычный", listOf("Завтрак", "Обед", "Ужин", "Перекус")),
+            )
+            programsFlow.value = listOf(program)
+            trainingDaysFlow.value = trainingDaysRule(today, listOf(program), emptyList())
+        }
+        val actions = FakeDiaryProgramActions(food, today)
+        val h = Harness(food, programActions = actions)
+        try {
+            h.waitForText("Приём пищи")
+            h.waitForDesc("Тип дня: Тренировочная, изменить")
+            h.clickDesc("Тип дня: Тренировочная, изменить")
+            h.waitForText("Тренировка по плану")
+            h.waitForText("Ноги, поэтому такая норма")
+            h.waitForTextContaining("по расписанию")
+            h.waitForText("Убрать")
+            val trainingRow = h.scene.dnodes().first {
+                SemanticsProperties.Selected in it.config &&
+                    it.dtext().contains("Тренировочная") && visible(it)
+            }
+            assertEquals(true, trainingRow.config[SemanticsProperties.Selected])
+
+            h.clickText("Убрать")
+            h.waitUntil { actions.calls == listOf("skip:p1:$today") }
+            h.waitForText("Тренировка убрана из плана")
+            h.waitForText("Ноги")
+            h.waitForText("Вернуть")
+            h.waitForTextContaining("Обычная")
+            h.clock.settle(h.scene)
+            val usualRow = h.scene.dnodes().first {
+                SemanticsProperties.Selected in it.config &&
+                    it.dtext().contains("Обычная") && visible(it)
+            }
+            assertEquals(true, usualRow.config[SemanticsProperties.Selected])
+
+            h.clickText("Вернуть")
+            h.waitUntil { actions.calls.size == 2 }
+            h.waitForText("Тренировка по плану")
+            h.waitForText("Убрать")
+            h.clock.settle(h.scene)
+            val backToTraining = h.scene.dnodes().first {
+                SemanticsProperties.Selected in it.config &&
+                    it.dtext().contains("Тренировочная") && visible(it)
+            }
+            assertEquals(true, backToTraining.config[SemanticsProperties.Selected])
+            assertEquals(listOf("skip:p1:$today", "restore:p1:$today"), actions.calls)
+
+            h.clickText("Готово")
+            h.waitUntil { h.state.daySheet == null }
+            h.waitForDesc("Тип дня: Тренировочная, изменить")
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun daySheetRetryDoesNotRepeatTheFirstWrite(): Unit = withLocale(ru) {
+        val usual = Norm("n1", "Обычная", 0x1F3FD6, Macros(140, 70, 230), "ml1", NormDays.EveryDay, 1L)
+        val carbs = Norm("n2", "Высокие углеводы", 0xFFC61A, Macros(140, 55, 320), "ml2", NormDays.None, 2L)
+        val usualList = MealList("ml1", "Обычный", listOf("Завтрак", "Обед", "Ужин", "Перекус"))
+        val twoLunches = MealList("ml2", "Два обеда", listOf("Завтрак", "Второй обед", "Ужин"))
+        val food = FakeDiary().apply {
+            modeFlow.value = FoodMode.NORM
+            normsFlow.value = listOf(usual, carbs)
+            mealListsFlow.value = listOf(usualList, twoLunches)
+        }
+        val h = Harness(food)
+        try {
+            h.waitForText("Приём пищи")
+            h.waitForDesc("Тип дня: Обычная, изменить")
+            h.clickDesc("Тип дня: Обычная, изменить")
+            h.clickClickableContaining("Высокие углеводы")
+            h.clickText("Два обеда")
+            food.failDayMealsNext = true
+            h.clickText("Готово")
+            h.waitUntil { h.messages.any { it == "Не удалось сохранить изменения" } }
+            h.waitUntil { !h.state.saving }
+            assertEquals(DayChoice.Norm("n2"), food.flowFor(today).value.choice)
+            assertEquals(DayChoice.Norm("n2"), h.state.daySheet?.choice)
+            assertEquals(twoLunches.meals, h.state.daySheet?.meals)
+            assertEquals(1, food.calls.count { it == "choice:$today:n2" })
+            assertEquals(1, food.calls.count { it.startsWith("meals:") })
+
+            h.clock.settle(h.scene)
+            h.clickText("Готово")
+            h.waitUntil { h.state.daySheet == null }
+            h.waitUntil { food.flowFor(today).value.meals == twoLunches.meals }
+            assertEquals(1, food.calls.count { it == "choice:$today:n2" })
+            assertEquals(2, food.calls.count { it.startsWith("meals:") })
+            h.waitForDesc("Тип дня: Высокие углеводы, изменить")
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun daySheetDraftSurvivesRestoreAndWritesOnDone(): Unit = withLocale(ru) {
+        val usual = Norm("n1", "Обычная", 0x1F3FD6, Macros(140, 70, 230), "ml1", NormDays.EveryDay, 1L)
+        val carbs = Norm("n2", "Высокие углеводы", 0xFFC61A, Macros(140, 55, 320), "ml2", NormDays.None, 2L)
+        val usualList = MealList("ml1", "Обычный", listOf("Завтрак", "Обед", "Ужин", "Перекус"))
+        val twoLunches = MealList("ml2", "Два обеда", listOf("Завтрак", "Второй обед", "Ужин"))
+        val food = FakeDiary().apply {
+            modeFlow.value = FoodMode.NORM
+            normsFlow.value = listOf(usual, carbs)
+            mealListsFlow.value = listOf(usualList, twoLunches)
+        }
+        val state = FoodState().apply {
+            openDaySheet(today, choice = null, meals = null, listId = "ml1")
+            selectDaySheetChoice(DayChoice.Norm("n2"))
+            selectDaySheetMeals("ml2", twoLunches.meals)
+        }
+        val saved = with(FoodState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val restored = assertNotNull(FoodState.Saver.restore(assertNotNull(saved)))
+        assertEquals(DayChoice.Norm("n2"), restored.daySheet?.choice)
+        assertEquals(twoLunches.meals, restored.daySheet?.meals)
+
+        val h = Harness(food, restored)
+        try {
+            h.waitForText("Сегодня")
+            h.waitForTextContaining("Высокие углеводы")
+            h.clock.settle(h.scene)
+            val carbsRow = h.scene.dnodes().first {
+                SemanticsProperties.Selected in it.config &&
+                    it.dtext().contains("Высокие углеводы") && visible(it)
+            }
+            assertEquals(true, carbsRow.config[SemanticsProperties.Selected])
+            h.clickText("Готово")
+            h.waitUntil { restored.daySheet == null }
+            h.waitUntil { food.flowFor(today).value.choice == DayChoice.Norm("n2") }
+            assertEquals(twoLunches.meals, food.flowFor(today).value.meals)
+            assertEquals(
+                listOf("choice:$today:n2", "meals:" + twoLunches.meals.joinToString("|")),
+                food.calls.filter { it.startsWith("choice:") || it.startsWith("meals:") },
+            )
+        } finally {
+            h.close()
+        }
+
+        // Close discards the draft without a write.
+        val discarding = FakeDiary().apply {
+            modeFlow.value = FoodMode.NORM
+            normsFlow.value = listOf(usual, carbs)
+            mealListsFlow.value = listOf(usualList, twoLunches)
+        }
+        val h2 = Harness(discarding)
+        try {
+            h2.waitForText("Приём пищи")
+            h2.waitForDesc("Тип дня: Обычная, изменить")
+            h2.clickDesc("Тип дня: Обычная, изменить")
+            h2.clickClickableContaining("Высокие углеводы")
+            h2.clock.settle(h2.scene)
+            h2.clock.click(h2.scene, 10f, 10f)
+            h2.clock.settle(h2.scene)
+            h2.waitUntil { h2.state.daySheet == null }
+            assertTrue(discarding.calls.isEmpty())
+            h2.waitForDesc("Тип дня: Обычная, изменить")
+        } finally {
+            h2.close()
+        }
+    }
+
     private fun ImageComposeScene.dnodes(): List<SemanticsNode> {
         val result = mutableListOf<SemanticsNode>()
         fun visit(node: SemanticsNode) {
@@ -752,4 +1243,30 @@ class FoodDiaryAppTest {
     private fun ImageComposeScene.dnodeByDesc(description: String): SemanticsNode =
         dnodes().firstOrNull { node -> node.ddesc() == description && visible(node) }
             ?: error("Node with description '$description' was not found")
+}
+
+private fun choiceCode(choice: DayChoice?): String = when (choice) {
+    null -> "none"
+    DayChoice.WithoutNorm -> "without"
+    is DayChoice.Norm -> choice.id
+}
+
+private object NoDiaryProgramActions : ProgramActions {
+    override suspend fun create(new: NewProgram): String = error("Not used")
+    override suspend fun changeItems(
+        id: String,
+        change: (List<ProgramItem>) -> List<ProgramItem>,
+    ) = error("Not used")
+    override suspend fun change(
+        id: String,
+        name: String,
+        color: ProgramColor,
+        change: (List<ProgramItem>) -> List<ProgramItem>,
+    ) = error("Not used")
+    override suspend fun setSchedule(id: String, schedule: Schedule?) = error("Not used")
+    override suspend fun copy(id: String, name: String): String = error("Not used")
+    override suspend fun delete(id: String) = error("Not used")
+    override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) =
+        error("Not used")
+    override suspend fun restoreDay(programId: String, day: LocalDate) = error("Not used")
 }

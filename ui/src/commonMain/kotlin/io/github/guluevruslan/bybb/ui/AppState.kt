@@ -168,7 +168,8 @@ class AppState internal constructor(
 
     val canGoBack: Boolean
         get() = stack.size > 1 || notificationsSheet || repeatProgramId != null ||
-            bodySheet.sheet != BodySheet.NONE || bodyMeasure != null
+            bodySheet.sheet != BodySheet.NONE || bodyMeasure != null ||
+            (screen == AppScreen.Food && food.canGoBack())
 
     var draftId: Int = draftId
 

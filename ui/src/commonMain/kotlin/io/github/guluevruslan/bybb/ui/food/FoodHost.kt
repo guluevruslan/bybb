@@ -25,7 +25,10 @@ import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.FoodDay
 import io.github.guluevruslan.bybb.data.FoodMode
 import io.github.guluevruslan.bybb.data.FoodToLog
+import io.github.guluevruslan.bybb.data.HistoryWorkout
 import io.github.guluevruslan.bybb.data.OwnProduct
+import io.github.guluevruslan.bybb.data.Program
+import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.components.TextSheet
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.food_meal_duplicate
@@ -37,12 +40,17 @@ import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.screen_not_ready
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
 private const val UndoDurationNanos = 5_000_000_000L
 private const val HISTORY_DAYS = 60L
+
+private val EmptyProgramsFlow: Flow<List<Program>> = flowOf(emptyList())
+private val EmptyWorkoutHistoryFlow: Flow<List<HistoryWorkout>> = flowOf(emptyList())
 
 /** Search results together with the query they were computed for. */
 private data class SearchResults(
@@ -64,6 +72,9 @@ fun FoodHost(
     onMessage: (String) -> Unit,
     onWorkouts: () -> Unit,
     onHistory: () -> Unit,
+    programs: Flow<List<Program>> = EmptyProgramsFlow,
+    workoutHistoryFlow: Flow<List<HistoryWorkout>> = EmptyWorkoutHistoryFlow,
+    programActions: ProgramActions? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
@@ -190,9 +201,41 @@ fun FoodHost(
             onMessage(saveFailed)
         }
     }
+    var trainingProgramsLoaded by remember(programs) { mutableStateOf(false) }
+    var trainingPrograms by remember(programs) { mutableStateOf(emptyList<Program>()) }
+    LaunchedEffect(programs) {
+        try {
+            programs.collect {
+                trainingPrograms = it
+                trainingProgramsLoaded = true
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            onMessage(saveFailed)
+        }
+    }
+    var workoutHistoryLoaded by remember(workoutHistoryFlow) { mutableStateOf(false) }
+    var workoutHistory by remember(workoutHistoryFlow) { mutableStateOf(emptyList<HistoryWorkout>()) }
+    LaunchedEffect(workoutHistoryFlow) {
+        try {
+            workoutHistoryFlow.collect {
+                workoutHistory = it
+                workoutHistoryLoaded = true
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            onMessage(saveFailed)
+        }
+    }
 
     val screen = state.screen ?: if (mode == null) FoodScreen.FIRST else FoodScreen.DIARY
     val selectedDay = state.currentDay(today)
+    LaunchedEffect(selectedDay) {
+        val sheet = state.daySheet
+        if (sheet != null && sheet.day != selectedDay) state.closeDaySheet()
+    }
     val addTarget = state.addTarget
     val viewedDay = addTarget?.day ?: selectedDay
     var dayLoaded by remember(source) { mutableStateOf(false) }
@@ -317,8 +360,52 @@ fun FoodHost(
         dishesLoaded &&
         trainingLoaded &&
         mealsLoaded &&
-        previousLoaded
+        previousLoaded &&
+        trainingProgramsLoaded &&
+        workoutHistoryLoaded
     val addReady = contentReady && historyLoaded
+    val dayTraining = remember(selectedDay, today, trainingPrograms, workoutHistory) {
+        dayTrainingInfo(
+            day = selectedDay,
+            today = today,
+            programs = trainingPrograms,
+            history = workoutHistory,
+        )
+    }
+    val daySheet = state.daySheet
+    val daySheetVisible = screen == FoodScreen.DIARY && daySheet != null
+    val daySheetViewData = if (
+        daySheetVisible && daySheet != null && contentReady && daySheet.day == selectedDay
+    ) {
+        remember(
+            selectedDay,
+            today,
+            day,
+            norms,
+            mealLists,
+            trainingDays,
+            mode,
+            daySheet,
+            dayTraining,
+            language,
+        ) {
+            daySheetView(
+                day = selectedDay,
+                today = today,
+                data = day,
+                norms = norms,
+                mealLists = mealLists,
+                trainingDays = trainingDays,
+                counting = mode == FoodMode.NORM,
+                draftChoice = daySheet.choice,
+                draftListId = daySheet.listId,
+                trainingInfo = dayTraining,
+                language = language,
+            )
+        }
+    } else {
+        null
+    }
     val allFoodEntries = remember(language, products, dishes, productsLoaded, dishesLoaded) {
         if (productsLoaded && dishesLoaded) {
             foodEntries(language, products, dishes)
@@ -430,6 +517,89 @@ fun FoodHost(
             } finally {
                 state.endWrite()
             }
+        }
+    }
+
+    fun openDaySheet() {
+        if (!contentReady) {
+            onMessage(notReady)
+            return
+        }
+        val listId = daySheetInitialListId(
+            data = day,
+            normId = norm?.normId,
+            norms = norms,
+            mealLists = mealLists,
+        )
+        state.openDaySheet(
+            day = selectedDay,
+            choice = day.choice,
+            meals = day.meals,
+            listId = listId,
+        )
+    }
+
+    fun confirmDaySheet() {
+        val sheet = state.daySheet ?: return
+        if (!contentReady) return
+        val needsChoice = sheet.choice != sheet.originalChoice
+        val needsMeals = sheet.meals != sheet.originalMeals
+        if (!needsChoice && !needsMeals) {
+            state.closeDaySheet()
+            return
+        }
+        if (!state.beginWrite()) return
+        scope.launch {
+            try {
+                if (needsChoice) {
+                    source.setChoice(sheet.day, sheet.choice)
+                    state.markDaySheetChoiceSaved()
+                }
+                if (needsMeals) {
+                    source.setDayMeals(sheet.day, sheet.meals)
+                    state.markDaySheetMealsSaved()
+                }
+                state.closeDaySheet()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                onMessage(saveFailed)
+            } finally {
+                state.endWrite()
+            }
+        }
+    }
+
+    fun selectDaySheetMealList(id: String) {
+        val list = mealLists.firstOrNull { it.id == id } ?: return
+        state.selectDaySheetMeals(list.id, list.meals)
+    }
+
+    fun openNewNormFromDaySheet() {
+        if (!contentReady) return
+        val sheet = state.daySheet ?: return
+        state.openNewNorm(
+            origin = NormOrigin.DAY,
+            firstMealListId = sheet.listId ?: mealLists.firstOrNull()?.id,
+            firstNorm = norms.isEmpty(),
+            usedColors = norms.map { it.color },
+        )
+    }
+
+    fun openNewMealListFromDaySheet() {
+        if (!contentReady) return
+        state.openNewMealList(MealListOrigin.DAY, language)
+    }
+
+    fun handleTrainingCard(card: DayTrainingCard) {
+        val programId = card.programId ?: return
+        val actions = programActions ?: return
+        if (!contentReady) return
+        val sheetDay = state.daySheet?.day ?: selectedDay
+        when (card.action) {
+            DayTrainingAction.REMOVE -> runWrite { actions.skipDay(programId, sheetDay, today) }
+            DayTrainingAction.RESTORE -> runWrite { actions.restoreDay(programId, sheetDay) }
+            null -> Unit
         }
     }
 
@@ -655,7 +825,7 @@ fun FoodHost(
 
     val sheetOpen = state.mealSheetOpen && screen == FoodScreen.MEALS
     val addSheetOpen = state.addMealSheetOpen && screen == FoodScreen.DIARY
-    val covered = sheetOpen || state.normUi.pickOpen
+    val covered = sheetOpen || state.normUi.pickOpen || daySheetVisible
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -789,7 +959,7 @@ fun FoodHost(
                             onNext = { state.goNext(today) },
                             onStats = { onMessage(notReady) },
                             onSettings = state::showSettings,
-                            onNormPill = { onMessage(notReady) },
+                            onNormPill = ::openDaySheet,
                             onToggleMeal = state::toggleMealOpen,
                             onEditMeal = { meal ->
                                 state.openAdd(selectedDay, meal)
@@ -878,6 +1048,19 @@ fun FoodHost(
                 mealLists = mealLists,
                 ready = contentReady,
                 onMessage = onMessage,
+            )
+        }
+        if (daySheetVisible && daySheetViewData != null) {
+            FoodDaySheet(
+                view = daySheetViewData,
+                enabled = contentReady && !state.saving,
+                onClose = state::closeDaySheet,
+                onNorm = state::selectDaySheetChoice,
+                onNewNorm = ::openNewNormFromDaySheet,
+                onMealList = ::selectDaySheetMealList,
+                onNewMealList = ::openNewMealListFromDaySheet,
+                onTrainingAction = ::handleTrainingCard,
+                onDone = ::confirmDaySheet,
             )
         }
         if (sheetOpen) {

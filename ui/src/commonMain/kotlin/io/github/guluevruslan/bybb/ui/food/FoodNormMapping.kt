@@ -36,7 +36,7 @@ fun nutritionTitleText(language: String): String =
 /** The parent title of the norm editor, depending on where it was opened from. */
 fun normParentTitle(origin: NormOrigin, language: String): String = when (origin) {
     NormOrigin.SETTINGS -> settingsTitleText(language)
-    NormOrigin.SETUP, NormOrigin.SETUP_CHECK, NormOrigin.PICK -> nutritionTitleText(language)
+    NormOrigin.SETUP, NormOrigin.SETUP_CHECK, NormOrigin.PICK, NormOrigin.DAY -> nutritionTitleText(language)
 }
 
 /** The accessible names of the five norm colors, aligned with [NORM_COLORS]. */
@@ -562,11 +562,16 @@ data class ClashRowView(
     val color: Int,
 )
 
-/** The days of a clash as a short text: "Пн, Ср", "7 января" or "некоторые дни". */
+/**
+ * The days of a clash as a short text: "Пн, Ср", "ближайший день: 7 января" or
+ * "некоторые дни".
+ */
 fun clashDaysText(days: ClashDays, language: String): String = when (days) {
     is ClashDays.Weekdays -> weekdayListText(days.days, language)
-    is ClashDays.SomeDays -> days.nearestDate?.let { dayMonthText(it, language) }
-        ?: if (isRussian(language)) "некоторые дни" else "some days"
+    is ClashDays.SomeDays -> days.nearestDate?.let { date ->
+        val shown = dayMonthText(date, language)
+        if (isRussian(language)) "ближайший день: $shown" else "nearest day: $shown"
+    } ?: if (isRussian(language)) "некоторые дни" else "some days"
 }
 
 /** The rows of the clash question. */

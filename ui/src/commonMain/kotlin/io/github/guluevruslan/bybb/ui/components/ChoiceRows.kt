@@ -39,9 +39,11 @@ internal fun RadioRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    color: Int? = null,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
+    val accent = color?.let { Color(0xFF000000L or (it.toLong() and 0xFFFFFFL)) }
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -58,7 +60,10 @@ internal fun RadioRow(
                     .size(22.dp)
                     .border(
                         width = if (selected) 7.dp else 2.dp,
-                        color = if (selected) colors.primaryFill else colors.secondaryText,
+                        color = when {
+                            selected -> accent ?: colors.primaryFill
+                            else -> colors.secondaryText
+                        },
                         shape = CircleShape,
                     ),
             )
@@ -88,6 +93,14 @@ internal fun RadioRow(
                         color = colors.secondaryText,
                     )
                 }
+            }
+            if (accent != null) {
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .clip(CircleShape)
+                        .background(accent),
+                )
             }
         }
         Box(

@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.ui.food
 
 import androidx.compose.runtime.saveable.SaverScope
+import io.github.guluevruslan.bybb.core.food.DayChoice
 import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.AppState
 import kotlin.test.Test
@@ -9,6 +10,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
 
 class FoodStateTest {
     @Test
@@ -215,6 +217,44 @@ class FoodStateTest {
         assertEquals("Обед", restored.mealDraft)
         assertEquals(MealError.DUPLICATE, restored.mealError)
         assertFalse(restored.saving)
+    }
+
+    @Test
+    fun daySheetDraftSurvivesRestoreAndBackClosesIt() {
+        val day = LocalDate(2026, 12, 24)
+        val state = FoodState()
+        state.openDaySheet(day, DayChoice.Norm("n1"), null, "ml1")
+        assertTrue(state.canGoBack())
+        state.selectDaySheetChoice(DayChoice.Norm("n2"))
+        state.selectDaySheetMeals("ml2", listOf("Завтрак", "Обед"))
+
+        val saved = with(FoodState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val restored = assertNotNull(FoodState.Saver.restore(assertNotNull(saved)))
+        assertEquals(
+            DaySheetState(
+                day = day,
+                originalChoice = DayChoice.Norm("n1"),
+                originalMeals = null,
+                choice = DayChoice.Norm("n2"),
+                meals = listOf("Завтрак", "Обед"),
+                listId = "ml2",
+            ),
+            restored.daySheet,
+        )
+        assertTrue(restored.canGoBack())
+        assertTrue(restored.back())
+        assertNull(restored.daySheet)
+        assertFalse(restored.canGoBack())
+
+        // A saved write moves the original choice so a retry does not repeat it.
+        restored.openDaySheet(day, DayChoice.Norm("n1"), null, "ml1")
+        restored.selectDaySheetChoice(DayChoice.Norm("n2"))
+        restored.markDaySheetChoiceSaved()
+        assertEquals(DayChoice.Norm("n2"), restored.daySheet?.originalChoice)
+        restored.markDaySheetMealsSaved()
+        assertNull(restored.daySheet?.originalMeals)
     }
 
     @Test

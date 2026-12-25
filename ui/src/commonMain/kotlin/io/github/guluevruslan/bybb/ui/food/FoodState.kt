@@ -8,6 +8,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.food.Activity
+import io.github.guluevruslan.bybb.core.food.DayChoice
 import io.github.guluevruslan.bybb.core.food.FoodLimits
 import io.github.guluevruslan.bybb.core.food.FoodTotals
 import io.github.guluevruslan.bybb.core.food.Formula
@@ -73,6 +74,7 @@ class FoodState(
     own: OwnEditor? = null,
     normUi: NormUi = NormUi(),
     calc: CalcUi? = null,
+    daySheet: DaySheetState? = null,
 ) {
     /** The board chosen by the user; null shows the first entry or the diary by the mode. */
     var screen: FoodScreen? by mutableStateOf(screen)
@@ -145,6 +147,10 @@ class FoodState(
 
     /** The open calorie calculator, or null when it is closed. */
     var calc: CalcUi? by mutableStateOf(calc)
+        private set
+
+    /** The open day sheet with its draft norm and meal-list choice, or null when closed. */
+    var daySheet: DaySheetState? by mutableStateOf(daySheet)
         private set
 
     /** True while a write is in flight; a second tap must not write again. */
@@ -232,6 +238,58 @@ class FoodState(
         addMealSheetOpen = false
         addMealDraft = ""
         addMealError = null
+    }
+
+    /** Opens the sheet of one day with its saved choice and meal-list selection. */
+    fun openDaySheet(
+        day: LocalDate,
+        choice: DayChoice?,
+        meals: List<String>?,
+        listId: String?,
+    ) {
+        if (daySheet != null) return
+        daySheet = DaySheetState(
+            day = day,
+            originalChoice = choice,
+            originalMeals = meals,
+            choice = choice,
+            meals = meals,
+            listId = listId,
+        )
+    }
+
+    fun closeDaySheet() {
+        if (daySheet != null) daySheet = null
+    }
+
+    /** Chooses a norm for the day; null means follow the schedule. */
+    fun selectDaySheetChoice(choice: DayChoice?) {
+        val sheet = daySheet ?: return
+        if (sheet.choice == choice) return
+        daySheet = sheet.copy(choice = choice)
+    }
+
+    /** Chooses the meal list of the day. */
+    fun selectDaySheetMeals(listId: String?, meals: List<String>?) {
+        val sheet = daySheet ?: return
+        if (sheet.listId == listId) return
+        daySheet = sheet.copy(listId = listId, meals = meals)
+    }
+
+    fun markDaySheetChoiceSaved() {
+        val sheet = daySheet ?: return
+        daySheet = sheet.copy(originalChoice = sheet.choice)
+    }
+
+    fun markDaySheetMealsSaved() {
+        val sheet = daySheet ?: return
+        daySheet = sheet.copy(originalMeals = sheet.meals)
+    }
+
+    /** Selects the meal list created from the day sheet. */
+    fun finishDayMealListSave(id: String, meals: List<String>) {
+        val sheet = daySheet ?: return
+        daySheet = sheet.copy(listId = id, meals = meals)
     }
 
     /** Opens the add-food screen for a meal of a day. */
@@ -669,6 +727,22 @@ class FoodState(
         mealError = null
     }
 
+    /** True when Back would close something inside the Food tab. */
+    fun canGoBack(): Boolean {
+        if (
+            calc != null || own != null || addMealSheetOpen || portion != null || numbers != null ||
+            addTarget != null || mealSheetOpen || normUi.mealEditor != null || normUi.editor != null ||
+            daySheet != null || normUi.pickOpen
+        ) {
+            return true
+        }
+        return when (screen) {
+            FoodScreen.MEALS, FoodScreen.SETTINGS, FoodScreen.MINE, FoodScreen.SETUP,
+            FoodScreen.SETUP_CHECK -> true
+            else -> false
+        }
+    }
+
     /** Closes the open sheet first, then the add target, then the checklist or the settings. */
     fun back(): Boolean {
         if (calc != null) {
@@ -727,6 +801,10 @@ class FoodState(
                 normEditorDirty(normEditor) -> openNormUnsaved()
                 else -> normEditorDone()
             }
+            return true
+        }
+        if (daySheet != null) {
+            closeDaySheet()
             return true
         }
         if (normUi.pickOpen) {
@@ -1060,6 +1138,10 @@ class FoodState(
                 normUi = normUi.copy(editor = null, mealEditor = null)
                 screen = FoodScreen.SETTINGS
             }
+            NormOrigin.DAY -> {
+                normUi = normUi.copy(editor = null, mealEditor = null)
+                screen = FoodScreen.DIARY
+            }
             NormOrigin.PICK -> {
                 val fromSettings = normUi.pickFrom == NormPickFrom.SETTINGS
                 normUi = normUi.copy(
@@ -1077,7 +1159,12 @@ class FoodState(
     /** Closes the norm editor after its save; from the picker sheet the new norm is chosen. */
     fun finishNormSave(id: String) {
         val editor = normUi.editor ?: return
-        if (editor.origin == NormOrigin.PICK) {
+        if (editor.origin == NormOrigin.DAY) {
+            normUi = normUi.copy(editor = null, mealEditor = null)
+            val sheet = daySheet
+            if (sheet != null) daySheet = sheet.copy(choice = DayChoice.Norm(id))
+            screen = FoodScreen.DIARY
+        } else if (editor.origin == NormOrigin.PICK) {
             val fromSettings = normUi.pickFrom == NormPickFrom.SETTINGS
             normUi = normUi.copy(
                 editor = null,
@@ -1171,7 +1258,11 @@ class FoodState(
     fun mealListEditorDone() {
         val editor = normUi.mealEditor ?: return
         normUi = normUi.copy(mealEditor = null)
-        screen = if (editor.origin == MealListOrigin.NORM) FoodScreen.NORM else FoodScreen.SETTINGS
+        screen = when (editor.origin) {
+            MealListOrigin.NORM -> FoodScreen.NORM
+            MealListOrigin.DAY -> FoodScreen.DIARY
+            MealListOrigin.SETTINGS -> FoodScreen.SETTINGS
+        }
     }
 
     fun finishMealListSave(id: String) {
@@ -1183,6 +1274,11 @@ class FoodState(
                 editor = norm?.copy(mealListId = id),
             )
             screen = FoodScreen.NORM
+        } else if (editor.origin == MealListOrigin.DAY) {
+            val meals = editor.rows.map { it.text.trim() }.filter { it.isNotEmpty() }
+            normUi = normUi.copy(mealEditor = null)
+            finishDayMealListSave(id, meals)
+            screen = FoodScreen.DIARY
         } else {
             normUi = normUi.copy(mealEditor = null)
             screen = FoodScreen.SETTINGS
@@ -1203,6 +1299,9 @@ class FoodState(
                 },
             )
             screen = FoodScreen.NORM
+        } else if (editor.origin == MealListOrigin.DAY) {
+            normUi = normUi.copy(mealEditor = null)
+            screen = FoodScreen.DIARY
         } else {
             normUi = normUi.copy(mealEditor = null)
             screen = FoodScreen.SETTINGS
@@ -1375,6 +1474,7 @@ class FoodState(
         saveOwn(own),
         saveNormUi(normUi),
         saveCalcUi(calc),
+        saveDaySheet(daySheet),
     )
 
     companion object {
@@ -1441,6 +1541,7 @@ class FoodState(
                 own = restoreOwn(values.getOrNull(19) as? List<*>),
                 normUi = restoreNormUi(values.getOrNull(20)),
                 calc = restoreCalcUi(values.getOrNull(21)),
+                daySheet = restoreDaySheet(values.getOrNull(22)),
             )
         }
     }

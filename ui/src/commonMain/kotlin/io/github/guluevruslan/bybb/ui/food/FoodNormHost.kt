@@ -1526,10 +1526,10 @@ private fun MealListEditorHost(
         Box(modifier.fillMaxSize().background(colors.background))
         return
     }
-    val parentTitle = if (editor.origin == MealListOrigin.NORM) {
-        normParentTitle(normEditor?.origin ?: NormOrigin.SETTINGS, language)
-    } else {
-        settingsTitleText(language)
+    val parentTitle = when (editor.origin) {
+        MealListOrigin.NORM -> normParentTitle(normEditor?.origin ?: NormOrigin.SETTINGS, language)
+        MealListOrigin.DAY -> nutritionTitleText(language)
+        MealListOrigin.SETTINGS -> settingsTitleText(language)
     }
     val view = remember(editor, parentTitle, language) { mealListView(editor, parentTitle, language) }
     val unsavedSubtitle = remember(editor, language) { mealListUnsavedSubtitle(editor, language) }
