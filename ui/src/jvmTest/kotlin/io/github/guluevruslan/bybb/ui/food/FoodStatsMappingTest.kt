@@ -123,7 +123,7 @@ class FoodStatsMappingTest {
             view.bars[1].description,
         )
         assertEquals(
-            "Ср, 23 дек: 2\u00A0600\u00A0ккал, больше на 450",
+            "Вчера: 2\u00A0600\u00A0ккал, больше на 450",
             view.bars[2].description,
         )
         assertClose(2150f / 3000f, view.bars[2].blueFraction)
