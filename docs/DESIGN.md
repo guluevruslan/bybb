@@ -194,11 +194,11 @@ Proposed, to be confirmed on the mockups:
   - on chosen weekdays, every N days (1 to 30, counted from the last workout of the program, so a missed day shifts the
     plan), or on chosen dates of each month (a date missing in a short month means its last day);
   - a day only, or a day and a time; on weekdays the time can differ by day;
-  - a reminder: with a time 1 hour before, 30 minutes before or at the start; with a day only at 9:00 that day or at
-    20:00 the day before; the user's own choice (any lead time up to 23 h 59 min, or any time that day or the day
-    before); or none. No reminder if the program was already done that day.
-  The screen stays light: time and reminder are one row each with the current value, and the choice opens in a bottom
-  sheet. With a separate time for each day there is one row per chosen day.
+  - a reminder, off by default. With a start time the user chooses between a lead time (hours and minutes before the start)
+    and a time of the same day before the start; with "any time" only the time of the reminder is chosen. No reminder if
+    the program was already done that day.
+  The screen stays light: the time is one row with its value, the reminder is a switch in the same card, and its settings
+  appear under it only when it is on. With a separate time for each day there is one row per chosen day.
   Time is chosen by scrolling wheels of hours and minutes that open on tap, as is usual on Android, not by plus and minus.
   The home screen shows the next planned day on the program. A schedule never blocks starting a workout on another day.
 - Besides exercises a program can hold **activities**: yoga, meditation, stretching, running, walking, cycling, swimming
