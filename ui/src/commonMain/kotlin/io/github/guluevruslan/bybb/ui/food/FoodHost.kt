@@ -740,6 +740,7 @@ fun FoodHost(
                     bodyLoaded = bodyProfileLoaded && bodyRecordsLoaded,
                     norms = norms,
                     mealLists = mealLists,
+                    trainingDays = trainingDays,
                     ready = contentReady,
                     onMessage = onMessage,
                 )

@@ -23,6 +23,7 @@ import io.github.guluevruslan.bybb.data.EntryCounts
 import io.github.guluevruslan.bybb.data.OwnProduct
 import io.github.guluevruslan.bybb.data.Recalculate
 import io.github.guluevruslan.bybb.ui.components.moved
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
 /** The destination of the add-food screen that is not ready until T94. */
@@ -719,6 +720,7 @@ class FoodState(
         val normEditor = normUi.editor
         if (normEditor != null) {
             when {
+                normEditor.clashAsk -> closeNormClash()
                 normEditor.scheduleSheet -> closeNormScheduleSheet()
                 normEditor.deleteAsk -> cancelNormDelete()
                 normEditor.unsavedAsk -> closeNormUnsaved()
@@ -882,15 +884,148 @@ class FoodState(
     }
 
     fun openNormScheduleSheet() {
-        updateNormEditor { if (it.scheduleSheet) it else it.copy(scheduleSheet = true) }
+        updateNormEditor { editor ->
+            if (editor.scheduleSheet) {
+                editor
+            } else {
+                editor.copy(
+                    scheduleSheet = true,
+                    scheduleDraft = scheduleDraftOf(editor.days),
+                    scheduleMonth = "",
+                )
+            }
+        }
     }
 
     fun closeNormScheduleSheet() {
-        updateNormEditor { it.copy(scheduleSheet = false) }
+        updateNormEditor { editor ->
+            editor.copy(scheduleSheet = false, scheduleDraft = null, scheduleMonth = "")
+        }
+    }
+
+    fun selectScheduleKind(kind: ScheduleOptionKind) {
+        updateNormEditor { editor ->
+            val draft = editor.scheduleDraft
+            if (!editor.scheduleSheet || draft == null) {
+                editor
+            } else {
+                editor.copy(scheduleDraft = draft.copy(kind = kind))
+            }
+        }
+    }
+
+    fun toggleScheduleWeekday(day: DayOfWeek) {
+        updateNormEditor { editor ->
+            val draft = editor.scheduleDraft
+            if (!editor.scheduleSheet || draft == null || draft.kind != ScheduleOptionKind.WEEKDAYS) {
+                editor
+            } else {
+                val next = if (day in draft.weekdays) draft.weekdays - day else draft.weekdays + day
+                editor.copy(scheduleDraft = draft.copy(weekdays = next))
+            }
+        }
+    }
+
+    fun toggleScheduleTraining() {
+        updateNormEditor { editor ->
+            val draft = editor.scheduleDraft
+            if (
+                !editor.scheduleSheet || draft == null ||
+                draft.kind != ScheduleOptionKind.BY_TRAINING
+            ) {
+                editor
+            } else {
+                editor.copy(scheduleDraft = draft.copy(training = !draft.training))
+            }
+        }
+    }
+
+    fun toggleScheduleRest() {
+        updateNormEditor { editor ->
+            val draft = editor.scheduleDraft
+            if (
+                !editor.scheduleSheet || draft == null ||
+                draft.kind != ScheduleOptionKind.BY_TRAINING
+            ) {
+                editor
+            } else {
+                editor.copy(scheduleDraft = draft.copy(rest = !draft.rest))
+            }
+        }
+    }
+
+    fun toggleScheduleDate(date: LocalDate, today: LocalDate) {
+        if (date < today) return
+        updateNormEditor { editor ->
+            val draft = editor.scheduleDraft
+            if (!editor.scheduleSheet || draft == null || draft.kind != ScheduleOptionKind.DATES) {
+                editor
+            } else {
+                val next = if (date in draft.dates) draft.dates - date else draft.dates + date
+                editor.copy(scheduleDraft = draft.copy(dates = next))
+            }
+        }
+    }
+
+    fun shiftScheduleMonth(delta: Int, today: LocalDate) {
+        updateNormEditor { editor ->
+            if (!editor.scheduleSheet) {
+                editor
+            } else {
+                val draft = editor.scheduleDraft ?: scheduleDraftOf(editor.days)
+                val shown = scheduleMonthOf(editor.copy(scheduleDraft = draft), today)
+                val target = scheduleMonthShift(shown, delta, today)
+                editor.copy(scheduleDraft = draft, scheduleMonth = encodeScheduleMonth(target))
+            }
+        }
+    }
+
+    /** Puts the choice of the schedule sheet into the draft of the norm and closes the sheet. */
+    fun finishNormSchedule() {
+        val editor = normUi.editor ?: return
+        if (!editor.scheduleSheet) return
+        val draft = editor.scheduleDraft ?: return
+        val days = scheduleDraftDays(draft) ?: return
+        normUi = normUi.copy(
+            editor = editor.copy(
+                days = days,
+                scheduleSheet = false,
+                scheduleDraft = null,
+                scheduleMonth = "",
+            ),
+        )
+    }
+
+    /** Shows the question about days taken by other norms after "Сохранить". */
+    fun openNormClash() {
+        updateNormEditor { if (it.clashAsk) it else it.copy(clashAsk = true) }
+    }
+
+    fun closeNormClash() {
+        updateNormEditor { if (!it.clashAsk) it else it.copy(clashAsk = false) }
+    }
+
+    /** Closes the clash question and opens the schedule sheet to choose other days. */
+    fun chooseOtherNormDays() {
+        updateNormEditor { editor ->
+            editor.copy(
+                clashAsk = false,
+                scheduleSheet = true,
+                scheduleDraft = scheduleDraftOf(editor.days),
+                scheduleMonth = "",
+            )
+        }
     }
 
     fun selectNormDays(days: NormDays) {
-        updateNormEditor { it.copy(days = days, scheduleSheet = false) }
+        updateNormEditor { editor ->
+            editor.copy(
+                days = days,
+                scheduleSheet = false,
+                scheduleDraft = null,
+                scheduleMonth = "",
+            )
+        }
     }
 
     fun askNormDelete() {

@@ -5,6 +5,7 @@ import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.NormDays
 import io.github.guluevruslan.bybb.core.food.defaultMeals
+import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.ui.components.moved
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -60,6 +61,9 @@ data class NormEditorState(
     val scheduleSheet: Boolean = false,
     val deleteAsk: Boolean = false,
     val unsavedAsk: Boolean = false,
+    val scheduleDraft: ScheduleDraft? = null,
+    val scheduleMonth: String = "",
+    val clashAsk: Boolean = false,
 )
 
 /** One editable meal row of the meal list editor with a stable id. */
@@ -397,6 +401,39 @@ private fun restoreBaseline(value: Any?): NormBaseline? {
     return NormBaseline(name, color, macros, mealListId, days)
 }
 
+private fun saveScheduleDraft(draft: ScheduleDraft?): ArrayList<Any> {
+    if (draft == null) return ArrayList()
+    return arrayListOf(
+        draft.kind.name,
+        ArrayList(draft.weekdays.map { it.isoDayNumber }),
+        draft.training,
+        draft.rest,
+        ArrayList(draft.dates.map { it.toString() }),
+    )
+}
+
+private fun restoreScheduleDraft(value: Any?): ScheduleDraft? {
+    val raw = value as? List<*> ?: return null
+    if (raw.isEmpty()) return null
+    val kind = ScheduleOptionKind.entries.firstOrNull { it.name == raw.getOrNull(0) as? String }
+        ?: return null
+    val weekdays = (raw.getOrNull(1) as? List<*>)?.mapNotNull { it as? Int }.orEmpty()
+        .mapNotNull { number -> DayOfWeek.entries.firstOrNull { it.isoDayNumber == number } }
+        .toSet()
+    val training = raw.getOrNull(2) as? Boolean ?: false
+    val rest = raw.getOrNull(3) as? Boolean ?: false
+    val dates = (raw.getOrNull(4) as? List<*>)?.mapNotNull { rawDate ->
+        (rawDate as? String)?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() }
+    }.orEmpty().toSet()
+    return ScheduleDraft(
+        kind = kind,
+        weekdays = weekdays,
+        training = training,
+        rest = rest,
+        dates = dates,
+    )
+}
+
 private fun saveNormEditor(editor: NormEditorState?): ArrayList<Any> {
     if (editor == null) return ArrayList()
     return arrayListOf(
@@ -413,6 +450,9 @@ private fun saveNormEditor(editor: NormEditorState?): ArrayList<Any> {
         editor.scheduleSheet,
         editor.deleteAsk,
         editor.unsavedAsk,
+        saveScheduleDraft(editor.scheduleDraft),
+        editor.scheduleMonth,
+        editor.clashAsk,
     )
 }
 
@@ -423,6 +463,9 @@ private fun restoreNormEditor(value: Any?): NormEditorState? {
     val color = raw[3] as? Int ?: return null
     val days = restoreNormDays(raw[8]) ?: return null
     val baseline = restoreBaseline(raw[9]) ?: return null
+    val scheduleSheet = raw[10] as? Boolean ?: false
+    val scheduleDraft = restoreScheduleDraft(raw.getOrNull(13))
+        ?: if (scheduleSheet) scheduleDraftOf(days) else null
     return NormEditorState(
         editId = (raw[0] as? String)?.takeIf { it.isNotEmpty() },
         origin = origin,
@@ -434,10 +477,41 @@ private fun restoreNormEditor(value: Any?): NormEditorState? {
         mealListId = (raw[7] as? String)?.takeIf { it.isNotEmpty() },
         days = days,
         baseline = baseline,
-        scheduleSheet = raw[10] as? Boolean ?: false,
+        scheduleSheet = scheduleSheet,
         deleteAsk = raw[11] as? Boolean ?: false,
         unsavedAsk = raw[12] as? Boolean ?: false,
+        scheduleDraft = scheduleDraft,
+        scheduleMonth = raw.getOrNull(14) as? String ?: "",
+        clashAsk = raw.getOrNull(15) as? Boolean ?: false,
     )
+}
+
+private fun parseScheduleMonth(text: String): YearMonth? {
+    val parts = text.split("-")
+    if (parts.size != 2) return null
+    val year = parts[0].toIntOrNull() ?: return null
+    val month = parts[1].toIntOrNull() ?: return null
+    if (month !in 1..12) return null
+    return YearMonth(year, month)
+}
+
+internal fun encodeScheduleMonth(month: YearMonth): String =
+    "${month.year}-${month.month.toString().padStart(2, '0')}"
+
+/** The month the calendar of the schedule sheet shows. */
+fun scheduleMonthOf(editor: NormEditorState, today: LocalDate): YearMonth {
+    parseScheduleMonth(editor.scheduleMonth)?.let { return it }
+    val draft = editor.scheduleDraft ?: scheduleDraftOf(editor.days)
+    val earliest = draft.dates.filter { it >= today }.minOrNull()
+    return earliest?.let { YearMonth.of(it) } ?: YearMonth.of(today)
+}
+
+fun scheduleMonthShift(month: YearMonth, delta: Int, today: LocalDate): YearMonth {
+    var result = month
+    if (delta > 0) repeat(delta) { result = result.next() }
+    else repeat(-delta) { result = result.previous() }
+    val current = YearMonth.of(today)
+    return if (result < current) current else result
 }
 
 private fun saveMealEditor(editor: MealListEditorState?): ArrayList<Any> {

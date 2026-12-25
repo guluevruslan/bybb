@@ -206,24 +206,169 @@ class FoodNormMappingTest {
     }
 
     @Test
-    fun scheduleSheetEnablesOnlyEveryDayAndNoSchedule() {
+    fun scheduleSheetOffersEveryChoiceAndDraftsEachRule() {
         val options = scheduleOptions(NormDays.EveryDay, "ru")
         assertEquals(
-            listOf("Каждый день", "По дням недели", "По тренировкам", "По датам", "Без расписания"),
+            listOf("Каждый день", "Дни недели", "По тренировкам", "Свои даты", "Без расписания"),
             options.map { it.title },
         )
-        assertEquals(
-            listOf(true, false, false, false, true),
-            options.map { it.enabled },
-        )
-        assertEquals(
-            listOf(true, false, false, false, false),
-            options.map { it.selected },
-        )
+        assertEquals(listOf(true, true, true, true, true), options.map { it.enabled })
+        assertEquals(listOf(true, false, false, false, false), options.map { it.selected })
         val none = scheduleOptions(NormDays.None, "en")
         assertEquals("No schedule", none.last().title)
         assertTrue(none.last().selected)
         assertTrue(none.first().enabled)
+        assertEquals(
+            listOf("Every day", "Weekdays", "By training days", "By dates", "No schedule"),
+            scheduleOptions(NormDays.None, "en").map { it.title },
+        )
+
+        val weekdays = NormDays.Weekdays(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY))
+        val weekDraft = scheduleDraftOf(weekdays)
+        assertEquals(ScheduleOptionKind.WEEKDAYS, weekDraft.kind)
+        assertEquals(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), weekDraft.weekdays)
+        assertEquals(weekdays, scheduleDraftDays(weekDraft))
+        val training = NormDays.ByTraining(training = true, rest = false)
+        val trainingDraft = scheduleDraftOf(training)
+        assertEquals(ScheduleOptionKind.BY_TRAINING, trainingDraft.kind)
+        assertTrue(trainingDraft.training)
+        assertFalse(trainingDraft.rest)
+        assertEquals(training, scheduleDraftDays(trainingDraft))
+        val dates = NormDays.Dates(setOf(LocalDate(2027, 1, 7)))
+        val datesDraft = scheduleDraftOf(dates)
+        assertEquals(ScheduleOptionKind.DATES, datesDraft.kind)
+        assertEquals(dates, scheduleDraftDays(datesDraft))
+        assertEquals(NormDays.EveryDay, scheduleDraftDays(scheduleDraftOf(NormDays.EveryDay)))
+        assertEquals(NormDays.None, scheduleDraftDays(scheduleDraftOf(NormDays.None)))
+        // Empty choices are not a rule yet.
+        assertNull(scheduleDraftDays(ScheduleDraft(ScheduleOptionKind.WEEKDAYS)))
+        assertNull(scheduleDraftDays(ScheduleDraft(ScheduleOptionKind.BY_TRAINING)))
+        assertNull(scheduleDraftDays(ScheduleDraft(ScheduleOptionKind.DATES)))
+    }
+
+    @Test
+    fun scheduleCellsShowTakenWeekdaysTrainingAndDates() {
+        val norms = listOf(usual, carbs, fat)
+        val draft = ScheduleDraft(
+            kind = ScheduleOptionKind.WEEKDAYS,
+            weekdays = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY),
+        )
+        val week = weekdayScheduleCells(draft, norms, today, noTraining, carbs.id, "ru")
+        assertEquals(listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"), week.map { it.label })
+        assertEquals(listOf(true, false, true, false, false, false, false), week.map { it.selected })
+        // Monday and Wednesday belong to the norm being edited.
+        assertNull(week[0].taken)
+        assertEquals("Понедельник", week[0].description)
+        assertEquals(usual, week[1].taken)
+        assertEquals("Вторник, занят: Обычная", week[1].description)
+        assertEquals(fat, week[5].taken)
+        assertEquals("Суббота, занят: Высокие жиры", week[5].description)
+        assertEquals(listOf(usual, fat), takenNorms(week))
+
+        val englishWeek = weekdayScheduleCells(draft, norms, today, noTraining, carbs.id, "en")
+        assertEquals("Mon", englishWeek[0].label)
+        assertEquals("Tuesday, taken: Обычная", englishWeek[1].description)
+
+        val trainingDay = trainingScheduleCells(
+            draft = ScheduleDraft(kind = ScheduleOptionKind.BY_TRAINING, training = true),
+            norms = listOf(usual),
+            today = today,
+            isTraining = { it == LocalDate(2026, 12, 25) },
+            candidateId = carbs.id,
+            language = "ru",
+        )
+        assertEquals(listOf("День тренировки", "День отдыха"), trainingDay.map { it.label })
+        assertEquals(listOf(true, false), trainingDay.map { it.selected })
+        assertEquals(usual, trainingDay[0].taken)
+        assertEquals("День тренировки, занят: Обычная", trainingDay[0].description)
+        assertEquals("День отдыха, занят: Обычная", trainingDay[1].description)
+        assertEquals(listOf(usual), takenNorms(trainingDay))
+
+        val datesDraft = ScheduleDraft(
+            kind = ScheduleOptionKind.DATES,
+            dates = setOf(LocalDate(2027, 1, 7)),
+        )
+        val cells = datesScheduleCells(
+            draft = datesDraft,
+            month = io.github.guluevruslan.bybb.core.history.YearMonth(2027, 1),
+            norms = norms,
+            today = today,
+            isTraining = noTraining,
+            candidateId = carbs.id,
+            language = "ru",
+        )
+        assertEquals(35, cells.size)
+        assertNull(cells[0])
+        val jan1 = cells[4]!!
+        assertEquals("1", jan1.label)
+        assertEquals("1 января, занят: Обычная", jan1.description)
+        assertEquals(usual, jan1.taken)
+        val jan4 = cells[7]!!
+        assertEquals("4 января", jan4.description)
+        assertNull(jan4.taken)
+        val jan7 = cells[10]!!
+        assertEquals("7 января, занят: Обычная", jan7.description)
+        assertTrue(jan7.selected)
+        assertEquals("Январь 2027", monthTitle(io.github.guluevruslan.bybb.core.history.YearMonth(2027, 1), "ru"))
+        assertEquals("January 2027", monthTitle(io.github.guluevruslan.bybb.core.history.YearMonth(2027, 1), "en"))
+        assertEquals("7 января", dayMonthText(LocalDate(2027, 1, 7), "ru"))
+        assertEquals("January 7", dayMonthText(LocalDate(2027, 1, 7), "en"))
+
+        // Past dates are disabled, today and later are enabled.
+        val december = datesScheduleCells(
+            draft = datesDraft,
+            month = io.github.guluevruslan.bybb.core.history.YearMonth(2026, 12),
+            norms = norms,
+            today = today,
+            isTraining = noTraining,
+            candidateId = carbs.id,
+            language = "ru",
+        )
+        val dec23 = december.filterNotNull().first { it.date == LocalDate(2026, 12, 23) }
+        val dec24 = december.filterNotNull().first { it.date == LocalDate(2026, 12, 24) }
+        assertFalse(dec23.enabled)
+        assertTrue(dec24.enabled)
+    }
+
+    @Test
+    fun clashRowsAndTextsAreLocalized() {
+        val other = usual
+        val rows = clashRows(
+            listOf(
+                io.github.guluevruslan.bybb.core.food.Clash(
+                    other,
+                    io.github.guluevruslan.bybb.core.food.ClashDays.Weekdays(
+                        setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY),
+                    ),
+                ),
+            ),
+            "ru",
+        )
+        assertEquals(1, rows.size)
+        assertEquals("Обычная", rows[0].title)
+        assertEquals("Пн, Ср", rows[0].subtitle)
+        assertEquals(0x1F3FD6, rows[0].color)
+        assertEquals(
+            "7 января",
+            clashDaysText(
+                io.github.guluevruslan.bybb.core.food.ClashDays.SomeDays(LocalDate(2027, 1, 7)),
+                "ru",
+            ),
+        )
+        assertEquals(
+            "некоторые дни",
+            clashDaysText(io.github.guluevruslan.bybb.core.food.ClashDays.SomeDays(null), "ru"),
+        )
+        assertEquals("some days", clashDaysText(io.github.guluevruslan.bybb.core.food.ClashDays.SomeDays(null), "en"))
+        assertEquals("Дни пересекаются", clashTitleText("ru"))
+        assertEquals("Days overlap", clashTitleText("en"))
+        assertEquals("На один день нужна одна норма. Сейчас заняты:", clashSubtitleText("ru"))
+        assertEquals("Отдать норме «Тренировка»", clashGiveText("Тренировка", "ru"))
+        assertEquals("Give days to \"Training\"", clashGiveText("Training", "en"))
+        assertEquals("Выбрать другие дни", clashOtherText("ru"))
+        assertEquals("Choose other days", clashOtherText("en"))
+        assertEquals("Уже заняты:", scheduleTakenTitle("ru"))
+        assertEquals("Already taken:", scheduleTakenTitle("en"))
     }
 
     @Test
