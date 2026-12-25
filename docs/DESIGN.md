@@ -93,14 +93,20 @@ Agreed as plans on 24 December 2026, not designed yet.
 - Colors: six main ones and a simple palette of 24 more. The text and figure colors on it are chosen automatically so
   that they stay readable.
 - Warm-up sets are marked and excluded from statistics and records.
-- Rest timer with a notification. Only logging a new set starts it, and only the user's +30 s or skip changes it.
+- Rest timer with a notification. Only logging a new set starts it, and only the user's +10 s or continue changes it.
+  The bar has two buttons. The yellow one shows "Rest 0:45" in one font and size with "+10" next to it, and a tap anywhere on it
+  adds the time. The dark one (light in the dark theme), "Continue", ends the rest. On narrow phones and with a large font
+  the text gets smaller, the two buttons stay in one row. The notification has the same two actions.
+  The added time is 10 seconds, one value for all exercises; it can be changed in Settings, Exercises (5, 10, 15, 20, 30 or
+  an own value) once the settings are built.
   Correcting a set, typing numbers, leaving the screen or closing the app does not affect it. While the keypad covers
   the timer bar, the remaining rest is shown in the header.
 - Rest between sets and the weight step belong to an exercise in a program, so the same exercise can differ between
   programs. Both are asked when the exercise is added, from the picker or from the exercise card, prefilled with the defaults from the settings, and can be changed
   later from the program. Changing a default does not affect exercises already added. Exercises without weight have no step.
   Rest changes by 10 seconds with minus and plus; tapping the number opens wheels of minutes and seconds for an exact
-  value from 0 to 10 minutes.
+  value from 10 seconds to 10 minutes. A switch "Rest timer" turns the timer off for one exercise: the time row is hidden,
+  lists say that there is no rest timer, and logging a set starts no rest. This is stored as a rest of 0 seconds.
   The step is one of 0.5, 1, 1.25, 2.5 and 5 kg or the user's own value from 0.1 to 50 kg with up to two decimals.
 - Sets without weight use the same screen. Body weight shows only reps. Time is shown as minutes and seconds; typed digits
   fill it from the right (130 is 1:30) and plus and minus change it by 5 seconds. An exercise on time is done with a
@@ -144,7 +150,7 @@ Agreed as plans on 24 December 2026, not designed yet.
   With the lock on, notifications on the phone's lock screen do not show names of exercises and programs.
 - Notifications are asked for with our own explanation when the first workout starts or the first reminder is switched on,
   then with the system request. A refusal is not repeated; they can be switched on in the settings. During rest a
-  notification shows the time left with +30 s and skip; at the end it signals the next set; a reminder offers to start or
+  notification shows the time left with +10 s and continue; at the end it signals the next set; a reminder offers to start or
   to be reminded in 30 minutes.
   Signals of a workout (end of a rest, goal of a timer, plan of an activity) come from a foreground service of the type
   `health`, which runs only while one of them is ahead; exact alarms are not used, because Android 14 denies them by
@@ -178,7 +184,7 @@ Later: supersets, planned sets and reps, RPE, estimated one-rep maximum, weight 
 Workouts, Program, Workout in progress, Set logging, Workout summary, Exercise picker, Exercise card, New
 exercise, New program, Schedule, History, Settings.
 
-Settings open three sections, each on its own screen: Exercises (default rest, default weight step, default preparation before the timer, units), Data (backup,
+Settings open three sections, each on its own screen: Exercises (default rest, time added to a rest, default weight step, default preparation before the timer, units), Data (backup,
 export) and App (lock, notifications, language, theme).
 
 ### Navigation
