@@ -247,7 +247,9 @@ Proposed, to be confirmed on the mockups:
   the app. The picture of a program comes from its first exercise that has one.
 - Exercise catalogue with muscle groups and the user's own exercises. It opens on all groups. Search works in every
   app language at once (a Russian interface also finds English names), tolerates typos and the wrong keyboard layout,
-  and knows synonyms. The first release has 100 to 150 exercises.
+  and knows synonyms. The first release has the 120 exercises of `docs/CATALOG.md`.
+  Their animations are drawn by code. A figure seen from the side has a grey far arm and leg; a figure seen from the front is
+  symmetric, with both arms and legs in the body color. Exercises highlight the working muscles, activities do not.
   Muscle groups: back, chest, legs, glutes, shoulders, arms, abs, cardio. Glutes need their own set of exercises when
   the catalogue is filled (hip thrust, glute bridge, Romanian deadlift, lunges, kickbacks, hip abduction).
 - History with a calendar. Past workouts can be deleted and corrected: duration, any set, warm-up mark, new and removed
