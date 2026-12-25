@@ -445,6 +445,12 @@ fun BybbApp(
             state.bodyMeasure?.calendarOpen,
             state.food.screen,
             state.food.mealSheetOpen,
+            state.food.normUi.pickOpen,
+            state.food.normUi.editor?.scheduleSheet,
+            state.food.normUi.editor?.deleteAsk,
+            state.food.normUi.editor?.unsavedAsk,
+            state.food.normUi.mealEditor?.deleteAsk,
+            state.food.normUi.mealEditor?.unsavedAsk,
         )
         var settledLayer by remember { mutableStateOf(layer) }
         val blocked = settledLayer != layer

@@ -11,6 +11,8 @@ import io.github.guluevruslan.bybb.core.food.FoodTotals
 import io.github.guluevruslan.bybb.core.food.FoodUnit
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.MealList
+import io.github.guluevruslan.bybb.core.food.Norm
+import io.github.guluevruslan.bybb.core.food.NormDays
 import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.EntryCounts
@@ -32,6 +34,10 @@ enum class FoodScreen {
     DIARY,
     SETTINGS,
     MINE,
+    SETUP,
+    SETUP_CHECK,
+    NORM,
+    MEAL_LIST,
 }
 
 /**
@@ -59,6 +65,7 @@ class FoodState(
     portion: PortionSheet? = null,
     numbers: NumbersSheet? = null,
     own: OwnEditor? = null,
+    normUi: NormUi = NormUi(),
 ) {
     /** The board chosen by the user; null shows the first entry or the diary by the mode. */
     var screen: FoodScreen? by mutableStateOf(screen)
@@ -123,6 +130,10 @@ class FoodState(
 
     /** The open screen of an own product or dish, or null when it is closed. */
     var own: OwnEditor? by mutableStateOf(own)
+        private set
+
+    /** The state of the norms, meal lists, setup and the norm picker sheet. */
+    var normUi: NormUi by mutableStateOf(normUi)
         private set
 
     /** True while a write is in flight; a second tap must not write again. */
@@ -681,6 +692,31 @@ class FoodState(
             closeMealSheet()
             return true
         }
+        val mealEditor = normUi.mealEditor
+        if (mealEditor != null) {
+            when {
+                mealEditor.deleteAsk -> cancelMealListDelete()
+                mealEditor.unsavedAsk -> closeMealListUnsaved()
+                mealListDirty(mealEditor) -> openMealListUnsaved()
+                else -> mealListEditorDone()
+            }
+            return true
+        }
+        val normEditor = normUi.editor
+        if (normEditor != null) {
+            when {
+                normEditor.scheduleSheet -> closeNormScheduleSheet()
+                normEditor.deleteAsk -> cancelNormDelete()
+                normEditor.unsavedAsk -> closeNormUnsaved()
+                normEditorDirty(normEditor) -> openNormUnsaved()
+                else -> normEditorDone()
+            }
+            return true
+        }
+        if (normUi.pickOpen) {
+            closePickNorm()
+            return true
+        }
         return when (screen) {
             FoodScreen.MEALS -> {
                 screen = if (mealsOrigin == FoodScreen.SETTINGS) {
@@ -700,7 +736,327 @@ class FoodState(
                 screen = FoodScreen.SETTINGS
                 return true
             }
+            FoodScreen.SETUP -> {
+                screen = if (normUi.setupFromSettings) FoodScreen.SETTINGS else FoodScreen.FIRST
+                normUi = normUi.copy(setupFromSettings = false)
+                return true
+            }
+            FoodScreen.SETUP_CHECK -> {
+                screen = if (normUi.setupFromSettings) FoodScreen.SETTINGS else FoodScreen.FIRST
+                normUi = normUi.copy(setupFromSettings = false)
+                return true
+            }
+            FoodScreen.NORM, FoodScreen.MEAL_LIST -> false
             else -> false
+        }
+    }
+
+    // --- Setup, norm picker, norm editor and meal list editor ---
+
+    fun openSetup(fromSettings: Boolean) {
+        if (screen == FoodScreen.SETUP) return
+        normUi = normUi.copy(
+            pickOpen = false,
+            pickChoice = null,
+            pickNormSaved = false,
+            setupFromSettings = fromSettings,
+            editor = null,
+            mealEditor = null,
+        )
+        screen = FoodScreen.SETUP
+    }
+
+    fun openPickNorm(fromSettings: Boolean) {
+        if (normUi.pickOpen) return
+        normUi = normUi.copy(
+            pickOpen = true,
+            pickFrom = if (fromSettings) NormPickFrom.SETTINGS else NormPickFrom.FIRST,
+            pickChoice = null,
+            pickNormSaved = false,
+        )
+    }
+
+    fun closePickNorm() {
+        if (!normUi.pickOpen) return
+        normUi = normUi.copy(pickOpen = false, pickChoice = null, pickNormSaved = false)
+    }
+
+    fun selectPickNorm(normId: String?) {
+        if (!normUi.pickOpen) return
+        if (normUi.pickChoice == normId) return
+        normUi = normUi.copy(pickChoice = normId, pickNormSaved = false)
+    }
+
+    fun markPickNormSaved() {
+        if (!normUi.pickOpen) return
+        normUi = normUi.copy(pickNormSaved = true)
+    }
+
+    fun finishPickNorm() {
+        val fromSettings = normUi.pickFrom == NormPickFrom.SETTINGS
+        normUi = normUi.copy(
+            pickOpen = false,
+            pickChoice = null,
+            pickNormSaved = false,
+            editor = null,
+            mealEditor = null,
+        )
+        screen = if (fromSettings) FoodScreen.SETTINGS else FoodScreen.DIARY
+        if (!fromSettings) {
+            followToday = true
+            selectedDay = null
+        }
+    }
+
+    fun openNewNorm(origin: NormOrigin, firstMealListId: String?, firstNorm: Boolean, usedColors: List<Int>) {
+        if (screen == FoodScreen.NORM && normUi.editor != null) return
+        if (origin == NormOrigin.PICK) {
+            normUi = normUi.copy(pickOpen = false, pickChoice = null, pickNormSaved = false)
+        }
+        normUi = normUi.copy(
+            editor = newNormEditor(origin, firstMealListId, firstNorm, usedColors),
+            mealEditor = null,
+        )
+        screen = FoodScreen.NORM
+    }
+
+    fun openNormEdit(norm: Norm, origin: NormOrigin) {
+        if (screen == FoodScreen.NORM && normUi.editor != null) return
+        normUi = normUi.copy(editor = normEditorOf(norm, origin), mealEditor = null)
+        screen = FoodScreen.NORM
+    }
+
+    private fun updateNormEditor(block: (NormEditorState) -> NormEditorState) {
+        val editor = normUi.editor ?: return
+        normUi = normUi.copy(editor = block(editor))
+    }
+
+    fun changeNormName(text: String) {
+        updateNormEditor { it.copy(name = text.take(NORM_NAME_MAX)) }
+    }
+
+    fun selectNormColor(color: Int) {
+        if (color !in NORM_COLORS) return
+        updateNormEditor { it.copy(color = color) }
+    }
+
+    fun changeNormProtein(text: String) {
+        updateNormEditor { it.copy(proteinText = cleanNormGramsInput(text)) }
+    }
+
+    fun changeNormFat(text: String) {
+        updateNormEditor { it.copy(fatText = cleanNormGramsInput(text)) }
+    }
+
+    fun changeNormCarbs(text: String) {
+        updateNormEditor { it.copy(carbsText = cleanNormGramsInput(text)) }
+    }
+
+    fun stepNormMacro(index: Int, direction: Int) {
+        updateNormEditor { editor ->
+            when (index) {
+                0 -> editor.copy(proteinText = stepNormGrams(editor.proteinText, direction))
+                1 -> editor.copy(fatText = stepNormGrams(editor.fatText, direction))
+                2 -> editor.copy(carbsText = stepNormGrams(editor.carbsText, direction))
+                else -> editor
+            }
+        }
+    }
+
+    fun selectNormMealList(id: String) {
+        updateNormEditor { it.copy(mealListId = id) }
+    }
+
+    fun openNormScheduleSheet() {
+        updateNormEditor { if (it.scheduleSheet) it else it.copy(scheduleSheet = true) }
+    }
+
+    fun closeNormScheduleSheet() {
+        updateNormEditor { it.copy(scheduleSheet = false) }
+    }
+
+    fun selectNormDays(days: NormDays) {
+        updateNormEditor { it.copy(days = days, scheduleSheet = false) }
+    }
+
+    fun askNormDelete() {
+        updateNormEditor { if (it.editId == null) it else it.copy(deleteAsk = true) }
+    }
+
+    fun cancelNormDelete() {
+        updateNormEditor { it.copy(deleteAsk = false) }
+    }
+
+    fun openNormUnsaved() {
+        updateNormEditor { if (it.unsavedAsk) it else it.copy(unsavedAsk = true) }
+    }
+
+    fun closeNormUnsaved() {
+        updateNormEditor { it.copy(unsavedAsk = false) }
+    }
+
+    /** Closes the norm editor and returns to the screen it was opened from. */
+    fun normEditorDone() {
+        val editor = normUi.editor ?: return
+        when (editor.origin) {
+            NormOrigin.SETUP -> {
+                normUi = normUi.copy(editor = null, mealEditor = null)
+                screen = FoodScreen.SETUP
+            }
+            NormOrigin.SETUP_CHECK -> {
+                normUi = normUi.copy(editor = null, mealEditor = null)
+                screen = FoodScreen.SETUP_CHECK
+            }
+            NormOrigin.SETTINGS -> {
+                normUi = normUi.copy(editor = null, mealEditor = null)
+                screen = FoodScreen.SETTINGS
+            }
+            NormOrigin.PICK -> {
+                val fromSettings = normUi.pickFrom == NormPickFrom.SETTINGS
+                normUi = normUi.copy(
+                    editor = null,
+                    mealEditor = null,
+                    pickOpen = true,
+                    pickChoice = null,
+                    pickNormSaved = false,
+                )
+                screen = if (fromSettings) FoodScreen.SETTINGS else FoodScreen.FIRST
+            }
+        }
+    }
+
+    /** Closes the norm editor after its save; from the picker sheet the new norm is chosen. */
+    fun finishNormSave(id: String) {
+        val editor = normUi.editor ?: return
+        if (editor.origin == NormOrigin.PICK) {
+            val fromSettings = normUi.pickFrom == NormPickFrom.SETTINGS
+            normUi = normUi.copy(
+                editor = null,
+                mealEditor = null,
+                pickOpen = true,
+                pickChoice = id,
+                pickNormSaved = false,
+            )
+            screen = if (fromSettings) FoodScreen.SETTINGS else FoodScreen.FIRST
+        } else {
+            normUi = normUi.copy(editor = null, mealEditor = null)
+            screen = when (editor.origin) {
+                NormOrigin.SETUP, NormOrigin.SETUP_CHECK -> FoodScreen.SETUP_CHECK
+                else -> FoodScreen.SETTINGS
+            }
+        }
+    }
+
+    fun finishNormDelete() {
+        normEditorDone()
+    }
+
+    fun finishSetupConfirm() {
+        normUi = normUi.copy(setupFromSettings = false, editor = null, mealEditor = null)
+        screen = FoodScreen.DIARY
+        followToday = true
+        selectedDay = null
+    }
+
+    fun openNewMealList(origin: MealListOrigin, language: String) {
+        if (normUi.mealEditor != null) return
+        normUi = normUi.copy(mealEditor = newMealListEditor(origin, language))
+        screen = FoodScreen.MEAL_LIST
+    }
+
+    fun openMealListEdit(list: MealList, origin: MealListOrigin) {
+        if (normUi.mealEditor != null) return
+        normUi = normUi.copy(mealEditor = mealListEditorOf(list, origin))
+        screen = FoodScreen.MEAL_LIST
+    }
+
+    private fun updateMealEditor(block: (MealListEditorState) -> MealListEditorState) {
+        val editor = normUi.mealEditor ?: return
+        normUi = normUi.copy(mealEditor = block(editor))
+    }
+
+    fun changeMealListName(text: String) {
+        updateMealEditor { it.copy(name = text.take(MealList.MAX_MEAL_NAME)) }
+    }
+
+    fun applyMealListPreset(count: Int, language: String) {
+        updateMealEditor { mealListWithPreset(it, count, language) }
+    }
+
+    fun changeMealListRow(id: String, text: String) {
+        updateMealEditor { mealListWithRowText(it, id, text) }
+    }
+
+    fun removeMealListRow(id: String) {
+        updateMealEditor { mealListWithoutRow(it, id) }
+    }
+
+    fun moveMealListRow(from: Int, to: Int) {
+        updateMealEditor { mealListWithMovedRow(it, from, to) }
+    }
+
+    fun moveMealListRowById(id: String, delta: Int) {
+        updateMealEditor { mealListWithMovedRowById(it, id, delta) }
+    }
+
+    fun addMealListRow() {
+        updateMealEditor { mealListWithAddedRow(it) }
+    }
+
+    fun askMealListDelete() {
+        updateMealEditor { if (it.editId == null) it else it.copy(deleteAsk = true) }
+    }
+
+    fun cancelMealListDelete() {
+        updateMealEditor { it.copy(deleteAsk = false) }
+    }
+
+    fun openMealListUnsaved() {
+        updateMealEditor { if (it.unsavedAsk) it else it.copy(unsavedAsk = true) }
+    }
+
+    fun closeMealListUnsaved() {
+        updateMealEditor { it.copy(unsavedAsk = false) }
+    }
+
+    fun mealListEditorDone() {
+        val editor = normUi.mealEditor ?: return
+        normUi = normUi.copy(mealEditor = null)
+        screen = if (editor.origin == MealListOrigin.NORM) FoodScreen.NORM else FoodScreen.SETTINGS
+    }
+
+    fun finishMealListSave(id: String) {
+        val editor = normUi.mealEditor ?: return
+        if (editor.origin == MealListOrigin.NORM) {
+            val norm = normUi.editor
+            normUi = normUi.copy(
+                mealEditor = null,
+                editor = norm?.copy(mealListId = id),
+            )
+            screen = FoodScreen.NORM
+        } else {
+            normUi = normUi.copy(mealEditor = null)
+            screen = FoodScreen.SETTINGS
+        }
+    }
+
+    fun finishMealListDelete() {
+        val editor = normUi.mealEditor ?: return
+        if (editor.origin == MealListOrigin.NORM) {
+            val norm = normUi.editor
+            val deletedId = editor.editId
+            normUi = normUi.copy(
+                mealEditor = null,
+                editor = if (norm != null && norm.mealListId == deletedId) {
+                    norm.copy(mealListId = null)
+                } else {
+                    norm
+                },
+            )
+            screen = FoodScreen.NORM
+        } else {
+            normUi = normUi.copy(mealEditor = null)
+            screen = FoodScreen.SETTINGS
         }
     }
 
@@ -736,6 +1092,7 @@ class FoodState(
         savePortion(portion),
         saveNumbers(numbers),
         saveOwn(own),
+        saveNormUi(normUi),
     )
 
     companion object {
@@ -800,6 +1157,7 @@ class FoodState(
                 portion = restorePortion(values.getOrNull(17) as? List<*>),
                 numbers = restoreNumbers(values.getOrNull(18) as? List<*>),
                 own = restoreOwn(values.getOrNull(19) as? List<*>),
+                normUi = restoreNormUi(values.getOrNull(20)),
             )
         }
     }

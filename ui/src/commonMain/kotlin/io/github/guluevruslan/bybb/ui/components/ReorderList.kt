@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -73,6 +75,9 @@ data class ReorderItem(
     val move: FigureMove? = null,
     val removable: Boolean = true,
     val checked: Boolean? = null,
+    val label: String = name,
+    val placeholder: String = "",
+    val editDescription: String = "",
 )
 
 private class DragSession {
@@ -104,6 +109,9 @@ fun ReorderList(
     nameFontSize: TextUnit = 16.sp,
     nameLineHeight: TextUnit = 21.6.sp,
     onToggle: ((id: String) -> Unit)? = null,
+    editable: Boolean = false,
+    onRename: ((id: String, text: String) -> Unit)? = null,
+    removeIcon: BybbIconKind = BybbIconKind.BIN,
 ) {
     val colors = BybbTheme.colors
     val density = LocalDensity.current
@@ -119,6 +127,7 @@ fun ReorderList(
     val currentViewport by rememberUpdatedState(viewport)
     val currentOnItem by rememberUpdatedState(onItem)
     val currentOnToggle by rememberUpdatedState(onToggle)
+    val currentOnRename by rememberUpdatedState(onRename)
 
     LaunchedEffect(items) {
         holder.session?.cancelled = true
@@ -190,12 +199,12 @@ fun ReorderList(
                     animatedShift
                 }
                 val number = displayedIndex(index, reorder.dragged, reorder.target) + 1
-                val removeLabel = stringResource(Res.string.reorder_remove, item.name)
+                val removeLabel = stringResource(Res.string.reorder_remove, item.label)
                 val shape = if (isDragged) RoundedCornerShape(14.dp) else RoundedCornerShape(0.dp)
                 val handle: @Composable () -> Unit = {
                     val positionLabel = stringResource(
                         Res.string.reorder_position,
-                        item.name,
+                        item.label,
                         index + 1,
                         items.size,
                     )
@@ -387,6 +396,15 @@ fun ReorderList(
                                 }
                             }
                         }
+                    } else if (editable && currentOnRename != null) {
+                        val rename = currentOnRename
+                        EditableNameField(
+                            value = item.name,
+                            onValueChange = { text -> rename?.invoke(item.id, text) },
+                            placeholder = item.placeholder,
+                            description = item.editDescription,
+                            modifier = Modifier.weight(1f),
+                        )
                     } else {
                         val tapItem = currentOnItem
                         if (tapItem != null) {
@@ -422,15 +440,15 @@ fun ReorderList(
                     if (item.removable) {
                         Box(
                             modifier = Modifier
-                                .size(width = 44.dp, height = 48.dp)
+                                .size(width = 48.dp, height = 48.dp)
                                 .clickable(role = Role.Button) { currentOnRemove(item.id) }
                                 .semantics { contentDescription = removeLabel },
                             contentAlignment = Alignment.Center,
                         ) {
                             BybbIcon(
-                                icon = BybbIconKind.BIN,
+                                icon = removeIcon,
                                 contentDescription = null,
-                                size = 22.dp,
+                                size = 24.dp,
                                 color = colors.destructiveText,
                             )
                         }
@@ -443,6 +461,55 @@ fun ReorderList(
 }
 
 private val CheckBorderColor = Color(0xFF8B8D92)
+
+@Composable
+private fun EditableNameField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    description: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    val textStyle = TextStyle(
+        fontFamily = typography.bodyFont,
+        fontWeight = FontWeight.W600,
+        fontSize = 16.sp,
+        lineHeight = 21.6.sp,
+    )
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.field)
+            .semantics { if (description.isNotEmpty()) contentDescription = description },
+        textStyle = textStyle.copy(color = colors.text),
+        singleLine = true,
+        cursorBrush = SolidColor(colors.primaryText),
+        decorationBox = { innerTextField ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = textStyle,
+                        color = colors.secondaryText,
+                        maxLines = 1,
+                    )
+                }
+                innerTextField()
+            }
+        },
+    )
+}
 
 @Composable
 private fun RowScope.ReorderRowLeading(

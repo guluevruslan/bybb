@@ -323,12 +323,14 @@ class FoodAppTest {
             assertTrue(h.scene.nodes().any { it.text().startsWith("С нормой") })
             assertTrue(h.scene.nodes().any { it.text().startsWith("Без нормы") })
 
-            // The norm branch only shows the not-ready message until T96.
+            // The norm branch opens the first setup step until T96.
             h.clickText("С нормой", prefix = true)
-            h.waitUntil { h.scene.nodes().any { it.text() == "Этот экран ещё не готов" } }
+            h.waitUntil { h.scene.nodes().any { it.text() == "Ваша норма" } }
             assertNull(h.food.modeFlow.value)
-            assertNull(h.state.food.screen)
-            assertTrue(h.scene.nodes().any { it.text() == "Как вести дневник?" })
+            assertEquals(FoodScreen.SETUP, h.state.food.screen)
+            h.state.back()
+            h.clock.settle(h.scene)
+            h.waitUntil { h.scene.nodes().any { it.text() == "Как вести дневник?" } }
 
             h.clock.settle(h.scene)
             h.clickText("Без нормы", prefix = true)
@@ -593,11 +595,11 @@ class FoodAppTest {
 
             plain.clickSwitch("Считать по норме")
             plain.waitUntil {
-                plain.scene.nodes().any { it.text() == "Этот экран ещё не готов" }
+                plain.scene.nodes().any { it.text() == "Ваша норма" }
             }
             assertTrue(plain.food.calls.isEmpty())
             assertEquals(FoodMode.PLAIN, plain.food.modeFlow.value)
-            assertEquals(ToggleableState.Off, plain.switchState("Считать по норме"))
+            assertEquals(FoodScreen.SETUP, plain.state.food.screen)
         } finally {
             plain.close()
         }
@@ -612,7 +614,12 @@ class FoodAppTest {
             norm.waitUntil { norm.scene.nodes().any { it.text() == "Настройка питания" } }
             norm.clock.settle(norm.scene)
             assertEquals(ToggleableState.On, norm.switchState("Считать по норме"))
-            assertTrue(norm.scene.nodes().none { it.text().startsWith("Приёмы пищи") })
+            assertTrue(norm.scene.nodes().any { it.text() == "Приёмы пищи" })
+            assertTrue(
+                norm.scene.nodes().none {
+                    it.text().startsWith("Приёмы пищи") && it.text() != "Приёмы пищи"
+                },
+            )
 
             norm.food.failNext = true
             norm.clickSwitch("Считать по норме")

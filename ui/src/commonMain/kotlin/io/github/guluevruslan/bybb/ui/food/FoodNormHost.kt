@@ -1,0 +1,1505 @@
+package io.github.guluevruslan.bybb.ui.food
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.core.food.MealList
+import io.github.guluevruslan.bybb.core.food.Norm
+import io.github.guluevruslan.bybb.core.food.NormDays
+import io.github.guluevruslan.bybb.core.food.defaultMeals
+import io.github.guluevruslan.bybb.data.FoodMode
+import io.github.guluevruslan.bybb.ui.components.BottomSheet
+import io.github.guluevruslan.bybb.ui.components.BybbIcon
+import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.MenuSheet
+import io.github.guluevruslan.bybb.ui.components.NumberStepper
+import io.github.guluevruslan.bybb.ui.components.PillAddChip
+import io.github.guluevruslan.bybb.ui.components.PillChip
+import io.github.guluevruslan.bybb.ui.components.PrimaryButton
+import io.github.guluevruslan.bybb.ui.components.ReorderItem
+import io.github.guluevruslan.bybb.ui.components.ReorderList
+import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.SecondaryButton
+import io.github.guluevruslan.bybb.ui.components.SheetTitle
+import io.github.guluevruslan.bybb.ui.components.TextAction
+import io.github.guluevruslan.bybb.ui.components.UnsavedChangesSheet
+import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.delete_confirm
+import io.github.guluevruslan.bybb.ui.generated.resources.food_calculate
+import io.github.guluevruslan.bybb.ui.generated.resources.food_confirm
+import io.github.guluevruslan.bybb.ui.generated.resources.food_enter_own
+import io.github.guluevruslan.bybb.ui.generated.resources.food_more_norm
+import io.github.guluevruslan.bybb.ui.generated.resources.food_new_norm
+import io.github.guluevruslan.bybb.ui.generated.resources.food_norms_section
+import io.github.guluevruslan.bybb.ui.generated.resources.food_pick_all
+import io.github.guluevruslan.bybb.ui.generated.resources.food_pick_all_sub
+import io.github.guluevruslan.bybb.ui.generated.resources.food_pick_continue
+import io.github.guluevruslan.bybb.ui.generated.resources.food_pick_norms_sub
+import io.github.guluevruslan.bybb.ui.generated.resources.food_pick_norms_title
+import io.github.guluevruslan.bybb.ui.generated.resources.food_schedule_sheet_title
+import io.github.guluevruslan.bybb.ui.generated.resources.food_setup_body
+import io.github.guluevruslan.bybb.ui.generated.resources.food_setup_check_sub
+import io.github.guluevruslan.bybb.ui.generated.resources.food_setup_check_title
+import io.github.guluevruslan.bybb.ui.generated.resources.food_setup_step1
+import io.github.guluevruslan.bybb.ui.generated.resources.food_setup_step2
+import io.github.guluevruslan.bybb.ui.generated.resources.food_setup_title
+import io.github.guluevruslan.bybb.ui.generated.resources.food_title
+import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
+import io.github.guluevruslan.bybb.ui.generated.resources.screen_not_ready
+import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+
+private fun normRgb(rgb: Int): Color =
+    Color(0xFF000000L or (rgb.toLong() and 0xFFFFFFL))
+
+/**
+ * The host of the norm screens of this task: the setup steps, the norm editor, the meal
+ * list editor and their writes. FoodHost only calls it for those screens.
+ */
+@Composable
+internal fun FoodNormHost(
+    state: FoodState,
+    source: FoodSource,
+    language: String,
+    norms: List<Norm>,
+    mealLists: List<MealList>,
+    ready: Boolean,
+    onMessage: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val notReady = stringResource(Res.string.screen_not_ready)
+    when (state.screen) {
+        FoodScreen.SETUP -> FoodSetNormScreen(
+            onBack = { state.back() },
+            onCalculate = {
+                if (ready) onMessage(notReady)
+            },
+            onOwn = {
+                if (ready) {
+                    state.openNewNorm(
+                        origin = NormOrigin.SETUP,
+                        firstMealListId = mealLists.firstOrNull()?.id,
+                        firstNorm = norms.isEmpty(),
+                        usedColors = norms.map { it.color },
+                    )
+                }
+            },
+            modifier = modifier,
+        )
+        FoodScreen.SETUP_CHECK -> FoodSetPlanHost(
+            state = state,
+            source = source,
+            language = language,
+            norms = norms,
+            mealLists = mealLists,
+            ready = ready,
+            onMessage = onMessage,
+            modifier = modifier,
+        )
+        FoodScreen.NORM -> NormEditorHost(
+            state = state,
+            source = source,
+            language = language,
+            mealLists = mealLists,
+            ready = ready,
+            onMessage = onMessage,
+            modifier = modifier,
+        )
+        FoodScreen.MEAL_LIST -> MealListEditorHost(
+            state = state,
+            source = source,
+            language = language,
+            ready = ready,
+            onMessage = onMessage,
+            modifier = modifier,
+        )
+        else -> Box(modifier.fillMaxSize().background(colors.background))
+    }
+}
+
+@Composable
+private fun NormHeader(
+    parentTitle: String,
+    onBack: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 600.dp)
+                .fillMaxWidth(),
+        ) {
+            ScreenHeader(title = parentTitle, onBack = onBack)
+        }
+    }
+}
+
+@Composable
+private fun FoodSetNormScreen(
+    onBack: () -> Unit,
+    onCalculate: () -> Unit,
+    onOwn: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .safeDrawingPadding(),
+    ) {
+        NormHeader(parentTitle = stringResource(Res.string.food_title), onBack = onBack)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column {
+                    Text(
+                        text = stringResource(Res.string.food_setup_step1),
+                        style = TextStyle(
+                            fontFamily = typography.bodyFont,
+                            fontWeight = FontWeight.W400,
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
+                        ),
+                        color = colors.secondaryText,
+                    )
+                    Text(
+                        text = stringResource(Res.string.food_setup_title),
+                        style = TextStyle(
+                            fontFamily = typography.headingFont,
+                            fontWeight = FontWeight.W800,
+                            fontSize = 42.sp,
+                            lineHeight = 42.sp,
+                        ),
+                        color = colors.text,
+                    )
+                }
+                Text(
+                    text = stringResource(Res.string.food_setup_body),
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W400,
+                        fontSize = 16.sp,
+                        lineHeight = 21.6.sp,
+                    ),
+                    color = colors.secondaryText,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SecondaryButton(
+                        text = stringResource(Res.string.food_calculate),
+                        onClick = onCalculate,
+                    )
+                    SecondaryButton(
+                        text = stringResource(Res.string.food_enter_own),
+                        onClick = onOwn,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FoodSetPlanHost(
+    state: FoodState,
+    source: FoodSource,
+    language: String,
+    norms: List<Norm>,
+    mealLists: List<MealList>,
+    ready: Boolean,
+    onMessage: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val saveFailed = stringResource(Res.string.save_changes_failed)
+    val rows = remember(norms, mealLists, language) {
+        norms.map { norm ->
+            PlanRow(
+                id = norm.id,
+                title = norm.name,
+                subtitle = normPlanSubtitle(norm, mealLists, language),
+                color = norm.color,
+            )
+        }
+    }
+    fun confirm() {
+        if (!ready || norms.isEmpty()) return
+        if (!state.beginWrite()) return
+        scope.launch {
+            try {
+                source.setMode(FoodMode.NORM)
+                state.finishSetupConfirm()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                onMessage(saveFailed)
+            } finally {
+                state.endWrite()
+            }
+        }
+    }
+    FoodSetPlanScreen(
+        rows = rows,
+        enabled = ready && norms.isNotEmpty() && !state.saving,
+        onBack = { state.back() },
+        onRow = { id ->
+            norms.firstOrNull { it.id == id }?.let { norm ->
+                state.openNormEdit(norm, NormOrigin.SETUP_CHECK)
+            }
+        },
+        onAdd = {
+            if (ready) {
+                state.openNewNorm(
+                    origin = NormOrigin.SETUP_CHECK,
+                    firstMealListId = mealLists.firstOrNull()?.id,
+                    firstNorm = norms.isEmpty(),
+                    usedColors = norms.map { it.color },
+                )
+            }
+        },
+        onConfirm = ::confirm,
+        modifier = modifier,
+    )
+}
+
+private data class PlanRow(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val color: Int,
+)
+
+@Composable
+private fun FoodSetPlanScreen(
+    rows: List<PlanRow>,
+    enabled: Boolean,
+    onBack: () -> Unit,
+    onRow: (String) -> Unit,
+    onAdd: () -> Unit,
+    onConfirm: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .safeDrawingPadding(),
+    ) {
+        NormHeader(parentTitle = stringResource(Res.string.food_title), onBack = onBack)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column {
+                    Text(
+                        text = stringResource(Res.string.food_setup_step2),
+                        style = TextStyle(
+                            fontFamily = typography.bodyFont,
+                            fontWeight = FontWeight.W400,
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
+                        ),
+                        color = colors.secondaryText,
+                    )
+                    Text(
+                        text = stringResource(Res.string.food_setup_check_title),
+                        style = TextStyle(
+                            fontFamily = typography.headingFont,
+                            fontWeight = FontWeight.W800,
+                            fontSize = 42.sp,
+                            lineHeight = 42.sp,
+                        ),
+                        color = colors.text,
+                    )
+                }
+                Text(
+                    text = stringResource(Res.string.food_setup_check_sub),
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W400,
+                        fontSize = 16.sp,
+                        lineHeight = 21.6.sp,
+                    ),
+                    color = colors.secondaryText,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SectionHeading(stringResource(Res.string.food_norms_section))
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        for (row in rows) {
+                            FoodNormRow(
+                                title = row.title,
+                                subtitle = row.subtitle,
+                                color = row.color,
+                                onClick = { onRow(row.id) },
+                            )
+                        }
+                    }
+                    TextAction(
+                        text = stringResource(Res.string.food_more_norm),
+                        icon = BybbIconKind.PLUS,
+                        onClick = onAdd,
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            PrimaryButton(
+                text = stringResource(Res.string.food_confirm),
+                onClick = onConfirm,
+                enabled = enabled,
+                modifier = Modifier
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth(),
+            )
+        }
+    }
+}
+
+/** One tappable row with a norm color dot, a title, a subtitle and a chevron. */
+@Composable
+internal fun FoodNormRow(
+    title: String,
+    subtitle: String,
+    color: Int?,
+    onClick: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 66.dp)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (color != null) {
+                Box(
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(normRgb(color)),
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W600,
+                        fontSize = 16.sp,
+                        lineHeight = 21.6.sp,
+                    ),
+                    color = colors.text,
+                )
+                Text(
+                    text = subtitle,
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W400,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                    ),
+                    color = colors.secondaryText,
+                )
+            }
+            BybbIcon(
+                icon = BybbIconKind.NEXT,
+                contentDescription = null,
+                size = 22.dp,
+                color = colors.text,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(colors.line),
+        )
+    }
+}
+
+@Composable
+private fun NormEditorHost(
+    state: FoodState,
+    source: FoodSource,
+    language: String,
+    mealLists: List<MealList>,
+    ready: Boolean,
+    onMessage: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val scope = rememberCoroutineScope()
+    val saveFailed = stringResource(Res.string.save_changes_failed)
+    val notReady = stringResource(Res.string.screen_not_ready)
+    val editor = state.normUi.editor
+    if (editor == null) {
+        Box(modifier.fillMaxSize().background(colors.background))
+        return
+    }
+    val pickFrom = state.normUi.pickFrom
+    val view = remember(editor, mealLists, language, pickFrom) {
+        val base = normEditorView(editor, mealLists, language)
+        if (editor.origin == NormOrigin.PICK && pickFrom == NormPickFrom.SETTINGS) {
+            base.copy(parentTitle = settingsTitleText(language))
+        } else {
+            base
+        }
+    }
+    val options = remember(editor.days, language) { scheduleOptions(editor.days, language) }
+    val deleteQuestion = remember(editor.name, language) { deleteNormQuestion(editor.name, language) }
+    val deleteNote = remember(language) { deleteNormNote(language) }
+    val unsavedSubtitle = remember(editor, language) { normUnsavedSubtitle(editor, language) }
+    val blocked = remember(editor, language) { normProblem(editor, language) }
+
+    fun saveNorm() {
+        val current = state.normUi.editor ?: return
+        if (!ready) return
+        if (normProblem(current, language) != null) return
+        val macros = normMacros(current) ?: return
+        if (!state.beginWrite()) return
+        scope.launch {
+            try {
+                var mealListId = current.mealListId
+                if (mealListId == null) {
+                    val created = source.saveMealList(
+                        MealList(
+                            id = "",
+                            name = defaultMealListName(language),
+                            meals = defaultMeals(language),
+                        ),
+                    )
+                    mealListId = created
+                    state.selectNormMealList(created)
+                }
+                val daysGiven = current.editId == null || current.days != current.baseline.days
+                val id = source.saveNorm(
+                    current.editId,
+                    current.name.trim(),
+                    current.color,
+                    macros,
+                    mealListId,
+                    current.days,
+                    daysGiven,
+                )
+                state.finishNormSave(id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                onMessage(saveFailed)
+            } finally {
+                state.endWrite()
+            }
+        }
+    }
+
+    fun deleteNorm() {
+        val current = state.normUi.editor ?: return
+        val id = current.editId ?: return
+        if (!ready) return
+        if (!state.beginWrite()) return
+        scope.launch {
+            try {
+                source.deleteNorm(id)
+                state.finishNormDelete()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                onMessage(saveFailed)
+            } finally {
+                state.endWrite()
+            }
+        }
+    }
+
+    val covered = editor.scheduleSheet || editor.deleteAsk || editor.unsavedAsk
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background),
+    ) {
+        Box(
+            modifier = if (covered) {
+                Modifier.fillMaxSize().clearAndSetSemantics {}
+            } else {
+                Modifier.fillMaxSize()
+            },
+        ) {
+            FoodNormEditorScreen(
+                view = view,
+                onBack = { state.back() },
+                onName = state::changeNormName,
+                onColor = state::selectNormColor,
+                onCalculate = { onMessage(notReady) },
+                onMacroText = { index, text ->
+                    when (index) {
+                        0 -> state.changeNormProtein(text)
+                        1 -> state.changeNormFat(text)
+                        2 -> state.changeNormCarbs(text)
+                    }
+                },
+                onMacroStep = state::stepNormMacro,
+                onMealChip = state::selectNormMealList,
+                onNewMeal = { state.openNewMealList(MealListOrigin.NORM, language) },
+                onSchedule = state::openNormScheduleSheet,
+                onDelete = state::askNormDelete,
+                onSave = ::saveNorm,
+            )
+        }
+        if (editor.scheduleSheet) {
+            BottomSheet(
+                onClose = state::closeNormScheduleSheet,
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 12.dp),
+                spacing = 8.dp,
+            ) {
+                SheetTitle(stringResource(Res.string.food_schedule_sheet_title))
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    for (option in options) {
+                        ScheduleOptionRow(
+                            option = option,
+                            onClick = {
+                                when (option.kind) {
+                                    ScheduleOptionKind.EVERY_DAY -> {
+                                        if (option.enabled) state.selectNormDays(NormDays.EveryDay)
+                                        else onMessage(notReady)
+                                    }
+                                    ScheduleOptionKind.NONE -> {
+                                        if (option.enabled) state.selectNormDays(NormDays.None)
+                                        else onMessage(notReady)
+                                    }
+                                    else -> onMessage(notReady)
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        if (editor.deleteAsk) {
+            val confirm = stringResource(Res.string.delete_confirm)
+            MenuSheet(
+                title = "",
+                actions = emptyList(),
+                danger = "",
+                question = deleteQuestion,
+                note = deleteNote,
+                confirm = confirm,
+                asking = true,
+                onAsk = {},
+                onConfirm = ::deleteNorm,
+                onClose = state::cancelNormDelete,
+            )
+        }
+        if (editor.unsavedAsk) {
+            UnsavedChangesSheet(
+                subtitle = unsavedSubtitle,
+                onSave = {
+                    state.closeNormUnsaved()
+                    saveNorm()
+                },
+                onDiscard = {
+                    state.closeNormUnsaved()
+                    state.normEditorDone()
+                },
+                onStay = state::closeNormUnsaved,
+                blocked = blocked,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ScheduleOptionRow(
+    option: ScheduleOption,
+    onClick: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 60.dp)
+                .clickable(role = Role.RadioButton, onClick = onClick)
+                .semantics { selected = option.selected }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .border(
+                        width = if (option.selected) 7.dp else 2.dp,
+                        color = if (option.selected) colors.primaryText else colors.secondaryText,
+                        shape = CircleShape,
+                    ),
+            )
+            Text(
+                text = option.title,
+                modifier = Modifier.weight(1f),
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W600,
+                    fontSize = 16.sp,
+                    lineHeight = 21.6.sp,
+                ),
+                color = if (option.enabled) colors.text else colors.secondaryText,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(colors.line),
+        )
+    }
+}
+
+@Composable
+private fun FoodNormEditorScreen(
+    view: NormEditorView,
+    onBack: () -> Unit,
+    onName: (String) -> Unit,
+    onColor: (Int) -> Unit,
+    onCalculate: () -> Unit,
+    onMacroText: (Int, String) -> Unit,
+    onMacroStep: (Int, Int) -> Unit,
+    onMealChip: (String) -> Unit,
+    onNewMeal: () -> Unit,
+    onSchedule: () -> Unit,
+    onDelete: () -> Unit,
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    val scroll = rememberScrollState()
+    val density = LocalDensity.current
+    val fontScale = density.fontScale
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .safeDrawingPadding()
+            .imePadding(),
+    ) {
+        NormHeader(parentTitle = view.parentTitle, onBack = onBack)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(scroll)
+                    .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(normRgb(view.selectedColor)),
+                    )
+                    Box(modifier = Modifier.weight(1f)) {
+                        HeadingField(
+                            value = view.name,
+                            onValueChange = onName,
+                            placeholder = view.namePlaceholder,
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    NORM_COLORS.forEachIndexed { index, color ->
+                        val description = view.colorNames.getOrElse(index) { "" }
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clickable(role = Role.RadioButton) { onColor(color) }
+                                .semantics {
+                                    contentDescription = description
+                                    selected = color == view.selectedColor
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(normRgb(color)),
+                            )
+                            if (color == view.selectedColor) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(46.dp)
+                                        .border(3.dp, colors.text, CircleShape),
+                                )
+                            }
+                        }
+                    }
+                }
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(colors.field)
+                        .padding(14.dp),
+                ) {
+                    val stacked = maxWidth < 300.dp * fontScale.coerceIn(1f, 1.6f)
+                    val number: @Composable (Modifier) -> Unit = { modifier ->
+                        Column(modifier = modifier) {
+                            Text(
+                                text = view.kcalNumber,
+                                style = TextStyle(
+                                    fontFamily = typography.headingFont,
+                                    fontWeight = FontWeight.W800,
+                                    fontSize = 48.sp,
+                                    lineHeight = 48.sp,
+                                ),
+                                color = colors.text,
+                            )
+                            Text(
+                                text = view.kcalLabel,
+                                style = TextStyle(
+                                    fontFamily = typography.bodyFont,
+                                    fontWeight = FontWeight.W400,
+                                    fontSize = 14.sp,
+                                    lineHeight = 19.sp,
+                                ),
+                                color = colors.secondaryText,
+                            )
+                        }
+                    }
+                    val button: @Composable () -> Unit = {
+                        Row(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(colors.buttonOnCard)
+                                .clickable(role = Role.Button, onClick = onCalculate)
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            BybbIcon(
+                                icon = BybbIconKind.CALC,
+                                contentDescription = null,
+                                size = 20.dp,
+                                color = colors.text,
+                            )
+                            Text(
+                                text = view.calculateText,
+                                style = TextStyle(
+                                    fontFamily = typography.bodyFont,
+                                    fontWeight = FontWeight.W700,
+                                    fontSize = 16.sp,
+                                    lineHeight = 21.6.sp,
+                                ),
+                                color = colors.text,
+                            )
+                        }
+                    }
+                    if (stacked) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            number(Modifier.fillMaxWidth())
+                            button()
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            number(Modifier.weight(1f))
+                            button()
+                        }
+                    }
+                }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    view.macros.forEachIndexed { index, field ->
+                        NumberStepper(
+                            label = field.label,
+                            labelHint = field.labelHint,
+                            value = field.value,
+                            onValueChange = { text -> onMacroText(index, text) },
+                            lessDescription = field.lessLabel,
+                            moreDescription = field.moreLabel,
+                            inputDescription = field.inputLabel,
+                            onLess = { onMacroStep(index, -1) },
+                            onMore = { onMacroStep(index, 1) },
+                            suffix = field.suffix,
+                            placeholder = field.placeholder,
+                            modifier = Modifier.padding(vertical = 5.dp),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(colors.line),
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SectionHeading(view.mealsTitle)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (chip in view.mealChips) {
+                            PillChip(
+                                text = chip.label,
+                                selected = chip.selected,
+                                onClick = { onMealChip(chip.id) },
+                            )
+                        }
+                        PillAddChip(text = view.newMealText, onClick = onNewMeal)
+                    }
+                    if (view.mealsSubtitle.isNotEmpty()) {
+                        NoteText(view.mealsSubtitle)
+                    }
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SectionHeading(view.scheduleTitle)
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 66.dp)
+                                .clickable(role = Role.Button, onClick = onSchedule)
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(1.dp),
+                            ) {
+                                Text(
+                                    text = view.scheduleRowTitle,
+                                    style = TextStyle(
+                                        fontFamily = typography.bodyFont,
+                                        fontWeight = FontWeight.W600,
+                                        fontSize = 16.sp,
+                                        lineHeight = 21.6.sp,
+                                    ),
+                                    color = colors.text,
+                                )
+                                val subtitle = view.scheduleRowSubtitle
+                                if (!subtitle.isNullOrEmpty()) {
+                                    Text(
+                                        text = subtitle,
+                                        style = TextStyle(
+                                            fontFamily = typography.bodyFont,
+                                            fontWeight = FontWeight.W400,
+                                            fontSize = 14.sp,
+                                            lineHeight = 19.sp,
+                                        ),
+                                        color = colors.secondaryText,
+                                    )
+                                }
+                            }
+                            BybbIcon(
+                                icon = BybbIconKind.NEXT,
+                                contentDescription = null,
+                                size = 22.dp,
+                                color = colors.text,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(colors.line),
+                        )
+                    }
+                }
+                val deleteText = view.deleteText
+                if (deleteText != null) {
+                    DestructiveAction(text = deleteText, onClick = onDelete)
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            PrimaryButton(
+                text = view.saveText,
+                onClick = onSave,
+                enabled = view.canSave,
+                modifier = Modifier
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MealListEditorHost(
+    state: FoodState,
+    source: FoodSource,
+    language: String,
+    ready: Boolean,
+    onMessage: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val scope = rememberCoroutineScope()
+    val saveFailed = stringResource(Res.string.save_changes_failed)
+    val editor = state.normUi.mealEditor
+    val normEditor = state.normUi.editor
+    if (editor == null) {
+        Box(modifier.fillMaxSize().background(colors.background))
+        return
+    }
+    val parentTitle = if (editor.origin == MealListOrigin.NORM) {
+        normParentTitle(normEditor?.origin ?: NormOrigin.SETTINGS, language)
+    } else {
+        settingsTitleText(language)
+    }
+    val view = remember(editor, parentTitle, language) { mealListView(editor, parentTitle, language) }
+    val unsavedSubtitle = remember(editor, language) { mealListUnsavedSubtitle(editor, language) }
+    val blocked = remember(editor, language) { mealListProblem(editor, language) }
+    val deleteQuestion = remember(editor.name, language) { deleteMealListQuestion(editor.name, language) }
+    val deleteNote = remember(language) { deleteMealListNote(language) }
+
+    fun saveMealList() {
+        val current = state.normUi.mealEditor ?: return
+        if (!ready) return
+        if (mealListProblem(current, language) != null) return
+        val list = mealListToSave(current) ?: return
+        if (!state.beginWrite()) return
+        scope.launch {
+            try {
+                val id = source.saveMealList(list)
+                state.finishMealListSave(id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                onMessage(saveFailed)
+            } finally {
+                state.endWrite()
+            }
+        }
+    }
+
+    fun deleteMealList() {
+        val current = state.normUi.mealEditor ?: return
+        val id = current.editId ?: return
+        if (!ready) return
+        if (!state.beginWrite()) return
+        scope.launch {
+            try {
+                val names = source.deleteMealList(id)
+                if (names.isEmpty()) {
+                    state.finishMealListDelete()
+                } else {
+                    state.cancelMealListDelete()
+                    onMessage(mealListUsedMessage(names, language))
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                onMessage(saveFailed)
+            } finally {
+                state.endWrite()
+            }
+        }
+    }
+
+    val covered = editor.deleteAsk || editor.unsavedAsk
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background),
+    ) {
+        Box(
+            modifier = if (covered) {
+                Modifier.fillMaxSize().clearAndSetSemantics {}
+            } else {
+                Modifier.fillMaxSize()
+            },
+        ) {
+            FoodMealListEditorScreen(
+                view = view,
+                editor = editor,
+                onBack = { state.back() },
+                onName = state::changeMealListName,
+                onPreset = { count -> state.applyMealListPreset(count, language) },
+                onRename = state::changeMealListRow,
+                onRemove = state::removeMealListRow,
+                onMove = state::moveMealListRow,
+                onMoveItem = state::moveMealListRowById,
+                onAdd = state::addMealListRow,
+                onDelete = state::askMealListDelete,
+                onSave = ::saveMealList,
+            )
+        }
+        if (editor.deleteAsk) {
+            val confirm = stringResource(Res.string.delete_confirm)
+            MenuSheet(
+                title = "",
+                actions = emptyList(),
+                danger = "",
+                question = deleteQuestion,
+                note = deleteNote,
+                confirm = confirm,
+                asking = true,
+                onAsk = {},
+                onConfirm = ::deleteMealList,
+                onClose = state::cancelMealListDelete,
+            )
+        }
+        if (editor.unsavedAsk) {
+            UnsavedChangesSheet(
+                subtitle = unsavedSubtitle,
+                onSave = {
+                    state.closeMealListUnsaved()
+                    saveMealList()
+                },
+                onDiscard = {
+                    state.closeMealListUnsaved()
+                    state.mealListEditorDone()
+                },
+                onStay = state::closeMealListUnsaved,
+                blocked = blocked,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FoodMealListEditorScreen(
+    view: MealListEditorView,
+    editor: MealListEditorState,
+    onBack: () -> Unit,
+    onName: (String) -> Unit,
+    onPreset: (Int) -> Unit,
+    onRename: (String, String) -> Unit,
+    onRemove: (String) -> Unit,
+    onMove: (Int, Int) -> Unit,
+    onMoveItem: (String, Int) -> Unit,
+    onAdd: () -> Unit,
+    onDelete: () -> Unit,
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    val scroll = rememberScrollState()
+    var viewport by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val labels = remember(editor, view.rowFallback) { mealRowLabels(editor, view.rowFallback) }
+    val rows = editor.rows.mapIndexed { index, row ->
+        ReorderItem(
+            id = row.id,
+            name = row.text,
+            removable = editor.rows.size > MealList.MIN_MEALS,
+            label = labels[index],
+            placeholder = view.mealPlaceholder,
+            editDescription = view.mealEditDescription,
+        )
+    }
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .safeDrawingPadding()
+            .imePadding(),
+    ) {
+        NormHeader(parentTitle = view.parentTitle, onBack = onBack)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(scroll)
+                    .onGloballyPositioned { viewport = it }
+                    .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                HeadingField(
+                    value = view.name,
+                    onValueChange = onName,
+                    placeholder = view.namePlaceholder,
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SectionHeading(view.presetsTitle)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (preset in view.presets) {
+                            PillChip(
+                                text = preset.label,
+                                selected = false,
+                                onClick = { onPreset(preset.count) },
+                            )
+                        }
+                    }
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    ReorderList(
+                        items = rows,
+                        onMove = onMove,
+                        onRemove = onRemove,
+                        scrollState = scroll,
+                        viewport = { viewport },
+                        onMoveItem = onMoveItem,
+                        showNumbers = false,
+                        handleLeading = true,
+                        rowMinHeight = 56.dp,
+                        nameFontSize = 16.sp,
+                        nameLineHeight = 21.6.sp,
+                        editable = true,
+                        onRename = onRename,
+                        removeIcon = BybbIconKind.MINUS,
+                    )
+                    TextAction(
+                        text = view.addText,
+                        icon = BybbIconKind.PLUS,
+                        onClick = onAdd,
+                    )
+                    NoteText(view.hint)
+                }
+                val problem = view.problem
+                if (problem != null) {
+                    ErrorText(problem)
+                }
+                val deleteText = view.deleteText
+                if (deleteText != null) {
+                    DestructiveAction(text = deleteText, onClick = onDelete)
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            PrimaryButton(
+                text = view.saveText,
+                onClick = onSave,
+                enabled = view.canSave,
+                modifier = Modifier
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth(),
+            )
+        }
+    }
+}
+
+/** The sheet with the choice of an existing norm or a new one when counting is turned on. */
+@Composable
+internal fun FoodPickNormSheet(
+    state: FoodState,
+    source: FoodSource,
+    language: String,
+    norms: List<Norm>,
+    mealLists: List<MealList>,
+    ready: Boolean,
+    onMessage: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (!state.normUi.pickOpen) return
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    val scope = rememberCoroutineScope()
+    val saveFailed = stringResource(Res.string.save_changes_failed)
+    val ui = state.normUi
+
+    fun continuePick() {
+        val current = state.normUi
+        if (!current.pickOpen || !ready) return
+        if (!state.beginWrite()) return
+        scope.launch {
+            try {
+                val chosenId = current.pickChoice
+                if (chosenId != null && !current.pickNormSaved) {
+                    val norm = norms.firstOrNull { it.id == chosenId }
+                    if (norm != null) {
+                        source.saveNorm(
+                            norm.id,
+                            norm.name,
+                            norm.color,
+                            norm.macros,
+                            norm.mealListId,
+                            NormDays.EveryDay,
+                            true,
+                        )
+                        state.markPickNormSaved()
+                    }
+                }
+                source.setMode(FoodMode.NORM)
+                state.finishPickNorm()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                onMessage(saveFailed)
+            } finally {
+                state.endWrite()
+            }
+        }
+    }
+
+    BottomSheet(
+        onClose = state::closePickNorm,
+        modifier = modifier,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 20.dp),
+        spacing = 12.dp,
+    ) {
+        Text(
+            text = stringResource(Res.string.food_pick_norms_title),
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W700,
+                fontSize = 20.sp,
+                lineHeight = 27.sp,
+            ),
+            color = colors.text,
+        )
+        Text(
+            text = stringResource(Res.string.food_pick_norms_sub),
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W400,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = colors.secondaryText,
+        )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            PickNormRow(
+                title = stringResource(Res.string.food_pick_all),
+                subtitle = stringResource(Res.string.food_pick_all_sub),
+                selected = ui.pickChoice == null,
+                color = null,
+                onClick = { state.selectPickNorm(null) },
+            )
+            for (norm in norms) {
+                PickNormRow(
+                    title = norm.name,
+                    subtitle = pickNormSubtitle(norm, language),
+                    selected = ui.pickChoice == norm.id,
+                    color = norm.color,
+                    onClick = { state.selectPickNorm(norm.id) },
+                )
+            }
+        }
+        TextAction(
+            text = stringResource(Res.string.food_new_norm),
+            icon = BybbIconKind.PLUS,
+            onClick = {
+                if (ready) {
+                    state.openNewNorm(
+                        origin = NormOrigin.PICK,
+                        firstMealListId = mealLists.firstOrNull()?.id,
+                        firstNorm = norms.isEmpty(),
+                        usedColors = norms.map { it.color },
+                    )
+                }
+            },
+        )
+        PrimaryButton(
+            text = stringResource(Res.string.food_pick_continue),
+            onClick = ::continuePick,
+            enabled = ready && !state.saving,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun PickNormRow(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    color: Int?,
+    onClick: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 60.dp)
+                .clickable(role = Role.RadioButton, onClick = onClick)
+                .semantics { this.selected = selected }
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .border(
+                        width = if (selected) 7.dp else 2.dp,
+                        color = if (selected) colors.primaryText else colors.secondaryText,
+                        shape = CircleShape,
+                    ),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W600,
+                        fontSize = 16.sp,
+                        lineHeight = 21.6.sp,
+                    ),
+                    color = colors.text,
+                )
+                Text(
+                    text = subtitle,
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W400,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                    ),
+                    color = colors.secondaryText,
+                )
+            }
+            if (color != null) {
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .clip(CircleShape)
+                        .background(normRgb(color)),
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(colors.line),
+        )
+    }
+}
