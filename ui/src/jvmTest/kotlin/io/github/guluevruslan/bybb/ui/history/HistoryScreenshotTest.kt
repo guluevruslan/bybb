@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.ui.history
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.intl.Locale
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
@@ -10,6 +11,14 @@ import io.github.guluevruslan.bybb.data.FinishedWorkout
 import io.github.guluevruslan.bybb.data.HistoryWorkout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
+import io.github.guluevruslan.bybb.ui.components.MenuSheet
+import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.delete_confirm
+import io.github.guluevruslan.bybb.ui.generated.resources.delete_workout
+import io.github.guluevruslan.bybb.ui.generated.resources.delete_workout_note
+import io.github.guluevruslan.bybb.ui.generated.resources.delete_workout_question
+import io.github.guluevruslan.bybb.ui.generated.resources.menu_finished_workout_title
+import io.github.guluevruslan.bybb.ui.home.formatDate
 import io.github.guluevruslan.bybb.ui.summary.SummaryScreen
 import io.github.guluevruslan.bybb.ui.summary.summaryState
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
@@ -18,6 +27,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.UtcOffset
 import java.util.Locale as JavaLocale
 import kotlin.test.Test
+import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -208,14 +218,65 @@ class HistoryScreenshotTest {
             onDone = {},
             onNote = {},
             onBack = {},
+            onMenu = {},
         )
+    }
+
+    @Composable
+    private fun PastWorkoutDeleteContent() {
+        val state = summaryState(
+            workout = finishedPastWorkout(),
+            best = mapOf("row" to 60_000, "plank" to 75),
+            library = ExerciseLibrary(),
+            language = Locale.current.language,
+            today = today,
+            fromHistory = true,
+        )
+        Box {
+            SummaryScreen(
+                state = state,
+                onDone = {},
+                onNote = {},
+                onBack = {},
+                onMenu = {},
+            )
+            MenuSheet(
+                title = stringResource(
+                    Res.string.menu_finished_workout_title,
+                    "Спина и ноги",
+                    formatDate(LocalDate(2026, 12, 24), today),
+                ),
+                actions = emptyList(),
+                danger = stringResource(Res.string.delete_workout),
+                question = stringResource(Res.string.delete_workout_question),
+                note = stringResource(Res.string.delete_workout_note),
+                confirm = stringResource(Res.string.delete_confirm),
+                asking = true,
+                onAsk = {},
+                onConfirm = {},
+                onClose = {},
+            )
+        }
     }
 
     @Test
     fun pastWorkoutRu() = screenshots(
         name = "past-workout-ru",
-        screens = listOf(TestScreen.NORMAL, TestScreen.BIG_FONT),
+        screens = listOf(
+            TestScreen.NORMAL,
+            TestScreen.NORMAL_DARK,
+            TestScreen.BIG_FONT,
+            TestScreen.LANDSCAPE,
+        ),
     ) {
         PastWorkoutContent()
+    }
+
+    @Test
+    fun pastWorkoutDeleteRu() = screenshots(
+        name = "past-workout-delete-ru",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        PastWorkoutDeleteContent()
     }
 }

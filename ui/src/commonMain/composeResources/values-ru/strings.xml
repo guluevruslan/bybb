@@ -173,6 +173,10 @@
     <string name="delete_program_question">Удалить программу «%1$s»?</string>
     <string name="delete_program_note">Прошлые тренировки останутся в истории.</string>
     <string name="delete_confirm">Удалить</string>
+    <string name="menu_finished_workout_title">%1$s, %2$s</string>
+    <string name="delete_workout">Удалить тренировку</string>
+    <string name="delete_workout_question">Удалить тренировку?</string>
+    <string name="delete_workout_note">Она исчезнет из истории и статистики.</string>
     <string name="save_changes_failed">Не удалось сохранить изменения</string>
     <string name="edit_program">Изменить программу</string>
     <string name="reorder_hint">Потяните за значок, чтобы сменить порядок.</string>

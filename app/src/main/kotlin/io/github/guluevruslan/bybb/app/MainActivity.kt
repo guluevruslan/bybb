@@ -231,6 +231,10 @@ class MainActivity : ComponentActivity() {
                     override suspend fun setNote(workoutId: String, note: String) {
                         app.workouts.setNote(workoutId, note)
                     }
+
+                    override suspend fun deleteFinished(id: String) {
+                        app.workouts.deleteFinished(id)
+                    }
                 }
             }
             BackHandler(enabled = state.canGoBack) { state.back() }

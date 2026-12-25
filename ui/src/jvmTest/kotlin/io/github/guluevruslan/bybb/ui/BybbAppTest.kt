@@ -4547,6 +4547,13 @@ class BybbAppTest {
             if (workout.id != workoutId) throw IllegalArgumentException("No running workout $workoutId")
             publish(workout.copy(note = note.trim()))
         }
+
+        override suspend fun deleteFinished(id: String) {
+            val finished = finishedFlow.value
+            if (finished?.id == id) {
+                finishedFlow.value = null
+            }
+        }
     }
 
     private val workoutNow = Instant.parse("2026-12-24T18:24:00Z")

@@ -163,6 +163,10 @@
     <string name="delete_program_question">Delete “%1$s”?</string>
     <string name="delete_program_note">Past workouts stay in the history.</string>
     <string name="delete_confirm">Delete</string>
+    <string name="menu_finished_workout_title">%1$s, %2$s</string>
+    <string name="delete_workout">Delete workout</string>
+    <string name="delete_workout_question">Delete the workout?</string>
+    <string name="delete_workout_note">It will disappear from the history and statistics.</string>
     <string name="save_changes_failed">Could not save the changes</string>
     <string name="edit_program">Edit program</string>
     <string name="reorder_hint">Drag the handle to change the order.</string>

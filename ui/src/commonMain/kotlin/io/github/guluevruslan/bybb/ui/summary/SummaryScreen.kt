@@ -73,6 +73,7 @@ fun SummaryScreen(
     onNote: () -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    onMenu: (() -> Unit)? = null,
 ) {
     val colors = BybbTheme.colors
     Box(
@@ -103,7 +104,7 @@ fun SummaryScreen(
                                 .widthIn(max = contentWidth)
                                 .fillMaxWidth(),
                         ) {
-                            SummaryHeader(state, onBack)
+                            SummaryHeader(state, onBack, onMenu)
                             SummaryContent(state, onNote)
                         }
                     }
@@ -116,7 +117,7 @@ fun SummaryScreen(
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        SummaryHeader(state, onBack)
+                        SummaryHeader(state, onBack, onMenu)
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -157,7 +158,11 @@ fun SummaryScreen(
 }
 
 @Composable
-private fun SummaryHeader(state: SummaryState, onBack: (() -> Unit)?) {
+private fun SummaryHeader(
+    state: SummaryState,
+    onBack: (() -> Unit)?,
+    onMenu: (() -> Unit)?,
+) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     val dark = colors == DarkBybbColors
@@ -194,6 +199,7 @@ private fun SummaryHeader(state: SummaryState, onBack: (() -> Unit)?) {
             ScreenHeader(
                 title = stringResource(Res.string.history),
                 onBack = onBack,
+                onMenu = onMenu,
                 color = textColor,
             )
         }

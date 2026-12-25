@@ -266,6 +266,40 @@ class WorkoutRepository(
         workoutDao.cancelWorkout(workoutId)
     }
 
+    suspend fun deleteFinished(workoutId: String) {
+        workoutDao.deleteFinishedWorkout(workoutId)
+    }
+
+    suspend fun setFinishedMinutes(workoutId: String, minutes: Int) {
+        workoutDao.setFinishedWorkoutMinutes(workoutId, minutes)
+    }
+
+    suspend fun addFinishedSet(
+        itemId: String,
+        kind: SetKind,
+        values: SetValues,
+        warmUp: Boolean,
+    ): String = workoutDao.addFinishedWorkoutSet(itemId, kind, values, warmUp, newId)
+
+    suspend fun correctFinishedSet(
+        setId: String,
+        kind: SetKind,
+        values: SetValues,
+        warmUp: Boolean,
+    ) {
+        workoutDao.correctFinishedWorkoutSet(setId, kind, values, warmUp)
+    }
+
+    suspend fun setFinishedActivity(itemId: String, seconds: Int) {
+        workoutDao.setFinishedActivity(itemId, seconds, newId)
+    }
+
+    suspend fun deleteFinishedSet(setId: String): Boolean =
+        workoutDao.deleteFinishedWorkoutSet(setId)
+
+    suspend fun addFinishedItem(workoutId: String, exerciseId: String): String =
+        workoutDao.addFinishedWorkoutItem(workoutId, exerciseId, newId)
+
     suspend fun setExerciseNote(exerciseId: String, note: String) {
         if (note.isBlank()) {
             exerciseDao.deleteNote(exerciseId)

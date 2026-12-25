@@ -180,6 +180,7 @@ class EditWorkoutTest {
         override suspend fun pauseActivity(itemId: String) = error("Not used")
         override suspend fun addActivityMinutes(itemId: String, minutes: Int) = error("Not used")
         override suspend fun logActivity(itemId: String): WorkoutSet? = error("Not used")
+        override suspend fun deleteFinished(id: String) = error("Not used")
     }
 
     private val noProgramActions = object : ProgramActions {
