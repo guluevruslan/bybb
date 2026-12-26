@@ -32,6 +32,14 @@ kotlin {
     }
 
     sourceSets {
+        jvmMain {
+            kotlin.srcDir("src/jcaMain/kotlin")
+        }
+        if (hasAndroid) {
+            getByName("androidMain") {
+                kotlin.srcDir("src/jcaMain/kotlin")
+            }
+        }
         commonMain.dependencies {
             api(project(":core"))
             api(libs.androidx.room3.runtime)
