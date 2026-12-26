@@ -204,7 +204,7 @@ class FoodNormMappingTest {
     fun scheduleSheetOffersEveryChoiceAndDraftsEachRule() {
         val options = scheduleOptions(NormDays.EveryDay, "ru")
         assertEquals(
-            listOf("Каждый день", "Дни недели", "По тренировкам", "Свои даты", "Без расписания"),
+            listOf("Каждый день", "По тренировкам", "Дни недели", "Свои даты", "Без расписания"),
             options.map { it.title },
         )
         assertEquals(listOf(true, true, true, true, true), options.map { it.enabled })
@@ -214,7 +214,7 @@ class FoodNormMappingTest {
         assertTrue(none.last().selected)
         assertTrue(none.first().enabled)
         assertEquals(
-            listOf("Every day", "Weekdays", "By training days", "By dates", "No schedule"),
+            listOf("Every day", "By training days", "Weekdays", "By dates", "No schedule"),
             scheduleOptions(NormDays.None, "en").map { it.title },
         )
 
@@ -272,12 +272,37 @@ class FoodNormMappingTest {
             candidateId = carbs.id,
             language = "ru",
         )
-        assertEquals(listOf("День тренировки", "День отдыха"), trainingDay.map { it.label })
+        assertEquals(listOf("В дни тренировок", "В дни отдыха"), trainingDay.map { it.label })
         assertEquals(listOf(true, false), trainingDay.map { it.selected })
         assertEquals(usual, trainingDay[0].taken)
-        assertEquals("День тренировки, занят: Обычная", trainingDay[0].description)
-        assertEquals("День отдыха, занят: Обычная", trainingDay[1].description)
+        assertEquals("В дни тренировок, занят: Обычная", trainingDay[0].description)
+        assertEquals("В дни отдыха, занят: Обычная", trainingDay[1].description)
         assertEquals(listOf(usual), takenNorms(trainingDay))
+
+        val freeTraining = trainingScheduleCells(
+            draft = ScheduleDraft(kind = ScheduleOptionKind.BY_TRAINING),
+            norms = emptyList(),
+            today = today,
+            isTraining = noTraining,
+            candidateId = null,
+            language = "en",
+        )
+        assertEquals(listOf("On training days", "On rest days"), freeTraining.map { it.label })
+        assertEquals(listOf("On training days", "On rest days"), freeTraining.map { it.description })
+        assertNull(freeTraining[0].taken)
+        assertNull(freeTraining[1].taken)
+        assertEquals("свободно", scheduleOwnerText(null, "ru"))
+        assertEquals("free", scheduleOwnerText(null, "en"))
+        assertEquals("сейчас «Обычная»", scheduleOwnerText(usual, "ru"))
+        assertEquals("now “Обычная”", scheduleOwnerText(usual, "en"))
+        assertEquals(
+            listOf("сейчас «Обычная»", "сейчас «Высокие жиры»"),
+            scheduleLegendTexts(takenNorms(week), "ru"),
+        )
+        assertEquals(
+            listOf("now “Обычная”", "now “Высокие жиры”"),
+            scheduleLegendTexts(takenNorms(week), "en"),
+        )
 
         val datesDraft = ScheduleDraft(
             kind = ScheduleOptionKind.DATES,
@@ -369,8 +394,6 @@ class FoodNormMappingTest {
         assertEquals("Give days to \"Training\"", clashGiveText("Training", "en"))
         assertEquals("Выбрать другие дни", clashOtherText("ru"))
         assertEquals("Choose other days", clashOtherText("en"))
-        assertEquals("Уже заняты:", scheduleTakenTitle("ru"))
-        assertEquals("Already taken:", scheduleTakenTitle("en"))
     }
 
     @Test

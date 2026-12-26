@@ -684,10 +684,7 @@
     <string name="food_meal_list_delete">Delete list</string>
     <string name="food_new_meal_list">New list</string>
     <string name="food_norm_chip_new">New</string>
-    <string name="food_schedule_sheet_title">Schedule</string>
-    <string name="food_schedule_weekdays">By weekdays</string>
-    <string name="food_schedule_training">By training days</string>
-    <string name="food_schedule_dates">By dates</string>
+    <string name="food_schedule_sheet_title">When the norm applies</string>
     <string name="food_own_food_empty">Nothing yet</string>
     <string name="food_stats_title">Totals</string>
     <string name="food_stats_week">Week</string>

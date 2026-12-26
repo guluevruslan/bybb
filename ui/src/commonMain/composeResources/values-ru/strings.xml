@@ -710,10 +710,7 @@
     <string name="food_meal_list_delete">Удалить список</string>
     <string name="food_new_meal_list">Новый список</string>
     <string name="food_norm_chip_new">Новый</string>
-    <string name="food_schedule_sheet_title">Расписание</string>
-    <string name="food_schedule_weekdays">По дням недели</string>
-    <string name="food_schedule_training">По тренировкам</string>
-    <string name="food_schedule_dates">По датам</string>
+    <string name="food_schedule_sheet_title">Когда действует норма</string>
     <string name="food_own_food_empty">Пока ничего</string>
     <string name="food_stats_title">Итоги</string>
     <string name="food_stats_week">Неделя</string>

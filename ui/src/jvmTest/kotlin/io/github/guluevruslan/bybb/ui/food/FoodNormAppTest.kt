@@ -970,7 +970,7 @@ class FoodNormAppTest {
                 ScheduleDraft(ScheduleOptionKind.WEEKDAYS, weekdays = setOf(DayOfWeek.FRIDAY)),
                 restored.normUi.editor?.scheduleDraft,
             )
-            h.waitForText("Расписание")
+            h.waitForText("Когда действует норма")
             assertTrue(restored.back())
             h.clock.settle(h.scene)
             assertFalse(assertNotNull(restored.normUi.editor).scheduleSheet)
@@ -1157,12 +1157,13 @@ class FoodNormAppTest {
             h.waitForDesc("Название нормы")
             h.waitForTextContaining("Пн, Ср")
             h.clickClickableContaining("Дни недели")
-            h.waitForText("Расписание")
+            h.waitForText("Когда действует норма")
             h.waitForText("Каждый день")
             h.waitForText("По тренировкам")
             h.waitForText("Свои даты")
             h.waitForText("Без расписания")
-            h.waitForText("Уже заняты:")
+            h.waitForText("сейчас «Обычная»")
+            h.waitForText("сейчас «Высокие жиры»")
             h.waitForDesc("Вторник, занят: Обычная")
             h.waitForDesc("Суббота, занят: Высокие жиры")
             // Monday and Wednesday are the norm's own days: no other norm is named.
@@ -1190,7 +1191,7 @@ class FoodNormAppTest {
             h.clickClickableContaining("Дни недели")
             h.waitForText("Готово")
             h.clickText("По тренировкам")
-            h.clickDesc("День тренировки")
+            h.clickDesc("В дни тренировок")
             assertTrue(assertNotNull(state.normUi.editor?.scheduleDraft).training)
             assertTrue(state.back())
             h.clock.settle(h.scene)
@@ -1218,20 +1219,27 @@ class FoodNormAppTest {
         try {
             h.waitForDesc("Название нормы")
             h.clickClickableContaining("Дни недели")
-            h.waitForText("Расписание")
+            h.waitForText("Когда действует норма")
+            h.waitForDesc("Понедельник")
+            assertFalse(h.hasDesc("В дни тренировок, занят: Обычная"))
+            assertFalse(h.hasTextContaining("В дни отдыха"))
             h.clickText("По тренировкам")
-            h.waitForDesc("День тренировки, занят: Обычная")
-            h.waitForDesc("День отдыха, занят: Обычная")
-            h.clickDesc("День тренировки, занят: Обычная")
-            h.waitForText("День тренировки")
+            h.waitForDesc("В дни тренировок, занят: Обычная")
+            h.waitForDesc("В дни отдыха, занят: Обычная")
+            assertFalse(h.hasDesc("Понедельник"))
+            h.clickDesc("В дни тренировок, занят: Обычная")
+            h.waitForTextContaining("В дни тренировок")
+            h.clickDesc("В дни отдыха, занят: Обычная")
+            assertTrue(assertNotNull(state.normUi.editor?.scheduleDraft).rest)
+            h.waitForText("Готово")
             h.clickText("Готово")
             h.waitForNoText("Готово")
             assertEquals(
-                NormDays.ByTraining(training = true, rest = false),
+                NormDays.ByTraining(training = true, rest = true),
                 state.normUi.editor?.days,
             )
             h.waitForTextContaining("По тренировкам")
-            h.waitForTextContaining("тренировки")
+            h.waitForTextContaining("тренировки и отдых")
         } finally {
             h.close()
         }
@@ -1247,7 +1255,7 @@ class FoodNormAppTest {
         try {
             h2.waitForDesc("Название нормы")
             h2.clickClickableContaining("Дни недели")
-            h2.waitForText("Расписание")
+            h2.waitForText("Когда действует норма")
             h2.clickText("Свои даты")
             h2.waitForText("Декабрь 2026")
             val previous = h2.scene.dnodeByDesc("Предыдущий месяц")
@@ -1301,7 +1309,7 @@ class FoodNormAppTest {
             h.waitForDesc("Название нормы")
             fillNorm(h, name = "Тренировка", protein = "140", fat = "55", carbs = "320")
             h.clickClickableContaining("Без расписания")
-            h.waitForText("Расписание")
+            h.waitForText("Когда действует норма")
             h.clickText("Дни недели")
             h.clickDesc("Понедельник, занят: Обычная")
             h.clickDesc("Среда, занят: Обычная")
@@ -1320,7 +1328,7 @@ class FoodNormAppTest {
             assertTrue(assertNotNull(state.normUi.editor).clashAsk)
 
             h.clickText("Выбрать другие дни")
-            h.waitForText("Расписание")
+            h.waitForText("Когда действует норма")
             h.waitForText("Готово")
             assertFalse(assertNotNull(state.normUi.editor).clashAsk)
             assertTrue(assertNotNull(state.normUi.editor).scheduleSheet)

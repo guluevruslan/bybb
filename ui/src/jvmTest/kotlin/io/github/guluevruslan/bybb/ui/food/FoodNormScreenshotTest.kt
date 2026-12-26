@@ -260,7 +260,12 @@ class FoodNormScreenshotTest {
     @Test
     fun foodDaysTraining() = screenshots(
         name = "food-days-training",
-        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+        screens = listOf(
+            TestScreen.NORMAL,
+            TestScreen.NORMAL_DARK,
+            TestScreen.NARROW,
+            TestScreen.BIG_FONT,
+        ),
     ) {
         val saturday = LocalDate(2026, 12, 26)
         val state = remember {

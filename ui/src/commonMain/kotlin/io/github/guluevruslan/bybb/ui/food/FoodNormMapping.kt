@@ -333,16 +333,16 @@ fun scheduleOptionsFor(kind: ScheduleOptionKind, language: String): List<Schedul
             selected = kind == ScheduleOptionKind.EVERY_DAY,
         ),
         ScheduleOption(
-            kind = ScheduleOptionKind.WEEKDAYS,
-            title = if (ru) "Дни недели" else "Weekdays",
-            enabled = true,
-            selected = kind == ScheduleOptionKind.WEEKDAYS,
-        ),
-        ScheduleOption(
             kind = ScheduleOptionKind.BY_TRAINING,
             title = if (ru) "По тренировкам" else "By training days",
             enabled = true,
             selected = kind == ScheduleOptionKind.BY_TRAINING,
+        ),
+        ScheduleOption(
+            kind = ScheduleOptionKind.WEEKDAYS,
+            title = if (ru) "Дни недели" else "Weekdays",
+            enabled = true,
+            selected = kind == ScheduleOptionKind.WEEKDAYS,
         ),
         ScheduleOption(
             kind = ScheduleOptionKind.DATES,
@@ -488,9 +488,9 @@ fun trainingScheduleCells(
         val date = nextTrainingDate(training, today, isTraining)
         val taken = date?.let { ownerOn(norms, it, isTraining, candidateId) }
         val label = if (training) {
-            if (ru) "День тренировки" else "Training day"
+            if (ru) "В дни тренировок" else "On training days"
         } else {
-            if (ru) "День отдыха" else "Rest day"
+            if (ru) "В дни отдыха" else "On rest days"
         }
         ScheduleDayCell(
             id = if (training) "training" else "rest",
@@ -605,9 +605,21 @@ fun clashGiveText(name: String, language: String): String {
 fun clashOtherText(language: String): String =
     if (isRussian(language)) "Выбрать другие дни" else "Choose other days"
 
-/** The legend title of the days taken by other norms. */
-fun scheduleTakenTitle(language: String): String =
-    if (isRussian(language)) "Уже заняты:" else "Already taken:"
+/** The owner of the days as words: "сейчас «Bulk»" or "свободно" when nobody owns them. */
+fun scheduleOwnerText(taken: Norm?, language: String): String =
+    if (taken == null) {
+        if (isRussian(language)) "свободно" else "free"
+    } else {
+        scheduleNowText(taken.name, language)
+    }
+
+/** One legend item text of the schedule sheet: "сейчас «Bulk»" / "now “Bulk”". */
+fun scheduleNowText(name: String, language: String): String =
+    if (isRussian(language)) "сейчас «$name»" else "now “$name”"
+
+/** The legend texts of the other norms that own shown days. */
+fun scheduleLegendTexts(norms: List<Norm>, language: String): List<String> =
+    norms.map { scheduleNowText(it.name, language) }
 
 /** Everything the norm editor shows. */
 data class NormEditorView(
