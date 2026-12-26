@@ -1,0 +1,483 @@
+package io.github.guluevruslan.bybb.data
+
+import androidx.room3.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.github.guluevruslan.bybb.core.intake.CourseEnd
+import io.github.guluevruslan.bybb.core.intake.DoseUnit
+import io.github.guluevruslan.bybb.core.intake.IntakeItem
+import io.github.guluevruslan.bybb.core.intake.IntakeKind
+import io.github.guluevruslan.bybb.core.intake.IntakePause
+import io.github.guluevruslan.bybb.core.intake.IntakePlan
+import io.github.guluevruslan.bybb.core.intake.IntakeRecord
+import io.github.guluevruslan.bybb.core.intake.IntakeReminder
+import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
+import io.github.guluevruslan.bybb.core.intake.IntakeStatus
+import io.github.guluevruslan.bybb.core.intake.IntakeTime
+import io.github.guluevruslan.bybb.core.intake.MealRelation
+import io.github.guluevruslan.bybb.core.intake.PeriodUnit
+import io.github.guluevruslan.bybb.core.intake.ReminderMode
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+
+class IntakeRepositoryTest {
+    private val day1 = LocalDate(2026, 1, 1)
+    private val day2 = LocalDate(2026, 1, 2)
+    private val day3 = LocalDate(2026, 1, 3)
+    private val day5 = LocalDate(2026, 1, 5)
+    private val day10 = LocalDate(2026, 1, 10)
+    private val day20 = LocalDate(2026, 1, 20)
+
+    private fun open(): BybbDatabase =
+        Room.inMemoryDatabaseBuilder<BybbDatabase>()
+            .setDriver(BundledSQLiteDriver())
+            .build()
+
+    private fun plan(
+        from: LocalDate,
+        start: LocalDate = from,
+        repeat: IntakeRepeat = IntakeRepeat.EveryDay,
+        end: CourseEnd = CourseEnd.Never,
+        times: List<IntakeTime> = listOf(IntakeTime(LocalTime(8, 0), 1000)),
+    ) = IntakePlan(from, start, repeat, end, times)
+
+    private fun item(
+        id: String = "",
+        name: String = "Item",
+        kind: IntakeKind = IntakeKind.SUPPLEMENT,
+        unit: DoseUnit = DoseUnit.TABLET,
+        meal: MealRelation = MealRelation.ANY,
+        plans: List<IntakePlan>,
+        pauses: List<IntakePause> = emptyList(),
+        finishedOn: LocalDate? = null,
+        reminder: IntakeReminder = IntakeReminder(),
+    ) = IntakeItem(id, name, kind, unit, meal, plans, pauses, finishedOn, reminder)
+
+    private fun record(
+        itemId: String,
+        day: LocalDate,
+        time: LocalTime = LocalTime(8, 0),
+        status: IntakeStatus = IntakeStatus.TAKEN,
+        amount: Int = 1000,
+        takenAt: LocalTime? = LocalTime(8, 5),
+    ) = IntakeRecord(itemId, day, time, status, amount, takenAt)
+
+    @Test
+    fun roundTripStoresEveryRepeatEndReminderPlanAndPause() = runTest {
+        val db = open()
+        try {
+            val repo = IntakeRepository(db)
+            val first = item(
+                id = "a",
+                name = "Magnesium",
+                kind = IntakeKind.MEDICINE,
+                unit = DoseUnit.ML,
+                meal = MealRelation.AFTER,
+                plans = listOf(
+                    plan(
+                        from = LocalDate(2026, 1, 1),
+                        repeat = IntakeRepeat.EveryDay,
+                        end = CourseEnd.Never,
+                        times = listOf(
+                            IntakeTime(LocalTime(8, 0), 500),
+                            IntakeTime(LocalTime(20, 0), 1000),
+                        ),
+                    ),
+                    plan(
+                        from = LocalDate(2026, 1, 10),
+                        repeat = IntakeRepeat.Weekdays(setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY)),
+                        end = CourseEnd.Length(10, PeriodUnit.DAY),
+                        times = listOf(IntakeTime(LocalTime(9, 15), 250)),
+                    ),
+                    plan(
+                        from = LocalDate(2026, 1, 20),
+                        start = LocalDate(2026, 1, 15),
+                        repeat = IntakeRepeat.EveryDays(3),
+                        end = CourseEnd.Length(2, PeriodUnit.WEEK),
+                        times = listOf(
+                            IntakeTime(LocalTime(7, 30), 1),
+                            IntakeTime(LocalTime(19, 30), 2),
+                        ),
+                    ),
+                    plan(
+                        from = LocalDate(2026, 2, 1),
+                        repeat = IntakeRepeat.Breaks(2, 1, PeriodUnit.DAY),
+                        end = CourseEnd.Until(LocalDate(2026, 6, 1)),
+                    ),
+                    plan(
+                        from = LocalDate(2026, 3, 1),
+                        repeat = IntakeRepeat.Breaks(2, 1, PeriodUnit.WEEK),
+                        end = CourseEnd.Length(6, PeriodUnit.MONTH),
+                    ),
+                    plan(
+                        from = LocalDate(2026, 4, 1),
+                        repeat = IntakeRepeat.Breaks(2, 1, PeriodUnit.MONTH),
+                        end = CourseEnd.Until(LocalDate(2026, 12, 31)),
+                    ),
+                    plan(
+                        from = LocalDate(2026, 5, 1),
+                        repeat = IntakeRepeat.Pack.P24_4_EMPTY,
+                        end = CourseEnd.Never,
+                        times = listOf(IntakeTime(LocalTime(21, 0), 100000000)),
+                    ),
+                ),
+                pauses = listOf(
+                    IntakePause(LocalDate(2026, 1, 3), LocalDate(2026, 1, 4)),
+                    IntakePause(LocalDate(2026, 2, 1), null),
+                ),
+                finishedOn = LocalDate(2026, 12, 31),
+                reminder = IntakeReminder(
+                    on = true,
+                    mode = ReminderMode.Repeat(90),
+                    nightRepeats = true,
+                    showName = true,
+                ),
+            )
+            val second = item(
+                id = "b",
+                name = "Water",
+                kind = IntakeKind.CONTRACEPTIVE,
+                unit = DoseUnit.TABLET,
+                meal = MealRelation.BEFORE,
+                plans = listOf(plan(LocalDate(2026, 1, 1))),
+                reminder = IntakeReminder(on = false, mode = null),
+            )
+            val third = item(
+                id = "c",
+                name = "Drops",
+                unit = DoseUnit.DROP,
+                meal = MealRelation.WITH,
+                plans = listOf(plan(LocalDate(2026, 2, 2))),
+                reminder = IntakeReminder(on = true, mode = ReminderMode.Once),
+            )
+            assertEquals("a", repo.saveItem(first))
+            assertEquals("b", repo.saveItem(second))
+            assertEquals("c", repo.saveItem(third))
+
+            assertEquals(listOf(first, second, third), repo.items.first())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun secondsOfTimesAreCut() = runTest {
+        val db = open()
+        try {
+            val repo = IntakeRepository(db)
+            val saved = item(
+                id = "a",
+                plans = listOf(
+                    plan(
+                        day1,
+                        times = listOf(IntakeTime(LocalTime(8, 15, 45), 1000)),
+                    ),
+                ),
+            )
+            repo.saveItem(saved)
+            val read = repo.items.first().single()
+            assertEquals(LocalTime(8, 15), read.plans.single().times.single().time)
+
+            repo.mark(record("a", day1, time = LocalTime(8, 15, 30), takenAt = LocalTime(9, 30, 50)))
+            val mark = repo.records(day1, day1).first().single()
+            assertEquals(LocalTime(8, 15), mark.time)
+            assertEquals(LocalTime(9, 30), mark.takenAt)
+
+            repo.clearMark("a", day1, LocalTime(8, 15, 59))
+            assertTrue(repo.records(day1, day1).first().isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun blankIdGetsNewIdAndPositionStaysOnUpdate() = runTest {
+        val db = open()
+        try {
+            val repo = IntakeRepository(db)
+            val firstId = repo.saveItem(item(name = "First", plans = listOf(plan(day1))))
+            val secondId = repo.saveItem(item(name = "Second", plans = listOf(plan(day1))))
+            assertTrue(firstId.isNotBlank())
+            assertTrue(secondId.isNotBlank())
+            assertTrue(firstId != secondId)
+
+            repo.saveItem(
+                item(
+                    id = firstId,
+                    name = "First updated",
+                    plans = listOf(plan(day1), plan(day10, times = listOf(IntakeTime(LocalTime(12, 0), 500)))),
+                ),
+            )
+            val thirdId = repo.saveItem(item(name = "Third", plans = listOf(plan(day1))))
+
+            val items = repo.items.first()
+            assertEquals(listOf(firstId, secondId, thirdId), items.map { it.id })
+            assertEquals("First updated", items[0].name)
+            assertEquals(2, items[0].plans.size)
+            assertEquals("Second", items[1].name)
+            assertEquals("Third", items[2].name)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun recordsSurviveSaveItemAndDeleteItemRemovesThem() = runTest {
+        val db = open()
+        try {
+            val repo = IntakeRepository(db)
+            repo.saveItem(item(id = "a", plans = listOf(plan(day1))))
+            val marked = record("a", day1)
+            repo.mark(marked)
+
+            repo.saveItem(
+                item(
+                    id = "a",
+                    name = "Renamed",
+                    plans = listOf(plan(day1), plan(day5)),
+                    pauses = listOf(IntakePause(day2, day3)),
+                ),
+            )
+            assertEquals(listOf(marked), repo.records(day1, day1).first())
+
+            repo.deleteItem("a")
+            assertTrue(repo.items.first().isEmpty())
+            assertTrue(repo.records(day1, day1).first().isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun markTwiceKeepsTheLastOne() = runTest {
+        val db = open()
+        try {
+            val repo = IntakeRepository(db)
+            repo.saveItem(item(id = "a", plans = listOf(plan(day1))))
+            repo.mark(record("a", day1, status = IntakeStatus.TAKEN, amount = 1000, takenAt = LocalTime(8, 5)))
+            val last = record("a", day1, status = IntakeStatus.SKIPPED, amount = 500, takenAt = null)
+            repo.mark(last)
+            assertEquals(listOf(last), repo.records(day1, day1).first())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun markAllStoresKnownItemsAndIgnoresUnknownOnes() = runTest {
+        val db = open()
+        try {
+            val repo = IntakeRepository(db)
+            repo.saveItem(item(id = "a", plans = listOf(plan(day1))))
+            val first = record("a", day1, time = LocalTime(8, 0))
+            val second = record("a", day1, time = LocalTime(20, 0), amount = 500)
+            repo.markAll(
+                listOf(
+                    first,
+                    record("missing", day1),
+                    second,
+                ),
+            )
+            repo.mark(record("missing", day1))
+            assertEquals(listOf(first, second), repo.records(day1, day1).first())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun clearMarkRemovesOnlyThatTime() = runTest {
+        val db = open()
+        try {
+            val repo = IntakeRepository(db)
+            repo.saveItem(item(id = "a", plans = listOf(plan(day1))))
+            val morning = record("a", day1, time = LocalTime(8, 0))
+            val evening = record("a", day1, time = LocalTime(20, 0))
+            repo.markAll(listOf(morning, evening))
+            repo.clearMark("a", day1, LocalTime(8, 0))
+            assertEquals(listOf(evening), repo.records(day1, day1).first())
+            repo.clearMark("missing", day1, LocalTime(8, 0))
+            assertEquals(listOf(evening), repo.records(day1, day1).first())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun recordsAreOrderedAndRangeIncludesBothBorders() = runTest {
+        val db = open()
+        try {
+            val repo = IntakeRepository(db)
+            repo.saveItem(item(id = "b", plans = listOf(plan(day1))))
+            repo.saveItem(item(id = "a", plans = listOf(plan(day1))))
+            val before = record("a", day1, time = LocalTime(8, 0))
+            val firstDayLate = record("a", day2, time = LocalTime(20, 0))
+            val firstDayEarly = record("b", day2, time = LocalTime(8, 0))
+            val firstDayEarlyOther = record("a", day2, time = LocalTime(8, 0))
+            val lastDay = record("a", day3, time = LocalTime(8, 0))
+            val after = record("a", day5, time = LocalTime(8, 0))
+            repo.markAll(listOf(after, lastDay, firstDayLate, firstDayEarly, firstDayEarlyOther, before))
+
+            assertEquals(
+                listOf(before, firstDayEarlyOther, firstDayEarly, firstDayLate),
+                repo.records(day1, day2).first(),
+            )
+            assertEquals(
+                listOf(firstDayEarlyOther, firstDayEarly, firstDayLate, lastDay),
+                repo.records(day2, day3).first(),
+            )
+            assertEquals(listOf(lastDay), repo.records(day3, day3).first())
+            assertTrue(repo.records(day10, day10).first().isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun brokenRowsAreLeftOutAndTheRestIsStillRead() = runTest {
+        val db = open()
+        try {
+            val dao = db.intakeDao()
+            val repo = IntakeRepository(db)
+            val fromDay = day1.toEpochDays().toInt()
+            dao.insertItem(validItemRow("ok", fromDay, position = 0))
+            dao.insertItem(validItemRow("bad-repeat", fromDay, position = 7))
+            dao.insertItem(validItemRow("bad-end", fromDay, position = 8))
+            dao.insertItem(validItemRow("bad-unit-plan", fromDay, position = 9))
+            dao.insertPlans(
+                listOf(
+                    validPlanRow("ok", fromDay),
+                    validPlanRow("bad-repeat", fromDay).copy(repeatKind = REPEAT_EVERY_DAYS, repeatA = 1),
+                    validPlanRow("bad-end", fromDay).copy(endKind = END_LENGTH, endUnit = null),
+                    validPlanRow("bad-unit-plan", fromDay).copy(repeatKind = REPEAT_BREAKS, repeatUnit = "NOPE"),
+                ),
+            )
+            dao.insertTimes(
+                listOf(
+                    IntakeTimeEntity("ok", fromDay, minutes = 8 * 60, amount = 1000),
+                    IntakeTimeEntity("ok", fromDay, minutes = 9 * 60, amount = 0),
+                    IntakeTimeEntity("bad-repeat", fromDay, minutes = 8 * 60, amount = 1000),
+                    IntakeTimeEntity("bad-end", fromDay, minutes = 8 * 60, amount = 1000),
+                    IntakeTimeEntity("bad-unit-plan", fromDay, minutes = 8 * 60, amount = 1000),
+                ),
+            )
+            dao.insertPauses(
+                listOf(
+                    IntakePauseEntity("ok", fromDay = day2.toEpochDays().toInt(), toDay = day3.toEpochDays().toInt()),
+                    IntakePauseEntity("ok", fromDay = day5.toEpochDays().toInt(), toDay = day3.toEpochDays().toInt()),
+                ),
+            )
+            dao.insertItem(validItemRow("bad-kind", fromDay, position = 1).copy(kind = "NOPE"))
+            dao.insertPlans(listOf(validPlanRow("bad-kind", fromDay)))
+            dao.insertItem(validItemRow("bad-unit", fromDay, position = 2).copy(unit = "NOPE"))
+            dao.insertPlans(listOf(validPlanRow("bad-unit", fromDay)))
+            dao.insertItem(validItemRow("bad-meal", fromDay, position = 3).copy(meal = "NOPE"))
+            dao.insertPlans(listOf(validPlanRow("bad-meal", fromDay)))
+            dao.insertItem(validItemRow("no-plan", fromDay, position = 4))
+            dao.insertItem(validItemRow("bad-plan", fromDay, position = 5))
+            dao.insertPlans(listOf(validPlanRow("bad-plan", fromDay)))
+            dao.insertTimes(listOf(IntakeTimeEntity("bad-plan", fromDay, minutes = 8 * 60, amount = 0)))
+            dao.insertItem(validItemRow("bad-hours", fromDay, position = 6))
+            dao.insertPlans(listOf(validPlanRow("bad-hours", fromDay)))
+            dao.insertTimes(listOf(IntakeTimeEntity("bad-hours", fromDay, minutes = 2000, amount = 1000)))
+
+            val items = repo.items.first()
+            assertEquals(listOf("ok"), items.map { it.id })
+            val ok = items.single()
+            assertEquals("Ok", ok.name)
+            assertEquals(1, ok.plans.single().times.size)
+            assertEquals(IntakeTime(LocalTime(8, 0), 1000), ok.plans.single().times.single())
+            assertEquals(listOf(IntakePause(day2, day3)), ok.pauses)
+
+            dao.putRecord(
+                IntakeRecordEntity(
+                    itemId = "ok",
+                    day = fromDay,
+                    minutes = 8 * 60,
+                    status = IntakeStatus.TAKEN.name,
+                    amount = 1000,
+                ),
+            )
+            dao.putRecord(
+                IntakeRecordEntity(
+                    itemId = "ok",
+                    day = fromDay,
+                    minutes = 9 * 60,
+                    status = "NOPE",
+                    amount = 1000,
+                ),
+            )
+            dao.putRecord(
+                IntakeRecordEntity(
+                    itemId = "ok",
+                    day = fromDay,
+                    minutes = 10 * 60,
+                    status = IntakeStatus.TAKEN.name,
+                    amount = 0,
+                ),
+            )
+            val records = repo.records(day1, day1).first()
+            assertEquals(1, records.size)
+            assertEquals(8 * 60, records.single().time.hour * 60 + records.single().time.minute)
+            assertEquals("ok", records.single().itemId)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun recordsFlowEmitsAfterMark() = runTest {
+        val db = open()
+        try {
+            val repo = IntakeRepository(db)
+            repo.saveItem(item(id = "a", plans = listOf(plan(day1))))
+            val collected = collectInBackground(repo.records(day1, day1))
+            try {
+                assertTrue(collected.channel.receive().isEmpty())
+                val marked = record("a", day1)
+                repo.mark(marked)
+                assertEquals(listOf(marked), collected.channel.receive())
+            } finally {
+                collected.stop()
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    private fun validItemRow(id: String, fromDay: Int, position: Int) = IntakeItemEntity(
+        id = id,
+        name = "Ok",
+        kind = IntakeKind.SUPPLEMENT.name,
+        unit = DoseUnit.TABLET.name,
+        meal = MealRelation.ANY.name,
+        finishedOn = null,
+        position = position,
+        remind = true,
+        remindEvery = null,
+        remindMode = null,
+        nightRepeats = false,
+        showName = false,
+    )
+
+    private fun validPlanRow(itemId: String, fromDay: Int) = IntakePlanEntity(
+        itemId = itemId,
+        fromDay = fromDay,
+        startDay = fromDay,
+        repeatKind = REPEAT_EVERY_DAY,
+        weekdays = 0,
+        repeatA = 0,
+        repeatB = 0,
+        repeatC = 0,
+        repeatUnit = null,
+        endKind = END_NEVER,
+        endCount = null,
+        endUnit = null,
+        endDay = null,
+    )
+}

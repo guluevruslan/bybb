@@ -129,6 +129,7 @@ data class IntakeItem(
     val plans: List<IntakePlan>,
     val pauses: List<IntakePause> = emptyList(),
     val finishedOn: LocalDate? = null,
+    val reminder: IntakeReminder = IntakeReminder(),
 ) {
     init {
         require(plans.isNotEmpty()) { "An item needs at least one plan" }

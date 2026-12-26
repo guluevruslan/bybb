@@ -661,4 +661,69 @@ class DatabaseTest {
             db.close()
         }
     }
+
+    @Test
+    fun deletingIntakeItemDeletesPlansTimesPausesAndRecords() = runTest {
+        val db = open()
+        try {
+            val dao = db.intakeDao()
+            dao.insertItem(
+                IntakeItemEntity(
+                    id = "i1",
+                    name = "Magnesium",
+                    kind = "SUPPLEMENT",
+                    unit = "TABLET",
+                    meal = "ANY",
+                    position = 0,
+                    remind = true,
+                    nightRepeats = false,
+                    showName = false,
+                ),
+            )
+            dao.insertPlans(
+                listOf(
+                    IntakePlanEntity(
+                        itemId = "i1",
+                        fromDay = 100,
+                        startDay = 100,
+                        repeatKind = "EVERY_DAY",
+                        weekdays = 0,
+                        repeatA = 0,
+                        repeatB = 0,
+                        repeatC = 0,
+                        repeatUnit = null,
+                        endKind = "NEVER",
+                        endCount = null,
+                        endUnit = null,
+                        endDay = null,
+                    ),
+                ),
+            )
+            dao.insertTimes(listOf(IntakeTimeEntity("i1", fromDay = 100, minutes = 480, amount = 1000)))
+            dao.insertPauses(listOf(IntakePauseEntity("i1", fromDay = 101, toDay = null)))
+            dao.putRecord(
+                IntakeRecordEntity(
+                    itemId = "i1",
+                    day = 100,
+                    minutes = 480,
+                    status = "TAKEN",
+                    amount = 1000,
+                ),
+            )
+            assertEquals(1, dao.recordsBetween(100, 100).first().size)
+            assertEquals(1, dao.plans().first().size)
+            assertEquals(1, dao.times().first().size)
+            assertEquals(1, dao.pauses().first().size)
+
+            dao.deleteItemRow("i1")
+
+            assertTrue(dao.items().first().isEmpty())
+            assertTrue(dao.plans().first().isEmpty())
+            assertTrue(dao.times().first().isEmpty())
+            assertTrue(dao.pauses().first().isEmpty())
+            assertTrue(dao.recordsBetween(100, 100).first().isEmpty())
+        } finally {
+            db.close()
+        }
+    }
 }

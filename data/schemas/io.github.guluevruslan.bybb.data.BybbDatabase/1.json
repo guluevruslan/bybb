@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "55ee03f4ebe4f87be10ea5feb97ab48b",
+    "identityHash": "8c498711f093c5e10a4420f8f9d147cd",
     "entities": [
       {
         "tableName": "exercise",
@@ -1232,11 +1232,404 @@
             "id"
           ]
         }
+      },
+      {
+        "tableName": "intake_item",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `kind` TEXT NOT NULL, `unit` TEXT NOT NULL, `meal` TEXT NOT NULL, `finished_on` INTEGER, `position` INTEGER NOT NULL, `remind` INTEGER NOT NULL, `remind_every` INTEGER, `remind_mode` TEXT, `night_repeats` INTEGER NOT NULL, `show_name` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "unit",
+            "columnName": "unit",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meal",
+            "columnName": "meal",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "finishedOn",
+            "columnName": "finished_on",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "remind",
+            "columnName": "remind",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "remindEvery",
+            "columnName": "remind_every",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "remindMode",
+            "columnName": "remind_mode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "nightRepeats",
+            "columnName": "night_repeats",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "showName",
+            "columnName": "show_name",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "intake_plan",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`item_id` TEXT NOT NULL, `from_day` INTEGER NOT NULL, `start_day` INTEGER NOT NULL, `repeat_kind` TEXT NOT NULL, `weekdays` INTEGER NOT NULL, `repeat_a` INTEGER NOT NULL, `repeat_b` INTEGER NOT NULL, `repeat_c` INTEGER NOT NULL, `repeat_unit` TEXT, `end_kind` TEXT NOT NULL, `end_count` INTEGER, `end_unit` TEXT, `end_day` INTEGER, PRIMARY KEY(`item_id`, `from_day`), FOREIGN KEY(`item_id`) REFERENCES `intake_item`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "itemId",
+            "columnName": "item_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fromDay",
+            "columnName": "from_day",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startDay",
+            "columnName": "start_day",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repeatKind",
+            "columnName": "repeat_kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "weekdays",
+            "columnName": "weekdays",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repeatA",
+            "columnName": "repeat_a",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repeatB",
+            "columnName": "repeat_b",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repeatC",
+            "columnName": "repeat_c",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repeatUnit",
+            "columnName": "repeat_unit",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "endKind",
+            "columnName": "end_kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endCount",
+            "columnName": "end_count",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "endUnit",
+            "columnName": "end_unit",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "endDay",
+            "columnName": "end_day",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "item_id",
+            "from_day"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_intake_plan_item_id",
+            "unique": false,
+            "columnNames": [
+              "item_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_intake_plan_item_id` ON `${TABLE_NAME}` (`item_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "intake_item",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "item_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "intake_time",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`item_id` TEXT NOT NULL, `from_day` INTEGER NOT NULL, `minutes` INTEGER NOT NULL, `amount` INTEGER NOT NULL, PRIMARY KEY(`item_id`, `from_day`, `minutes`), FOREIGN KEY(`item_id`, `from_day`) REFERENCES `intake_plan`(`item_id`, `from_day`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "itemId",
+            "columnName": "item_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fromDay",
+            "columnName": "from_day",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "minutes",
+            "columnName": "minutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "amount",
+            "columnName": "amount",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "item_id",
+            "from_day",
+            "minutes"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_intake_time_item_id_from_day",
+            "unique": false,
+            "columnNames": [
+              "item_id",
+              "from_day"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_intake_time_item_id_from_day` ON `${TABLE_NAME}` (`item_id`, `from_day`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "intake_plan",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "item_id",
+              "from_day"
+            ],
+            "referencedColumns": [
+              "item_id",
+              "from_day"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "intake_pause",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`item_id` TEXT NOT NULL, `from_day` INTEGER NOT NULL, `to_day` INTEGER, PRIMARY KEY(`item_id`, `from_day`), FOREIGN KEY(`item_id`) REFERENCES `intake_item`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "itemId",
+            "columnName": "item_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fromDay",
+            "columnName": "from_day",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "toDay",
+            "columnName": "to_day",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "item_id",
+            "from_day"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_intake_pause_item_id",
+            "unique": false,
+            "columnNames": [
+              "item_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_intake_pause_item_id` ON `${TABLE_NAME}` (`item_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "intake_item",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "item_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "intake_record",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`item_id` TEXT NOT NULL, `day` INTEGER NOT NULL, `minutes` INTEGER NOT NULL, `status` TEXT NOT NULL, `amount` INTEGER NOT NULL, `taken_minutes` INTEGER, PRIMARY KEY(`item_id`, `day`, `minutes`), FOREIGN KEY(`item_id`) REFERENCES `intake_item`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "itemId",
+            "columnName": "item_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "day",
+            "columnName": "day",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "minutes",
+            "columnName": "minutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "amount",
+            "columnName": "amount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "takenMinutes",
+            "columnName": "taken_minutes",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "item_id",
+            "day",
+            "minutes"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_intake_record_item_id",
+            "unique": false,
+            "columnNames": [
+              "item_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_intake_record_item_id` ON `${TABLE_NAME}` (`item_id`)"
+          },
+          {
+            "name": "index_intake_record_day",
+            "unique": false,
+            "columnNames": [
+              "day"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_intake_record_day` ON `${TABLE_NAME}` (`day`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "intake_item",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "item_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '55ee03f4ebe4f87be10ea5feb97ab48b')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '8c498711f093c5e10a4420f8f9d147cd')"
     ]
   }
 }

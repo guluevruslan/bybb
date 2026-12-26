@@ -1,7 +1,10 @@
 package io.github.guluevruslan.bybb.core.intake
 
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
@@ -70,6 +73,142 @@ class IntakeEditTest {
 
         val everyDay = item(listOf(plan(start)))
         assertSame(everyDay, everyDay.startNewPack(day))
+    }
+
+    @Test
+    fun startNewPackAfterUntilEndUsesNeverWhenEndIsBeforeDay() {
+        val start = LocalDate(2026, 1, 1)
+        val end = LocalDate(2026, 1, 10)
+        val day = LocalDate(2026, 2, 1)
+        val base = item(listOf(plan(start, repeat = IntakeRepeat.Pack.P21_7_OFF, end = CourseEnd.Until(end))))
+        val restarted = base.startNewPack(day)
+        assertEquals(2, restarted.plans.size)
+        assertEquals(CourseEnd.Never, restarted.plans[1].end)
+        assertEquals(day, restarted.plans[1].from)
+        assertEquals(day, restarted.plans[1].start)
+        assertEquals(CourseEnd.Until(end), restarted.plans[0].end)
+
+        val stillGoing = item(
+            listOf(plan(start, repeat = IntakeRepeat.Pack.P21_7_OFF, end = CourseEnd.Until(LocalDate(2026, 2, 10)))),
+        )
+        assertEquals(CourseEnd.Until(LocalDate(2026, 2, 10)), stillGoing.startNewPack(day).plans[1].end)
+    }
+
+    @Test
+    fun startNewPackOnFinishedItemPausesTheGap() {
+        val start = LocalDate(2026, 1, 1)
+        val finished = LocalDate(2026, 1, 5)
+        val day = LocalDate(2026, 1, 10)
+        val base = item(listOf(plan(start, repeat = IntakeRepeat.Pack.P21_7_OFF)))
+            .finishOn(finished)
+        val restarted = base.startNewPack(day)
+        assertEquals(null, restarted.finishedOn)
+        assertEquals(listOf(IntakePause(finished, day.minus(DatePeriod(days = 1)))), restarted.pauses)
+        for (offset in 0..4) {
+            val date = finished.plus(DatePeriod(days = offset))
+            assertEquals(DayPhase.Paused(day.minus(DatePeriod(days = 1))), restarted.phaseOn(date))
+        }
+        assertEquals(DayPhase.Active(PillOfPack(1, 21, false)), restarted.phaseOn(day))
+    }
+
+    @Test
+    fun startNewPackOnPausedItemClosesThePause() {
+        val start = LocalDate(2026, 1, 1)
+        val pausedOn = LocalDate(2026, 1, 5)
+        val day = LocalDate(2026, 1, 10)
+        val base = item(listOf(plan(start, repeat = IntakeRepeat.Pack.P21_7_OFF))).pauseFrom(pausedOn)
+        val restarted = base.startNewPack(day)
+        assertEquals(listOf(IntakePause(pausedOn, day.minus(DatePeriod(days = 1)))), restarted.pauses)
+        assertEquals(DayPhase.Paused(day.minus(DatePeriod(days = 1))), restarted.phaseOn(LocalDate(2026, 1, 7)))
+        assertEquals(DayPhase.Active(PillOfPack(1, 21, false)), restarted.phaseOn(day))
+    }
+
+    @Test
+    fun restartOfFinishedItemClosesGapAsPause() {
+        val start = LocalDate(2026, 1, 1)
+        val finished = LocalDate(2026, 1, 5)
+        val day = LocalDate(2026, 1, 10)
+        val base = item(listOf(plan(start))).finishOn(finished)
+        val next = plan(day, times = listOf(evening))
+        val restarted = base.restart(next)
+        assertEquals(null, restarted.finishedOn)
+        assertEquals(listOf(IntakePause(finished, LocalDate(2026, 1, 9))), restarted.pauses)
+        assertEquals(listOf(plan(start), next), restarted.plans)
+        assertEquals(DayPhase.Paused(LocalDate(2026, 1, 9)), restarted.phaseOn(LocalDate(2026, 1, 5)))
+        assertEquals(DayPhase.Paused(LocalDate(2026, 1, 9)), restarted.phaseOn(LocalDate(2026, 1, 9)))
+        assertEquals(DayPhase.Active(), restarted.phaseOn(day))
+        assertEquals(listOf(evening), restarted.timesOn(day))
+    }
+
+    @Test
+    fun restartOfEndedCourseAddsNoPause() {
+        val start = LocalDate(2026, 1, 1)
+        val end = LocalDate(2026, 1, 10)
+        val day = LocalDate(2026, 1, 20)
+        val base = item(listOf(plan(start, end = CourseEnd.Until(end))))
+        val restarted = base.restart(plan(day))
+        assertEquals(emptyList(), restarted.pauses)
+        assertEquals(null, restarted.finishedOn)
+        assertEquals(DayPhase.Finished(end), restarted.phaseOn(LocalDate(2026, 1, 15)))
+        assertEquals(DayPhase.Active(), restarted.phaseOn(day))
+        assertEquals(listOf(plan(start, end = CourseEnd.Until(end)), plan(day)), restarted.plans)
+    }
+
+    @Test
+    fun restartOfFinishedAndPausedItemKeepsDistinctPauses() {
+        val start = LocalDate(2026, 1, 1)
+        val finished = LocalDate(2026, 1, 5)
+        val pausedOn = LocalDate(2026, 1, 8)
+        val day = LocalDate(2026, 1, 10)
+        val base = item(listOf(plan(start))).finishOn(finished).pauseFrom(pausedOn)
+        val restarted = base.restart(plan(day))
+        assertEquals(null, restarted.finishedOn)
+        assertEquals(
+            listOf(
+                IntakePause(finished, LocalDate(2026, 1, 7)),
+                IntakePause(pausedOn, LocalDate(2026, 1, 9)),
+            ),
+            restarted.pauses,
+        )
+        assertEquals(DayPhase.Paused(LocalDate(2026, 1, 7)), restarted.phaseOn(LocalDate(2026, 1, 6)))
+        assertEquals(DayPhase.Paused(LocalDate(2026, 1, 9)), restarted.phaseOn(LocalDate(2026, 1, 9)))
+        assertEquals(DayPhase.Active(), restarted.phaseOn(day))
+    }
+
+    @Test
+    fun restartOfFinishedItemWithOpenPauseStartedEarlierAddsNoSecondPause() {
+        val start = LocalDate(2026, 1, 1)
+        val pausedOn = LocalDate(2026, 1, 3)
+        val finished = LocalDate(2026, 1, 5)
+        val day = LocalDate(2026, 1, 10)
+        val base = item(listOf(plan(start))).pauseFrom(pausedOn).finishOn(finished)
+        val restarted = base.restart(plan(day))
+        assertEquals(null, restarted.finishedOn)
+        assertEquals(listOf(IntakePause(pausedOn, LocalDate(2026, 1, 9))), restarted.pauses)
+        assertEquals(DayPhase.Paused(LocalDate(2026, 1, 9)), restarted.phaseOn(finished))
+        assertEquals(DayPhase.Active(), restarted.phaseOn(day))
+    }
+
+    @Test
+    fun twoRestartsOneAfterAnotherKeepPausesUnique() {
+        val start = LocalDate(2026, 1, 1)
+        val finished = LocalDate(2026, 1, 5)
+        val firstDay = LocalDate(2026, 1, 10)
+        val secondDay = LocalDate(2026, 1, 20)
+        val base = item(listOf(plan(start))).finishOn(finished).pauseFrom(LocalDate(2026, 1, 8))
+        val first = base.restart(plan(firstDay))
+        val second = first.restart(plan(secondDay))
+        assertEquals(listOf(plan(start), plan(firstDay), plan(secondDay)), second.plans)
+        assertEquals(
+            listOf(
+                IntakePause(finished, LocalDate(2026, 1, 7)),
+                IntakePause(LocalDate(2026, 1, 8), LocalDate(2026, 1, 9)),
+            ),
+            second.pauses,
+        )
+        assertEquals(2, second.pauses.map { it.from }.distinct().size)
+        assertEquals(DayPhase.Active(), second.phaseOn(secondDay))
+        assertEquals(DayPhase.Paused(LocalDate(2026, 1, 9)), second.phaseOn(LocalDate(2026, 1, 8)))
     }
 
     @Test

@@ -3,6 +3,7 @@ package io.github.guluevruslan.bybb.core.intake
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 
 /**
  * Replaces every plan that starts on [plan]'s [IntakePlan.from] day or later and adds
@@ -19,14 +20,71 @@ fun IntakeItem.withPlan(plan: IntakePlan): IntakeItem =
 fun IntakeItem.startNewPack(day: LocalDate): IntakeItem {
     val current = planOn(day) ?: return this
     if (current.repeat !is IntakeRepeat.Pack) return this
+    val oldEnd = current.end
+    val end = if (oldEnd is CourseEnd.Until && oldEnd.day < day) CourseEnd.Never else oldEnd
     val pack = IntakePlan(
         from = day,
         start = day,
         repeat = current.repeat,
-        end = current.end,
+        end = end,
         times = current.times,
     )
-    return withPlan(pack)
+    return restart(pack)
+}
+
+/**
+ * Starts the item again with [plan] from [IntakePlan.from].
+ *
+ * A finished item gets a closed pause from [finishedOn] to the day before the new start,
+ * so the days in between do not become unmarked intakes, and [finishedOn] is cleared.
+ * An open pause is closed on the day before the new start as [resumeOn] does, without
+ * adding a second pause for the days it already covers. Then plans from the new start on
+ * are replaced with [plan].
+ */
+fun IntakeItem.restart(plan: IntakePlan): IntakeItem {
+    val newFrom = plan.from
+    var updated = pauses
+    val openIndex = updated.indexOfLast { it.to == null }
+    if (openIndex >= 0) {
+        val open = updated[openIndex]
+        updated = if (open.from >= newFrom) {
+            updated.filterIndexed { index, _ -> index != openIndex }
+        } else {
+            updated.mapIndexed { index, pause ->
+                if (index == openIndex) pause.copy(to = newFrom.minus(DatePeriod(days = 1))) else pause
+            }
+        }
+    }
+    val finish = finishedOn
+    if (finish != null && finish < newFrom) {
+        updated = addGapPauses(updated, finish, newFrom.minus(DatePeriod(days = 1)))
+    }
+    return copy(pauses = updated.sortedBy { it.from }, finishedOn = null).withPlan(plan)
+}
+
+private fun addGapPauses(
+    pauses: List<IntakePause>,
+    gapFrom: LocalDate,
+    gapTo: LocalDate,
+): List<IntakePause> {
+    val result = pauses.toMutableList()
+    var cursor = gapFrom
+    for (pause in pauses.sortedBy { it.from }) {
+        if (cursor > gapTo) break
+        if (pause.from > gapTo) break
+        val pauseTo = pause.to
+        if (pauseTo != null && pauseTo < cursor) continue
+        if (pause.from > cursor) {
+            result.add(IntakePause(cursor, pause.from.minus(DatePeriod(days = 1))))
+        }
+        cursor = if (pauseTo == null) {
+            gapTo.plus(DatePeriod(days = 1))
+        } else {
+            maxOf(cursor, pauseTo.plus(DatePeriod(days = 1)))
+        }
+    }
+    if (cursor <= gapTo) result.add(IntakePause(cursor, gapTo))
+    return result
 }
 
 /** Pauses the item from [day] on; does nothing when [day] is already paused. */
