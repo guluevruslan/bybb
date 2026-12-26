@@ -141,9 +141,25 @@ Decided by the user:
 - **No portions** (user, 26 December 2026): the amount of food is counted in grams, because a person has to know the weight of a
   portion anyway. A food that was never logged starts with 100 g, afterwards with the last amount, first of the same
   meal, then of any meal. Foods with a natural unit (piece, slice, spoon, glass, cup) start in grams too, with the weight
-  of one unit (an egg 55 g, a teaspoon of oil 5 g), and can be switched to the unit by someone who did not weigh them. The
+  of one unit (an egg 55 g, a teaspoon of oil 5 g; ten units when one is lighter than 2 g, almonds 12 g), and can be switched to the unit by someone who did not weigh them. The
   switch shows the weight of every unit: "г", "шт, 55 г", "ч. л., 5 г", "ст. л., 14 г". An entry
   keeps the unit it was entered in: it is shown that way, and the next time the food starts with it. Own products and dishes have no portion weight; the nutrients of a dish are shown per 100 g.
+- **Parts of a dish** (user, 26 December 2026): a product measured in grams is added with an empty amount and the field ready for
+  typing, so nothing has to be deleted first. A product with a natural unit starts with one piece or spoon and can be
+  switched to grams. A part keeps its unit. A dish with an empty amount cannot be saved, the missing product is named.
+- **Cooked dish** (user, 26 December 2026): cooking changes the weight, mostly by water, but hardly the calories of the whole pot. A dish
+  has two optional values under "How much came out": the cooked weight without the pot and the number of parts. The first
+  entry starts with 1 part when the parts are given, with 100 g when only the weight is given. With neither it starts in
+  grams, followed by all, a quarter and a half; in grams a visible line says that the raw weight is used. Afterwards the
+  last choice is offered. Old entries keep their text and numbers when the pot turns out different next time.
+- **Missing product** (user, 26 December 2026): a product search never ends with "Nothing found": it offers to create an own product with the
+  typed name. From a dish the person returns to the dish and the new product is already in it.
+- **Brand** (user, 26 December 2026): an own product has an optional brand under its name. It is shown after the name ("Ketchup Heinz")
+  and the search finds the product by it. Dishes and the built-in base have no brands.
+- **Mark of own foods** (user, 26 December 2026): own products and dishes have a small grey person icon after the name wherever they are
+  mixed with the built-in base.
+- **Number fields** (user, 26 December 2026, the whole app): a tap selects the whole number, so typing replaces it; a second tap
+  places the cursor.
 - Amounts can be typed everywhere: "2,5" pieces or 137 g.
 - Leaving a norm, meal list, product or dish with changes asks "Save the changes?".
 - Over the norm the summary stays calm: "One day changes little, the average of the week matters more."
@@ -151,6 +167,8 @@ Decided by the user:
   every day, or a new norm. The setup is not repeated.
 - Without a norm everything stays simple: a checklist of the usual meals plus own ones, the same every day, no schedule.
   The meals can be reordered by dragging. An own product needs only its calories; protein, fat and carbohydrates are optional.
+  Its editor has a switch "Calories" / "PFC" (in Russian "Калории" / "БЖУ") that works both ways at any time, in both diary modes;
+  what was typed on either side stays until the product is saved.
   It has to cover most days; a special day is edited in the diary.
 - In the diary a meal can be skipped or added for this day only; the main list does not change. With nutrients the norm and
   the meal list of today can be changed too.
@@ -179,6 +197,8 @@ Proposed, to be confirmed on the mockups:
 - Quick entry: one tap adds the last amount, "as yesterday", nutrients only. Raw and cooked are separate products; pieces
   and spoons besides grams; the weight of the cooked dish can be entered.
 - Product data: USDA FoodData Central (CC0), 300 to 500 simple products with Russian names, offline.
+  For cooking also a few common composed ones: mayonnaise, ketchup, breadcrumbs, beef broth (user, 26 December 2026). Everything else people add
+  themselves.
 - A third tab "Nutrition" at the bottom, between Workouts and History.
 
 ## Workouts, first version
