@@ -181,6 +181,17 @@ data class OwnDishValues(
     val canSave: Boolean,
 )
 
+/** The calories from the valid macros of the editor, rounded as shown, or empty when there are none. */
+fun ownCalculatedKcalText(editor: OwnEditor): String {
+    val protein = parseMacroTenths(editor.proteinText) ?: return ""
+    val fat = parseMacroTenths(editor.fatText) ?: return ""
+    val carbs = parseMacroTenths(editor.carbsText) ?: return ""
+    val sum = protein + fat + carbs
+    if (sum <= 0 || sum > Nutrients.MAX_MACRO) return ""
+    val rounded = (4 * protein + 9 * fat + 4 * carbs + 5) / 10
+    return if (rounded > 0) rounded.toString() else ""
+}
+
 /** Checks the product editor: name and limits of the macros. */
 fun ownProductValues(editor: OwnEditor): OwnProductValues {
     val name = editor.name.trim()
@@ -367,7 +378,9 @@ fun ownDirty(editor: OwnEditor): Boolean {
     return when (editor.kind) {
         OwnKind.PRODUCT -> {
             if (editor.plain) {
-                parseKcalText(editor.kcalText) != original.kcal
+                val kcal = parseKcalText(editor.kcalText)
+                val saved = kcal?.takeIf { it > 0 }?.let { Nutrients(it) }
+                saved != original.nutrients
             } else {
                 val protein = parseMacroTenths(editor.proteinText)
                 val fat = parseMacroTenths(editor.fatText)

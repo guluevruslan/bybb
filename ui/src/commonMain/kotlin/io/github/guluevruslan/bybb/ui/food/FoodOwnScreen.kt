@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,6 +43,7 @@ import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
+import io.github.guluevruslan.bybb.ui.components.PillChip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SearchField
@@ -252,6 +255,7 @@ private fun OwnHeader(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FoodProductScreen(
     view: OwnProductView,
@@ -265,7 +269,7 @@ internal fun FoodProductScreen(
     onFatStep: (Int) -> Unit,
     onCarbs: (String) -> Unit,
     onCarbsStep: (Int) -> Unit,
-    onSetMacros: () -> Unit,
+    onSide: (Boolean) -> Unit,
     onDelete: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
@@ -305,6 +309,19 @@ internal fun FoodProductScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     SectionHeading(view.sectionTitle)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (chip in view.sideChips) {
+                            PillChip(
+                                text = chip.label,
+                                selected = chip.selected,
+                                onClick = { onSide(chip.calories) },
+                            )
+                        }
+                    }
                     val kcalRow = view.kcalRow
                     if (kcalRow != null) {
                         StepperRow(field = kcalRow, onText = onKcal, onStep = onKcalStep)
@@ -350,14 +367,6 @@ internal fun FoodProductScreen(
                                 color = colors.text,
                             )
                         }
-                    }
-                    val setMacros = view.setMacrosText
-                    if (setMacros != null) {
-                        TextAction(
-                            text = setMacros,
-                            icon = BybbIconKind.PLUS,
-                            onClick = onSetMacros,
-                        )
                     }
                 }
                 val deleteText = view.deleteText

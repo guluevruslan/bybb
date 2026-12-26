@@ -86,30 +86,122 @@ class FoodOwnStateTest {
         state.stepOwnCarbs(-1, "ru")
         assertEquals("0", state.own?.carbsText)
 
-        state.setOwnPlain()
-        assertFalse(assertNotNull(state.own).plain)
+        state.showOwnCalories()
+        assertTrue(assertNotNull(state.own).plain)
         state.changeOwnKcal("51")
         state.stepOwnKcal(1, "ru")
         assertEquals("52", state.own?.kcalText)
     }
 
     @Test
-    fun plainProductSwitchesToFullForm() {
+    fun sideSwitchWorksBothWaysAndKeepsTypedText() {
         val state = FoodState()
-        state.openOwnProduct(null, plain = true, name = "Кефир")
-        state.changeOwnKcal("51")
-        state.setOwnPlain()
-        val editor = assertNotNull(state.own)
-        assertFalse(editor.plain)
-        assertEquals("51", editor.kcalText)
-        assertEquals("", editor.proteinText)
-        // The switch works only once and only for a product.
-        state.setOwnPlain()
-        assertFalse(assertNotNull(state.own).plain)
+        state.openOwnProduct(null, plain = false, name = "Кефир")
+        state.changeOwnProtein("3")
+        state.changeOwnFat("3")
+        state.changeOwnCarbs("4")
+
+        // The calories are offered from the valid macros when the field is empty.
+        state.showOwnCalories()
+        val calories = assertNotNull(state.own)
+        assertTrue(calories.plain)
+        assertEquals("55", calories.kcalText)
+        assertEquals("3", calories.proteinText)
+        assertEquals("3", calories.fatText)
+        assertEquals("4", calories.carbsText)
+
+        // Typed calories stay, and the macros come back as typed.
+        state.changeOwnKcal("60")
+        state.showOwnMacros()
+        val macros = assertNotNull(state.own)
+        assertFalse(macros.plain)
+        assertEquals("60", macros.kcalText)
+        assertEquals(listOf("3", "3", "4"), listOf(macros.proteinText, macros.fatText, macros.carbsText))
+
+        // Back to the calories: the typed text is kept, nothing is refilled.
+        state.showOwnCalories()
+        val back = assertNotNull(state.own)
+        assertTrue(back.plain)
+        assertEquals("60", back.kcalText)
+        assertEquals(listOf("3", "3", "4"), listOf(back.proteinText, back.fatText, back.carbsText))
+    }
+
+    @Test
+    fun caloriesPrefillNeedsValidMacrosWithMoreThanZero() {
+        val state = FoodState()
+        state.openOwnProduct(null, plain = false, name = "")
+
+        // Nothing typed: nothing to calculate.
+        state.showOwnCalories()
+        assertEquals("", assertNotNull(state.own).kcalText)
+
+        state.showOwnMacros()
+        state.changeOwnProtein("0")
+        state.changeOwnFat("0")
+        state.changeOwnCarbs("0")
+        state.showOwnCalories()
+        assertEquals("", assertNotNull(state.own).kcalText)
+
+        // Over the limit the macros are not valid, so no calories are offered.
+        state.showOwnMacros()
+        state.changeOwnProtein("80")
+        state.changeOwnFat("20")
+        state.changeOwnCarbs("10")
+        state.showOwnCalories()
+        assertEquals("", assertNotNull(state.own).kcalText)
+    }
+
+    @Test
+    fun sideSwitchIsADirtyChangeOnlyWhenSavedNutrientsDiffer() {
+        val state = FoodState()
+        state.openOwnProductEdit(savedProduct, "ru")
+        assertFalse(ownDirty(assertNotNull(state.own)))
+
+        // Saving the calories of a full product would drop its macros.
+        state.showOwnCalories()
+        assertTrue(ownDirty(assertNotNull(state.own)))
+        state.showOwnMacros()
+        assertFalse(ownDirty(assertNotNull(state.own)))
+
+        // A product with calories only: switching there and back is not a change.
         state.closeOwn()
-        state.openOwnDish(null, "Плов")
-        state.setOwnPlain()
-        assertEquals(OwnKind.DISH, assertNotNull(state.own).kind)
+        state.openOwnProductEdit(OwnProduct(id = "own:2", name = "Кефир", nutrients = Nutrients(510)), "ru")
+        assertFalse(ownDirty(assertNotNull(state.own)))
+        state.showOwnMacros()
+        assertFalse(ownDirty(assertNotNull(state.own)))
+        state.showOwnCalories()
+        assertFalse(ownDirty(assertNotNull(state.own)))
+
+        // Correcting the calories is a change.
+        state.changeOwnKcal("52")
+        assertTrue(ownDirty(assertNotNull(state.own)))
+    }
+
+    @Test
+    fun saverKeepsBothSidesAndTheChosenOne() {
+        val state = FoodState()
+        state.openOwnProduct(null, plain = false, name = "Кефир")
+        state.changeOwnProtein("3")
+        state.changeOwnFat("3")
+        state.changeOwnCarbs("4")
+        state.showOwnCalories()
+        state.changeOwnKcal("60")
+
+        val saved = with(FoodState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val restored = assertNotNull(FoodState.Saver.restore(assertNotNull(saved)))
+        val calories = assertNotNull(restored.own)
+        assertTrue(calories.plain)
+        assertEquals("60", calories.kcalText)
+        assertEquals(listOf("3", "3", "4"), listOf(calories.proteinText, calories.fatText, calories.carbsText))
+
+        // The chosen side and both texts survive the switch after the restore too.
+        restored.showOwnMacros()
+        val macros = assertNotNull(restored.own)
+        assertFalse(macros.plain)
+        assertEquals("60", macros.kcalText)
+        assertEquals(listOf("3", "3", "4"), listOf(macros.proteinText, macros.fatText, macros.carbsText))
     }
 
     @Test

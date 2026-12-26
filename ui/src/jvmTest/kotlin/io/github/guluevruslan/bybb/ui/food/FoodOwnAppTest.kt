@@ -199,6 +199,7 @@ class FoodOwnAppTest {
     private inner class Harness(
         val food: FakeOwn = FakeOwn(),
         val state: FoodState,
+        language: String = "ru",
         config: FakeOwn.() -> Unit = {},
     ) {
         val clock = Clock()
@@ -213,7 +214,7 @@ class FoodOwnAppTest {
                         state = state,
                         source = food.source,
                         actions = NoFoodActions,
-                        language = "ru",
+                        language = language,
                         today = today,
                         onMessage = { messages += it },
                         onWorkouts = {},
@@ -276,6 +277,23 @@ class FoodOwnAppTest {
                 it.dtext().contains(text) &&
                     SemanticsActions.OnClick in it.config &&
                     visible(it)
+            }
+            clickNode(node)
+            clock.settle(scene)
+        }
+
+        /** Taps the side chip whose merged node carries exactly this label. */
+        fun clickChip(text: String) {
+            waitUntil {
+                scene.dnodes().any {
+                    it.dtext() == text &&
+                        SemanticsActions.OnClick in it.config &&
+                        visible(it)
+                }
+            }
+            clock.settle(scene)
+            val node = scene.dnodes().first {
+                it.dtext() == text && SemanticsActions.OnClick in it.config && visible(it)
             }
             clickNode(node)
             clock.settle(scene)
@@ -370,7 +388,7 @@ class FoodOwnAppTest {
             h.waitForDesc("Калории, число")
             h.setField("Название продукта", "Кефир")
             h.setField("Калории, число", "51")
-            h.waitForText("Указать БЖУ")
+            h.waitForText("БЖУ")
             h.clickText("Сохранить")
             h.waitUntil { food.calls.size == 2 }
             assertEquals(
@@ -388,7 +406,7 @@ class FoodOwnAppTest {
     }
 
     @Test
-    fun setMacrosLinkOpensTheFullFormAndCalculatesCalories(): Unit = withLocale(ru) {
+    fun chipOpensTheFullFormAndCalculatesCalories(): Unit = withLocale(ru) {
         val food = FakeOwn()
         food.modeFlow.value = FoodMode.PLAIN
         food.normsFlow.value = emptyList()
@@ -400,9 +418,9 @@ class FoodOwnAppTest {
             h.waitForDesc("Название продукта")
             h.setField("Название продукта", "Кефир")
             h.setField("Калории, число", "51")
-            h.clickText("Указать БЖУ")
+            h.clickChip("БЖУ")
             h.waitForDesc("Белки, число")
-            assertFalse(h.hasText("Указать БЖУ"))
+            assertFalse(h.hasDesc("Калории, число"))
             h.setField("Белки, число", "3")
             h.setField("Жиры, число", "3")
             h.setField("Углеводы, число", "4")
@@ -414,6 +432,153 @@ class FoodOwnAppTest {
                 listOf("saveProduct:Кефир:550:30:30:40", "add:Завтрак:own:1:1000:Кефир"),
                 food.calls,
             )
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun newProductSwitchesBothWaysAndSavesCaloriesOnly(): Unit = withLocale(ru) {
+        val food = FakeOwn()
+        food.modeFlow.value = FoodMode.PLAIN
+        food.normsFlow.value = emptyList()
+        val state = FoodState(screen = FoodScreen.DIARY).apply { openAdd(today, "Завтрак") }
+        val h = Harness(food, state)
+        try {
+            h.waitForDesc("Поиск еды")
+            h.clickText("Свой продукт")
+            h.waitForDesc("Название продукта")
+            h.setField("Название продукта", "Кефир")
+            h.waitForDesc("Калории, число")
+
+            h.clickChip("БЖУ")
+            h.waitForDesc("Белки, число")
+            assertFalse(h.hasDesc("Калории, число"))
+            h.setField("Белки, число", "3")
+            h.setField("Жиры, число", "3")
+            h.setField("Углеводы, число", "4")
+
+            // Back to the calories: the field offers the number calculated from the macros.
+            h.clickChip("Калории")
+            h.waitForDesc("Калории, число")
+            h.waitUntil { h.fieldText("Калории, число") == "55" }
+            h.setField("Калории, число", "60")
+
+            h.clickText("Сохранить")
+            h.waitUntil { food.calls.size == 2 }
+            assertEquals(
+                listOf(
+                    "saveProduct:Кефир:600:null:null:null",
+                    "add:Завтрак:own:1:1000:Кефир",
+                ),
+                food.calls,
+            )
+            assertEquals(Nutrients(600), food.productsFlow.value.single().nutrients)
+            h.waitUntil { state.own == null }
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun existingProductSwitchesToCaloriesAndSavesThemAlone(): Unit = withLocale(ru) {
+        val food = FakeOwn()
+        food.productsFlow.value = listOf(curd)
+        food.counts = EntryCounts(0, 0, 0)
+        val state = startMine(food)
+        val h = Harness(food, state)
+        try {
+            h.waitForTextContaining("Творог домашний")
+            h.clickClickableContaining("Творог домашний")
+            h.waitForDesc("Белки, число")
+
+            h.clickChip("Калории")
+            h.waitForDesc("Калории, число")
+            // The calories are offered from the macros, rounded as shown.
+            h.waitUntil { h.fieldText("Калории, число") == "149" }
+            h.setField("Калории, число", "150")
+
+            h.clickText("Сохранить")
+            h.waitUntil { food.calls.isNotEmpty() }
+            assertEquals(
+                listOf("count:own:1", "updateProduct:own:1:NOT:Творог домашний:1500"),
+                food.calls,
+            )
+            assertEquals(Nutrients(1500), food.productsFlow.value.single().nutrients)
+            h.waitUntil { state.own == null }
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun englishNewProductSwitchesBothWaysAndSavesCaloriesOnly(): Unit = withLocale(Locale.ENGLISH) {
+        val food = FakeOwn()
+        food.modeFlow.value = FoodMode.PLAIN
+        food.normsFlow.value = emptyList()
+        food.plainMealsFlow.value = listOf("Breakfast", "Lunch", "Dinner", "Snack")
+        val state = FoodState(screen = FoodScreen.DIARY).apply { openAdd(today, "Breakfast") }
+        val h = Harness(food, state, language = "en")
+        try {
+            h.waitForDesc("Food search")
+            h.clickText("Own product")
+            h.waitForDesc("Product name")
+            h.setField("Product name", "Milk")
+            h.waitForDesc("Calories, number")
+
+            h.clickChip("P/F/C")
+            h.waitForDesc("Protein, number")
+            assertFalse(h.hasDesc("Calories, number"))
+            h.setField("Protein, number", "3")
+            h.setField("Fat, number", "3")
+            h.setField("Carbs, number", "4")
+
+            h.clickChip("Calories")
+            h.waitForDesc("Calories, number")
+            h.waitUntil { h.fieldText("Calories, number") == "55" }
+            h.setField("Calories, number", "60")
+
+            h.clickText("Save")
+            h.waitUntil { food.calls.size == 2 }
+            assertEquals(
+                listOf(
+                    "saveProduct:Milk:600:null:null:null",
+                    "add:Breakfast:own:1:1000:Milk",
+                ),
+                food.calls,
+            )
+            assertEquals(Nutrients(600), food.productsFlow.value.single().nutrients)
+            h.waitUntil { state.own == null }
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun englishExistingProductSwitchesToCaloriesAndSavesThemAlone(): Unit = withLocale(Locale.ENGLISH) {
+        val food = FakeOwn()
+        food.productsFlow.value = listOf(curd.copy(name = "Homemade curd"))
+        food.counts = EntryCounts(0, 0, 0)
+        val state = startMine(food)
+        val h = Harness(food, state, language = "en")
+        try {
+            h.waitForTextContaining("Homemade curd")
+            h.clickClickableContaining("Homemade curd")
+            h.waitForDesc("Protein, number")
+
+            h.clickChip("Calories")
+            h.waitForDesc("Calories, number")
+            h.waitUntil { h.fieldText("Calories, number") == "149" }
+            h.setField("Calories, number", "150")
+
+            h.clickText("Save")
+            h.waitUntil { food.calls.isNotEmpty() }
+            assertEquals(
+                listOf("count:own:1", "updateProduct:own:1:NOT:Homemade curd:1500"),
+                food.calls,
+            )
+            assertEquals(Nutrients(1500), food.productsFlow.value.single().nutrients)
+            h.waitUntil { state.own == null }
         } finally {
             h.close()
         }
