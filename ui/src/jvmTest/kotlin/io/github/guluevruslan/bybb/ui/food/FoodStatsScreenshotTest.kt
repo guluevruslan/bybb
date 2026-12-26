@@ -24,6 +24,7 @@ import kotlin.test.Test
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.UtcOffset
 
@@ -153,9 +154,73 @@ class FoodStatsScreenshotTest {
         )
     }
 
+    private val usualMacros = Macros(140, 70, 230)
+    private val bulkMacros = Macros(160, 80, 320)
+    private val usualDays = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)
+    private val usual = Norm(
+        id = "n1",
+        name = "Обычная",
+        color = 0x1F3FD6,
+        macros = usualMacros,
+        mealListId = "ml1",
+        days = NormDays.Weekdays(usualDays),
+        taken = 1L,
+    )
+    private val bulk = Norm(
+        id = "n2",
+        name = "Для набора",
+        color = 0xFFC61A,
+        macros = bulkMacros,
+        mealListId = "ml1",
+        days = NormDays.Weekdays(DayOfWeek.entries.toSet() - usualDays),
+        taken = 2L,
+    )
+    private val usualSaved = SavedNorm(usual.name, usual.color, usualMacros)
+    private val bulkSaved = SavedNorm(bulk.name, bulk.color, bulkMacros)
+
+    private val calendarSums: List<FoodDaySum> = buildList {
+        for (dayNumber in 1..21) {
+            val date = LocalDate(2027, 1, dayNumber)
+            val saved = if (date.dayOfWeek in usualDays) usualSaved else bulkSaved
+            val kcal = when (dayNumber % 3) {
+                0 -> saved.macros.kcal - 350
+                1 -> saved.macros.kcal
+                else -> saved.macros.kcal + 500
+            }
+            add(
+                FoodDaySum(
+                    day = date,
+                    eaten = eaten(kcal, 120, 60, 200),
+                    saved = SavedDay.WithNorm(saved),
+                ),
+            )
+        }
+        add(FoodDaySum(day = today, eaten = eaten(1123, 50, 30, 70), saved = null))
+    }
+
+    private fun calendarSource() = FoodSource(
+        mode = flowOf(FoodMode.NORM),
+        plainMeals = flowOf(listOf("Завтрак", "Обед", "Ужин", "Перекус")),
+        norms = flowOf(listOf(usual, bulk)),
+        trainingDays = flowOf({ _: LocalDate -> false }),
+        range = { from, to -> flowOf(calendarSums.filter { it.day >= from && it.day <= to }) },
+        day = { date ->
+            flowOf(
+                FoodDay(
+                    day = date,
+                    entries = emptyList(),
+                    choice = null,
+                    meals = null,
+                    skippedMeals = emptyList(),
+                    saved = if (date < today) SavedDay.NoNorm else null,
+                ),
+            )
+        },
+    )
+
     @Composable
     private fun CalendarContent() {
-        val foodSource = remember { source() }
+        val foodSource = remember { calendarSource() }
         val state = remember {
             FoodState().apply { selectCalendarDay(LocalDate(2027, 1, 19)) }
         }

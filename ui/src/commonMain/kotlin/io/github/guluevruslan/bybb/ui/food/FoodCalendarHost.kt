@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -122,6 +125,9 @@ private val CalendarWithinLight = Color(0xFFBFE3CD)
 private val CalendarWithinDark = Color(0xFF1F573B)
 private val CalendarAboveLight = Color(0xFFFFD2B0)
 private val CalendarAboveDark = Color(0xFF73390F)
+
+private fun calendarNormColor(rgb: Int): Color =
+    Color(0xFF000000L or (rgb.toLong() and 0xFFFFFFL))
 
 /**
  * The host of the nutrition calendar month inside the calendar tab: loads the month
@@ -320,7 +326,7 @@ internal fun FoodCalendarHost(
                 }
             }
         }
-        CalendarLegend(dark = dark)
+        CalendarLegend(dark = dark, norms = view?.normLegend.orEmpty())
         view?.card?.let { card ->
             OpenDayCard(
                 title = card.title,
@@ -378,6 +384,7 @@ private fun CalendarDayCell(
         colors.text
     }
     val shape = RoundedCornerShape(12.dp)
+    val secondaryHeight = with(LocalDensity.current) { (11.sp * 1.2f).toDp() }
     val clickable = if (enabled) {
         Modifier.clickable(role = Role.Button, onClick = onClick)
     } else {
@@ -386,7 +393,7 @@ private fun CalendarDayCell(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .heightIn(min = 52.dp)
             .clip(shape)
             .background(background)
             .border(
@@ -416,18 +423,44 @@ private fun CalendarDayCell(
                 fontWeight = FontWeight.W600,
                 typographyBody = true,
             )
-            if (cell.secondaryText.isNotEmpty()) {
-                FittedLine(
-                    text = cell.secondaryText,
-                    color = secondaryColor,
-                    maxSize = 11.sp,
-                    minSize = 6.sp,
-                    fontWeight = FontWeight.W500,
-                    typographyBody = true,
-                )
+            Box(
+                modifier = Modifier.fillMaxWidth().height(secondaryHeight),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (cell.secondaryText.isNotEmpty()) {
+                    FittedLine(
+                        text = cell.secondaryText,
+                        color = secondaryColor,
+                        maxSize = 11.sp,
+                        minSize = 6.sp,
+                        fontWeight = FontWeight.W500,
+                        typographyBody = true,
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier.height(9.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                val norm = cell.norm
+                if (norm != null) {
+                    NormDot(color = calendarNormColor(norm.color))
+                }
             }
         }
     }
+}
+
+@Composable
+private fun NormDot(color: Color) {
+    val colors = BybbTheme.colors
+    Box(
+        modifier = Modifier
+            .size(9.dp)
+            .clip(CircleShape)
+            .background(color)
+            .border(1.5.dp, colors.background, CircleShape),
+    )
 }
 
 @Composable
@@ -480,7 +513,7 @@ private fun FittedLine(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CalendarLegend(dark: Boolean) {
+private fun CalendarLegend(dark: Boolean, norms: List<CalendarNorm>) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     val style = TextStyle(
@@ -489,26 +522,45 @@ private fun CalendarLegend(dark: Boolean) {
         fontSize = 14.sp,
         lineHeight = 19.sp,
     )
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        LegendSwatch(
-            color = if (dark) CalendarWithinDark else CalendarWithinLight,
-            text = stringResource(Res.string.food_calendar_legend_within),
-            style = style,
-        )
-        LegendSwatch(
-            color = if (dark) CalendarAboveDark else CalendarAboveLight,
-            text = stringResource(Res.string.food_calendar_legend_above),
-            style = style,
-        )
-        LegendSwatch(
-            color = if (dark) CalendarBelowDark else CalendarBelowLight,
-            text = stringResource(Res.string.food_calendar_legend_below),
-            style = style,
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            LegendSwatch(
+                color = if (dark) CalendarWithinDark else CalendarWithinLight,
+                text = stringResource(Res.string.food_calendar_legend_within),
+                style = style,
+            )
+            LegendSwatch(
+                color = if (dark) CalendarAboveDark else CalendarAboveLight,
+                text = stringResource(Res.string.food_calendar_legend_above),
+                style = style,
+            )
+            LegendSwatch(
+                color = if (dark) CalendarBelowDark else CalendarBelowLight,
+                text = stringResource(Res.string.food_calendar_legend_below),
+                style = style,
+            )
+        }
+        if (norms.isNotEmpty()) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                norms.forEach { norm ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        NormDot(color = calendarNormColor(norm.color))
+                        Text(text = norm.name, style = style, color = colors.text)
+                    }
+                }
+            }
+        }
     }
 }
 
