@@ -12,6 +12,7 @@ enum class FoodGroup {
     NUTS,
     OILS,
     SUGAR,
+    COOKING,
     DRINKS,
 }
 
@@ -78,6 +79,7 @@ object FoodBase {
         FoodGroup.NUTS to FoodData.nuts,
         FoodGroup.OILS to FoodData.oils,
         FoodGroup.SUGAR to FoodData.sugar,
+        FoodGroup.COOKING to FoodData.cooking,
         FoodGroup.DRINKS to FoodData.drinks,
     )
 

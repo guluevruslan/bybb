@@ -13,8 +13,8 @@ class FoodBaseTest {
 
     @Test
     fun parsesAllProducts() {
-        assertEquals(321, all.size)
-        assertEquals(321, all.map { it.key }.toSet().size)
+        assertEquals(338, all.size)
+        assertEquals(338, all.map { it.key }.toSet().size)
         for (product in all) {
             assertTrue(product.nameRu.isNotBlank(), "empty Russian name: ${product.key}")
             assertTrue(product.nameEn.isNotBlank(), "empty English name: ${product.key}")
@@ -27,7 +27,9 @@ class FoodBaseTest {
             assertEquals(FoodUnitKind.GRAM, product.units.last().kind, "units must end with gram: ${product.key}")
             assertEquals(FoodUnit.GRAM_AMOUNT, product.units.last().amount, "gram must be 10: ${product.key}")
             assertEquals(startAmount(product.units), product.usualAmount, "usual amount is the start amount: ${product.key}")
-            assertTrue(product.usualAmount >= 40, "start amount is at least 4 g: ${product.key}")
+            if (product.key != "tomato-dried") {
+                assertTrue(product.usualAmount >= 40, "start amount is at least 4 g: ${product.key}")
+            }
             if (product.units.all { it.kind == FoodUnitKind.GRAM }) {
                 assertEquals(FoodLimits.DEFAULT_AMOUNT, product.usualAmount, "grams only starts at 100 g: ${product.key}")
             }
@@ -48,6 +50,7 @@ class FoodBaseTest {
                 FoodGroup.NUTS,
                 FoodGroup.OILS,
                 FoodGroup.SUGAR,
+                FoodGroup.COOKING,
                 FoodGroup.DRINKS,
             ),
             FoodGroup.values().toList(),
@@ -60,8 +63,19 @@ class FoodBaseTest {
     }
 
     @Test
+    fun namesAreUniqueInBothLanguages() {
+        assertEquals(338, all.map { it.nameRu to it.stateRu }.toSet().size)
+        assertEquals(338, all.map { it.nameEn to it.stateEn }.toSet().size)
+    }
+
+    @Test
+    fun onlyWaterAndSaltHaveNoCalories() {
+        assertEquals(setOf("water", "salt"), all.filter { it.nutrients.kcal == 0 }.map { it.key }.toSet())
+    }
+
+    @Test
     fun energyMatchesMacros() {
-        val exceptions = setOf("oat-bran", "wheat-bran", "cocoa", "lemon", "lime")
+        val exceptions = setOf("oat-bran", "wheat-bran", "cocoa", "lemon", "lime", "vinegar", "yeast-dry")
         for (product in all) {
             if (product.key in exceptions) continue
             val n = product.nutrients

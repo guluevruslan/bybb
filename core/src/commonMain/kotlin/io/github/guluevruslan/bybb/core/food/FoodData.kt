@@ -352,6 +352,26 @@ honey|Мёд|Honey|304|0.3|0|82.4|tsp:7;tbsp:21|
 cocoa|Какао-порошок|Cocoa powder|228|19.6|13.7|57.9|tbsp:5|
 """
 
+    val cooking = """
+tomato-paste|Томатная паста|Tomato paste|82|4.3|0.5|18.9|tsp:5;tbsp:16|томат помидоры
+tomato-dried|Помидоры вяленые|Sun-dried tomatoes|258|14.1|3|55.8|piece:2|томат сушёные
+cucumber-pickled|Огурец солёный|Pickled cucumber|12|0.5|0.3|2.4|piece:65|маринованный огурцы
+lemon-juice|Сок лимонный|Lemon juice|22|0.4|0.2|6.9|tsp:5;tbsp:15|лимон
+vinegar|Уксус|Vinegar|18|0|0|0|tsp:5;tbsp:15|столовый
+salt|Соль|Salt|0|0|0|0|tsp:6|
+mustard|Горчица|Mustard|60|3.7|3.3|5.8|tsp:5|
+horseradish|Хрен|Horseradish|48|1.2|0.7|11.3|tsp:5;tbsp:15|
+soy-sauce|Соус соевый|Soy sauce|53|8.1|0.6|4.9|tsp:5;tbsp:16|
+yeast-dry|Дрожжи сухие|Dry yeast|325|40.4|7.6|41.2|tsp:4|
+yeast-fresh|Дрожжи свежие|Fresh yeast|105|8.4|1.9|18.1|gram:1|прессованные
+gelatin|Желатин|Gelatin|335|85.6|0.1|0|tbsp:7|
+milk-condensed|Молоко сгущённое|Condensed milk|321|7.9|8.7|54.4|tbsp:19|сгущёнка с сахаром
+mayonnaise|Майонез|Mayonnaise|680|1|74.9|0.6|tbsp:14|
+ketchup|Кетчуп|Ketchup|101|1|0.1|27.4|tbsp:17|томат
+breadcrumbs|Сухари панировочные|Breadcrumbs|395|13.4|5.3|72|tbsp:7|панировка
+broth-beef|Бульон говяжий|Beef broth|7|1.1|0.2|0|glass:240|
+"""
+
     val drinks = """
 water|Вода|Water|0|0|0|0|glass:200|
 coffee|Кофе чёрный|Black coffee|1|0.1|0|0|cup:200|без сахара
