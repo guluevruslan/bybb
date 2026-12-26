@@ -137,8 +137,11 @@ the app only asks whether it was taken or skipped and points to the leaflet and 
 hours at night, the name hidden on the lock screen, and "Taken", "In 30 minutes", "Skip" in the notification.
 
 **Notification settings** (user, 26 December 2026): the page Settings, App, Notifications groups all notifications, so that a person can switch off
-workouts and keep supplements. Each group has a main switch and one for each kind; a group that is off hides its kinds and remembers them.
-- Workouts: reminders, end of rest, timer and activity plan. Supplements and medicines: time to take, repeat until marked, course and new pack.
+workouts and keep supplements. The groups are collapsible (user): a heading with a main switch and a state ("2 of 3 on"), inside a switch for each kind.
+A group that is off remembers its kinds.
+- Workouts: reminders, end of rest, timer and activity plan. Supplements and medicines: time to take, course and new pack.
+- "Time to take" is on by default. "Repeat until marked" is not a notification of its own but a mode of it (user): once, or repeated with an
+  interval. The mode in the settings applies to all items; an item can have its own mode on its reminders page.
 - (proposal) An end of rest that is off has neither the countdown notification nor the signal; the countdown on the screen stays.
 - Sound and vibration stay in the phone settings. The channels are grouped there in the same way.
 
