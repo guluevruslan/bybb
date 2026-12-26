@@ -147,6 +147,11 @@ Decided by the user:
 - **Parts of a dish** (user, 26 December 2026): a product measured in grams is added with an empty amount and the field ready for
   typing, so nothing has to be deleted first. A product with a natural unit starts with one piece or spoon and can be
   switched to grams. A part keeps its unit. A dish with an empty amount cannot be saved, the missing product is named.
+- **Cooked dish** (user, 26 December 2026): cooking changes the weight, mostly by water, but hardly the calories of the whole pot. A dish
+  has two optional values under "How much came out": the cooked weight without the pot and the number of parts. The first
+  entry starts with 1 part when the parts are given, with 100 g when only the weight is given. With neither it starts in
+  grams, followed by all, a quarter and a half; in grams a visible line says that the raw weight is used. Afterwards the
+  last choice is offered. Old entries keep their text and numbers when the pot turns out different next time.
 - **Number fields** (user, 26 December 2026, the whole app): a tap selects the whole number, so typing replaces it; a second tap
   places the cursor.
 - Amounts can be typed everywhere: "2,5" pieces or 137 g.
