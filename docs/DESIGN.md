@@ -128,7 +128,7 @@ Decided by the user:
   so that mistakes can be followed later.
 - A recorded meal counts as done: it gets a check mark and is collapsed to its name and total. A tap on it shows the food.
 - An empty meal in the diary has a plus, a filled one has a pencil. The pencil opens the same screen with the recorded food
-  on top ("Already recorded"): portions can be changed, food removed or added.
+  on top ("Already recorded"): amounts can be changed, food removed or added.
 - **Past days** can be opened with the arrows and filled in or corrected. Future days cannot be opened. "As yesterday" becomes
   "as the day before" there, and the summary names the meals that are not recorded.
 - Every day keeps the norm that was valid on it. Changed numbers or days of a norm apply from today and never change the past.
@@ -138,7 +138,11 @@ Decided by the user:
   the part over it, numbers of days within the norm (5% to either side), above and below it, average protein, fat and
   carbohydrates, and a list. A tap on a day shows its numbers and opens it. Without a norm the same screen has no norm lines.
 - **Own products and dishes** have a list in the nutrition settings: create, correct, delete. Deleted food stays in old records.
-- Amounts can be typed everywhere, also a portion: "2,5" pieces or 137 g.
+- **No portions** (user, 26 December 2026): the amount of food is counted in grams, because a person has to know the weight of a
+  portion anyway. A food that was never logged starts with 100 g, afterwards with the last amount, first of the same
+  meal, then of any meal. Foods with a natural unit (piece, slice, spoon, glass, cup) start with one of it and can be
+  switched to grams. Own products and dishes have no portion weight; the nutrients of a dish are shown per 100 g.
+- Amounts can be typed everywhere: "2,5" pieces or 137 g.
 - Leaving a norm, meal list, product or dish with changes asks "Save the changes?".
 - Over the norm the summary stays calm: "One day changes little, the average of the week matters more."
 - When counting is turned on and norms already exist, the app offers them: all with their own days (default), one of them for
@@ -156,8 +160,8 @@ Decided by the user:
   too can be the same every day, weekly or free over a month. It is a list of meals, not a ready menu.
 - Names of the meals in an own list can be changed, and the order is changed by dragging.
 - Grams of protein, fat and carbohydrates change by 1 with the buttons; every number can also be typed.
-- Foods: a built-in base of simple products, own products, and dishes made of products with a standard portion. A dish is
-  logged as one entry and counts with its nutrients.
+- Foods: a built-in base of simple products, own products, and dishes made of products. A dish is
+  logged in grams as one entry and counts with its nutrients.
 - When adding to a meal, the foods eaten most often in this same meal come first (oatmeal or omelette for breakfast).
 - An entry keeps the nutrients it was logged with. When the nutrients of a product or dish are corrected, the app asks
   whether to recalculate past entries and for how long: not at all, 7 days, 30 days or all time, with the number of entries
@@ -170,7 +174,7 @@ Proposed, to be confirmed on the mockups:
 - Formulas: Mifflin-St Jeor by default, Harris-Benedict, Katch-McArdle when body fat is known. The result is never below the
   resting rate and is shown as a guide, not medical advice. Entering data by hand can also update the body parameters.
 - The day shows what is left, three bars and what remains for the next meals. Going over the norm is not shown in red.
-- Quick entry: one tap adds the usual portion, "as yesterday", nutrients only. Raw and cooked are separate products; pieces
+- Quick entry: one tap adds the last amount, "as yesterday", nutrients only. Raw and cooked are separate products; pieces
   and spoons besides grams; the weight of the cooked dish can be entered.
 - Product data: USDA FoodData Central (CC0), 300 to 500 simple products with Russian names, offline.
 - A third tab "Nutrition" at the bottom, between Workouts and History.
