@@ -3,12 +3,14 @@ package io.github.guluevruslan.bybb.ui.body
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.BodyPart
@@ -283,6 +285,22 @@ class BodyEntryScreenTest {
             clock.render(scene)
         }
 
+        fun selection(description: String): TextRange {
+            val node = scene.nodeByDescription(description)
+            return node.config.valueOrNull(SemanticsProperties.TextSelectionRange)
+                ?: error("Node '$description' has no selection")
+        }
+
+        fun tapLater(description: String) {
+            val center = scene.nodeByDescription(description).center()
+            val later = System.currentTimeMillis() + 2000
+            scene.sendPointerEvent(PointerEventType.Press, center, timeMillis = later)
+            clock.render(scene)
+            scene.sendPointerEvent(PointerEventType.Release, center, timeMillis = later + 50)
+            clock.render(scene)
+            settle()
+        }
+
         fun texts(): List<String> = scene.nodes().map { it.text() }
     }
 
@@ -480,6 +498,46 @@ class BodyEntryScreenTest {
             h.settle()
             assertEquals(mapOf(BodyMetric.FAT to 250), h.actions.saved.single().second)
             assertTrue(h.texts().any { it == "Замер сохранён" })
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun tapSelectsTheWholeNumberAndTypingReplacesIt(): Unit = withLocale(ru) {
+        val h = openHarness()
+        try {
+            openEntry(h)
+            h.setTextFieldText("Грудь", "100")
+            assertEquals("100", h.scene.textFieldText("Грудь"))
+
+            h.clickDescription("Грудь")
+            h.settle()
+            assertEquals(TextRange(0, 3), h.selection("Грудь"))
+
+            h.insertTextAtCursor("Грудь", "5")
+            assertEquals("5", h.scene.textFieldText("Грудь"))
+            assertEquals("5", h.state.bodyEntry?.values?.get(BodyMetric.CHEST))
+
+            // A second tap while focused puts the cursor and removes the selection.
+            h.tapLater("Грудь")
+            assertTrue(h.selection("Грудь").collapsed)
+
+            // A letter is cleaned and does not appear.
+            h.insertTextAtCursor("Грудь", "a")
+            assertEquals("5", h.scene.textFieldText("Грудь"))
+            assertEquals("5", h.state.bodyEntry?.values?.get(BodyMetric.CHEST))
+
+            // An outside change shows the new text with the cursor at the end.
+            h.clickDescription("Дата: Сегодня")
+            h.settle()
+            h.clickDescription("19 декабря, есть замер")
+            h.settle()
+            assertEquals("5", h.scene.textFieldText("Грудь"))
+            assertEquals("72", h.scene.textFieldText("Талия"))
+            val waist = h.selection("Талия")
+            assertTrue(waist.collapsed)
+            assertEquals(TextRange(2), waist)
         } finally {
             h.scene.closeFrames()
         }

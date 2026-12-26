@@ -22,24 +22,16 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -48,11 +40,8 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -64,6 +53,7 @@ import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.NumberTextField
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -301,18 +291,6 @@ private fun EntryField(
     val typography = BybbTheme.typography
     val requester = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
-    var value by remember {
-        mutableStateOf(TextFieldValue(text, selection = TextRange(text.length)))
-    }
-    var lastExternal by remember { mutableStateOf(text) }
-    SideEffect {
-        if (text != lastExternal) {
-            lastExternal = text
-            if (text != value.text) {
-                value = TextFieldValue(text, selection = TextRange(text.length))
-            }
-        }
-    }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -367,31 +345,13 @@ private fun EntryField(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    BasicTextField(
-                        value = value,
-                        onValueChange = { raw ->
-                            val cleaned = BodyInput.clean(raw.text)
-                            val next = if (cleaned == raw.text) {
-                                raw
-                            } else {
-                                TextFieldValue(
-                                    text = cleaned,
-                                    selection = TextRange(cleaned.length),
-                                    composition = null,
-                                )
-                            }
-                            value = next
-                            onText(cleaned)
-                        },
+                    NumberTextField(
+                        value = text,
+                        onValueChange = onText,
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 46.dp)
-                            .semantics { contentDescription = title }
-                            .onFocusChanged { state ->
-                                if (state.isFocused) {
-                                    scope.launch { requester.bringIntoView() }
-                                }
-                            },
+                            .semantics { contentDescription = title },
                         textStyle = TextStyle(
                             fontFamily = typography.bodyFont,
                             fontWeight = FontWeight.W700,
@@ -400,9 +360,12 @@ private fun EntryField(
                             color = colors.text,
                             textAlign = TextAlign.End,
                         ),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        cursorBrush = SolidColor(colors.primaryText),
+                        clean = BodyInput::clean,
+                        onFocusChange = { focused ->
+                            if (focused) {
+                                scope.launch { requester.bringIntoView() }
+                            }
+                        },
                         decorationBox = { innerTextField ->
                             Box(
                                 modifier = Modifier

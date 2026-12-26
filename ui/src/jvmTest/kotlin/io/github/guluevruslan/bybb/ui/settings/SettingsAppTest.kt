@@ -8,6 +8,7 @@ import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsConfiguration
@@ -15,6 +16,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.Catalog
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
@@ -345,6 +347,29 @@ class SettingsAppTest {
         fun setTextFieldText(description: String, text: String) {
             scene.setTextFieldText(description, text)
             clock.render(scene)
+        }
+
+        fun selection(description: String): TextRange {
+            val node = scene.nodeByDescription(description)
+            return node.config.valueOrNull(SemanticsProperties.TextSelectionRange)
+                ?: error("Node '$description' has no selection")
+        }
+
+        fun insertTextAtCursor(description: String, text: String) {
+            val action = scene.nodeByDescription(description)
+                .config[SemanticsActions.InsertTextAtCursor]
+            assertTrue(action.action!!.invoke(AnnotatedString(text)) == true)
+            clock.render(scene)
+        }
+
+        fun tapLater(description: String) {
+            val center = scene.nodeByDescription(description).center()
+            val later = System.currentTimeMillis() + 2000
+            scene.sendPointerEvent(PointerEventType.Press, center, timeMillis = later)
+            clock.render(scene)
+            scene.sendPointerEvent(PointerEventType.Release, center, timeMillis = later + 50)
+            clock.render(scene)
+            settle()
         }
     }
 
@@ -687,6 +712,34 @@ class SettingsAppTest {
             assertEquals(SettingsSheet.NONE, h.state.settingsDraft.sheet)
             assertEquals(2, h.settingActions.calls.size)
             assertEquals(7, h.settingsFlow.value.extendSeconds)
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun numberFieldInExtendSheetSelectsWholeValueOnTap(): Unit = withLocale(ru) {
+        val h = openHarness()
+        try {
+            openExercises(h)
+            h.clickRow("Прибавлять к отдыху")
+            h.settle()
+            h.clickText("Свой")
+            h.clock.render(h.scene)
+            val field = "Своё время прибавки в секундах"
+            h.setTextFieldText(field, "100")
+            assertEquals("100", h.scene.textFieldText(field))
+
+            h.tapLater(field)
+            assertEquals(TextRange(0, 3), h.selection(field))
+
+            h.insertTextAtCursor(field, "5")
+            assertEquals("5", h.scene.textFieldText(field))
+            assertEquals("5", h.state.settingsDraft.extendOwn)
+
+            // A second tap while focused puts the cursor and removes the selection.
+            h.tapLater(field)
+            assertTrue(h.selection(field).collapsed)
         } finally {
             h.scene.closeFrames()
         }

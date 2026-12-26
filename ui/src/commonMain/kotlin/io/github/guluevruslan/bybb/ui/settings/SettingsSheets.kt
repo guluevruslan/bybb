@@ -16,14 +16,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -37,6 +34,7 @@ import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.NumberRow
+import io.github.guluevruslan.bybb.ui.components.NumberTextField
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.RestTimerSwitchRow
 import io.github.guluevruslan.bybb.ui.components.WeightStepSection
@@ -275,7 +273,7 @@ private fun ExtendOwnField(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        BasicTextField(
+        NumberTextField(
             value = text,
             onValueChange = onValueChange,
             modifier = Modifier
@@ -285,9 +283,7 @@ private fun ExtendOwnField(
                 .background(colors.field)
                 .semantics { contentDescription = description },
             textStyle = textStyle.copy(color = colors.text),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            cursorBrush = SolidColor(colors.primaryText),
+            keyboardType = KeyboardType.Number,
             decorationBox = { innerTextField ->
                 Box(
                     modifier = Modifier

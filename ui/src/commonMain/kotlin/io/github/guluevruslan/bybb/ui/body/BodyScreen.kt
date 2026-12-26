@@ -19,27 +19,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -49,6 +39,7 @@ import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.NumberTextField
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.body_basic
@@ -271,19 +262,6 @@ fun BodyNumberSheet(
         fontSize = 56.sp,
         lineHeight = 56.sp,
     )
-    var value by remember {
-        mutableStateOf(TextFieldValue(text, selection = TextRange(text.length)))
-    }
-    var lastExternal by remember { mutableStateOf(text) }
-
-    SideEffect {
-        if (text != lastExternal) {
-            lastExternal = text
-            if (text != value.text) {
-                value = TextFieldValue(text, selection = TextRange(text.length))
-            }
-        }
-    }
     BottomSheet(
         onClose = onClose,
         modifier = modifier,
@@ -297,22 +275,9 @@ fun BodyNumberSheet(
             verticalAlignment = Alignment.Bottom,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                BasicTextField(
-                    value = value,
-                    onValueChange = { raw ->
-                        val cleaned = clean(raw.text)
-                        val next = if (cleaned == raw.text) {
-                            raw
-                        } else {
-                            TextFieldValue(
-                                text = cleaned,
-                                selection = TextRange(cleaned.length),
-                                composition = null,
-                            )
-                        }
-                        value = next
-                        onText(cleaned)
-                    },
+                NumberTextField(
+                    value = text,
+                    onValueChange = onText,
                     modifier = Modifier
                         .width(fieldWidth)
                         .height(64.dp)
@@ -321,9 +286,8 @@ fun BodyNumberSheet(
                         color = colors.text,
                         textAlign = TextAlign.Center,
                     ),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-                    cursorBrush = SolidColor(colors.primaryText),
+                    keyboardType = keyboardType,
+                    clean = clean,
                     decorationBox = { innerTextField ->
                         Box(
                             modifier = Modifier.fillMaxSize(),
