@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.body.BodyMetric
+import io.github.guluevruslan.bybb.core.body.BodyPart
 import io.github.guluevruslan.bybb.core.body.BodyProfile
 import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.body.cleanBirthDate
@@ -92,6 +93,7 @@ import io.github.guluevruslan.bybb.ui.body.BodyMeasureDraft
 import io.github.guluevruslan.bybb.ui.body.BodyMeasureSheet
 import io.github.guluevruslan.bybb.ui.body.BodyMetricScreen
 import io.github.guluevruslan.bybb.ui.body.BodyNumberSheet
+import io.github.guluevruslan.bybb.ui.body.BodyPartScreen
 import io.github.guluevruslan.bybb.ui.body.BodyScreen
 import io.github.guluevruslan.bybb.ui.body.BodySexSheet
 import io.github.guluevruslan.bybb.ui.body.BodySheet
@@ -134,6 +136,9 @@ import io.github.guluevruslan.bybb.ui.generated.resources.body_error_height
 import io.github.guluevruslan.bybb.ui.generated.resources.body_height
 import io.github.guluevruslan.bybb.ui.generated.resources.body_measurement_deleted
 import io.github.guluevruslan.bybb.ui.generated.resources.body_saved
+import io.github.guluevruslan.bybb.ui.generated.resources.body_basic
+import io.github.guluevruslan.bybb.ui.generated.resources.body_composition
+import io.github.guluevruslan.bybb.ui.generated.resources.body_girth
 import io.github.guluevruslan.bybb.ui.generated.resources.body_title
 import io.github.guluevruslan.bybb.ui.generated.resources.body_unit_cm
 import io.github.guluevruslan.bybb.ui.generated.resources.body_value_check
@@ -1493,11 +1498,29 @@ fun BybbApp(
                     }
 
                     AppScreen.Body -> {
-                        val profile = bodyProfileState.value
                         val records = bodyRecordsState.value
                         BodyScreen(
-                            state = bodyState(profile, records, today, separator),
                             backTitle = stringResource(Res.string.settings),
+                            onBack = state::back,
+                            onPart = state::openBodyPart,
+                            onRecord = { part ->
+                                state.openBodyEntry(
+                                    newBodyEntryDraft(part, today, records, separator),
+                                )
+                            },
+                        )
+                    }
+
+                    AppScreen.BodyBasics,
+                    AppScreen.BodyComposition,
+                    AppScreen.BodyGirths -> {
+                        val part = BodyPart.entries.first { bodyPartScreen(it) == state.screen }
+                        val profile = bodyProfileState.value
+                        val records = bodyRecordsState.value
+                        BodyPartScreen(
+                            part = part,
+                            state = bodyState(profile, records, today, separator),
+                            backTitle = stringResource(Res.string.body_title),
                             onBack = state::back,
                             onSex = {
                                 state.openBodySheet(BodySheetState.sex(profile))
@@ -1508,15 +1531,6 @@ fun BybbApp(
                             onHeight = {
                                 state.openBodySheet(BodySheetState.height(profile, separator))
                             },
-                            onWeight = {
-                                if (bodyMetricHasRecords(records, BodyMetric.WEIGHT)) {
-                                    state.openBodyMetric(BodyMetric.WEIGHT)
-                                } else {
-                                    state.openBodyMeasure(
-                                        newBodyMeasureDraft(BodyMetric.WEIGHT, today, records, separator),
-                                    )
-                                }
-                            },
                             onMetric = { metric ->
                                 if (bodyMetricHasRecords(records, metric)) {
                                     state.openBodyMetric(metric)
@@ -1526,10 +1540,14 @@ fun BybbApp(
                                     )
                                 }
                             },
-                            onRecord = { part ->
-                                state.openBodyEntry(
-                                    newBodyEntryDraft(part, today, records, separator),
-                                )
+                            onRecord = if (part == BodyPart.BASIC) {
+                                null
+                            } else {
+                                {
+                                    state.openBodyEntry(
+                                        newBodyEntryDraft(part, today, records, separator),
+                                    )
+                                }
                             },
                             modifier = if (
                                 state.bodySheet.sheet != BodySheet.NONE ||
@@ -1551,7 +1569,7 @@ fun BybbApp(
                                 records = records,
                                 today = today,
                                 decimalSeparator = separator,
-                                backTitle = stringResource(Res.string.body_title),
+                                backTitle = bodyBackTitle(state.bodyOrigin),
                                 onBack = state::back,
                                 onOpenDate = {
                                     state.bodyEntry?.let { current ->
@@ -1593,7 +1611,7 @@ fun BybbApp(
                                 period = state.bodyPeriod,
                                 selectedDay = state.bodyDay,
                                 decimalSeparator = separator,
-                                backTitle = stringResource(Res.string.body_title),
+                                backTitle = bodyBackTitle(state.bodyOrigin),
                                 onBack = state::back,
                                 onPeriod = state::chooseBodyPeriod,
                                 onSelectDay = state::selectBodyDay,
@@ -3969,7 +3987,7 @@ fun BybbApp(
 
             val bodySheetDraft = state.bodySheet
             if (
-                state.screen == AppScreen.Body &&
+                state.screen == AppScreen.BodyBasics &&
                 bodySheetDraft.sheet != BodySheet.NONE
             ) {
                 when (bodySheetDraft.sheet) {
@@ -4081,7 +4099,12 @@ fun BybbApp(
             val bodyMeasureDraft = state.bodyMeasure
             if (
                 bodyMeasureDraft != null &&
-                (state.screen == AppScreen.Body || state.screen == AppScreen.BodyMetric)
+                (
+                    state.screen == AppScreen.BodyBasics ||
+                        state.screen == AppScreen.BodyComposition ||
+                        state.screen == AppScreen.BodyGirths ||
+                        state.screen == AppScreen.BodyMetric
+                    )
             ) {
                 val records = bodyRecordsState.value
                 BodyMeasureSheet(
@@ -4252,6 +4275,21 @@ private fun TimerGoalEffect(
             }
             withFrameNanos { }
         }
+    }
+}
+
+/** The title of the screen below a body entry or metric page, shown as its back label. */
+@Composable
+private fun bodyBackTitle(origin: AppScreen): String {
+    val body = stringResource(Res.string.body_title)
+    val basic = stringResource(Res.string.body_basic)
+    val composition = stringResource(Res.string.body_composition)
+    val girth = stringResource(Res.string.body_girth)
+    return when (origin) {
+        AppScreen.BodyBasics -> basic
+        AppScreen.BodyComposition -> composition
+        AppScreen.BodyGirths -> girth
+        else -> body
     }
 }
 

@@ -471,6 +471,9 @@ class AppStateSettingsTest {
             AppScreen.SettingsData,
             AppScreen.SettingsApp,
             AppScreen.Body,
+            AppScreen.BodyBasics,
+            AppScreen.BodyComposition,
+            AppScreen.BodyGirths,
             AppScreen.BodyEntry,
             AppScreen.BodyMetric,
         )
@@ -484,14 +487,28 @@ class AppStateSettingsTest {
                     AppScreen.SettingsData -> openSettingsData()
                     AppScreen.SettingsApp -> openSettingsApp()
                     AppScreen.Body -> openBody()
+                    AppScreen.BodyBasics -> {
+                        openBody()
+                        openBodyPart(BodyPart.BASIC)
+                    }
+                    AppScreen.BodyComposition -> {
+                        openBody()
+                        openBodyPart(BodyPart.COMPOSITION)
+                    }
+                    AppScreen.BodyGirths -> {
+                        openBody()
+                        openBodyPart(BodyPart.GIRTH)
+                    }
                     AppScreen.BodyEntry -> {
                         openBody()
+                        openBodyPart(BodyPart.GIRTH)
                         openBodyEntry(
                             newBodyEntryDraft(BodyPart.GIRTH, today, emptyList(), ','),
                         )
                     }
                     AppScreen.BodyMetric -> {
                         openBody()
+                        openBodyPart(BodyPart.BASIC)
                         openBodyMetric(BodyMetric.WEIGHT)
                     }
                     else -> error("Not a screen above Settings: $screen")

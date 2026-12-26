@@ -1,0 +1,322 @@
+package io.github.guluevruslan.bybb.ui
+
+import androidx.compose.runtime.saveable.SaverScope
+import io.github.guluevruslan.bybb.core.body.BodyMetric
+import io.github.guluevruslan.bybb.core.body.BodyPart
+import io.github.guluevruslan.bybb.core.body.BodyProfile
+import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.model.CatalogSection
+import io.github.guluevruslan.bybb.ui.body.BodySheet
+import io.github.guluevruslan.bybb.ui.body.BodySheetState
+import io.github.guluevruslan.bybb.ui.body.newBodyEntryDraft
+import io.github.guluevruslan.bybb.ui.body.newBodyMeasureDraft
+import io.github.guluevruslan.bybb.ui.picker.PickerGroup
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class AppStateBodyTest {
+    private val today = LocalDate(2026, 12, 22)
+
+    private fun openBody(state: AppState = AppState()): AppState {
+        state.openSettings()
+        state.openBody()
+        return state
+    }
+
+    private fun entry(part: BodyPart) = newBodyEntryDraft(part, today, emptyList(), ',')
+
+    private fun roundTrip(state: AppState): AppState =
+        assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+
+    private fun save(state: AppState): Any? =
+        with(AppState.Saver) {
+            with(SaverScope { true }) {
+                save(state)
+            }
+        }
+
+    @Test
+    fun bodyPartScreenMapsEveryPartToItsPage() {
+        assertEquals(AppScreen.BodyBasics, bodyPartScreen(BodyPart.BASIC))
+        assertEquals(AppScreen.BodyComposition, bodyPartScreen(BodyPart.COMPOSITION))
+        assertEquals(AppScreen.BodyGirths, bodyPartScreen(BodyPart.GIRTH))
+    }
+
+    @Test
+    fun eachPartOpensFromBodyAndBackReturnsToBody() {
+        for ((part, screen) in listOf(
+            BodyPart.BASIC to AppScreen.BodyBasics,
+            BodyPart.COMPOSITION to AppScreen.BodyComposition,
+            BodyPart.GIRTH to AppScreen.BodyGirths,
+        )) {
+            val state = openBody()
+            state.openBodyPart(part)
+            assertEquals(screen, state.screen)
+            assertEquals(
+                listOf("Home", "Home/Settings", "Home/Settings/Body", "Home/Settings/Body/${screen.name}"),
+                state.screenPaths,
+            )
+            state.back()
+            assertEquals(AppScreen.Body, state.screen)
+            state.back()
+            assertEquals(AppScreen.Settings, state.screen)
+        }
+    }
+
+    @Test
+    fun openBodyPartDoubleTapAndNotFromPartPageKeepsOneScreen() {
+        val state = openBody()
+        state.openBodyPart(BodyPart.COMPOSITION)
+        state.openBodyPart(BodyPart.COMPOSITION)
+        assertEquals(AppScreen.BodyComposition, state.screen)
+        state.openBodyPart(BodyPart.GIRTH)
+        assertEquals(AppScreen.BodyComposition, state.screen)
+        assertEquals(
+            listOf("Home", "Home/Settings", "Home/Settings/Body", "Home/Settings/Body/BodyComposition"),
+            state.screenPaths,
+        )
+        state.back()
+        assertEquals(AppScreen.Body, state.screen)
+    }
+
+    @Test
+    fun entryOpensFromBodyPencilAndFromItsPartPage() {
+        val state = openBody()
+        assertNull(state.bodyEntry)
+        state.openBodyEntry(entry(BodyPart.BASIC))
+        assertEquals(AppScreen.Body, state.screen)
+        assertNull(state.bodyEntry)
+
+        state.openBodyEntry(entry(BodyPart.COMPOSITION))
+        assertEquals(AppScreen.BodyEntry, state.screen)
+        assertEquals(BodyPart.COMPOSITION, state.bodyEntry?.part)
+        assertEquals(AppScreen.Body, state.bodyOrigin)
+        state.closeBodyEntry()
+        assertEquals(AppScreen.Body, state.screen)
+        assertNull(state.bodyEntry)
+
+        state.openBodyPart(BodyPart.GIRTH)
+        state.openBodyEntry(entry(BodyPart.COMPOSITION))
+        assertEquals(AppScreen.BodyGirths, state.screen)
+        assertNull(state.bodyEntry)
+
+        state.openBodyEntry(entry(BodyPart.GIRTH))
+        assertEquals(AppScreen.BodyEntry, state.screen)
+        assertEquals(BodyPart.GIRTH, state.bodyEntry?.part)
+        assertEquals(AppScreen.BodyGirths, state.bodyOrigin)
+        assertEquals(
+            "Home/Settings/Body/BodyGirths/BodyEntry",
+            state.screenPaths.last(),
+        )
+        state.openBodyEntry(entry(BodyPart.GIRTH))
+        assertEquals(1, state.screenPaths.count { it.endsWith("BodyEntry") })
+        state.closeBodyEntry()
+        assertEquals(AppScreen.BodyGirths, state.screen)
+        assertNull(state.bodyEntry)
+    }
+
+    @Test
+    fun metricOpensOnlyFromAPartPageAndBackReturnsToIt() {
+        val state = openBody()
+        state.openBodyMetric(BodyMetric.WEIGHT)
+        assertEquals(AppScreen.Body, state.screen)
+        assertNull(state.bodyMetric)
+
+        state.openBodyMeasure(newBodyMeasureDraft(BodyMetric.WEIGHT, today, emptyList(), ','))
+        assertNull(state.bodyMeasure)
+
+        state.openBodyPart(BodyPart.BASIC)
+        state.openBodyMetric(BodyMetric.WEIGHT)
+        assertEquals(AppScreen.BodyMetric, state.screen)
+        assertEquals(BodyMetric.WEIGHT, state.bodyMetric)
+        assertEquals(AppScreen.BodyBasics, state.bodyOrigin)
+        assertEquals(
+            "Home/Settings/Body/BodyBasics/BodyMetric:WEIGHT",
+            state.screenPaths.last(),
+        )
+        state.back()
+        assertEquals(AppScreen.BodyBasics, state.screen)
+        assertNull(state.bodyMetric)
+
+        state.back()
+        assertEquals(AppScreen.Body, state.screen)
+        state.openBodyPart(BodyPart.COMPOSITION)
+        assertEquals(AppScreen.BodyComposition, state.screen)
+        state.openBodyMetric(BodyMetric.FAT)
+        assertEquals(AppScreen.BodyMetric, state.screen)
+        assertEquals(AppScreen.BodyComposition, state.bodyOrigin)
+        state.closeBodyMetric()
+        assertEquals(AppScreen.BodyComposition, state.screen)
+
+        val measure = newBodyMeasureDraft(BodyMetric.WEIGHT, today, emptyList(), ',')
+        state.openBodyMeasure(measure)
+        assertEquals(measure, state.bodyMeasure)
+        state.closeBodyMeasure()
+        assertNull(state.bodyMeasure)
+    }
+
+    @Test
+    fun sheetsOpenOnlyFromBasicsAndBackClearsThem() {
+        val state = openBody()
+        state.openBodySheet(BodySheetState.sex(BodyProfile()))
+        assertEquals(BodySheet.NONE, state.bodySheet.sheet)
+
+        state.openBodyPart(BodyPart.BASIC)
+        state.openBodySheet(BodySheetState.sex(BodyProfile()))
+        assertEquals(BodySheet.SEX, state.bodySheet.sheet)
+        assertEquals(AppScreen.BodyBasics, state.screen)
+
+        state.back()
+        assertEquals(BodySheet.NONE, state.bodySheet.sheet)
+        assertEquals(AppScreen.BodyBasics, state.screen)
+
+        state.openBodySheet(BodySheetState.sex(BodyProfile()))
+        assertEquals(BodySheet.SEX, state.bodySheet.sheet)
+        state.closeBodySheet()
+        state.back()
+        assertEquals(AppScreen.Body, state.screen)
+        assertEquals(BodySheet.NONE, state.bodySheet.sheet)
+    }
+
+    @Test
+    fun saverRoundTripOnEveryNewScreen() {
+        for ((part, screen) in listOf(
+            BodyPart.BASIC to AppScreen.BodyBasics,
+            BodyPart.COMPOSITION to AppScreen.BodyComposition,
+            BodyPart.GIRTH to AppScreen.BodyGirths,
+        )) {
+            val state = openBody()
+            state.openBodyPart(part)
+            val restored = roundTrip(state)
+            assertEquals(screen, restored.screen)
+            assertEquals(
+                listOf("Home", "Home/Settings", "Home/Settings/Body", "Home/Settings/Body/${screen.name}"),
+                restored.screenPaths,
+            )
+            restored.back()
+            assertEquals(AppScreen.Body, restored.screen)
+            restored.back()
+            assertEquals(AppScreen.Settings, restored.screen)
+        }
+        val bodyRestored = roundTrip(openBody())
+        assertEquals(AppScreen.Body, bodyRestored.screen)
+        assertEquals(listOf("Home", "Home/Settings", "Home/Settings/Body"), bodyRestored.screenPaths)
+    }
+
+    @Test
+    fun saverRoundTripWithEntryAndMetricOnTop() {
+        val withEntry = openBody()
+        withEntry.openBodyPart(BodyPart.COMPOSITION)
+        withEntry.openBodyEntry(entry(BodyPart.COMPOSITION))
+        val entryRestored = roundTrip(withEntry)
+        assertEquals(AppScreen.BodyEntry, entryRestored.screen)
+        assertEquals(BodyPart.COMPOSITION, entryRestored.bodyEntry?.part)
+        assertEquals(AppScreen.BodyComposition, entryRestored.bodyOrigin)
+        assertEquals(
+            "Home/Settings/Body/BodyComposition/BodyEntry",
+            entryRestored.screenPaths.last(),
+        )
+        entryRestored.closeBodyEntry()
+        assertEquals(AppScreen.BodyComposition, entryRestored.screen)
+
+        val pencilEntry = openBody()
+        pencilEntry.openBodyEntry(entry(BodyPart.GIRTH))
+        val pencilRestored = roundTrip(pencilEntry)
+        assertEquals(AppScreen.BodyEntry, pencilRestored.screen)
+        assertEquals(AppScreen.Body, pencilRestored.bodyOrigin)
+        pencilRestored.closeBodyEntry()
+        assertEquals(AppScreen.Body, pencilRestored.screen)
+
+        val withMetric = openBody()
+        withMetric.openBodyPart(BodyPart.BASIC)
+        withMetric.openBodyMetric(BodyMetric.WEIGHT)
+        val metricRestored = roundTrip(withMetric)
+        assertEquals(AppScreen.BodyMetric, metricRestored.screen)
+        assertEquals(BodyMetric.WEIGHT, metricRestored.bodyMetric)
+        assertEquals(AppScreen.BodyBasics, metricRestored.bodyOrigin)
+        assertEquals(
+            "Home/Settings/Body/BodyBasics/BodyMetric:WEIGHT",
+            metricRestored.screenPaths.last(),
+        )
+        metricRestored.back()
+        assertEquals(AppScreen.BodyBasics, metricRestored.screen)
+    }
+
+    @Test
+    fun oldStackWithoutPartPagesOpensAndGoesBackToBody() {
+        val metricState = AppState(
+            screens = listOf(AppScreen.Home, AppScreen.Settings, AppScreen.Body, AppScreen.BodyMetric),
+            name = "",
+            color = ProgramColor.MAIN.first(),
+            colorSheet = false,
+            draftId = 0,
+            query = "",
+            section = CatalogSection.EXERCISE,
+            group = PickerGroup.ALL,
+            items = emptyList(),
+            sheet = null,
+            bodyMetric = BodyMetric.WEIGHT,
+        )
+        assertEquals(AppScreen.BodyMetric, metricState.screen)
+        assertEquals(AppScreen.Body, metricState.bodyOrigin)
+        assertEquals(
+            listOf(
+                "Home",
+                "Home/Settings",
+                "Home/Settings/Body",
+                "Home/Settings/Body/BodyMetric:WEIGHT",
+            ),
+            metricState.screenPaths,
+        )
+        val restoredMetric = roundTrip(metricState)
+        assertEquals(AppScreen.BodyMetric, restoredMetric.screen)
+        assertEquals(BodyMetric.WEIGHT, restoredMetric.bodyMetric)
+        restoredMetric.back()
+        assertEquals(AppScreen.Body, restoredMetric.screen)
+        restoredMetric.back()
+        assertEquals(AppScreen.Settings, restoredMetric.screen)
+
+        val entryState = AppState(
+            screens = listOf(AppScreen.Home, AppScreen.Settings, AppScreen.Body, AppScreen.BodyEntry),
+            name = "",
+            color = ProgramColor.MAIN.first(),
+            colorSheet = false,
+            draftId = 0,
+            query = "",
+            section = CatalogSection.EXERCISE,
+            group = PickerGroup.ALL,
+            items = emptyList(),
+            sheet = null,
+            bodyEntry = entry(BodyPart.GIRTH),
+        )
+        assertEquals(AppScreen.BodyEntry, entryState.screen)
+        assertEquals(AppScreen.Body, entryState.bodyOrigin)
+        val restoredEntry = roundTrip(entryState)
+        assertEquals(AppScreen.BodyEntry, restoredEntry.screen)
+        assertEquals(BodyPart.GIRTH, restoredEntry.bodyEntry?.part)
+        restoredEntry.closeBodyEntry()
+        assertEquals(AppScreen.Body, restoredEntry.screen)
+
+        val bodyOnly = AppState(
+            screens = listOf(AppScreen.Home, AppScreen.Settings, AppScreen.Body),
+            name = "",
+            color = ProgramColor.MAIN.first(),
+            colorSheet = false,
+            draftId = 0,
+            query = "",
+            section = CatalogSection.EXERCISE,
+            group = PickerGroup.ALL,
+            items = emptyList(),
+            sheet = null,
+        )
+        val restoredBody = roundTrip(bodyOnly)
+        assertEquals(AppScreen.Body, restoredBody.screen)
+        assertTrue(restoredBody.canGoBack)
+        restoredBody.openBodyPart(BodyPart.BASIC)
+        assertEquals(AppScreen.BodyBasics, restoredBody.screen)
+    }
+}

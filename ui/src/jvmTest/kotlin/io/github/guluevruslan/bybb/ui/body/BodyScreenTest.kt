@@ -328,6 +328,22 @@ class BodyScreenTest {
         assertEquals(AppScreen.Body, h.state.screen)
     }
 
+    private fun openPart(h: Harness, title: String, screen: AppScreen) {
+        if (h.state.screen != AppScreen.Body) {
+            h.state.back()
+            h.settle()
+        }
+        assertEquals(AppScreen.Body, h.state.screen)
+        h.clickRow(title)
+        h.settle()
+        assertEquals(screen, h.state.screen)
+    }
+
+    private fun openBasics(h: Harness) {
+        openBody(h)
+        openPart(h, "Основное", AppScreen.BodyBasics)
+    }
+
     private fun saveState(state: AppState): Any? =
         with(AppState.Saver) {
             with(SaverScope { true }) {
@@ -342,21 +358,22 @@ class BodyScreenTest {
             h.settle()
             h.clickDescription("Настройки")
             h.settle()
-            assertTrue(h.texts().any { it.startsWith("Мои параметры Рост, вес, состав тела, обхваты") })
-            h.clickRow("Мои параметры")
+            assertTrue(h.texts().any { it.startsWith("Моё состояние Рост, вес, состав тела, обхваты") })
+            h.clickRow("Моё состояние")
             h.settle()
             assertEquals(AppScreen.Body, h.state.screen)
-            assertTrue(h.texts().any { it == "Основное" })
-            assertTrue(h.texts().any { it == "Мои параметры" })
-            assertTrue(h.texts().any { it == "Состав тела" })
-            assertTrue(h.texts().any { it == "Обхваты" })
-            // No common button at the bottom: only the two Record buttons of the parts.
-            assertTrue(h.texts().count { it == "Записать" } == 2)
-            assertTrue(
-                h.scene.nodes().count {
-                    it.description().startsWith("Записать: ")
-                } == 2,
+            assertTrue(h.texts().any { it == "Моё состояние" })
+            assertTrue(h.texts().any { it == "Основное Пол, возраст, рост, вес" })
+            assertTrue(h.texts().any { it == "Состав тела Жир, вода, мышцы" })
+            assertTrue(h.texts().any { it == "Обхваты Шея, плечи, грудь и другие" })
+            // Two pencils beside composition and girths, none for basics.
+            assertEquals(
+                listOf("Записать: Состав тела", "Записать: Обхваты"),
+                h.scene.nodes()
+                    .filter { it.description().startsWith("Записать: ") }
+                    .map { it.description() },
             )
+            assertTrue(h.texts().none { it == "Записать" })
 
             h.clickText("Настройки")
             h.settle()
@@ -372,7 +389,7 @@ class BodyScreenTest {
     fun emptyAndFilledValuesComeFromTheFlows(): Unit = withLocale(ru) {
         val h = openHarness()
         try {
-            openBody(h)
+            openBasics(h)
             assertTrue(h.texts().any { it == "Пол По желанию Указать" })
             assertTrue(
                 h.texts().any {
@@ -381,13 +398,15 @@ class BodyScreenTest {
             )
             assertTrue(h.texts().any { it == "Рост Указать" })
             assertTrue(h.texts().any { it == "Вес Добавить" })
+            openPart(h, "Состав тела", AppScreen.BodyComposition)
             assertTrue(
                 h.texts().any { it == "По желанию: процент жира и воды, мышцы в килограммах." },
             )
+            assertFalse(h.texts().any { it.startsWith("Жир") })
+            openPart(h, "Обхваты", AppScreen.BodyGirths)
             assertTrue(
                 h.texts().any { it == "По желанию: шея, плечи, грудь, талия, бёдра, руки и ноги." },
             )
-            assertFalse(h.texts().any { it.startsWith("Жир") })
 
             h.profileFlow.value = BodyProfile(
                 sex = Sex.FEMALE,
@@ -403,19 +422,21 @@ class BodyScreenTest {
                 BodyRecord(BodyMetric.BICEPS_LEFT, LocalDate(2026, 12, 19), 290),
             )
             h.settle()
-            assertTrue(h.texts().any { it == "Пол По желанию Женский" })
-            assertTrue(h.texts().any { it == "Дата рождения 14 марта 1996 30 лет" })
-            assertTrue(h.texts().any { it == "Рост 168 см" })
-            assertTrue(h.texts().any { it == "Вес 19 декабря, −0,4 68 кг" })
-            assertTrue(h.texts().any { it == "Жир 19 декабря, −1 25 %" })
             assertTrue(h.texts().any { it == "Бицепс 19 декабря, справа и слева 29,5 / 29 см" })
+            assertTrue(
+                h.texts().none { it == "По желанию: шея, плечи, грудь, талия, бёдра, руки и ноги." },
+            )
+            openPart(h, "Состав тела", AppScreen.BodyComposition)
+            assertTrue(h.texts().any { it == "Жир 19 декабря, −1 25 %" })
             assertFalse(h.texts().any { it == "Вода" })
             assertTrue(
                 h.texts().none { it == "По желанию: процент жира и воды, мышцы в килограммах." },
             )
-            assertTrue(
-                h.texts().none { it == "По желанию: шея, плечи, грудь, талия, бёдра, руки и ноги." },
-            )
+            openPart(h, "Основное", AppScreen.BodyBasics)
+            assertTrue(h.texts().any { it == "Пол По желанию Женский" })
+            assertTrue(h.texts().any { it == "Дата рождения 14 марта 1996 30 лет" })
+            assertTrue(h.texts().any { it == "Рост 168 см" })
+            assertTrue(h.texts().any { it == "Вес 19 декабря, −0,4 68 кг" })
         } finally {
             h.scene.closeFrames()
         }
@@ -452,6 +473,7 @@ class BodyScreenTest {
             h.state.back()
             h.settle()
 
+            openPart(h, "Состав тела", AppScreen.BodyComposition)
             h.clickRow("Жир")
             h.settle()
             assertEquals(AppScreen.BodyMetric, h.state.screen)
@@ -460,8 +482,9 @@ class BodyScreenTest {
             assertTrue(h.texts().any { it == "Все замеры" })
             h.state.back()
             h.settle()
-            assertEquals(AppScreen.Body, h.state.screen)
+            assertEquals(AppScreen.BodyComposition, h.state.screen)
 
+            openPart(h, "Основное", AppScreen.BodyBasics)
             h.clickRow("Вес")
             h.settle()
             assertEquals(AppScreen.BodyMetric, h.state.screen)
@@ -476,7 +499,7 @@ class BodyScreenTest {
     fun sexSheetSavesOnTapInRussian(): Unit = withLocale(ru) {
         val h = openHarness()
         try {
-            openBody(h)
+            openBasics(h)
             h.clickRow("Пол")
             h.settle()
             assertEquals(BodySheet.SEX, h.state.bodySheet.sheet)
@@ -541,7 +564,7 @@ class BodyScreenTest {
     fun sexSheetSecondTapWhileWritingDoesNothing(): Unit = withLocale(ru) {
         val h = openHarness()
         try {
-            openBody(h)
+            openBasics(h)
             h.clickRow("Пол")
             h.settle()
             val gate = CompletableDeferred<Unit>()
@@ -571,7 +594,7 @@ class BodyScreenTest {
         val profileFlow = MutableStateFlow(BodyProfile(sex = Sex.FEMALE))
         val h = openHarness(profileFlow = profileFlow)
         try {
-            openBody(h)
+            openBasics(h)
             h.clickRow("Пол")
             h.settle()
             h.actions.failNext = 1
@@ -607,7 +630,7 @@ class BodyScreenTest {
     fun heightSheetValidatesSavesAndClears(): Unit = withLocale(ru) {
         val h = openHarness()
         try {
-            openBody(h)
+            openBasics(h)
             h.clickRow("Рост")
             h.settle()
             assertEquals(BodySheet.HEIGHT, h.state.bodySheet.sheet)
@@ -664,7 +687,7 @@ class BodyScreenTest {
     fun heightSaveErrorKeepsSheetAndSecondTryWrites(): Unit = withLocale(ru) {
         val h = openHarness()
         try {
-            openBody(h)
+            openBasics(h)
             h.actions.failNext = 1
             h.clickRow("Рост")
             h.settle()
@@ -692,7 +715,7 @@ class BodyScreenTest {
     fun birthSheetAddsDotsValidatesSavesAndClears(): Unit = withLocale(ru) {
         val h = openHarness()
         try {
-            openBody(h)
+            openBasics(h)
             h.clickRow("Дата рождения")
             h.settle()
             assertEquals(BodySheet.BIRTH, h.state.bodySheet.sheet)
@@ -761,7 +784,7 @@ class BodyScreenTest {
     fun birthDateTypedDigitByDigitAndDeletedKeepsTheCursor(): Unit = withLocale(ru) {
         val h = openHarness()
         try {
-            openBody(h)
+            openBasics(h)
             h.clickRow("Дата рождения")
             h.settle()
             assertEquals(BodySheet.BIRTH, h.state.bodySheet.sheet)
@@ -798,7 +821,7 @@ class BodyScreenTest {
     fun backClosesSheetFirstThenLeavesScreen(): Unit = withLocale(ru) {
         val h = openHarness()
         try {
-            openBody(h)
+            openBasics(h)
             h.clickRow("Пол")
             h.settle()
             assertEquals(BodySheet.SEX, h.state.bodySheet.sheet)
@@ -807,6 +830,10 @@ class BodyScreenTest {
             h.state.back()
             h.settle()
             assertEquals(BodySheet.NONE, h.state.bodySheet.sheet)
+            assertEquals(AppScreen.BodyBasics, h.state.screen)
+
+            h.state.back()
+            h.settle()
             assertEquals(AppScreen.Body, h.state.screen)
 
             h.state.back()
@@ -822,7 +849,7 @@ class BodyScreenTest {
         val h = openHarness()
         var saved: Any? = null
         try {
-            openBody(h)
+            openBasics(h)
             h.clickRow("Дата рождения")
             h.settle()
             h.setTextFieldText("Дата рождения", "31021996")
@@ -835,18 +862,18 @@ class BodyScreenTest {
         }
 
         val restored = assertNotNull(AppState.Saver.restore(saved))
-        assertEquals(AppScreen.Body, restored.screen)
+        assertEquals(AppScreen.BodyBasics, restored.screen)
         assertEquals(BodySheet.BIRTH, restored.bodySheet.sheet)
         assertEquals("31.02.1996", restored.bodySheet.input)
         assertTrue(restored.bodySheet.error)
         assertEquals(
-            listOf("Home", "Home/Settings", "Home/Settings/Body"),
+            listOf("Home", "Home/Settings", "Home/Settings/Body", "Home/Settings/Body/BodyBasics"),
             restored.screenPaths,
         )
 
         // Older saved state without the body fields restores with no sheet.
         val older = assertNotNull(AppState.Saver.restore((saved as List<*>).take(151)))
-        assertEquals(AppScreen.Body, older.screen)
+        assertEquals(AppScreen.BodyBasics, older.screen)
         assertEquals(BodySheet.NONE, older.bodySheet.sheet)
 
         val h2 = openHarness(state = restored)
@@ -874,20 +901,30 @@ class BodyScreenTest {
             h.settle()
             assertTrue(
                 h.texts().any {
-                    it.startsWith("My parameters Height, weight, body composition, girths")
+                    it.startsWith("My body Height, weight, body composition, girths")
                 },
             )
-            h.clickRow("My parameters")
+            h.clickRow("My body")
             h.settle()
-            assertTrue(h.texts().any { it == "My parameters" })
-            assertTrue(h.texts().any { it == "Basics" })
+            assertTrue(h.texts().any { it == "My body" })
+            assertTrue(h.texts().any { it == "Basics Sex, age, height, weight" })
+            assertTrue(h.texts().any { it == "Body composition Fat, water, muscle" })
+            assertTrue(h.texts().any { it == "Girths Neck, shoulders, chest and more" })
+            assertTrue(h.texts().none { it == "Record" })
+            assertEquals(
+                listOf("Record: Body composition", "Record: Girths"),
+                h.scene.nodes()
+                    .filter { it.description().startsWith("Record: ") }
+                    .map { it.description() },
+            )
+            openPart(h, "Body composition", AppScreen.BodyComposition)
+            assertTrue(h.texts().any { it == "My body" })
             assertTrue(h.texts().any { it == "Body composition" })
-            assertTrue(h.texts().any { it == "Girths" })
-            assertTrue(h.texts().count { it == "Record" } == 2)
+            openPart(h, "Basics", AppScreen.BodyBasics)
+            assertTrue(h.texts().any { it == "My body" })
             assertTrue(h.texts().any { it == "Sex Optional Set" })
             assertTrue(h.texts().any { it == "Height Set" })
             assertTrue(h.texts().any { it == "Weight Add" })
-            assertTrue(h.texts().any { it == "Optional: fat and water percent, muscle in kilograms." })
 
             h.clickRow("Height")
             h.settle()
@@ -921,6 +958,72 @@ class BodyScreenTest {
             h.waitUntil { h.state.bodySheet.sheet == BodySheet.NONE }
             h.settle()
             assertEquals(listOf("sex:FEMALE"), h.actions.calls)
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun backLabelsNameTheScreenBelow(): Unit = withLocale(ru) {
+        val records = MutableStateFlow(
+            listOf(
+                BodyRecord(BodyMetric.WEIGHT, LocalDate(2026, 12, 19), 68_000),
+                BodyRecord(BodyMetric.FAT, LocalDate(2026, 12, 19), 250),
+                BodyRecord(BodyMetric.BICEPS_RIGHT, LocalDate(2026, 12, 19), 295),
+            ),
+        )
+        val h = openHarness(recordsFlow = records)
+        try {
+            openBody(h)
+            openPart(h, "Основное", AppScreen.BodyBasics)
+            assertTrue(h.texts().any { it == "Моё состояние" })
+            assertTrue(h.texts().any { it == "Основное" })
+            h.clickRow("Вес")
+            h.settle()
+            assertEquals(AppScreen.BodyMetric, h.state.screen)
+            assertTrue(h.texts().any { it == "Основное" })
+            h.state.back()
+            h.settle()
+
+            openPart(h, "Состав тела", AppScreen.BodyComposition)
+            assertTrue(h.texts().any { it == "Моё состояние" })
+            assertTrue(h.texts().any { it == "Состав тела" })
+            // Record on the page opens the entry with the part as the back label.
+            h.clickDescription("Записать: Состав тела")
+            h.settle()
+            assertEquals(AppScreen.BodyEntry, h.state.screen)
+            assertTrue(h.texts().any { it == "Состав тела" })
+            assertFalse(h.texts().any { it == "Моё состояние" })
+            h.state.back()
+            h.settle()
+            assertEquals(AppScreen.BodyComposition, h.state.screen)
+            h.clickRow("Жир")
+            h.settle()
+            assertEquals(AppScreen.BodyMetric, h.state.screen)
+            assertTrue(h.texts().any { it == "Состав тела" })
+            h.state.back()
+            h.settle()
+
+            openPart(h, "Обхваты", AppScreen.BodyGirths)
+            assertTrue(h.texts().any { it == "Моё состояние" })
+            assertTrue(h.texts().any { it == "Обхваты" })
+            h.clickRow("Бицепс")
+            h.settle()
+            assertEquals(AppScreen.BodyMetric, h.state.screen)
+            assertTrue(h.texts().any { it == "Обхваты" })
+            h.state.back()
+            h.settle()
+            assertEquals(AppScreen.BodyGirths, h.state.screen)
+
+            // The pencil opens the entry from My body with My body as the back label.
+            h.state.back()
+            h.settle()
+            assertEquals(AppScreen.Body, h.state.screen)
+            h.clickDescription("Записать: Обхваты")
+            h.settle()
+            assertEquals(AppScreen.BodyEntry, h.state.screen)
+            assertTrue(h.texts().any { it == "Моё состояние" })
+            assertTrue(h.texts().any { it == "Обхваты" })
         } finally {
             h.scene.closeFrames()
         }

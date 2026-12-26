@@ -80,9 +80,19 @@ enum class AppScreen {
     SettingsData,
     SettingsApp,
     Body,
+    BodyBasics,
+    BodyComposition,
+    BodyGirths,
     BodyEntry,
     BodyMetric,
     Food,
+}
+
+/** The page of one part of My body. */
+fun bodyPartScreen(part: BodyPart): AppScreen = when (part) {
+    BodyPart.BASIC -> AppScreen.BodyBasics
+    BodyPart.COMPOSITION -> AppScreen.BodyComposition
+    BodyPart.GIRTH -> AppScreen.BodyGirths
 }
 
 enum class ProgramMenu {
@@ -380,6 +390,18 @@ class AppState internal constructor(
             return if (index > 0) stack[index - 1] else AppScreen.Home
         }
 
+    /**
+     * The screen below the body entry or metric page in the stack, shown as its back label.
+     * An old stack can have Body below them; the caller shows My body for it.
+     */
+    val bodyOrigin: AppScreen
+        get() {
+            val index = stack.indexOfLast {
+                it == AppScreen.BodyEntry || it == AppScreen.BodyMetric
+            }
+            return if (index > 0) stack[index - 1] else AppScreen.Body
+        }
+
     // Full path keys of the stack, one per screen from the bottom to the top.
     internal val screenPaths: List<String>
         get() {
@@ -405,6 +427,9 @@ class AppState internal constructor(
                     AppScreen.SettingsData -> "SettingsData"
                     AppScreen.SettingsApp -> "SettingsApp"
                     AppScreen.Body -> "Body"
+                    AppScreen.BodyBasics -> "BodyBasics"
+                    AppScreen.BodyComposition -> "BodyComposition"
+                    AppScreen.BodyGirths -> "BodyGirths"
                     AppScreen.BodyEntry -> "BodyEntry"
                     AppScreen.BodyMetric -> "BodyMetric:${bodyMetric?.name.orEmpty()}"
                     AppScreen.Food -> "Food"
@@ -857,7 +882,7 @@ class AppState internal constructor(
         stack.add(AppScreen.SettingsApp)
     }
 
-    /** Opens My parameters from Settings; a double tap keeps one screen. */
+    /** Opens My body from Settings; a double tap keeps one screen. */
     fun openBody() {
         if (screen != AppScreen.Settings) return
         bodySheet = BodySheetState()
@@ -869,9 +894,24 @@ class AppState internal constructor(
         stack.add(AppScreen.Body)
     }
 
-    /** Opens the entry screen of one part of the body parameters. */
+    /** Opens the page of one part from My body; a double tap keeps one screen. */
+    fun openBodyPart(part: BodyPart) {
+        if (screen != AppScreen.Body || bodySheet.sheet != BodySheet.NONE) return
+        if (bodyMeasure != null) return
+        stack.add(bodyPartScreen(part))
+    }
+
+    /** Opens the entry screen of a part from My body (the pencil) or from its part page. */
     fun openBodyEntry(draft: BodyEntryDraft) {
-        if (screen != AppScreen.Body || bodyEntry != null) return
+        if (bodyEntry != null) return
+        val allowed = when (draft.part) {
+            BodyPart.COMPOSITION ->
+                screen == AppScreen.Body || screen == AppScreen.BodyComposition
+            BodyPart.GIRTH ->
+                screen == AppScreen.Body || screen == AppScreen.BodyGirths
+            BodyPart.BASIC -> false
+        }
+        if (!allowed) return
         bodyEntry = draft
         stack.add(AppScreen.BodyEntry)
     }
@@ -886,9 +926,13 @@ class AppState internal constructor(
         bodyEntry = null
     }
 
-    /** Opens the page of one metric or pair from My parameters. */
+    /** Opens the page of one metric or pair from a part page of My body. */
     fun openBodyMetric(metric: BodyMetric) {
-        if (screen != AppScreen.Body || bodyMeasure != null) return
+        if (bodyMeasure != null || bodySheet.sheet != BodySheet.NONE) return
+        val allowed = screen == AppScreen.BodyBasics ||
+            screen == AppScreen.BodyComposition ||
+            screen == AppScreen.BodyGirths
+        if (!allowed) return
         val target = bodyPageTargetMetric(metric)
         bodyMetric = target
         bodyPeriod = BodyPeriod.THREE_MONTHS
@@ -917,10 +961,14 @@ class AppState internal constructor(
         bodyDay = day
     }
 
-    /** Opens the measurement or correction sheet over My parameters or a metric page. */
+    /** Opens the measurement or correction sheet over a part page or a metric page. */
     fun openBodyMeasure(draft: BodyMeasureDraft) {
         if (bodyMeasure != null) return
-        if (screen != AppScreen.Body && screen != AppScreen.BodyMetric) return
+        val allowed = screen == AppScreen.BodyBasics ||
+            screen == AppScreen.BodyComposition ||
+            screen == AppScreen.BodyGirths ||
+            screen == AppScreen.BodyMetric
+        if (!allowed) return
         bodyMeasure = draft
     }
 
@@ -934,7 +982,7 @@ class AppState internal constructor(
     }
 
     fun openBodySheet(sheet: BodySheetState) {
-        if (screen != AppScreen.Body || bodySheet.sheet != BodySheet.NONE) return
+        if (screen != AppScreen.BodyBasics || bodySheet.sheet != BodySheet.NONE) return
         bodySheet = sheet
     }
 
@@ -1359,7 +1407,7 @@ class AppState internal constructor(
                 ) {
                     settingsDraft = SettingsDraft()
                     settingsAppSheet = SettingsAppSheet.NONE
-                } else if (leaving == AppScreen.Body) {
+                } else if (leaving == AppScreen.BodyBasics) {
                     bodySheet = BodySheetState()
                 } else if (leaving == AppScreen.BodyEntry) {
                     bodyEntry = null
@@ -1701,13 +1749,12 @@ class AppState internal constructor(
                 } else {
                     null
                 }
-                val restoredScreens = if (
-                    savedBodyMetric == null &&
-                    screens.lastOrNull() == AppScreen.BodyMetric
-                ) {
-                    screens.dropLast(1).ifEmpty { listOf(AppScreen.Home) }
-                } else {
-                    screens
+                val restoredScreens = when {
+                    savedBodyMetric == null && screens.lastOrNull() == AppScreen.BodyMetric ->
+                        screens.dropLast(1).ifEmpty { listOf(AppScreen.Home) }
+                    savedBodyEntry == null && screens.lastOrNull() == AppScreen.BodyEntry ->
+                        screens.dropLast(1).ifEmpty { listOf(AppScreen.Home) }
+                    else -> screens
                 }
                 AppState(
                     screens = restoredScreens,

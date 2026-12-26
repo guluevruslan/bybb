@@ -15,7 +15,7 @@ import io.github.guluevruslan.bybb.core.food.Formula
 import io.github.guluevruslan.bybb.core.food.Macros
 import kotlinx.datetime.LocalDate
 
-/** The body values the calculator reads from My parameters. */
+/** The body values the calculator reads from My body. */
 data class CalcParams(
     val sex: Sex? = null,
     val age: Int? = null,
@@ -396,9 +396,9 @@ fun calcView(
             "${if (ru) "Заполните" else "Fill in"}: ${requiredMissing.joinToString(", ")}"
         requiredMissing.isNotEmpty() ->
             if (ru) {
-                "В «Моих параметрах» не хватает: ${requiredMissing.joinToString(", ")}"
+                "В «Моём состоянии» не хватает: ${requiredMissing.joinToString(", ")}"
             } else {
-                "Missing in My parameters: ${requiredMissing.joinToString(", ")}"
+                "Missing in My body: ${requiredMissing.joinToString(", ")}"
             }
         values.goalInvalid ->
             if (ru) "Проверьте $goalLabel" else "Check the $goalLabel"
@@ -466,7 +466,7 @@ fun calcView(
         sourceChips = listOf(
             CalcOption(
                 CalcSource.PARAMS,
-                if (ru) "Мои параметры" else "My parameters",
+                if (ru) "Моё состояние" else "My body",
                 calc.source == CalcSource.PARAMS,
             ),
             CalcOption(
@@ -520,7 +520,7 @@ fun calcView(
         },
         goal = goalField,
         showUpdateParams = hand,
-        updateParamsText = if (ru) "Обновить и в моих параметрах" else "Update My parameters too",
+        updateParamsText = if (ru) "Обновить и в «Моём состоянии»" else "Update My body too",
         updateParams = calc.updateParams,
         problem = problem,
         activityTitle = if (ru) "Активность" else "Activity",
