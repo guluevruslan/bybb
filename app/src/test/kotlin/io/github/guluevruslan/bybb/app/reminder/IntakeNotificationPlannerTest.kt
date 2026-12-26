@@ -201,12 +201,18 @@ class IntakeNotificationPlannerTest {
             ),
             at = instant("2026-01-10T08:00:00Z"),
         )
-        val normal = IntakeNotificationPlanner.slotNotification(planned, utc, "ru")
+        val normal = IntakeNotificationPlanner.slotNotification(
+            planned,
+            instant("2026-01-10T08:00:00Z"),
+            utc,
+            "ru",
+        )
         assertEquals(IntakeSlotTitle.NORMAL, normal.title)
         assertEquals(1, normal.lines.size)
         assertFalse(normal.takeAll)
         assertFalse(normal.showNames)
         val line = normal.lines.single()
+        assertEquals("a", line.itemId)
         assertEquals("Омега-3", line.name)
         assertEquals("2", line.amountText)
         assertEquals(DoseUnit.CAPSULE, line.unit)
@@ -214,12 +220,33 @@ class IntakeNotificationPlannerTest {
         assertEquals(MealRelation.WITH, line.meal)
         assertFalse(line.emptyPill)
 
+        // The title becomes late only from 15 minutes after the planned time.
+        assertEquals(
+            IntakeSlotTitle.NORMAL,
+            IntakeNotificationPlanner.slotNotification(
+                planned,
+                instant("2026-01-10T08:14:59Z"),
+                utc,
+                "ru",
+            ).title,
+        )
         val late = IntakeNotificationPlanner.slotNotification(
-            planned.copy(at = instant("2026-01-10T08:15:00Z")),
+            planned,
+            instant("2026-01-10T08:15:00Z"),
             utc,
             "ru",
         )
         assertEquals(IntakeSlotTitle.LATE, late.title)
+        // Also for a due reminder whose moment was the planned time.
+        assertEquals(
+            IntakeSlotTitle.LATE,
+            IntakeNotificationPlanner.notifications(
+                listOf(planned),
+                instant("2026-01-10T08:20:00Z"),
+                utc,
+                "ru",
+            ).single().title,
+        )
 
         val second = item(id = "b", name = "Магний", reminder = IntakeReminder(showName = true))
         val several = planned.copy(
@@ -232,8 +259,14 @@ class IntakeNotificationPlannerTest {
                 pill = null,
             ),
         )
-        val two = IntakeNotificationPlanner.slotNotification(several, utc, "en")
+        val two = IntakeNotificationPlanner.slotNotification(
+            several,
+            instant("2026-01-10T08:00:00Z"),
+            utc,
+            "en",
+        )
         assertTrue(two.takeAll)
+        assertEquals(listOf("a", "b"), two.lines.map { it.itemId })
         assertEquals("0.5", two.lines.last().amountText)
         assertEquals(2, two.lines.last().quantity)
         // Not every item shows its name, so the lock screen stays private.
@@ -245,7 +278,14 @@ class IntakeNotificationPlannerTest {
                 several.lines.last().copy(item = second.copy(id = "c")),
             ),
         )
-        assertTrue(IntakeNotificationPlanner.slotNotification(allNamed, utc, "ru").showNames)
+        assertTrue(
+            IntakeNotificationPlanner.slotNotification(
+                allNamed,
+                instant("2026-01-10T08:00:00Z"),
+                utc,
+                "ru",
+            ).showNames,
+        )
     }
 
     @Test
@@ -274,10 +314,11 @@ class IntakeNotificationPlannerTest {
         val other = item(id = "b", name = "Магний")
         val both = listOf(item(), other)
         val now = instant("2026-01-10T08:30:00Z")
+        val bothShown = listOf(IntakeShownSlot(slot, setOf("a", "b")))
 
         // One of two lines is marked: the slot is updated without it.
         val update = IntakeNotificationPlanner.refresh(
-            shown = listOf(slot),
+            shown = bothShown,
             items = both,
             records = listOf(taken("a")),
             settings = IntakeReminderSettings(),
@@ -288,11 +329,25 @@ class IntakeNotificationPlannerTest {
         assertTrue(update.cancel.isEmpty())
         assertEquals(1, update.update.size)
         assertEquals(listOf("b"), update.update.single().lines.map { it.name })
+        assertEquals(listOf("b"), update.update.single().lines.map { it.itemId })
         assertEquals(IntakeSlotTitle.LATE, update.update.single().title)
+
+        // The notification already shows the same items: nothing to post.
+        val same = IntakeNotificationPlanner.refresh(
+            shown = listOf(IntakeShownSlot(slot, setOf("b"))),
+            items = both,
+            records = listOf(taken("a")),
+            settings = IntakeReminderSettings(),
+            now = now,
+            zone = utc,
+            language = "ru",
+        )
+        assertTrue(same.cancel.isEmpty())
+        assertTrue(same.update.isEmpty())
 
         // Everything is marked: the slot is cancelled.
         val cancel = IntakeNotificationPlanner.refresh(
-            shown = listOf(slot),
+            shown = bothShown,
             items = both,
             records = listOf(taken("a"), taken("b")),
             settings = IntakeReminderSettings(),
@@ -305,7 +360,7 @@ class IntakeNotificationPlannerTest {
 
         // The item is gone or its reminder is off.
         val gone = IntakeNotificationPlanner.refresh(
-            shown = listOf(slot),
+            shown = bothShown,
             items = listOf(item(reminder = IntakeReminder(on = false))),
             records = emptyList(),
             settings = IntakeReminderSettings(),
@@ -317,7 +372,7 @@ class IntakeNotificationPlannerTest {
 
         // The feature is switched off.
         val off = IntakeNotificationPlanner.refresh(
-            shown = listOf(slot),
+            shown = bothShown,
             items = both,
             records = emptyList(),
             settings = IntakeReminderSettings(on = false),
@@ -327,6 +382,105 @@ class IntakeNotificationPlannerTest {
         )
         assertEquals(listOf(slot), off.cancel)
         assertTrue(off.update.isEmpty())
+    }
+
+    @Test
+    fun dueShowsEveryUnmarkedEnabledLineOfTheSlot() {
+        val now = instant("2026-01-10T08:30:00Z")
+        val repeatPlan = listOf(plan(times = listOf(IntakeTime(LocalTime(8, 0), 500))))
+        val once = item(id = "a", reminder = IntakeReminder(mode = ReminderMode.Once))
+        val repeat = item(
+            id = "b",
+            name = "Магний",
+            plans = repeatPlan,
+            reminder = IntakeReminder(mode = ReminderMode.Repeat(30)),
+        )
+        val off = item(id = "off", name = "Скрытый", reminder = IntakeReminder(on = false))
+        val changed = item(
+            id = "changed",
+            name = "Новый",
+            plans = repeatPlan,
+            reminder = IntakeReminder(mode = ReminderMode.Repeat(30)),
+        )
+        val known = listOf(
+            once,
+            repeat,
+            off,
+            changed.copy(plans = listOf(plan(times = listOf(IntakeTime(LocalTime(8, 0), 1000))))),
+        )
+        val items = listOf(once, repeat, off, changed)
+
+        // Only the repeating item is due at 08:30, but the unmarked line of the once
+        // item is shown too; the off and the changed one are not.
+        val due = IntakeNotificationPlanner.due(
+            items = items,
+            known = known,
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            snoozes = emptyList(),
+            checkedAt = instant("2026-01-10T08:20:00Z"),
+            now = now,
+            zone = utc,
+        )
+        assertEquals(1, due.size)
+        assertEquals(instant("2026-01-10T08:30:00Z"), due.single().at)
+        assertEquals(listOf("a", "b"), due.single().lines.map { it.item.id })
+
+        // A new process lets the changed item count too, still without the off one.
+        val fresh = IntakeNotificationPlanner.due(
+            items = items,
+            known = null,
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            snoozes = emptyList(),
+            checkedAt = instant("2026-01-10T08:20:00Z"),
+            now = now,
+            zone = utc,
+        )
+        assertEquals(listOf("a", "b", "changed"), fresh.single().lines.map { it.item.id })
+    }
+
+    @Test
+    fun recordsFromTakesTheEarliestOfYesterdaySlotsSnoozesAndActionSlot() {
+        val today = LocalDate(2026, 1, 10)
+        assertEquals(
+            LocalDate(2026, 1, 9),
+            IntakeNotificationPlanner.recordsFrom(today, emptyList(), emptyList()),
+        )
+        assertEquals(
+            LocalDate(2026, 1, 6),
+            IntakeNotificationPlanner.recordsFrom(
+                today,
+                listOf(IntakeSlot(LocalDate(2026, 1, 6), LocalTime(8, 0)), slot),
+                listOf(IntakeSnooze(IntakeSlot(LocalDate(2026, 1, 8), LocalTime(9, 0)), instant("2026-01-10T08:30:00Z"))),
+            ),
+        )
+        assertEquals(
+            LocalDate(2026, 1, 4),
+            IntakeNotificationPlanner.recordsFrom(
+                today,
+                listOf(slot, IntakeSlot(LocalDate(2026, 1, 7), LocalTime(8, 0))),
+                listOf(IntakeSnooze(IntakeSlot(LocalDate(2026, 1, 4), LocalTime(9, 0)), instant("2026-01-10T08:30:00Z"))),
+            ),
+        )
+        // A slot of the action in the past wins over the yesterday border.
+        assertEquals(
+            LocalDate(2026, 1, 3),
+            IntakeNotificationPlanner.recordsFrom(
+                today,
+                listOf(IntakeSlot(LocalDate(2026, 1, 3), LocalTime(8, 0))),
+                emptyList(),
+            ),
+        )
+        // Future slots do not move the range forward.
+        assertEquals(
+            LocalDate(2026, 1, 9),
+            IntakeNotificationPlanner.recordsFrom(
+                today,
+                listOf(IntakeSlot(LocalDate(2026, 1, 12), LocalTime(8, 0))),
+                emptyList(),
+            ),
+        )
     }
 
     @Test
@@ -340,6 +494,7 @@ class IntakeNotificationPlannerTest {
             now = instant("2026-01-10T10:15:00Z"),
             zone = utc,
             status = IntakeStatus.TAKEN,
+            itemIds = setOf("a", "b"),
         )
         assertEquals(1, todayTaken.size)
         val record = todayTaken.single()
@@ -350,6 +505,19 @@ class IntakeNotificationPlannerTest {
         assertEquals(500, record.amountMilli)
         assertEquals(LocalTime(10, 15), record.takenAt)
 
+        // Only the item ids shown by the notification are written, even when the
+        // slot has more unmarked items.
+        val shownOnly = IntakeNotificationPlanner.actionRecords(
+            slot = slot,
+            items = listOf(item(), other),
+            records = emptyList(),
+            now = instant("2026-01-10T10:15:00Z"),
+            zone = utc,
+            status = IntakeStatus.TAKEN,
+            itemIds = setOf("a"),
+        )
+        assertEquals(listOf("a"), shownOnly.map { it.itemId })
+
         // A past slot takes the planned time and skipping has no time.
         val pastSlot = IntakeSlot(day.minusDays(1), LocalTime(8, 0))
         val pastTaken = IntakeNotificationPlanner.actionRecords(
@@ -359,6 +527,7 @@ class IntakeNotificationPlannerTest {
             now = instant("2026-01-10T10:15:00Z"),
             zone = utc,
             status = IntakeStatus.TAKEN,
+            itemIds = setOf("a"),
         )
         assertEquals(LocalTime(8, 0), pastTaken.single().takenAt)
 
@@ -369,6 +538,7 @@ class IntakeNotificationPlannerTest {
             now = instant("2026-01-10T10:15:00Z"),
             zone = utc,
             status = IntakeStatus.SKIPPED,
+            itemIds = setOf("a"),
         )
         assertEquals(IntakeStatus.SKIPPED, skipped.single().status)
         assertNull(skipped.single().takenAt)
@@ -382,6 +552,7 @@ class IntakeNotificationPlannerTest {
                 now = instant("2026-01-10T10:15:00Z"),
                 zone = utc,
                 status = IntakeStatus.TAKEN,
+                itemIds = setOf("a"),
             ).isEmpty(),
         )
     }

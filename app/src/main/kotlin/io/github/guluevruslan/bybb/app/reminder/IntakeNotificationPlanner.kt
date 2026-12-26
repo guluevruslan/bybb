@@ -16,11 +16,14 @@ import io.github.guluevruslan.bybb.core.intake.courseNoticesDue
 import io.github.guluevruslan.bybb.core.intake.intakeDay
 import io.github.guluevruslan.bybb.core.intake.intakeRemindersDue
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 
@@ -29,6 +32,7 @@ enum class IntakeSlotTitle { NORMAL, LATE }
 
 /** The inputs of one line of a slot notification text. */
 data class IntakeLineText(
+    val itemId: String,
     val name: String,
     val amountText: String,
     val unit: DoseUnit,
@@ -45,6 +49,9 @@ data class IntakeSlotNotification(
     val showNames: Boolean,
     val takeAll: Boolean,
 )
+
+/** A slot notification on screen and the ids of the items it shows. */
+data class IntakeShownSlot(val slot: IntakeSlot, val itemIds: Set<String>)
 
 /** Slots to cancel and slots whose notification is shown again without marked lines. */
 data class IntakeRefresh(
@@ -69,11 +76,14 @@ data class IntakeCourseNotification(
  */
 object IntakeNotificationPlanner {
     private val maxWindow = 3.hours
+    private val lateAfter = 15.minutes
 
     /**
      * Slot reminders in (max(checkedAt, now - 3 h), now]; nothing when [checkedAt] is null.
-     * A line counts only when its item's plans, pauses and reminder did not change since
-     * [known]; null (a new process) lets all count.
+     * A slot fires when at least one of its due lines has an item whose plans, pauses and
+     * reminder did not change since [known]; null (a new process) lets all count. The
+     * reminder of a firing slot shows every unmarked line of the slot whose item has its
+     * reminder on and was not filtered by [known].
      */
     fun due(
         items: List<IntakeItem>,
@@ -88,9 +98,18 @@ object IntakeNotificationPlanner {
         if (checkedAt == null) return emptyList()
         val after = maxOf(checkedAt, now - maxWindow)
         val due = intakeRemindersDue(items, records, settings, snoozes, after, now, zone)
-        if (known == null) return due
+        val today = now.toLocalDateTime(zone).date
         return due.mapNotNull { reminder ->
-            val lines = reminder.lines.filter { line -> unchanged(known, line.item) }
+            val dueLines = if (known == null) {
+                reminder.lines
+            } else {
+                reminder.lines.filter { line -> unchanged(known, line.item) }
+            }
+            if (dueLines.isEmpty()) return@mapNotNull null
+            val lines = slotUnmarkedLines(reminder.slot, items, records, today)
+                .filter { line ->
+                    line.item.reminder.on && (known == null || unchanged(known, line.item))
+                }
             if (lines.isEmpty()) null else reminder.copy(lines = lines)
         }
     }
@@ -98,19 +117,24 @@ object IntakeNotificationPlanner {
     /** The notification inputs of the due [reminders], in their order. */
     fun notifications(
         reminders: List<SlotReminder>,
+        now: Instant,
         zone: TimeZone,
         language: String,
     ): List<IntakeSlotNotification> =
-        reminders.map { reminder -> slotNotification(reminder, zone, language) }
+        reminders.map { reminder -> slotNotification(reminder, now, zone, language) }
 
-    /** The notification inputs of one [reminder]. */
+    /**
+     * The notification inputs of one [reminder]. The title is late only from 15 minutes
+     * after the planned time of the slot, also for a due reminder.
+     */
     fun slotNotification(
         reminder: SlotReminder,
+        now: Instant,
         zone: TimeZone,
         language: String,
     ): IntakeSlotNotification {
         val planned = LocalDateTime(reminder.slot.day, reminder.slot.time).toInstant(zone)
-        val title = if (reminder.at > planned) IntakeSlotTitle.LATE else IntakeSlotTitle.NORMAL
+        val title = if (now >= planned + lateAfter) IntakeSlotTitle.LATE else IntakeSlotTitle.NORMAL
         val lines = reminder.lines.map { line -> lineText(line, language) }
         return IntakeSlotNotification(
             slot = reminder.slot,
@@ -125,10 +149,10 @@ object IntakeNotificationPlanner {
     /**
      * What to do with the notifications that are on screen for [shown] slots: cancel
      * the slots that are gone, switched off or have nothing unmarked, and silently
-     * update the others with their unmarked lines only.
+     * update only the slots whose set of item ids changed.
      */
     fun refresh(
-        shown: List<IntakeSlot>,
+        shown: List<IntakeShownSlot>,
         items: List<IntakeItem>,
         records: List<IntakeRecord>,
         settings: IntakeReminderSettings,
@@ -136,20 +160,41 @@ object IntakeNotificationPlanner {
         zone: TimeZone,
         language: String,
     ): IntakeRefresh {
-        if (!settings.on) return IntakeRefresh(cancel = shown, update = emptyList())
+        if (!settings.on) {
+            return IntakeRefresh(cancel = shown.map { it.slot }, update = emptyList())
+        }
         val today = now.toLocalDateTime(zone).date
         val cancel = mutableListOf<IntakeSlot>()
         val update = mutableListOf<IntakeSlotNotification>()
-        for (slot in shown) {
+        for (entry in shown) {
+            val slot = entry.slot
             val lines = slotUnmarkedLines(slot, items, records, today)
                 .filter { line -> line.item.reminder.on }
             if (lines.isEmpty()) {
                 cancel.add(slot)
             } else {
-                update.add(slotNotification(SlotReminder(slot, lines, now), zone, language))
+                val ids = lines.map { line -> line.item.id }.toSet()
+                if (ids != entry.itemIds) {
+                    update.add(slotNotification(SlotReminder(slot, lines, now), now, zone, language))
+                }
             }
         }
         return IntakeRefresh(cancel = cancel, update = update)
+    }
+
+    /**
+     * The first day of records a check needs: the earliest of yesterday, the days of
+     * [slots] and the days of [snoozes].
+     */
+    fun recordsFrom(
+        today: LocalDate,
+        slots: List<IntakeSlot>,
+        snoozes: List<IntakeSnooze>,
+    ): LocalDate {
+        var from = today.minus(DatePeriod(days = 1))
+        for (slot in slots) if (slot.day < from) from = slot.day
+        for (snooze in snoozes) if (snooze.slot.day < from) from = snooze.slot.day
+        return from
     }
 
     /** Course notices firing in (max(checkedAt, now - 3 h), now]; none without [checkedAt]. */
@@ -193,9 +238,10 @@ object IntakeNotificationPlanner {
     }
 
     /**
-     * The records an action of [slot] writes: all still unmarked lines of the slot.
-     * A taken line of today gets the current time as [IntakeRecord.takenAt], otherwise
-     * the planned time of the slot; a skipped line has no time.
+     * The records an action of [slot] writes: the still unmarked lines of the slot whose
+     * item id is in [itemIds] (the ids the notification showed). A taken line of today
+     * gets the current time as [IntakeRecord.takenAt], otherwise the planned time of the
+     * slot; a skipped line has no time.
      */
     fun actionRecords(
         slot: IntakeSlot,
@@ -204,9 +250,11 @@ object IntakeNotificationPlanner {
         now: Instant,
         zone: TimeZone,
         status: IntakeStatus,
+        itemIds: Set<String>,
     ): List<IntakeRecord> {
         val local = now.toLocalDateTime(zone)
         val lines = slotUnmarkedLines(slot, items, records, local.date)
+            .filter { line -> line.item.id in itemIds }
         val takenAt = if (status == IntakeStatus.TAKEN) {
             if (slot.day == local.date) {
                 LocalTime(local.time.hour, local.time.minute)
@@ -252,6 +300,7 @@ object IntakeNotificationPlanner {
 
     /** The inputs of one line of the notification text. */
     fun lineText(line: IntakeLine, language: String): IntakeLineText = IntakeLineText(
+        itemId = line.item.id,
         name = line.item.name,
         amountText = formatAmount(line.amountMilli, language),
         unit = line.item.unit,

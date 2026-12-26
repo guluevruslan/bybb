@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.text.format.DateFormat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -37,6 +38,7 @@ object IntakeNotifications {
     const val EXTRA_SLOT_DAY = "intake_slot_day"
     const val EXTRA_SLOT_TIME = "intake_slot_time"
     const val EXTRA_INTAKE_DAY = "intake_day"
+    const val EXTRA_ITEM_IDS = "intake_item_ids"
 
     private const val TAG_PREFIX = "intake:"
     private const val REQUEST_OPEN_INTAKES = 40
@@ -50,11 +52,16 @@ object IntakeNotifications {
         return "$TAG_PREFIX${slot.day}T$time"
     }
 
-    /** Slots that currently have a slot notification on screen. */
-    fun activeSlots(context: Context): List<IntakeSlot> =
+    /** Slot notifications on screen with the item ids they show. */
+    fun activeShownSlots(context: Context): List<IntakeShownSlot> =
         NotificationManagerCompat.from(context).activeNotifications.mapNotNull { active ->
             if (active.id != SLOT_ID) return@mapNotNull null
-            parseSlotTag(active.tag)
+            val slot = parseSlotTag(active.tag) ?: return@mapNotNull null
+            val ids = active.notification.extras
+                ?.getStringArray(EXTRA_ITEM_IDS)
+                ?.toSet()
+                .orEmpty()
+            IntakeShownSlot(slot = slot, itemIds = ids)
         }
 
     /** Item ids whose course notification is currently on screen. */
@@ -109,6 +116,7 @@ object IntakeNotifications {
         silent: Boolean,
     ): Notification {
         val lines = slot.lines.map { line -> lineText(context, line) }
+        val itemIds = slot.lines.map { line -> line.itemId }.toTypedArray()
         val title = when (slot.title) {
             IntakeSlotTitle.NORMAL -> context.getString(R.string.notification_intake_title)
             IntakeSlotTitle.LATE -> context.getString(
@@ -125,6 +133,7 @@ object IntakeNotifications {
             .setContentTitle(title)
             .setContentText(lines.joinToString("; "))
             .setStyle(NotificationCompat.BigTextStyle().bigText(lines.joinToString("\n")))
+        builder.addExtras(Bundle().apply { putStringArray(EXTRA_ITEM_IDS, itemIds) })
         if (slot.showNames) {
             builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         } else {
@@ -140,7 +149,7 @@ object IntakeNotifications {
                     R.string.notification_intake_taken
                 },
             ),
-            action(context, IntakeNotifications.ACTION_TAKEN, slot.slot, REQUEST_TAKEN),
+            action(context, ACTION_TAKEN, slot.slot, REQUEST_TAKEN, itemIds),
         )
         builder.addAction(
             R.drawable.ic_signal,
@@ -150,7 +159,7 @@ object IntakeNotifications {
         builder.addAction(
             R.drawable.ic_signal,
             context.getString(R.string.notification_intake_skip),
-            action(context, ACTION_SKIP, slot.slot, REQUEST_SKIP),
+            action(context, ACTION_SKIP, slot.slot, REQUEST_SKIP, itemIds),
         )
         return builder.build()
     }
@@ -264,6 +273,7 @@ object IntakeNotifications {
         action: String,
         slot: IntakeSlot,
         requestCode: Int,
+        itemIds: Array<String>? = null,
     ): PendingIntent {
         val intent = Intent(context, IntakeReminderReceiver::class.java)
             .setAction(action)
@@ -277,6 +287,7 @@ object IntakeNotifications {
             )
             .putExtra(EXTRA_SLOT_DAY, slot.day.toString())
             .putExtra(EXTRA_SLOT_TIME, formatTime24(slot.time))
+        if (itemIds != null) intent.putExtra(EXTRA_ITEM_IDS, itemIds)
         return PendingIntent.getBroadcast(
             context,
             requestCode,

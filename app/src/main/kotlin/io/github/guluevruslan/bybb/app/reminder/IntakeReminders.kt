@@ -16,7 +16,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
@@ -34,12 +33,12 @@ class IntakeReminders(private val app: BybbApplication) {
         checkLocked()
     }
 
-    suspend fun take(slot: IntakeSlot) = guarded {
-        act(slot, IntakeStatus.TAKEN)
+    suspend fun take(slot: IntakeSlot, itemIds: Set<String>) = guarded {
+        act(slot, itemIds, IntakeStatus.TAKEN)
     }
 
-    suspend fun skip(slot: IntakeSlot) = guarded {
-        act(slot, IntakeStatus.SKIPPED)
+    suspend fun skip(slot: IntakeSlot, itemIds: Set<String>) = guarded {
+        act(slot, itemIds, IntakeStatus.SKIPPED)
     }
 
     suspend fun snooze(slot: IntakeSlot) = guarded {
@@ -64,15 +63,30 @@ class IntakeReminders(private val app: BybbApplication) {
         }
     }
 
-    private suspend fun act(slot: IntakeSlot, status: IntakeStatus) {
+    private suspend fun act(slot: IntakeSlot, itemIds: Set<String>, status: IntakeStatus) {
         val now = Clock.System.now()
         val zone = TimeZone.currentSystemDefault()
         val today = now.toLocalDateTime(zone).date
         val items = app.intakes.items.first()
+        val snoozes = app.settings.intakeSnoozes()
+        val onScreen = IntakeNotifications.activeShownSlots(app).map { shown -> shown.slot }
+        val from = IntakeNotificationPlanner.recordsFrom(
+            today = today,
+            slots = onScreen + slot,
+            snoozes = snoozes,
+        )
         val records = app.intakes
-            .records(today.minus(DatePeriod(days = 1)), today.plus(DatePeriod(days = 1)))
+            .records(from, today.plus(DatePeriod(days = 1)))
             .first()
-        val toWrite = IntakeNotificationPlanner.actionRecords(slot, items, records, now, zone, status)
+        val toWrite = IntakeNotificationPlanner.actionRecords(
+            slot = slot,
+            items = items,
+            records = records,
+            now = now,
+            zone = zone,
+            status = status,
+            itemIds = itemIds,
+        )
         app.intakes.markAll(toWrite)
         IntakeNotifications.cancelSlot(app, slot)
         checkLocked()
@@ -83,13 +97,19 @@ class IntakeReminders(private val app: BybbApplication) {
         val zone = TimeZone.currentSystemDefault()
         val today = now.toLocalDateTime(zone).date
         val items = app.intakes.items.first()
-        val records = app.intakes
-            .records(today.minus(DatePeriod(days = 1)), today.plus(DatePeriod(days = 1)))
-            .first()
         val settings = app.settings.intakeReminders.first()
         val snoozes = app.settings.intakeSnoozes()
         val checkedAt = app.settings.intakeCheckedAt()
         val language = AppLanguage.localized(app).resources.configuration.locales[0].language
+        val onScreen = IntakeNotifications.activeShownSlots(app)
+        val from = IntakeNotificationPlanner.recordsFrom(
+            today = today,
+            slots = onScreen.map { shown -> shown.slot },
+            snoozes = snoozes,
+        )
+        val records = app.intakes
+            .records(from, today.plus(DatePeriod(days = 1)))
+            .first()
 
         val due = IntakeNotificationPlanner.due(
             items = items,
@@ -102,7 +122,7 @@ class IntakeReminders(private val app: BybbApplication) {
             zone = zone,
         )
         val dueSlots = due.map { reminder -> reminder.slot }.toSet()
-        val shown = IntakeNotifications.activeSlots(app).filterNot { slot -> slot in dueSlots }
+        val shown = onScreen.filterNot { entry -> entry.slot in dueSlots }
         val refresh = IntakeNotificationPlanner.refresh(
             shown = shown,
             items = items,
@@ -115,7 +135,7 @@ class IntakeReminders(private val app: BybbApplication) {
         for (slot in refresh.cancel) IntakeNotifications.cancelSlot(app, slot)
         for (update in refresh.update) IntakeNotifications.showSlot(app, update, silent = true)
 
-        val notifications = IntakeNotificationPlanner.notifications(due, zone, language)
+        val notifications = IntakeNotificationPlanner.notifications(due, now, zone, language)
         for (notification in notifications) {
             IntakeNotifications.showSlot(app, notification, silent = false)
         }

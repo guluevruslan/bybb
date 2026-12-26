@@ -26,11 +26,15 @@ class IntakeReminderReceiver : BroadcastReceiver() {
                         IntakeNotifications.ACTION_CHECK -> reminders.check()
                         IntakeNotifications.ACTION_TAKEN -> {
                             val slot = slotOf(intent)
-                            if (slot != null) reminders.take(slot)
+                            if (slot != null) {
+                                reminders.take(slot, itemIdsOf(intent))
+                            }
                         }
                         IntakeNotifications.ACTION_SKIP -> {
                             val slot = slotOf(intent)
-                            if (slot != null) reminders.skip(slot)
+                            if (slot != null) {
+                                reminders.skip(slot, itemIdsOf(intent))
+                            }
                         }
                         IntakeNotifications.ACTION_SNOOZE -> {
                             val slot = slotOf(intent)
@@ -57,6 +61,9 @@ class IntakeReminderReceiver : BroadcastReceiver() {
             null
         }
     }
+
+    private fun itemIdsOf(intent: Intent): Set<String> =
+        intent.getStringArrayExtra(IntakeNotifications.EXTRA_ITEM_IDS)?.toSet().orEmpty()
 
     private companion object {
         const val TIMEOUT_MILLIS = 8_000L

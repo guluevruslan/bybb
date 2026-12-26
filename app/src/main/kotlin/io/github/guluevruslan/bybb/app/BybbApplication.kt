@@ -26,8 +26,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
 class BybbApplication : Application() {
@@ -99,7 +102,10 @@ class BybbApplication : Application() {
             val today = todayDate()
             combine(
                 intakes.items,
-                intakes.records(today, today),
+                intakes.records(
+                    today.minus(DatePeriod(days = 1)),
+                    today.plus(DatePeriod(years = 1)),
+                ),
                 settings.intakeReminders,
             ) { _, _, _ -> Unit }
                 .debounce(INTAKE_CHECK_DEBOUNCE_MILLIS)
