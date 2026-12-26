@@ -221,6 +221,7 @@ import io.github.guluevruslan.bybb.ui.home.homeState
 import io.github.guluevruslan.bybb.ui.history.HistoryScreen
 import io.github.guluevruslan.bybb.ui.history.historyState
 import io.github.guluevruslan.bybb.ui.intake.IntakeHost
+import io.github.guluevruslan.bybb.ui.intake.IntakePage
 import io.github.guluevruslan.bybb.ui.intake.IntakeSource
 import io.github.guluevruslan.bybb.ui.menu.MenuScreen
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
@@ -344,8 +345,11 @@ fun BybbApp(
     onKeepScreenOn: (Boolean) -> Unit = {},
     askNotifications: Boolean = false,
     onNotificationsAnswer: (Boolean) -> Unit = {},
+    askIntakeNotifications: Boolean = false,
     startProgramId: String? = null,
     onStartProgramHandled: () -> Unit = {},
+    openIntakesDay: LocalDate? = null,
+    onOpenIntakesHandled: () -> Unit = {},
     zone: TimeZone = TimeZone.currentSystemDefault(),
     finishedWorkout: (String) -> Flow<FinishedWorkout?> = { flowOf(null) },
     bestBefore: (String) -> Flow<Map<String, Int>> = { flowOf(emptyMap()) },
@@ -639,13 +643,24 @@ fun BybbApp(
             !state.restSheet &&
             !state.colorSheet &&
             hasReminder
-        val notificationsContext = workoutNotificationsContext || planNotificationsContext
+        val intakeNotificationsContext = askIntakeNotifications &&
+            state.screen == AppScreen.Intakes &&
+            state.intake.page == IntakePage.DAY &&
+            state.intake.sheet == null
+        val notificationsContext = workoutNotificationsContext || planNotificationsContext ||
+            intakeNotificationsContext
         LaunchedEffect(askNotifications, notificationsContext, state.notificationsAnswered) {
             when {
                 !notificationsContext -> state.hideNotifications()
                 askNotifications && !state.notificationsAnswered -> state.showNotifications()
                 else -> state.hideNotifications()
             }
+        }
+        val currentOnOpenIntakesHandled by rememberUpdatedState(onOpenIntakesHandled)
+        LaunchedEffect(openIntakesDay) {
+            val day = openIntakesDay ?: return@LaunchedEffect
+            state.openIntakes(day)
+            currentOnOpenIntakesHandled()
         }
         val pendingNotificationsAnswer = state.notificationsAnswer
         val currentOnNotificationsAnswer by rememberUpdatedState(onNotificationsAnswer)

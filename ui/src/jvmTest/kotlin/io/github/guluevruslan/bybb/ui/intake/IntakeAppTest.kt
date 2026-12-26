@@ -952,4 +952,24 @@ class IntakeAppTest {
             scene.closeFrames()
         }
     }
+
+    @Test
+    fun notificationOpensIntakesOnTheDayOfTheSlot(): Unit = withLocale(ru) {
+        val yesterday = LocalDate(2026, 12, 23)
+        val h = Harness(
+            state = AppState().apply { openMenu() },
+            intake = FakeIntake(initialItems = listOf(item())),
+        )
+        try {
+            h.waitForContent()
+            h.clock.settle(h.scene)
+            h.state.openIntakes(yesterday)
+            h.waitUntil { h.state.screen == AppScreen.Intakes }
+            h.waitUntil { h.state.intake.day(today) == yesterday }
+            h.waitUntil { h.scene.hasText("Вчера") }
+            assertEquals(listOf("Home", "Home/Intakes"), h.state.screenPaths)
+        } finally {
+            h.close()
+        }
+    }
 }

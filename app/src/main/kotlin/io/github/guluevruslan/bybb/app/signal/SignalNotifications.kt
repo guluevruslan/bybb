@@ -36,6 +36,8 @@ object SignalNotifications {
     const val CHANNEL_TIMER_GOAL = "timer_goal"
     const val CHANNEL_ACTIVITY_PLAN = "activity_plan"
     const val CHANNEL_WORKOUT_REMINDER = "workout_reminder"
+    const val CHANNEL_INTAKE_REMINDER = "intake_reminder"
+    const val CHANNEL_INTAKE_COURSE = "intake_course"
 
     const val ACTION_EXTEND = "io.github.guluevruslan.bybb.action.EXTEND_REST"
     const val ACTION_SKIP = "io.github.guluevruslan.bybb.action.SKIP_REST"
@@ -69,6 +71,32 @@ object SignalNotifications {
             CHANNEL_WORKOUT_REMINDER,
             R.string.channel_workout_reminder,
         )
+        createIntakeChannel(
+            manager,
+            localized,
+            CHANNEL_INTAKE_REMINDER,
+            R.string.channel_intake_reminder,
+            NotificationManager.IMPORTANCE_HIGH,
+        )
+        createIntakeChannel(
+            manager,
+            localized,
+            CHANNEL_INTAKE_COURSE,
+            R.string.channel_intake_course,
+            NotificationManager.IMPORTANCE_DEFAULT,
+        )
+    }
+
+    private fun createIntakeChannel(
+        manager: NotificationManager,
+        context: Context,
+        id: String,
+        @StringRes name: Int,
+        importance: Int,
+    ) {
+        val channel = NotificationChannel(id, context.getString(name), importance)
+        channel.enableVibration(true)
+        manager.createNotificationChannel(channel)
     }
 
     private fun createAlertChannel(

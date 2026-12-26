@@ -11,6 +11,7 @@ import kotlinx.datetime.LocalDate
 object ReminderAlarms {
     private const val REQUEST_CHECK = 1
     private const val REQUEST_SNOOZE = 2
+    private const val REQUEST_INTAKE_CHECK = 21
 
     fun setCheck(context: Context, at: Instant) {
         val manager = context.getSystemService(AlarmManager::class.java) ?: return
@@ -24,6 +25,20 @@ object ReminderAlarms {
     fun cancelCheck(context: Context) {
         val manager = context.getSystemService(AlarmManager::class.java) ?: return
         manager.cancel(checkIntent(context))
+    }
+
+    fun setIntakeCheck(context: Context, at: Instant) {
+        val manager = context.getSystemService(AlarmManager::class.java) ?: return
+        manager.setAndAllowWhileIdle(
+            AlarmManager.RTC_WAKEUP,
+            at.toEpochMilliseconds(),
+            intakeCheckIntent(context),
+        )
+    }
+
+    fun cancelIntakeCheck(context: Context) {
+        val manager = context.getSystemService(AlarmManager::class.java) ?: return
+        manager.cancel(intakeCheckIntent(context))
     }
 
     fun setSnooze(context: Context, programId: String, day: LocalDate, at: Instant) {
@@ -41,6 +56,17 @@ object ReminderAlarms {
         return PendingIntent.getBroadcast(
             context,
             REQUEST_CHECK,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
+    private fun intakeCheckIntent(context: Context): PendingIntent {
+        val intent = Intent(context, IntakeReminderReceiver::class.java)
+            .setAction(IntakeNotifications.ACTION_CHECK)
+        return PendingIntent.getBroadcast(
+            context,
+            REQUEST_INTAKE_CHECK,
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )

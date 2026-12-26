@@ -19,6 +19,7 @@ class SystemReceiver : BroadcastReceiver() {
             try {
                 withTimeoutOrNull(TIMEOUT_MILLIS) {
                     app.reminders.check()
+                    app.intakeReminders.check()
                 }
             } catch (error: CancellationException) {
                 throw error

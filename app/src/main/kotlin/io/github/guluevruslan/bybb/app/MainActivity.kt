@@ -27,6 +27,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import io.github.guluevruslan.bybb.app.reminder.IntakeNotifications
 import io.github.guluevruslan.bybb.app.reminder.ReminderNotifications
 import io.github.guluevruslan.bybb.app.signal.SignalNotifications
 import io.github.guluevruslan.bybb.app.signal.SignalService
@@ -73,6 +74,8 @@ class MainActivity : ComponentActivity() {
     private var notificationsEnabled by mutableStateOf(false)
     private var language by mutableStateOf(LanguageChoice.SYSTEM)
     private var startProgramId by mutableStateOf<String?>(null)
+    private var openIntakesDay by mutableStateOf<LocalDate?>(null)
+    private var askIntakeNotifications by mutableStateOf(false)
     private var signalJob: Job? = null
 
     private val notificationPermission = registerForActivityResult(
@@ -98,6 +101,7 @@ class MainActivity : ComponentActivity() {
         language = AppLanguage.choice(this)
         if (savedInstanceState == null) {
             readStartProgram(intent)
+            readOpenIntakes(intent)
         }
         notificationsPermission = hasNotificationsPermission()
         notificationsEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
@@ -450,7 +454,22 @@ class MainActivity : ComponentActivity() {
                     mark = app.intakes::mark,
                     markAll = app.intakes::markAll,
                     clearMark = app.intakes::clearMark,
-                    saveItem = app.intakes::saveItem,
+                    saveItem = { item ->
+                        val hadReminder = app.intakes.items.first().any { it.reminder.on }
+                        val savedId = app.intakes.saveItem(item)
+                        val asked = app.settings.notificationsAsked.first()
+                        if (
+                            !hadReminder &&
+                            item.reminder.on &&
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            !hasNotificationsPermission() &&
+                            !asked
+                        ) {
+                            notificationsAsked = false
+                            askIntakeNotifications = true
+                        }
+                        savedId
+                    },
                     deleteItem = app.intakes::deleteItem,
                 )
             }
@@ -503,6 +522,7 @@ class MainActivity : ComponentActivity() {
                     !notificationsAsked,
                 onNotificationsAnswer = { enable ->
                     notificationsAsked = true
+                    askIntakeNotifications = false
                     lifecycleScope.launch {
                         app.settings.setNotificationsAsked()
                     }
@@ -510,10 +530,16 @@ class MainActivity : ComponentActivity() {
                         notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 },
+                askIntakeNotifications = askIntakeNotifications,
                 startProgramId = startProgramId,
                 onStartProgramHandled = {
                     startProgramId = null
                     intent?.removeExtra(ReminderNotifications.EXTRA_START_PROGRAM_ID)
+                },
+                openIntakesDay = openIntakesDay,
+                onOpenIntakesHandled = {
+                    openIntakesDay = null
+                    intent?.removeExtra(IntakeNotifications.EXTRA_INTAKE_DAY)
                 },
                 finishedWorkout = app.workouts::finishedWorkout,
                 bestBefore = app.workouts::bestBefore,
@@ -534,6 +560,17 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         readStartProgram(intent)
+        readOpenIntakes(intent)
+    }
+
+    private fun readOpenIntakes(intent: Intent?) {
+        if (intent == null) return
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (intent.action != IntakeNotifications.ACTION_OPEN_INTAKES) return
+        val day = intent.getStringExtra(IntakeNotifications.EXTRA_INTAKE_DAY)
+            ?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() } ?: return
+        openIntakesDay = day
+        intent.removeExtra(IntakeNotifications.EXTRA_INTAKE_DAY)
     }
 
     private fun readStartProgram(intent: Intent?) {

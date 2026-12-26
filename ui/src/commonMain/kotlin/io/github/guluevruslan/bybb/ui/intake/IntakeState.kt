@@ -112,6 +112,12 @@ class IntakeState(
         selectedDay = if (nextDay >= today) null else nextDay
     }
 
+    /** Opens [day] on the day page, dropping sheets and other pages. */
+    fun openDay(day: LocalDate) {
+        leave()
+        selectedDay = day
+    }
+
     /** Opens the add page from the day. */
     fun openAdd() {
         if (page != IntakePage.DAY || sheet != null) return

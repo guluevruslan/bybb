@@ -50,4 +50,41 @@
         <item quantity="many">%1$d упражнений</item>
         <item quantity="other">%1$d упражнения</item>
     </plurals>
+    <string name="channel_intake_reminder">Приём БАДов и препаратов</string>
+    <string name="channel_intake_course">Курс и новая пачка</string>
+    <string name="notification_intake_title">Пора принять</string>
+    <string name="notification_intake_late">Ещё не отмечено, приём в %1$s</string>
+    <string name="notification_intake_taken">Принято</string>
+    <string name="notification_intake_take_all">Принять всё</string>
+    <string name="notification_intake_snooze">Через 30 минут</string>
+    <string name="notification_intake_skip">Пропустить</string>
+    <string name="notification_intake_meal_before">до еды</string>
+    <string name="notification_intake_meal_with">во время еды</string>
+    <string name="notification_intake_meal_after">после еды</string>
+    <string name="notification_intake_empty_pill">пустая</string>
+    <string name="notification_intake_course_last">Сегодня последний приём курса</string>
+    <string name="notification_intake_course_pack">Сегодня начинается новая пачка</string>
+    <string name="notification_intake_course_public">Курс и новая пачка</string>
+    <string name="notification_intake_unit_mg">мг</string>
+    <string name="notification_intake_unit_g">г</string>
+    <string name="notification_intake_unit_ml">мл</string>
+    <string name="notification_intake_unit_iu">МЕ</string>
+    <plurals name="notification_intake_capsule">
+        <item quantity="one">капсула</item>
+        <item quantity="few">капсулы</item>
+        <item quantity="many">капсул</item>
+        <item quantity="other">капсулы</item>
+    </plurals>
+    <plurals name="notification_intake_tablet">
+        <item quantity="one">таблетка</item>
+        <item quantity="few">таблетки</item>
+        <item quantity="many">таблеток</item>
+        <item quantity="other">таблетки</item>
+    </plurals>
+    <plurals name="notification_intake_drop">
+        <item quantity="one">капля</item>
+        <item quantity="few">капли</item>
+        <item quantity="many">капель</item>
+        <item quantity="other">капли</item>
+    </plurals>
 </resources>

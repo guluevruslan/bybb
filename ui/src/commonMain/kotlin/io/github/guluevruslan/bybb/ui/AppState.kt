@@ -32,6 +32,7 @@ import io.github.guluevruslan.bybb.ui.body.bodyPageTargetMetric
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.moved
 import io.github.guluevruslan.bybb.ui.food.FoodState
+import io.github.guluevruslan.bybb.ui.intake.IntakePage
 import io.github.guluevruslan.bybb.ui.intake.IntakeState
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
@@ -588,6 +589,7 @@ class AppState internal constructor(
             AppScreen.Home, AppScreen.Program ->
                 menu == ProgramMenu.NONE && sheet == null && !restSheet && !colorSheet &&
                     repeatProgramId == null
+            AppScreen.Intakes -> intake.page == IntakePage.DAY && intake.sheet == null
             else -> false
         }
         if (!allowed) return
@@ -887,6 +889,13 @@ class AppState internal constructor(
             AppScreen.Home, AppScreen.Menu -> stack.add(AppScreen.Intakes)
             else -> Unit
         }
+    }
+
+    /** Opens the intakes of [day] from a notification, replacing the current screen. */
+    fun openIntakes(day: LocalDate) {
+        goHome()
+        stack.add(AppScreen.Intakes)
+        intake.openDay(day)
     }
 
     /** Opens the diary of [day] from the nutrition calendar; Back returns to the calendar. */
