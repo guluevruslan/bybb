@@ -453,12 +453,11 @@ class FoodNormMappingTest {
 
     @Test
     fun ownFoodSubtitleNamesProductsAndDishes() {
-        val product = OwnProduct("own:1", "Творог домашний", Nutrients(1490, 140, 90, 30), 2000)
+        val product = OwnProduct("own:1", "Творог домашний", Nutrients(1490, 140, 90, 30))
         val dish = Dish(
             id = "dish:1",
             name = "Оладьи",
             totalWeight = null,
-            portion = 3000,
             parts = listOf(DishPart("egg-boiled", "Яйцо", 500, Nutrients(1550, 126, 106, 11))),
         )
         assertEquals("Оладьи, Творог домашний", ownFoodSubtitle(listOf(product), listOf(dish), "ru"))

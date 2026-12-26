@@ -9,7 +9,7 @@ import io.github.guluevruslan.bybb.core.food.FoodLimits
 import io.github.guluevruslan.bybb.core.food.FoodTotals
 import io.github.guluevruslan.bybb.core.food.Nutrients
 
-/** An own product. [portion] and macros are tenths, nutrients are per 100 g. */
+/** An own product. Macros are tenths, nutrients are per 100 g. */
 @Entity(tableName = "food_product")
 data class FoodProductEntity(
     @PrimaryKey val id: String,
@@ -18,7 +18,6 @@ data class FoodProductEntity(
     val protein: Int? = null,
     val fat: Int? = null,
     val carbs: Int? = null,
-    val portion: Int,
     val archived: Boolean = false,
 )
 
@@ -28,7 +27,6 @@ data class FoodDishEntity(
     @PrimaryKey val id: String,
     val name: String,
     @ColumnInfo(name = "total_weight") val totalWeight: Int? = null,
-    val portion: Int,
     val archived: Boolean = false,
 )
 

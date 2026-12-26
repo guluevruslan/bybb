@@ -27,12 +27,11 @@ import kotlinx.datetime.toLocalDateTime
 private const val PRODUCT_PREFIX = "own:"
 private const val DISH_PREFIX = "dish:"
 
-/** An own product; [portion] is in tenths of a gram, [nutrients] are per 100 g. */
+/** An own product; [nutrients] are per 100 g. */
 data class OwnProduct(
     val id: String = "",
     val name: String,
     val nutrients: Nutrients,
-    val portion: Int,
     val archived: Boolean = false,
 )
 
@@ -48,7 +47,6 @@ data class Dish(
     val id: String = "",
     val name: String,
     val totalWeight: Int? = null,
-    val portion: Int,
     val parts: List<DishPart>,
     val archived: Boolean = false,
 ) {
@@ -439,19 +437,16 @@ class FoodRepository(
 
 private fun FoodProductEntity.toOwnProductOrNull(): OwnProduct? {
     val nutrients = nutrientsOrNull(kcal, protein, fat, carbs) ?: return null
-    if (portion !in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) return null
     return OwnProduct(
         id = id,
         name = name,
         nutrients = nutrients,
-        portion = portion,
         archived = archived,
     )
 }
 
 private fun FoodDishEntity.toDishOrNull(parts: List<FoodDishPartEntity>): Dish? {
     if (totalWeight != null && totalWeight !in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) return null
-    if (portion !in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) return null
     val mapped = parts.sortedBy { it.position }.mapNotNull { part ->
         val nutrients = nutrientsOrNull(part.kcal, part.protein, part.fat, part.carbs)
             ?: return@mapNotNull null
@@ -468,7 +463,6 @@ private fun FoodDishEntity.toDishOrNull(parts: List<FoodDishPartEntity>): Dish? 
         id = id,
         name = name,
         totalWeight = totalWeight,
-        portion = portion,
         parts = mapped,
         archived = archived,
     )
@@ -562,7 +556,6 @@ private fun FoodDayEntity.toSavedDay(): SavedDay? {
 }
 
 private fun OwnProduct.toProductEntity(id: String): FoodProductEntity {
-    requireFoodAmount(portion)
     return FoodProductEntity(
         id = id,
         name = cleanName(name),
@@ -570,7 +563,6 @@ private fun OwnProduct.toProductEntity(id: String): FoodProductEntity {
         protein = nutrients.protein,
         fat = nutrients.fat,
         carbs = nutrients.carbs,
-        portion = portion,
         archived = archived,
     )
 }
@@ -583,7 +575,6 @@ private fun Dish.requireWeightFits() {
 }
 
 private fun Dish.toEntities(id: String): Pair<FoodDishEntity, List<FoodDishPartEntity>> {
-    requireFoodAmount(portion)
     totalWeight?.let { requireFoodAmount(it) }
     require(parts.isNotEmpty()) { "A dish needs at least one part" }
     val partEntities = parts.mapIndexed { index, part ->
@@ -608,7 +599,6 @@ private fun Dish.toEntities(id: String): Pair<FoodDishEntity, List<FoodDishPartE
         id = id,
         name = cleanName(name),
         totalWeight = totalWeight,
-        portion = portion,
         archived = archived,
     )
     return entity to partEntities

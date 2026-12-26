@@ -672,7 +672,7 @@
     <string name="food_remove">Убрать</string>
     <string name="food_add_item">%1$s: добавить</string>
     <string name="food_remove_item">%1$s: убрать</string>
-    <string name="food_portion_open">%1$s: количество</string>
+    <string name="food_amount_open">%1$s: количество</string>
     <string name="food_quantity">Количество</string>
     <string name="food_protein">Белки</string>
     <string name="food_fat">Жиры</string>

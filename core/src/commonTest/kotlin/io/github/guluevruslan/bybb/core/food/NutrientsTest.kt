@@ -39,7 +39,7 @@ class NutrientsTest {
     }
 
     @Test
-    fun hundredSmallPortionsDoNotDrift() {
+    fun hundredSmallAmountsDoNotDrift() {
         val egg = Nutrients(1430, 126, 95, 7)
         var total = Eaten.ZERO
         repeat(100) { total += eaten(egg, 1) } // 100 * 0.1 g = 10 g

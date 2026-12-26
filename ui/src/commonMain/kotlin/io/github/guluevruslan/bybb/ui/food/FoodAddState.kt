@@ -6,7 +6,6 @@ import io.github.guluevruslan.bybb.core.food.FoodUnit
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.core.food.amountOf
-import io.github.guluevruslan.bybb.core.food.bestUnit
 import io.github.guluevruslan.bybb.core.food.countOf
 import io.github.guluevruslan.bybb.data.FoodLogEntry
 import kotlinx.datetime.LocalDate
@@ -129,13 +128,12 @@ fun changeFoodUnit(
 fun foodUnitLabel(kind: FoodUnitKind, language: String): String {
     val ru = isRussian(language)
     return when (kind) {
-        FoodUnitKind.PIECE -> if (ru) "шт." else "pcs"
+        FoodUnitKind.PIECE -> if (ru) "шт" else "pc"
         FoodUnitKind.SLICE -> if (ru) "ломтик" else "slice"
         FoodUnitKind.TABLESPOON -> if (ru) "ст. л." else "tbsp"
         FoodUnitKind.TEASPOON -> if (ru) "ч. л." else "tsp"
         FoodUnitKind.GLASS -> if (ru) "стакан" else "glass"
         FoodUnitKind.CUP -> if (ru) "чашка" else "cup"
-        FoodUnitKind.PORTION -> if (ru) "порция" else "portion"
         FoodUnitKind.GRAM -> if (ru) "г" else "g"
     }
 }
@@ -177,8 +175,8 @@ fun stepMacroText(text: String, direction: Int, language: String): String {
     return formatTenths(next, language)
 }
 
-/** What a portion sheet edits: a new food or a recorded amount; totals entries can only be removed. */
-data class PortionSheet(
+/** What an amount sheet edits: a new food or a recorded amount; totals entries can only be removed. */
+data class AmountSheet(
     val entryId: String? = null,
     val day: LocalDate,
     val meal: String,
@@ -217,8 +215,8 @@ data class NumbersSheet(
     val carbs: String = "",
 )
 
-/** A portion sheet for a food that is not recorded yet, starting at [amount] tenths of a gram. */
-fun newPortionSheet(
+/** An amount sheet for a food that is not recorded yet; it opens in grams at [amount] tenths of a gram. */
+fun newAmountSheet(
     day: LocalDate,
     meal: String,
     ref: String?,
@@ -228,12 +226,11 @@ fun newPortionSheet(
     units: List<FoodUnit>,
     amount: Int,
     language: String,
-): PortionSheet {
+): AmountSheet {
     val safeUnits = units.ifEmpty { listOf(FoodUnit.GRAM) }
     val safeAmount = amount.coerceIn(FoodLimits.MIN_AMOUNT, FoodLimits.MAX_AMOUNT)
-    val unit = bestUnit(safeUnits, safeAmount)
-    val count = countOf(unit, safeAmount)
-    return PortionSheet(
+    val count = countOf(FoodUnit.GRAM, safeAmount)
+    return AmountSheet(
         entryId = null,
         day = day,
         meal = meal,
@@ -243,24 +240,24 @@ fun newPortionSheet(
         nutrients = nutrients,
         totals = null,
         units = safeUnits,
-        unitKind = unit.kind,
+        unitKind = FoodUnitKind.GRAM,
         countText = formatFoodCount(count, language),
     )
 }
 
-/** A portion sheet for a recorded entry; a numbers entry opens only for removing. */
-fun entryPortionSheet(
+/** An amount sheet for a recorded entry in grams; a numbers entry opens only for removing. */
+fun entryAmountSheet(
     entry: FoodLogEntry,
     day: LocalDate,
     meal: String,
     units: List<FoodUnit>,
     language: String,
-): PortionSheet {
+): AmountSheet {
     val totals = entry.totals
     val amount = entry.amount
     val nutrients = entry.nutrients
     if (totals != null || amount == null || nutrients == null) {
-        return PortionSheet(
+        return AmountSheet(
             entryId = entry.id,
             day = day,
             meal = meal,
@@ -276,9 +273,8 @@ fun entryPortionSheet(
     }
     val safeUnits = units.ifEmpty { listOf(FoodUnit.GRAM) }
     val safeAmount = amount.coerceIn(FoodLimits.MIN_AMOUNT, FoodLimits.MAX_AMOUNT)
-    val unit = bestUnit(safeUnits, safeAmount)
-    val count = countOf(unit, safeAmount)
-    return PortionSheet(
+    val count = countOf(FoodUnit.GRAM, safeAmount)
+    return AmountSheet(
         entryId = entry.id,
         day = day,
         meal = meal,
@@ -288,7 +284,7 @@ fun entryPortionSheet(
         nutrients = nutrients,
         totals = null,
         units = safeUnits,
-        unitKind = unit.kind,
+        unitKind = FoodUnitKind.GRAM,
         countText = formatFoodCount(count, language),
     )
 }

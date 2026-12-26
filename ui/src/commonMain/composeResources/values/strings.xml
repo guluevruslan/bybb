@@ -646,7 +646,7 @@
     <string name="food_remove">Remove</string>
     <string name="food_add_item">%1$s: add</string>
     <string name="food_remove_item">%1$s: remove</string>
-    <string name="food_portion_open">%1$s: amount</string>
+    <string name="food_amount_open">%1$s: amount</string>
     <string name="food_quantity">Amount</string>
     <string name="food_protein">Protein</string>
     <string name="food_fat">Fat</string>

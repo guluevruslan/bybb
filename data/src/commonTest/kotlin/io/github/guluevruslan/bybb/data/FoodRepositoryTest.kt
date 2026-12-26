@@ -480,7 +480,6 @@ class FoodRepositoryTest {
                 OwnProduct(
                     name = "Cottage",
                     nutrients = Nutrients(1200, 160, 50, 30),
-                    portion = 1500,
                 ),
             )
             assertTrue(productId.startsWith("own:"))
@@ -489,7 +488,6 @@ class FoodRepositoryTest {
             val dish = Dish(
                 name = "Omelette",
                 totalWeight = 2500,
-                portion = 2000,
                 parts = listOf(
                     DishPart("egg", "Egg", 2000, egg),
                     DishPart(productId, "Cottage", 1000, Nutrients(1200, 160, 50, 30)),
@@ -532,7 +530,7 @@ class FoodRepositoryTest {
         try {
             val repo = repository(db)
             val old = Nutrients(1000, 100, 100, 100)
-            val productId = repo.saveProduct(OwnProduct(name = "P", nutrients = old, portion = 100))
+            val productId = repo.saveProduct(OwnProduct(name = "P", nutrients = old))
             val refs = listOf(today, daysAgo(7), daysAgo(8), daysAgo(30), daysAgo(31))
             for (day in refs) {
                 repo.add(day, "Breakfast", FoodToLog(productId, "P", amount = 1000, nutrients = old))
@@ -543,7 +541,7 @@ class FoodRepositoryTest {
 
             val seven = Nutrients(2000, 200, 50, 50)
             repo.updateProduct(
-                OwnProduct(id = productId, name = "P", nutrients = seven, portion = 100),
+                OwnProduct(id = productId, name = "P", nutrients = seven),
                 Recalculate.DAYS7,
                 today,
             )
@@ -556,7 +554,7 @@ class FoodRepositoryTest {
 
             val thirty = Nutrients(3000, 300, 60, 60)
             repo.updateProduct(
-                OwnProduct(id = productId, name = "P", nutrients = thirty, portion = 100),
+                OwnProduct(id = productId, name = "P", nutrients = thirty),
                 Recalculate.DAYS30,
                 today,
             )
@@ -567,7 +565,7 @@ class FoodRepositoryTest {
 
             val all = Nutrients(4000, 400, 70, 70)
             repo.updateProduct(
-                OwnProduct(id = productId, name = "P", nutrients = all, portion = 100),
+                OwnProduct(id = productId, name = "P", nutrients = all),
                 Recalculate.ALL,
                 today,
             )
@@ -575,7 +573,7 @@ class FoodRepositoryTest {
 
             val not = Nutrients(5000, 500, 80, 80)
             repo.updateProduct(
-                OwnProduct(id = productId, name = "P", nutrients = not, portion = 100),
+                OwnProduct(id = productId, name = "P", nutrients = not),
                 Recalculate.NOT,
                 today,
             )
@@ -593,11 +591,10 @@ class FoodRepositoryTest {
         try {
             val repo = repository(db)
             val old = Nutrients(1000, 100, 100, 100)
-            val productId = repo.saveProduct(OwnProduct(name = "P", nutrients = old, portion = 100))
+            val productId = repo.saveProduct(OwnProduct(name = "P", nutrients = old))
             val dish = Dish(
                 name = "Dish",
                 totalWeight = 2000,
-                portion = 1000,
                 parts = listOf(
                     DishPart(productId, "P", 2000, old),
                     DishPart("egg", "Egg", 1000, egg),
@@ -611,7 +608,7 @@ class FoodRepositoryTest {
 
             val newProduct = Nutrients(2000, 200, 100, 100)
             repo.updateProduct(
-                OwnProduct(id = productId, name = "P", nutrients = newProduct, portion = 100),
+                OwnProduct(id = productId, name = "P", nutrients = newProduct),
                 Recalculate.DAYS7,
                 today,
             )
@@ -637,7 +634,7 @@ class FoodRepositoryTest {
             // The dish definition gets the new product snapshot even without recalculation.
             val newer = Nutrients(3000, 300, 100, 100)
             repo.updateProduct(
-                OwnProduct(id = productId, name = "P", nutrients = newer, portion = 100),
+                OwnProduct(id = productId, name = "P", nutrients = newer),
                 Recalculate.NOT,
                 today,
             )
@@ -667,7 +664,6 @@ class FoodRepositoryTest {
             val dish = Dish(
                 name = "Omelette",
                 totalWeight = 1000,
-                portion = 1000,
                 parts = listOf(DishPart("egg", "Egg", 1000, egg)),
             )
             val dishId = repo.saveDish(dish)
@@ -706,11 +702,11 @@ class FoodRepositoryTest {
         try {
             val repo = repository(db)
             val validProduct = repo.saveProduct(
-                OwnProduct(name = "Good", nutrients = Nutrients(1000, 100, 50, 20), portion = 100),
+                OwnProduct(name = "Good", nutrients = Nutrients(1000, 100, 50, 20)),
             )
             val dao = db.foodDao()
             dao.insertProduct(
-                FoodProductEntity(id = "own:bad", name = "Bad", kcal = 99_999, portion = 100),
+                FoodProductEntity(id = "own:bad", name = "Bad", kcal = 99_999),
             )
             val goodId = repo.add(today, "Breakfast", eggItem)
             dao.insertEntries(
@@ -799,12 +795,11 @@ class FoodRepositoryTest {
         try {
             val repo = repository(db)
             val productId = repo.saveProduct(
-                OwnProduct(name = "P", nutrients = Nutrients(1000, 100, 100, 100), portion = 1000),
+                OwnProduct(name = "P", nutrients = Nutrients(1000, 100, 100, 100)),
             )
             val dishId = repo.saveDish(
                 Dish(
                     name = "Base",
-                    portion = 1000,
                     parts = listOf(DishPart(productId, "P", 1000, Nutrients(1000, 100, 100, 100))),
                 ),
             )
@@ -812,7 +807,6 @@ class FoodRepositoryTest {
                 repo.saveDish(
                     Dish(
                         name = "Nested",
-                        portion = 1000,
                         parts = listOf(DishPart(dishId, "Base", 1000, Nutrients(1000, 100, 100, 100))),
                     ),
                 )
@@ -822,7 +816,6 @@ class FoodRepositoryTest {
                     Dish(
                         id = dishId,
                         name = "Base",
-                        portion = 1000,
                         parts = listOf(DishPart(dishId, "Base", 1000, Nutrients(1000, 100, 100, 100))),
                     ),
                     Recalculate.NOT,
@@ -833,7 +826,6 @@ class FoodRepositoryTest {
             val tooSmall = Dish(
                 name = "Tiny",
                 totalWeight = 500,
-                portion = 500,
                 parts = listOf(DishPart("egg", "Egg", 1000, Nutrients(9000, 1000, 1000, 1000))),
             )
             assertFailsWith<IllegalArgumentException> { repo.saveDish(tooSmall) }
@@ -849,12 +841,11 @@ class FoodRepositoryTest {
         try {
             val repo = repository(db)
             val old = Nutrients(1000, 100, 100, 100)
-            val productId = repo.saveProduct(OwnProduct(name = "P", nutrients = old, portion = 1000))
+            val productId = repo.saveProduct(OwnProduct(name = "P", nutrients = old))
             val dishId = repo.saveDish(
                 Dish(
                     name = "Dish",
                     totalWeight = 500,
-                    portion = 500,
                     parts = listOf(DishPart(productId, "P", 1000, old)),
                 ),
             )
@@ -863,7 +854,7 @@ class FoodRepositoryTest {
             repo.add(today, "Lunch", FoodToLog(dishId, "Dish", amount = 500, nutrients = before.nutrients))
 
             val high = Nutrients(9000, 1000, 1000, 1000)
-            repo.updateProduct(OwnProduct(id = productId, name = "P", nutrients = high, portion = 1000), Recalculate.ALL, today)
+            repo.updateProduct(OwnProduct(id = productId, name = "P", nutrients = high), Recalculate.ALL, today)
 
             val after = repo.dishes.first().single()
             assertEquals(Nutrients.MAX_KCAL, after.nutrients.kcal)

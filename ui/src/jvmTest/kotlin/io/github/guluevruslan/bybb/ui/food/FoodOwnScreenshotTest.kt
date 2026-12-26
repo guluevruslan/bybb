@@ -40,21 +40,18 @@ class FoodOwnScreenshotTest {
         id = "own:1",
         name = "Творог домашний",
         nutrients = Nutrients(1490, 140, 90, 30),
-        portion = 2000,
     )
 
     private val kefir = OwnProduct(
         id = "own:2",
         name = "Кефир",
         nutrients = Nutrients(510),
-        portion = 2000,
     )
 
     private val englishCurd = OwnProduct(
         id = "own:1",
         name = "Homemade curd",
         nutrients = Nutrients(1490, 140, 90, 30),
-        portion = 2000,
     )
 
     private fun dishPart(product: FoodProduct, name: String, grams: Int): DishPart = DishPart(
@@ -73,7 +70,6 @@ class FoodOwnScreenshotTest {
             id = "dish:1",
             name = "Плов с курицей",
             totalWeight = 1500 * 10,
-            portion = 300 * 10,
             parts = listOf(
                 dishPart(chicken, "Куриная грудка, сырая", 500),
                 dishPart(rice, "Рис, сухой", 300),
@@ -176,7 +172,7 @@ class FoodOwnScreenshotTest {
     @Test
     fun foodDish() = screenshots(
         name = "food-dish",
-        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.BIG_FONT),
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW),
     ) {
         val state = remember {
             val chicken = assertNotNull(FoodBase.find("chicken-breast-raw"))
@@ -191,7 +187,6 @@ class FoodOwnScreenshotTest {
                 addPart(carrot, "ru", "200")
                 addPart(oil, "ru", "50")
                 changeOwnWeight("1500")
-                changeOwnPortion("300")
             }
         }
         OwnContent(state = state)

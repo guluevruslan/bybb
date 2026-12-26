@@ -15,7 +15,7 @@ import kotlinx.datetime.LocalDate
 class FoodAddStateTest {
     private val today = LocalDate(2026, 12, 24)
 
-    private fun eggSheet(language: String = "ru"): PortionSheet = newPortionSheet(
+    private fun eggSheet(language: String = "ru"): AmountSheet = newAmountSheet(
         day = today,
         meal = "Завтрак",
         ref = "egg-boiled",
@@ -28,15 +28,15 @@ class FoodAddStateTest {
     )
 
     @Test
-    fun addQueryPortionAndNumbersAreSaved() {
+    fun addQueryAmountAndNumbersAreSaved(): Unit {
         val state = FoodState()
         state.openAdd(today, "Завтрак")
         state.changeAddQuery("яйцо")
         val sheet = eggSheet()
-        state.showPortion(sheet)
-        state.changePortionText("2,5")
-        state.stepPortion(1, "ru")
-        state.selectPortionUnit(FoodUnitKind.GRAM, "ru")
+        state.showAmount(sheet)
+        state.changeAmountText("2,5")
+        state.stepAmount(1, "ru")
+        state.selectAmountUnit(FoodUnitKind.GRAM, "ru")
 
         val saved = with(FoodState.Saver) {
             with(SaverScope { true }) { save(state) }
@@ -44,23 +44,60 @@ class FoodAddStateTest {
         val restored = assertNotNull(FoodState.Saver.restore(assertNotNull(saved)))
         assertEquals(FoodAddTarget(today, "Завтрак"), restored.addTarget)
         assertEquals("яйцо", restored.addQuery)
-        val portion = assertNotNull(restored.portion)
-        assertEquals(sheet.entryId, portion.entryId)
-        assertEquals(today, portion.day)
-        assertEquals("Завтрак", portion.meal)
-        assertEquals("egg-boiled", portion.ref)
-        assertEquals("Яйцо", portion.name)
-        assertEquals("варёное", portion.state)
-        assertEquals(sheet.nutrients, portion.nutrients)
-        assertNull(portion.totals)
-        assertEquals(sheet.units, portion.units)
-        assertEquals(FoodUnitKind.GRAM, portion.unitKind)
-        assertTrue(portion.countText.isNotEmpty())
+        val amount = assertNotNull(restored.amount)
+        assertEquals(sheet.entryId, amount.entryId)
+        assertEquals(today, amount.day)
+        assertEquals("Завтрак", amount.meal)
+        assertEquals("egg-boiled", amount.ref)
+        assertEquals("Яйцо", amount.name)
+        assertEquals("варёное", amount.state)
+        assertEquals(sheet.nutrients, amount.nutrients)
+        assertNull(amount.totals)
+        assertEquals(sheet.units, amount.units)
+        assertEquals(FoodUnitKind.GRAM, amount.unitKind)
+        assertTrue(amount.countText.isNotEmpty())
         assertFalse(restored.saving)
     }
 
     @Test
-    fun numbersSheetIsSavedAndRestored() {
+    fun oldAmountSheetWithOldUnitRestoresWithoutCrash(): Unit {
+        val state = FoodState()
+        state.openAdd(today, "Завтрак")
+        state.showAmount(eggSheet())
+        val saved = with(FoodState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val values = assertNotNull(saved as? List<*>).toMutableList()
+        values[17] = arrayListOf(
+            "",
+            today.toString(),
+            "Завтрак",
+            "egg-boiled",
+            "Яйцо",
+            "варёное",
+            1550,
+            126,
+            106,
+            11,
+            -1,
+            -1,
+            -1,
+            -1,
+            arrayListOf("PORTION:600", "GRAM:10"),
+            "PORTION",
+            "1",
+        )
+        val restored = assertNotNull(FoodState.Saver.restore(values))
+        // Either grams with the same weight or a closed sheet is fine; it never crashes.
+        val amount = restored.amount
+        if (amount != null) {
+            assertEquals(FoodUnitKind.GRAM, amount.unitKind)
+            assertEquals(600, amount.amount())
+        }
+    }
+
+    @Test
+    fun numbersSheetIsSavedAndRestored(): Unit {
         val state = FoodState()
         state.openAdd(today, "Обед")
         state.openNumbers(today, "Обед")
@@ -84,12 +121,12 @@ class FoodAddStateTest {
     }
 
     @Test
-    fun backClosesPortionThenNumbersThenAddScreen() {
+    fun backClosesAmountThenNumbersThenAddScreen(): Unit {
         val state = FoodState(screen = FoodScreen.DIARY)
         state.openAdd(today, "Обед")
-        state.showPortion(eggSheet())
+        state.showAmount(eggSheet())
         assertTrue(state.back())
-        assertNull(state.portion)
+        assertNull(state.amount)
         assertEquals(FoodAddTarget(today, "Обед"), state.addTarget)
 
         state.openNumbers(today, "Обед")
@@ -104,16 +141,16 @@ class FoodAddStateTest {
     }
 
     @Test
-    fun openingAddResetsInputAndClosingClearsEverything() {
+    fun openingAddResetsInputAndClosingClearsEverything(): Unit {
         val state = FoodState(screen = FoodScreen.DIARY)
         state.openAdd(today, "Завтрак")
         state.changeAddQuery("рис")
-        state.showPortion(eggSheet())
+        state.showAmount(eggSheet())
         state.openNumbers(today, "Завтрак")
 
         state.openAdd(today, "Обед")
         assertEquals("", state.addQuery)
-        assertNull(state.portion)
+        assertNull(state.amount)
         assertNull(state.numbers)
         assertEquals(FoodAddTarget(today, "Обед"), state.addTarget)
 
@@ -126,16 +163,17 @@ class FoodAddStateTest {
     }
 
     @Test
-    fun portionTextKeepsDigitsAndOneSeparator() {
+    fun amountTextKeepsDigitsAndOneSeparator(): Unit {
         val state = FoodState()
         state.openAdd(today, "Завтрак")
-        state.showPortion(eggSheet())
-        state.changePortionText("a2,5.3")
-        assertEquals("2,53", state.portion?.countText)
-        state.changePortionText("2,5")
-        assertEquals(250, state.portion?.parsedCount())
-        assertEquals(1250, state.portion?.amount())
-        state.changePortionText("")
-        assertNull(state.portion?.amount())
+        state.showAmount(eggSheet())
+        state.changeAmountText("a2,5.3")
+        assertEquals("2,53", state.amount?.countText)
+        state.changeAmountText("2,5")
+        assertEquals(250, state.amount?.parsedCount())
+        state.selectAmountUnit(FoodUnitKind.PIECE, "ru")
+        assertEquals(1250, state.amount?.amount())
+        state.changeAmountText("")
+        assertNull(state.amount?.amount())
     }
 }

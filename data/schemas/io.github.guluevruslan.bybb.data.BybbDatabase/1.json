@@ -671,7 +671,7 @@
       },
       {
         "tableName": "food_product",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `kcal` INTEGER NOT NULL, `protein` INTEGER, `fat` INTEGER, `carbs` INTEGER, `portion` INTEGER NOT NULL, `archived` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `kcal` INTEGER NOT NULL, `protein` INTEGER, `fat` INTEGER, `carbs` INTEGER, `archived` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -707,12 +707,6 @@
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "portion",
-            "columnName": "portion",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
             "fieldPath": "archived",
             "columnName": "archived",
             "affinity": "INTEGER",
@@ -728,7 +722,7 @@
       },
       {
         "tableName": "food_dish",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `total_weight` INTEGER, `portion` INTEGER NOT NULL, `archived` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `total_weight` INTEGER, `archived` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -746,12 +740,6 @@
             "fieldPath": "totalWeight",
             "columnName": "total_weight",
             "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "portion",
-            "columnName": "portion",
-            "affinity": "INTEGER",
-            "notNull": true
           },
           {
             "fieldPath": "archived",

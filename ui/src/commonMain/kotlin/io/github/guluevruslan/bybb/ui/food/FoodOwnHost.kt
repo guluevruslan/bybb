@@ -8,8 +8,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import io.github.guluevruslan.bybb.core.food.FoodUnit
+import io.github.guluevruslan.bybb.core.food.FoodLimits
 import io.github.guluevruslan.bybb.core.food.searchFood
+import io.github.guluevruslan.bybb.core.food.startAmount
 import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.FoodToLog
 import io.github.guluevruslan.bybb.data.OwnProduct
@@ -128,11 +129,11 @@ internal fun FoodOwnHost(
                                     foodRef = id,
                                     name = product.name,
                                     state = null,
-                                    amount = product.portion,
+                                    amount = FoodLimits.DEFAULT_AMOUNT,
                                     nutrients = product.nutrients,
                                 ),
                             )
-                            onMessage(addedToMealText(target.meal, product.name, product.portion, language))
+                            onMessage(addedToMealText(target.meal, product.name, FoodLimits.DEFAULT_AMOUNT, language))
                             state.changeAddQuery("")
                         }
                         state.closeOwn()
@@ -148,11 +149,11 @@ internal fun FoodOwnHost(
                                 foodRef = current.editId,
                                 name = product.name,
                                 state = null,
-                                amount = product.portion,
+                                amount = FoodLimits.DEFAULT_AMOUNT,
                                 nutrients = product.nutrients,
                             ),
                         )
-                        onMessage(addedToMealText(target.meal, product.name, product.portion, language))
+                        onMessage(addedToMealText(target.meal, product.name, FoodLimits.DEFAULT_AMOUNT, language))
                         state.changeAddQuery("")
                         state.closeOwn()
                     } else if (!ownNutrientsChanged(current, values.nutrients)) {
@@ -188,7 +189,6 @@ internal fun FoodOwnHost(
                         state.ownDishCreated(id, dish)
                         if (target != null) {
                             val nutrients = requireNotNull(values.nutrients)
-                            val portion = requireNotNull(values.portion)
                             source.addItem(
                                 target.day,
                                 target.meal,
@@ -196,11 +196,11 @@ internal fun FoodOwnHost(
                                     foodRef = id,
                                     name = dish.name,
                                     state = null,
-                                    amount = portion,
+                                    amount = FoodLimits.DEFAULT_AMOUNT,
                                     nutrients = nutrients,
                                 ),
                             )
-                            onMessage(addedToMealText(target.meal, dish.name, portion, language))
+                            onMessage(addedToMealText(target.meal, dish.name, FoodLimits.DEFAULT_AMOUNT, language))
                             state.changeAddQuery("")
                         }
                         state.closeOwn()
@@ -210,7 +210,6 @@ internal fun FoodOwnHost(
                             state.ownDishCreated(dish.id, dish)
                         }
                         val nutrients = requireNotNull(values.nutrients)
-                        val portion = requireNotNull(values.portion)
                         source.addItem(
                             target.day,
                             target.meal,
@@ -218,11 +217,11 @@ internal fun FoodOwnHost(
                                 foodRef = current.editId,
                                 name = dish.name,
                                 state = null,
-                                amount = portion,
+                                amount = FoodLimits.DEFAULT_AMOUNT,
                                 nutrients = nutrients,
                             ),
                         )
-                        onMessage(addedToMealText(target.meal, dish.name, portion, language))
+                        onMessage(addedToMealText(target.meal, dish.name, FoodLimits.DEFAULT_AMOUNT, language))
                         state.changeAddQuery("")
                         state.closeOwn()
                     } else if (!ownNutrientsChanged(current, values.nutrients)) {
@@ -330,8 +329,6 @@ internal fun FoodOwnHost(
                     onCarbs = state::changeOwnCarbs,
                     onCarbsStep = { direction -> state.stepOwnCarbs(direction, language) },
                     onSetMacros = state::setOwnPlain,
-                    onPortion = state::changeOwnPortion,
-                    onPortionStep = { direction -> state.stepOwnPortion(direction, language) },
                     onDelete = state::askOwnDelete,
                     onSave = ::saveOwn,
                 )
@@ -346,8 +343,6 @@ internal fun FoodOwnHost(
                     onAddProduct = state::showOwnPartSearch,
                     onWeight = state::changeOwnWeight,
                     onWeightStep = { direction -> state.stepOwnWeight(direction, language) },
-                    onPortion = state::changeOwnPortion,
-                    onPortionStep = { direction -> state.stepOwnPortion(direction, language) },
                     onDelete = state::askOwnDelete,
                     onSave = ::saveOwn,
                 )
@@ -361,7 +356,7 @@ internal fun FoodOwnHost(
                 onPick = { row ->
                     val entry = searchResults.firstOrNull { it.ref == row.ref }
                     if (entry != null) {
-                        val amount = entry.units.firstOrNull()?.amount ?: FoodUnit.GRAM_AMOUNT
+                        val amount = startAmount(entry.units)
                         state.addOwnPart(entry.ref, row.title, entry.nutrients, amount, language)
                     }
                 },

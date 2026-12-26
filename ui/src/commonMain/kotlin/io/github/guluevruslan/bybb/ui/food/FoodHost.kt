@@ -463,8 +463,8 @@ fun FoodHost(
             )
         }
     }
-    val portion = state.portion
-    val portionViewData = portion?.let { portionView(it, norm != null, language) }
+    val amountSheet = state.amount
+    val amountViewData = amountSheet?.let { amountView(it, norm != null, language) }
     val numbersSheet = state.numbers
     val numbersViewData = numbersSheet?.let { numbersView(it, language, addReady) }
 
@@ -707,8 +707,8 @@ fun FoodHost(
 
     fun openRow(row: FoodAddRow) {
         val target = state.addTarget ?: return
-        state.showPortion(
-            newPortionSheet(
+        state.showAmount(
+            newAmountSheet(
                 day = target.day,
                 meal = target.meal,
                 ref = row.ref,
@@ -747,8 +747,8 @@ fun FoodHost(
 
     fun openRecord(row: FoodRecordRow) {
         val target = state.addTarget ?: return
-        state.showPortion(
-            entryPortionSheet(
+        state.showAmount(
+            entryAmountSheet(
                 entry = row.entry,
                 day = target.day,
                 meal = target.meal,
@@ -768,8 +768,8 @@ fun FoodHost(
             hasNorm = norm != null,
         ).firstOrNull() ?: return
         state.openAdd(selectedDay, line.meal)
-        state.showPortion(
-            entryPortionSheet(
+        state.showAmount(
+            entryAmountSheet(
                 entry = row.entry,
                 day = selectedDay,
                 meal = line.meal,
@@ -790,8 +790,8 @@ fun FoodHost(
         }
     }
 
-    fun confirmPortion() {
-        val sheet = state.portion ?: return
+    fun confirmAmount() {
+        val sheet = state.amount ?: return
         val target = state.addTarget ?: return
         if (!addReady || sheet.isTotals) return
         val amount = sheet.amount() ?: return
@@ -810,23 +810,23 @@ fun FoodHost(
                         nutrients = nutrients,
                     ),
                 )
-                state.closePortion()
+                state.closeAmount()
             }
         } else {
             runWrite {
                 source.updateAmount(entryId, amount)
-                state.closePortion()
+                state.closeAmount()
             }
         }
     }
 
-    fun removePortion() {
-        val sheet = state.portion ?: return
+    fun removeAmount() {
+        val sheet = state.amount ?: return
         val entryId = sheet.entryId ?: return
         if (!addReady) return
         runWrite {
             source.remove(entryId)
-            state.closePortion()
+            state.closeAmount()
         }
     }
 
@@ -890,7 +890,7 @@ fun FoodHost(
                 FoodAddScreen(
                     view = addView,
                     ready = addReady,
-                    portion = portionViewData,
+                    amount = amountViewData,
                     numbers = numbersViewData,
                     onBack = { state.back() },
                     onQuery = state::changeAddQuery,
@@ -911,12 +911,12 @@ fun FoodHost(
                     onRecord = ::openRecord,
                     onRemoveRecord = ::removeRecord,
                     onDone = { state.closeAdd() },
-                    onPortionClose = state::closePortion,
-                    onPortionText = state::changePortionText,
-                    onPortionUnit = { kind -> state.selectPortionUnit(kind, language) },
-                    onPortionStep = { direction -> state.stepPortion(direction, language) },
-                    onPortionConfirm = ::confirmPortion,
-                    onPortionRemove = ::removePortion,
+                    onAmountClose = state::closeAmount,
+                    onAmountText = state::changeAmountText,
+                    onAmountUnit = { kind -> state.selectAmountUnit(kind, language) },
+                    onAmountStep = { direction -> state.stepAmount(direction, language) },
+                    onAmountConfirm = ::confirmAmount,
+                    onAmountRemove = ::removeAmount,
                     onNumbersClose = state::closeNumbers,
                     onNumbersName = state::changeNumbersName,
                     onNumbersProtein = state::changeNumbersProtein,

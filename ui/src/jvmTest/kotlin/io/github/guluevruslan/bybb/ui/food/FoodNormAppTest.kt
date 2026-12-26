@@ -616,7 +616,7 @@ class FoodNormAppTest {
 
     @Test
     fun settingsShowsNormsMealListsOwnFoodAndTheSwitch(): Unit = withLocale(ru) {
-        val curd = OwnProduct("own:1", "Творог домашний", Nutrients(1490, 140, 90, 30), 2000)
+        val curd = OwnProduct("own:1", "Творог домашний", Nutrients(1490, 140, 90, 30))
         val food = FakeNorm(
             initialMode = FoodMode.NORM,
             initialNorms = listOf(usual, carbs, fat),

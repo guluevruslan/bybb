@@ -26,7 +26,11 @@ class FoodBaseTest {
             assertTrue(product.units.isNotEmpty(), "no units: ${product.key}")
             assertEquals(FoodUnitKind.GRAM, product.units.last().kind, "units must end with gram: ${product.key}")
             assertEquals(FoodUnit.GRAM_AMOUNT, product.units.last().amount, "gram must be 10: ${product.key}")
-            assertEquals(product.units.first().amount, product.usualAmount, "usual amount is the first unit: ${product.key}")
+            assertEquals(startAmount(product.units), product.usualAmount, "usual amount is the start amount: ${product.key}")
+            assertTrue(product.usualAmount >= 40, "start amount is at least 4 g: ${product.key}")
+            if (product.units.all { it.kind == FoodUnitKind.GRAM }) {
+                assertEquals(FoodLimits.DEFAULT_AMOUNT, product.usualAmount, "grams only starts at 100 g: ${product.key}")
+            }
         }
     }
 
@@ -96,18 +100,32 @@ class FoodBaseTest {
 
     @Test
     fun parserReadsDecimalGramsAndAppendsGram() {
-        val line = "almonds|Миндаль|Almonds|579|21.1|49.9|21.6|portion:30;piece:1.2|орехи"
+        val line = "almonds|Миндаль|Almonds|579|21.1|49.9|21.6|piece:1.2|орехи"
         val product = parseFoodLine(line, FoodGroup.NUTS)
         assertEquals(
             listOf(
-                FoodUnit(FoodUnitKind.PORTION, 300),
                 FoodUnit(FoodUnitKind.PIECE, 12),
                 FoodUnit(FoodUnitKind.GRAM, 10),
             ),
             product.units,
         )
-        assertEquals(300, product.usualAmount)
+        assertEquals(120, product.usualAmount)
         assertEquals("орехи", product.words)
+    }
+
+    @Test
+    fun startAmountsDifferPerProduct() {
+        assertEquals(550, FoodBase.find("egg")?.usualAmount)
+        assertEquals(50, FoodBase.find("oil-sunflower")?.usualAmount)
+        assertEquals(1800, FoodBase.find("apple")?.usualAmount)
+        assertEquals(2000, FoodBase.find("milk-25")?.usualAmount)
+        assertEquals(1000, FoodBase.find("buckwheat")?.usualAmount)
+        // Nuts lighter than 2 g start at ten pieces.
+        assertEquals(120, FoodBase.find("almonds")?.usualAmount)
+        assertEquals(140, FoodBase.find("hazelnuts")?.usualAmount)
+        assertEquals(160, FoodBase.find("cashews")?.usualAmount)
+        // An olive of 4 g starts at one piece.
+        assertEquals(40, FoodBase.find("olives")?.usualAmount)
     }
 
     @Test
