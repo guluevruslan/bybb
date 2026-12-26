@@ -44,6 +44,7 @@ class FoodScreenshotTest {
         carbsTenths: Int? = null,
         position: Int = 0,
         foodRef: String? = null,
+        unit: FoodUnitKind? = null,
     ): FoodLogEntry = FoodLogEntry(
         id = id,
         day = day,
@@ -56,6 +57,7 @@ class FoodScreenshotTest {
         nutrients = Nutrients(kcalTenths, proteinTenths, fatTenths, carbsTenths),
         totals = null,
         createdAt = 0L,
+        unit = unit,
     )
 
     private fun emptyDay(day: LocalDate) = FoodDay(day, emptyList(), null, null, emptyList(), null)
@@ -361,6 +363,54 @@ class FoodScreenshotTest {
             mealLists = listOf(usualMealList),
             stateFactory = {
                 FoodState().apply { toggleMealOpen("Завтрак") }
+            },
+        )
+    }
+
+    @Test
+    fun foodDayUnits() = screenshots(
+        name = "food-day-units",
+        screens = listOf(
+            TestScreen.NORMAL,
+            TestScreen.NORMAL_DARK,
+            TestScreen.NARROW,
+            TestScreen.BIG_FONT,
+        ),
+    ) {
+        DiaryContent(
+            mode = FoodMode.NORM,
+            day = FoodDay(
+                day = today,
+                entries = listOf(
+                    entry(
+                        "u1", today, "Завтрак", "Яйцо куриное", grams(110), 1430, 126, 95, 7,
+                        foodRef = "egg", unit = FoodUnitKind.PIECE,
+                    ),
+                    entry(
+                        "u2", today, "Завтрак", "Овсянка на воде", grams(200), 710, 25, 15, 120,
+                        position = 1,
+                    ),
+                    entry(
+                        "u3", today, "Обед", "Гречка варёная", grams(180), 1000, 22, 6, 167,
+                    ),
+                    entry(
+                        "u4", today, "Обед", "Куриная грудка запечённая", grams(150), 1667, 300, 80, 0,
+                        position = 1,
+                    ),
+                ),
+                choice = null,
+                meals = null,
+                skippedMeals = emptyList(),
+                saved = null,
+            ),
+            previous = usualPrevious,
+            norm = usualNorm,
+            mealLists = listOf(usualMealList),
+            stateFactory = {
+                FoodState().apply {
+                    toggleMealOpen("Завтрак")
+                    toggleMealOpen("Обед")
+                }
             },
         )
     }

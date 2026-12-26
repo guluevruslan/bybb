@@ -5,6 +5,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.guluevruslan.bybb.core.food.DayChoice
 import io.github.guluevruslan.bybb.core.food.Eaten
 import io.github.guluevruslan.bybb.core.food.FoodTotals
+import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.NormDays
@@ -152,6 +153,98 @@ class FoodRepositoryTest {
             assertFailsWith<IllegalArgumentException> {
                 repo.add(today, "Breakfast", emptyList())
             }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun entryKeepsUnitWhenSavedChangedAndCopied() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val id = repo.add(today, "Breakfast", eggItem.copy(unit = FoodUnitKind.PIECE))
+            val saved = repo.day(today).first().entries.single()
+            assertEquals(FoodUnitKind.PIECE, saved.unit)
+            assertEquals(1000, saved.amount)
+            assertEquals(eaten(egg, 1000), saved.eaten)
+            assertEquals(
+                listOf(UsedFood("egg", "Breakfast", today, 1000, FoodUnitKind.PIECE)),
+                repo.history(today).first(),
+            )
+
+            // Changing the amount and the unit saves both.
+            repo.updateAmount(id, 1100, FoodUnitKind.PIECE)
+            val changedPieces = repo.day(today).first().entries.single()
+            assertEquals(FoodUnitKind.PIECE, changedPieces.unit)
+            assertEquals(1100, changedPieces.amount)
+            assertEquals(eaten(egg, 1100), changedPieces.eaten)
+
+            repo.updateAmount(id, 1100, FoodUnitKind.GRAM)
+            val changedGrams = repo.day(today).first().entries.single()
+            assertNull(changedGrams.unit)
+            assertEquals(1100, changedGrams.amount)
+            assertEquals(eaten(egg, 1100), changedGrams.eaten)
+
+            repo.updateAmount(id, 1100, FoodUnitKind.SLICE)
+            assertEquals(FoodUnitKind.SLICE, repo.day(today).first().entries.single().unit)
+            repo.updateAmount(id, 1100, FoodUnitKind.PIECE)
+
+            // Copying a meal copies the unit too.
+            repo.add(yesterday, "Breakfast", eggItem.copy(unit = FoodUnitKind.PIECE))
+            repo.copyMeal(yesterday, "Breakfast", today, "Lunch")
+            val copy = repo.day(today).first().entries.first { it.meal == "Lunch" }
+            assertEquals(FoodUnitKind.PIECE, copy.unit)
+            assertEquals(1000, copy.amount)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun unknownUnitNameReadsAsGrams() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val dao = db.foodDao()
+            dao.insertEntries(
+                listOf(
+                    FoodEntryEntity(
+                        id = "unknown-unit",
+                        day = today.toEpochDays().toInt(),
+                        meal = "Breakfast",
+                        position = 0,
+                        foodRef = "egg",
+                        name = "Egg",
+                        amount = 1000,
+                        kcal = egg.kcal,
+                        protein = egg.protein,
+                        fat = egg.fat,
+                        carbs = egg.carbs,
+                        createdAt = 1_000L,
+                        unit = "PORTION",
+                    ),
+                    FoodEntryEntity(
+                        id = "gram-unit",
+                        day = today.toEpochDays().toInt(),
+                        meal = "Breakfast",
+                        position = 1,
+                        foodRef = "egg",
+                        name = "Egg 2",
+                        amount = 1000,
+                        kcal = egg.kcal,
+                        protein = egg.protein,
+                        fat = egg.fat,
+                        carbs = egg.carbs,
+                        createdAt = 1_000L,
+                        unit = "GRAM",
+                    ),
+                ),
+            )
+            val entries = repo.day(today).first().entries
+            assertEquals(listOf("unknown-unit", "gram-unit"), entries.map { it.id })
+            assertTrue(entries.all { it.unit == null })
+            assertTrue(repo.history(today).first().all { it.unit == null })
         } finally {
             db.close()
         }

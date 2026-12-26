@@ -34,6 +34,7 @@ import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.datetime.LocalDate
@@ -69,6 +70,7 @@ class FoodAddAppTest {
         carbsTenths: Int? = 100,
         position: Int = 0,
         foodRef: String? = null,
+        unit: FoodUnitKind? = null,
     ): FoodLogEntry = FoodLogEntry(
         id = id,
         day = day,
@@ -81,6 +83,7 @@ class FoodAddAppTest {
         nutrients = Nutrients(kcalTenths, proteinTenths, fatTenths, carbsTenths),
         totals = null,
         createdAt = 0L,
+        unit = unit,
     )
 
     private fun dayWith(date: LocalDate, entries: List<FoodLogEntry>): FoodDay = FoodDay(
@@ -129,7 +132,8 @@ class FoodAddAppTest {
             day = { day -> flowFor(day) },
             previousDay = { day -> previous[day] },
             addItem = { day, meal, item: FoodToLog ->
-                calls += "add:$meal:${item.foodRef}:${item.amount}:${item.name}:${item.state}"
+                calls += "add:$meal:${item.foodRef}:${item.amount}:${item.name}:${item.state}" +
+                    (item.unit?.let { ":$it" } ?: "")
                 maybeFail()
                 val current = flowFor(day).value
                 val created = FoodLogEntry(
@@ -144,6 +148,7 @@ class FoodAddAppTest {
                     nutrients = item.nutrients,
                     totals = null,
                     createdAt = 1L,
+                    unit = item.unit,
                 )
                 flowFor(day).value = current.copy(entries = current.entries + created)
                 created.id
@@ -168,15 +173,16 @@ class FoodAddAppTest {
                 flowFor(day).value = current.copy(entries = current.entries + created)
                 created.id
             },
-            updateAmount = { id, amount ->
-                calls += "update:$id:$amount"
+            updateAmount = { id, amount, unit ->
+                calls += "update:$id:$amount:${unit ?: FoodUnitKind.GRAM}"
                 maybeFail()
                 var result: FoodLogEntry? = null
                 for (flow in dayFlows.values.toList()) {
                     val current = flow.value
                     val hit = current.entries.firstOrNull { it.id == id }
                     if (hit != null) {
-                        val updated = hit.copy(amount = amount)
+                        val savedUnit = unit?.takeIf { it != FoodUnitKind.GRAM }
+                        val updated = hit.copy(amount = amount, unit = savedUnit)
                         flow.value = current.copy(entries = current.entries.map { if (it.id == id) updated else it })
                         result = updated
                         break
@@ -419,7 +425,7 @@ class FoodAddAppTest {
             h.clickText("Добавить")
             h.waitUntil { food.calls.isNotEmpty() }
             assertEquals(
-                listOf("add:Завтрак:egg-boiled:1250:Яйцо:варёное"),
+                listOf("add:Завтрак:egg-boiled:1250:Яйцо:варёное:PIECE"),
                 food.calls,
             )
             h.waitUntil { !h.scene.dnodes().any { it.ddesc() == "Количество" && visible(it) } }
@@ -510,7 +516,7 @@ class FoodAddAppTest {
             h.waitForText("Сохранить")
             h.clickText("Сохранить")
             h.waitUntil { food.calls.isNotEmpty() }
-            assertEquals(listOf("update:e1:1100"), food.calls)
+            assertEquals(listOf("update:e1:1100:GRAM"), food.calls)
             h.waitUntil { !h.scene.dnodes().any { it.ddesc() == "Количество" && visible(it) } }
             h.waitForTextContaining("110\u00A0г, 171\u00A0ккал")
 
@@ -521,6 +527,91 @@ class FoodAddAppTest {
             assertEquals("remove:e1", food.calls.last())
             h.waitUntil { !h.scene.dnodes().any { it.ddesc() == "Количество" && visible(it) } }
             h.waitForTextContaining("50\u00A0г, 78\u00A0ккал, Б\u00A06 Ж\u00A05 У\u00A01")
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun piecesEntryIsShownInDiaryAndKeepsItsUnitNextTime(): Unit = withLocale(ru) {
+        val food = FakeAdd()
+        food.normsFlow.value = listOf(usualNorm)
+        food.mealListsFlow.value = listOf(usualMealList)
+        val h = Harness(food)
+        try {
+            h.waitForTextContaining("Часто на завтрак")
+            h.setField("Поиск еды", "куриное")
+            h.waitForText("Нашлось")
+            h.clickClickableContaining("Яйцо куриное")
+            h.waitForDesc("Количество")
+            // An egg without history opens in grams with the weight of one egg.
+            assertEquals("55", h.fieldText("Количество"))
+            h.waitForText("шт, 55\u00A0г")
+            h.clickText("шт, 55\u00A0г")
+            h.waitUntil { h.fieldText("Количество") == "1" }
+            h.waitForText("шт, это 55\u00A0г")
+            h.setField("Количество", "2")
+            h.waitForText("шт, это 110\u00A0г")
+            h.clickText("Добавить")
+            h.waitUntil { food.calls.isNotEmpty() }
+            assertEquals(
+                listOf("add:Завтрак:egg:1100:Яйцо куриное:null:PIECE"),
+                food.calls,
+            )
+            h.setField("Поиск еды", "")
+            h.waitForText("Уже записано")
+            h.waitForTextContaining("2\u00A0шт, 110\u00A0г")
+
+            // The diary shows the count and the weight.
+            h.state.closeAdd()
+            if (!h.state.isMealOpen("Завтрак")) h.state.toggleMealOpen("Завтрак")
+            h.clock.settle(h.scene)
+            h.waitForTextContaining("2\u00A0шт, 110\u00A0г")
+
+            // The next time the egg opens with pieces and 2.
+            food.historyFlow.value = listOf(
+                UsedFood("egg", "Завтрак", today, 1100, FoodUnitKind.PIECE),
+            )
+            h.state.openAdd(today, "Завтрак")
+            h.clock.settle(h.scene)
+            h.waitForTextContaining("Часто на завтрак")
+            h.clickClickableContaining("Яйцо куриное")
+            h.waitForDesc("Количество")
+            assertEquals(FoodUnitKind.PIECE, h.state.amount?.unitKind)
+            assertEquals("2", h.fieldText("Количество"))
+            h.waitForText("шт, это 110\u00A0г")
+            h.state.closeAmount()
+            h.state.closeAdd()
+            h.clock.settle(h.scene)
+
+            // The recorded entry opens in pieces and 2 too.
+            if (!h.state.isMealOpen("Завтрак")) h.state.toggleMealOpen("Завтрак")
+            h.clock.settle(h.scene)
+            h.waitForTextContaining("2\u00A0шт, 110\u00A0г")
+            h.clickClickableContaining("Яйцо куриное")
+            h.waitForDesc("Количество")
+            assertEquals(FoodUnitKind.PIECE, h.state.amount?.unitKind)
+            assertEquals("2", h.fieldText("Количество"))
+
+            // Switching to grams and saving stores both the amount and the unit.
+            h.clickText("г")
+            h.waitUntil { h.fieldText("Количество") == "110" }
+            h.clickText("Сохранить")
+            h.waitUntil { food.calls.size == 2 }
+            assertEquals("update:e1:1100:GRAM", food.calls.last())
+            assertNull(food.flowFor(today).value.entries.single().unit)
+            h.state.closeAdd()
+            h.clock.settle(h.scene)
+
+            // The next time the entry opens in grams.
+            if (!h.state.isMealOpen("Завтрак")) h.state.toggleMealOpen("Завтрак")
+            h.clock.settle(h.scene)
+            h.waitForTextContaining("110\u00A0г")
+            h.clickClickableContaining("Яйцо куриное")
+            h.waitForDesc("Количество")
+            assertEquals(FoodUnitKind.GRAM, h.state.amount?.unitKind)
+            assertEquals("110", h.fieldText("Количество"))
+            h.waitForText("110\u00A0г")
         } finally {
             h.close()
         }

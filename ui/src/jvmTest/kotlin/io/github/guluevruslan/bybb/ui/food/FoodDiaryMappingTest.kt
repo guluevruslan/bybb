@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.ui.food
 
 import io.github.guluevruslan.bybb.core.food.DayTarget
+import io.github.guluevruslan.bybb.core.food.FoodBase
 import io.github.guluevruslan.bybb.core.food.FoodTotals
 import io.github.guluevruslan.bybb.core.food.FoodUnit
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
@@ -36,6 +37,7 @@ class FoodDiaryMappingTest {
         foodRef: String? = null,
         state: String? = null,
         totals: FoodTotals? = null,
+        unit: FoodUnitKind? = null,
     ): FoodLogEntry {
         val nutrients = if (totals == null) {
             Nutrients(kcalTenths, proteinTenths, fatTenths, carbsTenths)
@@ -54,6 +56,7 @@ class FoodDiaryMappingTest {
             nutrients = nutrients,
             totals = totals,
             createdAt = 0L,
+            unit = unit,
         )
     }
 
@@ -88,6 +91,39 @@ class FoodDiaryMappingTest {
         assertEquals("160\u00A0g", gramsText(1600, "en"))
         assertEquals("0.5\u00A0g", gramsText(5, "en"))
         assertEquals("1.5\u00A0g", gramsText(15, "en"))
+    }
+
+    @Test
+    fun foodAmountTextShowsUnitCountAndWeightWithPlurals() {
+        val egg = FoodBase.find("egg")!!.units
+        assertEquals("110\u00A0г", foodAmountText(1100, null, egg, "ru"))
+        assertEquals("110\u00A0g", foodAmountText(1100, FoodUnitKind.GRAM, egg, "en"))
+        assertEquals("1\u00A0шт, 55\u00A0г", foodAmountText(550, FoodUnitKind.PIECE, egg, "ru"))
+        assertEquals("2\u00A0шт, 110\u00A0г", foodAmountText(1100, FoodUnitKind.PIECE, egg, "ru"))
+        assertEquals("2,5\u00A0шт, 137,5\u00A0г", foodAmountText(1375, FoodUnitKind.PIECE, egg, "ru"))
+        assertEquals("1\u00A0pc, 55\u00A0g", foodAmountText(550, FoodUnitKind.PIECE, egg, "en"))
+        assertEquals("2\u00A0pcs, 110\u00A0g", foodAmountText(1100, FoodUnitKind.PIECE, egg, "en"))
+        assertEquals("2.5\u00A0pcs, 137.5\u00A0g", foodAmountText(1375, FoodUnitKind.PIECE, egg, "en"))
+
+        val milk = FoodBase.find("milk-25")!!.units
+        assertEquals("1\u00A0стакан, 200\u00A0г", foodAmountText(2000, FoodUnitKind.GLASS, milk, "ru"))
+        assertEquals("2\u00A0стакана, 400\u00A0г", foodAmountText(4000, FoodUnitKind.GLASS, milk, "ru"))
+        assertEquals("5\u00A0стаканов, 1\u00A0000\u00A0г", foodAmountText(10000, FoodUnitKind.GLASS, milk, "ru"))
+        assertEquals("1\u00A0glass, 200\u00A0g", foodAmountText(2000, FoodUnitKind.GLASS, milk, "en"))
+        assertEquals("2\u00A0glasses, 400\u00A0g", foodAmountText(4000, FoodUnitKind.GLASS, milk, "en"))
+
+        val cheese = FoodBase.find("cheese-gouda")!!.units
+        assertEquals("1\u00A0ломтик, 20\u00A0г", foodAmountText(200, FoodUnitKind.SLICE, cheese, "ru"))
+        assertEquals("2\u00A0ломтика, 40\u00A0г", foodAmountText(400, FoodUnitKind.SLICE, cheese, "ru"))
+        assertEquals("5\u00A0ломтиков, 100\u00A0г", foodAmountText(1000, FoodUnitKind.SLICE, cheese, "ru"))
+        assertEquals("2\u00A0slices, 40\u00A0g", foodAmountText(400, FoodUnitKind.SLICE, cheese, "en"))
+
+        val oil = FoodBase.find("oil-sunflower")!!.units
+        assertEquals("1\u00A0ч. л., 5\u00A0г", foodAmountText(50, FoodUnitKind.TEASPOON, oil, "ru"))
+        assertEquals("2\u00A0ст. л., 28\u00A0г", foodAmountText(280, FoodUnitKind.TABLESPOON, oil, "ru"))
+
+        // A unit the product no longer has falls back to grams with the same weight.
+        assertEquals("110\u00A0г", foodAmountText(1100, FoodUnitKind.SLICE, egg, "ru"))
     }
 
     @Test
@@ -435,6 +471,35 @@ class FoodDiaryMappingTest {
             "Like last time: fish",
             english.meals.first { it.name == "Dinner" }.copyText,
         )
+    }
+
+    @Test
+    fun diaryEntryInPiecesShowsCountAndWeight() {
+        val entries = listOf(
+            entry(
+                "a", today, "Завтрак", "Яйцо", grams(110), 1430, 126, 95, 7,
+                foodRef = "egg", unit = FoodUnitKind.PIECE,
+            ),
+            entry(
+                "b", today, "Завтрак", "Каша", grams(100), 1000, 100, 50, 100,
+                position = 1,
+            ),
+        )
+        val view = diaryView(
+            day = today,
+            today = today,
+            data = day(today, entries),
+            norm = null,
+            mealLists = emptyList(),
+            plainMeals = listOf("Завтрак"),
+            previous = null,
+            products = emptyList(),
+            dishes = emptyList(),
+            language = "ru",
+        )
+        val lines = view.meals.single().entries
+        assertEquals("2\u00A0шт, 110\u00A0г", lines[0].amountText)
+        assertEquals("100\u00A0г", lines[1].amountText)
     }
 
     @Test

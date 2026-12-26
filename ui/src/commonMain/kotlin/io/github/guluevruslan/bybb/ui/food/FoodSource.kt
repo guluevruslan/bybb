@@ -5,6 +5,7 @@ import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.food.DayChoice
 import io.github.guluevruslan.bybb.core.food.FoodTotals
+import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
@@ -51,7 +52,7 @@ data class FoodSource(
     val addItem: suspend (LocalDate, String, FoodToLog) -> String = { _, _, _ -> "" },
     val addNumbers: suspend (LocalDate, String, FoodTotals, String) -> String =
         { _, _, _, _ -> "" },
-    val updateAmount: suspend (String, Int) -> FoodLogEntry = { _, _ ->
+    val updateAmount: suspend (String, Int, FoodUnitKind?) -> FoodLogEntry = { _, _, _ ->
         error("FoodSource.updateAmount is not available")
     },
     val remove: suspend (String) -> FoodLogEntry = { _ ->

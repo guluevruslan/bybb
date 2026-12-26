@@ -37,6 +37,7 @@ class FoodAddMappingTest {
         position: Int = 0,
         foodRef: String? = null,
         totals: FoodTotals? = null,
+        unit: FoodUnitKind? = null,
     ): FoodLogEntry = FoodLogEntry(
         id = id,
         day = day,
@@ -49,6 +50,7 @@ class FoodAddMappingTest {
         nutrients = if (totals != null) null else Nutrients(kcal, protein, fat, carbs),
         totals = totals,
         createdAt = 0L,
+        unit = unit,
     )
 
     private fun emptyDay(day: LocalDate) = FoodDay(day, emptyList(), null, null, emptyList(), null)
@@ -585,6 +587,141 @@ class FoodAddMappingTest {
         )
         val enView = amountView(sheet, hasNorm = false, language = "en")
         assertEquals(listOf("g", "tsp, 5\u00A0g", "tbsp, 14\u00A0g"), enView.chips.map { it.label })
+    }
+
+    @Test
+    fun lastUsedStartUsesUnitFromSameMealAnotherMealNoneOrRemovedUnit() {
+        val egg = FoodBase.find("egg")!!
+        val history = listOf(
+            UsedFood("egg", "Ужин", today, 1100, FoodUnitKind.PIECE),
+            UsedFood("egg", "Завтрак", yesterday, 550, FoodUnitKind.PIECE),
+        )
+        assertEquals(
+            FoodStart(550, FoodUnitKind.PIECE),
+            lastUsedStart(history, "egg", MealKind.BREAKFAST, egg.units),
+        )
+        assertEquals(
+            FoodStart(1100, FoodUnitKind.PIECE),
+            lastUsedStart(history, "egg", MealKind.LUNCH, egg.units),
+        )
+
+        val anotherMeal = listOf(UsedFood("egg", "Ужин", today, 1100, FoodUnitKind.PIECE))
+        assertEquals(
+            FoodStart(1100, FoodUnitKind.PIECE),
+            lastUsedStart(anotherMeal, "egg", MealKind.BREAKFAST, egg.units),
+        )
+
+        assertEquals(
+            FoodStart(startAmount(egg.units), null),
+            lastUsedStart(emptyList(), "egg", MealKind.BREAKFAST, egg.units),
+        )
+
+        val removedUnit = listOf(UsedFood("egg", "Завтрак", today, 1100, FoodUnitKind.SLICE))
+        assertEquals(
+            FoodStart(1100, null),
+            lastUsedStart(removedUnit, "egg", MealKind.BREAKFAST, egg.units),
+        )
+
+        val gramUnit = listOf(UsedFood("egg", "Завтрак", today, 1000, FoodUnitKind.GRAM))
+        assertEquals(
+            FoodStart(1000, null),
+            lastUsedStart(gramUnit, "egg", MealKind.BREAKFAST, egg.units),
+        )
+    }
+
+    @Test
+    fun rowsAndSheetsKeepTheUnitOfTheLastUse() {
+        val egg = FoodBase.find("egg")!!
+        val eggEntry = egg.toEntry("ru")
+        val history = listOf(UsedFood("egg", "Завтрак", yesterday, 1100, FoodUnitKind.PIECE))
+
+        val row = searchRows(
+            results = listOf(eggEntry),
+            history = history,
+            kind = MealKind.BREAKFAST,
+            language = "ru",
+            hasNorm = false,
+            recordedRefs = emptySet(),
+        ).single()
+        assertEquals(1100, row.amount)
+        assertEquals(FoodUnitKind.PIECE, row.unitKind)
+        assertEquals("2\u00A0шт, 110\u00A0г, 157\u00A0ккал", row.subtitle)
+
+        val frequent = frequentRows(
+            history = history,
+            kind = MealKind.BREAKFAST,
+            today = today,
+            allEntries = foodEntries("ru", emptyList(), emptyList()),
+            language = "ru",
+            hasNorm = false,
+            recordedRefs = emptySet(),
+        ).first { it.ref == "egg" }
+        assertEquals(1100, frequent.amount)
+        assertEquals(FoodUnitKind.PIECE, frequent.unitKind)
+        assertEquals("2\u00A0шт, 110\u00A0г, 157\u00A0ккал", frequent.subtitle)
+
+        val newSheet = newAmountSheet(
+            day = today,
+            meal = "Завтрак",
+            ref = eggEntry.ref,
+            name = eggEntry.name,
+            state = eggEntry.state,
+            nutrients = eggEntry.nutrients,
+            units = eggEntry.units,
+            amount = row.amount,
+            language = "ru",
+            unitKind = row.unitKind,
+        )
+        assertEquals(FoodUnitKind.PIECE, newSheet.unitKind)
+        assertEquals("2", newSheet.countText)
+        assertEquals(1100, newSheet.amount())
+        assertEquals("шт, это 110\u00A0г", amountView(newSheet, false, "ru").hint)
+
+        val recorded = entryAmountSheet(
+            entry = entry(
+                "e1", today, "Завтрак", "Яйцо", amount = 1100, foodRef = "egg",
+                unit = FoodUnitKind.PIECE,
+            ),
+            day = today,
+            meal = "Завтрак",
+            units = eggEntry.units,
+            language = "ru",
+        )
+        assertEquals(FoodUnitKind.PIECE, recorded.unitKind)
+        assertEquals("2", recorded.countText)
+        assertEquals(1100, recorded.amount())
+        assertEquals("шт, это 110\u00A0г", amountView(recorded, false, "ru").hint)
+
+        // The recorded row shows the count and the weight too.
+        val recordRow = recordRows(
+            entries = listOf(
+                entry(
+                    "e1", today, "Завтрак", "Яйцо", amount = 1100, foodRef = "egg",
+                    unit = FoodUnitKind.PIECE,
+                ),
+            ),
+            allEntries = foodEntries("ru", emptyList(), emptyList()),
+            language = "ru",
+            hasNorm = false,
+        ).single()
+        assertEquals("2\u00A0шт, 110\u00A0г, 110\u00A0ккал", recordRow.subtitle)
+
+        // When the product no longer has the unit, the sheet opens in grams with the same weight.
+        val removed = newAmountSheet(
+            day = today,
+            meal = "Завтрак",
+            ref = eggEntry.ref,
+            name = eggEntry.name,
+            state = eggEntry.state,
+            nutrients = eggEntry.nutrients,
+            units = eggEntry.units,
+            amount = 1100,
+            language = "ru",
+            unitKind = FoodUnitKind.SLICE,
+        )
+        assertEquals(FoodUnitKind.GRAM, removed.unitKind)
+        assertEquals("110", removed.countText)
+        assertEquals(1100, removed.amount())
     }
 
     @Test

@@ -14,6 +14,7 @@ import io.github.guluevruslan.bybb.core.food.FoodTotals
 import io.github.guluevruslan.bybb.core.food.Formula
 import io.github.guluevruslan.bybb.core.food.FoodUnit
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
+import io.github.guluevruslan.bybb.core.food.countOf
 import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
@@ -1807,9 +1808,7 @@ private fun restoreAmount(saved: List<*>?): AmountSheet? {
     val savedCountText = saved[16] as? String ?: ""
     val entryId = (saved[0] as? String)?.takeIf { it.isNotEmpty() }
     if (entryId == null && nutrients == null && totals == null) return null
-    if (unitKindName == "PORTION" || oldUnitTenths != null) return null
-    val unitKind = FoodUnitKind.entries.firstOrNull { it.name == unitKindName } ?: FoodUnitKind.GRAM
-    return AmountSheet(
+    val base = AmountSheet(
         entryId = entryId,
         day = day,
         meal = meal,
@@ -1819,9 +1818,26 @@ private fun restoreAmount(saved: List<*>?): AmountSheet? {
         nutrients = nutrients,
         totals = totals,
         units = units,
-        unitKind = unitKind,
+        unitKind = FoodUnitKind.GRAM,
         countText = savedCountText,
     )
+    if (unitKindName == "PORTION" || oldUnitTenths != null) {
+        // An older saved sheet with portions reads as grams with the same weight.
+        val oldUnitAmount = oldUnitTenths ?: return null
+        val count = parseFoodCount(savedCountText) ?: return null
+        if (count <= 0) return null
+        val amountLong = (oldUnitAmount.toLong() * count + 50L) / 100L
+        if (amountLong !in FoodLimits.MIN_AMOUNT.toLong()..FoodLimits.MAX_AMOUNT.toLong()) return null
+        val gramsCount = countOf(FoodUnit.GRAM, amountLong.toInt())
+        val language = if (savedCountText.contains('.')) "en" else "ru"
+        return base.copy(
+            units = listOf(FoodUnit.GRAM),
+            unitKind = FoodUnitKind.GRAM,
+            countText = formatFoodCount(gramsCount, language),
+        )
+    }
+    val unitKind = FoodUnitKind.entries.firstOrNull { it.name == unitKindName } ?: FoodUnitKind.GRAM
+    return base.copy(unitKind = unitKind)
 }
 
 private fun saveNumbers(sheet: NumbersSheet?): ArrayList<Any> {

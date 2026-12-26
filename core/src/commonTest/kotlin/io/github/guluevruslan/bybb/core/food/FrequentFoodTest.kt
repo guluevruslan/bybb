@@ -53,6 +53,24 @@ class FrequentFoodTest {
     }
 
     @Test
+    fun keepsTheUnitOfTheLatestEntry() {
+        val history = listOf(
+            UsedFood("egg", "breakfast", day(2), 1100, FoodUnitKind.PIECE),
+            UsedFood("egg", "breakfast", day(1), 550, FoodUnitKind.PIECE),
+            UsedFood("egg", "breakfast", today, 100, null),
+        )
+        assertEquals(
+            listOf(FrequentFood("egg", 100, null)),
+            frequentFood(history, MealKind.BREAKFAST, today, 5),
+        )
+        val pieces = history.take(2)
+        assertEquals(
+            listOf(FrequentFood("egg", 550, FoodUnitKind.PIECE)),
+            frequentFood(pieces, MealKind.BREAKFAST, today, 5),
+        )
+    }
+
+    @Test
     fun limitAndEmptyCases() {
         val history = listOf(
             UsedFood("a", "breakfast", day(1), 100),

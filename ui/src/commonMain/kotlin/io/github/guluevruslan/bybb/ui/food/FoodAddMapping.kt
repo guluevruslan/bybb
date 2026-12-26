@@ -31,6 +31,7 @@ data class FoodAddRow(
     val units: List<FoodUnit>,
     val amount: Int,
     val checked: Boolean,
+    val unitKind: FoodUnitKind? = null,
 )
 
 /** One recorded food of the meal. */
@@ -158,16 +159,27 @@ private fun unitsForRef(
     return allEntries.firstOrNull { it.ref == ref }?.units ?: listOf(FoodUnit.GRAM)
 }
 
+/** The amount and unit a food starts with. */
+data class FoodStart(
+    val amount: Int,
+    val unit: FoodUnitKind?,
+)
+
+/** The unit [kind] when the product still has it, otherwise null for grams. */
+fun startUnitKind(kind: FoodUnitKind?, units: List<FoodUnit>): FoodUnitKind? =
+    safeUnitKind(kind, units).takeIf { it != FoodUnitKind.GRAM }
+
 /**
- * The amount a food starts with: the latest amount in a meal of [kind], otherwise the latest
- * amount in any meal, otherwise [startAmount] of [units].
+ * The amount and unit a food starts with: the latest entry in a meal of [kind], otherwise
+ * the latest entry in any meal, otherwise [startAmount] of [units] in grams.
+ * A unit the product no longer has falls back to grams with the same weight.
  */
-fun lastUsedAmount(
+fun lastUsedStart(
     history: List<UsedFood>,
     ref: String,
     kind: MealKind,
     units: List<FoodUnit>,
-): Int {
+): FoodStart {
     var sameMeal: UsedFood? = null
     var anyMeal: UsedFood? = null
     for (item in history) {
@@ -177,19 +189,30 @@ fun lastUsedAmount(
         if (mealKind(item.mealKind) != kind) continue
         if (sameMeal == null || item.day > sameMeal.day) sameMeal = item
     }
-    return (sameMeal ?: anyMeal)?.amount ?: startAmount(units)
+    val last = sameMeal ?: anyMeal ?: return FoodStart(startAmount(units), null)
+    return FoodStart(last.amount, startUnitKind(last.unit, units))
 }
 
-/** The line under a food name: amount in grams, calories and, with a norm, macros. */
+/** The amount a food starts with: the latest amount in a meal of [kind], otherwise the latest amount in any meal. */
+fun lastUsedAmount(
+    history: List<UsedFood>,
+    ref: String,
+    kind: MealKind,
+    units: List<FoodUnit>,
+): Int = lastUsedStart(history, ref, kind, units).amount
+
+/** The line under a food name: amount, calories and, with a norm, macros. */
 fun foodItemSubtitle(
     nutrients: Nutrients,
     amount: Int,
     language: String,
     hasNorm: Boolean,
+    unitKind: FoodUnitKind? = null,
+    units: List<FoodUnit> = listOf(FoodUnit.GRAM),
 ): String {
     val safeAmount = amount.coerceIn(FoodLimits.MIN_AMOUNT, FoodLimits.MAX_AMOUNT)
     val eatenFood = eaten(nutrients, safeAmount)
-    val base = "${gramsText(safeAmount, language)}, " +
+    val base = "${foodAmountText(safeAmount, unitKind, units, language)}, " +
         kcalLine(eatenFood.kcalRounded(), language)
     return if (hasNorm && nutrients.complete) {
         "$base, ${macrosText(eatenFood, language)}"
@@ -200,13 +223,14 @@ fun foodItemSubtitle(
 
 private fun foodEntrySubtitle(
     entry: FoodLogEntry,
+    units: List<FoodUnit>,
     language: String,
     hasNorm: Boolean,
 ): String {
     val amount = entry.amount
     val nutrients = entry.nutrients
     if (amount != null && nutrients != null) {
-        return foodItemSubtitle(nutrients, amount, language, hasNorm)
+        return foodItemSubtitle(nutrients, amount, language, hasNorm, entry.unit, units)
     }
     val eatenFood = entry.eaten
     val kcal = kcalLine(eatenFood.kcalRounded(), language)
@@ -269,11 +293,13 @@ fun defaultFoodKeys(kind: MealKind): List<String> = when (kind) {
 private fun rowFor(
     entry: FoodEntry,
     amount: Int,
+    unitKind: FoodUnitKind?,
     language: String,
     hasNorm: Boolean,
     recordedRefs: Set<String>,
 ): FoodAddRow {
     val safeAmount = amount.coerceIn(FoodLimits.MIN_AMOUNT, FoodLimits.MAX_AMOUNT)
+    val safeKind = startUnitKind(unitKind, entry.units)
     return FoodAddRow(
         ref = entry.ref,
         name = entry.name,
@@ -284,11 +310,14 @@ private fun rowFor(
             amount = safeAmount,
             language = language,
             hasNorm = hasNorm,
+            unitKind = safeKind,
+            units = entry.units,
         ),
         nutrients = entry.nutrients,
         units = entry.units,
         amount = safeAmount,
         checked = entry.ref in recordedRefs,
+        unitKind = safeKind,
     )
 }
 
@@ -308,16 +337,18 @@ fun frequentRows(
     for (item in frequentFood(history, kind, today, FREQUENT_LIMIT)) {
         if (!seen.add(item.ref)) continue
         val entry = entriesByRef[item.ref] ?: continue
-        rows += rowFor(entry, item.amount, language, hasNorm, recordedRefs)
+        rows += rowFor(entry, item.amount, item.unit, language, hasNorm, recordedRefs)
     }
     for (key in defaultFoodKeys(kind)) {
         if (rows.size >= FREQUENT_LIMIT) break
         if (!seen.add(key)) continue
         val product = FoodBase.find(key) ?: continue
         val entry = entriesByRef[key] ?: product.toEntry(language)
+        val start = lastUsedStart(history, entry.ref, kind, entry.units)
         rows += rowFor(
             entry = entry,
-            amount = product.usualAmount,
+            amount = start.amount,
+            unitKind = start.unit,
             language = language,
             hasNorm = hasNorm,
             recordedRefs = recordedRefs,
@@ -326,7 +357,7 @@ fun frequentRows(
     return rows
 }
 
-/** The search results with the usual or last used amount. */
+/** The search results with the usual or last used amount and unit. */
 fun searchRows(
     results: List<FoodEntry>,
     history: List<UsedFood>,
@@ -335,8 +366,8 @@ fun searchRows(
     hasNorm: Boolean,
     recordedRefs: Set<String>,
 ): List<FoodAddRow> = results.map { entry ->
-    val amount = lastUsedAmount(history, entry.ref, kind, entry.units)
-    rowFor(entry, amount, language, hasNorm, recordedRefs)
+    val start = lastUsedStart(history, entry.ref, kind, entry.units)
+    rowFor(entry, start.amount, start.unit, language, hasNorm, recordedRefs)
 }
 
 /** The recorded rows of a meal. */
@@ -351,7 +382,7 @@ fun recordRows(
         id = entry.id,
         ref = entry.foodRef,
         title = foodDisplayName(entry.name, entry.state, language),
-        subtitle = foodEntrySubtitle(entry, language, hasNorm),
+        subtitle = foodEntrySubtitle(entry, units, language, hasNorm),
         units = units,
         entry = entry,
     )

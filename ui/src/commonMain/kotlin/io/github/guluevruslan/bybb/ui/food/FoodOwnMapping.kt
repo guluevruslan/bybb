@@ -1,6 +1,8 @@
 package io.github.guluevruslan.bybb.ui.food
 
 import io.github.guluevruslan.bybb.core.food.FoodEntry
+import io.github.guluevruslan.bybb.core.food.FoodUnit
+import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.core.food.eaten
 import io.github.guluevruslan.bybb.core.food.startAmount
@@ -583,8 +585,15 @@ fun ownDeleteNote(language: String): String =
     if (isRussian(language)) "Прошлые записи останутся в дневнике." else "Past entries stay in the diary."
 
 /** The message after an own product or dish is saved and added to [meal]. */
-fun addedToMealText(meal: String, displayName: String, amount: Int, language: String): String {
-    val amountText = gramsText(amount, language)
+fun addedToMealText(
+    meal: String,
+    displayName: String,
+    amount: Int,
+    language: String,
+    unitKind: FoodUnitKind? = null,
+    units: List<FoodUnit> = emptyList(),
+): String {
+    val amountText = foodAmountText(amount, unitKind, units, language)
     return if (isRussian(language)) {
         "Добавлено в $meal: $displayName, $amountText"
     } else {
