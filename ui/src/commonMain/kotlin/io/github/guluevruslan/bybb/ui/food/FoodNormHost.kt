@@ -73,6 +73,7 @@ import io.github.guluevruslan.bybb.ui.components.ReorderItem
 import io.github.guluevruslan.bybb.ui.components.ReorderList
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SecondaryButton
+import io.github.guluevruslan.bybb.ui.components.SheetOptionCard
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.components.UnsavedChangesSheet
@@ -871,39 +872,117 @@ private fun NormScheduleSheet(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             for (option in options) {
-                if (option.selected) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(colors.field),
-                    ) {
-                        ScheduleKindRow(
-                            option = option,
-                            onClick = { state.selectScheduleKind(option.kind) },
-                        )
-                        when (option.kind) {
-                            ScheduleOptionKind.WEEKDAYS -> {
+                SheetOptionCard(
+                    title = option.title,
+                    selected = option.selected,
+                    onClick = { state.selectScheduleKind(option.kind) },
+                ) {
+                    when (option.kind) {
+                        ScheduleOptionKind.WEEKDAYS -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
                                 Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    for (week in weekCells.chunked(7)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            for (cell in week) {
+                                                Box(modifier = Modifier.weight(1f)) {
+                                                    ScheduleCell(
+                                                        cell = cell,
+                                                        minHeight = 56.dp,
+                                                        onClick = { cellClick(cell) },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                ScheduleLegend(norms = legendNorms, language = language)
+                            }
+                        }
+                        ScheduleOptionKind.BY_TRAINING -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                for (cell in trainingCells) {
+                                    ScheduleTrainingRow(
+                                        cell = cell,
+                                        language = language,
+                                        onClick = { cellClick(cell) },
+                                    )
+                                }
+                            }
+                        }
+                        ScheduleOptionKind.DATES -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        .heightIn(min = 48.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        for (week in weekCells.chunked(7)) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                            ) {
-                                                for (cell in week) {
-                                                    Box(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = monthTitle(shownMonth, language),
+                                        modifier = Modifier.weight(1f),
+                                        style = TextStyle(
+                                            fontFamily = typography.bodyFont,
+                                            fontWeight = FontWeight.W700,
+                                            fontSize = 16.sp,
+                                            lineHeight = 21.6.sp,
+                                        ),
+                                        color = colors.text,
+                                    )
+                                    ScheduleMonthArrow(
+                                        icon = BybbIconKind.BACK,
+                                        description = previousDescription,
+                                        enabled = shownMonth > YearMonth.of(today),
+                                        onClick = { state.shiftScheduleMonth(-1, today) },
+                                    )
+                                    ScheduleMonthArrow(
+                                        icon = BybbIconKind.NEXT,
+                                        description = nextDescription,
+                                        enabled = true,
+                                        onClick = { state.shiftScheduleMonth(1, today) },
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    for (week in dateCells.chunked(7)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            for (cell in week) {
+                                                Box(modifier = Modifier.weight(1f)) {
+                                                    if (cell == null) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .height(48.dp),
+                                                        )
+                                                    } else {
                                                         ScheduleCell(
                                                             cell = cell,
-                                                            minHeight = 56.dp,
+                                                            minHeight = 48.dp,
                                                             onClick = { cellClick(cell) },
                                                         )
                                                     }
@@ -911,102 +990,12 @@ private fun NormScheduleSheet(
                                             }
                                         }
                                     }
-                                    ScheduleLegend(norms = legendNorms, language = language)
                                 }
+                                ScheduleLegend(norms = legendNorms, language = language)
                             }
-                            ScheduleOptionKind.BY_TRAINING -> {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    for (cell in trainingCells) {
-                                        ScheduleTrainingRow(
-                                            cell = cell,
-                                            language = language,
-                                            onClick = { cellClick(cell) },
-                                        )
-                                    }
-                                }
-                            }
-                            ScheduleOptionKind.DATES -> {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = 48.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = monthTitle(shownMonth, language),
-                                            modifier = Modifier.weight(1f),
-                                            style = TextStyle(
-                                                fontFamily = typography.bodyFont,
-                                                fontWeight = FontWeight.W700,
-                                                fontSize = 16.sp,
-                                                lineHeight = 21.6.sp,
-                                            ),
-                                            color = colors.text,
-                                        )
-                                        ScheduleMonthArrow(
-                                            icon = BybbIconKind.BACK,
-                                            description = previousDescription,
-                                            enabled = shownMonth > YearMonth.of(today),
-                                            onClick = { state.shiftScheduleMonth(-1, today) },
-                                        )
-                                        ScheduleMonthArrow(
-                                            icon = BybbIconKind.NEXT,
-                                            description = nextDescription,
-                                            enabled = true,
-                                            onClick = { state.shiftScheduleMonth(1, today) },
-                                        )
-                                    }
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        for (week in dateCells.chunked(7)) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                            ) {
-                                                for (cell in week) {
-                                                    Box(modifier = Modifier.weight(1f)) {
-                                                        if (cell == null) {
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .fillMaxWidth()
-                                                                    .height(48.dp),
-                                                            )
-                                                        } else {
-                                                            ScheduleCell(
-                                                                cell = cell,
-                                                                minHeight = 48.dp,
-                                                                onClick = { cellClick(cell) },
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                    ScheduleLegend(norms = legendNorms, language = language)
-                                }
-                            }
-                            else -> Unit
                         }
+                        else -> Unit
                     }
-                } else {
-                    ScheduleKindRow(
-                        option = option,
-                        onClick = { state.selectScheduleKind(option.kind) },
-                    )
                 }
             }
         }
@@ -1015,46 +1004,6 @@ private fun NormScheduleSheet(
             onClick = state::finishNormSchedule,
             enabled = scheduleDraftDays(draft) != null,
             modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-@Composable
-private fun ScheduleKindRow(
-    option: ScheduleOption,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clickable(role = Role.RadioButton, onClick = onClick)
-            .semantics { selected = option.selected }
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(22.dp)
-                .border(
-                    width = if (option.selected) 7.dp else 2.dp,
-                    color = if (option.selected) colors.primaryText else colors.secondaryText,
-                    shape = CircleShape,
-                ),
-        )
-        Text(
-            text = option.title,
-            modifier = Modifier.weight(1f),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = if (option.selected) FontWeight.W700 else FontWeight.W600,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = colors.text,
         )
     }
 }

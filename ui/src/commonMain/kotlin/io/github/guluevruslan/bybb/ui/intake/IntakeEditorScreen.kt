@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.MealRelation
+import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
@@ -80,6 +81,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.name
 import io.github.guluevruslan.bybb.ui.generated.resources.repeat_label
 import io.github.guluevruslan.bybb.ui.generated.resources.save
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
@@ -130,6 +132,8 @@ internal fun IntakeEditorScreen(
     timeOpenId: Int?,
     timeError: Boolean,
     askOpen: Boolean,
+    repeatSheet: RepeatSheetDraft?,
+    courseSheet: CourseSheetDraft?,
     onBack: () -> Unit,
     onName: (String) -> Unit,
     onUnit: (DoseUnit) -> Unit,
@@ -140,7 +144,29 @@ internal fun IntakeEditorScreen(
     onCloseTime: () -> Unit,
     onSetTime: (Int, Int) -> Unit,
     onMeal: (MealRelation) -> Unit,
-    onNotReady: () -> Unit,
+    onOpenRepeat: () -> Unit,
+    onCloseRepeat: () -> Unit,
+    onRepeatKind: (RepeatKind) -> Unit,
+    onRepeatWeekday: (DayOfWeek) -> Unit,
+    onRepeatEveryDays: (String) -> Unit,
+    onRepeatEveryDaysStep: (Int) -> Unit,
+    onRepeatBreakOn: (String) -> Unit,
+    onRepeatBreakOnStep: (Int) -> Unit,
+    onRepeatBreakOff: (String) -> Unit,
+    onRepeatBreakOffStep: (Int) -> Unit,
+    onRepeatBreakUnit: (PeriodUnit) -> Unit,
+    onFinishRepeat: () -> Unit,
+    onOpenCourse: () -> Unit,
+    onCloseCourse: () -> Unit,
+    onCourseKind: (CourseKind) -> Unit,
+    onOpenCourseCalendar: (CourseCalendar) -> Unit,
+    onCloseCourseCalendar: () -> Unit,
+    onCourseStart: (LocalDate) -> Unit,
+    onCourseUntil: (LocalDate) -> Unit,
+    onCourseLength: (String) -> Unit,
+    onCourseLengthStep: (Int) -> Unit,
+    onCourseUnit: (PeriodUnit) -> Unit,
+    onFinishCourse: () -> Unit,
     onSave: () -> Unit,
     onDiscard: () -> Unit,
     onStay: () -> Unit,
@@ -150,7 +176,7 @@ internal fun IntakeEditorScreen(
     val typography = BybbTheme.typography
     val scroll = rememberScrollState()
     val locked = draft.itemId != null
-    val covered = timeOpenId != null || askOpen
+    val covered = timeOpenId != null || askOpen || repeatSheet != null || courseSheet != null
     val sortedTimes = draft.times.sortedBy { it.time }
     Box(
         modifier = modifier
@@ -316,7 +342,7 @@ internal fun IntakeEditorScreen(
                             title = stringResource(Res.string.repeat_label),
                             value = repeatText(draft.repeat, language),
                             subtitle = null,
-                            onClick = onNotReady,
+                            onClick = onOpenRepeat,
                         )
                         Box(
                             modifier = Modifier
@@ -328,7 +354,7 @@ internal fun IntakeEditorScreen(
                             title = stringResource(Res.string.intake_how_long),
                             value = courseText(draft.end, today, language),
                             subtitle = courseDatesText(draft.start, draft.end, today, language),
-                            onClick = onNotReady,
+                            onClick = onOpenCourse,
                         )
                     }
                 }
@@ -382,6 +408,41 @@ internal fun IntakeEditorScreen(
                 onDiscard = onDiscard,
                 onStay = onStay,
                 blocked = blocked,
+            )
+        }
+        if (repeatSheet != null) {
+            IntakeRepeatSheet(
+                draft = repeatSheet,
+                start = draft.start,
+                language = language,
+                onClose = onCloseRepeat,
+                onKind = onRepeatKind,
+                onWeekday = onRepeatWeekday,
+                onEveryDays = onRepeatEveryDays,
+                onEveryDaysStep = onRepeatEveryDaysStep,
+                onBreakOn = onRepeatBreakOn,
+                onBreakOnStep = onRepeatBreakOnStep,
+                onBreakOff = onRepeatBreakOff,
+                onBreakOffStep = onRepeatBreakOffStep,
+                onBreakUnit = onRepeatBreakUnit,
+                onDone = onFinishRepeat,
+            )
+        }
+        if (courseSheet != null) {
+            IntakeCourseSheet(
+                draft = courseSheet,
+                today = today,
+                language = language,
+                onClose = onCloseCourse,
+                onKind = onCourseKind,
+                onOpenCalendar = onOpenCourseCalendar,
+                onCloseCalendar = onCloseCourseCalendar,
+                onStart = onCourseStart,
+                onUntil = onCourseUntil,
+                onLength = onCourseLength,
+                onLengthStep = onCourseLengthStep,
+                onUnit = onCourseUnit,
+                onDone = onFinishCourse,
             )
         }
     }

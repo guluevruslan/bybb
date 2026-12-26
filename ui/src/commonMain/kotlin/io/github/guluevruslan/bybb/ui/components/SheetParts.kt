@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,9 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,6 +50,72 @@ import io.github.guluevruslan.bybb.ui.generated.resources.step_own_hint
 import io.github.guluevruslan.bybb.ui.generated.resources.step_own_placeholder
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.compose.resources.stringResource
+
+/** A radio row of a sheet choice card, the same look as the norm schedule sheet. */
+@Composable
+internal fun SheetOptionRow(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .border(
+                    width = if (selected) 7.dp else 2.dp,
+                    color = if (selected) colors.primaryText else colors.secondaryText,
+                    shape = CircleShape,
+                ),
+        )
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f),
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = if (selected) FontWeight.W700 else FontWeight.W600,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = colors.text,
+        )
+    }
+}
+
+/** One choice of a sheet: a radio row, with [content] inside the card when selected. */
+@Composable
+internal fun SheetOptionCard(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    if (selected) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(BybbTheme.colors.field),
+        ) {
+            SheetOptionRow(title = title, selected = true, onClick = onClick)
+            content()
+        }
+    } else {
+        SheetOptionRow(title = title, selected = false, onClick = onClick)
+    }
+}
 
 @Composable
 internal fun RestTimerSwitchRow(

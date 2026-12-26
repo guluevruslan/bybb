@@ -21,6 +21,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakePlan
 import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
+import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Schedule
@@ -50,6 +51,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
@@ -919,6 +921,231 @@ class IntakeAddAppTest {
                 draft.times.map { it.time },
             )
             assertTrue(draft.changed)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun repeatAndCourseSheetsSaveExactValues(): Unit = withLocale(ru) {
+        val h = Harness()
+        try {
+            h.openFromMenu()
+            h.waitForContent()
+            h.clickText("Добавить")
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+            h.clickRowPrefix("Омега-3")
+            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
+            h.settle()
+
+            // Repeat: the first opening offers Mon, Wed and Fri.
+            h.clickRowPrefix("Повторять")
+            h.waitUntil { h.state.intake.repeatSheet != null }
+            h.settle()
+            assertTrue(h.scene.hasText("Повторять"))
+            assertTrue(h.scene.hasText("Каждый день"))
+            assertTrue(h.scene.hasText("По дням недели"))
+            assertTrue(h.scene.hasText("Раз в несколько дней"))
+            assertTrue(h.scene.hasText("С перерывами"))
+            h.clickText("По дням недели")
+            h.waitUntil { h.state.intake.repeatSheet?.kind == RepeatKind.WEEKDAYS }
+            h.settle()
+            assertEquals(
+                setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY),
+                h.state.intake.repeatSheet?.weekdays,
+            )
+            h.clickText("Пн")
+            h.waitUntil { DayOfWeek.MONDAY !in (h.state.intake.repeatSheet?.weekdays.orEmpty()) }
+            h.settle()
+            h.clickText("Вт")
+            h.waitUntil { DayOfWeek.TUESDAY in (h.state.intake.repeatSheet?.weekdays.orEmpty()) }
+            h.settle()
+            h.clickText("Чт")
+            h.waitUntil { DayOfWeek.THURSDAY in (h.state.intake.repeatSheet?.weekdays.orEmpty()) }
+            h.settle()
+            h.clickText("Готово")
+            h.waitUntil { h.state.intake.repeatSheet == null }
+            h.settle()
+            assertEquals(
+                IntakeRepeat.Weekdays(
+                    setOf(DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY),
+                ),
+                h.state.intake.editor?.repeat,
+            )
+            assertTrue(h.scene.hasTextPrefix("Повторять Вт, ср, чт"))
+
+            // Course: a set time of 2 months from today.
+            h.clickRowPrefix("Как долго принимать")
+            h.waitUntil { h.state.intake.courseSheet != null }
+            h.settle()
+            assertTrue(h.scene.hasText("Начало Сегодня"))
+            assertTrue(h.scene.hasText("Без конца"))
+            assertTrue(h.scene.hasText("Определённый срок"))
+            assertTrue(h.scene.hasText("До даты"))
+            h.clickText("Определённый срок")
+            h.waitUntil { h.state.intake.courseSheet?.kind == CourseKind.LENGTH }
+            h.settle()
+            assertEquals("30", h.state.intake.courseSheet?.length)
+            assertTrue(h.scene.hasText("Последний приём 22 января."))
+            h.setText("Дней", "2")
+            h.waitUntil { h.state.intake.courseSheet?.length == "2" }
+            h.settle()
+            h.clickText("Месяцев")
+            h.waitUntil { h.state.intake.courseSheet?.unit == PeriodUnit.MONTH }
+            h.settle()
+            assertTrue(h.scene.hasText("Последний приём 23 февраля."))
+            h.clickText("Готово")
+            h.waitUntil { h.state.intake.courseSheet == null }
+            h.settle()
+            assertEquals(today, h.state.intake.editor?.start)
+            assertEquals(CourseEnd.Length(2, PeriodUnit.MONTH), h.state.intake.editor?.end)
+            assertTrue(h.scene.hasTextPrefix("Как долго принимать 2 месяца"))
+
+            h.clickText("Сохранить")
+            h.waitUntil { h.intake.calls.size == 1 }
+            h.waitUntil { h.state.intake.page == IntakePage.DAY }
+            h.settle()
+            val saved = h.intake.itemsFlow.value.single()
+            assertEquals("Омега-3", saved.name)
+            val plan = saved.plans.single()
+            assertEquals(today, plan.from)
+            assertEquals(today, plan.start)
+            assertEquals(
+                IntakeRepeat.Weekdays(
+                    setOf(DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY),
+                ),
+                plan.repeat,
+            )
+            assertEquals(CourseEnd.Length(2, PeriodUnit.MONTH), plan.end)
+            assertEquals(listOf(IntakeTime(LocalTime(8, 0), 1000)), plan.times)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun breaksUntilDateCloseWithoutDoneAndRestore(): Unit = withLocale(ru) {
+        val h = Harness()
+        try {
+            h.openFromMenu()
+            h.waitForContent()
+            h.clickText("Добавить")
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+            h.clickRowPrefix("Омега-3")
+            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
+            h.settle()
+
+            // The breaks card starts with 10 and 5 days and shows the strip and the text.
+            h.clickRowPrefix("Повторять")
+            h.waitUntil { h.state.intake.repeatSheet != null }
+            h.settle()
+            h.clickText("С перерывами")
+            h.waitUntil { h.state.intake.repeatSheet?.kind == RepeatKind.BREAKS }
+            h.settle()
+            assertTrue(
+                h.scene.hasText(
+                    "10 дней приёма, 5 дней перерыва, потом снова. Перерыв с 3 января.",
+                ),
+            )
+            h.setText("Приём", "12")
+            h.waitUntil { h.state.intake.repeatSheet?.breakOn == "12" }
+            h.settle()
+            h.setText("Перерыв", "3")
+            h.waitUntil { h.state.intake.repeatSheet?.breakOff == "3" }
+            h.settle()
+            h.clickText("Недели")
+            h.waitUntil { h.state.intake.repeatSheet?.breakUnit == PeriodUnit.WEEK }
+            h.settle()
+            assertTrue(
+                h.scene.hasText(
+                    "12 недель приёма, 3 недели перерыва, потом снова. Перерыв с 18 марта.",
+                ),
+            )
+
+            // Closing without Done changes nothing.
+            h.state.intake.back()
+            h.waitUntil { h.state.intake.repeatSheet == null }
+            h.settle()
+            assertEquals(IntakeRepeat.EveryDay, h.state.intake.editor?.repeat)
+            assertFalse(h.state.intake.editor!!.changed)
+
+            // The start calendar allows past days and the end date has its own calendar.
+            h.clickRowPrefix("Как долго принимать")
+            h.waitUntil { h.state.intake.courseSheet != null }
+            h.settle()
+            h.clickRowPrefix("Начало")
+            h.waitUntil { h.state.intake.courseSheet?.calendar == CourseCalendar.START }
+            h.settle()
+            h.clickDescription("1 декабря")
+            h.waitUntil {
+                h.state.intake.courseSheet?.calendar == null &&
+                    h.state.intake.courseSheet?.start == LocalDate(2026, 12, 1)
+            }
+            h.settle()
+            assertTrue(h.scene.hasText("Начало 1 декабря"))
+            h.clickText("До даты")
+            h.waitUntil { h.state.intake.courseSheet?.kind == CourseKind.UNTIL }
+            h.settle()
+            assertTrue(h.scene.hasText("23 января 2027"))
+            h.clickText("23 января 2027")
+            h.waitUntil { h.state.intake.courseSheet?.calendar == CourseCalendar.UNTIL }
+            h.settle()
+            h.clickDescription("10 января 2027")
+            h.waitUntil {
+                h.state.intake.courseSheet?.calendar == null &&
+                    h.state.intake.courseSheet?.until == LocalDate(2027, 1, 10)
+            }
+            h.settle()
+            assertTrue(h.scene.hasText("10 января 2027"))
+            h.clickText("Готово")
+            h.waitUntil { h.state.intake.courseSheet == null }
+            h.settle()
+            assertEquals(LocalDate(2026, 12, 1), h.state.intake.editor?.start)
+            assertEquals(CourseEnd.Until(LocalDate(2027, 1, 10)), h.state.intake.editor?.end)
+            assertEquals(IntakeRepeat.EveryDay, h.state.intake.editor?.repeat)
+
+            // An open sheet survives save and restore and closing it changes nothing.
+            h.clickRowPrefix("Повторять")
+            h.waitUntil { h.state.intake.repeatSheet != null }
+            h.settle()
+            h.clickText("С перерывами")
+            h.waitUntil { h.state.intake.repeatSheet?.kind == RepeatKind.BREAKS }
+            h.settle()
+            h.setText("Приём", "7")
+            h.waitUntil { h.state.intake.repeatSheet?.breakOn == "7" }
+            h.settle()
+            val savedValues = with(AppState.Saver) {
+                with(SaverScope { true }) { save(h.state) }
+            }
+            val restored = assertNotNull(
+                AppState.Saver.restore(assertNotNull(savedValues) as List<*>),
+            )
+            assertEquals(IntakePage.EDITOR, restored.intake.page)
+            val restoredSheet = assertNotNull(restored.intake.repeatSheet)
+            assertEquals(RepeatKind.BREAKS, restoredSheet.kind)
+            assertEquals("7", restoredSheet.breakOn)
+            assertEquals("5", restoredSheet.breakOff)
+            assertEquals(PeriodUnit.DAY, restoredSheet.breakUnit)
+            assertTrue(restored.intake.back())
+            assertNull(restored.intake.repeatSheet)
+            assertEquals(IntakeRepeat.EveryDay, restored.intake.editor?.repeat)
+
+            h.state.intake.back()
+            h.waitUntil { h.state.intake.repeatSheet == null }
+            h.settle()
+            h.clickText("Сохранить")
+            h.waitUntil { h.intake.calls.size == 1 }
+            h.waitUntil { h.state.intake.page == IntakePage.DAY }
+            h.settle()
+            val saved = h.intake.itemsFlow.value.single()
+            val plan = saved.plans.single()
+            assertEquals(LocalDate(2026, 12, 1), plan.from)
+            assertEquals(LocalDate(2026, 12, 1), plan.start)
+            assertEquals(IntakeRepeat.EveryDay, plan.repeat)
+            assertEquals(CourseEnd.Until(LocalDate(2027, 1, 10)), plan.end)
+            assertEquals(listOf(IntakeTime(LocalTime(8, 0), 1000)), plan.times)
         } finally {
             h.close()
         }

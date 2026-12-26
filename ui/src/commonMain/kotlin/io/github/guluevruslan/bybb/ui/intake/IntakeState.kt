@@ -9,6 +9,8 @@ import androidx.compose.runtime.setValue
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.MealRelation
+import io.github.guluevruslan.bybb.core.intake.PeriodUnit
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
@@ -40,6 +42,8 @@ class IntakeState(
     editorTimeId: Int? = null,
     editorTimeError: Boolean = false,
     editorAsk: Boolean = false,
+    repeatSheet: RepeatSheetDraft? = null,
+    courseSheet: CourseSheetDraft? = null,
 ) {
     /** The opened day; null means today, so that midnight moves it. */
     var selectedDay: LocalDate? by mutableStateOf(selectedDay)
@@ -71,6 +75,14 @@ class IntakeState(
 
     /** True when the unsaved changes sheet of the editor is open. */
     var editorAsk: Boolean by mutableStateOf(editorAsk)
+        private set
+
+    /** The open "Repeat" sheet with its working values, or null when closed. */
+    var repeatSheet: RepeatSheetDraft? by mutableStateOf(repeatSheet)
+        private set
+
+    /** The open "How long to take" sheet with its working values, or null when closed. */
+    var courseSheet: CourseSheetDraft? by mutableStateOf(courseSheet)
         private set
 
     /** True while a write is in flight; a second tap must not write again. */
@@ -118,6 +130,8 @@ class IntakeState(
         editorTimeId = null
         editorTimeError = false
         editorAsk = false
+        repeatSheet = null
+        courseSheet = null
         pages = pages + IntakePage.EDITOR
     }
 
@@ -156,7 +170,7 @@ class IntakeState(
 
     fun openEditorTime(id: Int) {
         val current = editor ?: return
-        if (editorTimeId != null) return
+        if (editorTimeId != null || repeatSheet != null || courseSheet != null) return
         if (current.times.none { it.id == id }) return
         editorTimeId = id
         editorTimeError = false
@@ -192,6 +206,152 @@ class IntakeState(
         }
     }
 
+    /** Opens the "Repeat" sheet of the editor with its working values. */
+    fun openRepeatSheet() {
+        val current = editor ?: return
+        if (page != IntakePage.EDITOR) return
+        if (repeatSheet != null || courseSheet != null || editorTimeId != null) return
+        repeatSheet = newRepeatSheetDraft(current.repeat)
+    }
+
+    /** Closes the "Repeat" sheet without changing the draft. */
+    fun closeRepeatSheet() {
+        repeatSheet = null
+    }
+
+    fun changeRepeatKind(kind: RepeatKind) {
+        val current = repeatSheet ?: return
+        repeatSheet = current.copy(kind = kind)
+    }
+
+    fun toggleRepeatWeekday(day: DayOfWeek) {
+        val current = repeatSheet ?: return
+        if (current.kind != RepeatKind.WEEKDAYS) return
+        val days = if (day in current.weekdays) current.weekdays - day else current.weekdays + day
+        repeatSheet = current.copy(weekdays = days)
+    }
+
+    fun changeRepeatEveryDays(text: String) {
+        val current = repeatSheet ?: return
+        repeatSheet = current.copy(everyDays = cleanSheetNumber(text))
+    }
+
+    fun stepRepeatEveryDays(direction: Int) {
+        val current = repeatSheet ?: return
+        repeatSheet = current.copy(
+            everyDays = stepSheetNumber(current.everyDays, direction, EVERY_DAYS_RANGE),
+        )
+    }
+
+    fun changeRepeatBreakOn(text: String) {
+        val current = repeatSheet ?: return
+        repeatSheet = current.copy(breakOn = cleanSheetNumber(text))
+    }
+
+    fun stepRepeatBreakOn(direction: Int) {
+        val current = repeatSheet ?: return
+        repeatSheet = current.copy(
+            breakOn = stepSheetNumber(current.breakOn, direction, BREAK_RANGE),
+        )
+    }
+
+    fun changeRepeatBreakOff(text: String) {
+        val current = repeatSheet ?: return
+        repeatSheet = current.copy(breakOff = cleanSheetNumber(text))
+    }
+
+    fun stepRepeatBreakOff(direction: Int) {
+        val current = repeatSheet ?: return
+        repeatSheet = current.copy(
+            breakOff = stepSheetNumber(current.breakOff, direction, BREAK_RANGE),
+        )
+    }
+
+    fun selectRepeatBreakUnit(unit: PeriodUnit) {
+        val current = repeatSheet ?: return
+        if (current.breakUnit == unit) return
+        repeatSheet = current.copy(breakUnit = unit)
+    }
+
+    /** Puts the choice of the "Repeat" sheet into the editor draft and closes the sheet. */
+    fun finishRepeatSheet() {
+        val current = editor ?: return
+        if (page != IntakePage.EDITOR) return
+        val sheet = repeatSheet ?: return
+        val repeat = repeatFromSheet(sheet) ?: return
+        editor = current.copy(repeat = repeat)
+        repeatSheet = null
+    }
+
+    /** Opens the "How long to take" sheet of the editor with its working values. */
+    fun openCourseSheet() {
+        val current = editor ?: return
+        if (page != IntakePage.EDITOR) return
+        if (repeatSheet != null || courseSheet != null || editorTimeId != null) return
+        courseSheet = newCourseSheetDraft(current.start, current.end)
+    }
+
+    /** Closes the "How long to take" sheet without changing the draft. */
+    fun closeCourseSheet() {
+        courseSheet = null
+    }
+
+    fun changeCourseKind(kind: CourseKind) {
+        val current = courseSheet ?: return
+        courseSheet = current.copy(kind = kind, calendar = null)
+    }
+
+    fun openCourseCalendar(target: CourseCalendar) {
+        val current = courseSheet ?: return
+        if (target == CourseCalendar.UNTIL && current.kind != CourseKind.UNTIL) return
+        courseSheet = current.copy(calendar = target)
+    }
+
+    fun closeCourseCalendar() {
+        val current = courseSheet ?: return
+        if (current.calendar != null) courseSheet = current.copy(calendar = null)
+    }
+
+    fun changeCourseStart(day: LocalDate, today: LocalDate) {
+        val current = courseSheet ?: return
+        if (day !in courseStartRange(today)) return
+        courseSheet = courseSheetWithStart(current, day).copy(calendar = null)
+    }
+
+    fun changeCourseLength(text: String) {
+        val current = courseSheet ?: return
+        courseSheet = current.copy(length = cleanSheetNumber(text))
+    }
+
+    fun stepCourseLength(direction: Int) {
+        val current = courseSheet ?: return
+        courseSheet = current.copy(
+            length = stepSheetNumber(current.length, direction, courseLengthRange(current.unit)),
+        )
+    }
+
+    fun selectCourseUnit(unit: PeriodUnit) {
+        val current = courseSheet ?: return
+        courseSheet = courseSheetWithUnit(current, unit)
+    }
+
+    fun changeCourseUntil(day: LocalDate, today: LocalDate) {
+        val current = courseSheet ?: return
+        if (current.kind != CourseKind.UNTIL) return
+        if (day !in courseUntilRange(current.start, today)) return
+        courseSheet = courseSheetWithUntil(current, day).copy(calendar = null)
+    }
+
+    /** Puts the start and end of the "How long to take" sheet into the draft and closes it. */
+    fun finishCourseSheet() {
+        val current = editor ?: return
+        if (page != IntakePage.EDITOR) return
+        val sheet = courseSheet ?: return
+        val end = courseEndFromSheet(sheet) ?: return
+        editor = current.copy(start = sheet.start, end = end)
+        courseSheet = null
+    }
+
     /** Shows the unsaved changes sheet when the editor has changes. */
     fun askEditorLeave() {
         if (page == IntakePage.EDITOR) editorAsk = true
@@ -223,6 +383,8 @@ class IntakeState(
         editor = null
         editorTimeId = null
         editorTimeError = false
+        repeatSheet = null
+        courseSheet = null
     }
 
     private fun popEditor() {
@@ -233,6 +395,8 @@ class IntakeState(
         editorTimeId = null
         editorTimeError = false
         editorAsk = false
+        repeatSheet = null
+        courseSheet = null
     }
 
     /** Opens the sheet of one intake; a second open while it is open is ignored. */
@@ -280,11 +444,13 @@ class IntakeState(
 
     /** True when Back would close a sheet or leave the current page. */
     fun canGoBack(): Boolean =
-        sheet != null || editorTimeId != null || editorAsk || pages.size > 1
+        sheet != null || repeatSheet != null || courseSheet != null ||
+            editorTimeId != null || editorAsk || pages.size > 1
 
     /**
-     * Closes the time sheet of an intake, then the intake sheet, then the editor TimeSheet
-     * and unsaved sheet, then leaves the page. False on the day without a sheet.
+     * Closes the time sheet of an intake, then the intake sheet, then the editor sheets
+     * (a calendar first), the editor TimeSheet and unsaved sheet, then leaves the page.
+     * False on the day without a sheet.
      */
     fun back(): Boolean {
         val currentSheet = sheet
@@ -294,6 +460,19 @@ class IntakeState(
             } else {
                 sheet = null
             }
+            return true
+        }
+        val currentCourse = courseSheet
+        if (currentCourse != null) {
+            if (currentCourse.calendar != null) {
+                courseSheet = currentCourse.copy(calendar = null)
+            } else {
+                courseSheet = null
+            }
+            return true
+        }
+        if (repeatSheet != null) {
+            repeatSheet = null
             return true
         }
         if (editorTimeId != null) {
@@ -336,6 +515,8 @@ class IntakeState(
         editorTimeId = null
         editorTimeError = false
         editorAsk = false
+        repeatSheet = null
+        courseSheet = null
     }
 
     fun beginWrite(): Boolean {
@@ -371,6 +552,8 @@ class IntakeState(
         editorTimeId ?: -1,
         editorTimeError,
         editorAsk,
+        repeatSheet?.let { sheet -> repeatSheetValues(sheet) } ?: emptyList<Any>(),
+        courseSheet?.let { sheet -> courseSheetValues(sheet) } ?: emptyList<Any>(),
     )
 
     companion object {
@@ -460,6 +643,17 @@ class IntakeState(
             val timeError = timeId != null && (values.getOrNull(8) as? Boolean ?: false)
             val ask = page == IntakePage.EDITOR && restoredEditor != null &&
                 (values.getOrNull(9) as? Boolean ?: false)
+            val sheetAllowed = page == IntakePage.EDITOR && restoredEditor != null
+            val restoredRepeat = if (sheetAllowed) {
+                (values.getOrNull(10) as? List<*>)?.let { repeatSheetFromValues(it) }
+            } else {
+                null
+            }
+            val restoredCourse = if (sheetAllowed && restoredRepeat == null) {
+                (values.getOrNull(11) as? List<*>)?.let { courseSheetFromValues(it) }
+            } else {
+                null
+            }
             return IntakeState(
                 selectedDay = selectedDay,
                 sheet = sheet,
@@ -469,6 +663,70 @@ class IntakeState(
                 editorTimeId = timeId,
                 editorTimeError = timeError,
                 editorAsk = ask,
+                repeatSheet = restoredRepeat,
+                courseSheet = restoredCourse,
+            )
+        }
+
+        private fun parseLocalDate(value: Any?): LocalDate? =
+            (value as? String)?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() }
+
+        private fun repeatSheetValues(sheet: RepeatSheetDraft): ArrayList<Any> = arrayListOf(
+            sheet.kind.name,
+            ArrayList(sheet.weekdays.sortedBy { it.ordinal }.map { it.ordinal }),
+            sheet.everyDays,
+            sheet.breakOn,
+            sheet.breakOff,
+            sheet.breakUnit.name,
+        )
+
+        private fun repeatSheetFromValues(raw: List<*>): RepeatSheetDraft? {
+            if (raw.size < 6) return null
+            val kind = RepeatKind.entries.firstOrNull { it.name == raw[0] as? String } ?: return null
+            val dayValues: List<*> = (raw[1] as? List<*>) ?: emptyList<Any?>()
+            val days = dayValues
+                .mapNotNull { value ->
+                    val ordinal = value as? Int ?: return@mapNotNull null
+                    DayOfWeek.entries.getOrNull(ordinal)
+                }
+                .toSet()
+            val unit = PeriodUnit.entries.firstOrNull { it.name == raw[5] as? String }
+                ?: PeriodUnit.DAY
+            return RepeatSheetDraft(
+                kind = kind,
+                weekdays = days,
+                everyDays = raw[2] as? String ?: "2",
+                breakOn = raw[3] as? String ?: "10",
+                breakOff = raw[4] as? String ?: "5",
+                breakUnit = unit,
+            )
+        }
+
+        private fun courseSheetValues(sheet: CourseSheetDraft): ArrayList<Any> = arrayListOf(
+            sheet.kind.name,
+            sheet.start.toString(),
+            sheet.length,
+            sheet.unit.name,
+            sheet.until.toString(),
+            sheet.calendar?.name.orEmpty(),
+        )
+
+        private fun courseSheetFromValues(raw: List<*>): CourseSheetDraft? {
+            if (raw.size < 6) return null
+            val kind = CourseKind.entries.firstOrNull { it.name == raw[0] as? String } ?: return null
+            val start = parseLocalDate(raw[1]) ?: return null
+            val unit = PeriodUnit.entries.firstOrNull { it.name == raw[3] as? String }
+                ?: PeriodUnit.DAY
+            val until = parseLocalDate(raw[4]) ?: return null
+            val calendar = (raw[5] as? String)?.takeIf { it.isNotEmpty() }
+                ?.let { name -> CourseCalendar.entries.firstOrNull { it.name == name } }
+            return CourseSheetDraft(
+                kind = kind,
+                start = start,
+                length = raw[2] as? String ?: "30",
+                unit = unit,
+                until = if (until < start) start else until,
+                calendar = calendar,
             )
         }
 

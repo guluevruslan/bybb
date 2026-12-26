@@ -55,8 +55,9 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * A bottom sheet with one month of a calendar. Days in [marked] have a dot,
- * [selected] is filled, and days after [today] cannot be chosen.
- * [month] and [onMonth] are optional: without them the sheet keeps the month itself.
+ * [selected] is filled, and days outside [firstDay]..[lastDay] cannot be chosen.
+ * By default [lastDay] is [today] and there is no lower limit. [month] and [onMonth]
+ * are optional: without them the sheet keeps the month itself.
  */
 @Composable
 fun DateSheet(
@@ -68,13 +69,17 @@ fun DateSheet(
     modifier: Modifier = Modifier,
     month: YearMonth? = null,
     onMonth: ((YearMonth) -> Unit)? = null,
+    firstDay: LocalDate? = null,
+    lastDay: LocalDate = today,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     var ownMonth by remember { mutableStateOf(YearMonth.of(selected)) }
     val shownMonth = month ?: ownMonth
-    val currentMonth = YearMonth.of(today)
-    val canNext = shownMonth < currentMonth
+    val lastMonth = YearMonth.of(lastDay)
+    val firstMonth = firstDay?.let { YearMonth.of(it) }
+    val canNext = shownMonth < lastMonth
+    val canPrev = firstMonth == null || shownMonth > firstMonth
     val changeMonth: (YearMonth) -> Unit = { target ->
         if (onMonth != null) onMonth(target) else ownMonth = target
     }
@@ -115,8 +120,8 @@ fun DateSheet(
             MonthArrow(
                 icon = BybbIconKind.BACK,
                 description = stringResource(Res.string.month_previous),
-                enabled = true,
-                onClick = { changeMonth(shownMonth.previous()) },
+                enabled = canPrev,
+                onClick = { if (canPrev) changeMonth(shownMonth.previous()) },
             )
             MonthArrow(
                 icon = BybbIconKind.NEXT,
@@ -163,6 +168,8 @@ fun DateSheet(
                                     today = today,
                                     selected = date == selected,
                                     marked = date in marked,
+                                    enabled = (firstDay == null || date >= firstDay) &&
+                                        date <= lastDay,
                                     onSelect = onSelect,
                                 )
                             }
@@ -174,26 +181,28 @@ fun DateSheet(
                 }
             }
         }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(colors.primaryText),
-            )
-            Text(
-                text = stringResource(Res.string.body_marked_legend),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W400,
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
-                ),
-                color = colors.secondaryText,
-            )
+        if (marked.isNotEmpty()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(colors.primaryText),
+                )
+                Text(
+                    text = stringResource(Res.string.body_marked_legend),
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W400,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                    ),
+                    color = colors.secondaryText,
+                )
+            }
         }
     }
 }
@@ -229,11 +238,11 @@ private fun DayCell(
     today: LocalDate,
     selected: Boolean,
     marked: Boolean,
+    enabled: Boolean,
     onSelect: (LocalDate) -> Unit,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    val future = date > today
     val dayText = dayLabel(date, today)
     val description = if (marked) {
         stringResource(Res.string.body_day_marked, dayText)
@@ -242,7 +251,7 @@ private fun DayCell(
     }
     val numberColor = when {
         selected -> colors.background
-        future -> colors.secondaryText.copy(alpha = 0.5f)
+        !enabled -> colors.secondaryText.copy(alpha = 0.5f)
         else -> colors.text
     }
     val dotColor = when {
@@ -257,7 +266,7 @@ private fun DayCell(
             .semantics(mergeDescendants = true) { contentDescription = description }
             .selectable(
                 selected = selected,
-                enabled = !future,
+                enabled = enabled,
                 role = Role.Button,
                 onClick = { onSelect(date) },
             ),

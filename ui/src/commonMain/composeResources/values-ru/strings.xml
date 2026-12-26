@@ -829,4 +829,16 @@
     <string name="intake_meal_after">После</string>
     <string name="intake_how_long">Как долго принимать</string>
     <string name="intake_check_dose">Проверьте дозу</string>
+    <string name="intake_repeat_week">По дням недели</string>
+    <string name="intake_repeat_breaks">С перерывами</string>
+    <string name="intake_break_on">Приём</string>
+    <string name="intake_break_unit_days">Дни</string>
+    <string name="intake_break_unit_weeks">Недели</string>
+    <string name="intake_break_unit_months">Месяцы</string>
+    <string name="intake_length_unit_days">Дней</string>
+    <string name="intake_length_unit_weeks">Недель</string>
+    <string name="intake_length_unit_months">Месяцев</string>
+    <string name="intake_course_no_end">Без конца</string>
+    <string name="intake_course_length">Определённый срок</string>
+    <string name="intake_course_until">До даты</string>
 </resources>

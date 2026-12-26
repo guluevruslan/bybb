@@ -803,4 +803,16 @@
     <string name="intake_meal_after">After</string>
     <string name="intake_how_long">How long to take</string>
     <string name="intake_check_dose">Check the dose</string>
+    <string name="intake_repeat_week">By weekdays</string>
+    <string name="intake_repeat_breaks">With breaks</string>
+    <string name="intake_break_on">Intake</string>
+    <string name="intake_break_unit_days">Days</string>
+    <string name="intake_break_unit_weeks">Weeks</string>
+    <string name="intake_break_unit_months">Months</string>
+    <string name="intake_length_unit_days">Days</string>
+    <string name="intake_length_unit_weeks">Weeks</string>
+    <string name="intake_length_unit_months">Months</string>
+    <string name="intake_course_no_end">No end</string>
+    <string name="intake_course_length">A set time</string>
+    <string name="intake_course_until">Until a date</string>
 </resources>
