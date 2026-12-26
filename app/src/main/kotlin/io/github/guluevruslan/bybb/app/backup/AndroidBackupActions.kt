@@ -8,17 +8,21 @@ import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.lifecycle.lifecycleScope
 import io.github.guluevruslan.bybb.app.BybbApplication
 import io.github.guluevruslan.bybb.data.backup.BackupCounts
 import io.github.guluevruslan.bybb.data.backup.BackupHandle
 import io.github.guluevruslan.bybb.data.backup.BackupOpen
 import io.github.guluevruslan.bybb.ui.backup.BackupActions
+import io.github.guluevruslan.bybb.ui.backup.BackupOrphan
 import io.github.guluevruslan.bybb.ui.backup.BackupPickResult
 import io.github.guluevruslan.bybb.ui.backup.BackupSaveResult
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -34,6 +38,10 @@ class AndroidBackupActions(
     private var pendingSave: CompletableDeferred<BackupSaveResult>? = null
     private var pendingSaveBytes: ByteArray? = null
     private var pendingPick: CompletableDeferred<BackupPickResult>? = null
+
+    private val orphanChannel = Channel<BackupOrphan>(Channel.UNLIMITED)
+
+    override val orphans: Flow<BackupOrphan> = orphanChannel.receiveAsFlow()
 
     private val createDocument = activity.registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -92,8 +100,11 @@ class AndroidBackupActions(
         app.backups.open(bytes, password)
 
     override suspend fun restore(handle: BackupHandle) {
-        app.backups.restore(handle)
-        app.reminders.check()
+        app.scope.async {
+            app.backups.restore(handle)
+            app.reminders.check()
+            app.intakeReminders.check()
+        }.await()
     }
 
     override suspend fun discard(handle: BackupHandle) {
@@ -103,20 +114,31 @@ class AndroidBackupActions(
     override suspend fun currentCounts(): BackupCounts = app.backups.currentCounts()
 
     private fun onSaveResult(result: ActivityResult) {
-        val deferred = pendingSave ?: return
+        val deferred = pendingSave
         val bytes = pendingSaveBytes
         pendingSave = null
         pendingSaveBytes = null
         if (result.resultCode != Activity.RESULT_OK) {
-            deferred.complete(BackupSaveResult.CANCELLED)
+            deferred?.complete(BackupSaveResult.CANCELLED)
             return
         }
         val uri = result.data?.data
+        if (deferred == null) {
+            if (uri == null) {
+                orphanChannel.trySend(BackupOrphan.SaveFailed)
+            } else {
+                app.scope.launch {
+                    withContext(Dispatchers.IO) { deleteDocument(uri) }
+                    orphanChannel.send(BackupOrphan.SaveFailed)
+                }
+            }
+            return
+        }
         if (uri == null || bytes == null) {
             deferred.complete(BackupSaveResult.FAILED)
             return
         }
-        activity.lifecycleScope.launch {
+        app.scope.launch {
             val saved = withContext(Dispatchers.IO) { writeDocument(uri, bytes) }
             deferred.complete(
                 if (saved) BackupSaveResult.SAVED else BackupSaveResult.FAILED,
@@ -125,25 +147,36 @@ class AndroidBackupActions(
     }
 
     private fun onPickResult(result: ActivityResult) {
-        val deferred = pendingPick ?: return
+        val deferred = pendingPick
         pendingPick = null
         if (result.resultCode != Activity.RESULT_OK) {
-            deferred.complete(BackupPickResult.CANCELLED)
+            deferred?.complete(BackupPickResult.CANCELLED)
             return
         }
         val uri = result.data?.data
+        if (deferred == null) {
+            if (uri == null) {
+                orphanChannel.trySend(BackupOrphan.PickResult(BackupPickResult.FAILED))
+            } else {
+                app.scope.launch {
+                    val picked = withContext(Dispatchers.IO) { readDocument(uri) }
+                    orphanChannel.send(BackupOrphan.PickResult(picked))
+                }
+            }
+            return
+        }
         if (uri == null) {
             deferred.complete(BackupPickResult.FAILED)
             return
         }
-        activity.lifecycleScope.launch {
+        app.scope.launch {
             val picked = withContext(Dispatchers.IO) { readDocument(uri) }
             deferred.complete(picked)
         }
     }
 
     private fun writeDocument(uri: Uri, bytes: ByteArray): Boolean = try {
-        val resolver = activity.contentResolver
+        val resolver = app.contentResolver
         val output = resolver.openOutputStream(uri, "rwt")
             ?: error("The document cannot be opened for writing")
         output.use { stream -> stream.write(bytes) }
@@ -154,8 +187,8 @@ class AndroidBackupActions(
     }
 
     private fun deleteDocument(uri: Uri) {
-        runCatching { DocumentsContract.deleteDocument(activity.contentResolver, uri) }
-        runCatching { activity.contentResolver.delete(uri, null, null) }
+        runCatching { DocumentsContract.deleteDocument(app.contentResolver, uri) }
+        runCatching { app.contentResolver.delete(uri, null, null) }
     }
 
     private fun readDocument(uri: Uri): BackupPickResult = try {
@@ -163,7 +196,7 @@ class AndroidBackupActions(
         if (declaredSize != null && declaredSize > MAX_FILE_BYTES) {
             return BackupPickResult.TOO_BIG
         }
-        val input = activity.contentResolver.openInputStream(uri)
+        val input = app.contentResolver.openInputStream(uri)
             ?: return BackupPickResult.FAILED
         val bytes = input.use { stream ->
             val output = ByteArrayOutputStream()
@@ -185,7 +218,7 @@ class AndroidBackupActions(
 
     private fun declaredSize(uri: Uri): Long? {
         val projection = arrayOf(OpenableColumns.SIZE)
-        return activity.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+        return app.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
             if (!cursor.moveToFirst()) return@use null
             val index = cursor.getColumnIndex(OpenableColumns.SIZE)
             if (index < 0 || cursor.isNull(index)) return@use null

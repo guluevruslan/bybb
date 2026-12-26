@@ -98,17 +98,7 @@ class BackupFlow(
         backup.clearPassword()
         backup.busy = BackupBusy.OPENING
         try {
-            when (val picked = actions.pick()) {
-                BackupPickResult.CANCELLED -> backup.busy = BackupBusy.NONE
-                BackupPickResult.FAILED, BackupPickResult.TOO_BIG -> {
-                    backup.busy = BackupBusy.NONE
-                    showMessage(messages.damaged)
-                }
-                is BackupPickResult.Picked -> {
-                    backup.pendingBytes = picked.bytes
-                    openBytes(password = null)
-                }
-            }
+            handlePickResult(actions.pick())
         } catch (error: CancellationException) {
             backup.busy = BackupBusy.NONE
             throw error
@@ -118,6 +108,45 @@ class BackupFlow(
             backup.pendingBytes = null
             backup.clearPassword()
             showMessage(messages.damaged)
+        }
+    }
+
+    /**
+     * Continues opening a file picked in a system window whose result came back
+     * after the activity was recreated, so no starting call is waiting for it.
+     * Ignored while a workout is running or a sheet is open.
+     */
+    suspend fun resumePick(result: BackupPickResult) {
+        if (backup.busy != BackupBusy.NONE) return
+        if (backup.sheet != BackupSheet.NONE) return
+        if (workoutRunning()) return
+        backup.clearPassword()
+        if (result is BackupPickResult.Picked) backup.busy = BackupBusy.OPENING
+        try {
+            handlePickResult(result)
+        } catch (error: CancellationException) {
+            backup.busy = BackupBusy.NONE
+            throw error
+        } catch (_: Exception) {
+            backup.busy = BackupBusy.NONE
+            backup.sheet = BackupSheet.NONE
+            backup.pendingBytes = null
+            backup.clearPassword()
+            showMessage(messages.damaged)
+        }
+    }
+
+    private suspend fun handlePickResult(picked: BackupPickResult) {
+        when (picked) {
+            BackupPickResult.CANCELLED -> backup.busy = BackupBusy.NONE
+            BackupPickResult.FAILED, BackupPickResult.TOO_BIG -> {
+                backup.busy = BackupBusy.NONE
+                showMessage(messages.damaged)
+            }
+            is BackupPickResult.Picked -> {
+                backup.pendingBytes = picked.bytes
+                openBytes(password = null)
+            }
         }
     }
 

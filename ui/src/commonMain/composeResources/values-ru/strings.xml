@@ -907,6 +907,7 @@
     <string name="backup_preview_title">Заменить данные?</string>
     <string name="backup_file_date">В файле от %1$s</string>
     <string name="backup_current_phone">Сейчас на телефоне</string>
+    <string name="backup_could_not_read">Не удалось прочитать</string>
     <string name="backup_replace_note">Всё, что сейчас на телефоне, заменится содержимым файла.</string>
     <string name="backup_replace">Заменить</string>
     <string name="backup_save_first">Сначала сохранить нынешние данные</string>

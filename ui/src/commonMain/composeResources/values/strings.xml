@@ -881,6 +881,7 @@
     <string name="backup_preview_title">Replace data?</string>
     <string name="backup_file_date">In the file from %1$s</string>
     <string name="backup_current_phone">Currently on the phone</string>
+    <string name="backup_could_not_read">Could not be read</string>
     <string name="backup_replace_note">Everything currently on the phone will be replaced with the contents of the file.</string>
     <string name="backup_replace">Replace</string>
     <string name="backup_save_first">Save current data first</string>

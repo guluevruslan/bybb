@@ -44,6 +44,7 @@ import io.github.guluevruslan.bybb.data.backup.BackupPreview
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_cancel
+import io.github.guluevruslan.bybb.ui.generated.resources.backup_could_not_read
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_current_phone
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_file_date
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_food_days
@@ -57,9 +58,10 @@ import io.github.guluevruslan.bybb.ui.generated.resources.backup_save_first
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_show_password
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_programs_count
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_workouts_count
-import io.github.guluevruslan.bybb.ui.home.formatDayMonth
+import io.github.guluevruslan.bybb.ui.home.formatDate
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.pluralStringResource
@@ -239,6 +241,7 @@ fun BackupPreviewSheet(
     onReplace: () -> Unit,
     onSaveFirst: () -> Unit,
     onClose: () -> Unit,
+    today: LocalDate,
     modifier: Modifier = Modifier,
     zone: TimeZone = TimeZone.currentSystemDefault(),
 ) {
@@ -263,7 +266,10 @@ fun BackupPreviewSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             BackupCountsBlock(
-                title = stringResource(Res.string.backup_file_date, formatDayMonth(fileDate)),
+                title = stringResource(
+                    Res.string.backup_file_date,
+                    formatDate(fileDate, today),
+                ),
                 counts = preview.counts,
             )
             Box(
@@ -274,7 +280,7 @@ fun BackupPreviewSheet(
             )
             BackupCountsBlock(
                 title = stringResource(Res.string.backup_current_phone),
-                counts = current ?: BackupCounts(0, 0, 0, 0, 0),
+                counts = current,
             )
         }
         Text(
@@ -317,20 +323,10 @@ fun BackupPreviewSheet(
 @Composable
 private fun BackupCountsBlock(
     title: String,
-    counts: BackupCounts,
+    counts: BackupCounts?,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    val programs = pluralStringResource(
-        Res.plurals.backup_programs_count,
-        counts.programs,
-        counts.programs,
-    )
-    val workouts = pluralStringResource(
-        Res.plurals.backup_workouts_count,
-        counts.finishedWorkouts,
-        counts.finishedWorkouts,
-    )
     val lineStyle = TextStyle(
         fontFamily = typography.bodyFont,
         fontWeight = FontWeight.W400,
@@ -351,24 +347,42 @@ private fun BackupCountsBlock(
             ),
             color = colors.text,
         )
-        Text(
-            text = "$programs, $workouts",
-            style = lineStyle,
-            color = colors.secondaryText,
-        )
-        if (counts.foodDays != 0) {
+        if (counts == null) {
             Text(
-                text = stringResource(Res.string.backup_food_days, counts.foodDays),
+                text = stringResource(Res.string.backup_could_not_read),
                 style = lineStyle,
                 color = colors.secondaryText,
             )
-        }
-        if (counts.intakeItems != 0) {
+        } else {
+            val programs = pluralStringResource(
+                Res.plurals.backup_programs_count,
+                counts.programs,
+                counts.programs,
+            )
+            val workouts = pluralStringResource(
+                Res.plurals.backup_workouts_count,
+                counts.finishedWorkouts,
+                counts.finishedWorkouts,
+            )
             Text(
-                text = stringResource(Res.string.backup_intake_items, counts.intakeItems),
+                text = "$programs, $workouts",
                 style = lineStyle,
                 color = colors.secondaryText,
             )
+            if (counts.foodDays != 0) {
+                Text(
+                    text = stringResource(Res.string.backup_food_days, counts.foodDays),
+                    style = lineStyle,
+                    color = colors.secondaryText,
+                )
+            }
+            if (counts.intakeItems != 0) {
+                Text(
+                    text = stringResource(Res.string.backup_intake_items, counts.intakeItems),
+                    style = lineStyle,
+                    color = colors.secondaryText,
+                )
+            }
         }
     }
 }

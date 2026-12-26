@@ -87,6 +87,7 @@ import io.github.guluevruslan.bybb.ui.backup.BackupActions
 import io.github.guluevruslan.bybb.ui.backup.BackupBusy
 import io.github.guluevruslan.bybb.ui.backup.BackupFlow
 import io.github.guluevruslan.bybb.ui.backup.BackupMessages
+import io.github.guluevruslan.bybb.ui.backup.BackupOrphan
 import io.github.guluevruslan.bybb.ui.backup.BackupPasswordSheet
 import io.github.guluevruslan.bybb.ui.backup.BackupPreviewSheet
 import io.github.guluevruslan.bybb.ui.backup.BackupScreen
@@ -965,6 +966,17 @@ fun BybbApp(
                 today = { today },
                 workoutRunning = { backupWorkoutRunning },
             )
+        }
+        val backupMessagesNow by rememberUpdatedState(backupMessages)
+        LaunchedEffect(backupActions) {
+            backupActions.orphans.collect { orphan ->
+                when (orphan) {
+                    BackupOrphan.SaveFailed -> {
+                        backupShowMessage(backupMessagesNow.saveFailed)
+                    }
+                    is BackupOrphan.PickResult -> backupFlow.resumePick(orphan.result)
+                }
+            }
         }
         val backupDiscardToken = state.backup.discardToken
         LaunchedEffect(backupDiscardToken) {
@@ -4431,6 +4443,7 @@ fun BybbApp(
                             onClose = {
                                 if (state.backup.busy == BackupBusy.NONE) state.back()
                             },
+                            today = today,
                             zone = zone,
                         )
                     }

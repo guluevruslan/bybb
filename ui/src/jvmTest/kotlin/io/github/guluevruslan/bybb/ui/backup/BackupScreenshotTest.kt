@@ -22,6 +22,7 @@ import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
 
@@ -194,6 +195,7 @@ class BackupScreenshotTest {
                 onReplace = {},
                 onSaveFirst = {},
                 onClose = {},
+                today = LocalDate(2026, 12, 24),
                 zone = TimeZone.UTC,
             )
         }
@@ -215,6 +217,7 @@ class BackupScreenshotTest {
                 onReplace = {},
                 onSaveFirst = {},
                 onClose = {},
+                today = LocalDate(2026, 12, 24),
                 zone = TimeZone.UTC,
             )
         }

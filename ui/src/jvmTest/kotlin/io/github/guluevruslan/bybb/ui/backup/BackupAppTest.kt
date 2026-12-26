@@ -41,7 +41,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -79,6 +82,9 @@ class BackupAppTest {
 
     private class FakeBackupActions : BackupActions {
         var phoneCounts = BackupCounts(0, 0, 0, 0, 0)
+        var countsFailure = false
+        private val orphanChannel = Channel<BackupOrphan>(Channel.UNLIMITED)
+        override val orphans: Flow<BackupOrphan> = orphanChannel.receiveAsFlow()
         val createPasswords = mutableListOf<String?>()
         val savedNames = mutableListOf<String>()
         val savedBytes = mutableListOf<ByteArray>()
@@ -201,7 +207,14 @@ class BackupAppTest {
             countsByHandle.remove(handle)
         }
 
-        override suspend fun currentCounts(): BackupCounts = phoneCounts
+        override suspend fun currentCounts(): BackupCounts {
+            if (countsFailure) error("The counts could not be read")
+            return phoneCounts
+        }
+
+        fun emitOrphan(orphan: BackupOrphan) {
+            orphanChannel.trySend(orphan)
+        }
 
         companion object {
             val fileCreatedAt: Long =
@@ -861,6 +874,143 @@ class BackupAppTest {
             h.waitUntil { h.state.screen == AppScreen.Home && !h.state.canGoBack }
             assertEquals(listOf("Home"), h.state.screenPaths)
             assertTrue(h.scene.nodes().any { it.text() == "Данные восстановлены" })
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun orphanSaveFailureShowsMessage() = withLocale(ru) {
+        val h = Harness(pageState())
+        try {
+            h.waitForContent()
+            h.clock.settle(h.scene)
+            h.backup.emitOrphan(BackupOrphan.SaveFailed)
+            h.waitUntil {
+                h.scene.nodes().any { it.text() == "Не получилось сохранить файл" }
+            }
+            assertEquals(BackupSheet.NONE, h.state.backup.sheet)
+            assertEquals(BackupBusy.NONE, h.state.backup.busy)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun orphanPickedFileContinuesOpening() = withLocale(ru) {
+        val h = Harness(pageState())
+        try {
+            h.waitForContent()
+            h.clock.settle(h.scene)
+            h.backup.phoneCounts = BackupCounts(1, 0, 0, 0, 0)
+            val bytes = h.backup.plainFile(BackupCounts(2, 3, 1, 0, 0), fileCreatedAt)
+            h.backup.emitOrphan(BackupOrphan.PickResult(BackupPickResult.Picked(bytes)))
+            h.waitUntil { h.state.backup.sheet == BackupSheet.PREVIEW }
+            h.clock.settle(h.scene)
+            assertEquals(0, h.backup.pickCalls)
+            assertEquals(0, h.backup.restoreCalls)
+            assertTrue(h.scene.nodes().any { it.text() == "Заменить данные?" })
+            assertTrue(h.scene.nodes().any { it.text() == "2 программы, 3 тренировки" })
+            assertTrue(h.scene.nodes().any { it.text() == "1 программа, 0 тренировок" })
+
+            // Another result while the sheet is open is ignored.
+            h.backup.emitOrphan(
+                BackupOrphan.PickResult(
+                    BackupPickResult.Picked(
+                        h.backup.plainFile(BackupCounts(5, 5, 0, 0, 0), fileCreatedAt),
+                    ),
+                ),
+            )
+            h.clock.settle(h.scene)
+            assertTrue(h.scene.nodes().any { it.text() == "2 программы, 3 тренировки" })
+            assertFalse(h.scene.nodes().any { it.text() == "5 программ, 5 тренировок" })
+
+            h.clickText("Отмена")
+            h.waitUntil { h.state.backup.sheet == BackupSheet.NONE }
+
+            val encrypted = h.backup.encryptedFile(
+                BackupCounts(1, 1, 0, 0, 0),
+                "secret1",
+                fileCreatedAt,
+            )
+            h.backup.emitOrphan(BackupOrphan.PickResult(BackupPickResult.Picked(encrypted)))
+            h.waitUntil { h.state.backup.sheet == BackupSheet.OPEN_PASSWORD }
+            h.clock.settle(h.scene)
+            assertTrue(h.scene.nodes().any { it.text() == "Введите пароль от файла" })
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun orphanPickedFileIgnoredDuringWorkout() = withLocale(ru) {
+        val running = Workout(
+            id = "w1",
+            programId = "p1",
+            name = "Спина",
+            color = ProgramColor.MAIN.first(),
+            startedAt = Instant.parse("2026-12-24T18:00:00Z"),
+            note = "",
+            rest = RestTimer(),
+            items = emptyList(),
+        )
+        val h = Harness(pageState(), workoutFlow = MutableStateFlow(running))
+        try {
+            h.waitForContent()
+            h.clock.settle(h.scene)
+            h.backup.emitOrphan(
+                BackupOrphan.PickResult(
+                    BackupPickResult.Picked(
+                        h.backup.plainFile(BackupCounts(1, 1, 0, 0, 0), fileCreatedAt),
+                    ),
+                ),
+            )
+            h.clock.settle(h.scene)
+            assertEquals(BackupSheet.NONE, h.state.backup.sheet)
+            assertEquals(BackupBusy.NONE, h.state.backup.busy)
+            assertEquals(0, h.backup.pickCalls)
+            assertFalse(h.scene.nodes().any { it.text() == "Заменить данные?" })
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun previewWithoutCurrentCountsShowsUnreadable() = withLocale(ru) {
+        val h = Harness(pageState())
+        try {
+            h.waitForContent()
+            h.clock.settle(h.scene)
+            h.backup.countsFailure = true
+            h.backup.pickResult = BackupPickResult.Picked(
+                h.backup.plainFile(BackupCounts(2, 3, 1, 0, 0), fileCreatedAt),
+            )
+            h.clickText("Восстановить из файла")
+            h.waitUntil { h.state.backup.sheet == BackupSheet.PREVIEW }
+            h.clock.settle(h.scene)
+            assertTrue(h.scene.nodes().any { it.text() == "Сейчас на телефоне" })
+            assertTrue(h.scene.nodes().any { it.text() == "Не удалось прочитать" })
+            assertTrue(h.scene.nodes().any { it.text() == "2 программы, 3 тренировки" })
+            assertFalse(h.scene.nodes().any { it.text() == "0 программ, 0 тренировок" })
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun oldFileDateShowsTheYear() = withLocale(ru) {
+        val h = Harness(pageState())
+        try {
+            h.waitForContent()
+            h.clock.settle(h.scene)
+            val lastYear = Instant.parse("2025-12-20T12:00:00Z").toEpochMilliseconds()
+            h.backup.pickResult = BackupPickResult.Picked(
+                h.backup.plainFile(BackupCounts(1, 1, 0, 0, 0), lastYear),
+            )
+            h.clickText("Восстановить из файла")
+            h.waitUntil { h.state.backup.sheet == BackupSheet.PREVIEW }
+            h.clock.settle(h.scene)
+            assertTrue(h.scene.nodes().any { it.text() == "В файле от 20 декабря 2025" })
         } finally {
             h.close()
         }

@@ -3,6 +3,8 @@ package io.github.guluevruslan.bybb.ui.backup
 import io.github.guluevruslan.bybb.data.backup.BackupCounts
 import io.github.guluevruslan.bybb.data.backup.BackupHandle
 import io.github.guluevruslan.bybb.data.backup.BackupOpen
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /** Result of saving the backup document through the system file picker. */
 sealed interface BackupSaveResult {
@@ -20,11 +22,23 @@ sealed interface BackupPickResult {
 }
 
 /**
+ * A result of a system file window that arrived after the activity was recreated,
+ * so there is no call waiting for it anymore.
+ */
+sealed interface BackupOrphan {
+    data object SaveFailed : BackupOrphan
+    data class PickResult(val result: BackupPickResult) : BackupOrphan
+}
+
+/**
  * Everything the backup page needs from the platform: the system document
  * pickers and the suspend operations of the backup repository. The password
  * only travels through these calls and is never stored.
  */
 interface BackupActions {
+    /** Results that came back from a system window without a pending call. */
+    val orphans: Flow<BackupOrphan>
+
     suspend fun save(bytes: ByteArray, name: String): BackupSaveResult
 
     suspend fun pick(): BackupPickResult
@@ -42,6 +56,8 @@ interface BackupActions {
 
 /** The defaults for previews and tests that do not use the backup page. */
 object NoBackupActions : BackupActions {
+    override val orphans: Flow<BackupOrphan> = emptyFlow()
+
     override suspend fun save(bytes: ByteArray, name: String): BackupSaveResult =
         BackupSaveResult.CANCELLED
 
