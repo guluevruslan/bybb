@@ -156,6 +156,8 @@ Decided by the user:
   typed name. From a dish the person returns to the dish and the new product is already in it.
 - **Brand** (user, 26 December 2026): an own product has an optional brand under its name. It is shown after the name ("Ketchup Heinz")
   and the search finds the product by it. Dishes and the built-in base have no brands.
+- **Mark of own foods** (user, 26 December 2026): own products and dishes have a small grey person icon after the name wherever they are
+  mixed with the built-in base.
 - **Number fields** (user, 26 December 2026, the whole app): a tap selects the whole number, so typing replaces it; a second tap
   places the cursor.
 - Amounts can be typed everywhere: "2,5" pieces or 137 g.
