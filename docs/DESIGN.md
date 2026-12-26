@@ -421,3 +421,6 @@ Later: an animation, for example at launch, in which the letters turn back and l
 - Before the health sections: a privacy policy and the health data forms of Google Play and the App Store. Apple does not
   allow personal health information in iCloud, so the iOS backup of such data needs another way (check the current rules).
 - Main navigation once the other sections exist.
+- **Where My parameters live** (user, 26 December 2026): they do not feel right inside Settings and may get a place of their
+  own, for example a tab in the bottom bar. To be discussed later, best together with supplements and medicines, which need a
+  place too. Until then they stay in Settings.
