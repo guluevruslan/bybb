@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.ui.components
 
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -45,6 +46,7 @@ import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -492,6 +494,44 @@ class InfoSheetTest {
             assertTrue(h.hasText(optionText), "Missing option text $optionText")
         }
         assertTrue(h.hasText(closing), "Missing closing $closing")
+    }
+
+    @Test
+    fun leavingTheScreenClosesTheOpenSheet(): Unit = withLocale(ru) {
+        val state = openCalculatorState()
+        val h = Harness(state, language = "ru")
+        try {
+            state.openInfo(InfoTopic.PACE)
+            h.waitForText(ruTexts.paceTitle)
+            h.clock.settle(h.scene)
+            state.goHome()
+            h.clock.settle(h.scene)
+            h.waitUntil { state.info == null }
+            h.clock.settle(h.scene)
+            assertFalse(h.hasText(ruTexts.paceTitle), "The sheet stays visible after leaving the screen")
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun restoredOpenSheetStaysOpen(): Unit = withLocale(ru) {
+        val state = openCalculatorState()
+        state.openInfo(InfoTopic.FORMULA)
+        val saved = assertNotNull(
+            with(AppState.Saver) {
+                with(SaverScope { true }) { save(state) }
+            },
+        )
+        val restored = assertNotNull(AppState.Saver.restore(saved))
+        val h = Harness(restored, language = "ru")
+        try {
+            h.clock.settle(h.scene)
+            assertEquals(InfoTopic.FORMULA, restored.info)
+            h.waitForText(ruTexts.formulaTitle)
+        } finally {
+            h.close()
+        }
     }
 
     @Test

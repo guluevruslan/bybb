@@ -524,7 +524,6 @@ class AppState internal constructor(
         schedule = scheduleEdit
         scheduleEdit = ScheduleDraft()
         scheduleSheet = ScheduleSheetState.None
-        info = null
         stack.removeAt(stack.lastIndex)
     }
 
@@ -532,7 +531,6 @@ class AppState internal constructor(
         if (screen != AppScreen.Schedule || !scheduleForProgram || scheduleId != token) return
         scheduleEdit = ScheduleDraft()
         scheduleSheet = ScheduleSheetState.None
-        info = null
         stack.removeAt(stack.lastIndex)
     }
 
@@ -549,7 +547,6 @@ class AppState internal constructor(
         menu = ProgramMenu.NONE
         items = emptyList()
         resetCard()
-        info = null
         stack.removeAt(stack.lastIndex)
     }
 
@@ -673,7 +670,6 @@ class AppState internal constructor(
         }
         own = OwnDraft()
         colorSheet = false
-        info = null
         stack.removeAt(stack.lastIndex)
         query = ""
         group = PickerGroup.ALL
@@ -696,7 +692,6 @@ class AppState internal constructor(
         if (index < 0) return
         while (stack.size > index + 1) stack.removeAt(stack.lastIndex)
         resetCard()
-        info = null
         own = OwnDraft()
         colorSheet = false
         query = ""
@@ -812,7 +807,6 @@ class AppState internal constructor(
     fun goHome() {
         stack.clear()
         stack.add(AppScreen.Home)
-        info = null
         food.leaveFood()
         log = null
         prepDraft = null
@@ -944,7 +938,6 @@ class AppState internal constructor(
     fun closeBodyEntry() {
         if (screen == AppScreen.BodyEntry) stack.removeAt(stack.lastIndex)
         bodyEntry = null
-        info = null
     }
 
     /** Opens the page of one metric or pair from a part page of My body. */
@@ -969,7 +962,6 @@ class AppState internal constructor(
         bodyMetric = null
         bodyPeriod = BodyPeriod.THREE_MONTHS
         bodyDay = null
-        info = null
     }
 
     fun chooseBodyPeriod(period: BodyPeriod) {
@@ -1064,7 +1056,6 @@ class AppState internal constructor(
         summaryNoteOpen = false
         summaryNoteDraft = ""
         pastEdit = null
-        info = null
         stack.clear()
         stack.add(AppScreen.Home)
         stack.add(AppScreen.History)
@@ -1113,7 +1104,6 @@ class AppState internal constructor(
         while (stack.size > start) stack.removeAt(stack.lastIndex)
         resetSummary()
         resetCard()
-        info = null
         own = OwnDraft()
         colorSheet = false
         query = ""
@@ -1125,7 +1115,6 @@ class AppState internal constructor(
     fun leaveSummary() {
         if (screen != AppScreen.Summary) return
         if (stack.size > 1) stack.removeAt(stack.lastIndex)
-        info = null
         resetSummary()
     }
 
@@ -1135,7 +1124,6 @@ class AppState internal constructor(
         if (index >= 0) {
             while (stack.size > index) stack.removeAt(stack.lastIndex)
         }
-        info = null
         resetProgram()
     }
 
@@ -1149,7 +1137,6 @@ class AppState internal constructor(
         historyMonth = null
         historyDay = null
         workoutId = id
-        info = null
         stack.clear()
         stack.add(AppScreen.Home)
         stack.add(AppScreen.Workout)
@@ -1168,7 +1155,6 @@ class AppState internal constructor(
         summaryNoteOpen = false
         summaryNoteDraft = ""
         pastEdit = null
-        info = null
         stack.clear()
         stack.add(AppScreen.Home)
         stack.add(AppScreen.Summary)
@@ -1197,7 +1183,6 @@ class AppState internal constructor(
         editNoteOpen = false
         editNoteDraft = ""
         workoutId = null
-        info = null
         resetProgram()
     }
 
@@ -1238,7 +1223,6 @@ class AppState internal constructor(
     fun closeActivity() {
         if (screen != AppScreen.Activity) return
         activityItemId = null
-        info = null
         stack.removeAt(stack.lastIndex)
     }
 
@@ -1270,7 +1254,6 @@ class AppState internal constructor(
         if (screen != AppScreen.Log) return
         log = null
         prepDraft = null
-        info = null
         stack.removeAt(stack.lastIndex)
     }
 
@@ -1466,7 +1449,6 @@ class AppState internal constructor(
         scheduleEdit = ScheduleDraft()
         scheduleSheet = ScheduleSheetState.None
         resetCard()
-        info = null
         this.programId = programId
         stack[stack.lastIndex] = AppScreen.Program
     }
