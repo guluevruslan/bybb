@@ -190,7 +190,7 @@ internal fun IntakeMarkSheet(
 }
 
 @Composable
-private fun doseUnitSuffix(unit: DoseUnit): String = when (unit) {
+internal fun doseUnitSuffix(unit: DoseUnit): String = when (unit) {
     DoseUnit.CAPSULE -> stringResource(Res.string.intake_unit_capsule)
     DoseUnit.TABLET -> stringResource(Res.string.intake_unit_tablet)
     DoseUnit.MG -> stringResource(Res.string.intake_unit_mg)

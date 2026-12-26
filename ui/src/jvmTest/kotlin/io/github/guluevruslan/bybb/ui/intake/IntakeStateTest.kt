@@ -1,6 +1,14 @@
 package io.github.guluevruslan.bybb.ui.intake
 
 import androidx.compose.runtime.saveable.SaverScope
+import io.github.guluevruslan.bybb.core.intake.CourseEnd
+import io.github.guluevruslan.bybb.core.intake.DoseUnit
+import io.github.guluevruslan.bybb.core.intake.IntakeItem
+import io.github.guluevruslan.bybb.core.intake.IntakeKind
+import io.github.guluevruslan.bybb.core.intake.IntakePlan
+import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
+import io.github.guluevruslan.bybb.core.intake.IntakeTime
+import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.AppState
 import kotlinx.datetime.LocalDate
@@ -186,5 +194,283 @@ class IntakeStateTest {
     private fun AppState.openHistoryAllowed(): Boolean {
         openHistory()
         return screen == AppScreen.History
+    }
+
+    private fun storedItem(): IntakeItem = IntakeItem(
+        id = "i1",
+        name = "Железо",
+        kind = IntakeKind.SUPPLEMENT,
+        unit = DoseUnit.TABLET,
+        meal = MealRelation.ANY,
+        plans = listOf(
+            IntakePlan(
+                from = today,
+                start = today,
+                repeat = IntakeRepeat.EveryDay,
+                end = CourseEnd.Never,
+                times = listOf(IntakeTime(LocalTime(8, 0), 1000)),
+            ),
+        ),
+    )
+
+    private fun savedValues(state: IntakeState): List<*> {
+        val saved = with(IntakeState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        return assertNotNull(saved) as List<*>
+    }
+
+    @Test
+    fun addAndEditorPagesBackOrder() {
+        val state = IntakeState()
+        assertTrue(state.canLeaveByBar())
+        assertFalse(state.canGoBack())
+        assertFalse(state.back())
+
+        state.openAdd()
+        assertEquals(IntakePage.ADD, state.page)
+        assertEquals(listOf(IntakePage.DAY, IntakePage.ADD), state.pages)
+        assertFalse(state.canLeaveByBar())
+        assertTrue(state.canGoBack())
+        state.changeAddQuery("омега")
+
+        state.openEditor(newIntakeDraft(IntakeKind.SUPPLEMENT, "Омега-3", today))
+        assertEquals(IntakePage.EDITOR, state.page)
+        assertFalse(state.canLeaveByBar())
+        assertTrue(state.canGoBack())
+        // A second open keeps the current draft.
+        state.openEditor(newIntakeDraft(IntakeKind.MEDICINE, "Другое", today))
+        assertEquals("Омега-3", state.editor?.name)
+
+        // A new draft without changes leaves the editor at once, the query is kept.
+        assertTrue(state.back())
+        assertEquals(IntakePage.ADD, state.page)
+        assertNull(state.editor)
+        assertEquals("омега", state.addQuery)
+
+        // Changes ask first; Back on the sheet stays; discard returns to the add page.
+        state.openEditor(newIntakeDraft(IntakeKind.SUPPLEMENT, "Омега-3", today))
+        state.changeEditorName("Омега-3 новая")
+        assertTrue(state.back())
+        assertTrue(state.editorAsk)
+        assertEquals(IntakePage.EDITOR, state.page)
+        assertTrue(state.back())
+        assertFalse(state.editorAsk)
+        assertEquals(IntakePage.EDITOR, state.page)
+        assertTrue(state.back())
+        assertTrue(state.editorAsk)
+        state.discardEditor()
+        assertEquals(IntakePage.ADD, state.page)
+        assertNull(state.editor)
+        assertFalse(state.editorAsk)
+
+        // Back from the add page returns to the day and clears the query.
+        assertTrue(state.back())
+        assertEquals(IntakePage.DAY, state.page)
+        assertEquals("", state.addQuery)
+        assertTrue(state.canLeaveByBar())
+        assertFalse(state.back())
+    }
+
+    @Test
+    fun editorFinishReturnsToDayForNewAndBackForStored() {
+        val state = IntakeState()
+        state.openAdd()
+        state.openEditor(newIntakeDraft(IntakeKind.SUPPLEMENT, "Омега-3", today))
+        state.finishEditor()
+        assertEquals(listOf(IntakePage.DAY), state.pages)
+        assertNull(state.editor)
+
+        state.openAdd()
+        state.openEditor(intakeDraftFromItem(storedItem(), today, "ru"))
+        state.changeEditorName("Железо новое")
+        state.finishEditor()
+        assertEquals(listOf(IntakePage.DAY, IntakePage.ADD), state.pages)
+        assertNull(state.editor)
+
+        // Leaving the section drops everything.
+        state.openEditor(intakeDraftFromItem(storedItem(), today, "ru"))
+        state.changeEditorName("Черновик")
+        state.askEditorLeave()
+        state.previous(today)
+        state.leave()
+        assertEquals(IntakePage.DAY, state.page)
+        assertEquals(listOf(IntakePage.DAY), state.pages)
+        assertEquals("", state.addQuery)
+        assertNull(state.editor)
+        assertNull(state.selectedDay)
+        assertFalse(state.editorAsk)
+        assertTrue(state.canLeaveByBar())
+        assertFalse(state.canGoBack())
+    }
+
+    @Test
+    fun editorTimeSheetChecksDuplicatesAndRemoves() {
+        val state = IntakeState()
+        state.openAdd()
+        state.openEditor(newIntakeDraft(IntakeKind.SUPPLEMENT, "Омега-3", today))
+        assertEquals(1, state.editor?.times?.size)
+        state.addEditorTime()
+        val draft = assertNotNull(state.editor)
+        assertEquals(listOf(LocalTime(8, 0), LocalTime(14, 0)), draft.times.map { it.time })
+        val first = draft.times.first().id
+        val second = draft.times.last().id
+
+        state.openEditorTime(first)
+        assertEquals(first, state.editorTimeId)
+        assertTrue(state.canGoBack())
+        assertTrue(state.back())
+        assertNull(state.editorTimeId)
+        assertEquals(IntakePage.EDITOR, state.page)
+
+        state.openEditorTime(first)
+        assertFalse(state.setEditorTime(14, 0))
+        assertTrue(state.editorTimeError)
+        assertEquals(first, state.editorTimeId)
+        assertTrue(state.setEditorTime(9, 30))
+        assertNull(state.editorTimeId)
+        assertFalse(state.editorTimeError)
+        assertEquals(
+            listOf(LocalTime(9, 30), LocalTime(14, 0)),
+            state.editor?.times?.map { it.time },
+        )
+
+        // With two or more times a time can be removed; the last one stays.
+        state.openEditorTime(first)
+        state.removeEditorTime(first)
+        assertEquals(listOf(LocalTime(14, 0)), state.editor?.times?.map { it.time })
+        assertNull(state.editorTimeId)
+        state.removeEditorTime(second)
+        assertEquals(listOf(LocalTime(14, 0)), state.editor?.times?.map { it.time })
+
+        state.addEditorTime()
+        assertEquals(
+            listOf(LocalTime(14, 0), LocalTime(20, 0)),
+            state.editor?.times?.map { it.time },
+        )
+        repeat(20) { state.addEditorTime() }
+        assertEquals(INTAKE_MAX_TIMES, state.editor?.times?.size)
+        assertEquals(
+            INTAKE_MAX_TIMES,
+            state.editor?.times?.map { it.time }?.toSet()?.size,
+        )
+    }
+
+    @Test
+    fun saveAndRestorePagesQueryAndEditorDraft() {
+        val state = IntakeState()
+        state.openAdd()
+        state.changeAddQuery("  вит ")
+        val draft = newIntakeDraft(IntakeKind.SUPPLEMENT, "Витамин D3", today)
+        val two = assertNotNull(addDraftTime(draft))
+        val edited = changeDraftAmount(two, two.times.first().id, "2,5")
+        val changed = changeIntakeUnit(edited, DoseUnit.MG)
+        state.openEditor(changed.copy(meal = MealRelation.AFTER))
+        val firstId = state.editor!!.times.first().id
+        state.changeEditorAmount(firstId, "3,25")
+        state.addEditorTime()
+        state.openEditorTime(firstId)
+        assertFalse(state.setEditorTime(14, 0))
+        assertTrue(state.editorTimeError)
+
+        val restored = IntakeState.Saver.restore(savedValues(state))
+        assertNotNull(restored)
+        assertEquals(listOf(IntakePage.DAY, IntakePage.ADD, IntakePage.EDITOR), restored.pages)
+        assertEquals("  вит ", restored.addQuery)
+        val editor = assertNotNull(restored.editor)
+        assertEquals("Витамин D3", editor.name)
+        assertEquals(DoseUnit.MG, editor.unit)
+        assertEquals(MealRelation.AFTER, editor.meal)
+        assertEquals(listOf("3,25", "100", "100"), editor.times.map { it.amount })
+        assertEquals(setOf(firstId), editor.editedTimes)
+        assertTrue(editor.changed)
+        assertNotNull(editor.initial)
+        assertEquals(firstId, restored.editorTimeId)
+        assertTrue(restored.editorTimeError)
+        assertFalse(restored.editorAsk)
+        assertFalse(restored.saving)
+        assertEquals(today, restored.day(today))
+
+        // The restored draft still compares against its initial copy.
+        restored.changeEditorName("Витамин D3 новый")
+        assertTrue(restored.back())
+        assertNull(restored.editorTimeId)
+        assertFalse(restored.editorTimeError)
+        assertFalse(restored.editorAsk)
+        assertTrue(restored.back())
+        assertTrue(restored.editorAsk)
+        restored.discardEditor()
+        assertEquals(IntakePage.ADD, restored.page)
+        assertEquals("  вит ", restored.addQuery)
+        assertNull(restored.editor)
+
+        val asking = IntakeState()
+        asking.openAdd()
+        asking.openEditor(newIntakeDraft(IntakeKind.SUPPLEMENT, "Омега-3", today))
+        asking.changeEditorName("Другое")
+        asking.askEditorLeave()
+        val restoredAsk = IntakeState.Saver.restore(savedValues(asking))
+        assertNotNull(restoredAsk)
+        assertTrue(restoredAsk.editorAsk)
+        assertEquals("Другое", restoredAsk.editor?.name)
+        assertTrue(restoredAsk.back())
+        assertFalse(restoredAsk.editorAsk)
+        assertEquals(IntakePage.EDITOR, restoredAsk.page)
+    }
+
+    @Test
+    fun oldIntakeStateListOpensOnTheDay() {
+        val old = IntakeState.restore(listOf("2026-12-24", arrayListOf<Any>()))
+        assertEquals(IntakePage.DAY, old.page)
+        assertEquals(listOf(IntakePage.DAY), old.pages)
+        assertEquals("", old.addQuery)
+        assertNull(old.editor)
+        assertNull(old.editorTimeId)
+        assertFalse(old.editorTimeError)
+        assertFalse(old.editorAsk)
+
+        val state = IntakeState()
+        state.openAdd()
+        state.changeAddQuery("вит")
+        state.openEditor(newIntakeDraft(IntakeKind.SUPPLEMENT, "Витамин D3", today))
+        val oldIntake = state.saveValues().take(2)
+        val restored = IntakeState.restore(oldIntake)
+        assertEquals(IntakePage.DAY, restored.page)
+        assertNull(restored.editor)
+        assertEquals("", restored.addQuery)
+
+        val app = AppState()
+        app.openIntakes()
+        app.intake.openAdd()
+        app.intake.openEditor(newIntakeDraft(IntakeKind.SUPPLEMENT, "Витамин D3", today))
+        val saved = with(AppState.Saver) {
+            with(SaverScope { true }) { save(app) }
+        }
+        val savedList = assertNotNull(saved) as List<*>
+        val olderList = savedList.toMutableList().also { values ->
+            values[values.lastIndex] = app.intake.saveValues().take(2)
+        }
+        val older = assertNotNull(AppState.Saver.restore(olderList))
+        assertEquals(AppScreen.Intakes, older.screen)
+        assertEquals(IntakePage.DAY, older.intake.page)
+        assertNull(older.intake.editor)
+    }
+
+    @Test
+    fun barCannotLeaveOnAddOrEditor() {
+        val state = AppState()
+        state.openIntakes()
+        state.intake.openAdd()
+        assertFalse(state.intake.canLeaveByBar())
+        state.openHistory()
+        assertEquals(AppScreen.Intakes, state.screen)
+        state.intake.openEditor(newIntakeDraft(IntakeKind.SUPPLEMENT, "Омега-3", today))
+        state.openMenu()
+        assertEquals(AppScreen.Intakes, state.screen)
+        state.intake.discardEditor()
+        state.intake.back()
+        assertTrue(state.intake.canLeaveByBar())
+        state.openHistory()
+        assertEquals(AppScreen.History, state.screen)
     }
 }

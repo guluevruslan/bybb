@@ -803,7 +803,9 @@ class IntakeAppTest {
             h.waitUntil { !h.scene.hasText("Этот экран ещё не готов") }
 
             h.clickText("Добавить")
-            h.waitUntil { h.scene.hasText("Этот экран ещё не готов") }
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+            assertTrue(h.scene.hasText("Что добавить"))
         } finally {
             h.close()
         }
@@ -832,7 +834,9 @@ class IntakeAppTest {
             h.waitUntil { h.scene.hasText("Сегодня приёмов нет") }
 
             h.clickText("Добавить")
-            h.waitUntil { h.scene.hasText("Этот экран ещё не готов") }
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+            assertTrue(h.scene.hasText("Что добавить"))
         } finally {
             h.close()
         }

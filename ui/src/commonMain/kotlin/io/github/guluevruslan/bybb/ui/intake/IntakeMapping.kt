@@ -293,7 +293,7 @@ data class IntakeSheetView(
     val pill: PillOfPack?,
 )
 
-private fun formatLongDate(day: LocalDate, language: String): String =
+internal fun formatLongDate(day: LocalDate, language: String): String =
     if (language == "ru") {
         "${day.day} ${RU_MONTHS_FULL[day.month.ordinal]}"
     } else {

@@ -209,4 +209,113 @@ class IntakeScreensTest {
     ) {
         DayContent(items = dayItems(english = true), records = dayRecords(), language = "en")
     }
+
+    @Composable
+    private fun AddContent(
+        items: List<IntakeItem> = emptyList(),
+        language: String = "ru",
+        stateFactory: () -> IntakeState,
+    ) {
+        val state = remember { stateFactory() }
+        val source = remember(items) {
+            IntakeSource(items = flowOf(items))
+        }
+        IntakeHost(
+            state = state,
+            source = source,
+            language = language,
+            today = today,
+            currentTime = { LocalTime(10, 15) },
+            onMessage = {},
+            onCalendar = {},
+        )
+    }
+
+    private fun editorState(
+        name: String = "Омега-3",
+        secondAmount: String = "2,5",
+    ): IntakeState {
+        val draft = newIntakeDraft(IntakeKind.SUPPLEMENT, name, today)
+        val twoTimes = addDraftTime(draft)!!
+        val edited = changeDraftAmount(twoTimes, twoTimes.times.last().id, secondAmount)
+        return IntakeState().apply {
+            openAdd()
+            openEditor(edited)
+        }
+    }
+
+    private val addScreens = listOf(
+        TestScreen.NORMAL,
+        TestScreen.NORMAL_DARK,
+        TestScreen.NARROW,
+        TestScreen.BIG_FONT,
+        TestScreen.LANDSCAPE,
+    )
+
+    @Test
+    fun intakeAddEmpty() = screenshots(
+        name = "intake-add-empty",
+        screens = addScreens,
+    ) {
+        AddContent(stateFactory = {
+            IntakeState().apply { openAdd() }
+        })
+    }
+
+    @Test
+    fun intakeAddWithResults() = screenshots(
+        name = "intake-add-results",
+        screens = addScreens,
+    ) {
+        AddContent(
+            items = listOf(
+                item(
+                    id = "i1",
+                    name = "Витамин D3",
+                    unit = DoseUnit.CAPSULE,
+                    meal = MealRelation.ANY,
+                    plans = listOf(plan()),
+                ),
+            ),
+            stateFactory = {
+                IntakeState().apply {
+                    openAdd()
+                    changeAddQuery("вит")
+                }
+            },
+        )
+    }
+
+    @Test
+    fun intakeAddNothing() = screenshots(
+        name = "intake-add-nothing",
+        screens = addScreens,
+    ) {
+        AddContent(stateFactory = {
+            IntakeState().apply {
+                openAdd()
+                changeAddQuery("аспирин")
+            }
+        })
+    }
+
+    @Test
+    fun intakeEditorTwoTimes() = screenshots(
+        name = "intake-editor",
+        screens = addScreens,
+    ) {
+        AddContent(stateFactory = { editorState() })
+    }
+
+    @Test
+    fun intakeEditorEnglish() = screenshots(
+        name = "intake-editor-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        AddContent(
+            language = "en",
+            stateFactory = { editorState(name = "Omega-3", secondAmount = "2.5") },
+        )
+    }
 }

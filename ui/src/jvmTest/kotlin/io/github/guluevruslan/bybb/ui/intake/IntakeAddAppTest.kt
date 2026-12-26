@@ -1,0 +1,926 @@
+package io.github.guluevruslan.bybb.ui.intake
+
+import androidx.compose.runtime.saveable.SaverScope
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsConfiguration
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Density
+import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
+import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.intake.CourseEnd
+import io.github.guluevruslan.bybb.core.intake.DoseUnit
+import io.github.guluevruslan.bybb.core.intake.IntakeItem
+import io.github.guluevruslan.bybb.core.intake.IntakeKind
+import io.github.guluevruslan.bybb.core.intake.IntakePlan
+import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
+import io.github.guluevruslan.bybb.core.intake.IntakeTime
+import io.github.guluevruslan.bybb.core.intake.MealRelation
+import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.schedule.Schedule
+import io.github.guluevruslan.bybb.data.NewProgram
+import io.github.guluevruslan.bybb.data.Program
+import io.github.guluevruslan.bybb.data.ProgramItem
+import io.github.guluevruslan.bybb.data.Workout
+import io.github.guluevruslan.bybb.data.WorkoutSet
+import io.github.guluevruslan.bybb.ui.AppScreen
+import io.github.guluevruslan.bybb.ui.AppState
+import io.github.guluevruslan.bybb.ui.BybbApp
+import io.github.guluevruslan.bybb.ui.ProgramActions
+import io.github.guluevruslan.bybb.ui.WorkoutActions
+import io.github.guluevruslan.bybb.ui.testing.click
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.withLocale
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+
+class IntakeAddAppTest {
+    private val ru = Locale.forLanguageTag("ru")
+    private val today = LocalDate(2026, 12, 24)
+    private val now = Instant.parse("2026-12-24T10:15:00Z")
+
+    private fun plan(
+        from: LocalDate = LocalDate(2026, 12, 1),
+        start: LocalDate = from,
+        repeat: IntakeRepeat = IntakeRepeat.EveryDay,
+        end: CourseEnd = CourseEnd.Never,
+        time: LocalTime = LocalTime(8, 0),
+        amountMilli: Int = 1000,
+    ) = IntakePlan(
+        from = from,
+        start = start,
+        repeat = repeat,
+        end = end,
+        times = listOf(IntakeTime(time, amountMilli)),
+    )
+
+    private fun item(
+        id: String = "i1",
+        name: String = "Железо",
+        kind: IntakeKind = IntakeKind.SUPPLEMENT,
+        unit: DoseUnit = DoseUnit.TABLET,
+        meal: MealRelation = MealRelation.ANY,
+        plans: List<IntakePlan> = listOf(plan()),
+    ) = IntakeItem(
+        id = id,
+        name = name,
+        kind = kind,
+        unit = unit,
+        meal = meal,
+        plans = plans,
+    )
+
+    private class FakeIntake(
+        initialItems: List<IntakeItem> = emptyList(),
+    ) {
+        val itemsFlow = MutableStateFlow(initialItems)
+        val calls = mutableListOf<String>()
+        var gate: CompletableDeferred<Unit>? = null
+        var failNext = false
+        private var nextId = 1
+
+        val source = IntakeSource(
+            items = itemsFlow,
+            records = { _, _ -> flowOf(emptyList()) },
+            mark = { error("Not used") },
+            saveItem = { item ->
+                calls += "save:${item.name}"
+                gate?.await()
+                if (failNext) {
+                    failNext = false
+                    throw IllegalStateException("Write failed")
+                }
+                val id = item.id.ifEmpty { "n${nextId++}" }
+                val saved = item.copy(id = id)
+                itemsFlow.value = itemsFlow.value.filterNot { it.id == id } + saved
+                id
+            },
+        )
+    }
+
+    private object NoProgramActions : ProgramActions {
+        override suspend fun create(new: NewProgram): String = error("Not used")
+        override suspend fun changeItems(
+            id: String,
+            change: (List<ProgramItem>) -> List<ProgramItem>,
+        ) = error("Not used")
+        override suspend fun change(
+            id: String,
+            name: String,
+            color: ProgramColor,
+            change: (List<ProgramItem>) -> List<ProgramItem>,
+        ) = error("Not used")
+        override suspend fun setSchedule(id: String, schedule: Schedule?) = error("Not used")
+        override suspend fun copy(id: String, name: String): String = error("Not used")
+        override suspend fun delete(id: String) = error("Not used")
+        override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) =
+            error("Not used")
+        override suspend fun restoreDay(programId: String, day: LocalDate) = error("Not used")
+    }
+
+    private object NoWorkoutActions : WorkoutActions {
+        override suspend fun start(programId: String): String = error("Not used")
+        override suspend fun finish(id: String) = error("Not used")
+        override suspend fun cancel(id: String) = error("Not used")
+        override suspend fun logSet(
+            itemId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ): String = error("Not used")
+        override suspend fun correctSet(
+            setId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ) = error("Not used")
+        override suspend fun deleteSet(setId: String) = error("Not used")
+        override suspend fun setDone(itemId: String, done: Boolean) = error("Not used")
+        override suspend fun extendRest(workoutId: String) = error("Not used")
+        override suspend fun skipRest(workoutId: String) = error("Not used")
+        override suspend fun startTimer(
+            itemId: String,
+            goalSeconds: Int,
+            meters: Int?,
+            warmUp: Boolean,
+        ) = error("Not used")
+        override suspend fun skipTimerPrep(itemId: String) = error("Not used")
+        override suspend fun cancelTimer(itemId: String) = error("Not used")
+        override suspend fun stopTimer(itemId: String): WorkoutSet? = error("Not used")
+        override suspend fun setPrep(itemId: String, seconds: Int) = error("Not used")
+        override suspend fun setExerciseNote(exerciseId: String, note: String) = error("Not used")
+        override suspend fun startActivity(itemId: String) = error("Not used")
+        override suspend fun pauseActivity(itemId: String) = error("Not used")
+        override suspend fun addActivityMinutes(itemId: String, minutes: Int) = error("Not used")
+        override suspend fun logActivity(itemId: String): WorkoutSet? = error("Not used")
+        override suspend fun setStart(workoutId: String, at: Instant) = error("Not used")
+        override suspend fun addItem(
+            workoutId: String,
+            exerciseId: String,
+            restSeconds: Int?,
+            weightStepGrams: Int?,
+            prepSeconds: Int?,
+            plannedMinutes: Int?,
+        ): String = error("Not used")
+        override suspend fun removeItem(itemId: String) = error("Not used")
+        override suspend fun moveItem(itemId: String, toIndex: Int) = error("Not used")
+        override suspend fun setNote(workoutId: String, note: String) = error("Not used")
+        override suspend fun deleteFinished(id: String) = error("Not used")
+        override suspend fun setFinishedMinutes(workoutId: String, minutes: Int) = error("Not used")
+        override suspend fun addFinishedItem(workoutId: String, exerciseId: String): String =
+            error("Not used")
+        override suspend fun addFinishedSet(
+            itemId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ) = error("Not used")
+        override suspend fun correctFinishedSet(
+            setId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ) = error("Not used")
+        override suspend fun setFinishedActivity(itemId: String, seconds: Int) = error("Not used")
+        override suspend fun deleteFinishedSet(setId: String): Boolean = error("Not used")
+    }
+
+    private class Clock {
+        private var time = 0L
+
+        fun render(scene: ImageComposeScene) {
+            time += 16_000_000L
+            scene.frame(time)
+        }
+
+        fun settle(scene: ImageComposeScene) = repeat(20) { render(scene) }
+
+        fun click(scene: ImageComposeScene, x: Float, y: Float) {
+            scene.click(x, y) { render(it) }
+        }
+    }
+
+    private inner class Harness(
+        val state: AppState = AppState().apply { openMenu() },
+        val intake: FakeIntake = FakeIntake(),
+    ) {
+        val clock = Clock()
+        private var pointerTime = 1_000L
+        val programs = MutableStateFlow(emptyList<Program>())
+        val ownExercises = MutableStateFlow(emptyList<CatalogExercise>())
+        val workout = MutableStateFlow<Workout?>(null)
+        val notes = MutableStateFlow<Map<String, String>>(emptyMap())
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = programs,
+                ownExercises = ownExercises,
+                workout = workout,
+                exerciseNotes = notes,
+                actions = NoProgramActions,
+                createExercise = { error("Not used") },
+                workoutActions = NoWorkoutActions,
+                today = today,
+                dark = false,
+                now = { now },
+                zone = TimeZone.UTC,
+                intakeSource = intake.source,
+            )
+        }
+
+        init {
+            repeat(3) { clock.render(scene) }
+        }
+
+        fun waitUntil(condition: () -> Boolean) {
+            repeat(160) {
+                if (condition()) return
+                clock.render(scene)
+            }
+            assertTrue(condition(), "Condition did not become true")
+        }
+
+        fun waitForContent() = waitUntil {
+            scene.nodes().any { node -> node.text().isNotEmpty() || node.description().isNotEmpty() }
+        }
+
+        fun settle() = clock.settle(scene)
+
+        fun close() = scene.closeFrames()
+
+        fun clickNode(node: SemanticsNode) {
+            val center = node.boundsInRoot.center
+            clock.click(scene, center.x, center.y)
+        }
+
+        fun clickText(text: String, prefix: Boolean = false) {
+            clickNode(scene.nodeByText(text, prefix))
+            clock.settle(scene)
+        }
+
+        fun clickRowPrefix(prefix: String) {
+            clickNode(scene.nodeByClickableTextPrefix(prefix))
+            clock.settle(scene)
+        }
+
+        fun clickTab(label: String) {
+            clickNode(scene.tab(label))
+            clock.settle(scene)
+        }
+
+        fun clickDescription(description: String) {
+            clickNode(scene.nodeByDescription(description))
+            clock.settle(scene)
+        }
+
+        fun setText(description: String, text: String) {
+            val node = scene.nodeByDescription(description)
+            val result = node.config[SemanticsActions.SetText].action?.invoke(AnnotatedString(text))
+            assertTrue(result == true, "Could not set the text of $description")
+            clock.render(scene)
+        }
+
+        fun openFromMenu() {
+            waitForContent()
+            clock.settle(scene)
+            clickTab("Меню")
+            waitUntil { scene.hasClickableTextPrefix("БАДы и препараты") }
+            clock.settle(scene)
+            clickRowPrefix("БАДы и препараты Список")
+            waitUntil { state.screen == AppScreen.Intakes }
+            waitUntil { scene.nodes().any { it.role() == Role.Tab && it.text() == "Меню" } }
+            clock.settle(scene)
+        }
+
+        private fun press(position: androidx.compose.ui.geometry.Offset, waitMs: Long = 50) {
+            pointerTime += waitMs
+            scene.sendPointerEvent(PointerEventType.Press, position, timeMillis = pointerTime)
+            clock.render(scene)
+        }
+
+        private fun release(position: androidx.compose.ui.geometry.Offset, waitMs: Long = 100) {
+            pointerTime += waitMs
+            scene.sendPointerEvent(PointerEventType.Release, position, timeMillis = pointerTime)
+            clock.render(scene)
+        }
+
+        fun dragWheel(label: String, rows: Float) {
+            val bounds = scene.nodeByDescription(label).boundsInRoot
+            val start = bounds.center
+            val end = androidx.compose.ui.geometry.Offset(start.x, start.y - rows * 48f)
+            press(start)
+            val steps = maxOf(2, kotlin.math.round(kotlin.math.abs(rows) * 2f).toInt())
+            for (step in 1..steps) {
+                val fraction = step.toFloat() / steps
+                val position = androidx.compose.ui.geometry.Offset(
+                    start.x,
+                    start.y + (end.y - start.y) * fraction,
+                )
+                pointerTime += 100
+                scene.sendPointerEvent(PointerEventType.Move, position, timeMillis = pointerTime)
+                clock.render(scene)
+            }
+            pointerTime += 300
+            scene.sendPointerEvent(PointerEventType.Move, end, timeMillis = pointerTime)
+            clock.render(scene)
+            release(end, waitMs = 200)
+            clock.settle(scene)
+        }
+    }
+
+    private fun ImageComposeScene.nodes(): List<SemanticsNode> {
+        val result = mutableListOf<SemanticsNode>()
+        fun visit(node: SemanticsNode) {
+            result += node
+            node.children.forEach(::visit)
+        }
+        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+        return result
+    }
+
+    private fun SemanticsNode.text(): String =
+        if (SemanticsProperties.Text in config) {
+            config[SemanticsProperties.Text].joinToString(" ") { it.text }
+        } else {
+            ""
+        }
+
+    private fun SemanticsNode.description(): String =
+        if (SemanticsProperties.ContentDescription in config) {
+            config[SemanticsProperties.ContentDescription].joinToString(" ")
+        } else {
+            ""
+        }
+
+    private fun SemanticsNode.role(): Role? =
+        if (SemanticsProperties.Role in config) config[SemanticsProperties.Role] else null
+
+    private fun <T> SemanticsConfiguration.valueOrNull(key: SemanticsPropertyKey<T>): T? =
+        if (key in this) this[key] else null
+
+    private fun ImageComposeScene.tab(label: String): SemanticsNode =
+        nodes().firstOrNull { node ->
+            node.text() == label &&
+                SemanticsProperties.Selected in node.config &&
+                node.config.valueOrNull(SemanticsProperties.Role) == Role.Tab &&
+                node.boundsInRoot.width > 0f &&
+                node.boundsInRoot.height > 0f
+        } ?: error("Tab '$label' was not found")
+
+    private fun ImageComposeScene.nodeByText(text: String, prefix: Boolean = false): SemanticsNode =
+        nodes().firstOrNull { node ->
+            val value = node.text()
+            (if (prefix) value.startsWith(text) else value == text) &&
+                node.boundsInRoot.width > 0f &&
+                node.boundsInRoot.height > 0f
+        } ?: error("Node '$text' was not found")
+
+    private fun ImageComposeScene.nodeByClickableTextPrefix(prefix: String): SemanticsNode =
+        nodes().firstOrNull { node ->
+            SemanticsActions.OnClick in node.config &&
+                node.text().startsWith(prefix) &&
+                node.boundsInRoot.width > 0f &&
+                node.boundsInRoot.height > 0f
+        } ?: error("Clickable node '$prefix' was not found")
+
+    private fun ImageComposeScene.nodeByDescription(description: String): SemanticsNode =
+        nodes().firstOrNull { node ->
+            node.description() == description &&
+                node.boundsInRoot.width > 0f &&
+                node.boundsInRoot.height > 0f
+        } ?: error("Node with description '$description' was not found")
+
+    private fun ImageComposeScene.hasText(text: String): Boolean =
+        nodes().any { node ->
+            node.text() == text && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+        }
+
+    private fun ImageComposeScene.hasTextPrefix(prefix: String): Boolean =
+        nodes().any { node ->
+            node.text().startsWith(prefix) &&
+                node.boundsInRoot.width > 0f &&
+                node.boundsInRoot.height > 0f
+        }
+
+    private fun ImageComposeScene.hasClickableTextPrefix(prefix: String): Boolean =
+        nodes().any { node ->
+            node.text().startsWith(prefix) &&
+                SemanticsActions.OnClick in node.config &&
+                node.boundsInRoot.width > 0f &&
+                node.boundsInRoot.height > 0f
+        }
+
+    @Test
+    fun searchAndAddOmegaThree(): Unit = withLocale(ru) {
+        val h = Harness()
+        try {
+            h.openFromMenu()
+            h.waitForContent()
+            h.clickText("Добавить")
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+            assertTrue(h.scene.hasText("Что добавить"))
+            assertTrue(h.scene.hasText("Частые БАДы"))
+            assertTrue(h.scene.hasText("Лекарство Впишите название сами"))
+            assertTrue(h.scene.hasText("Противозачаточные Готовые схемы или свои"))
+            assertFalse(h.scene.nodes().any { it.role() == Role.Tab })
+
+            h.clickRowPrefix("Омега-3")
+            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
+            h.settle()
+            assertEquals(
+                "Омега-3",
+                h.scene.nodeByDescription("Название")
+                    .config[SemanticsProperties.EditableText].text,
+            )
+            assertTrue(h.scene.hasText("Дозировка"))
+            assertTrue(h.scene.hasText("Приёмы в день"))
+            assertTrue(h.scene.hasText("08:00"))
+            assertTrue(h.scene.hasTextPrefix("Повторять Каждый день"))
+            assertTrue(h.scene.hasTextPrefix("Как долго принимать Без конца"))
+            assertTrue(h.scene.hasText("Еда"))
+            assertFalse(h.scene.nodes().any { it.role() == Role.Tab })
+
+            h.clickText("Сохранить")
+            h.waitUntil { h.intake.calls.size == 1 }
+            h.waitUntil { h.state.intake.page == IntakePage.DAY }
+            h.waitUntil { h.scene.hasText("Омега-3") }
+            h.settle()
+
+            val saved = h.intake.itemsFlow.value.single()
+            assertEquals("Омега-3", saved.name)
+            assertEquals(IntakeKind.SUPPLEMENT, saved.kind)
+            assertEquals(DoseUnit.CAPSULE, saved.unit)
+            assertEquals(MealRelation.ANY, saved.meal)
+            val savedPlan = saved.plans.single()
+            assertEquals(today, savedPlan.from)
+            assertEquals(today, savedPlan.start)
+            assertEquals(IntakeRepeat.EveryDay, savedPlan.repeat)
+            assertEquals(CourseEnd.Never, savedPlan.end)
+            assertEquals(listOf(IntakeTime(LocalTime(8, 0), 1000)), savedPlan.times)
+            assertTrue(h.scene.nodes().any { it.role() == Role.Tab })
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun typedSupplementAndMedicine(): Unit = withLocale(ru) {
+        val existing = item(id = "old", name = "Аспирин", kind = IntakeKind.MEDICINE)
+        val h = Harness(intake = FakeIntake(initialItems = listOf(existing)))
+        try {
+            h.openFromMenu()
+            h.waitForContent()
+            h.waitUntil { h.scene.hasText("Аспирин") }
+            h.settle()
+            h.clickText("Добавить")
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+
+            // The medicine row opens the editor with an empty name and the tablet unit.
+            h.clickRowPrefix("Лекарство Впишите")
+            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
+            h.settle()
+            assertEquals(
+                "",
+                h.scene.nodeByDescription("Название")
+                    .config[SemanticsProperties.EditableText].text,
+            )
+            assertEquals(IntakeKind.MEDICINE, h.state.intake.editor?.kind)
+            assertEquals(DoseUnit.TABLET, h.state.intake.editor?.unit)
+            assertTrue(h.scene.hasText("Введите название"))
+            h.clickText("Что добавить")
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+
+            // Birth control opens only the message for now.
+            h.clickRowPrefix("Противозачаточные Готовые")
+            h.waitUntil { h.scene.hasText("Этот экран ещё не готов") }
+            repeat(220) { h.clock.render(h.scene) }
+            h.waitUntil { !h.scene.hasText("Этот экран ещё не готов") }
+
+            // Search offers supplement and medicine with the trimmed typed name.
+            h.setText("Название", "  Аспирин  ")
+            h.waitUntil { h.state.intake.addQuery == "  Аспирин  " }
+            h.settle()
+            assertTrue(h.scene.hasText("Уже в вашем списке"))
+            assertTrue(h.scene.hasText("Аспирин"))
+            assertTrue(h.scene.hasText("Среди готовых ничего нет"))
+            assertTrue(h.scene.hasText("Добавить БАД «Аспирин»"))
+            assertTrue(h.scene.hasText("Добавить лекарство «Аспирин»"))
+
+            h.clickText("Добавить БАД «Аспирин»")
+            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
+            h.settle()
+            assertEquals("Аспирин", h.state.intake.editor?.name)
+            assertEquals(IntakeKind.SUPPLEMENT, h.state.intake.editor?.kind)
+            assertEquals(DoseUnit.CAPSULE, h.state.intake.editor?.unit)
+            assertEquals("1", h.state.intake.editor?.times?.single()?.amount)
+            h.clickText("Сохранить")
+            h.waitUntil { h.intake.calls.size == 1 }
+            h.waitUntil { h.state.intake.page == IntakePage.DAY }
+            h.settle()
+
+            h.clickText("Добавить")
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+            assertTrue(h.scene.hasText("Частые БАДы"))
+            h.setText("Название", "  Аспирин  ")
+            h.waitUntil { h.state.intake.addQuery == "  Аспирин  " }
+            h.settle()
+            h.clickText("Добавить лекарство «Аспирин»")
+            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
+            h.settle()
+            assertEquals("Аспирин", h.state.intake.editor?.name)
+            assertEquals(IntakeKind.MEDICINE, h.state.intake.editor?.kind)
+            assertEquals(DoseUnit.TABLET, h.state.intake.editor?.unit)
+            h.clickText("Сохранить")
+            h.waitUntil { h.intake.calls.size == 2 }
+            h.waitUntil { h.state.intake.page == IntakePage.DAY }
+            h.settle()
+
+            val saved = h.intake.itemsFlow.value
+            assertEquals(3, saved.size)
+            val supplement = saved.first { it.kind == IntakeKind.SUPPLEMENT }
+            assertEquals("Аспирин", supplement.name)
+            assertEquals(DoseUnit.CAPSULE, supplement.unit)
+            val medicine = saved.first { it.id != "old" && it.kind == IntakeKind.MEDICINE }
+            assertEquals("Аспирин", medicine.name)
+            assertEquals(DoseUnit.TABLET, medicine.unit)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun searchResultsHideTheExactActions(): Unit = withLocale(ru) {
+        val h = Harness()
+        try {
+            h.openFromMenu()
+            h.waitForContent()
+            h.clickText("Добавить")
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+            h.setText("Название", "Омега-3")
+            h.waitUntil { h.state.intake.addQuery == "Омега-3" }
+            h.settle()
+            assertTrue(h.scene.hasText("Омега-3"))
+            assertFalse(h.scene.hasText("Добавить БАД «Омега-3»"))
+            assertFalse(h.scene.hasText("Добавить лекарство «Омега-3»"))
+
+            h.setText("Название", "омега")
+            h.waitUntil { h.state.intake.addQuery == "омега" }
+            h.settle()
+            assertTrue(h.scene.hasText("Омега-3"))
+            assertTrue(h.scene.hasText("Добавить БАД «омега»"))
+            assertTrue(h.scene.hasText("Добавить лекарство «омега»"))
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun unsavedSheetBlocksDiscardsAndSaves(): Unit = withLocale(ru) {
+        val h = Harness()
+        try {
+            h.openFromMenu()
+            h.waitForContent()
+            h.clickText("Добавить")
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+            h.clickRowPrefix("Омега-3")
+            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
+            h.settle()
+
+            // A blank name blocks saving and shows the hint under the button.
+            h.setText("Название", "   ")
+            h.waitUntil { h.state.intake.editor?.nameBlank == true }
+            h.settle()
+            assertTrue(h.scene.hasText("Введите название"))
+            h.clickText("Что добавить")
+            h.waitUntil { h.state.intake.editorAsk }
+            h.settle()
+            assertTrue(h.scene.hasText("Сохранить изменения?"))
+            assertTrue(h.scene.hasText("Введите название"))
+            assertTrue(h.scene.hasText("Не сохранять"))
+            assertTrue(h.scene.hasText("Вернуться"))
+            assertFalse(h.scene.hasText("Дозировка"))
+            h.clickText("Вернуться")
+            h.waitUntil { !h.state.intake.editorAsk }
+            h.settle()
+            assertTrue(h.scene.hasText("Дозировка"))
+            assertEquals("   ", h.state.intake.editor?.name)
+
+            // A valid changed draft shows its name and can be saved or discarded.
+            h.setText("Название", "Омега-3 новая")
+            h.waitUntil { h.state.intake.editor?.name == "Омега-3 новая" }
+            h.settle()
+            h.clickText("Что добавить")
+            h.waitUntil { h.state.intake.editorAsk }
+            h.settle()
+            assertTrue(h.scene.hasText("Сохранить изменения?"))
+            assertTrue(h.scene.hasText("Омега-3 новая"))
+            assertTrue(h.scene.hasText("Не сохранять"))
+            assertTrue(h.scene.hasText("Сохранить"))
+            assertFalse(h.scene.hasText("Проверьте дозу"))
+            h.state.back()
+            h.waitUntil { !h.state.intake.editorAsk }
+            h.settle()
+
+            // An invalid dose blocks saving with its own line.
+            h.setText("Доза в 08:00", "")
+            h.waitUntil { h.state.intake.editor?.doseInvalid == true }
+            h.settle()
+            h.clickText("Что добавить")
+            h.waitUntil { h.state.intake.editorAsk }
+            h.settle()
+            assertTrue(h.scene.hasText("Проверьте дозу"))
+            assertTrue(h.scene.hasText("Не сохранять"))
+            assertFalse(h.scene.hasText("Сохранить"))
+            h.clickText("Не сохранять")
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+            assertTrue(h.intake.calls.isEmpty())
+
+            // Save straight from the sheet.
+            h.clickRowPrefix("Омега-3")
+            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
+            h.settle()
+            h.setText("Название", "Омега-3 новая")
+            h.waitUntil { h.state.intake.editor?.name == "Омега-3 новая" }
+            h.settle()
+            h.clickText("Что добавить")
+            h.waitUntil { h.state.intake.editorAsk }
+            h.settle()
+            h.clickText("Сохранить")
+            h.waitUntil { h.intake.calls.size == 1 }
+            h.waitUntil { h.state.intake.page == IntakePage.DAY }
+            h.settle()
+            assertEquals("Омега-3 новая", h.intake.itemsFlow.value.single().name)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun twoTapsSaveOnceAndFailureKeepsInput(): Unit = withLocale(ru) {
+        val gate = FakeIntake()
+        gate.gate = CompletableDeferred()
+        val h = Harness(intake = gate)
+        try {
+            h.openFromMenu()
+            h.waitForContent()
+            h.clickText("Добавить")
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+            h.clickRowPrefix("Омега-3")
+            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
+            h.settle()
+            val node = h.scene.nodeByText("Сохранить")
+            val center = node.boundsInRoot.center
+            h.clock.click(h.scene, center.x, center.y)
+            h.clock.render(h.scene)
+            h.clock.click(h.scene, center.x, center.y)
+            h.clock.render(h.scene)
+            h.waitUntil { gate.calls.size == 1 }
+            assertEquals(1, gate.calls.size)
+            assertEquals(IntakePage.EDITOR, h.state.intake.page)
+            gate.gate?.complete(Unit)
+            h.waitUntil { h.state.intake.page == IntakePage.DAY }
+            h.settle()
+            assertEquals(1, gate.calls.size)
+            assertEquals(1, gate.itemsFlow.value.size)
+        } finally {
+            h.close()
+        }
+
+        val failing = FakeIntake()
+        failing.failNext = true
+        val f = Harness(intake = failing)
+        try {
+            f.openFromMenu()
+            f.waitForContent()
+            f.clickText("Добавить")
+            f.waitUntil { f.state.intake.page == IntakePage.ADD }
+            f.settle()
+            f.clickRowPrefix("Омега-3")
+            f.waitUntil { f.state.intake.page == IntakePage.EDITOR }
+            f.settle()
+            f.setText("Название", "Омега-3 новая")
+            f.waitUntil { f.state.intake.editor?.name == "Омега-3 новая" }
+            f.settle()
+            f.clickText("Сохранить")
+            f.waitUntil { f.scene.hasText("Не удалось сохранить изменения") }
+            assertTrue(failing.itemsFlow.value.isEmpty())
+            assertFalse(f.state.intake.saving)
+            assertEquals(IntakePage.EDITOR, f.state.intake.page)
+            assertEquals("Омега-3 новая", f.state.intake.editor?.name)
+            assertEquals(
+                "Омега-3 новая",
+                f.scene.nodeByDescription("Название")
+                    .config[SemanticsProperties.EditableText].text,
+            )
+            f.settle()
+            f.clickText("Сохранить")
+            f.waitUntil { f.state.intake.page == IntakePage.DAY }
+            f.settle()
+            assertEquals(2, failing.calls.size)
+            assertEquals("Омега-3 новая", failing.itemsFlow.value.single().name)
+        } finally {
+            f.close()
+        }
+    }
+
+    @Test
+    fun usedItemOpensStoredEditorWithLockedUnit(): Unit = withLocale(ru) {
+        val stored = item(
+            id = "i1",
+            name = "Железо",
+            kind = IntakeKind.SUPPLEMENT,
+            unit = DoseUnit.TABLET,
+            plans = listOf(plan(from = LocalDate(2026, 12, 1), start = LocalDate(2026, 12, 1))),
+        )
+        val h = Harness(intake = FakeIntake(initialItems = listOf(stored)))
+        try {
+            h.openFromMenu()
+            h.waitForContent()
+            h.waitUntil { h.scene.hasText("Железо") }
+            h.settle()
+            h.clickText("Добавить")
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+            h.setText("Название", "желез")
+            h.waitUntil { h.state.intake.addQuery == "желез" }
+            h.settle()
+            assertTrue(h.scene.hasText("Уже в вашем списке"))
+            assertTrue(h.scene.hasText("Железо"))
+            h.clickRowPrefix("Железо")
+            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
+            h.settle()
+            assertEquals("i1", h.state.intake.editor?.itemId)
+            assertEquals(
+                "Железо",
+                h.scene.nodeByDescription("Название")
+                    .config[SemanticsProperties.EditableText].text,
+            )
+            assertTrue(
+                h.scene.hasText(
+                    "Единицу нельзя сменить: на ней держится история. Добавьте препарат заново.",
+                ),
+            )
+            val tablets = h.scene.nodeByText("Таблетки")
+            assertEquals(true, tablets.config.valueOrNull(SemanticsProperties.Selected) ?: false)
+            assertTrue(SemanticsProperties.Disabled in tablets.config)
+            assertFalse(SemanticsActions.OnClick in tablets.config)
+            val capsules = h.scene.nodeByText("Капсулы")
+            assertTrue(SemanticsProperties.Disabled in capsules.config)
+            assertEquals(
+                false,
+                capsules.config.valueOrNull(SemanticsProperties.Selected) ?: false,
+            )
+
+            // Changing only the name keeps the stored plan and returns to the add page.
+            h.setText("Название", "Железо новое")
+            h.waitUntil { h.state.intake.editor?.name == "Железо новое" }
+            h.settle()
+            h.clickText("Сохранить")
+            h.waitUntil { h.intake.calls.size == 1 }
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.waitUntil { h.intake.itemsFlow.value.single().name == "Железо новое" }
+            h.settle()
+            val saved = h.intake.itemsFlow.value.single()
+            assertEquals("i1", saved.id)
+            assertEquals(stored.plans, saved.plans)
+            assertEquals(DoseUnit.TABLET, saved.unit)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun editorTimeSheetAddsChangesAndRemovesTimes(): Unit = withLocale(ru) {
+        val h = Harness()
+        try {
+            h.openFromMenu()
+            h.waitForContent()
+            h.clickText("Добавить")
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+            h.clickRowPrefix("Омега-3")
+            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
+            h.settle()
+            h.clickText("Ещё приём")
+            h.waitUntil { h.state.intake.editor?.times?.size == 2 }
+            h.settle()
+            assertEquals(
+                listOf(LocalTime(8, 0), LocalTime(14, 0)),
+                h.state.intake.editor?.times?.map { it.time },
+            )
+            assertTrue(h.scene.hasText("14:00"))
+
+            // Choosing a time that is already there shows the error and keeps the sheet.
+            h.clickText("08:00")
+            h.waitUntil { h.state.intake.editorTimeId != null }
+            h.settle()
+            h.dragWheel("Часы", rows = 6f)
+            h.clickText("Готово")
+            h.waitUntil { h.state.intake.editorTimeError }
+            h.settle()
+            assertTrue(h.scene.hasText("Это время уже есть"))
+            assertNotNull(h.state.intake.editorTimeId)
+
+            // A free time closes the sheet.
+            h.dragWheel("Часы", rows = 1f)
+            h.clickText("Готово")
+            h.waitUntil { h.state.intake.editorTimeId == null }
+            h.settle()
+            assertFalse(h.scene.hasText("Это время уже есть"))
+            assertEquals(
+                setOf(LocalTime(14, 0), LocalTime(15, 0)),
+                h.state.intake.editor?.times?.map { it.time }?.toSet(),
+            )
+
+            // Remove one of two times from its TimeSheet.
+            h.clickText("15:00")
+            h.waitUntil { h.state.intake.editorTimeId != null }
+            h.settle()
+            assertTrue(h.scene.hasText("Удалить приём"))
+            h.clickText("Удалить приём")
+            h.waitUntil { h.state.intake.editor?.times?.size == 1 }
+            h.settle()
+            assertNull(h.state.intake.editorTimeId)
+            assertEquals(
+                listOf(LocalTime(14, 0)),
+                h.state.intake.editor?.times?.map { it.time },
+            )
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun restoreInTheMiddleKeepsPageQueryAndDraft(): Unit = withLocale(ru) {
+        val h = Harness()
+        try {
+            h.openFromMenu()
+            h.waitForContent()
+            h.clickText("Добавить")
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+            h.setText("Название", "вит")
+            h.waitUntil { h.state.intake.addQuery == "вит" }
+            h.settle()
+            h.clickRowPrefix("Витамин D3")
+            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
+            h.settle()
+            h.setText("Название", "Витамин D3 новая")
+            h.waitUntil { h.state.intake.editor?.name == "Витамин D3 новая" }
+            h.settle()
+            h.clickText("Ещё приём")
+            h.waitUntil { h.state.intake.editor?.times?.size == 2 }
+            h.settle()
+
+            val saved = with(AppState.Saver) {
+                with(SaverScope { true }) { save(h.state) }
+            }
+            val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved) as List<*>))
+            assertEquals(AppScreen.Intakes, restored.screen)
+            assertEquals(IntakePage.EDITOR, restored.intake.page)
+            assertEquals(
+                listOf(IntakePage.DAY, IntakePage.ADD, IntakePage.EDITOR),
+                restored.intake.pages,
+            )
+            assertEquals("вит", restored.intake.addQuery)
+            val draft = assertNotNull(restored.intake.editor)
+            assertEquals("Витамин D3 новая", draft.name)
+            assertEquals(IntakeKind.SUPPLEMENT, draft.kind)
+            assertEquals(
+                listOf(LocalTime(8, 0), LocalTime(14, 0)),
+                draft.times.map { it.time },
+            )
+            assertTrue(draft.changed)
+        } finally {
+            h.close()
+        }
+    }
+}

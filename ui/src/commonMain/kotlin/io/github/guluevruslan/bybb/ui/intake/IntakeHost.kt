@@ -11,10 +11,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
+import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.IntakeMark
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
 import io.github.guluevruslan.bybb.core.intake.IntakeStatus
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_add_title
+import io.github.guluevruslan.bybb.ui.generated.resources.menu_supplements
 import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.screen_not_ready
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -33,7 +36,7 @@ private data class DayRecords(
 
 /**
  * The host of the intake screens: collects the items and the records of the opened day,
- * runs the writes and shows the day with the sheet of one intake above it.
+ * runs the writes and shows the day, the add page or the editor with the sheets above.
  */
 @Composable
 fun IntakeHost(
@@ -50,6 +53,8 @@ fun IntakeHost(
     val scope = rememberCoroutineScope()
     val notReady = stringResource(Res.string.screen_not_ready)
     val saveFailed = stringResource(Res.string.save_changes_failed)
+    val addTitle = stringResource(Res.string.intake_add_title)
+    val menuTitle = stringResource(Res.string.menu_supplements)
 
     val itemsFlow = remember(source) {
         source.items.map<List<IntakeItem>, List<IntakeItem>?> { it }
@@ -185,50 +190,156 @@ fun IntakeHost(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize().background(colors.background)) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    if (sheet != null && sheetView != null) {
-                        Modifier.clearAndSetSemantics {}
-                    } else {
-                        Modifier
-                    },
-                ),
-        ) {
-            IntakeDayScreen(
-                view = view,
-                contentReady = contentReady,
-                onPrevious = { state.previous(today) },
-                onNext = { state.next(today) },
-                onMyList = { onMessage(notReady) },
-                onCalendar = onCalendar,
-                onAdd = { onMessage(notReady) },
-                onRow = ::openSheet,
-                onMark = ::toggleMark,
-                onTakeAll = ::takeAll,
-            )
+    fun saveEditor() {
+        val draft = state.editor ?: return
+        if (!draft.canSave) return
+        if (!state.beginWrite()) return
+        val stored = draft.itemId?.let { id -> items.firstOrNull { it.id == id } }
+        val item = runCatching { toItem(draft, stored, today) }.getOrNull()
+        if (item == null) {
+            state.endWrite()
+            return
         }
-        if (sheet != null && sheetView != null) {
-            IntakeMarkSheet(
-                view = sheetView,
-                draft = sheet,
-                saving = state.saving,
-                onClose = state::closeSheet,
-                onAmount = state::changeAmount,
-                onStep = { direction ->
-                    state.changeAmount(
-                        stepIntakeAmount(sheet.amount, sheetView.unit, direction, language),
+        scope.launch {
+            try {
+                source.saveItem(item)
+                state.finishEditor()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                onMessage(saveFailed)
+            } finally {
+                state.endWrite()
+            }
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize().background(colors.background)) {
+        when (state.page) {
+            IntakePage.DAY -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (sheet != null && sheetView != null) {
+                                Modifier.clearAndSetSemantics {}
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
+                    IntakeDayScreen(
+                        view = view,
+                        contentReady = contentReady,
+                        onPrevious = { state.previous(today) },
+                        onNext = { state.next(today) },
+                        onMyList = { onMessage(notReady) },
+                        onCalendar = onCalendar,
+                        onAdd = { state.openAdd() },
+                        onRow = ::openSheet,
+                        onMark = ::toggleMark,
+                        onTakeAll = ::takeAll,
                     )
-                },
-                onOpenTime = state::openTime,
-                onCloseTime = state::closeTime,
-                onTime = { hour, minute -> state.setTakenAt(LocalTime(hour, minute)) },
-                onTaken = { confirmTaken(sheet, sheetView) },
-                onSkip = { confirmSkip(sheet, sheetView) },
-                onUnmark = { clearSheetMark(sheet) },
-            )
+                }
+                if (sheet != null && sheetView != null) {
+                    IntakeMarkSheet(
+                        view = sheetView,
+                        draft = sheet,
+                        saving = state.saving,
+                        onClose = state::closeSheet,
+                        onAmount = state::changeAmount,
+                        onStep = { direction ->
+                            state.changeAmount(
+                                stepIntakeAmount(sheet.amount, sheetView.unit, direction, language),
+                            )
+                        },
+                        onOpenTime = state::openTime,
+                        onCloseTime = state::closeTime,
+                        onTime = { hour, minute -> state.setTakenAt(LocalTime(hour, minute)) },
+                        onTaken = { confirmTaken(sheet, sheetView) },
+                        onSkip = { confirmSkip(sheet, sheetView) },
+                        onUnmark = { clearSheetMark(sheet) },
+                    )
+                }
+            }
+
+            IntakePage.ADD -> {
+                IntakeAddScreen(
+                    items = items,
+                    query = state.addQuery,
+                    language = language,
+                    onBack = { state.back() },
+                    onQuery = state::changeAddQuery,
+                    onMedicine = {
+                        state.openEditor(
+                            newIntakeDraft(IntakeKind.MEDICINE, "", today),
+                        )
+                    },
+                    onContraceptive = { onMessage(notReady) },
+                    onCommon = { entry ->
+                        state.openEditor(
+                            newIntakeDraft(
+                                kind = IntakeKind.SUPPLEMENT,
+                                name = commonSupplementName(entry, language),
+                                today = today,
+                                unit = entry.unit,
+                            ),
+                        )
+                    },
+                    onUsed = { item ->
+                        state.openEditor(intakeDraftFromItem(item, today, language))
+                    },
+                    onAddSupplement = { query ->
+                        state.openEditor(
+                            newIntakeDraft(IntakeKind.SUPPLEMENT, query, today),
+                        )
+                    },
+                    onAddMedicine = { query ->
+                        state.openEditor(
+                            newIntakeDraft(IntakeKind.MEDICINE, query, today),
+                        )
+                    },
+                )
+            }
+
+            IntakePage.EDITOR -> {
+                val draft = state.editor
+                if (draft != null) {
+                    val previous = state.pages.dropLast(1).lastOrNull()
+                    val backLabel = if (draft.itemId == null || previous == IntakePage.ADD) {
+                        addTitle
+                    } else {
+                        menuTitle
+                    }
+                    IntakeEditorScreen(
+                        draft = draft,
+                        backLabel = backLabel,
+                        today = today,
+                        language = language,
+                        saving = state.saving,
+                        timeOpenId = state.editorTimeId,
+                        timeError = state.editorTimeError,
+                        askOpen = state.editorAsk,
+                        onBack = { state.back() },
+                        onName = state::changeEditorName,
+                        onUnit = state::changeEditorUnit,
+                        onAmount = state::changeEditorAmount,
+                        onAddTime = state::addEditorTime,
+                        onOpenTime = state::openEditorTime,
+                        onRemoveTime = state::removeEditorTime,
+                        onCloseTime = state::closeEditorTime,
+                        onSetTime = { hour, minute -> state.setEditorTime(hour, minute) },
+                        onMeal = state::changeEditorMeal,
+                        onNotReady = { onMessage(notReady) },
+                        onSave = {
+                            state.closeEditorAsk()
+                            saveEditor()
+                        },
+                        onDiscard = state::discardEditor,
+                        onStay = state::closeEditorAsk,
+                    )
+                }
+            }
         }
     }
 }
