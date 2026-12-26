@@ -138,7 +138,7 @@ the app only asks whether it was taken or skipped and points to the leaflet and 
   at least 15. "Taken", "Skip" or the next intake stops the repeats. Every item can override the mode of the settings.
 - At night, 23:00 to 08:00, repeats are silent unless the person chooses otherwise for the item. The reminder at the planned time itself comes.
 - The lock screen shows "Time to take" without a name by default; an item can be set to show its name.
-- (proposal, not answered yet) Empty pills are reminded of like the others; in a break without pills it is silent until the new pack.
+- Empty pills are reminded of like ordinary ones. A break without pills is silent; the only notification is at the start of the new pack.
 
 **Notification settings** (user, 26 December 2026): the page Settings, App, Notifications groups all notifications, so that a person can switch off
 workouts and keep supplements. The groups are collapsible (user): a heading with a main switch and a state ("1 of 2 on"), inside a switch for each kind.
