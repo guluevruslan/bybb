@@ -10,6 +10,7 @@ import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.data.FoodDay
 import io.github.guluevruslan.bybb.data.FoodLogEntry
+import io.github.guluevruslan.bybb.data.OwnProduct
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -604,5 +605,46 @@ class FoodDiaryMappingTest {
         assertEquals(listOf("Завтрак", "Обед"), view.plannedMeals)
         assertEquals(listOf("Завтрак", "Обед", "Поздний ужин"), view.usedMeals)
         assertEquals(DiaryMealState.FILLED, view.meals.last().state)
+    }
+
+    @Test
+    fun diaryLinesTakeTheBrandOnlyFromOwnProducts() {
+        val entries = listOf(
+            entry("a", today, "Обед", "Кетчуп", grams(100), 1010, 10, 1, 274, 0, "own:1", "Heinz"),
+            entry("b", today, "Обед", "Яйцо", grams(100), 1550, 126, 106, 11, 1, "egg-boiled", "варёное"),
+            entry("c", today, "Обед", "Салат", grams(100), 1000, 100, 50, 100, 2, "dish:1", "Heinz"),
+            entry("d", today, "Обед", "Кетчуп", grams(100), 1010, 10, 1, 274, 3, "own:99", "Heinz"),
+            entry("e", today, "Обед", "Кетчуп Heinz", grams(100), 1010, 10, 1, 274, 4, null, "Heinz"),
+        )
+        val view = diaryView(
+            day = today,
+            today = today,
+            data = day(today, entries),
+            norm = null,
+            mealLists = emptyList(),
+            plainMeals = listOf("Завтрак", "Обед"),
+            previous = null,
+            products = listOf(
+                OwnProduct(
+                    id = "own:1",
+                    name = "Кетчуп",
+                    nutrients = Nutrients(1010, 10, 1, 274),
+                    brand = "Heinz",
+                ),
+            ),
+            dishes = emptyList(),
+            language = "ru",
+        )
+        val lines = view.meals.single { it.name == "Обед" }.entries.associateBy { it.id }
+        assertEquals("Кетчуп Heinz", lines.getValue("a").name)
+        assertEquals("Heinz", lines.getValue("a").brand)
+        assertEquals("Яйцо варёное", lines.getValue("b").name)
+        assertNull(lines.getValue("b").brand)
+        assertEquals("Салат Heinz", lines.getValue("c").name)
+        assertNull(lines.getValue("c").brand)
+        assertEquals("Кетчуп Heinz", lines.getValue("d").name)
+        assertEquals("Heinz", lines.getValue("d").brand)
+        assertEquals("Кетчуп Heinz", lines.getValue("e").name)
+        assertNull(lines.getValue("e").brand)
     }
 }

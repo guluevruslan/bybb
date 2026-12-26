@@ -463,6 +463,88 @@ class FoodAddMappingTest {
     }
 
     @Test
+    fun changeFoodUnitKeepsNumberBetweenUnitsAndConvertsWeights(): Unit {
+        val partial = FoodUnit(FoodUnitKind.PART, 5000)
+        val units = listOf(
+            FoodUnit(FoodUnitKind.TEASPOON, 50),
+            FoodUnit(FoodUnitKind.TABLESPOON, 160),
+            FoodUnit(FoodUnitKind.PIECE, 550),
+            FoodUnit(FoodUnitKind.GLASS, 2000),
+            partial,
+            FoodUnit.GRAM,
+        )
+        val paste = FoodBase.find("tomato-paste")!!.units
+        val almonds = FoodBase.find("almonds")!!.units
+
+        // The same unit never changes the text.
+        assertEquals("2,5", changeFoodUnit(units, FoodUnitKind.TEASPOON, "2,5", FoodUnitKind.TEASPOON, "ru"))
+        assertEquals("", changeFoodUnit(units, FoodUnitKind.GRAM, "", FoodUnitKind.GRAM, "en"))
+
+        // Unit to another unit: the number stays, in both languages.
+        assertEquals("1", changeFoodUnit(paste, FoodUnitKind.TEASPOON, "1", FoodUnitKind.TABLESPOON, "ru"))
+        assertEquals("1", changeFoodUnit(paste, FoodUnitKind.TEASPOON, "1", FoodUnitKind.TABLESPOON, "en"))
+        assertEquals("2", changeFoodUnit(paste, FoodUnitKind.TEASPOON, "2", FoodUnitKind.TABLESPOON, "ru"))
+        assertEquals("2,5", changeFoodUnit(paste, FoodUnitKind.TEASPOON, "2,5", FoodUnitKind.TABLESPOON, "ru"))
+        assertEquals("2.5", changeFoodUnit(paste, FoodUnitKind.TEASPOON, "2.5", FoodUnitKind.TABLESPOON, "en"))
+        assertEquals("2,5", changeFoodUnit(units, FoodUnitKind.PIECE, "2,5", FoodUnitKind.GLASS, "ru"))
+        assertEquals("1", changeFoodUnit(units, FoodUnitKind.GLASS, "1", FoodUnitKind.PART, "ru"))
+        assertEquals("3", changeFoodUnit(units, FoodUnitKind.PART, "3", FoodUnitKind.TEASPOON, "en"))
+
+        // Unit to another unit is limited by the largest count of the new unit.
+        assertEquals("19,99", changeFoodUnit(units, FoodUnitKind.TEASPOON, "50", FoodUnitKind.PART, "ru"))
+        assertEquals("19.99", changeFoodUnit(units, FoodUnitKind.TEASPOON, "50", FoodUnitKind.PART, "en"))
+        assertEquals("19,99", changeFoodUnit(units, FoodUnitKind.PIECE, "19,99", FoodUnitKind.PART, "ru"))
+
+        // Unit to grams shows the weight.
+        assertEquals("16", changeFoodUnit(paste, FoodUnitKind.TABLESPOON, "1", FoodUnitKind.GRAM, "ru"))
+        assertEquals("16", changeFoodUnit(paste, FoodUnitKind.TABLESPOON, "1", FoodUnitKind.GRAM, "en"))
+        assertEquals("5", changeFoodUnit(paste, FoodUnitKind.TEASPOON, "1", FoodUnitKind.GRAM, "ru"))
+        assertEquals("110", changeFoodUnit(units, FoodUnitKind.PIECE, "2", FoodUnitKind.GRAM, "ru"))
+        assertEquals("82,5", changeFoodUnit(units, FoodUnitKind.PIECE, "1,5", FoodUnitKind.GRAM, "ru"))
+        assertEquals("82.5", changeFoodUnit(units, FoodUnitKind.PIECE, "1.5", FoodUnitKind.GRAM, "en"))
+        assertEquals("200", changeFoodUnit(units, FoodUnitKind.GLASS, "1", FoodUnitKind.GRAM, "ru"))
+        assertEquals("500", changeFoodUnit(units, FoodUnitKind.PART, "1", FoodUnitKind.GRAM, "ru"))
+
+        // Grams to a unit keep a whole or half number of units.
+        assertEquals("2", changeFoodUnit(units, FoodUnitKind.GRAM, "110", FoodUnitKind.PIECE, "ru"))
+        assertEquals("2", changeFoodUnit(units, FoodUnitKind.GRAM, "110", FoodUnitKind.PIECE, "en"))
+        assertEquals("1", changeFoodUnit(units, FoodUnitKind.GRAM, "55", FoodUnitKind.PIECE, "ru"))
+        assertEquals("1,5", changeFoodUnit(units, FoodUnitKind.GRAM, "82,5", FoodUnitKind.PIECE, "ru"))
+        assertEquals("1.5", changeFoodUnit(units, FoodUnitKind.GRAM, "82.5", FoodUnitKind.PIECE, "en"))
+        assertEquals("2,5", changeFoodUnit(units, FoodUnitKind.GRAM, "137,5", FoodUnitKind.PIECE, "ru"))
+        assertEquals("10", changeFoodUnit(almonds, FoodUnitKind.GRAM, "12", FoodUnitKind.PIECE, "ru"))
+        assertEquals("10", changeFoodUnit(almonds, FoodUnitKind.GRAM, "12", FoodUnitKind.PIECE, "en"))
+        assertEquals("1", changeFoodUnit(paste, FoodUnitKind.GRAM, "16", FoodUnitKind.TABLESPOON, "ru"))
+
+        // Any other gram weight gives one unit.
+        assertEquals("1", changeFoodUnit(units, FoodUnitKind.GRAM, "50", FoodUnitKind.PIECE, "ru"))
+        assertEquals("1", changeFoodUnit(units, FoodUnitKind.GRAM, "100", FoodUnitKind.PIECE, "ru"))
+        assertEquals("1", changeFoodUnit(units, FoodUnitKind.GRAM, "27,5", FoodUnitKind.PIECE, "ru"))
+        assertEquals("1", changeFoodUnit(units, FoodUnitKind.GRAM, "1", FoodUnitKind.TABLESPOON, "ru"))
+        assertEquals("1", changeFoodUnit(paste, FoodUnitKind.GRAM, "16", FoodUnitKind.TEASPOON, "ru"))
+
+        // An empty or zero count becomes one for a unit and stays empty for grams.
+        assertEquals("1", changeFoodUnit(units, FoodUnitKind.GRAM, "", FoodUnitKind.PIECE, "ru"))
+        assertEquals("1", changeFoodUnit(units, FoodUnitKind.PIECE, "", FoodUnitKind.GLASS, "en"))
+        assertEquals("1", changeFoodUnit(units, FoodUnitKind.GRAM, "0", FoodUnitKind.PIECE, "en"))
+        assertEquals("1", changeFoodUnit(paste, FoodUnitKind.TEASPOON, "0", FoodUnitKind.TABLESPOON, "ru"))
+        assertEquals("", changeFoodUnit(units, FoodUnitKind.PIECE, "0", FoodUnitKind.GRAM, "ru"))
+        assertEquals("", changeFoodUnit(units, FoodUnitKind.PIECE, "", FoodUnitKind.GRAM, "en"))
+        assertEquals("", changeFoodUnit(paste, FoodUnitKind.TEASPOON, "0", FoodUnitKind.GRAM, "ru"))
+
+        // Pieces, grams and pieces again keep the number.
+        val grams = changeFoodUnit(units, FoodUnitKind.PIECE, "2", FoodUnitKind.GRAM, "ru")
+        assertEquals("110", grams)
+        assertEquals("2", changeFoodUnit(units, FoodUnitKind.GRAM, grams, FoodUnitKind.PIECE, "ru"))
+        val halfGrams = changeFoodUnit(units, FoodUnitKind.PIECE, "1,5", FoodUnitKind.GRAM, "ru")
+        assertEquals("82,5", halfGrams)
+        assertEquals("1,5", changeFoodUnit(units, FoodUnitKind.GRAM, halfGrams, FoodUnitKind.PIECE, "ru"))
+        val twoHalfGrams = changeFoodUnit(units, FoodUnitKind.PIECE, "2,5", FoodUnitKind.GRAM, "ru")
+        assertEquals("137,5", twoHalfGrams)
+        assertEquals("2,5", changeFoodUnit(units, FoodUnitKind.GRAM, twoHalfGrams, FoodUnitKind.PIECE, "ru"))
+    }
+
+    @Test
     fun gramsOnlyFoodStartsAt100OrLastAmountAndHasNoChips(): Unit {
         val entries = foodEntries("ru", emptyList(), emptyList())
         val buckwheat = entries.first { it.ref == "buckwheat" }
@@ -1301,5 +1383,78 @@ class FoodAddMappingTest {
         assertEquals("Яйцо варёное", assertNotNull(recorded["r2"]).title)
         assertNull(assertNotNull(recorded["r2"]).mark)
         assertEquals("своё блюдо", assertNotNull(recorded["r3"]).mark)
+    }
+
+    @Test
+    fun brandComesOnlyFromOwnProductsInAddRowsRecordsAndAmountSheets() {
+        val products = listOf(
+            OwnProduct(
+                id = "own:1",
+                name = "Кетчуп",
+                nutrients = Nutrients(1010, 10, 1, 274),
+                brand = "Heinz",
+            ),
+        )
+        val dishes = listOf(dish("dish:1", "Салат", totalWeight = null, servings = null))
+        val entries = foodEntries("ru", products, dishes)
+        val ownEntry = entries.single { it.ref == "own:1" }
+        val eggEntry = entries.single { it.ref == "egg-boiled" }
+        val dishEntry = entries.single { it.ref == "dish:1" }
+
+        // Search and frequent rows: own products have the brand, built-in foods and dishes do not.
+        val rows = searchRows(
+            results = listOf(ownEntry, eggEntry, dishEntry),
+            history = emptyList(),
+            kind = MealKind.LUNCH,
+            language = "ru",
+            hasNorm = true,
+            recordedRefs = emptySet(),
+        ).associateBy { it.ref }
+        assertEquals("Heinz", assertNotNull(rows["own:1"]).brand)
+        assertEquals("Кетчуп Heinz", assertNotNull(rows["own:1"]).title)
+        assertNull(assertNotNull(rows["egg-boiled"]).brand)
+        assertEquals("Яйцо варёное", assertNotNull(rows["egg-boiled"]).title)
+        assertNull(assertNotNull(rows["dish:1"]).brand)
+        val frequent = frequentRows(
+            history = emptyList(),
+            kind = MealKind.BREAKFAST,
+            today = today,
+            allEntries = entries,
+            language = "ru",
+            hasNorm = true,
+            recordedRefs = emptySet(),
+        )
+        assertNull(frequent.single { it.ref == "egg-boiled" }.brand)
+
+        // Recorded rows: the own state is a brand even when the product is gone; built-in and dishes are not.
+        val recordedEntries = listOf(
+            entry("r1", today, "Обед", "Кетчуп", state = "Heinz", foodRef = "own:1"),
+            entry("r2", today, "Обед", "Яйцо", state = "варёное", position = 1, foodRef = "egg-boiled"),
+            entry("r3", today, "Обед", "Салат", state = "Heinz", position = 2, foodRef = "dish:1"),
+            entry("r4", today, "Обед", "Кетчуп", state = "Heinz", position = 3, foodRef = "own:99"),
+            entry("r5", today, "Обед", "Кетчуп Heinz", state = "Heinz", position = 4, foodRef = null),
+        )
+        val recorded = recordRows(recordedEntries, entries, "ru", hasNorm = true).associateBy { it.id }
+        assertEquals("Heinz", assertNotNull(recorded["r1"]).brand)
+        assertEquals("Кетчуп Heinz", assertNotNull(recorded["r1"]).title)
+        assertNull(assertNotNull(recorded["r2"]).brand)
+        assertNull(assertNotNull(recorded["r3"]).brand)
+        assertEquals("Heinz", assertNotNull(recorded["r4"]).brand)
+        assertNull(assertNotNull(recorded["r5"]).brand)
+
+        // Amount sheets follow the same rule.
+        assertEquals("Heinz", amountView(sheetFor(ownEntry, "ru"), hasNorm = true, language = "ru").brand)
+        val eggView = amountView(sheetFor(eggEntry, "ru"), hasNorm = true, language = "ru")
+        assertEquals("Яйцо варёное", eggView.title)
+        assertNull(eggView.brand)
+        assertNull(amountView(sheetFor(dishEntry, "ru"), hasNorm = true, language = "ru").brand)
+        val pastSheet = entryAmountSheet(
+            entry = recordedEntries[3],
+            day = today,
+            meal = "Обед",
+            units = emptyList(),
+            language = "ru",
+        )
+        assertEquals("Heinz", amountView(pastSheet, hasNorm = true, language = "ru").brand)
     }
 }

@@ -779,6 +779,7 @@ private fun MealBlock(
                 if (expanded) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         for (entry in meal.entries) {
+                            val brandAt = brandStart(entry.name, entry.brand)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -790,7 +791,19 @@ private fun MealBlock(
                             ) {
                                 Text(
                                     text = buildAnnotatedString {
-                                        append(entry.name)
+                                        if (brandAt != null) {
+                                            append(entry.name.substring(0, brandAt))
+                                            withStyle(
+                                                TextStyle(
+                                                    fontWeight = FontWeight.W400,
+                                                    color = colors.secondaryText,
+                                                ).toSpanStyle(),
+                                            ) {
+                                                append(entry.name.substring(brandAt))
+                                            }
+                                        } else {
+                                            append(entry.name)
+                                        }
                                         if (entry.amountText.isNotEmpty()) {
                                             withStyle(
                                                 TextStyle(color = colors.secondaryText).toSpanStyle(),

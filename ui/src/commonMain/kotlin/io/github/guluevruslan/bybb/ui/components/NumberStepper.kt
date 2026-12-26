@@ -247,7 +247,8 @@ private fun SmallNumberStepper(
     val keyboard = LocalSoftwareKeyboardController.current
     val typography = BybbTheme.typography
     val fontScale = LocalDensity.current.fontScale
-    val fieldWidth = (88f * fontScale.coerceIn(1f, 1.5f)).dp
+    val longSuffix = suffix != null && suffix.length > 3
+    val fieldWidth = ((if (longSuffix) 112f else 88f) * fontScale.coerceIn(1f, 1.5f)).dp
     val fieldShape = RoundedCornerShape(12.dp)
     val textStyle = TextStyle(
         fontFamily = typography.bodyFont,
@@ -257,7 +258,7 @@ private fun SmallNumberStepper(
         textAlign = TextAlign.End,
     )
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val stacked = maxWidth < 280.dp * fontScale
+        val stacked = maxWidth < (if (longSuffix) 304.dp else 280.dp) * fontScale
         val labelContent: @Composable () -> Unit = {
             if (label != null) {
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {

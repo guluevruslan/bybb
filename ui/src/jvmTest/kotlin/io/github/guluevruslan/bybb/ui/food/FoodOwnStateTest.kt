@@ -43,7 +43,7 @@ class FoodOwnStateTest {
         val state = FoodState(screen = FoodScreen.DIARY)
         state.openAdd(today, "Завтрак")
         state.changeAddQuery("")
-        state.openOwnProduct(state.addTarget, plain = false, name = state.addQuery.trim())
+        state.openOwnProduct(state.addTarget, name = state.addQuery.trim())
         val editor = assertNotNull(state.own)
         assertEquals(OwnKind.PRODUCT, editor.kind)
         assertEquals("", editor.name)
@@ -57,11 +57,12 @@ class FoodOwnStateTest {
 
         // A name typed as the search query is already unsaved input.
         state.changeAddQuery("Творог")
-        state.openOwnProduct(state.addTarget, plain = true, name = state.addQuery.trim())
+        state.openOwnProduct(state.addTarget, name = state.addQuery.trim())
         val prefilled = assertNotNull(state.own)
         assertEquals("Творог", prefilled.name)
-        assertTrue(prefilled.plain)
+        assertFalse(prefilled.plain)
         assertTrue(ownDirty(prefilled))
+        state.showOwnCalories()
         state.changeOwnKcal("51")
         assertTrue(state.back())
         assertTrue(assertNotNull(state.own).unsavedAsk)
@@ -75,7 +76,7 @@ class FoodOwnStateTest {
     @Test
     fun fieldsAreCleanedSteppedAndLimitedToOneDecimal() {
         val state = FoodState()
-        state.openOwnProduct(null, plain = false, name = "")
+        state.openOwnProduct(null, name = "")
         state.changeOwnName("a".repeat(70))
         assertEquals(OWN_NAME_MAX, assertNotNull(state.own).name.length)
         state.changeOwnProtein("14,55")
@@ -99,7 +100,7 @@ class FoodOwnStateTest {
     @Test
     fun sideSwitchWorksBothWaysAndKeepsTypedText() {
         val state = FoodState()
-        state.openOwnProduct(null, plain = false, name = "Кефир")
+        state.openOwnProduct(null, name = "Кефир")
         state.changeOwnProtein("3")
         state.changeOwnFat("3")
         state.changeOwnCarbs("4")
@@ -132,7 +133,7 @@ class FoodOwnStateTest {
     @Test
     fun caloriesPrefillNeedsValidMacrosWithMoreThanZero() {
         val state = FoodState()
-        state.openOwnProduct(null, plain = false, name = "")
+        state.openOwnProduct(null, name = "")
 
         // Nothing typed: nothing to calculate.
         state.showOwnCalories()
@@ -183,7 +184,7 @@ class FoodOwnStateTest {
     @Test
     fun saverKeepsBothSidesAndTheChosenOne() {
         val state = FoodState()
-        state.openOwnProduct(null, plain = false, name = "Кефир")
+        state.openOwnProduct(null, name = "Кефир")
         state.changeOwnProtein("3")
         state.changeOwnFat("3")
         state.changeOwnCarbs("4")
@@ -284,7 +285,7 @@ class FoodOwnStateTest {
     @Test
     fun newEditorAsksDeleteOnlyForSavedFood() {
         val state = FoodState()
-        state.openOwnProduct(null, false, "Новый")
+        state.openOwnProduct(null, "Новый")
         state.askOwnDelete()
         assertFalse(assertNotNull(state.own).deleteAsk)
         state.closeOwn()
@@ -315,7 +316,7 @@ class FoodOwnStateTest {
     @Test
     fun createdFoodKeepsItsIdForRetryAndSaver() {
         val state = FoodState()
-        state.openOwnProduct(null, false, "Кекс")
+        state.openOwnProduct(null, "Кекс")
         state.changeOwnProtein("10")
         val editor = assertNotNull(state.own)
         val product = ownProductFrom(editor, ownProductValues(editor)).copy(id = "own:1")
@@ -391,7 +392,7 @@ class FoodOwnStateTest {
     }
 
     @Test
-    fun partUnitsConvertKeepWeightAndAnEmptyNumberStaysEmpty() {
+    fun partUnitsConvertKeepWeightAndAnEmptyNumberGetsOneForUnits() {
         val state = FoodState()
         val egg = assertNotNull(FoodBase.find("egg-boiled"))
         state.openOwnDish(null, "Блюдо")
@@ -417,10 +418,10 @@ class FoodOwnStateTest {
         state.changeOwnPartAmount(0, "")
         assertEquals("", state.own?.parts?.get(0)?.amountText)
         state.selectOwnPartUnit(0, FoodUnitKind.PIECE, "ru")
-        assertEquals("", state.own?.parts?.get(0)?.amountText)
+        assertEquals("1", state.own?.parts?.get(0)?.amountText)
         assertEquals(FoodUnitKind.PIECE, state.own?.parts?.get(0)?.unit)
         state.selectOwnPartUnit(0, FoodUnitKind.GRAM, "ru")
-        assertEquals("", state.own?.parts?.get(0)?.amountText)
+        assertEquals("50", state.own?.parts?.get(0)?.amountText)
 
         // A gram part steps by 1 g and starts at 1 g from empty.
         val beef = assertNotNull(FoodBase.find("beef-lean-raw"))
@@ -430,6 +431,29 @@ class FoodOwnStateTest {
         assertEquals("1", state.own?.parts?.get(1)?.amountText)
         state.stepOwnPartAmount(1, -1, "ru")
         assertEquals("0", state.own?.parts?.get(1)?.amountText)
+    }
+
+    @Test
+    fun emptyGramPartSwitchedToSpoonsGetsOne() {
+        val state = FoodState()
+        val paste = assertNotNull(FoodBase.find("tomato-paste"))
+        state.openOwnDish(null, "Блюдо")
+        state.showOwnPartSearch()
+        state.addOwnPart(paste.key, paste.nameRu, paste.nutrients, paste.units, "ru")
+        assertEquals("1", state.own?.parts?.get(0)?.amountText)
+        assertEquals(FoodUnitKind.TEASPOON, state.own?.parts?.get(0)?.unit)
+
+        state.selectOwnPartUnit(0, FoodUnitKind.GRAM, "ru")
+        assertEquals("5", state.own?.parts?.get(0)?.amountText)
+        state.changeOwnPartAmount(0, "")
+        state.selectOwnPartUnit(0, FoodUnitKind.TABLESPOON, "ru")
+        assertEquals("1", state.own?.parts?.get(0)?.amountText)
+        assertEquals(FoodUnitKind.TABLESPOON, state.own?.parts?.get(0)?.unit)
+
+        state.changeOwnPartAmount(0, "0")
+        state.selectOwnPartUnit(0, FoodUnitKind.TEASPOON, "ru")
+        assertEquals("1", state.own?.parts?.get(0)?.amountText)
+        assertEquals(FoodUnitKind.TEASPOON, state.own?.parts?.get(0)?.unit)
     }
 
     @Test
@@ -529,7 +553,7 @@ class FoodOwnStateTest {
         state.changeOwnPartAmount(0, "200")
         state.showOwnPartSearch()
         state.changeOwnPartQuery("  томатная паста  ")
-        state.openOwnProductFromDish(plain = true)
+        state.openOwnProductFromDish()
 
         val waiting = assertNotNull(state.ownDish)
         assertEquals(OwnKind.DISH, waiting.kind)
@@ -540,14 +564,15 @@ class FoodOwnStateTest {
         val product = assertNotNull(state.own)
         assertEquals(OwnKind.PRODUCT, product.kind)
         assertEquals("томатная паста", product.name)
-        assertTrue(product.plain)
+        assertFalse(product.plain)
         assertNull(product.target)
         assertFalse(ownDirty(product, state.ownDish))
         // Only one level: a second product does not replace the first one.
-        state.openOwnProductFromDish(plain = false)
+        state.openOwnProductFromDish()
         assertEquals(OwnKind.PRODUCT, assertNotNull(state.own).kind)
         assertEquals("томатная паста", state.own?.name)
 
+        state.showOwnCalories()
         state.changeOwnKcal("82")
         assertTrue(ownDirty(assertNotNull(state.own), state.ownDish))
         state.finishDishProduct("own:1", "томатная паста", Nutrients(820))
@@ -574,7 +599,7 @@ class FoodOwnStateTest {
         state.openOwnDish(null, "Борщ")
         state.showOwnPartSearch()
         state.changeOwnPartQuery("томатная паста")
-        state.openOwnProductFromDish(plain = false)
+        state.openOwnProductFromDish()
         assertFalse(ownDirty(assertNotNull(state.own), state.ownDish))
 
         // Without changes Back returns to the dish with its search sheet and query.
@@ -586,7 +611,7 @@ class FoodOwnStateTest {
         assertEquals("томатная паста", dish.searchQuery)
 
         // Any typed value asks the unsaved question.
-        state.openOwnProductFromDish(plain = false)
+        state.openOwnProductFromDish()
         state.changeOwnProtein("5")
         assertTrue(ownDirty(assertNotNull(state.own), state.ownDish))
         assertTrue(state.back())
@@ -612,7 +637,8 @@ class FoodOwnStateTest {
         state.openOwnDish(null, "Борщ")
         state.showOwnPartSearch()
         state.changeOwnPartQuery("томатная паста")
-        state.openOwnProductFromDish(plain = true)
+        state.openOwnProductFromDish()
+        state.showOwnCalories()
         state.changeOwnKcal("82")
 
         val saved = with(FoodState.Saver) {
@@ -672,7 +698,7 @@ class FoodOwnStateTest {
 
         // A new product with only a brand typed is already a change.
         state.closeOwn()
-        state.openOwnProduct(null, plain = false, name = "")
+        state.openOwnProduct(null, name = "")
         assertFalse(ownDirty(assertNotNull(state.own)))
         state.changeOwnBrand("Heinz")
         assertTrue(ownDirty(assertNotNull(state.own)))

@@ -36,7 +36,6 @@ internal fun FoodOwnHost(
     source: FoodSource,
     language: String,
     today: LocalDate,
-    plainByDefault: Boolean,
     products: List<OwnProduct>,
     dishes: List<Dish>,
     productsLoaded: Boolean,
@@ -51,6 +50,11 @@ internal fun FoodOwnHost(
     val saveFailed = stringResource(Res.string.save_changes_failed)
     val sectionsLoaded = productsLoaded && dishesLoaded
     val editor = state.own
+    val productBrands = remember(products) {
+        products.mapNotNull { product ->
+            product.brand?.trim()?.takeIf { it.isNotEmpty() }?.let { product.id to it }
+        }.toMap()
+    }
 
     if (editor == null) {
         if (!sectionsLoaded) {
@@ -73,7 +77,7 @@ internal fun FoodOwnHost(
                         ?.let { state.openOwnDishEdit(it, language, dishUnitsByRef) }
                 }
             },
-            onProduct = { state.openOwnProduct(target = null, plain = plainByDefault, name = "") },
+            onProduct = { state.openOwnProduct(target = null, name = "") },
             onDish = { state.openOwnDish(target = null, name = "") },
             modifier = modifier,
         )
@@ -102,7 +106,7 @@ internal fun FoodOwnHost(
         null
     }
     val dishView = if (editor.kind == OwnKind.DISH) {
-        remember(editor, language) { ownDishView(editor, language) }
+        remember(editor, language, productBrands) { ownDishView(editor, language, productBrands) }
     } else {
         null
     }
@@ -411,7 +415,7 @@ internal fun FoodOwnHost(
                     }
                 },
                 onClose = state::closeOwnPartSearch,
-                onAddOwnProduct = { state.openOwnProductFromDish(plain = plainByDefault) },
+                onAddOwnProduct = { state.openOwnProductFromDish() },
             )
         }
         if (editor.deleteAsk) {

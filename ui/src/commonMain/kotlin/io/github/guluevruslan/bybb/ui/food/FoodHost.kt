@@ -880,7 +880,6 @@ fun FoodHost(
                     source = source,
                     language = language,
                     today = today,
-                    plainByDefault = norms.isEmpty(),
                     products = products,
                     dishes = dishes,
                     productsLoaded = productsLoaded,
@@ -901,7 +900,7 @@ fun FoodHost(
                     onOnlyMacros = ::openNumbers,
                     onOwnProduct = {
                         if (addTarget != null) {
-                            state.openOwnProduct(addTarget, plain = norm == null, name = state.addQuery.trim())
+                            state.openOwnProduct(addTarget, name = state.addQuery.trim())
                         }
                     },
                     onOwnDish = {

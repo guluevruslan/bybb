@@ -68,6 +68,7 @@ data class OwnDishPartView(
     val inputLabel: String,
     val removeLabel: String,
     val mark: String? = null,
+    val brand: String? = null,
 )
 
 /** Everything the dish editor shows. */
@@ -97,6 +98,7 @@ data class OwnSearchRow(
     val title: String,
     val subtitle: String,
     val mark: String? = null,
+    val brand: String? = null,
 )
 
 /** The product search sheet of a dish. */
@@ -125,6 +127,7 @@ data class MineRow(
     val kind: OwnKind,
     val title: String,
     val subtitle: String,
+    val brand: String? = null,
 )
 
 /** Everything the list "Own products and dishes" shows. */
@@ -301,7 +304,11 @@ private fun macroWas(
 }
 
 /** The editor of a dish as the dish screen shows it. */
-fun ownDishView(editor: OwnEditor, language: String): OwnDishView {
+fun ownDishView(
+    editor: OwnEditor,
+    language: String,
+    brands: Map<String, String> = emptyMap(),
+): OwnDishView {
     val ru = isRussian(language)
     val values = ownDishValues(editor)
     val grams = gramsUnit(language)
@@ -357,6 +364,7 @@ fun ownDishView(editor: OwnEditor, language: String): OwnDishView {
             inputLabel = "${part.title}, ${if (ru) "число" else "number"}",
             removeLabel = if (ru) "Убрать: ${part.title}" else "Remove: ${part.title}",
             mark = ownFoodMark(isOwnFoodRef(part.ref), dish = false, language = language),
+            brand = brands[part.ref]?.trim()?.takeIf { it.isNotEmpty() },
         )
     }
     val dishWeight = values.weightValue
@@ -522,6 +530,7 @@ fun ownSearchRows(results: List<FoodEntry>, language: String): List<OwnSearchRow
             hasNorm = false,
         ),
         mark = ownFoodMark(entry.own, entry.dish != null, language),
+        brand = foodEntryBrand(entry),
     )
 }
 
@@ -579,15 +588,13 @@ fun mineRows(products: List<OwnProduct>, dishes: List<Dish>, language: String): 
     val rows = mutableListOf<MineRow>()
     for (product in products) {
         if (product.archived) continue
+        val brand = product.brand?.trim()?.takeIf { it.isNotEmpty() }
         rows += MineRow(
             id = product.id,
             kind = OwnKind.PRODUCT,
-            title = foodDisplayName(
-                product.name,
-                product.brand?.trim()?.takeIf { it.isNotEmpty() },
-                language,
-            ),
+            title = foodDisplayName(product.name, brand, language),
             subtitle = productRowSubtitle(product.nutrients, language),
+            brand = brand,
         )
     }
     for (dish in dishes) {

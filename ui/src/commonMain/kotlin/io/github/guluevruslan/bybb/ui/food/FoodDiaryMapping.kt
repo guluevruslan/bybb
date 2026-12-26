@@ -39,6 +39,7 @@ data class DiaryEntryLine(
     val name: String,
     val amountText: String,
     val kcalText: String,
+    val brand: String? = null,
 )
 
 /** One meal block of the diary. */
@@ -317,6 +318,7 @@ private fun entryLine(
         name = name,
         amountText = amountText,
         kcalText = numberText(entry.eaten.kcalRounded(), language),
+        brand = foodLogBrand(entry.foodRef, entry.state),
     )
 }
 

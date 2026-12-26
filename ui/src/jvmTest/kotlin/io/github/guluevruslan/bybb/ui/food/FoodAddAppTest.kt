@@ -480,10 +480,10 @@ class FoodAddAppTest {
             h.insertTextAtCursor("Количество", "a")
             assertEquals("15", h.fieldText("Количество"))
 
-            // A unit chip changes the text from outside.
+            // A unit chip changes the text from outside; 15 g is not a half piece, so it gives 1.
             h.clickText("шт, 50\u00A0г")
-            h.waitUntil { h.fieldText("Количество") == "0,3" }
-            assertEquals("0,3", h.state.amount?.countText)
+            h.waitUntil { h.fieldText("Количество") == "1" }
+            assertEquals("1", h.state.amount?.countText)
         } finally {
             h.close()
         }
@@ -537,6 +537,52 @@ class FoodAddAppTest {
             assertEquals("remove:e1", food.calls.last())
             h.waitUntil { !h.scene.dnodes().any { it.ddesc() == "Количество" && visible(it) } }
             h.waitForTextContaining("50\u00A0г, 78\u00A0ккал, Б\u00A06 Ж\u00A05 У\u00A01")
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun diaryAmountSheetSwitchesSpoonsKeepingTheNumberAndGramsShowTheWeight(): Unit = withLocale(ru) {
+        val food = FakeAdd()
+        food.normsFlow.value = listOf(usualNorm)
+        food.mealListsFlow.value = listOf(usualMealList)
+        food.setDay(
+            dayWith(
+                today,
+                listOf(
+                    entry(
+                        "e1", today, "Завтрак", "Томатная паста",
+                        amount = 50, kcalTenths = 820, proteinTenths = 43,
+                        fatTenths = 5, carbsTenths = 189, foodRef = "tomato-paste",
+                        unit = FoodUnitKind.TEASPOON,
+                    ),
+                ),
+            ),
+        )
+        val h = Harness(food)
+        try {
+            h.waitForText("Уже записано")
+            h.waitForTextContaining("Томатная паста")
+            h.clickClickableContaining("Томатная паста")
+            h.waitForDesc("Количество")
+            assertEquals("1", h.fieldText("Количество"))
+            h.waitForText("ч. л., это 5\u00A0г")
+
+            h.clickText("ст. л., 16\u00A0г")
+            h.waitUntil { h.fieldText("Количество") == "1" }
+            h.waitForText("ст. л., это 16\u00A0г")
+            assertEquals(FoodUnitKind.TABLESPOON, h.state.amount?.unitKind)
+
+            h.clickText("г")
+            h.waitUntil { h.fieldText("Количество") == "16" }
+            h.waitForText("16\u00A0г")
+            assertEquals(FoodUnitKind.GRAM, h.state.amount?.unitKind)
+
+            h.clickText("ч. л., 5\u00A0г")
+            h.waitUntil { h.fieldText("Количество") == "1" }
+            h.waitForText("ч. л., это 5\u00A0г")
+            assertEquals(FoodUnitKind.TEASPOON, h.state.amount?.unitKind)
         } finally {
             h.close()
         }
@@ -983,6 +1029,40 @@ class FoodAddAppTest {
             h.waitForDesc("Количество")
             assertEquals("1", h.fieldText("Количество"))
             h.waitForText("1 из 4 частей")
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun brandedRowKeepsItsFullNameOnTheSearchAndAmountSheet(): Unit = withLocale(ru) {
+        val food = FakeAdd()
+        food.normsFlow.value = listOf(usualNorm)
+        food.mealListsFlow.value = listOf(usualMealList)
+        food.productsFlow.value = listOf(
+            OwnProduct(
+                id = "own:1",
+                name = "Кетчуп",
+                nutrients = Nutrients(1010, 10, 1, 274),
+                brand = "Heinz",
+            ),
+        )
+        val h = Harness(food)
+        try {
+            h.waitForDesc("Поиск еды")
+            h.setField("Поиск еды", "heinz")
+            h.waitForTextContaining("Кетчуп Heinz")
+            assertTrue(
+                h.scene.dnodes().any {
+                    it.dtext().contains("Кетчуп Heinz") &&
+                        it.ddesc() == "свой продукт" &&
+                        visible(it)
+                },
+            )
+            h.clickClickableContaining("Кетчуп Heinz")
+            h.waitForDesc("Количество")
+            // The amount sheet title reads the same string.
+            h.waitForText("Кетчуп Heinz")
         } finally {
             h.close()
         }
