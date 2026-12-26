@@ -193,6 +193,8 @@ Proposed, to be confirmed on the mockups:
 - Quick entry: one tap adds the last amount, "as yesterday", nutrients only. Raw and cooked are separate products; pieces
   and spoons besides grams; the weight of the cooked dish can be entered.
 - Product data: USDA FoodData Central (CC0), 300 to 500 simple products with Russian names, offline.
+  For cooking also a few common composed ones: mayonnaise, ketchup, breadcrumbs, beef broth (user, 26 December 2026). Everything else people add
+  themselves.
 - A third tab "Nutrition" at the bottom, between Workouts and History.
 
 ## Workouts, first version
