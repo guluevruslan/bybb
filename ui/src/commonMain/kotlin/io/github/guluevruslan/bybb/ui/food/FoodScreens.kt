@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.components.BottomBar
@@ -42,8 +44,10 @@ import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ReorderItem
 import io.github.guluevruslan.bybb.ui.components.ReorderList
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.SettingsButton
 import io.github.guluevruslan.bybb.ui.components.SwitchRow
 import io.github.guluevruslan.bybb.ui.components.TextAction
+import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.food_change_later
 import io.github.guluevruslan.bybb.ui.generated.resources.food_count_norm
@@ -70,12 +74,57 @@ import io.github.guluevruslan.bybb.ui.settings.SettingsTitle
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.compose.resources.stringResource
 
+/** A 42 sp maximum title that shrinks to stay on one line without being cut. */
+@Composable
+internal fun FoodFittedTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    val measurer = rememberTextMeasurer()
+    val base = TextStyle(
+        fontFamily = typography.headingFont,
+        fontWeight = FontWeight.W800,
+        fontSize = 42.sp,
+        lineHeight = 42.sp,
+    )
+    BoxWithConstraints(modifier = modifier) {
+        val widthPx = constraints.maxWidth
+        val fitted = remember(text, widthPx) {
+            if (widthPx <= 0) {
+                base
+            } else {
+                fitTextStyle(
+                    textMeasurer = measurer,
+                    text = text,
+                    widthPx = widthPx,
+                    maxHeightPx = Int.MAX_VALUE,
+                    style = base,
+                    minFontSize = 8.sp,
+                    maxFontSize = 42.sp,
+                    maxLines = 1,
+                    keepWordsWhole = false,
+                ).style.let { style -> style.copy(lineHeight = style.fontSize) }
+            }
+        }
+        Text(
+            text = text,
+            style = fitted,
+            color = colors.text,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
 @Composable
 internal fun FoodFirstScreen(
     onWithNorm: () -> Unit,
     onWithoutNorm: () -> Unit,
     onWorkouts: () -> Unit,
     onHistory: () -> Unit,
+    onAppSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
@@ -98,19 +147,18 @@ internal fun FoodFirstScreen(
                     .widthIn(max = 600.dp)
                     .fillMaxWidth(),
             ) {
-                Text(
-                    text = stringResource(Res.string.food_title),
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp),
-                    style = TextStyle(
-                        fontFamily = typography.headingFont,
-                        fontWeight = FontWeight.W800,
-                        fontSize = 42.sp,
-                        lineHeight = 42.sp,
-                    ),
-                    color = colors.text,
-                )
+                        .padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FoodFittedTitle(
+                        text = stringResource(Res.string.food_title),
+                        modifier = Modifier.weight(1f),
+                    )
+                    SettingsButton(onClick = onAppSettings)
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -246,7 +294,11 @@ internal fun FoodMealsScreen(
                     .fillMaxWidth(),
             ) {
                 ScreenHeader(
-                    title = stringResource(Res.string.food_title),
+                    title = if (state.mealsOrigin == FoodScreen.SETTINGS) {
+                        stringResource(Res.string.food_settings_title)
+                    } else {
+                        stringResource(Res.string.food_title)
+                    },
                     onBack = onBack,
                 )
             }

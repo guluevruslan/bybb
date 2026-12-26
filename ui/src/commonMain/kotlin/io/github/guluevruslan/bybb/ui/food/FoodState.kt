@@ -418,6 +418,17 @@ class FoodState(
         }
     }
 
+    /** Whether the app settings can open over Food: a root board without a sheet or editor. */
+    fun canOpenAppSettings(): Boolean {
+        val current = screen
+        if (current != null && current != FoodScreen.FIRST && current != FoodScreen.DIARY) {
+            return false
+        }
+        return calc == null && own == null && !mealSheetOpen && !addMealSheetOpen &&
+            portion == null && numbers == null && addTarget == null && daySheet == null &&
+            normUi.editor == null && normUi.mealEditor == null && !normUi.pickOpen
+    }
+
     /** Opens the add-food screen for a meal of a day. */
     fun openAdd(day: LocalDate, meal: String) {
         addTarget = FoodAddTarget(day, meal)

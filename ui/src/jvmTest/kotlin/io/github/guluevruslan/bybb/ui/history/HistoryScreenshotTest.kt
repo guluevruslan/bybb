@@ -146,7 +146,7 @@ class HistoryScreenshotTest {
                 programs = programs,
                 selectedDay = selectedDay,
             ),
-            onBack = {},
+            onSettings = {},
             onExport = {},
             onPrevious = {},
             onNext = {},

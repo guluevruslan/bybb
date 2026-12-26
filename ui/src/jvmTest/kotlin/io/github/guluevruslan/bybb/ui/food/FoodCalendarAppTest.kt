@@ -147,7 +147,7 @@ class FoodCalendarAppTest {
                         month = YearMonth.of(today),
                         today = today,
                     ),
-                    onBack = {},
+                    onSettings = {},
                     onExport = {},
                     onPrevious = {},
                     onNext = {},

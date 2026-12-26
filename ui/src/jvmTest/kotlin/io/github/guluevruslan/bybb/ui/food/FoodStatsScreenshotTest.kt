@@ -174,7 +174,7 @@ class FoodStatsScreenshotTest {
                 month = YearMonth(2027, 1),
                 today = today,
             ),
-            onBack = {},
+            onSettings = {},
             onExport = {},
             onPrevious = {},
             onNext = {},

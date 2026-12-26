@@ -375,16 +375,17 @@ class HistoryAppTest {
             assertEquals(AppScreen.History, h.state.screen)
             assertEquals(listOf("Home", "Home/History"), h.state.screenPaths)
 
-            // The back row leads Home.
-            h.clickNode(h.scene.backRow("Тренировки"))
-            h.clock.settle(h.scene)
-            assertEquals(AppScreen.Home, h.state.screen)
-            assertEquals(listOf("Home"), h.state.screenPaths)
+            // The calendar root has no back label: "Тренировки" is only the chip and the tab.
+            assertTrue(
+                h.scene.nodes().none { node ->
+                    node.text() == "Тренировки" &&
+                        SemanticsProperties.Selected !in node.config
+                },
+                "The calendar must not show a back label",
+            )
+            assertTrue(h.scene.nodes().any { it.description() == "Настройки" })
 
             // The Workouts tab also leads Home.
-            h.clickNode(h.scene.tab("Календарь"))
-            h.clock.settle(h.scene)
-            assertEquals(AppScreen.History, h.state.screen)
             h.clickNode(h.scene.tab("Тренировки"))
             h.clock.settle(h.scene)
             assertEquals(AppScreen.Home, h.state.screen)
@@ -400,6 +401,55 @@ class HistoryAppTest {
             assertFalse(h.state.canGoBack)
         } finally {
             h.close()
+        }
+    }
+
+    @Test
+    fun calendarShowsExportAtTheEndOnlyWithFinishedWorkouts() = withLocale(ru) {
+        val withWorkouts = Harness(
+            state = AppState().apply { openHistory() },
+            history = MutableStateFlow(listOf(historyWorkout("w1"))),
+            height = 1400,
+        )
+        try {
+            withWorkouts.waitForContent()
+            withWorkouts.waitUntil {
+                withWorkouts.scene.nodes().any { it.text() == "Спина 58 минут" }
+            }
+            withWorkouts.clock.settle(withWorkouts.scene)
+            val nodes = withWorkouts.scene.nodes()
+            val row = nodes.first { it.text() == "Спина 58 минут" }
+            val export = nodes.first { it.text() == "Выгрузить" }
+            assertTrue(
+                export.boundsInRoot.top >= row.boundsInRoot.bottom,
+                "The export action stands at the end of the workout calendar",
+            )
+            withWorkouts.clock.settle(withWorkouts.scene)
+            withWorkouts.clickNode(export)
+            withWorkouts.waitUntil {
+                withWorkouts.scene.nodes().any { it.text() == "Этот экран ещё не готов" }
+            }
+        } finally {
+            withWorkouts.close()
+        }
+
+        val empty = Harness(
+            state = AppState().apply { openHistory() },
+            history = MutableStateFlow(emptyList()),
+            height = 1400,
+        )
+        try {
+            empty.waitForContent()
+            empty.waitUntil {
+                empty.scene.nodes().any {
+                    it.text() ==
+                        "Здесь появятся завершённые тренировки, а их дни в календаре окрасятся в цвет программы."
+                }
+            }
+            empty.clock.settle(empty.scene)
+            assertFalse(empty.scene.nodes().any { it.text() == "Выгрузить" })
+        } finally {
+            empty.close()
         }
     }
 

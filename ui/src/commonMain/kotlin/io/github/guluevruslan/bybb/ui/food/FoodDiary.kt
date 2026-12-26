@@ -51,6 +51,7 @@ import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.MainTab
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
+import io.github.guluevruslan.bybb.ui.components.SettingsButton
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.food_add
@@ -106,6 +107,7 @@ internal fun FoodDiaryScreen(
     onNext: () -> Unit,
     onStats: () -> Unit,
     onSettings: () -> Unit,
+    onAppSettings: () -> Unit,
     onNormPill: () -> Unit,
     onToggleMeal: (String) -> Unit,
     onEditMeal: (String) -> Unit,
@@ -171,16 +173,9 @@ internal fun FoodDiaryScreen(
                             .padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
+                        FoodFittedTitle(
                             text = stringResource(Res.string.food_title),
                             modifier = Modifier.weight(1f),
-                            style = TextStyle(
-                                fontFamily = typography.headingFont,
-                                fontWeight = FontWeight.W800,
-                                fontSize = 42.sp,
-                                lineHeight = 42.sp,
-                            ),
-                            color = colors.text,
                         )
                         IconButtonBox(
                             icon = BybbIconKind.STATS,
@@ -192,6 +187,7 @@ internal fun FoodDiaryScreen(
                             description = settingsLabel,
                             onClick = onSettings,
                         )
+                        SettingsButton(onClick = onAppSettings)
                     }
                     Row(
                         modifier = Modifier

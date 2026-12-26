@@ -17,6 +17,7 @@ import io.github.guluevruslan.bybb.core.schedule.Repeat
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.HistoryWorkout
 import io.github.guluevruslan.bybb.data.Program
+import io.github.guluevruslan.bybb.ui.food.CalendarKind
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.frame
@@ -115,13 +116,15 @@ class HistoryScreenTest {
         month: YearMonth = YearMonth(2026, 12),
         programs: List<Program> = emptyList(),
         selectedDay: LocalDate? = null,
-        onBack: () -> Unit = {},
+        onSettings: () -> Unit = {},
         onExport: () -> Unit = {},
         onPrevious: () -> Unit = {},
         onNext: () -> Unit = {},
         onWorkout: (String) -> Unit = {},
         onHome: () -> Unit = {},
         onSelectDay: (LocalDate) -> Unit = {},
+        calendarKind: CalendarKind = CalendarKind.WORKOUTS,
+        onCalendarKind: (CalendarKind) -> Unit = {},
     ) {
         HistoryScreen(
             state = historyState(
@@ -131,13 +134,15 @@ class HistoryScreenTest {
                 programs = programs,
                 selectedDay = selectedDay,
             ),
-            onBack = onBack,
+            onSettings = onSettings,
             onExport = onExport,
             onPrevious = onPrevious,
             onNext = onNext,
             onWorkout = onWorkout,
             onHome = onHome,
             onSelectDay = onSelectDay,
+            calendarKind = calendarKind,
+            onCalendarKind = onCalendarKind,
         )
     }
 
@@ -151,6 +156,7 @@ class HistoryScreenTest {
         fontScale: Float = 1f,
         onWorkout: (String) -> Unit = {},
         onExport: () -> Unit = {},
+        onSettings: () -> Unit = {},
     ): ImageComposeScene = testScene(width = width, height = height, density = Density(1f, fontScale)) {
         BybbTheme(dark = false) {
             Content(
@@ -160,6 +166,7 @@ class HistoryScreenTest {
                 selectedDay = selectedDay,
                 onWorkout = onWorkout,
                 onExport = onExport,
+                onSettings = onSettings,
             )
         }
     }
@@ -622,15 +629,65 @@ class HistoryScreenTest {
     }
 
     @Test
-    fun exportIsShownAndOpensOnlyWhenThereAreWorkouts() = withLocale(ru) {
+    fun exportIsShownAtTheEndAndOpensOnlyWithFinishedWorkouts() = withLocale(ru) {
         var exports = 0
-        val scene = sceneOf(listOf(workout("w1")), onExport = { exports += 1 })
+        val scene = sceneOf(listOf(workout("w1")), height = 1400, onExport = { exports += 1 })
         try {
             render(scene)
-            val export = scene.nodes().first { it.text() == "Выгрузить" }
+            val nodes = scene.nodes()
+            val row = nodes.first { it.text() == "Спина 58 минут" }
+            val export = nodes.first { it.text() == "Выгрузить" }
+            assertTrue(
+                export.boundsInRoot.top >= row.boundsInRoot.bottom,
+                "Export must stand at the end of the workout calendar content",
+            )
             scene.click(export.boundsInRoot.center.x, export.boundsInRoot.center.y)
             render(scene, 2)
             assertEquals(1, exports)
+        } finally {
+            scene.closeFrames()
+        }
+
+        val nutrition = testScene(width = 390, height = 1400, density = Density(1f)) {
+            BybbTheme(dark = false) {
+                Content(
+                    history = listOf(workout("w1")),
+                    calendarKind = CalendarKind.NUTRITION,
+                )
+            }
+        }
+        try {
+            render(nutrition)
+            assertFalse(
+                nutrition.nodes().any { it.text() == "Выгрузить" },
+                "The nutrition calendar has no export action",
+            )
+        } finally {
+            nutrition.closeFrames()
+        }
+    }
+
+    @Test
+    fun calendarRootShowsGearAndNoBackLabel() = withLocale(ru) {
+        var opened = 0
+        val scene = sceneOf(listOf(workout("w1")), onSettings = { opened += 1 })
+        try {
+            render(scene)
+            val nodes = scene.nodes()
+            assertTrue(
+                nodes.any { it.description() == "Настройки" },
+                "The calendar root must have the gear",
+            )
+            assertTrue(
+                nodes.none { node ->
+                    node.text() == "Тренировки" && SemanticsProperties.Selected !in node.config
+                },
+                "The calendar root must have no back label",
+            )
+            val gear = nodes.first { it.description() == "Настройки" }
+            scene.click(gear.boundsInRoot.center.x, gear.boundsInRoot.center.y)
+            render(scene, 2)
+            assertEquals(1, opened)
         } finally {
             scene.closeFrames()
         }
@@ -1261,7 +1318,7 @@ class HistoryScreenTest {
                             program("p1", "Верх тела", blue, schedule, skippedDays = skipped),
                         ),
                     ),
-                    onBack = {},
+                    onSettings = {},
                     onExport = {},
                     onPrevious = {},
                     onNext = {},
@@ -1335,7 +1392,7 @@ class HistoryScreenTest {
                             ),
                         ),
                     ),
-                    onBack = {},
+                    onSettings = {},
                     onExport = {},
                     onPrevious = {},
                     onNext = {},

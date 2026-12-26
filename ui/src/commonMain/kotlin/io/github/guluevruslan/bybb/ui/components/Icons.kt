@@ -24,7 +24,16 @@ import io.github.guluevruslan.bybb.ui.theme.BybbTheme
  * The line icons used on the home screen. Paths are 24x24 with a 2.2 stroke.
  */
 enum class BybbIconKind(val path: String, val filled: Boolean = false) {
-    GEAR("M4 7 H20 M4 17 H20 M9 4 V10 M15 14 V20"),
+    GEAR(
+        "M21.43 10.84 L21.43 13.16 L18.85 13.46 L17.87 15.81 L19.49 17.85 " +
+            "L17.85 19.49 L15.81 17.87 L13.46 18.85 L13.16 21.43 L10.84 21.43 " +
+            "L10.54 18.85 L8.19 17.87 L6.15 19.49 L4.51 17.85 L6.13 15.81 " +
+            "L5.15 13.46 L2.57 13.16 L2.57 10.84 L5.15 10.54 L6.13 8.19 " +
+            "L4.51 6.15 L6.15 4.51 L8.19 6.13 L10.54 5.15 L10.84 2.57 " +
+            "L13.16 2.57 L13.46 5.15 L15.81 6.13 L17.85 4.51 L19.49 6.15 " +
+            "L17.87 8.19 L18.85 10.54 Z " +
+            "M9 12 A3 3 0 1 0 15 12 A3 3 0 1 0 9 12 Z",
+    ),
     PLUS("M12 5 V19 M5 12 H19"),
     MINUS("M5 12 H19"),
     BARBELL("M4 9 V15 M8 6 V18 M16 6 V18 M20 9 V15 M8 12 H16"),
