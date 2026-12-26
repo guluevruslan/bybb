@@ -131,14 +131,13 @@ private fun savedMatchedNorm(data: FoodDay, norms: List<Norm>): Norm? {
 
 /**
  * The norm selected in the day sheet: the saved snapshot on an untouched past day, or the
- * draft choice when it is known, otherwise the schedule norm while counting.
+ * draft choice when it is known, otherwise the schedule norm.
  */
 internal fun daySheetSelectedNormId(
     day: LocalDate,
     today: LocalDate,
     data: FoodDay,
     norms: List<Norm>,
-    counting: Boolean,
     trainingDays: (LocalDate) -> Boolean,
     draftChoice: DayChoice?,
     choiceTouched: Boolean,
@@ -152,10 +151,8 @@ internal fun daySheetSelectedNormId(
         is DayChoice.Norm -> choice.id
         null -> if (pastSaved) {
             matchedId
-        } else if (counting) {
-            ownerOf(norms, day, trainingDays)?.id
         } else {
-            null
+            ownerOf(norms, day, trainingDays)?.id
         }
     }
 }
@@ -199,7 +196,6 @@ fun daySheetView(
     norms: List<Norm>,
     mealLists: List<MealList>,
     trainingDays: (LocalDate) -> Boolean,
-    counting: Boolean,
     draftChoice: DayChoice?,
     draftListId: String?,
     trainingInfo: DayTrainingInfo,
@@ -213,7 +209,7 @@ fun daySheetView(
     val matchedSavedNorm = if (pastSaved) savedMatchedNorm(data, norms) else null
     val savedExtra = pastSaved && savedNorm != null && matchedSavedNorm == null
     val normalizedChoice = knownDayChoice(draftChoice, norms)
-    val scheduleNorm = if (counting && !pastSaved) ownerOf(norms, day, trainingDays) else null
+    val scheduleNorm = if (!pastSaved) ownerOf(norms, day, trainingDays) else null
     val scheduleId = scheduleNorm?.id
     val storedChoice = knownDayChoice(data.choice, norms)
     val eatenKcal = Eaten.sum(data.entries.map { it.eaten }).kcalRounded()
@@ -223,7 +219,6 @@ fun daySheetView(
         today = today,
         data = data,
         norms = norms,
-        counting = counting,
         trainingDays = trainingDays,
         draftChoice = draftChoice,
         choiceTouched = choiceTouched,
@@ -285,8 +280,7 @@ fun daySheetView(
     }
 
     val trainingRule = scheduleNorm?.days as? NormDays.ByTraining
-    val byTraining = counting &&
-        !pastSaved &&
+    val byTraining = !pastSaved &&
         storedChoice == null &&
         trainingRule?.training == true &&
         trainingDays(day)

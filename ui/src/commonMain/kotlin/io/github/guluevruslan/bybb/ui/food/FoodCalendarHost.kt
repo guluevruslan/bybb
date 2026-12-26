@@ -44,7 +44,6 @@ import io.github.guluevruslan.bybb.core.food.DayChoice
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.history.monthGrid
 import io.github.guluevruslan.bybb.data.FoodDaySum
-import io.github.guluevruslan.bybb.data.FoodMode
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.MonthArrow
 import io.github.guluevruslan.bybb.ui.components.TextAction
@@ -193,20 +192,6 @@ internal fun FoodCalendarHost(
             onMessage(saveFailed)
         }
     }
-    var modeLoaded by remember(source) { mutableStateOf(false) }
-    var counting by remember(source) { mutableStateOf(false) }
-    LaunchedEffect(source) {
-        try {
-            source.mode.collect { mode ->
-                counting = mode == FoodMode.NORM
-                modeLoaded = true
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            onMessage(saveFailed)
-        }
-    }
     var todayLoaded by remember(source) { mutableStateOf(false) }
     var todayChoice by remember { mutableStateOf<DayChoice?>(null) }
     LaunchedEffect(source, today) {
@@ -221,10 +206,9 @@ internal fun FoodCalendarHost(
             onMessage(saveFailed)
         }
     }
-    val ready = loadedMonth == month && normsLoaded && trainingLoaded && modeLoaded &&
-        todayLoaded
+    val ready = loadedMonth == month && normsLoaded && trainingLoaded && todayLoaded
     val view = if (ready) {
-        val data = remember(month, sums, today, todayChoice, norms, trainingDays, counting) {
+        val data = remember(month, sums, today, todayChoice, norms, trainingDays) {
             calendarData(
                 month = month,
                 today = today,
@@ -232,7 +216,6 @@ internal fun FoodCalendarHost(
                 todayChoice = todayChoice,
                 norms = norms,
                 isTraining = trainingDays,
-                counting = counting,
             )
         }
         remember(data, today, state.foodCalendar.selectedDay, language) {

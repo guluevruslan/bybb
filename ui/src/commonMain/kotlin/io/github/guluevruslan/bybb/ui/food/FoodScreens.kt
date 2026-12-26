@@ -45,20 +45,21 @@ import io.github.guluevruslan.bybb.ui.components.ReorderItem
 import io.github.guluevruslan.bybb.ui.components.ReorderList
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SettingsButton
-import io.github.guluevruslan.bybb.ui.components.SwitchRow
 import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.food_change_later
-import io.github.guluevruslan.bybb.ui.generated.resources.food_count_norm
 import io.github.guluevruslan.bybb.ui.generated.resources.food_done
 import io.github.guluevruslan.bybb.ui.generated.resources.food_how
+import io.github.guluevruslan.bybb.ui.generated.resources.food_meals_every_day
 import io.github.guluevruslan.bybb.ui.generated.resources.food_meals_hint
 import io.github.guluevruslan.bybb.ui.generated.resources.food_meals_title
+import io.github.guluevruslan.bybb.ui.generated.resources.food_meals_without_norm
 import io.github.guluevruslan.bybb.ui.generated.resources.food_mine_title
 import io.github.guluevruslan.bybb.ui.generated.resources.food_new_meal_list
 import io.github.guluevruslan.bybb.ui.generated.resources.food_new_norm
 import io.github.guluevruslan.bybb.ui.generated.resources.food_norm_plan
+import io.github.guluevruslan.bybb.ui.generated.resources.food_norms_empty
 import io.github.guluevruslan.bybb.ui.generated.resources.food_norms_section
 import io.github.guluevruslan.bybb.ui.generated.resources.food_own_food_empty
 import io.github.guluevruslan.bybb.ui.generated.resources.food_own_meal
@@ -379,14 +380,12 @@ internal fun FoodMealsScreen(
 
 @Composable
 internal fun FoodSettingsScreen(
-    counting: Boolean,
     norms: List<NormRowView>,
     mealLists: List<MealListRowView>,
     mealsSubtitle: String,
     ownFoodValue: String,
     ownFoodSubtitle: String,
     onBack: () -> Unit,
-    onCountingChange: (Boolean) -> Unit,
     onMeals: () -> Unit,
     onNorm: (String) -> Unit,
     onNewNorm: () -> Unit,
@@ -395,36 +394,19 @@ internal fun FoodSettingsScreen(
     onOwnFood: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val hasNorms = norms.isNotEmpty()
     SettingsScaffold(
         backTitle = stringResource(Res.string.food_title),
         onBack = onBack,
         modifier = modifier,
     ) {
         SettingsTitle(stringResource(Res.string.food_settings_title))
-        SwitchRow(
-            title = stringResource(Res.string.food_count_norm),
-            checked = counting,
-            onCheckedChange = onCountingChange,
-            divider = true,
-            titleWeight = FontWeight.W700,
-        )
-        if (!counting) {
-            SettingsRow(
-                title = stringResource(Res.string.food_meals_title),
-                value = mealsSubtitle,
-                onClick = onMeals,
-            )
-            SettingsRow(
-                title = stringResource(Res.string.food_mine_title),
-                value = ownFoodValue,
-                onClick = onOwnFood,
-            )
-        } else {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                SectionHeading(stringResource(Res.string.food_norms_section))
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            SectionHeading(stringResource(Res.string.food_norms_section))
+            if (hasNorms) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     for (row in norms) {
                         FoodNormRow(
@@ -435,18 +417,22 @@ internal fun FoodSettingsScreen(
                         )
                     }
                 }
-                TextAction(
-                    text = stringResource(Res.string.food_new_norm),
-                    icon = BybbIconKind.PLUS,
-                    onClick = onNewNorm,
-                )
+            } else {
+                NoteText(stringResource(Res.string.food_norms_empty))
             }
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                SectionHeading(stringResource(Res.string.food_meals_title))
-                Column(modifier = Modifier.fillMaxWidth()) {
+            TextAction(
+                text = stringResource(Res.string.food_new_norm),
+                icon = BybbIconKind.PLUS,
+                onClick = onNewNorm,
+            )
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            SectionHeading(stringResource(Res.string.food_meals_title))
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (hasNorms) {
                     for (row in mealLists) {
                         SettingsRow(
                             title = row.title,
@@ -454,24 +440,37 @@ internal fun FoodSettingsScreen(
                             onClick = { onMealList(row.id) },
                         )
                     }
+                    SettingsRow(
+                        title = stringResource(Res.string.food_meals_without_norm),
+                        value = mealsSubtitle,
+                        onClick = onMeals,
+                    )
+                } else {
+                    SettingsRow(
+                        title = stringResource(Res.string.food_meals_every_day),
+                        value = mealsSubtitle,
+                        onClick = onMeals,
+                    )
                 }
+            }
+            if (hasNorms) {
                 TextAction(
                     text = stringResource(Res.string.food_new_meal_list),
                     icon = BybbIconKind.PLUS,
                     onClick = onNewMealList,
                 )
             }
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                SectionHeading(stringResource(Res.string.food_mine_title))
-                SettingsRow(
-                    title = ownFoodValue,
-                    value = ownFoodSubtitle,
-                    onClick = onOwnFood,
-                )
-            }
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            SectionHeading(stringResource(Res.string.food_mine_title))
+            SettingsRow(
+                title = ownFoodValue,
+                value = ownFoodSubtitle,
+                onClick = onOwnFood,
+            )
         }
     }
 }

@@ -71,7 +71,6 @@ class FoodStatsMappingTest {
         todayChoice = null,
         norms = listOf(norm),
         isTraining = { false },
-        counting = true,
     )
 
     private fun assertClose(expected: Float, actual: Float) {
@@ -178,7 +177,6 @@ class FoodStatsMappingTest {
             todayChoice = DayChoice.WithoutNorm,
             norms = listOf(changed),
             isTraining = { false },
-            counting = true,
         )
         val past = entries.first { it.day == LocalDate(2026, 12, 21) }
         assertEquals(normMacros, past.norm?.macros)
@@ -199,7 +197,6 @@ class FoodStatsMappingTest {
             todayChoice = null,
             norms = listOf(norm),
             isTraining = { false },
-            counting = true,
         )
         val view = statsView(
             period = month,
@@ -248,7 +245,6 @@ class FoodStatsMappingTest {
             todayChoice = DayChoice.WithoutNorm,
             norms = emptyList(),
             isTraining = { false },
-            counting = false,
         )
         val view = statsView(
             period = week,
@@ -306,7 +302,6 @@ class FoodStatsMappingTest {
             todayChoice = null,
             norms = listOf(changed),
             isTraining = { false },
-            counting = true,
         )
         val view = calendarView(
             data = data,
@@ -381,7 +376,6 @@ class FoodStatsMappingTest {
             todayChoice = null,
             norms = listOf(norm),
             isTraining = { false },
-            counting = true,
         )
         val current = calendarView(
             data = data,
@@ -402,7 +396,6 @@ class FoodStatsMappingTest {
             todayChoice = null,
             norms = listOf(norm),
             isTraining = { false },
-            counting = true,
         )
         val emptyMonth = calendarView(
             data = november,

@@ -466,7 +466,6 @@ fun BybbApp(
             state.bodyMeasure?.calendarOpen,
             state.food.screen,
             state.food.mealSheetOpen,
-            state.food.normUi.pickOpen,
             state.food.normUi.editor?.scheduleSheet,
             state.food.normUi.editor?.deleteAsk,
             state.food.normUi.editor?.unsavedAsk,

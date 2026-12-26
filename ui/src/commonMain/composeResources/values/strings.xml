@@ -611,7 +611,6 @@
     <string name="food_meal_long">At most 40 characters</string>
     <string name="food_meal_duplicate">This meal already exists</string>
     <string name="food_settings_title">Nutrition settings</string>
-    <string name="food_count_norm">Count by norm</string>
     <string name="food_norm_plan">Norm and plan</string>
     <string name="food_totals">Totals</string>
     <string name="food_previous_day">Previous day</string>
@@ -666,6 +665,9 @@
     <string name="food_setup_check_title">All correct?</string>
     <string name="food_setup_check_sub">Tap to edit.</string>
     <string name="food_norms_section">Norms</string>
+    <string name="food_norms_empty">No norms, the diary shows only what was eaten.</string>
+    <string name="food_meals_without_norm">On days without a norm</string>
+    <string name="food_meals_every_day">Every day</string>
     <string name="food_more_norm">One more norm</string>
     <string name="food_new_norm">New norm</string>
     <string name="food_confirm">Confirm</string>
@@ -682,11 +684,6 @@
     <string name="food_meal_list_delete">Delete list</string>
     <string name="food_new_meal_list">New list</string>
     <string name="food_norm_chip_new">New</string>
-    <string name="food_pick_norms_title">You already have norms</string>
-    <string name="food_pick_norms_sub">Choose which one to count by.</string>
-    <string name="food_pick_all">All, by their days</string>
-    <string name="food_pick_all_sub">As configured before</string>
-    <string name="food_pick_continue">Continue</string>
     <string name="food_schedule_sheet_title">Schedule</string>
     <string name="food_schedule_weekdays">By weekdays</string>
     <string name="food_schedule_training">By training days</string>

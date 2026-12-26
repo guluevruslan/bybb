@@ -54,7 +54,6 @@ import io.github.guluevruslan.bybb.core.body.BodyProfile
 import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
-import io.github.guluevruslan.bybb.core.food.NormDays
 import io.github.guluevruslan.bybb.core.food.clashes
 import io.github.guluevruslan.bybb.core.food.defaultMeals
 import io.github.guluevruslan.bybb.core.food.nextTaken
@@ -85,11 +84,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.food_enter_own
 import io.github.guluevruslan.bybb.ui.generated.resources.food_more_norm
 import io.github.guluevruslan.bybb.ui.generated.resources.food_new_norm
 import io.github.guluevruslan.bybb.ui.generated.resources.food_norms_section
-import io.github.guluevruslan.bybb.ui.generated.resources.food_pick_all
-import io.github.guluevruslan.bybb.ui.generated.resources.food_pick_all_sub
-import io.github.guluevruslan.bybb.ui.generated.resources.food_pick_continue
-import io.github.guluevruslan.bybb.ui.generated.resources.food_pick_norms_sub
-import io.github.guluevruslan.bybb.ui.generated.resources.food_pick_norms_title
 import io.github.guluevruslan.bybb.ui.generated.resources.food_schedule_sheet_title
 import io.github.guluevruslan.bybb.ui.generated.resources.food_setup_body
 import io.github.guluevruslan.bybb.ui.generated.resources.food_setup_check_sub
@@ -570,14 +564,8 @@ private fun NormEditorHost(
         Box(modifier.fillMaxSize().background(colors.background))
         return
     }
-    val pickFrom = state.normUi.pickFrom
-    val view = remember(editor, mealLists, language, pickFrom) {
-        val base = normEditorView(editor, mealLists, language)
-        if (editor.origin == NormOrigin.PICK && pickFrom == NormPickFrom.SETTINGS) {
-            base.copy(parentTitle = settingsTitleText(language))
-        } else {
-            base
-        }
+    val view = remember(editor, mealLists, language) {
+        normEditorView(editor, mealLists, language)
     }
     val scheduleDraft = editor.scheduleDraft ?: scheduleDraftOf(editor.days)
     val options = remember(scheduleDraft.kind, language) {
@@ -1779,195 +1767,3 @@ private fun FoodMealListEditorScreen(
     }
 }
 
-/** The sheet with the choice of an existing norm or a new one when counting is turned on. */
-@Composable
-internal fun FoodPickNormSheet(
-    state: FoodState,
-    source: FoodSource,
-    language: String,
-    norms: List<Norm>,
-    mealLists: List<MealList>,
-    ready: Boolean,
-    onMessage: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    if (!state.normUi.pickOpen) return
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    val scope = rememberCoroutineScope()
-    val saveFailed = stringResource(Res.string.save_changes_failed)
-    val ui = state.normUi
-
-    fun continuePick() {
-        val current = state.normUi
-        if (!current.pickOpen || !ready) return
-        if (!state.beginWrite()) return
-        scope.launch {
-            try {
-                val chosenId = current.pickChoice
-                if (chosenId != null && !current.pickNormSaved) {
-                    val norm = norms.firstOrNull { it.id == chosenId }
-                    if (norm != null) {
-                        source.saveNorm(
-                            norm.id,
-                            norm.name,
-                            norm.color,
-                            norm.macros,
-                            norm.mealListId,
-                            NormDays.EveryDay,
-                            true,
-                        )
-                        state.markPickNormSaved()
-                    }
-                }
-                source.setMode(FoodMode.NORM)
-                state.finishPickNorm()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                onMessage(saveFailed)
-            } finally {
-                state.endWrite()
-            }
-        }
-    }
-
-    BottomSheet(
-        onClose = state::closePickNorm,
-        modifier = modifier,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 20.dp),
-        spacing = 12.dp,
-    ) {
-        Text(
-            text = stringResource(Res.string.food_pick_norms_title),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 20.sp,
-                lineHeight = 27.sp,
-            ),
-            color = colors.text,
-        )
-        Text(
-            text = stringResource(Res.string.food_pick_norms_sub),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W400,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = colors.secondaryText,
-        )
-        Column(modifier = Modifier.fillMaxWidth()) {
-            PickNormRow(
-                title = stringResource(Res.string.food_pick_all),
-                subtitle = stringResource(Res.string.food_pick_all_sub),
-                selected = ui.pickChoice == null,
-                color = null,
-                onClick = { state.selectPickNorm(null) },
-            )
-            for (norm in norms) {
-                PickNormRow(
-                    title = norm.name,
-                    subtitle = pickNormSubtitle(norm, language),
-                    selected = ui.pickChoice == norm.id,
-                    color = norm.color,
-                    onClick = { state.selectPickNorm(norm.id) },
-                )
-            }
-        }
-        TextAction(
-            text = stringResource(Res.string.food_new_norm),
-            icon = BybbIconKind.PLUS,
-            onClick = {
-                if (ready) {
-                    state.openNewNorm(
-                        origin = NormOrigin.PICK,
-                        firstMealListId = mealLists.firstOrNull()?.id,
-                        firstNorm = norms.isEmpty(),
-                        usedColors = norms.map { it.color },
-                    )
-                }
-            },
-        )
-        PrimaryButton(
-            text = stringResource(Res.string.food_pick_continue),
-            onClick = ::continuePick,
-            enabled = ready && !state.saving,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-@Composable
-private fun PickNormRow(
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    color: Int?,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 60.dp)
-                .clickable(role = Role.RadioButton, onClick = onClick)
-                .semantics { this.selected = selected }
-                .padding(vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(22.dp)
-                    .border(
-                        width = if (selected) 7.dp else 2.dp,
-                        color = if (selected) colors.primaryText else colors.secondaryText,
-                        shape = CircleShape,
-                    ),
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(1.dp),
-            ) {
-                Text(
-                    text = title,
-                    style = TextStyle(
-                        fontFamily = typography.bodyFont,
-                        fontWeight = FontWeight.W600,
-                        fontSize = 16.sp,
-                        lineHeight = 21.6.sp,
-                    ),
-                    color = colors.text,
-                )
-                Text(
-                    text = subtitle,
-                    style = TextStyle(
-                        fontFamily = typography.bodyFont,
-                        fontWeight = FontWeight.W400,
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                    ),
-                    color = colors.secondaryText,
-                )
-            }
-            if (color != null) {
-                Box(
-                    modifier = Modifier
-                        .size(14.dp)
-                        .clip(CircleShape)
-                        .background(normRgb(color)),
-                )
-            }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(colors.line),
-        )
-    }
-}

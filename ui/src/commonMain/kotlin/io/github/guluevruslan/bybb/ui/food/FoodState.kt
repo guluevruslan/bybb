@@ -433,7 +433,7 @@ class FoodState(
         }
         return calc == null && own == null && !mealSheetOpen && !addMealSheetOpen &&
             amount == null && numbers == null && addTarget == null && daySheet == null &&
-            normUi.editor == null && normUi.mealEditor == null && !normUi.pickOpen
+            normUi.editor == null && normUi.mealEditor == null
     }
 
     /** Opens the add-food screen for a meal of a day. */
@@ -1005,7 +1005,7 @@ class FoodState(
         if (
             calc != null || own != null || addMealSheetOpen || amount != null || numbers != null ||
             addTarget != null || mealSheetOpen || normUi.mealEditor != null || normUi.editor != null ||
-            daySheet != null || normUi.pickOpen
+            daySheet != null
         ) {
             return true
         }
@@ -1082,10 +1082,6 @@ class FoodState(
             closeDaySheet()
             return true
         }
-        if (normUi.pickOpen) {
-            closePickNorm()
-            return true
-        }
         return when (screen) {
             FoodScreen.MEALS -> {
                 screen = if (mealsOrigin == FoodScreen.SETTINGS) {
@@ -1139,14 +1135,11 @@ class FoodState(
         }
     }
 
-    // --- Setup, norm picker, norm editor and meal list editor ---
+    // --- Setup, norm editor and meal list editor ---
 
     fun openSetup(fromSettings: Boolean) {
         if (screen == FoodScreen.SETUP) return
         normUi = normUi.copy(
-            pickOpen = false,
-            pickChoice = null,
-            pickNormSaved = false,
             setupFromSettings = fromSettings,
             editor = null,
             mealEditor = null,
@@ -1154,53 +1147,8 @@ class FoodState(
         screen = FoodScreen.SETUP
     }
 
-    fun openPickNorm(fromSettings: Boolean) {
-        if (normUi.pickOpen) return
-        normUi = normUi.copy(
-            pickOpen = true,
-            pickFrom = if (fromSettings) NormPickFrom.SETTINGS else NormPickFrom.FIRST,
-            pickChoice = null,
-            pickNormSaved = false,
-        )
-    }
-
-    fun closePickNorm() {
-        if (!normUi.pickOpen) return
-        normUi = normUi.copy(pickOpen = false, pickChoice = null, pickNormSaved = false)
-    }
-
-    fun selectPickNorm(normId: String?) {
-        if (!normUi.pickOpen) return
-        if (normUi.pickChoice == normId) return
-        normUi = normUi.copy(pickChoice = normId, pickNormSaved = false)
-    }
-
-    fun markPickNormSaved() {
-        if (!normUi.pickOpen) return
-        normUi = normUi.copy(pickNormSaved = true)
-    }
-
-    fun finishPickNorm() {
-        val fromSettings = normUi.pickFrom == NormPickFrom.SETTINGS
-        normUi = normUi.copy(
-            pickOpen = false,
-            pickChoice = null,
-            pickNormSaved = false,
-            editor = null,
-            mealEditor = null,
-        )
-        screen = if (fromSettings) FoodScreen.SETTINGS else FoodScreen.DIARY
-        if (!fromSettings) {
-            followToday = true
-            selectedDay = null
-        }
-    }
-
     fun openNewNorm(origin: NormOrigin, firstMealListId: String?, firstNorm: Boolean, usedColors: List<Int>) {
         if (screen == FoodScreen.NORM && normUi.editor != null) return
-        if (origin == NormOrigin.PICK) {
-            normUi = normUi.copy(pickOpen = false, pickChoice = null, pickNormSaved = false)
-        }
         normUi = normUi.copy(
             editor = newNormEditor(origin, firstMealListId, firstNorm, usedColors),
             mealEditor = null,
@@ -1436,21 +1384,10 @@ class FoodState(
                 normUi = normUi.copy(editor = null, mealEditor = null)
                 screen = FoodScreen.DIARY
             }
-            NormOrigin.PICK -> {
-                val fromSettings = normUi.pickFrom == NormPickFrom.SETTINGS
-                normUi = normUi.copy(
-                    editor = null,
-                    mealEditor = null,
-                    pickOpen = true,
-                    pickChoice = null,
-                    pickNormSaved = false,
-                )
-                screen = if (fromSettings) FoodScreen.SETTINGS else FoodScreen.FIRST
-            }
         }
     }
 
-    /** Closes the norm editor after its save; from the picker sheet the new norm is chosen. */
+    /** Closes the norm editor after its save. */
     fun finishNormSave(id: String) {
         val editor = normUi.editor ?: return
         if (editor.origin == NormOrigin.DAY) {
@@ -1460,16 +1397,6 @@ class FoodState(
                 daySheet = sheet.copy(choice = DayChoice.Norm(id), choiceTouched = true)
             }
             screen = FoodScreen.DIARY
-        } else if (editor.origin == NormOrigin.PICK) {
-            val fromSettings = normUi.pickFrom == NormPickFrom.SETTINGS
-            normUi = normUi.copy(
-                editor = null,
-                mealEditor = null,
-                pickOpen = true,
-                pickChoice = id,
-                pickNormSaved = false,
-            )
-            screen = if (fromSettings) FoodScreen.SETTINGS else FoodScreen.FIRST
         } else {
             normUi = normUi.copy(editor = null, mealEditor = null)
             screen = when (editor.origin) {

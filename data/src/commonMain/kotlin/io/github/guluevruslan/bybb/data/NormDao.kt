@@ -54,7 +54,7 @@ interface NormDao {
     /**
      * Inserts a new norm or updates a stored one. A new days rule gives the norm
      * a new taken value only when [daysGiven] is true; the position of a stored norm stays.
-     * The past days are frozen first, in the same transaction, with the mode before the change.
+     * The past days are frozen first, in the same transaction, with the norms before the change.
      */
     @Transaction
     suspend fun saveNorm(
@@ -64,7 +64,7 @@ interface NormDao {
         todayEpoch: Int,
         isTraining: (LocalDate) -> Boolean,
     ): String {
-        freezePastDaysForMode(todayEpoch, isTraining)
+        freezePastDays(todayEpoch, isTraining)
         val existing = normById(norm.id)
         if (existing == null) {
             insertNorm(
@@ -88,7 +88,7 @@ interface NormDao {
      */
     @Transaction
     suspend fun deleteNorm(id: String, todayEpoch: Int, isTraining: (LocalDate) -> Boolean) {
-        freezePastDaysForMode(todayEpoch, isTraining)
+        freezePastDays(todayEpoch, isTraining)
         deleteNormRow(id)
         clearNormChoice(id, todayEpoch)
     }
@@ -137,31 +137,21 @@ interface NormDao {
         return emptyList()
     }
 
-    @Query("SELECT value FROM setting WHERE `key` = :key")
-    suspend fun settingValue(key: String): String?
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putSetting(setting: SettingEntity)
 
     @Query("DELETE FROM setting WHERE `key` = :key")
     suspend fun deleteSetting(key: String)
 
-    /** Stores or removes the mode after freezing the past days with the mode before the change. */
+    /** Stores the first setup mark after freezing the past days with the norms before the change. */
     @Transaction
     suspend fun setMode(todayEpoch: Int, isTraining: (LocalDate) -> Boolean, mode: String?) {
-        freezePastDaysForMode(todayEpoch, isTraining)
+        freezePastDays(todayEpoch, isTraining)
         if (mode == null) {
             deleteSetting(FoodSettingKeys.MODE)
         } else {
             putSetting(SettingEntity(FoodSettingKeys.MODE, mode))
         }
-    }
-
-    /** Freezes the past days with the mode stored now. */
-    @Transaction
-    suspend fun freezePastDaysForMode(todayEpoch: Int, isTraining: (LocalDate) -> Boolean) {
-        val counting = settingValue(FoodSettingKeys.MODE) != FoodMode.PLAIN.name
-        freezePastDays(todayEpoch, isTraining, counting)
     }
 
     @Query("SELECT DISTINCT day FROM food_entry WHERE day < :todayEpoch")
@@ -181,7 +171,6 @@ interface NormDao {
     suspend fun freezePastDays(
         todayEpoch: Int,
         isTraining: (LocalDate) -> Boolean,
-        counting: Boolean,
     ) {
         val dateMap = allDatesNow().groupBy({ it.normId }, { it.toLocalDate() })
         val norms = allNormsNow().mapNotNull { entity -> entity.toNorm(dateMap[entity.id].orEmpty()) }
@@ -197,7 +186,6 @@ interface NormDao {
                 saved = null,
                 norms = norms,
                 isTraining = isTraining,
-                counting = counting,
             )
             val updated = (row ?: FoodDayEntity(day = epochDay)).copy(
                 saved = true,

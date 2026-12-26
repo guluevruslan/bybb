@@ -69,10 +69,10 @@ class FoodOwnAppTest {
         ),
     )
 
-    private class FakeOwn {
+    private inner class FakeOwn {
         val modeFlow = MutableStateFlow<FoodMode?>(FoodMode.NORM)
         val plainMealsFlow = MutableStateFlow(listOf("Завтрак", "Обед", "Ужин", "Перекус"))
-        val normsFlow = MutableStateFlow(listOf<Norm>())
+        val normsFlow = MutableStateFlow(listOf(usualNorm))
         val mealListsFlow = MutableStateFlow(listOf<MealList>())
         val productsFlow = MutableStateFlow(emptyList<OwnProduct>())
         val dishesFlow = MutableStateFlow(emptyList<Dish>())
@@ -635,7 +635,9 @@ class FoodOwnAppTest {
             h.waitForTextContaining("Здесь будут ваши продукты и блюда.")
             h.clickText("Настройка питания")
             h.waitForTextContaining("Настройка питания")
-            h.waitForText("Считать по норме")
+            h.waitForTextContaining("Обычная")
+            h.waitForTextContaining("В дни без нормы")
+            assertFalse(h.hasText("Считать по норме"))
             h.waitForTextContaining("Всего: 0")
         } finally {
             h.close()

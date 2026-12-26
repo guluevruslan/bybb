@@ -31,12 +31,8 @@ class DayTargetTest {
 
     @Test
     fun choiceWithoutNormWins() {
-        assertNull(
-            resolveDay(past, today, DayChoice.WithoutNorm, null, listOf(norm), isTraining, counting = true),
-        )
-        assertNull(
-            resolveDay(today, today, DayChoice.WithoutNorm, null, listOf(norm), isTraining, counting = true),
-        )
+        assertNull(resolveDay(past, today, DayChoice.WithoutNorm, null, listOf(norm), isTraining))
+        assertNull(resolveDay(today, today, DayChoice.WithoutNorm, null, listOf(norm), isTraining))
     }
 
     @Test
@@ -48,7 +44,6 @@ class DayTargetTest {
             saved = null,
             norms = listOf(norm),
             isTraining = isTraining,
-            counting = false,
         )
         assertEquals(normTarget, target)
     }
@@ -57,22 +52,16 @@ class DayTargetTest {
     fun pastDaySnapshotWinsOverChoice() {
         assertEquals(
             savedSnapshot,
-            resolveDay(past, today, DayChoice.Norm("n1"), saved, listOf(norm), isTraining, counting = false),
+            resolveDay(past, today, DayChoice.Norm("n1"), saved, listOf(norm), isTraining),
         )
         // A saved "no norm" wins over a choice too.
-        assertNull(
-            resolveDay(past, today, DayChoice.Norm("n1"), SavedDay.NoNorm, listOf(norm), isTraining, counting = true),
-        )
+        assertNull(resolveDay(past, today, DayChoice.Norm("n1"), SavedDay.NoNorm, listOf(norm), isTraining))
     }
 
     @Test
-    fun savedNoNormKeepsPastDayEmptyWhenCountingIsOn() {
-        assertNull(
-            resolveDay(past, today, null, SavedDay.NoNorm, listOf(norm), isTraining, counting = true),
-        )
-        assertNull(
-            resolveDay(past, today, DayChoice.WithoutNorm, SavedDay.NoNorm, listOf(norm), isTraining, counting = true),
-        )
+    fun savedNoNormKeepsPastDayEmpty() {
+        assertNull(resolveDay(past, today, null, SavedDay.NoNorm, listOf(norm), isTraining))
+        assertNull(resolveDay(past, today, DayChoice.WithoutNorm, SavedDay.NoNorm, listOf(norm), isTraining))
     }
 
     @Test
@@ -80,62 +69,63 @@ class DayTargetTest {
         // Past day with a snapshot keeps it.
         assertEquals(
             savedSnapshot,
-            resolveDay(past, today, DayChoice.Norm("gone"), saved, listOf(norm), isTraining, counting = true),
+            resolveDay(past, today, DayChoice.Norm("gone"), saved, listOf(norm), isTraining),
         )
-        // Past day without a snapshot falls to the owner when counting is on.
+        // Past day without a snapshot falls to the owner.
         assertEquals(
             normTarget,
-            resolveDay(past, today, DayChoice.Norm("gone"), null, listOf(norm), isTraining, counting = true),
+            resolveDay(past, today, DayChoice.Norm("gone"), null, listOf(norm), isTraining),
         )
-        // Today falls to the owner when counting is on.
+        // Today falls to the owner.
         assertEquals(
             normTarget,
-            resolveDay(today, today, DayChoice.Norm("gone"), saved, listOf(norm), isTraining, counting = true),
+            resolveDay(today, today, DayChoice.Norm("gone"), saved, listOf(norm), isTraining),
         )
-        // Otherwise no norm.
-        assertNull(resolveDay(today, today, DayChoice.Norm("gone"), null, listOf(norm), isTraining, counting = false))
+        // A missing norm with no owner means no norm.
+        assertNull(resolveDay(today, today, DayChoice.Norm("gone"), null, emptyList(), isTraining))
     }
 
     @Test
     fun pastDayUsesSavedSnapshot() {
         assertEquals(
             savedSnapshot,
-            resolveDay(past, today, null, saved, listOf(norm), isTraining, counting = true),
+            resolveDay(past, today, null, saved, listOf(norm), isTraining),
         )
-        // Without a snapshot the past day falls to the owner when counting.
+        // Without a snapshot the past day falls to the owner.
         assertEquals(
             normTarget,
-            resolveDay(past, today, null, null, listOf(norm), isTraining, counting = true),
+            resolveDay(past, today, null, null, listOf(norm), isTraining),
         )
-        assertNull(resolveDay(past, today, null, null, listOf(norm), isTraining, counting = false))
+        // With no norms the past day has no norm.
+        assertNull(resolveDay(past, today, null, null, emptyList(), isTraining))
     }
 
     @Test
     fun todayAndFutureIgnoreSavedSnapshot() {
         assertEquals(
             normTarget,
-            resolveDay(today, today, null, saved, listOf(norm), isTraining, counting = true),
+            resolveDay(today, today, null, saved, listOf(norm), isTraining),
         )
         assertEquals(
             normTarget,
-            resolveDay(future, today, null, saved, listOf(norm), isTraining, counting = true),
+            resolveDay(future, today, null, saved, listOf(norm), isTraining),
         )
         // A saved "no norm" of the past does not hide today's owner either.
         assertEquals(
             normTarget,
-            resolveDay(today, today, null, SavedDay.NoNorm, listOf(norm), isTraining, counting = true),
+            resolveDay(today, today, null, SavedDay.NoNorm, listOf(norm), isTraining),
         )
     }
 
     @Test
-    fun countingOffMeansNoNorm() {
-        assertNull(resolveDay(today, today, null, null, listOf(norm), isTraining, counting = false))
-        assertNull(resolveDay(future, today, null, saved, listOf(norm), isTraining, counting = false))
+    fun noNormsMeansNoNorm() {
+        assertNull(resolveDay(today, today, null, null, emptyList(), isTraining))
+        assertNull(resolveDay(future, today, null, saved, emptyList(), isTraining))
     }
 
     @Test
     fun noOwnerMeansNoNorm() {
         val none = norm.copy(days = NormDays.None)
-        assertNull(resolveDay(today, today, null, null, listOf(none), isTraining, counting = true))
+        assertNull(resolveDay(today, today, null, null, listOf(none), isTraining))
     }
 }

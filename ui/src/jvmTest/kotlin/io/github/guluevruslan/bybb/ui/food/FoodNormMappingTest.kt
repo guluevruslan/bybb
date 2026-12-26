@@ -132,11 +132,6 @@ class FoodNormMappingTest {
             "2\u00A0110\u00A0ккал, «Обычный», каждый день",
             normPlanSubtitle(usual, mealLists, "ru"),
         )
-        assertEquals(
-            "2\u00A0110\u00A0ккал, на каждый день",
-            pickNormSubtitle(usual, "ru"),
-        )
-        assertEquals("2,110\u00A0kcal, every day", pickNormSubtitle(usual, "en"))
     }
 
     @Test

@@ -109,7 +109,6 @@ fun calendarData(
     todayChoice: DayChoice?,
     norms: List<Norm>,
     isTraining: (LocalDate) -> Boolean,
-    counting: Boolean,
 ): CalendarData {
     val grid = monthGrid(month)
     val byDay = sums.associateBy { it.day }
@@ -136,7 +135,6 @@ fun calendarData(
                     saved = null,
                     norms = norms,
                     isTraining = isTraining,
-                    counting = counting,
                 )
                 if (target != null) normKcalByDay[today] = target.macros.kcal
                 if (eaten != Eaten.ZERO) {
@@ -151,7 +149,6 @@ fun calendarData(
                     saved = null,
                     norms = norms,
                     isTraining = isTraining,
-                    counting = counting,
                 )
                 if (target != null) normKcalByDay[date] = target.macros.kcal
             }

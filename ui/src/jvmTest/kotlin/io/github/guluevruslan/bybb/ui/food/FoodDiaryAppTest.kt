@@ -827,7 +827,7 @@ class FoodDiaryAppTest {
     }
 
     @Test
-    fun daySheetChoosesAndRemovesNormInBothModes(): Unit = withLocale(ru) {
+    fun daySheetChoosesAndRemovesNormForOneDay(): Unit = withLocale(ru) {
         val usual = Norm("n1", "Обычная", 0x1F3FD6, Macros(140, 70, 230), "ml1", NormDays.EveryDay, 1L)
         val carbs = Norm("n2", "Высокие углеводы", 0xFFC61A, Macros(140, 55, 320), "ml2", NormDays.None, 2L)
         val usualList = MealList("ml1", "Обычный", listOf("Завтрак", "Обед", "Ужин", "Перекус"))
@@ -881,10 +881,11 @@ class FoodDiaryAppTest {
             h.close()
         }
 
-        // In plain mode a chosen norm applies for this day, and "Without norm" removes it.
+        // A norm with no schedule takes no days: a chosen norm applies for this day,
+        // and "Without norm" removes it.
         val plainFood = FakeDiary().apply {
             modeFlow.value = FoodMode.PLAIN
-            normsFlow.value = listOf(usual)
+            normsFlow.value = listOf(usual.copy(days = NormDays.None))
             mealListsFlow.value = listOf(usualList)
         }
         val h2 = Harness(plainFood)

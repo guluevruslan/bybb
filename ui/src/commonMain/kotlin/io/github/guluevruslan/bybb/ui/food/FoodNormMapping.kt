@@ -36,7 +36,7 @@ fun nutritionTitleText(language: String): String =
 /** The parent title of the norm editor, depending on where it was opened from. */
 fun normParentTitle(origin: NormOrigin, language: String): String = when (origin) {
     NormOrigin.SETTINGS -> settingsTitleText(language)
-    NormOrigin.SETUP, NormOrigin.SETUP_CHECK, NormOrigin.PICK, NormOrigin.DAY -> nutritionTitleText(language)
+    NormOrigin.SETUP, NormOrigin.SETUP_CHECK, NormOrigin.DAY -> nutritionTitleText(language)
 }
 
 /** The accessible names of the five norm colors, aligned with [NORM_COLORS]. */
@@ -194,11 +194,6 @@ fun normSettingsSubtitle(
         "${quoted(mealListName(norm.mealListId, mealLists, language), language)}, " +
         normDaysText(norm.days, lost, language)
 }
-
-/** The line of a norm in the norm picker sheet: "2 110 ккал, на каждый день". */
-fun pickNormSubtitle(norm: Norm, language: String): String =
-    "${kcalText(norm.macros.kcal, language)}, " +
-        if (isRussian(language)) "на каждый день" else "every day"
 
 /** One row of the norms list in the settings. */
 data class NormRowView(

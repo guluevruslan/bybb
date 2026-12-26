@@ -240,9 +240,7 @@ class FoodNormStateTest {
     fun pickSheetAndSetupStateRoundTripThroughAppState() {
         val state = AppState()
         state.openFood()
-        state.food.openPickNorm(fromSettings = true)
-        state.food.selectPickNorm("n1")
-        state.food.markPickNormSaved()
+        state.food.openSetup(fromSettings = true)
 
         val saved = with(AppState.Saver) {
             with(SaverScope { true }) { save(state) }
@@ -251,10 +249,7 @@ class FoodNormStateTest {
         assertTrue(values[values.lastIndex - 1] is List<*>)
         val restored = assertNotNull(AppState.Saver.restore(saved))
         assertEquals(AppScreen.Food, restored.screen)
-        assertTrue(restored.food.normUi.pickOpen)
-        assertEquals(NormPickFrom.SETTINGS, restored.food.normUi.pickFrom)
-        assertEquals("n1", restored.food.normUi.pickChoice)
-        assertTrue(restored.food.normUi.pickNormSaved)
+        assertTrue(restored.food.normUi.setupFromSettings)
 
         val setup = FoodState()
         setup.openSetup(fromSettings = true)
@@ -266,6 +261,36 @@ class FoodNormStateTest {
         assertTrue(restoredSetup.normUi.setupFromSettings)
         assertTrue(restoredSetup.back())
         assertEquals(FoodScreen.SETTINGS, restoredSetup.screen)
+    }
+
+    @Test
+    fun removedPickSheetKeepsItsPlacesAndOlderListsRestoreClosed() {
+        val state = FoodState(screen = FoodScreen.NORM)
+        state.openNormEdit(norm, NormOrigin.SETTINGS)
+        state.changeNormName("Новое имя")
+        val saved = saveNormUi(state.normUi)
+        assertEquals(7, saved.size)
+        assertFalse(saved[0] as Boolean)
+        assertEquals("", saved[1] as String)
+        assertEquals("", saved[2] as String)
+        assertFalse(saved[3] as Boolean)
+        assertTrue(saved[4] as Boolean == state.normUi.setupFromSettings)
+
+        // An older list with an open picker sheet restores with the picker closed.
+        val old = saved.toMutableList()
+        old[0] = true
+        old[1] = "SETTINGS"
+        old[2] = "n1"
+        old[3] = true
+        assertEquals(state.normUi, restoreNormUi(old))
+
+        // An older editor opened from the picker returns to the settings.
+        val oldEditor = ArrayList(saved[5] as List<*>)
+        oldEditor[1] = "PICK"
+        old[5] = oldEditor
+        val restored = restoreNormUi(old)
+        assertEquals(NormOrigin.SETTINGS, restored.editor?.origin)
+        assertEquals("Новое имя", restored.editor?.name)
     }
 
     @Test
