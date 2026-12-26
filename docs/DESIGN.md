@@ -100,6 +100,40 @@ the last choice is remembered. The cycle calendar joins the switch when that sec
   sign. A dot in the color of the norm stands under every day that has one, also under future days, so that the order of the
   norms can be followed; the names of the norms are under the calendar. The totals of the month are one tap away.
 
+## Menu, feedback, supplements and medicines, draft
+
+Drawn on 26 December 2026, waits for the user's review. The basic ideas are the user's; points marked (proposal) are ours.
+
+**Menu.** The bottom bar has three places: Menu, Workouts, Nutrition. The menu lists Calendar, Body, Workouts, Nutrition,
+Supplements and medicines, and below them Settings and Feedback.
+- The places after Menu are quick access and will be chosen in the settings later. The setting is not built now, but the bar is
+  drawn from a stored list of sections, not from fixed tabs. Menu always stays first.
+- Workouts, Nutrition and Supplements and medicines have a calendar icon in the top right corner; it opens the calendar on that
+  section. The gear leaves the root screens, because the settings are in the menu (proposal: a fourth icon does not fit on Nutrition).
+- My body moves from the settings to the menu.
+
+**Feedback** (proposal). The main way is a letter in the user's own mail app with the app version, phone model and Android version
+already in the text. GitHub issues are second: they need an account and are public. Records are never attached. The address is a separate
+mailbox made by the user, never a personal one.
+
+**Supplements and medicines.** A diary of what the person takes besides food.
+- Common supplements are offered by name only. Medicines are typed by the person. The app never suggests a medicine or a dose.
+- An item has a unit (capsules, tablets, mg, g, ml, drops, IU), one or more times a day with a dose for each, and optionally "before, with or
+  after food".
+- Repeat: every day, by weekdays, every N days, or with breaks (N days, weeks or months on, M off). Course: endless, a length in days,
+  weeks or months, or until a date.
+- The day lists the intakes by time; a round button marks one, "Take all" marks a whole time. A tap on the row opens dose, time and
+  "Skip". Past days can be corrected.
+- My list: now, on a break, finished. The page of an item shows the course and a month.
+- The calendar has a third switch, Intakes. A day shows whether everything was taken, by colour and by a sign.
+
+**Contraceptive pills.** Schemes: 21 + 7 days without pills, 21 + 7 empty, 24 + 4 empty, 28 active, and an own one. The person starts a pack or says which
+pill is today's. The page shows the pack with taken, unmarked, coming and empty pills and the date of the next pack. For an unmarked pill
+the app only asks whether it was taken or skipped and points to the leaflet and the doctor.
+
+**Reminders** are to be discussed with the user separately. The draft: as for workouts, plus "Repeat until marked" every 30 or 60 minutes, quiet
+hours at night, the name hidden on the lock screen, and "Taken", "In 30 minutes", "Skip" in the notification.
+
 ## Nutrition, draft
 
 Discussed on 25 December 2026. The mockups are on the canvas, pages "Питание" and "Питание, тёмная". The main goal is that
