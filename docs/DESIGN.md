@@ -65,17 +65,21 @@ Agreed as plans on 24 December 2026, not designed yet.
   today, with a time that has already passed: a workout cannot be added in the future. To design: days that already have a
   workout.
 
-## My parameters and calendars, draft
+## My body and calendars, draft
 
-**My parameters** open from the settings. Three parts:
+**My body** ("Моё состояние", named "My parameters" until 26 December 2026) opens from the settings. It has a button for each
+of three parts, and every part is a page of its own:
 - Basics: sex (optional), date of birth, height, weight. Sex and age are needed only by the calorie formula; when they are
   missing, the calculator asks for them.
 - Body composition, optional: fat and water in percent, muscle in kilograms.
 - Girths, optional, in centimetres: neck, shoulders, chest, waist, hips, and right and left biceps, thigh and calf.
 
 Rules:
-- The main page has no common button. "Record" stands on the line of the headings "Body composition" and "Girths" and opens
-  only the fields of that part, empty, with the last value beside each; only the filled fields are saved.
+- Beside the buttons "Body composition" and "Girths" stands a small button with a pencil. It opens the entry of the whole part
+  at once: its fields are empty, with the last value beside each; only the filled fields are saved. The pages of these two parts
+  have the same entry under "Record" on the line of the title.
+- The back label names the page below: a part for a measurement, "My body" for a part, and for the entry the page it was
+  opened from.
 - "Record a measurement" on the page of one measurement opens a sheet for it alone with the last value already filled in, for a
   pair with both sides. Typing replaces the value, plus and minus change it by 0.1 kg or percent and 0.5 cm.
 - Both start with today. A tap on the date opens a month calendar where days with such a record have a dot; future days cannot
@@ -421,6 +425,6 @@ Later: an animation, for example at launch, in which the letters turn back and l
 - Before the health sections: a privacy policy and the health data forms of Google Play and the App Store. Apple does not
   allow personal health information in iCloud, so the iOS backup of such data needs another way (check the current rules).
 - Main navigation once the other sections exist.
-- **Where My parameters live** (user, 26 December 2026): they do not feel right inside Settings and may get a place of their
+- **Where My body lives** (user, 26 December 2026): it does not feel right inside Settings and may get a place of its
   own, for example a tab in the bottom bar. To be discussed later, best together with supplements and medicines, which need a
-  place too. Until then they stay in Settings.
+  place too. Until then it stays in Settings.
