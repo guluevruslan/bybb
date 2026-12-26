@@ -55,6 +55,7 @@ import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Reminder
+import io.github.guluevruslan.bybb.core.food.PeriodKind
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.LanguageChoice
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
@@ -193,9 +194,11 @@ import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_cancelled
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_note_title
 import io.github.guluevruslan.bybb.ui.components.LocalFoodTab
+import io.github.guluevruslan.bybb.ui.food.FoodCalendarHost
 import io.github.guluevruslan.bybb.ui.food.FoodHost
 import io.github.guluevruslan.bybb.ui.food.FoodSource
 import io.github.guluevruslan.bybb.ui.food.foodActionsFor
+import io.github.guluevruslan.bybb.ui.food.rememberCalendarKind
 import io.github.guluevruslan.bybb.ui.home.HomeScreen
 import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.home.firstFigureMove
@@ -393,6 +396,7 @@ fun BybbApp(
         }
 
         val foodActions = remember(foodSource) { foodActionsFor(foodSource) }
+        val calendarKindController = rememberCalendarKind(foodSource, showMessage)
         LaunchedEffect(foodSource, today) {
             try {
                 foodActions.freezePastDays()
@@ -1709,6 +1713,24 @@ fun BybbApp(
                                     }
                                 }
                             },
+                            calendarKind = calendarKindController.kind,
+                            onCalendarKind = calendarKindController.select,
+                            nutrition = {
+                                FoodCalendarHost(
+                                    state = state.food,
+                                    source = foodSource,
+                                    language = localeLanguage,
+                                    today = today,
+                                    onMessage = showMessage,
+                                    onOpenDay = { day -> state.openFoodDay(day, today) },
+                                    onOpenTotals = { month ->
+                                        state.openFoodTotals(
+                                            PeriodKind.MONTH,
+                                            LocalDate(month.year, month.month, 1),
+                                        )
+                                    },
+                                )
+                            },
                         )
                     }
 
@@ -1725,6 +1747,10 @@ fun BybbApp(
                                 state.goHome()
                                 state.openHistory()
                             },
+                            programs = programs,
+                            workoutHistoryFlow = history,
+                            programActions = actions,
+                            onExit = state::back,
                         )
                     }
 

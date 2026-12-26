@@ -3,6 +3,7 @@ package io.github.guluevruslan.bybb.ui.history
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -737,8 +738,8 @@ class HistoryAppTest {
             waitUntil { scene.nodes().any { it.text().isNotEmpty() } }
             clock.settle(scene)
             assertTrue(scene.nodes().any { it.text() == "Декабрь, 15 тренировок" })
-            val lastRow = "Тренировка 15"
-            val beforeTop = scene.nodes().first { it.text().startsWith(lastRow) }.boundsInRoot.top
+            val monthHeader = "Декабрь, 15 тренировок"
+            val beforeTop = scene.nodes().first { it.text() == monthHeader }.positionInRoot.y
             repeat(12) {
                 scene.sendPointerEvent(
                     eventType = PointerEventType.Scroll,
@@ -748,7 +749,7 @@ class HistoryAppTest {
                 clock.render(scene)
             }
             clock.render(scene, 4)
-            val afterTop = scene.nodes().first { it.text().startsWith(lastRow) }.boundsInRoot.top
+            val afterTop = scene.nodes().first { it.text() == monthHeader }.positionInRoot.y
             assertTrue(afterTop < beforeTop - 0.5f, "The history did not scroll: $afterTop vs $beforeTop")
 
             val visible = scene.nodes().first { node ->
@@ -1562,6 +1563,8 @@ private fun ImageComposeScene.tab(label: String): SemanticsNode =
     nodes().firstOrNull { node ->
         node.text() == label &&
             SemanticsProperties.Selected in node.config &&
+            SemanticsProperties.Role in node.config &&
+            node.config[SemanticsProperties.Role] == Role.Tab &&
             node.boundsInRoot.width > 0f &&
             node.boundsInRoot.height > 0f
     } ?: error("Tab '$label' was not found")

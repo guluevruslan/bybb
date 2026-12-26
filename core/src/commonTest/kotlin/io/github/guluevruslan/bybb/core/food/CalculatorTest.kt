@@ -15,7 +15,7 @@ class CalculatorTest {
         activity: Activity = Activity.LOW,
         bodyFat: Int? = null,
         goal: Int = 800, // 80.0 kg
-        tempo: Int = 5, // 0.5 kg a week
+        tempo: Int = 50, // hundredths of a kilogram a week: 0.5 kg
         age: Int = 30,
     ) = CalculatorInput(
         sex = Sex.MALE,
@@ -26,7 +26,7 @@ class CalculatorTest {
         activity = activity,
         formula = formula,
         goalWeightTenthsKg = goal,
-        tempoTenthsKgPerWeek = tempo,
+        tempoHundredthsKgPerWeek = tempo,
     )
 
     @Test
@@ -95,10 +95,11 @@ class CalculatorTest {
         // 2136 - 550 = 1586, below the resting 1780, so the target is 1780.
         // Real pace: (2136 - 1780) / 1100 = 356 / 1100 kg a week.
         // Weeks for 5 kg: ceil(5 * 1100 / 356) = ceil(15.449) = 16.
-        val result = Calculator.calculate(male(goal = 750, tempo = 5))
+        val result = Calculator.calculate(male(goal = 750, tempo = 50))
         assertEquals(1780, result.restingKcal)
         assertEquals(2136, result.maintainKcal)
         assertEquals(1780, result.targetKcal)
+        assertTrue(result.limited)
         // Protein 1.8*80 = 144, fat 0.9*80 = 72,
         // carbs = (1780 - 4*144 - 9*72) / 4 = (1780 - 576 - 648) / 4 = 139.
         assertEquals(Macros(144, 72, 139), result.macros)
@@ -109,8 +110,9 @@ class CalculatorTest {
     fun targetAboveRestingIsUsedAsIs() {
         // Gain: maintain 2136 + 550 = 2686. Pace 0.5 kg a week, 5 kg -> 10 weeks.
         // Carbs = (2686 - 576 - 648) / 4 = 1462 / 4 = 365.5 -> 366, kcal 2688.
-        val result = Calculator.calculate(male(goal = 850, tempo = 5))
+        val result = Calculator.calculate(male(goal = 850, tempo = 50))
         assertEquals(2686, result.targetKcal)
+        assertFalse(result.limited)
         assertEquals(Macros(144, 72, 366), result.macros)
         assertEquals(2688, result.macros.kcal)
         assertEquals(10, result.weeks)
@@ -119,9 +121,10 @@ class CalculatorTest {
     @Test
     fun noDirectionGivesNoWeeks() {
         // The goal equals the weight: the target is the maintain rate, no weeks.
-        val result = Calculator.calculate(male(goal = 800, tempo = 5))
+        val result = Calculator.calculate(male(goal = 800, tempo = 50))
         assertEquals(2136, result.targetKcal)
         assertNull(result.weeks)
+        assertFalse(result.limited)
     }
 
     @Test
@@ -130,18 +133,37 @@ class CalculatorTest {
         val result = Calculator.calculate(male(goal = 750, tempo = 0))
         assertEquals(2136, result.targetKcal)
         assertNull(result.weeks)
+        assertFalse(result.limited)
     }
 
     @Test
     fun weeksRoundUp() {
-        // tempo 0.4 kg a week: 0.4 * 1100 = 440, target 2136 - 440 = 1696 < 1780 -> 1780.
-        // Wait: 1780 clamps again. Use goal 80 and tempo 2 (0.2 kg a week):
-        // target 2136 - 220 = 1916 > 1780, pace 0.2, 5 kg -> ceil(25) = 25.
-        val result = Calculator.calculate(male(goal = 750, tempo = 2))
+        // tempo 0.2 kg a week: 0.2 * 1100 = 220, target 2136 - 220 = 1916 > 1780,
+        // pace 0.2, 5 kg -> ceil(25) = 25.
+        val result = Calculator.calculate(male(goal = 750, tempo = 20))
         assertEquals(1916, result.targetKcal)
+        assertFalse(result.limited)
         assertEquals(25, result.weeks)
         // A 1 kg goal at 0.2 kg a week: ceil(5) = 5.
-        assertEquals(5, Calculator.calculate(male(goal = 790, tempo = 2)).weeks)
+        assertEquals(5, Calculator.calculate(male(goal = 790, tempo = 20)).weeks)
+    }
+
+    @Test
+    fun paceHundredthsAreNotRounded() {
+        // Mifflin MEDIUM: maintaining 1780 * 1.55 = 2759, resting 1780.
+        // 0.25 kg a week: 0.25 * 1100 = 275, target 2759 - 275 = 2484.
+        val slow = Calculator.calculate(male(activity = Activity.MEDIUM, goal = 750, tempo = 25))
+        assertEquals(2759, slow.maintainKcal)
+        assertEquals(2484, slow.targetKcal)
+        assertFalse(slow.limited)
+        assertEquals(20, slow.weeks)
+        // 0.75 kg a week: 0.75 * 1100 = 825, target 2759 - 825 = 1934.
+        val fast = Calculator.calculate(male(activity = Activity.MEDIUM, goal = 750, tempo = 75))
+        assertEquals(1934, fast.targetKcal)
+        assertFalse(fast.limited)
+        assertEquals(7, fast.weeks)
+        // 0.25 and 0.75 give different numbers.
+        assertTrue(slow.targetKcal > fast.targetKcal)
     }
 
     @Test
@@ -158,7 +180,7 @@ class CalculatorTest {
             activity = Activity.LOW,
             formula = Formula.KATCH,
             goalWeightTenthsKg = 3000,
-            tempoTenthsKgPerWeek = 0,
+            tempoHundredthsKgPerWeek = 0,
         )
         val result = Calculator.calculate(input)
         assertEquals(2314, result.restingKcal)

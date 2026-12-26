@@ -94,6 +94,7 @@ class FoodNormAppTest {
         val productsFlow = MutableStateFlow(initialProducts)
         val dishesFlow = MutableStateFlow(emptyList<Dish>())
         val historyFlow = MutableStateFlow(emptyList<UsedFood>())
+        val trainingDaysFlow = MutableStateFlow<(LocalDate) -> Boolean>({ _: LocalDate -> false })
         val calls = mutableListOf<String>()
         var gate: CompletableDeferred<Unit>? = null
         var failNext = false
@@ -122,6 +123,7 @@ class FoodNormAppTest {
             plainMeals = plainMealsFlow,
             norms = normsFlow,
             mealLists = mealListsFlow,
+            trainingDays = trainingDaysFlow,
             saveNorm = { id, name, color, macros, mealListId, days, daysGiven ->
                 calls += "saveNorm:${id ?: ""}:$name:$color:" +
                     "${macros.protein}/${macros.fat}/${macros.carbs}:$mealListId:" +
@@ -394,9 +396,12 @@ class FoodNormAppTest {
             assertEquals(FoodScreen.SETUP, state.screen)
 
             h.clickText("Рассчитать")
-            h.waitUntil { h.messages.isNotEmpty() }
-            assertEquals("Этот экран ещё не готов", h.messages.last())
+            h.waitForText("Калькулятор")
+            assertEquals(FoodScreen.CALC, state.screen)
+            assertTrue(state.back())
+            h.clock.settle(h.scene)
             assertEquals(FoodScreen.SETUP, state.screen)
+            h.waitForText("Ввести свою")
 
             h.clickText("Ввести свою")
             fillNorm(h)
@@ -949,6 +954,8 @@ class FoodNormAppTest {
             selectNormColor(0xFFC61A)
             selectNormMealList("ml2")
             openNormScheduleSheet()
+            selectScheduleKind(ScheduleOptionKind.WEEKDAYS)
+            toggleScheduleWeekday(DayOfWeek.FRIDAY)
         }
         val saved = with(FoodState.Saver) {
             with(SaverScope { true }) { save(state) }
@@ -958,6 +965,10 @@ class FoodNormAppTest {
         try {
             // The screen under an open sheet is hidden: check the sheet and the state only.
             assertTrue(restored.normUi.editor?.scheduleSheet == true)
+            assertEquals(
+                ScheduleDraft(ScheduleOptionKind.WEEKDAYS, weekdays = setOf(DayOfWeek.FRIDAY)),
+                restored.normUi.editor?.scheduleDraft,
+            )
             h.waitForText("Расписание")
             assertTrue(restored.back())
             h.clock.settle(h.scene)
@@ -1138,6 +1149,282 @@ class FoodNormAppTest {
             assertEquals(1, pickFood.calls.count { it == "mode:NORM" })
         } finally {
             h3.close()
+        }
+    }
+
+    @Test
+    fun scheduleSheetEditsWeekdaysWithoutWritingUntilSave(): Unit = withLocale(ru) {
+        val food = FakeNorm(
+            initialMode = FoodMode.NORM,
+            initialNorms = listOf(usual, carbs, fat),
+            initialLists = listOf(usualMeals, twoLunches),
+        )
+        val state = FoodState().apply { openNormEdit(carbs, NormOrigin.SETTINGS) }
+        val h = Harness(food, state)
+        try {
+            h.waitForDesc("Название нормы")
+            h.waitForTextContaining("Пн, Ср")
+            h.clickClickableContaining("Дни недели")
+            h.waitForText("Расписание")
+            h.waitForText("Каждый день")
+            h.waitForText("По тренировкам")
+            h.waitForText("Свои даты")
+            h.waitForText("Без расписания")
+            h.waitForText("Уже заняты:")
+            h.waitForDesc("Вторник, занят: Обычная")
+            h.waitForDesc("Суббота, занят: Высокие жиры")
+            // Monday and Wednesday are the norm's own days: no other norm is named.
+            h.waitForDesc("Понедельник")
+            h.waitForDesc("Среда")
+
+            h.clickDesc("Пятница, занят: Обычная")
+            h.clickDesc("Понедельник")
+            assertEquals(
+                setOf(DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY),
+                state.normUi.editor?.scheduleDraft?.weekdays,
+            )
+            // Nothing changes in the norm draft before Готово.
+            assertEquals(carbs.days, state.normUi.editor?.days)
+            h.clickText("Готово")
+            h.waitForNoText("Готово")
+            assertEquals(
+                NormDays.Weekdays(setOf(DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)),
+                state.normUi.editor?.days,
+            )
+            h.waitForTextContaining("Ср, Пт")
+            assertTrue(food.calls.isEmpty())
+
+            // Closing the sheet without Готово discards the choice.
+            h.clickClickableContaining("Дни недели")
+            h.waitForText("Готово")
+            h.clickText("По тренировкам")
+            h.clickDesc("День тренировки")
+            assertTrue(assertNotNull(state.normUi.editor?.scheduleDraft).training)
+            assertTrue(state.back())
+            h.clock.settle(h.scene)
+            h.waitForNoText("Готово")
+            assertEquals(
+                NormDays.Weekdays(setOf(DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)),
+                state.normUi.editor?.days,
+            )
+            assertTrue(food.calls.isEmpty())
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun scheduleSheetTrainingAndDatesRules(): Unit = withLocale(ru) {
+        val food = FakeNorm(
+            initialMode = FoodMode.NORM,
+            initialNorms = listOf(usual, carbs),
+            initialLists = listOf(usualMeals, twoLunches),
+        )
+        food.trainingDaysFlow.value = { day -> day == LocalDate(2026, 12, 25) }
+        val state = FoodState().apply { openNormEdit(carbs, NormOrigin.SETTINGS) }
+        val h = Harness(food, state)
+        try {
+            h.waitForDesc("Название нормы")
+            h.clickClickableContaining("Дни недели")
+            h.waitForText("Расписание")
+            h.clickText("По тренировкам")
+            h.waitForDesc("День тренировки, занят: Обычная")
+            h.waitForDesc("День отдыха, занят: Обычная")
+            h.clickDesc("День тренировки, занят: Обычная")
+            h.waitForText("День тренировки")
+            h.clickText("Готово")
+            h.waitForNoText("Готово")
+            assertEquals(
+                NormDays.ByTraining(training = true, rest = false),
+                state.normUi.editor?.days,
+            )
+            h.waitForTextContaining("По тренировкам")
+            h.waitForTextContaining("тренировки")
+        } finally {
+            h.close()
+        }
+
+        // Own dates: the calendar starts at today's month, past days are disabled.
+        val dateFood = FakeNorm(
+            initialMode = FoodMode.NORM,
+            initialNorms = listOf(carbs),
+            initialLists = listOf(twoLunches),
+        )
+        val dateState = FoodState().apply { openNormEdit(carbs, NormOrigin.SETTINGS) }
+        val h2 = Harness(dateFood, dateState)
+        try {
+            h2.waitForDesc("Название нормы")
+            h2.clickClickableContaining("Дни недели")
+            h2.waitForText("Расписание")
+            h2.clickText("Свои даты")
+            h2.waitForText("Декабрь 2026")
+            val previous = h2.scene.dnodeByDesc("Предыдущий месяц")
+            assertTrue(SemanticsProperties.Disabled in previous.config)
+            h2.clickDesc("23 декабря")
+            assertTrue(assertNotNull(dateState.normUi.editor?.scheduleDraft).dates.isEmpty())
+            h2.clickDesc("24 декабря")
+            assertEquals(
+                setOf(LocalDate(2026, 12, 24)),
+                dateState.normUi.editor?.scheduleDraft?.dates,
+            )
+            h2.clickDesc("Следующий месяц")
+            h2.waitForText("Январь 2027")
+            h2.clickDesc("7 января")
+            assertEquals(
+                setOf(LocalDate(2026, 12, 24), LocalDate(2027, 1, 7)),
+                dateState.normUi.editor?.scheduleDraft?.dates,
+            )
+            h2.clickText("Готово")
+            h2.waitForNoText("Готово")
+            assertEquals(
+                NormDays.Dates(setOf(LocalDate(2026, 12, 24), LocalDate(2027, 1, 7))),
+                dateState.normUi.editor?.days,
+            )
+            h2.waitForTextContaining("Свои даты")
+            h2.waitForTextContaining("выбранные даты")
+
+            // The only other norm is this norm itself, so it saves at once.
+            h2.clickText("Сохранить")
+            h2.waitUntil { dateState.screen == FoodScreen.SETTINGS }
+            assertEquals(1, dateFood.calls.size)
+            assertTrue(dateFood.calls.single().endsWith(":DATES:2026-12-24,2027-01-07:true"))
+        } finally {
+            h2.close()
+        }
+    }
+
+    @Test
+    fun clashAsksAfterSaveAndBothAnswersWork(): Unit = withLocale(ru) {
+        // "Choose other days" returns to the schedule sheet and saves later without a question.
+        val food = FakeNorm(
+            initialMode = FoodMode.NORM,
+            initialNorms = listOf(usual),
+            initialLists = listOf(usualMeals),
+        )
+        val state = FoodState(screen = FoodScreen.SETTINGS)
+        val h = Harness(food, state)
+        try {
+            h.waitForText("Настройка питания")
+            h.clickText("Новая норма")
+            h.waitForDesc("Название нормы")
+            fillNorm(h, name = "Тренировка", protein = "140", fat = "55", carbs = "320")
+            h.clickClickableContaining("Без расписания")
+            h.waitForText("Расписание")
+            h.clickText("Дни недели")
+            h.clickDesc("Понедельник, занят: Обычная")
+            h.clickDesc("Среда, занят: Обычная")
+            h.clickText("Готово")
+            h.waitForNoText("Готово")
+            h.waitForTextContaining("Пн, Ср")
+
+            h.clickText("Сохранить")
+            h.waitForText("Дни пересекаются")
+            h.waitForText("На один день нужна одна норма. Сейчас заняты:")
+            h.waitForText("Обычная")
+            h.waitForText("Пн, Ср")
+            h.waitForText("Отдать норме «Тренировка»")
+            h.waitForText("Выбрать другие дни")
+            assertTrue(food.calls.isEmpty())
+            assertTrue(assertNotNull(state.normUi.editor).clashAsk)
+
+            h.clickText("Выбрать другие дни")
+            h.waitForText("Расписание")
+            h.waitForText("Готово")
+            assertFalse(assertNotNull(state.normUi.editor).clashAsk)
+            assertTrue(assertNotNull(state.normUi.editor).scheduleSheet)
+            h.clickText("Без расписания")
+            h.clickText("Готово")
+            h.waitForNoText("Готово")
+            h.clickText("Сохранить")
+            h.waitUntil { state.screen == FoodScreen.SETTINGS }
+            assertEquals(1, food.calls.size)
+            assertTrue(food.calls.single().endsWith(":NONE:true"))
+            assertEquals(NormDays.None, food.normsFlow.value.last().days)
+        } finally {
+            h.close()
+        }
+
+        // "Give to this norm" writes the norm once.
+        val giveFood = FakeNorm(
+            initialMode = FoodMode.NORM,
+            initialNorms = listOf(usual),
+            initialLists = listOf(usualMeals),
+        )
+        val giveState = FoodState().apply {
+            openNewNorm(NormOrigin.SETTINGS, "ml1", firstNorm = false, usedColors = listOf(usual.color))
+            changeNormName("Тренировка")
+            changeNormProtein("140")
+            changeNormFat("55")
+            changeNormCarbs("320")
+            openNormScheduleSheet()
+            selectScheduleKind(ScheduleOptionKind.WEEKDAYS)
+            toggleScheduleWeekday(DayOfWeek.MONDAY)
+            finishNormSchedule()
+        }
+        val h2 = Harness(giveFood, giveState)
+        try {
+            h2.waitForTextContaining("Пн")
+            h2.clickText("Сохранить")
+            h2.waitForText("Отдать норме «Тренировка»")
+            h2.clickText("Отдать норме «Тренировка»")
+            h2.waitUntil { giveState.screen == FoodScreen.SETTINGS }
+            assertEquals(1, giveFood.calls.size)
+            assertTrue(giveFood.calls.single().startsWith("saveNorm::Тренировка:"))
+            assertTrue(giveFood.calls.single().endsWith(":WEEKDAYS:MONDAY:true"))
+            val saved = giveFood.normsFlow.value.last()
+            assertEquals(NormDays.Weekdays(setOf(DayOfWeek.MONDAY)), saved.days)
+            assertEquals(2L, saved.taken)
+        } finally {
+            h2.close()
+        }
+    }
+
+    @Test
+    fun noClashQuestionWithoutARealClash(): Unit = withLocale(ru) {
+        // Days did not change: saving edits asks nothing and keeps the taken value.
+        val unchangedFood = FakeNorm(
+            initialMode = FoodMode.NORM,
+            initialNorms = listOf(usual, carbs),
+            initialLists = listOf(usualMeals, twoLunches),
+        )
+        val unchangedState = FoodState().apply { openNormEdit(carbs, NormOrigin.SETTINGS) }
+        val h = Harness(unchangedFood, unchangedState)
+        try {
+            h.waitForDesc("Белки, число")
+            h.setField("Белки, число", "150")
+            h.clickText("Сохранить")
+            h.waitUntil { unchangedState.screen == FoodScreen.SETTINGS }
+            assertEquals(1, unchangedFood.calls.size)
+            assertTrue(unchangedFood.calls.single().endsWith(":WEEKDAYS:MONDAY,WEDNESDAY:false"))
+            assertEquals(2L, unchangedFood.normsFlow.value.first { it.id == "n2" }.taken)
+        } finally {
+            h.close()
+        }
+
+        // Changed days that no other norm owns save without a question.
+        val freeFood = FakeNorm(
+            initialMode = FoodMode.NORM,
+            initialNorms = listOf(carbs),
+            initialLists = listOf(twoLunches),
+        )
+        val freeState = FoodState().apply {
+            openNewNorm(NormOrigin.SETTINGS, "ml2", firstNorm = false, usedColors = listOf(carbs.color))
+            changeNormName("Пятница")
+            changeNormProtein("100")
+            openNormScheduleSheet()
+            selectScheduleKind(ScheduleOptionKind.WEEKDAYS)
+            toggleScheduleWeekday(DayOfWeek.FRIDAY)
+            finishNormSchedule()
+        }
+        val h2 = Harness(freeFood, freeState)
+        try {
+            h2.waitForDesc("Название нормы")
+            h2.clickText("Сохранить")
+            h2.waitUntil { freeState.screen == FoodScreen.SETTINGS }
+            assertEquals(1, freeFood.calls.size)
+            assertTrue(freeFood.calls.single().endsWith(":WEEKDAYS:FRIDAY:true"))
+        } finally {
+            h2.close()
         }
     }
 }

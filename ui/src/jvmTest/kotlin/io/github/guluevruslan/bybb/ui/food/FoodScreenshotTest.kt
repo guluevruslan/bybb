@@ -2,6 +2,7 @@ package io.github.guluevruslan.bybb.ui.food
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.food.FoodUnit
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.Macros
@@ -9,14 +10,19 @@ import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.NormDays
 import io.github.guluevruslan.bybb.core.food.Nutrients
+import io.github.guluevruslan.bybb.core.schedule.Repeat
+import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.FoodDay
 import io.github.guluevruslan.bybb.data.FoodLogEntry
 import io.github.guluevruslan.bybb.data.FoodMode
+import io.github.guluevruslan.bybb.data.HistoryWorkout
+import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import java.util.Locale
 import kotlin.test.Test
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
 class FoodScreenshotTest {
@@ -627,6 +633,142 @@ class FoodScreenshotTest {
             ),
             language = "en",
             stateFactory = { FoodState().apply { openAdd(today, "Breakfast") } },
+        )
+    }
+
+    private val ruMealLists = listOf(
+        MealList("ml1", "Обычный", listOf("Завтрак", "Обед", "Ужин", "Перекус")),
+        MealList("ml2", "Два обеда", listOf("Завтрак", "Обед", "Второй обед", "Ужин", "Перекус")),
+    )
+    private val fatNorm = Norm(
+        id = "n3",
+        name = "Высокие жиры",
+        color = 0x0B7A4B,
+        macros = Macros(140, 85, 175),
+        mealListId = "ml1",
+        days = NormDays.None,
+        taken = 3L,
+    )
+    private val trainingNorm = unusualNorm.copy(
+        days = NormDays.ByTraining(training = true, rest = false),
+    )
+    private val plainCarbsNorm = unusualNorm.copy(days = NormDays.None)
+    private val trainingProgram = Program(
+        id = "p1",
+        name = "Верх тела",
+        color = ProgramColor.MAIN.first(),
+        schedule = Schedule(Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to null))),
+        items = emptyList(),
+        lastWorkout = null,
+        skippedDays = emptySet(),
+    )
+
+    @Composable
+    private fun DaySheetContent(
+        mode: FoodMode,
+        day: FoodDay,
+        previous: FoodDay?,
+        language: String,
+        norms: List<Norm>,
+        mealLists: List<MealList>,
+        openListId: String?,
+        trainingDays: (LocalDate) -> Boolean = { false },
+        programs: List<Program> = emptyList(),
+    ) {
+        val state = remember {
+            FoodState().apply { openDaySheet(day.day, choice = null, meals = null, listId = openListId) }
+        }
+        val plain = if (language == "ru") {
+            listOf("Завтрак", "Обед", "Ужин", "Перекус")
+        } else {
+            listOf("Breakfast", "Lunch", "Dinner", "Snack")
+        }
+        val source = remember(mode, day, previous, language, norms, mealLists) {
+            FoodSource(
+                mode = flowOf(mode),
+                plainMeals = flowOf(plain),
+                norms = flowOf(norms),
+                mealLists = flowOf(mealLists),
+                trainingDays = flowOf(trainingDays),
+                day = { date ->
+                    flowOf(
+                        when {
+                            date == day.day -> day
+                            previous != null && date == previous.day -> previous
+                            else -> emptyDay(date)
+                        },
+                    )
+                },
+                previousDay = { date -> if (date == day.day) previous?.day else null },
+            )
+        }
+        FoodHost(
+            state = state,
+            source = source,
+            actions = NoFoodActions,
+            language = language,
+            today = today,
+            onMessage = {},
+            onWorkouts = {},
+            onHistory = {},
+            programs = remember(programs) { flowOf(programs) },
+            workoutHistoryFlow = remember { flowOf(emptyList<HistoryWorkout>()) },
+        )
+    }
+
+    @Test
+    fun foodToday() = screenshots(
+        name = "food-today",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.BIG_FONT),
+    ) {
+        DaySheetContent(
+            mode = FoodMode.NORM,
+            day = usualDay,
+            previous = usualPrevious,
+            language = "ru",
+            norms = listOf(usualNorm, plainCarbsNorm, fatNorm),
+            mealLists = ruMealLists,
+            openListId = "ml1",
+        )
+    }
+
+    @Test
+    fun foodTodayTraining() = screenshots(
+        name = "food-today-training",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.BIG_FONT),
+    ) {
+        DaySheetContent(
+            mode = FoodMode.NORM,
+            day = usualDay,
+            previous = usualPrevious,
+            language = "ru",
+            norms = listOf(usualNorm, trainingNorm),
+            mealLists = ruMealLists,
+            openListId = "ml2",
+            trainingDays = { it == today },
+            programs = listOf(trainingProgram),
+        )
+    }
+
+    @Test
+    fun foodTodayEn() = screenshots(
+        name = "food-today-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        val norm = usualNorm.copy(name = "Norm")
+        val highCarbs = plainCarbsNorm.copy(name = "High carbs", mealListId = "ml2")
+        DaySheetContent(
+            mode = FoodMode.NORM,
+            day = englishDay,
+            previous = englishPrevious,
+            language = "en",
+            norms = listOf(norm, highCarbs),
+            mealLists = listOf(
+                MealList("ml1", "Main", listOf("Breakfast", "Lunch", "Dinner", "Snack")),
+                MealList("ml2", "Two lunches", listOf("Breakfast", "Lunch", "Second lunch", "Dinner", "Snack")),
+            ),
+            openListId = "ml1",
         )
     }
 }

@@ -813,6 +813,8 @@ private fun ImageComposeScene.tab(label: String): SemanticsNode =
     nodes().firstOrNull { node ->
         node.text() == label &&
             SemanticsProperties.Selected in node.config &&
+            SemanticsProperties.Role in node.config &&
+            node.config[SemanticsProperties.Role] == Role.Tab &&
             node.boundsInRoot.width > 0f &&
             node.boundsInRoot.height > 0f
     } ?: error("Tab '$label' was not found")

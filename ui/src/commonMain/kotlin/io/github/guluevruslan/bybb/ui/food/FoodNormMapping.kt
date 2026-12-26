@@ -1,5 +1,8 @@
 package io.github.guluevruslan.bybb.ui.food
 
+import io.github.guluevruslan.bybb.core.food.CLASH_DAYS_AHEAD
+import io.github.guluevruslan.bybb.core.food.Clash
+import io.github.guluevruslan.bybb.core.food.ClashDays
 import io.github.guluevruslan.bybb.core.food.LostDays
 import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.food.MealList
@@ -7,11 +10,16 @@ import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.NormDays
 import io.github.guluevruslan.bybb.core.food.defaultMeals
 import io.github.guluevruslan.bybb.core.food.lostDays
+import io.github.guluevruslan.bybb.core.food.ownerOf
+import io.github.guluevruslan.bybb.core.history.YearMonth
+import io.github.guluevruslan.bybb.core.history.monthGrid
 import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.OwnProduct
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.plus
 
 /** The name of the usual meal list created with the first norm. */
 fun defaultMealListName(language: String): String =
@@ -28,7 +36,7 @@ fun nutritionTitleText(language: String): String =
 /** The parent title of the norm editor, depending on where it was opened from. */
 fun normParentTitle(origin: NormOrigin, language: String): String = when (origin) {
     NormOrigin.SETTINGS -> settingsTitleText(language)
-    NormOrigin.SETUP, NormOrigin.SETUP_CHECK, NormOrigin.PICK -> nutritionTitleText(language)
+    NormOrigin.SETUP, NormOrigin.SETUP_CHECK, NormOrigin.PICK, NormOrigin.DAY -> nutritionTitleText(language)
 }
 
 /** The accessible names of the five norm colors, aligned with [NORM_COLORS]. */
@@ -45,6 +53,47 @@ private fun weekdayShortNames(language: String): List<String> =
     } else {
         listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
     }
+
+private fun weekdayFullNames(language: String): List<String> =
+    if (isRussian(language)) {
+        listOf("Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье")
+    } else {
+        listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+    }
+
+private fun monthNames(language: String): List<String> =
+    if (isRussian(language)) {
+        listOf(
+            "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+            "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь",
+        )
+    } else {
+        listOf(
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December",
+        )
+    }
+
+private fun monthNamesGenitive(language: String): List<String> =
+    if (isRussian(language)) {
+        listOf(
+            "января", "февраля", "марта", "апреля", "мая", "июня",
+            "июля", "августа", "сентября", "октября", "ноября", "декабря",
+        )
+    } else {
+        monthNames(language)
+    }
+
+/** "Январь 2027" or "January 2027". */
+fun monthTitle(month: YearMonth, language: String): String =
+    "${monthNames(language)[month.month - 1]} ${month.year}"
+
+/** "7 января" or "January 7". */
+fun dayMonthText(date: LocalDate, language: String): String {
+    val months = monthNamesGenitive(language)
+    val month = months[date.month.ordinal]
+    return if (isRussian(language)) "${date.day} $month" else "$month ${date.day}"
+}
 
 /** The short weekdays of [days] in the calendar order, e.g. "Пн, Ср". */
 fun weekdayListText(days: Set<DayOfWeek>, language: String): String {
@@ -233,8 +282,8 @@ fun normRuleTitle(days: NormDays, language: String): String {
         NormDays.EveryDay -> if (ru) "Каждый день" else "Every day"
         NormDays.None -> if (ru) "Без расписания" else "No schedule"
         is NormDays.Weekdays -> if (ru) "Дни недели" else "Weekdays"
-        is NormDays.ByTraining -> if (ru) "По дням тренировок" else "By training days"
-        is NormDays.Dates -> if (ru) "По датам" else "By dates"
+        is NormDays.ByTraining -> if (ru) "По тренировкам" else "By training days"
+        is NormDays.Dates -> if (ru) "Свои даты" else "By dates"
     }
 }
 
@@ -269,49 +318,301 @@ data class ScheduleOption(
     val selected: Boolean,
 )
 
-/** The choices of the schedule sheet; weekdays, training days and dates come in T97. */
-fun scheduleOptions(days: NormDays, language: String): List<ScheduleOption> {
+/** The kind of the schedule sheet choice for [days]. */
+fun scheduleKindOf(days: NormDays): ScheduleOptionKind = when (days) {
+    NormDays.EveryDay -> ScheduleOptionKind.EVERY_DAY
+    NormDays.None -> ScheduleOptionKind.NONE
+    is NormDays.Weekdays -> ScheduleOptionKind.WEEKDAYS
+    is NormDays.ByTraining -> ScheduleOptionKind.BY_TRAINING
+    is NormDays.Dates -> ScheduleOptionKind.DATES
+}
+
+/** The choices of the schedule sheet with [kind] selected. */
+fun scheduleOptionsFor(kind: ScheduleOptionKind, language: String): List<ScheduleOption> {
     val ru = isRussian(language)
-    val selectedKind = when (days) {
-        NormDays.EveryDay -> ScheduleOptionKind.EVERY_DAY
-        NormDays.None -> ScheduleOptionKind.NONE
-        is NormDays.Weekdays -> ScheduleOptionKind.WEEKDAYS
-        is NormDays.ByTraining -> ScheduleOptionKind.BY_TRAINING
-        is NormDays.Dates -> ScheduleOptionKind.DATES
-    }
     return listOf(
         ScheduleOption(
             kind = ScheduleOptionKind.EVERY_DAY,
             title = if (ru) "Каждый день" else "Every day",
             enabled = true,
-            selected = selectedKind == ScheduleOptionKind.EVERY_DAY,
+            selected = kind == ScheduleOptionKind.EVERY_DAY,
         ),
         ScheduleOption(
             kind = ScheduleOptionKind.WEEKDAYS,
-            title = if (ru) "По дням недели" else "By weekdays",
-            enabled = false,
-            selected = selectedKind == ScheduleOptionKind.WEEKDAYS,
+            title = if (ru) "Дни недели" else "Weekdays",
+            enabled = true,
+            selected = kind == ScheduleOptionKind.WEEKDAYS,
         ),
         ScheduleOption(
             kind = ScheduleOptionKind.BY_TRAINING,
             title = if (ru) "По тренировкам" else "By training days",
-            enabled = false,
-            selected = selectedKind == ScheduleOptionKind.BY_TRAINING,
+            enabled = true,
+            selected = kind == ScheduleOptionKind.BY_TRAINING,
         ),
         ScheduleOption(
             kind = ScheduleOptionKind.DATES,
-            title = if (ru) "По датам" else "By dates",
-            enabled = false,
-            selected = selectedKind == ScheduleOptionKind.DATES,
+            title = if (ru) "Свои даты" else "By dates",
+            enabled = true,
+            selected = kind == ScheduleOptionKind.DATES,
         ),
         ScheduleOption(
             kind = ScheduleOptionKind.NONE,
             title = if (ru) "Без расписания" else "No schedule",
             enabled = true,
-            selected = selectedKind == ScheduleOptionKind.NONE,
+            selected = kind == ScheduleOptionKind.NONE,
         ),
     )
 }
+
+/** The choices of the schedule sheet; every choice is open. */
+fun scheduleOptions(days: NormDays, language: String): List<ScheduleOption> =
+    scheduleOptionsFor(scheduleKindOf(days), language)
+
+/** The working choice of the schedule sheet before "Готово" puts it into the norm draft. */
+data class ScheduleDraft(
+    val kind: ScheduleOptionKind,
+    val weekdays: Set<DayOfWeek> = emptySet(),
+    val training: Boolean = false,
+    val rest: Boolean = false,
+    val dates: Set<LocalDate> = emptySet(),
+)
+
+/** The draft of the schedule sheet that starts from [days]. */
+fun scheduleDraftOf(days: NormDays): ScheduleDraft = when (days) {
+    NormDays.EveryDay -> ScheduleDraft(ScheduleOptionKind.EVERY_DAY)
+    NormDays.None -> ScheduleDraft(ScheduleOptionKind.NONE)
+    is NormDays.Weekdays -> ScheduleDraft(ScheduleOptionKind.WEEKDAYS, weekdays = days.days)
+    is NormDays.ByTraining -> ScheduleDraft(
+        kind = ScheduleOptionKind.BY_TRAINING,
+        training = days.training,
+        rest = days.rest,
+    )
+    is NormDays.Dates -> ScheduleDraft(ScheduleOptionKind.DATES, dates = days.dates)
+}
+
+/** The days rule of [draft], or null when no day is chosen for its kind. */
+fun scheduleDraftDays(draft: ScheduleDraft): NormDays? = when (draft.kind) {
+    ScheduleOptionKind.EVERY_DAY -> NormDays.EveryDay
+    ScheduleOptionKind.NONE -> NormDays.None
+    ScheduleOptionKind.WEEKDAYS ->
+        if (draft.weekdays.isEmpty()) null else NormDays.Weekdays(draft.weekdays)
+    ScheduleOptionKind.BY_TRAINING ->
+        if (!draft.training && !draft.rest) null else NormDays.ByTraining(draft.training, draft.rest)
+    ScheduleOptionKind.DATES ->
+        if (draft.dates.isEmpty()) null else NormDays.Dates(draft.dates)
+}
+
+/** One cell of the schedule sheet: a weekday, a training kind or a date. */
+data class ScheduleDayCell(
+    val id: String,
+    val label: String,
+    val selected: Boolean,
+    val enabled: Boolean,
+    val taken: Norm?,
+    val description: String,
+    val day: DayOfWeek? = null,
+    val training: Boolean? = null,
+    val date: LocalDate? = null,
+)
+
+private fun ownerOn(
+    norms: List<Norm>,
+    date: LocalDate,
+    isTraining: (LocalDate) -> Boolean,
+    candidateId: String?,
+): Norm? {
+    val owner = ownerOf(norms, date, isTraining) ?: return null
+    return if (candidateId != null && owner.id == candidateId) null else owner
+}
+
+private fun takenDescription(base: String, taken: Norm?, language: String): String = when {
+    taken == null -> base
+    isRussian(language) -> "$base, занят: ${taken.name}"
+    else -> "$base, taken: ${taken.name}"
+}
+
+private fun nextWeekdayDate(day: DayOfWeek, today: LocalDate): LocalDate {
+    for (offset in 0..6) {
+        val date = today.plus(offset, DateTimeUnit.DAY)
+        if (date.dayOfWeek == day) return date
+    }
+    return today
+}
+
+private fun nextTrainingDate(
+    training: Boolean,
+    today: LocalDate,
+    isTraining: (LocalDate) -> Boolean,
+): LocalDate? {
+    for (offset in 0..CLASH_DAYS_AHEAD) {
+        val date = today.plus(offset, DateTimeUnit.DAY)
+        if (isTraining(date) == training) return date
+    }
+    return null
+}
+
+/** The seven weekday cells of the schedule sheet. */
+fun weekdayScheduleCells(
+    draft: ScheduleDraft,
+    norms: List<Norm>,
+    today: LocalDate,
+    isTraining: (LocalDate) -> Boolean,
+    candidateId: String?,
+    language: String,
+): List<ScheduleDayCell> {
+    val shorts = weekdayShortNames(language)
+    val fulls = weekdayFullNames(language)
+    val ordered = DayOfWeek.entries.sortedBy { it.isoDayNumber }
+    return ordered.map { day ->
+        val index = day.isoDayNumber - 1
+        val date = nextWeekdayDate(day, today)
+        val taken = ownerOn(norms, date, isTraining, candidateId)
+        ScheduleDayCell(
+            id = day.name,
+            label = shorts[index],
+            selected = draft.kind == ScheduleOptionKind.WEEKDAYS && day in draft.weekdays,
+            enabled = true,
+            taken = taken,
+            description = takenDescription(fulls[index], taken, language),
+            day = day,
+        )
+    }
+}
+
+/** The training-day and rest-day cells of the schedule sheet. */
+fun trainingScheduleCells(
+    draft: ScheduleDraft,
+    norms: List<Norm>,
+    today: LocalDate,
+    isTraining: (LocalDate) -> Boolean,
+    candidateId: String?,
+    language: String,
+): List<ScheduleDayCell> {
+    val ru = isRussian(language)
+    return listOf(true, false).map { training ->
+        val date = nextTrainingDate(training, today, isTraining)
+        val taken = date?.let { ownerOn(norms, it, isTraining, candidateId) }
+        val label = if (training) {
+            if (ru) "День тренировки" else "Training day"
+        } else {
+            if (ru) "День отдыха" else "Rest day"
+        }
+        ScheduleDayCell(
+            id = if (training) "training" else "rest",
+            label = label,
+            selected = draft.kind == ScheduleOptionKind.BY_TRAINING &&
+                (if (training) draft.training else draft.rest),
+            enabled = true,
+            taken = taken,
+            description = takenDescription(label, taken, language),
+            training = training,
+        )
+    }
+}
+
+/** The cells of the month calendar, Monday first, with nulls for empty leading and trailing cells. */
+fun datesScheduleCells(
+    draft: ScheduleDraft,
+    month: YearMonth,
+    norms: List<Norm>,
+    today: LocalDate,
+    isTraining: (LocalDate) -> Boolean,
+    candidateId: String?,
+    language: String,
+): List<ScheduleDayCell?> {
+    val grid = monthGrid(month)
+    val cells = mutableListOf<ScheduleDayCell?>()
+    repeat(grid.leadingEmpty) { cells.add(null) }
+    for (dayNumber in 1..grid.days) {
+        val date = LocalDate(month.year, month.month, dayNumber)
+        val taken = ownerOn(norms, date, isTraining, candidateId)
+        val selected = draft.kind == ScheduleOptionKind.DATES && date in draft.dates
+        cells.add(
+            ScheduleDayCell(
+                id = date.toString(),
+                label = dayNumber.toString(),
+                selected = selected,
+                enabled = date >= today,
+                taken = taken,
+                description = takenDescription(dayMonthText(date, language), taken, language),
+                date = date,
+            ),
+        )
+    }
+    while (cells.size % 7 != 0) cells.add(null)
+    return cells
+}
+
+/** The other norms that own a shown cell, in order of appearance. */
+fun takenNorms(cells: List<ScheduleDayCell?>): List<Norm> {
+    val seen = mutableSetOf<String>()
+    val result = mutableListOf<Norm>()
+    for (cell in cells) {
+        val taken = cell?.taken ?: continue
+        if (seen.add(taken.id)) result.add(taken)
+    }
+    return result
+}
+
+/** One row of the clash question: the norm whose days would be taken and those days. */
+data class ClashRowView(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val color: Int,
+)
+
+/**
+ * The days of a clash as a short text: "Пн, Ср", "ближайший день: 7 января" or
+ * "некоторые дни".
+ */
+fun clashDaysText(days: ClashDays, language: String): String = when (days) {
+    is ClashDays.Weekdays -> weekdayListText(days.days, language)
+    is ClashDays.SomeDays -> days.nearestDate?.let { date ->
+        val shown = dayMonthText(date, language)
+        if (isRussian(language)) "ближайший день: $shown" else "nearest day: $shown"
+    } ?: if (isRussian(language)) "некоторые дни" else "some days"
+}
+
+/** The rows of the clash question. */
+fun clashRows(clashes: List<Clash>, language: String): List<ClashRowView> = clashes.map { clash ->
+    ClashRowView(
+        id = clash.norm.id,
+        title = clash.norm.name,
+        subtitle = clashDaysText(clash.days, language),
+        color = clash.norm.color,
+    )
+}
+
+/** The title of the clash question. */
+fun clashTitleText(language: String): String =
+    if (isRussian(language)) "Дни пересекаются" else "Days overlap"
+
+/** The subtitle of the clash question. */
+fun clashSubtitleText(language: String): String =
+    if (isRussian(language)) {
+        "На один день нужна одна норма. Сейчас заняты:"
+    } else {
+        "One day needs one norm. Currently taken:"
+    }
+
+/** The primary action of the clash question. */
+fun clashGiveText(name: String, language: String): String {
+    val shown = name.trim()
+    return if (isRussian(language)) {
+        "Отдать норме «$shown»"
+    } else {
+        "Give days to \"$shown\""
+    }
+}
+
+/** The secondary action of the clash question. */
+fun clashOtherText(language: String): String =
+    if (isRussian(language)) "Выбрать другие дни" else "Choose other days"
+
+/** The legend title of the days taken by other norms. */
+fun scheduleTakenTitle(language: String): String =
+    if (isRussian(language)) "Уже заняты:" else "Already taken:"
 
 /** Everything the norm editor shows. */
 data class NormEditorView(

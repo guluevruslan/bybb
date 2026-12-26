@@ -90,6 +90,7 @@ class FoodNormScreenshotTest {
         lists: List<MealList>,
         products: List<OwnProduct> = emptyList(),
         language: String = "ru",
+        trainingDays: (LocalDate) -> Boolean = { false },
     ): FoodSource = FoodSource(
         mode = flowOf(mode),
         plainMeals = flowOf(
@@ -101,6 +102,7 @@ class FoodNormScreenshotTest {
         ),
         norms = flowOf(norms),
         mealLists = flowOf(lists),
+        trainingDays = flowOf(trainingDays),
         products = flowOf(products),
         day = { day -> flowOf(FoodDay(day, emptyList(), null, null, emptyList(), null)) },
         previousDay = { null },
@@ -111,13 +113,14 @@ class FoodNormScreenshotTest {
         state: FoodState,
         source: FoodSource,
         language: String = "ru",
+        day: LocalDate = today,
     ) {
         FoodHost(
             state = state,
             source = source,
             actions = NoFoodActions,
             language = language,
-            today = today,
+            today = day,
             onMessage = {},
             onWorkouts = {},
             onHistory = {},
@@ -220,5 +223,120 @@ class FoodNormScreenshotTest {
             )
         }
         NormContent(state, src)
+    }
+
+    @Test
+    fun foodDaysWeek() = screenshots(
+        name = "food-days-week",
+        screens = listOf(
+            TestScreen.NORMAL,
+            TestScreen.NORMAL_DARK,
+            TestScreen.NARROW,
+            TestScreen.BIG_FONT,
+        ),
+    ) {
+        val state = remember {
+            FoodState().apply {
+                openNormEdit(carbs, NormOrigin.SETTINGS)
+                openNormScheduleSheet()
+            }
+        }
+        val src = remember { source(FoodMode.NORM, listOf(usual, carbs, fat), listOf(usualMeals, twoLunches)) }
+        NormContent(state, src)
+    }
+
+    @Test
+    fun foodDaysTraining() = screenshots(
+        name = "food-days-training",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        val saturday = LocalDate(2026, 12, 26)
+        val state = remember {
+            FoodState().apply {
+                openNormEdit(carbs, NormOrigin.SETTINGS)
+                openNormScheduleSheet()
+                selectScheduleKind(ScheduleOptionKind.BY_TRAINING)
+                toggleScheduleTraining()
+            }
+        }
+        val src = remember {
+            source(
+                mode = FoodMode.NORM,
+                norms = listOf(usual, carbs, fat),
+                lists = listOf(usualMeals, twoLunches),
+                trainingDays = { day -> day.dayOfWeek == DayOfWeek.FRIDAY },
+            )
+        }
+        NormContent(state, src, day = saturday)
+    }
+
+    @Test
+    fun foodDaysDates() = screenshots(
+        name = "food-days-dates",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        val state = remember {
+            FoodState().apply {
+                openNormEdit(carbs, NormOrigin.SETTINGS)
+                openNormScheduleSheet()
+                selectScheduleKind(ScheduleOptionKind.DATES)
+                toggleScheduleDate(LocalDate(2027, 1, 7), today)
+                toggleScheduleDate(LocalDate(2027, 1, 14), today)
+                toggleScheduleDate(LocalDate(2027, 1, 21), today)
+            }
+        }
+        val src = remember { source(FoodMode.NORM, listOf(usual, carbs, fat), listOf(usualMeals, twoLunches)) }
+        NormContent(state, src)
+    }
+
+    @Test
+    fun foodDaysClash() = screenshots(
+        name = "food-days-clash",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        val state = remember {
+            FoodState().apply {
+                openNewNorm(NormOrigin.SETTINGS, "ml1", firstNorm = false, usedColors = listOf(usual.color))
+                changeNormName("Тренировка")
+                changeNormProtein("140")
+                changeNormFat("55")
+                changeNormCarbs("320")
+                openNormScheduleSheet()
+                selectScheduleKind(ScheduleOptionKind.WEEKDAYS)
+                toggleScheduleWeekday(DayOfWeek.MONDAY)
+                toggleScheduleWeekday(DayOfWeek.WEDNESDAY)
+                finishNormSchedule()
+                openNormClash()
+            }
+        }
+        val src = remember { source(FoodMode.NORM, listOf(usual), listOf(usualMeals)) }
+        NormContent(state, src)
+    }
+
+    @Test
+    fun foodDaysWeekEn() = screenshots(
+        name = "food-days-week-en",
+        locale = Locale.ENGLISH,
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        val state = remember {
+            FoodState().apply {
+                openNormEdit(englishCarbs, NormOrigin.SETTINGS)
+                openNormScheduleSheet()
+            }
+        }
+        val src = remember {
+            source(
+                mode = FoodMode.NORM,
+                norms = listOf(
+                    usual.copy(name = "Regular"),
+                    englishCarbs,
+                    fat.copy(name = "High fat"),
+                ),
+                lists = englishMeals,
+                language = "en",
+            )
+        }
+        NormContent(state, src, language = "en")
     }
 }

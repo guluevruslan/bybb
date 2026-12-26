@@ -1,5 +1,8 @@
 package io.github.guluevruslan.bybb.ui.food
 
+import io.github.guluevruslan.bybb.core.body.BodyProfile
+import io.github.guluevruslan.bybb.core.body.BodyRecord
+import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.food.DayChoice
 import io.github.guluevruslan.bybb.core.food.FoodTotals
 import io.github.guluevruslan.bybb.core.food.Macros
@@ -82,6 +85,20 @@ data class FoodSource(
     val setMode: suspend (FoodMode?) -> Unit = {},
     val setPlainMeals: suspend (List<String>) -> Unit = {},
     val freezePastDays: suspend () -> Unit = {},
+    val bodyProfile: Flow<BodyProfile> = flowOf(BodyProfile()),
+    val bodyRecords: Flow<List<BodyRecord>> = flowOf(emptyList()),
+    val saveBody: suspend (BodyWrite) -> Unit = {},
+    val calendarKind: Flow<CalendarKind> = flowOf(CalendarKind.WORKOUTS),
+    val setCalendarKind: suspend (CalendarKind) -> Unit = {},
+)
+
+/** The body values written from the calculator when its result is applied; null fields are unchanged. */
+data class BodyWrite(
+    val sex: Sex? = null,
+    val birthDate: LocalDate? = null,
+    val heightMillimetres: Int? = null,
+    val weightGrams: Int? = null,
+    val weightDay: LocalDate? = null,
 )
 
 /** The writes of the food screens. */

@@ -1,6 +1,9 @@
 package io.github.guluevruslan.bybb.ui.food
 
 import androidx.compose.runtime.saveable.SaverScope
+import io.github.guluevruslan.bybb.core.food.DayChoice
+import io.github.guluevruslan.bybb.core.food.PeriodKind
+import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.AppState
 import kotlin.test.Test
@@ -9,6 +12,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
 
 class FoodStateTest {
     @Test
@@ -218,6 +222,71 @@ class FoodStateTest {
     }
 
     @Test
+    fun daySheetDraftSurvivesRestoreAndBackClosesIt() {
+        val day = LocalDate(2026, 12, 24)
+        val state = FoodState()
+        state.openDaySheet(day, DayChoice.Norm("n1"), null, "ml1")
+        assertTrue(state.canGoBack())
+        state.selectDaySheetChoice(DayChoice.Norm("n2"))
+        state.selectDaySheetMeals("ml2", listOf("Завтрак", "Обед"))
+
+        val saved = with(FoodState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val restored = assertNotNull(FoodState.Saver.restore(assertNotNull(saved)))
+        assertEquals(
+            DaySheetState(
+                day = day,
+                originalChoice = DayChoice.Norm("n1"),
+                originalMeals = null,
+                choice = DayChoice.Norm("n2"),
+                meals = listOf("Завтрак", "Обед"),
+                listId = "ml2",
+                choiceTouched = true,
+            ),
+            restored.daySheet,
+        )
+        assertTrue(restored.canGoBack())
+        assertTrue(restored.back())
+        assertNull(restored.daySheet)
+        assertFalse(restored.canGoBack())
+
+        // A saved write moves the original choice so a retry does not repeat it.
+        restored.openDaySheet(day, DayChoice.Norm("n1"), null, "ml1")
+        restored.selectDaySheetChoice(DayChoice.Norm("n2"))
+        restored.markDaySheetChoiceSaved()
+        assertEquals(DayChoice.Norm("n2"), restored.daySheet?.originalChoice)
+        restored.markDaySheetMealsSaved()
+        assertNull(restored.daySheet?.originalMeals)
+    }
+
+    @Test
+    fun daySheetChoiceTouchedIsSavedLastAndOldListsRestoreUntouched() {
+        val day = LocalDate(2026, 12, 24)
+        val sheet = DaySheetState(
+            day = day,
+            originalChoice = null,
+            originalMeals = null,
+            choice = null,
+            meals = null,
+            listId = "ml1",
+            choiceTouched = true,
+        )
+        val saved = saveDaySheet(sheet)
+        assertEquals(7, saved.size)
+        assertEquals(true, saved.last())
+        assertEquals(true, restoreDaySheet(saved)?.choiceTouched)
+        val old = saved.subList(0, 6)
+        assertEquals(false, restoreDaySheet(old)?.choiceTouched)
+
+        val state = FoodState()
+        state.openDaySheet(day, null, null, "ml1")
+        assertEquals(false, state.daySheet?.choiceTouched)
+        state.selectDaySheetChoice(DayChoice.WithoutNorm)
+        assertEquals(true, state.daySheet?.choiceTouched)
+    }
+
+    @Test
     fun appStateSaverKeepsFoodStateInTheMiddle() {
         val state = AppState()
         state.openFood()
@@ -236,6 +305,76 @@ class FoodStateTest {
         assertEquals(state.food.meals, restored.food.meals)
         assertTrue(restored.food.mealSheetOpen)
         assertEquals("Поздний ужин", restored.food.mealDraft)
+    }
+
+    @Test
+    fun daySheetPastDayTapMarksTouchedAndSavedRowResetsIt() {
+        val day = LocalDate(2026, 12, 23)
+        val state = FoodState()
+        state.openDaySheet(day, DayChoice.Norm("n1"), null, "ml1")
+        state.selectDaySheetChoice(DayChoice.Norm("n1"))
+        assertEquals(true, state.daySheet?.choiceTouched)
+        assertEquals(DayChoice.Norm("n1"), state.daySheet?.choice)
+
+        state.selectDaySheetChoice(DayChoice.WithoutNorm)
+        assertEquals(DayChoice.WithoutNorm, state.daySheet?.choice)
+        state.resetDaySheetChoice()
+        assertEquals(DayChoice.Norm("n1"), state.daySheet?.choice)
+        assertEquals(false, state.daySheet?.choiceTouched)
+    }
+
+    @Test
+    fun statsAndCalendarSurviveRestoreAndOldListsStillLoad() {
+        val today = LocalDate(2026, 12, 24)
+        val state = FoodState()
+        state.openStats(PeriodKind.MONTH, LocalDate(2026, 12, 1), fromCalendar = true)
+        state.selectStatsDay(LocalDate(2026, 12, 21))
+        state.changeCalendarMonth(YearMonth(2026, 11), today)
+        state.selectCalendarDay(LocalDate(2026, 11, 9))
+
+        val saved = with(FoodState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val restored = assertNotNull(FoodState.Saver.restore(assertNotNull(saved)))
+        assertEquals(FoodScreen.TOTALS, restored.screen)
+        assertEquals(
+            StatsUi(
+                kind = PeriodKind.MONTH,
+                anchor = LocalDate(2026, 12, 1),
+                selectedDay = LocalDate(2026, 12, 21),
+                fromCalendar = true,
+            ),
+            restored.stats,
+        )
+        assertEquals(
+            FoodCalendarUi(
+                month = YearMonth(2026, 11),
+                selectedDay = LocalDate(2026, 11, 9),
+            ),
+            restored.foodCalendar,
+        )
+        assertTrue(restored.diaryFromCalendar)
+        assertFalse(restored.back())
+        assertNotNull(restored.stats)
+        assertEquals(FoodScreen.TOTALS, restored.screen)
+        restored.leaveFood()
+        assertNull(restored.stats)
+        assertEquals(FoodScreen.DIARY, restored.screen)
+
+        val oldValues = (saved as List<*>).dropLast(1)
+        val old = assertNotNull(FoodState.Saver.restore(oldValues))
+        assertNull(old.stats)
+        assertEquals(FoodCalendarUi(), old.foodCalendar)
+        assertFalse(old.diaryBackToTotals)
+    }
+
+    @Test
+    fun statsMonthSwitchKeepsTodayMonthWhenWeekCrossesBorder() {
+        val today = LocalDate(2027, 1, 1)
+        val state = FoodState()
+        state.openStats(PeriodKind.WEEK, today, fromCalendar = false)
+        state.selectStatsKind(PeriodKind.MONTH, today)
+        assertEquals(LocalDate(2027, 1, 1), state.stats?.anchor)
     }
 
     private fun FoodState.openMealsAndReturn(): Boolean {

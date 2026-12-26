@@ -611,7 +611,7 @@ private fun DayCard(
 }
 
 @Composable
-private fun MacroBarColumn(
+internal fun MacroBarColumn(
     bar: DiaryBar,
     color: Color,
     modifier: Modifier = Modifier,

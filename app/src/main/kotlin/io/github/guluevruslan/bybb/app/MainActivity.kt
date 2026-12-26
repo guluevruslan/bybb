@@ -50,12 +50,14 @@ import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.SettingActions
 import io.github.guluevruslan.bybb.ui.WorkoutActions
 import io.github.guluevruslan.bybb.ui.body.BodyActions
+import io.github.guluevruslan.bybb.ui.food.CalendarKind
 import io.github.guluevruslan.bybb.ui.food.FoodSource
 import io.github.guluevruslan.bybb.ui.food.trainingDaysRule
 import io.github.guluevruslan.bybb.ui.rememberAppState
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -373,7 +375,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val foodSource = remember {
+                val prefs = getSharedPreferences("bybb", MODE_PRIVATE)
+                val calendarKindFlow = MutableStateFlow(
+                    CalendarKind.fromStored(prefs.getString("calendar_kind", null)),
+                )
                 FoodSource(
+                    calendarKind = calendarKindFlow,
+                    setCalendarKind = { kind ->
+                        prefs.edit().putString("calendar_kind", kind.name).apply()
+                        calendarKindFlow.value = kind
+                    },
                     products = app.food.products,
                     dishes = app.food.dishes,
                     history = app.food::history,
@@ -414,6 +425,21 @@ class MainActivity : ComponentActivity() {
                     setMode = app.norms::setMode,
                     setPlainMeals = app.norms::setPlainMeals,
                     freezePastDays = app.norms::freezePastDays,
+                    bodyProfile = app.body.profile,
+                    bodyRecords = app.body.records,
+                    saveBody = { write ->
+                        write.sex?.let { app.body.setSex(it) }
+                        write.birthDate?.let { app.body.setBirthDate(it) }
+                        write.heightMillimetres?.let { app.body.setHeight(it) }
+                        write.weightGrams?.let { grams ->
+                            val day = write.weightDay ?: app.todayDate()
+                            app.body.save(
+                                day,
+                                mapOf(BodyMetric.WEIGHT to grams),
+                                day,
+                            )
+                        }
+                    },
                 )
             }
             BackHandler(enabled = state.canGoBack) { state.back() }

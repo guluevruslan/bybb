@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -45,12 +46,19 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.core.body.BodyProfile
+import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.NormDays
+import io.github.guluevruslan.bybb.core.food.clashes
 import io.github.guluevruslan.bybb.core.food.defaultMeals
+import io.github.guluevruslan.bybb.core.food.nextTaken
+import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.data.FoodMode
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
@@ -71,6 +79,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_confirm
 import io.github.guluevruslan.bybb.ui.generated.resources.food_calculate
 import io.github.guluevruslan.bybb.ui.generated.resources.food_confirm
+import io.github.guluevruslan.bybb.ui.generated.resources.food_done
 import io.github.guluevruslan.bybb.ui.generated.resources.food_enter_own
 import io.github.guluevruslan.bybb.ui.generated.resources.food_more_norm
 import io.github.guluevruslan.bybb.ui.generated.resources.food_new_norm
@@ -88,11 +97,14 @@ import io.github.guluevruslan.bybb.ui.generated.resources.food_setup_step1
 import io.github.guluevruslan.bybb.ui.generated.resources.food_setup_step2
 import io.github.guluevruslan.bybb.ui.generated.resources.food_setup_title
 import io.github.guluevruslan.bybb.ui.generated.resources.food_title
+import io.github.guluevruslan.bybb.ui.generated.resources.month_next
+import io.github.guluevruslan.bybb.ui.generated.resources.month_previous
 import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.screen_not_ready
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
 private fun normRgb(rgb: Int): Color =
@@ -107,19 +119,28 @@ internal fun FoodNormHost(
     state: FoodState,
     source: FoodSource,
     language: String,
+    today: LocalDate,
+    bodyProfile: BodyProfile,
+    bodyRecords: List<BodyRecord>,
+    bodyLoaded: Boolean,
     norms: List<Norm>,
     mealLists: List<MealList>,
+    trainingDays: (LocalDate) -> Boolean,
     ready: Boolean,
     onMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
-    val notReady = stringResource(Res.string.screen_not_ready)
     when (state.screen) {
         FoodScreen.SETUP -> FoodSetNormScreen(
             onBack = { state.back() },
             onCalculate = {
-                if (ready) onMessage(notReady)
+                if (ready && bodyLoaded) {
+                    state.openCalc(
+                        CalcOrigin.SETUP,
+                        calcSeed(bodyProfile, bodyRecords, today, language),
+                    )
+                }
             },
             onOwn = {
                 if (ready) {
@@ -147,7 +168,13 @@ internal fun FoodNormHost(
             state = state,
             source = source,
             language = language,
+            today = today,
+            bodyProfile = bodyProfile,
+            bodyRecords = bodyRecords,
+            bodyLoaded = bodyLoaded,
+            norms = norms,
             mealLists = mealLists,
+            trainingDays = trainingDays,
             ready = ready,
             onMessage = onMessage,
             modifier = modifier,
@@ -156,6 +183,20 @@ internal fun FoodNormHost(
             state = state,
             source = source,
             language = language,
+            ready = ready,
+            onMessage = onMessage,
+            modifier = modifier,
+        )
+        FoodScreen.CALC -> FoodCalcHost(
+            state = state,
+            source = source,
+            language = language,
+            today = today,
+            profile = bodyProfile,
+            records = bodyRecords,
+            loaded = bodyLoaded,
+            norms = norms,
+            mealLists = mealLists,
             ready = ready,
             onMessage = onMessage,
             modifier = modifier,
@@ -507,7 +548,13 @@ private fun NormEditorHost(
     state: FoodState,
     source: FoodSource,
     language: String,
+    today: LocalDate,
+    bodyProfile: BodyProfile,
+    bodyRecords: List<BodyRecord>,
+    bodyLoaded: Boolean,
+    norms: List<Norm>,
     mealLists: List<MealList>,
+    trainingDays: (LocalDate) -> Boolean,
     ready: Boolean,
     onMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -515,7 +562,6 @@ private fun NormEditorHost(
     val colors = BybbTheme.colors
     val scope = rememberCoroutineScope()
     val saveFailed = stringResource(Res.string.save_changes_failed)
-    val notReady = stringResource(Res.string.screen_not_ready)
     val editor = state.normUi.editor
     if (editor == null) {
         Box(modifier.fillMaxSize().background(colors.background))
@@ -530,13 +576,72 @@ private fun NormEditorHost(
             base
         }
     }
-    val options = remember(editor.days, language) { scheduleOptions(editor.days, language) }
+    val scheduleDraft = editor.scheduleDraft ?: scheduleDraftOf(editor.days)
+    val options = remember(scheduleDraft.kind, language) {
+        scheduleOptionsFor(scheduleDraft.kind, language)
+    }
+    val shownMonth = scheduleMonthOf(editor, today)
+    val weekCells = remember(scheduleDraft, norms, today, trainingDays, language, editor.editId) {
+        weekdayScheduleCells(
+            draft = scheduleDraft,
+            norms = norms,
+            today = today,
+            isTraining = trainingDays,
+            candidateId = editor.editId,
+            language = language,
+        )
+    }
+    val trainingCells = remember(scheduleDraft, norms, today, trainingDays, language, editor.editId) {
+        trainingScheduleCells(
+            draft = scheduleDraft,
+            norms = norms,
+            today = today,
+            isTraining = trainingDays,
+            candidateId = editor.editId,
+            language = language,
+        )
+    }
+    val dateCells = remember(scheduleDraft, norms, shownMonth, today, trainingDays, language, editor.editId) {
+        if (scheduleDraft.kind == ScheduleOptionKind.DATES) {
+            datesScheduleCells(
+                draft = scheduleDraft,
+                month = shownMonth,
+                norms = norms,
+                today = today,
+                isTraining = trainingDays,
+                candidateId = editor.editId,
+                language = language,
+            )
+        } else {
+            emptyList()
+        }
+    }
+    val legendNorms = remember(scheduleDraft.kind, weekCells, trainingCells, dateCells) {
+        when (scheduleDraft.kind) {
+            ScheduleOptionKind.WEEKDAYS -> takenNorms(weekCells)
+            ScheduleOptionKind.BY_TRAINING -> takenNorms(trainingCells)
+            ScheduleOptionKind.DATES -> takenNorms(dateCells)
+            else -> emptyList()
+        }
+    }
     val deleteQuestion = remember(editor.name, language) { deleteNormQuestion(editor.name, language) }
     val deleteNote = remember(language) { deleteNormNote(language) }
     val unsavedSubtitle = remember(editor, language) { normUnsavedSubtitle(editor, language) }
     val blocked = remember(editor, language) { normProblem(editor, language) }
+    val clashItems = remember(editor, norms, trainingDays, today, language) {
+        if (!editor.clashAsk || !normDaysChanged(editor)) {
+            emptyList()
+        } else {
+            val candidate = editorNormCandidate(editor, norms)
+            if (candidate == null) {
+                emptyList()
+            } else {
+                clashRows(clashes(norms, candidate, trainingDays, today), language)
+            }
+        }
+    }
 
-    fun saveNorm() {
+    fun performSave() {
         val current = state.normUi.editor ?: return
         if (!ready) return
         if (normProblem(current, language) != null) return
@@ -556,7 +661,7 @@ private fun NormEditorHost(
                     mealListId = created
                     state.selectNormMealList(created)
                 }
-                val daysGiven = current.editId == null || current.days != current.baseline.days
+                val daysGiven = normDaysChanged(current)
                 val id = source.saveNorm(
                     current.editId,
                     current.name.trim(),
@@ -575,6 +680,20 @@ private fun NormEditorHost(
                 state.endWrite()
             }
         }
+    }
+
+    fun saveNorm() {
+        val current = state.normUi.editor ?: return
+        if (!ready) return
+        if (normProblem(current, language) != null) return
+        if (normDaysChanged(current)) {
+            val candidate = editorNormCandidate(current, norms) ?: return
+            if (clashes(norms, candidate, trainingDays, today).isNotEmpty()) {
+                state.openNormClash()
+                return
+            }
+        }
+        performSave()
     }
 
     fun deleteNorm() {
@@ -596,7 +715,8 @@ private fun NormEditorHost(
         }
     }
 
-    val covered = editor.scheduleSheet || editor.deleteAsk || editor.unsavedAsk
+    val clashOpen = editor.clashAsk && clashItems.isNotEmpty()
+    val covered = editor.scheduleSheet || editor.deleteAsk || editor.unsavedAsk || clashOpen
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -614,7 +734,14 @@ private fun NormEditorHost(
                 onBack = { state.back() },
                 onName = state::changeNormName,
                 onColor = state::selectNormColor,
-                onCalculate = { onMessage(notReady) },
+                onCalculate = {
+                    if (ready && bodyLoaded && state.normUi.editor != null) {
+                        state.openCalc(
+                            CalcOrigin.NORM,
+                            calcSeed(bodyProfile, bodyRecords, today, language),
+                        )
+                    }
+                },
                 onMacroText = { index, text ->
                     when (index) {
                         0 -> state.changeNormProtein(text)
@@ -631,33 +758,32 @@ private fun NormEditorHost(
             )
         }
         if (editor.scheduleSheet) {
-            BottomSheet(
-                onClose = state::closeNormScheduleSheet,
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 12.dp),
-                spacing = 8.dp,
-            ) {
-                SheetTitle(stringResource(Res.string.food_schedule_sheet_title))
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    for (option in options) {
-                        ScheduleOptionRow(
-                            option = option,
-                            onClick = {
-                                when (option.kind) {
-                                    ScheduleOptionKind.EVERY_DAY -> {
-                                        if (option.enabled) state.selectNormDays(NormDays.EveryDay)
-                                        else onMessage(notReady)
-                                    }
-                                    ScheduleOptionKind.NONE -> {
-                                        if (option.enabled) state.selectNormDays(NormDays.None)
-                                        else onMessage(notReady)
-                                    }
-                                    else -> onMessage(notReady)
-                                }
-                            },
-                        )
-                    }
-                }
-            }
+            NormScheduleSheet(
+                state = state,
+                draft = scheduleDraft,
+                options = options,
+                shownMonth = shownMonth,
+                weekCells = weekCells,
+                trainingCells = trainingCells,
+                dateCells = dateCells,
+                legendNorms = legendNorms,
+                today = today,
+                language = language,
+            )
+        }
+        if (clashOpen) {
+            NormClashSheet(
+                editor = editor,
+                rows = clashItems,
+                language = language,
+                enabled = ready && !state.saving,
+                onGive = {
+                    state.closeNormClash()
+                    performSave()
+                },
+                onOther = state::chooseOtherNormDays,
+                onClose = state::closeNormClash,
+            )
         }
         if (editor.deleteAsk) {
             val confirm = stringResource(Res.string.delete_confirm)
@@ -692,50 +818,389 @@ private fun NormEditorHost(
     }
 }
 
+private fun normDaysChanged(editor: NormEditorState): Boolean =
+    editor.editId == null || editor.days != editor.baseline.days
+
+private fun editorNormCandidate(editor: NormEditorState, norms: List<Norm>): Norm? {
+    val macros = normMacros(editor) ?: return null
+    return Norm(
+        id = editor.editId ?: "",
+        name = editor.name.trim(),
+        color = editor.color,
+        macros = macros,
+        mealListId = editor.mealListId ?: "",
+        days = editor.days,
+        taken = nextTaken(norms),
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ScheduleOptionRow(
-    option: ScheduleOption,
+private fun NormScheduleSheet(
+    state: FoodState,
+    draft: ScheduleDraft,
+    options: List<ScheduleOption>,
+    shownMonth: YearMonth,
+    weekCells: List<ScheduleDayCell>,
+    trainingCells: List<ScheduleDayCell>,
+    dateCells: List<ScheduleDayCell?>,
+    legendNorms: List<Norm>,
+    today: LocalDate,
+    language: String,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    val previousDescription = stringResource(Res.string.month_previous)
+    val nextDescription = stringResource(Res.string.month_next)
+
+    fun cellClick(cell: ScheduleDayCell) {
+        val day = cell.day
+        val training = cell.training
+        val date = cell.date
+        when {
+            day != null -> state.toggleScheduleWeekday(day)
+            training != null -> if (training) {
+                state.toggleScheduleTraining()
+            } else {
+                state.toggleScheduleRest()
+            }
+            date != null -> state.toggleScheduleDate(date, today)
+        }
+    }
+
+    BottomSheet(
+        onClose = state::closeNormScheduleSheet,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 20.dp),
+        spacing = 12.dp,
+    ) {
+        SheetTitle(stringResource(Res.string.food_schedule_sheet_title))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            for (option in options) {
+                PillChip(
+                    text = option.title,
+                    selected = option.selected,
+                    onClick = { state.selectScheduleKind(option.kind) },
+                )
+            }
+        }
+        when (draft.kind) {
+            ScheduleOptionKind.WEEKDAYS -> {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    for (week in weekCells.chunked(7)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            for (cell in week) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    ScheduleCell(
+                                        cell = cell,
+                                        minHeight = 56.dp,
+                                        onClick = { cellClick(cell) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            ScheduleOptionKind.BY_TRAINING -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    for (cell in trainingCells) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            ScheduleCell(
+                                cell = cell,
+                                minHeight = 60.dp,
+                                onClick = { cellClick(cell) },
+                            )
+                        }
+                    }
+                }
+            }
+            ScheduleOptionKind.DATES -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = monthTitle(shownMonth, language),
+                        modifier = Modifier.weight(1f),
+                        style = TextStyle(
+                            fontFamily = typography.bodyFont,
+                            fontWeight = FontWeight.W700,
+                            fontSize = 16.sp,
+                            lineHeight = 21.6.sp,
+                        ),
+                        color = colors.text,
+                    )
+                    ScheduleMonthArrow(
+                        icon = BybbIconKind.BACK,
+                        description = previousDescription,
+                        enabled = shownMonth > YearMonth.of(today),
+                        onClick = { state.shiftScheduleMonth(-1, today) },
+                    )
+                    ScheduleMonthArrow(
+                        icon = BybbIconKind.NEXT,
+                        description = nextDescription,
+                        enabled = true,
+                        onClick = { state.shiftScheduleMonth(1, today) },
+                    )
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    for (week in dateCells.chunked(7)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            for (cell in week) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    if (cell == null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(48.dp),
+                                        )
+                                    } else {
+                                        ScheduleCell(
+                                            cell = cell,
+                                            minHeight = 48.dp,
+                                            onClick = { cellClick(cell) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            else -> Unit
+        }
+        if (legendNorms.isNotEmpty()) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = scheduleTakenTitle(language),
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W400,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                    ),
+                    color = colors.secondaryText,
+                )
+                for (norm in legendNorms) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(normRgb(norm.color)),
+                        )
+                        Text(
+                            text = norm.name,
+                            style = TextStyle(
+                                fontFamily = typography.bodyFont,
+                                fontWeight = FontWeight.W400,
+                                fontSize = 14.sp,
+                                lineHeight = 19.sp,
+                            ),
+                            color = colors.secondaryText,
+                        )
+                    }
+                }
+            }
+        }
+        PrimaryButton(
+            text = stringResource(Res.string.food_done),
+            onClick = state::finishNormSchedule,
+            enabled = scheduleDraftDays(draft) != null,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun ScheduleMonthArrow(
+    icon: BybbIconKind,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .alpha(if (enabled) 1f else 0.35f)
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        BybbIcon(
+            icon = icon,
+            contentDescription = null,
+            size = 22.dp,
+            color = colors.text,
+        )
+    }
+}
+
+@Composable
+private fun ScheduleCell(
+    cell: ScheduleDayCell,
+    minHeight: Dp,
     onClick: () -> Unit,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 60.dp)
-                .clickable(role = Role.RadioButton, onClick = onClick)
-                .semantics { selected = option.selected }
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(22.dp)
-                    .border(
-                        width = if (option.selected) 7.dp else 2.dp,
-                        color = if (option.selected) colors.primaryText else colors.secondaryText,
-                        shape = CircleShape,
-                    ),
-            )
-            Text(
-                text = option.title,
-                modifier = Modifier.weight(1f),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W600,
-                    fontSize = 16.sp,
-                    lineHeight = 21.6.sp,
-                ),
-                color = if (option.enabled) colors.text else colors.secondaryText,
-            )
-        }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = minHeight)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (cell.selected) colors.text else colors.field)
+            .clickable(enabled = cell.enabled, role = Role.Button, onClick = onClick)
+            .semantics {
+                selected = cell.selected
+                contentDescription = cell.description
+            }
+            .padding(horizontal = 2.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = cell.label,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W600,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = when {
+                !cell.enabled -> colors.secondaryText
+                cell.selected -> colors.background
+                else -> colors.text
+            },
+            textAlign = TextAlign.Center,
+        )
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(colors.line),
+                .padding(top = 3.dp)
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(cell.taken?.let { normRgb(it.color) } ?: Color.Transparent),
+        )
+    }
+}
+
+@Composable
+private fun NormClashSheet(
+    editor: NormEditorState,
+    rows: List<ClashRowView>,
+    language: String,
+    enabled: Boolean,
+    onGive: () -> Unit,
+    onOther: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    BottomSheet(
+        onClose = onClose,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 20.dp),
+        spacing = 12.dp,
+    ) {
+        SheetTitle(clashTitleText(language))
+        Text(
+            text = clashSubtitleText(language),
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W400,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = colors.secondaryText,
+        )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            for (row in rows) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 60.dp)
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(14.dp)
+                            .clip(CircleShape)
+                            .background(normRgb(row.color)),
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(1.dp),
+                    ) {
+                        Text(
+                            text = row.title,
+                            style = TextStyle(
+                                fontFamily = typography.bodyFont,
+                                fontWeight = FontWeight.W600,
+                                fontSize = 16.sp,
+                                lineHeight = 21.6.sp,
+                            ),
+                            color = colors.text,
+                        )
+                        Text(
+                            text = row.subtitle,
+                            style = TextStyle(
+                                fontFamily = typography.bodyFont,
+                                fontWeight = FontWeight.W400,
+                                fontSize = 14.sp,
+                                lineHeight = 19.sp,
+                            ),
+                            color = colors.secondaryText,
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(colors.line),
+                )
+            }
+        }
+        PrimaryButton(
+            text = clashGiveText(editor.name, language),
+            onClick = onGive,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        SecondaryButton(
+            text = clashOtherText(language),
+            onClick = onOther,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -1061,10 +1526,10 @@ private fun MealListEditorHost(
         Box(modifier.fillMaxSize().background(colors.background))
         return
     }
-    val parentTitle = if (editor.origin == MealListOrigin.NORM) {
-        normParentTitle(normEditor?.origin ?: NormOrigin.SETTINGS, language)
-    } else {
-        settingsTitleText(language)
+    val parentTitle = when (editor.origin) {
+        MealListOrigin.NORM -> normParentTitle(normEditor?.origin ?: NormOrigin.SETTINGS, language)
+        MealListOrigin.DAY -> nutritionTitleText(language)
+        MealListOrigin.SETTINGS -> settingsTitleText(language)
     }
     val view = remember(editor, parentTitle, language) { mealListView(editor, parentTitle, language) }
     val unsavedSubtitle = remember(editor, language) { mealListUnsavedSubtitle(editor, language) }

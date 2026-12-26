@@ -269,6 +269,107 @@ class FoodNormStateTest {
     }
 
     @Test
+    fun scheduleDraftChangesOnlyWithDoneAndDatesRespectToday() {
+        val today = LocalDate(2026, 12, 24)
+        val state = FoodState()
+        state.openNormEdit(norm, NormOrigin.SETTINGS)
+        state.openNormScheduleSheet()
+        assertEquals(NormDays.EveryDay, state.normUi.editor?.days)
+        assertEquals(ScheduleOptionKind.EVERY_DAY, state.normUi.editor?.scheduleDraft?.kind)
+
+        state.selectScheduleKind(ScheduleOptionKind.WEEKDAYS)
+        state.toggleScheduleWeekday(DayOfWeek.MONDAY)
+        state.toggleScheduleWeekday(DayOfWeek.WEDNESDAY)
+        // The days of the editor stay unchanged before Готово.
+        assertEquals(NormDays.EveryDay, state.normUi.editor?.days)
+        state.finishNormSchedule()
+        assertEquals(NormDays.Weekdays(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)), state.normUi.editor?.days)
+        assertFalse(assertNotNull(state.normUi.editor).scheduleSheet)
+        assertNull(state.normUi.editor?.scheduleDraft)
+
+        state.openNormScheduleSheet()
+        state.selectScheduleKind(ScheduleOptionKind.BY_TRAINING)
+        state.toggleScheduleTraining()
+        state.finishNormSchedule()
+        assertEquals(NormDays.ByTraining(training = true, rest = false), state.normUi.editor?.days)
+
+        state.openNormScheduleSheet()
+        state.selectScheduleKind(ScheduleOptionKind.DATES)
+        state.toggleScheduleDate(LocalDate(2026, 12, 23), today)
+        assertEquals(ScheduleOptionKind.DATES, state.normUi.editor?.scheduleDraft?.kind)
+        assertTrue(assertNotNull(state.normUi.editor?.scheduleDraft).dates.isEmpty())
+        state.toggleScheduleDate(today, today)
+        state.toggleScheduleDate(LocalDate(2027, 1, 7), today)
+        assertEquals(
+            setOf(today, LocalDate(2027, 1, 7)),
+            state.normUi.editor?.scheduleDraft?.dates,
+        )
+        // The calendar follows the earliest chosen date.
+        assertEquals(
+            io.github.guluevruslan.bybb.core.history.YearMonth(2026, 12),
+            scheduleMonthOf(assertNotNull(state.normUi.editor), today),
+        )
+        state.shiftScheduleMonth(1, today)
+        assertEquals(
+            io.github.guluevruslan.bybb.core.history.YearMonth(2027, 1),
+            scheduleMonthOf(assertNotNull(state.normUi.editor), today),
+        )
+        state.shiftScheduleMonth(-1, today)
+        assertEquals(
+            io.github.guluevruslan.bybb.core.history.YearMonth(2026, 12),
+            scheduleMonthOf(assertNotNull(state.normUi.editor), today),
+        )
+        // Going to a past month is not allowed: it stops at the month of today.
+        state.shiftScheduleMonth(-5, today)
+        assertEquals(
+            io.github.guluevruslan.bybb.core.history.YearMonth(2026, 12),
+            scheduleMonthOf(assertNotNull(state.normUi.editor), today),
+        )
+        state.finishNormSchedule()
+        assertEquals(NormDays.Dates(setOf(today, LocalDate(2027, 1, 7))), state.normUi.editor?.days)
+
+        // Closing the sheet discards the draft.
+        state.openNormScheduleSheet()
+        state.selectScheduleKind(ScheduleOptionKind.NONE)
+        state.closeNormScheduleSheet()
+        assertEquals(NormDays.Dates(setOf(today, LocalDate(2027, 1, 7))), state.normUi.editor?.days)
+        assertNull(state.normUi.editor?.scheduleDraft)
+    }
+
+    @Test
+    fun clashQuestionStateAndScheduleDraftSurviveSaver() {
+        val state = FoodState()
+        state.openNormEdit(norm, NormOrigin.SETTINGS)
+        state.openNormScheduleSheet()
+        state.selectScheduleKind(ScheduleOptionKind.WEEKDAYS)
+        state.toggleScheduleWeekday(DayOfWeek.FRIDAY)
+        state.openNormClash()
+        assertTrue(assertNotNull(state.normUi.editor).clashAsk)
+        // Back closes the question first.
+        assertTrue(state.back())
+        assertFalse(assertNotNull(state.normUi.editor).clashAsk)
+        assertTrue(assertNotNull(state.normUi.editor).scheduleSheet)
+
+        state.openNormClash()
+        val saved = with(FoodState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val restored = assertNotNull(FoodState.Saver.restore(assertNotNull(saved)))
+        val editor = assertNotNull(restored.normUi.editor)
+        assertTrue(editor.scheduleSheet)
+        assertTrue(editor.clashAsk)
+        assertEquals(ScheduleOptionKind.WEEKDAYS, editor.scheduleDraft?.kind)
+        assertEquals(setOf(DayOfWeek.FRIDAY), editor.scheduleDraft?.weekdays)
+
+        // Choosing other days closes the question and opens the schedule sheet.
+        restored.chooseOtherNormDays()
+        val choosing = assertNotNull(restored.normUi.editor)
+        assertFalse(choosing.clashAsk)
+        assertTrue(choosing.scheduleSheet)
+        assertEquals(scheduleDraftOf(choosing.days), choosing.scheduleDraft)
+    }
+
+    @Test
     fun brokenNormUiIsIgnoredOnRestore() {
         val state = FoodState(screen = FoodScreen.SETUP)
         val values = state.saveValues().toMutableList()

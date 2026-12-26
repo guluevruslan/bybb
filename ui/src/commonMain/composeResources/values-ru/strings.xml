@@ -717,4 +717,25 @@
     <string name="food_schedule_training">По тренировкам</string>
     <string name="food_schedule_dates">По датам</string>
     <string name="food_own_food_empty">Пока ничего</string>
+    <string name="food_stats_title">Итоги</string>
+    <string name="food_stats_week">Неделя</string>
+    <string name="food_stats_month">Месяц</string>
+    <string name="food_stats_previous">Раньше</string>
+    <string name="food_stats_next">Позже</string>
+    <string name="food_stats_average_unit">ккал в среднем за день</string>
+    <string name="food_stats_empty">Пока нет записей за этот период</string>
+    <string name="food_stats_average_title">В среднем за день</string>
+    <string name="food_stats_by_days">По дням</string>
+    <string name="food_stats_by_weeks">По неделям</string>
+    <string name="food_stats_within">в норме</string>
+    <string name="food_stats_above">больше нормы</string>
+    <string name="food_stats_below">меньше нормы</string>
+    <string name="food_stats_legend_eaten">съедено</string>
+    <string name="food_stats_legend_over">сверх нормы</string>
+    <string name="food_stats_legend_norm">норма</string>
+    <string name="food_stats_open_day">Открыть день</string>
+    <string name="food_calendar_month_totals">Итоги за месяц</string>
+    <string name="food_calendar_legend_within">в норме</string>
+    <string name="food_calendar_legend_above">↑ больше</string>
+    <string name="food_calendar_legend_below">↓ меньше</string>
 </resources>
