@@ -55,7 +55,6 @@ import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.body_basic
 import io.github.guluevruslan.bybb.ui.generated.resources.body_composition
-import io.github.guluevruslan.bybb.ui.generated.resources.body_done
 import io.github.guluevruslan.bybb.ui.generated.resources.body_empty_composition
 import io.github.guluevruslan.bybb.ui.generated.resources.body_empty_girth
 import io.github.guluevruslan.bybb.ui.generated.resources.body_girth
@@ -357,8 +356,7 @@ private fun BodySheetTitle(title: String) {
 @Composable
 fun BodySexSheet(
     draft: BodySheetState,
-    onDraft: (BodySheetState) -> Unit,
-    onDone: () -> Unit,
+    onSelect: (Sex?) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -387,7 +385,7 @@ fun BodySexSheet(
                             .selectable(
                                 selected = selected,
                                 role = Role.RadioButton,
-                                onClick = { onDraft(draft.copy(sex = value)) },
+                                onClick = { onSelect(value) },
                             )
                             .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -433,10 +431,6 @@ fun BodySexSheet(
                 lineHeight = 21.6.sp,
             ),
             color = colors.secondaryText,
-        )
-        PrimaryButton(
-            text = stringResource(Res.string.body_done),
-            onClick = onDone,
         )
     }
 }

@@ -404,10 +404,10 @@ class BodyEntryScreenTest {
             openEntry(h)
             h.setTextFieldText("Грудь", "91,5")
             h.setTextFieldText("Талия", "71")
-            assertTrue(h.texts().any { it == "Сохранить: 2" })
+            assertTrue(h.texts().any { it == "Сохранить" })
             assertEquals("91,5", h.state.bodyEntry?.values?.get(BodyMetric.CHEST))
 
-            h.clickText("Сохранить: 2")
+            h.clickText("Сохранить")
             h.waitUntil { h.state.screen == AppScreen.Body && h.actions.saved.isNotEmpty() }
             h.settle()
             assertEquals(
@@ -433,13 +433,13 @@ class BodyEntryScreenTest {
             h.settle()
             assertEquals("91,5", h.scene.textFieldText("Грудь"))
             assertEquals("71", h.scene.textFieldText("Талия"))
-            assertTrue(h.texts().any { it == "Сохранить: 2" })
+            assertTrue(h.texts().any { it == "Сохранить" })
             assertTrue(h.texts().any { it == "было 92 см" })
 
             // Clearing a field that had a record of this day does not delete it.
             h.setTextFieldText("Талия", "")
-            assertTrue(h.texts().any { it == "Сохранить: 1" })
-            h.clickText("Сохранить: 1")
+            assertTrue(h.texts().any { it == "Сохранить" })
+            h.clickText("Сохранить")
             h.waitUntil { h.actions.saved.size == 2 && h.state.screen == AppScreen.Body }
             h.settle()
             assertEquals(mapOf(BodyMetric.CHEST to 915), h.actions.saved[1].second)
@@ -466,8 +466,8 @@ class BodyEntryScreenTest {
 
             h.setTextFieldText("Жир", "99")
             assertTrue(h.texts().any { it == "проверьте число" })
-            assertTrue(h.texts().any { it == "Сохранить: 1" })
-            h.clickText("Сохранить: 1")
+            assertTrue(h.texts().any { it == "Сохранить" })
+            h.clickText("Сохранить")
             h.settle()
             assertEquals(AppScreen.BodyEntry, h.state.screen)
             assertTrue(h.texts().any { it == "Проверьте отмеченные числа" })
@@ -475,7 +475,7 @@ class BodyEntryScreenTest {
 
             h.setTextFieldText("Жир", "25")
             assertFalse(h.texts().any { it == "проверьте число" })
-            h.clickText("Сохранить: 1")
+            h.clickText("Сохранить")
             h.waitUntil { h.state.screen == AppScreen.Body }
             h.settle()
             assertEquals(mapOf(BodyMetric.FAT to 250), h.actions.saved.single().second)
@@ -548,7 +548,7 @@ class BodyEntryScreenTest {
             assertEquals("72", h.scene.textFieldText("Талия"))
             assertEquals("29,5", h.scene.textFieldText("Бицепс, правый"))
             assertEquals("29", h.scene.textFieldText("Бицепс, левый"))
-            assertTrue(h.texts().any { it == "Сохранить: 4" })
+            assertTrue(h.texts().any { it == "Сохранить" })
             assertFalse(h.texts().any { it == "было 92 см" })
         } finally {
             h.scene.closeFrames()
@@ -568,7 +568,7 @@ class BodyEntryScreenTest {
             assertEquals("72", h.scene.textFieldText("Талия"))
 
             h.setTextFieldText("Грудь", "91")
-            assertTrue(h.texts().any { it == "Сохранить: 4" })
+            assertTrue(h.texts().any { it == "Сохранить" })
 
             // A day without records: typed chest stays, untouched fields become empty.
             h.clickDescription("Дата: 19 декабря")
@@ -579,7 +579,7 @@ class BodyEntryScreenTest {
             assertEquals("91", h.scene.textFieldText("Грудь"))
             assertEquals("", h.scene.textFieldText("Талия"))
             assertEquals("", h.scene.textFieldText("Бицепс, правый"))
-            assertTrue(h.texts().any { it == "Сохранить: 1" })
+            assertTrue(h.texts().any { it == "Сохранить" })
 
             // Back to the marked day: untouched fields take its records again.
             h.clickDescription("Дата: 20 декабря")
@@ -589,7 +589,7 @@ class BodyEntryScreenTest {
             assertEquals("91", h.scene.textFieldText("Грудь"))
             assertEquals("72", h.scene.textFieldText("Талия"))
             assertEquals("29,5", h.scene.textFieldText("Бицепс, правый"))
-            assertTrue(h.texts().any { it == "Сохранить: 4" })
+            assertTrue(h.texts().any { it == "Сохранить" })
         } finally {
             h.scene.closeFrames()
         }
@@ -755,7 +755,7 @@ class BodyEntryScreenTest {
             assertEquals("92", h.scene.textFieldText("Chest"))
 
             h.setTextFieldText("Chest", "91.5")
-            assertTrue(h.texts().any { it == "Save: 4" })
+            assertTrue(h.texts().any { it == "Save" })
             h.clickText("My parameters")
             h.settle()
             assertTrue(h.texts().any { it == "Save changes?" })
@@ -768,7 +768,7 @@ class BodyEntryScreenTest {
             h.settle()
             h.setTextFieldText("Fat", "99")
             assertTrue(h.texts().any { it == "check the number" })
-            assertTrue(h.texts().any { it == "Save: 1" })
+            assertTrue(h.texts().any { it == "Save" })
         } finally {
             h.scene.closeFrames()
         }

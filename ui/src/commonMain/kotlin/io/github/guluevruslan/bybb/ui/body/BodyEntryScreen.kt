@@ -74,7 +74,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.body_date_description
 import io.github.guluevruslan.bybb.ui.generated.resources.body_discard
 import io.github.guluevruslan.bybb.ui.generated.resources.body_fill_hint
 import io.github.guluevruslan.bybb.ui.generated.resources.body_girth
-import io.github.guluevruslan.bybb.ui.generated.resources.body_save_count
 import io.github.guluevruslan.bybb.ui.generated.resources.body_title
 import io.github.guluevruslan.bybb.ui.generated.resources.body_was
 import io.github.guluevruslan.bybb.ui.generated.resources.body_yesterday
@@ -106,12 +105,6 @@ fun BodyEntryScreen(
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     val saveText = stringResource(Res.string.save)
-    val count = bodyEntryFilledCount(draft)
-    val buttonText = if (count > 0) {
-        stringResource(Res.string.body_save_count, count)
-    } else {
-        saveText
-    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -203,7 +196,7 @@ fun BodyEntryScreen(
                     .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 20.dp),
             ) {
                 PrimaryButton(
-                    text = buttonText,
+                    text = saveText,
                     onClick = onSave,
                 )
             }

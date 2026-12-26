@@ -13,8 +13,8 @@ enum class BodySheet {
 }
 
 /**
- * Draft of the open sheet. Nothing is written to the repository until the
- * sheet is saved; closing the sheet drops this draft.
+ * State of the open sheet. [sex] holds the stored value of the sex sheet so
+ * that a repeat tap on it only closes the sheet.
  */
 data class BodySheetState(
     val sheet: BodySheet = BodySheet.NONE,

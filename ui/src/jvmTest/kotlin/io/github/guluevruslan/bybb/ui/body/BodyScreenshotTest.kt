@@ -127,8 +127,7 @@ class BodyScreenshotTest {
         SheetContent {
             BodySexSheet(
                 draft = BodySheetState.sex(sampleProfile),
-                onDraft = {},
-                onDone = {},
+                onSelect = {},
                 onClose = {},
             )
         }
