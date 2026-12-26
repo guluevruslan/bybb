@@ -117,6 +117,7 @@ import io.github.guluevruslan.bybb.ui.body.newBodyMeasureDraft
 import io.github.guluevruslan.bybb.ui.body.newBodyMeasureEdit
 import io.github.guluevruslan.bybb.ui.body.parseHeightMillimetres
 import io.github.guluevruslan.bybb.ui.components.DateSheet
+import io.github.guluevruslan.bybb.ui.components.InfoSheet
 import io.github.guluevruslan.bybb.ui.components.MenuAction
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
 import io.github.guluevruslan.bybb.ui.components.ReorderItem
@@ -359,6 +360,15 @@ fun BybbApp(
         CompositionLocalProvider(LocalFoodTab provides openFoodTab) {
         val colors = BybbTheme.colors
         val typography = BybbTheme.typography
+        // Leaving the current screen closes the explanation sheet with it.
+        val infoScreen = state.screen to state.food.screen
+        var lastInfoScreen by remember { mutableStateOf(infoScreen) }
+        LaunchedEffect(infoScreen) {
+            if (lastInfoScreen != infoScreen) {
+                lastInfoScreen = infoScreen
+                state.closeInfo()
+            }
+        }
         val notReady = stringResource(Res.string.screen_not_ready)
         val saveFailed = stringResource(Res.string.save_program_failed)
         val saveChangesFailed = stringResource(Res.string.save_changes_failed)
@@ -462,6 +472,7 @@ fun BybbApp(
             state.food.normUi.editor?.unsavedAsk,
             state.food.normUi.mealEditor?.deleteAsk,
             state.food.normUi.mealEditor?.unsavedAsk,
+            state.info,
         )
         var settledLayer by remember { mutableStateOf(layer) }
         val blocked = settledLayer != layer
@@ -1450,6 +1461,13 @@ fun BybbApp(
                 .background(colors.background),
         ) {
             if (programList != null && library != null && workoutReady) {
+                Box(
+                    modifier = if (state.info != null) {
+                        Modifier.fillMaxSize().clearAndSetSemantics {}
+                    } else {
+                        Modifier.fillMaxSize()
+                    },
+                ) {
                 saveableStates.SaveableStateProvider(screenKey) {
                 when (state.screen) {
                     AppScreen.Home -> {
@@ -1779,6 +1797,7 @@ fun BybbApp(
                             workoutHistoryFlow = history,
                             programActions = actions,
                             onExit = state::back,
+                            onInfo = state::openInfo,
                         )
                     }
 
@@ -3745,6 +3764,7 @@ fun BybbApp(
                     }
                 }
                 }
+                }
             }
 
             if (state.notificationsSheet && notificationsContext) {
@@ -4208,6 +4228,14 @@ fun BybbApp(
                     },
                     onDiscard = { state.closeBodyEntry() },
                     onClose = { state.back() },
+                )
+            }
+
+            val infoTopic = state.info
+            if (infoTopic != null) {
+                InfoSheet(
+                    topic = infoTopic,
+                    onClose = state::closeInfo,
                 )
             }
 

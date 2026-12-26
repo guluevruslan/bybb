@@ -60,6 +60,7 @@ enum class BybbIconKind(val path: String, val filled: Boolean = false) {
     COPY("M9 9 H20 V20 H9 Z M5 15 H4 V4 H15 V5"),
     DRAG("M5 9 H19 M5 15 H19"),
     CALC("M5 3 H19 V21 H5 Z M8 7 H16 M8 12 H8.01 M12 12 H12.01 M16 12 H16.01 M8 16 H8.01 M12 16 H12.01 M16 16 H16.01"),
+    INFO("M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 M12 8 V8.01 M12 11 V16"),
 }
 
 @Composable

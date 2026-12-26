@@ -25,10 +25,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.body.BodyProfile
@@ -39,6 +41,8 @@ import io.github.guluevruslan.bybb.core.food.Formula
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.ui.components.CheckboxRow
+import io.github.guluevruslan.bybb.ui.components.InfoButton
+import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
 import io.github.guluevruslan.bybb.ui.components.PillChip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
@@ -69,6 +73,7 @@ internal fun FoodCalcHost(
     mealLists: List<MealList>,
     ready: Boolean,
     onMessage: (String) -> Unit,
+    onInfo: (InfoTopic) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
@@ -133,6 +138,7 @@ internal fun FoodCalcHost(
         onTempo = state::selectCalcTempo,
         onFormula = state::selectCalcFormula,
         onTake = ::takeNorm,
+        onInfo = onInfo,
         modifier = modifier,
     )
 }
@@ -158,6 +164,7 @@ private fun FoodCalcScreen(
     onTempo: (CalcTempo) -> Unit,
     onFormula: (Formula) -> Unit,
     onTake: () -> Unit,
+    onInfo: (InfoTopic) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
@@ -303,7 +310,7 @@ private fun FoodCalcScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SectionHeading(view.activityTitle)
+                    InfoHeading(view.activityTitle, InfoTopic.ACTIVITY, onInfo)
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -322,7 +329,7 @@ private fun FoodCalcScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SectionHeading(view.tempoTitle)
+                    InfoHeading(view.tempoTitle, InfoTopic.PACE, onInfo)
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -341,7 +348,7 @@ private fun FoodCalcScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SectionHeading(view.formulaTitle)
+                    InfoHeading(view.formulaTitle, InfoTopic.FORMULA, onInfo)
                     Column(modifier = Modifier.fillMaxWidth()) {
                         for (row in view.formulaRows) {
                             RadioRow(
@@ -443,6 +450,53 @@ private fun FoodCalcScreen(
             }
         }
         }
+    }
+}
+
+/**
+ * A section heading of the calculator with the "i" button right after the text.
+ * The row reports only the text line height: the 48 dp touch target overhangs it
+ * evenly, so the heading keeps its place and the spacing between sections does not grow.
+ */
+@Composable
+private fun InfoHeading(
+    text: String,
+    topic: InfoTopic,
+    onInfo: (InfoTopic) -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    val style = TextStyle(
+        fontFamily = typography.bodyFont,
+        fontWeight = FontWeight.W700,
+        fontSize = 16.sp,
+        lineHeight = 21.6.sp,
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(
+                    constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity),
+                )
+                val height = 21.6.sp.roundToPx()
+                val y = (height - placeable.height) / 2
+                layout(width = placeable.width, height = height) {
+                    placeable.placeRelative(0, y)
+                }
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.weight(1f, fill = false),
+            style = style,
+            color = colors.text,
+        )
+        InfoButton(
+            subject = text,
+            onClick = { onInfo(topic) },
+        )
     }
 }
 

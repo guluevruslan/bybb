@@ -30,6 +30,7 @@ import io.github.guluevruslan.bybb.data.HistoryWorkout
 import io.github.guluevruslan.bybb.data.OwnProduct
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.ui.ProgramActions
+import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.TextSheet
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.food_meal_duplicate
@@ -78,6 +79,7 @@ fun FoodHost(
     workoutHistoryFlow: Flow<List<HistoryWorkout>> = EmptyWorkoutHistoryFlow,
     programActions: ProgramActions? = null,
     onExit: () -> Unit = {},
+    onInfo: (InfoTopic) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
@@ -945,6 +947,7 @@ fun FoodHost(
                     trainingDays = trainingDays,
                     ready = contentReady,
                     onMessage = onMessage,
+                    onInfo = onInfo,
                 )
             } else {
                 when (screen) {
