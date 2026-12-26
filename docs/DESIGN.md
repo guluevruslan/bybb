@@ -151,6 +151,8 @@ Decided by the user:
   every day, or a new norm. The setup is not repeated.
 - Without a norm everything stays simple: a checklist of the usual meals plus own ones, the same every day, no schedule.
   The meals can be reordered by dragging. An own product needs only its calories; protein, fat and carbohydrates are optional.
+  Its editor has a switch "Calories" / "PFC" (in Russian "Калории" / "БЖУ") that works both ways at any time, in both diary modes;
+  what was typed on either side stays until the product is saved.
   It has to cover most days; a special day is edited in the diary.
 - In the diary a meal can be skipped or added for this day only; the main list does not change. With nutrients the norm and
   the meal list of today can be changed too.
