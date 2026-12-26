@@ -11,9 +11,11 @@ import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.plus
 
 /** The pages of the intake section: the day, the list, an item, the search of what to add and the editor. */
 sealed interface IntakePage {
@@ -56,6 +58,15 @@ data class IntakeSheetDraft(
     val timeOpen: Boolean = false,
 )
 
+/** The open sheet of an unmarked past pill of a pack. */
+data class MissedPillDraft(
+    val itemId: String,
+    val day: LocalDate,
+    val pillNumber: Int,
+    val time: LocalTime,
+    val amountMilli: Int,
+)
+
 /**
  * The state of the intake screens: the opened day, the page stack, the search of the add
  * page, the editor draft and the sheet of one intake. The write guard is transient and
@@ -76,6 +87,9 @@ class IntakeState(
     itemMonth: YearMonth? = null,
     itemAsk: IntakeItemAsk? = null,
     rootDay: LocalDate? = null,
+    packCalendar: Boolean = false,
+    packAsk: Boolean = false,
+    missedPill: MissedPillDraft? = null,
 ) {
     /** The opened day; null means today, so that midnight moves it. */
     var selectedDay: LocalDate? by mutableStateOf(selectedDay)
@@ -129,6 +143,18 @@ class IntakeState(
     var rootDay: LocalDate? by mutableStateOf(rootDay)
         private set
 
+    /** True when the start date sheet of the scheme page is open. */
+    var packCalendar: Boolean by mutableStateOf(packCalendar)
+        private set
+
+    /** True when the question sheet of starting a new pack earlier is open. */
+    var packAsk: Boolean by mutableStateOf(packAsk)
+        private set
+
+    /** The open sheet of an unmarked pill of a pack, or null when it is closed. */
+    var missedPill: MissedPillDraft? by mutableStateOf(missedPill)
+        private set
+
     /** True while a write is in flight; a second tap must not write again. */
     var saving: Boolean by mutableStateOf(false)
         private set
@@ -180,6 +206,8 @@ class IntakeState(
         pages = pages + IntakePage.ITEM(itemId)
         itemMonth = null
         itemAsk = null
+        packAsk = false
+        missedPill = null
     }
 
     /** Opens the add page from the day or the list. */
@@ -204,6 +232,9 @@ class IntakeState(
         repeatSheet = null
         courseSheet = null
         pages = pages + IntakePage.EDITOR
+        packCalendar = false
+        packAsk = false
+        missedPill = null
     }
 
     fun changeEditor(draft: IntakeDraft) {
@@ -215,6 +246,112 @@ class IntakeState(
         val current = editor ?: return
         val oneLine = text.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' ')
         changeEditor(current.copy(name = oneLine.take(INTAKE_NAME_LIMIT)))
+    }
+
+    /** Chooses a scheme on the scheme page. */
+    fun changePackScheme(scheme: PackScheme) {
+        val current = editor ?: return
+        if (current.kind != IntakeKind.CONTRACEPTIVE) return
+        val repeat = packSchemeRepeat(
+            scheme,
+            current.packActive,
+            current.packEmpty,
+            current.packOff,
+        )
+        changeEditor(
+            current.copy(
+                packScheme = scheme,
+                repeat = repeat ?: current.repeat,
+            ),
+        )
+    }
+
+    fun changePackActive(text: String) {
+        val current = editor ?: return
+        if (current.kind != IntakeKind.CONTRACEPTIVE) return
+        val next = current.copy(packActive = cleanSheetNumber(text))
+        changeEditor(next.copy(repeat = packRepeatOf(next) ?: next.repeat))
+    }
+
+    fun stepPackActive(direction: Int) {
+        val current = editor ?: return
+        if (current.kind != IntakeKind.CONTRACEPTIVE) return
+        val value = stepSheetNumber(current.packActive, direction, PACK_ACTIVE_RANGE)
+        val next = current.copy(packActive = value)
+        changeEditor(next.copy(repeat = packRepeatOf(next) ?: next.repeat))
+    }
+
+    fun changePackEmpty(text: String) {
+        val current = editor ?: return
+        if (current.kind != IntakeKind.CONTRACEPTIVE) return
+        val next = current.copy(packEmpty = cleanSheetNumber(text))
+        changeEditor(next.copy(repeat = packRepeatOf(next) ?: next.repeat))
+    }
+
+    fun stepPackEmpty(direction: Int) {
+        val current = editor ?: return
+        if (current.kind != IntakeKind.CONTRACEPTIVE) return
+        val value = stepSheetNumber(current.packEmpty, direction, PACK_EMPTY_RANGE)
+        val next = current.copy(packEmpty = value)
+        changeEditor(next.copy(repeat = packRepeatOf(next) ?: next.repeat))
+    }
+
+    fun changePackOff(text: String) {
+        val current = editor ?: return
+        if (current.kind != IntakeKind.CONTRACEPTIVE) return
+        val next = current.copy(packOff = cleanSheetNumber(text))
+        changeEditor(next.copy(repeat = packRepeatOf(next) ?: next.repeat))
+    }
+
+    fun stepPackOff(direction: Int) {
+        val current = editor ?: return
+        if (current.kind != IntakeKind.CONTRACEPTIVE) return
+        val value = stepSheetNumber(current.packOff, direction, PACK_OFF_RANGE)
+        val next = current.copy(packOff = value)
+        changeEditor(next.copy(repeat = packRepeatOf(next) ?: next.repeat))
+    }
+
+    fun changePackMode(mode: PackMode) {
+        val current = editor ?: return
+        if (current.kind != IntakeKind.CONTRACEPTIVE) return
+        changeEditor(current.copy(packMode = mode))
+    }
+
+    fun changePackPill(text: String) {
+        val current = editor ?: return
+        if (current.kind != IntakeKind.CONTRACEPTIVE) return
+        changeEditor(current.copy(packPill = cleanSheetNumber(text)))
+    }
+
+    fun stepPackPill(direction: Int) {
+        val current = editor ?: return
+        if (current.kind != IntakeKind.CONTRACEPTIVE) return
+        val value = stepSheetNumber(current.packPill, direction, packPillRange(current))
+        changeEditor(current.copy(packPill = value))
+    }
+
+    /** Opens the start date sheet of the scheme page. */
+    fun openPackCalendar() {
+        val current = editor ?: return
+        if (current.kind != IntakeKind.CONTRACEPTIVE) return
+        if (current.packMode != PackMode.STARTING) return
+        if (page != IntakePage.EDITOR || packCalendar) return
+        if (repeatSheet != null || courseSheet != null || editorTimeId != null) return
+        packCalendar = true
+    }
+
+    fun closePackCalendar() {
+        if (packCalendar) packCalendar = false
+    }
+
+    /** Sets the start day of a new pack; only today or up to 31 days ahead is allowed. */
+    fun setPackStart(day: LocalDate, today: LocalDate) {
+        val current = editor ?: return
+        if (current.kind != IntakeKind.CONTRACEPTIVE) return
+        val last = today.plus(DatePeriod(days = PACK_START_DAYS))
+        if (day < today || day > last) return
+        changeEditor(current.copy(start = day))
+        packCalendar = false
     }
 
     fun changeEditorUnit(unit: DoseUnit) {
@@ -241,7 +378,7 @@ class IntakeState(
 
     fun openEditorTime(id: Int) {
         val current = editor ?: return
-        if (editorTimeId != null || repeatSheet != null || courseSheet != null) return
+        if (editorTimeId != null || repeatSheet != null || courseSheet != null || packCalendar) return
         if (current.times.none { it.id == id }) return
         editorTimeId = id
         editorTimeError = false
@@ -460,6 +597,7 @@ class IntakeState(
         editorTimeError = false
         repeatSheet = null
         courseSheet = null
+        packCalendar = false
     }
 
     /** Chooses the shown month of an item page inside [first]..[current]. */
@@ -487,11 +625,35 @@ class IntakeState(
         if (itemAsk != null) itemAsk = null
     }
 
+    /** Opens the question sheet of starting a new pack earlier. */
+    fun askNewPack() {
+        if (page !is IntakePage.ITEM) return
+        if (packAsk || itemAsk != null || sheet != null || missedPill != null) return
+        packAsk = true
+    }
+
+    fun closeNewPackAsk() {
+        if (packAsk) packAsk = false
+    }
+
+    /** Opens the sheet of an unmarked past pill of a pack. */
+    fun openMissedPill(draft: MissedPillDraft) {
+        if (page !is IntakePage.ITEM) return
+        if (missedPill != null || packAsk || itemAsk != null || sheet != null) return
+        missedPill = draft
+    }
+
+    fun closeMissedPill() {
+        if (missedPill != null) missedPill = null
+    }
+
     /** Leaves the page of an item after it was deleted. */
     fun finishItemDeleted(itemId: String) {
         if (page != IntakePage.ITEM(itemId)) return
         itemAsk = null
         itemMonth = null
+        packAsk = false
+        missedPill = null
         if (pages.size > 1) pages = pages.dropLast(1)
     }
 
@@ -513,6 +675,7 @@ class IntakeState(
         editorAsk = false
         repeatSheet = null
         courseSheet = null
+        packCalendar = false
     }
 
     /** Opens the sheet of one intake; a second open while it is open is ignored. */
@@ -523,7 +686,9 @@ class IntakeState(
         amount: String,
         takenAt: LocalTime?,
     ) {
-        if (sheet != null || page != IntakePage.DAY) return
+        if (sheet != null) return
+        if (page != IntakePage.DAY && page !is IntakePage.ITEM) return
+        if (page is IntakePage.ITEM && (itemAsk != null || packAsk || missedPill != null)) return
         sheet = IntakeSheetDraft(
             itemId = itemId,
             day = day,
@@ -561,7 +726,8 @@ class IntakeState(
     /** True when Back would close a sheet or leave the current page. */
     fun canGoBack(): Boolean =
         sheet != null || repeatSheet != null || courseSheet != null ||
-            editorTimeId != null || editorAsk || itemAsk != null || pages.size > 1
+            editorTimeId != null || editorAsk || itemAsk != null ||
+            packCalendar || packAsk || missedPill != null || pages.size > 1
 
     /**
      * Closes the time sheet of an intake, then the intake sheet, then the editor sheets
@@ -595,8 +761,20 @@ class IntakeState(
             closeEditorTime()
             return true
         }
+        if (packCalendar) {
+            packCalendar = false
+            return true
+        }
         if (editorAsk) {
             editorAsk = false
+            return true
+        }
+        if (packAsk) {
+            packAsk = false
+            return true
+        }
+        if (missedPill != null) {
+            missedPill = null
             return true
         }
         if (itemAsk != null) {
@@ -658,6 +836,9 @@ class IntakeState(
         itemMonth = null
         itemAsk = null
         rootDay = null
+        packCalendar = false
+        packAsk = false
+        missedPill = null
     }
 
     fun beginWrite(): Boolean {
@@ -698,6 +879,18 @@ class IntakeState(
         itemMonth?.let { month -> "${month.year}-${month.month}" } ?: "",
         itemAsk?.name ?: "",
         rootDay?.toString() ?: "",
+        packCalendar,
+        packAsk,
+        missedPill?.let { list ->
+            arrayListOf<Any>(
+                list.itemId,
+                list.day.toString(),
+                list.pillNumber,
+                list.time.hour,
+                list.time.minute,
+                list.amountMilli,
+            )
+        } ?: arrayListOf<Any>(),
     )
 
     companion object {
@@ -808,6 +1001,25 @@ class IntakeState(
             } else {
                 null
             }
+            val restoredPackCalendar = page == IntakePage.EDITOR &&
+                restoredEditor?.kind == IntakeKind.CONTRACEPTIVE &&
+                restoredEditor.packMode == PackMode.STARTING &&
+                (values.getOrNull(15) as? Boolean ?: false)
+            val restoredPackAsk = page is IntakePage.ITEM &&
+                sheet == null &&
+                restoredPackCalendar.not() &&
+                (values.getOrNull(16) as? Boolean ?: false)
+            val restoredMissed = if (
+                page is IntakePage.ITEM &&
+                sheet == null &&
+                itemAsk == null &&
+                !restoredPackCalendar &&
+                !restoredPackAsk
+            ) {
+                (values.getOrNull(17) as? List<*>)?.let { missedPillFromValues(it) }
+            } else {
+                null
+            }
             return IntakeState(
                 selectedDay = selectedDay,
                 sheet = sheet,
@@ -822,7 +1034,23 @@ class IntakeState(
                 itemMonth = itemMonth,
                 itemAsk = itemAsk,
                 rootDay = parseLocalDate(values.getOrNull(14)),
+                packCalendar = restoredPackCalendar,
+                packAsk = restoredPackAsk,
+                missedPill = restoredMissed,
             )
+        }
+
+        private fun missedPillFromValues(raw: List<*>): MissedPillDraft? {
+            if (raw.size < 6) return null
+            val itemId = raw[0] as? String ?: return null
+            val day = parseLocalDate(raw[1]) ?: return null
+            val number = raw[2] as? Int ?: return null
+            val hour = raw[3] as? Int ?: return null
+            val minute = raw[4] as? Int ?: return null
+            val amount = raw[5] as? Int ?: return null
+            if (itemId.isEmpty() || number < 1 || hour !in 0..23 || minute !in 0..59) return null
+            if (amount < 1) return null
+            return MissedPillDraft(itemId, day, number, LocalTime(hour, minute), amount)
         }
 
         private fun parseLocalDate(value: Any?): LocalDate? =
@@ -910,6 +1138,12 @@ class IntakeState(
             ArrayList(draft.times.map { it.amount }),
             ArrayList(draft.editedTimes.sorted()),
             draft.restartOnSave,
+            draft.packScheme?.name.orEmpty(),
+            draft.packActive,
+            draft.packEmpty,
+            draft.packOff,
+            draft.packMode.name,
+            draft.packPill,
         )
 
         private fun draftFromValues(raw: List<*>): IntakeDraft? {
@@ -947,6 +1181,12 @@ class IntakeState(
                 ?.mapNotNull { it as? Int }
                 ?.toSet()
                 .orEmpty()
+            val packScheme = (raw.getOrNull(13) as? String)
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { value -> PackScheme.entries.firstOrNull { it.name == value } }
+            val packMode = (raw.getOrNull(17) as? String)
+                ?.let { value -> PackMode.entries.firstOrNull { it.name == value } }
+                ?: PackMode.STARTING
             return IntakeDraft(
                 itemId = itemId,
                 kind = kind,
@@ -960,6 +1200,12 @@ class IntakeState(
                 initial = null,
                 editedTimes = edited,
                 restartOnSave = raw.getOrNull(12) as? Boolean ?: false,
+                packScheme = packScheme,
+                packActive = raw.getOrNull(14) as? String ?: "21",
+                packEmpty = raw.getOrNull(15) as? String ?: "0",
+                packOff = raw.getOrNull(16) as? String ?: "0",
+                packMode = packMode,
+                packPill = raw.getOrNull(18) as? String ?: "1",
             )
         }
     }

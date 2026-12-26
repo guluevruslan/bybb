@@ -48,6 +48,12 @@ data class IntakeDraft(
     val initial: IntakeDraft? = null,
     val editedTimes: Set<Int> = emptySet(),
     val restartOnSave: Boolean = false,
+    val packScheme: PackScheme? = null,
+    val packActive: String = "21",
+    val packEmpty: String = "0",
+    val packOff: String = "0",
+    val packMode: PackMode = PackMode.STARTING,
+    val packPill: String = "1",
 ) {
     /** True when something differs from the copy taken when the editor was opened. */
     val changed: Boolean

@@ -181,6 +181,9 @@ internal fun IntakeMarkSheet(
                         onClick = onUnmark,
                     )
                 }
+                if (view.missedCard) {
+                    MissedPillCard()
+                }
             }
         }
         if (draft.timeOpen) {
