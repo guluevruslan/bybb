@@ -21,6 +21,13 @@ data class StepField(
     val inputLabel: String,
 )
 
+/** One chip of the switch between the calories and the macros of a product. */
+data class OwnSideChip(
+    val label: String,
+    val calories: Boolean,
+    val selected: Boolean,
+)
+
 /** Everything the product editor shows. */
 data class OwnProductView(
     val parentTitle: String,
@@ -28,11 +35,11 @@ data class OwnProductView(
     val name: String,
     val plain: Boolean,
     val sectionTitle: String,
+    val sideChips: List<OwnSideChip>,
     val kcalRow: StepField?,
     val kcalLabel: String,
     val kcalValueText: String,
     val macros: List<StepField>,
-    val setMacrosText: String?,
     val limitText: String?,
     val deleteText: String?,
     val saveText: String,
@@ -201,11 +208,14 @@ fun ownProductView(editor: OwnEditor, language: String): OwnProductView {
         name = editor.name,
         plain = editor.plain,
         sectionTitle = if (ru) "На 100 г" else "Per 100 g",
+        sideChips = listOf(
+            OwnSideChip(label = caloriesLabel, calories = true, selected = editor.plain),
+            OwnSideChip(label = if (ru) "БЖУ" else "P/F/C", calories = false, selected = !editor.plain),
+        ),
         kcalRow = kcalRow,
         kcalLabel = caloriesLabel,
         kcalValueText = kcalText(kcalRounded(kcalValue), language),
         macros = macros,
-        setMacrosText = if (editor.plain) (if (ru) "Указать БЖУ" else "Set P/F/C") else null,
         limitText = if (values.limitError) {
             if (ru) {
                 "Белки, жиры и углеводы вместе не больше 100 г"

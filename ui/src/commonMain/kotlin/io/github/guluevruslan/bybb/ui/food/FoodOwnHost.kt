@@ -328,7 +328,9 @@ internal fun FoodOwnHost(
                     onFatStep = { direction -> state.stepOwnFat(direction, language) },
                     onCarbs = state::changeOwnCarbs,
                     onCarbsStep = { direction -> state.stepOwnCarbs(direction, language) },
-                    onSetMacros = state::setOwnPlain,
+                    onSide = { calories ->
+                        if (calories) state.showOwnCalories() else state.showOwnMacros()
+                    },
                     onDelete = state::askOwnDelete,
                     onSave = ::saveOwn,
                 )

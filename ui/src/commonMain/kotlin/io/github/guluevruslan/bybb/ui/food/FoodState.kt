@@ -719,8 +719,20 @@ class FoodState(
         }
     }
 
-    /** Switches the product editor from calories only to the full form with macros. */
-    fun setOwnPlain() {
+    /** Shows the calories side of the product editor, offering the calculated calories when empty. */
+    fun showOwnCalories() {
+        updateOwn { editor ->
+            if (editor.kind != OwnKind.PRODUCT || editor.plain) {
+                editor
+            } else {
+                val kcal = if (editor.kcalText.isEmpty()) ownCalculatedKcalText(editor) else editor.kcalText
+                editor.copy(plain = true, kcalText = kcal)
+            }
+        }
+    }
+
+    /** Shows the macros side of the product editor without changing the typed numbers. */
+    fun showOwnMacros() {
         updateOwn { editor ->
             if (editor.kind != OwnKind.PRODUCT || !editor.plain) editor else editor.copy(plain = false)
         }
