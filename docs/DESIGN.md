@@ -147,6 +147,8 @@ Decided by the user:
   of one unit (an egg 55 g, a teaspoon of oil 5 g; ten units when one is lighter than 2 g, almonds 12 g), and can be switched to the unit by someone who did not weigh them. The
   switch shows the weight of every unit: "г", "шт, 55 г", "ч. л., 5 г", "ст. л., 14 г". An entry
   keeps the unit it was entered in: it is shown that way, and the next time the food starts with it. Own products and dishes have no portion weight; the nutrients of a dish are shown per 100 g.
+- **Switching the unit** (user, 26 December 2026): from one unit to another the number stays (1 teaspoon becomes 1 tablespoon), a unit
+  switched to grams shows its weight, grams switched to a unit give 1, unless they are exactly a whole or half number of units.
 - **Parts of a dish** (user, 26 December 2026): a product measured in grams is added with an empty amount and the field ready for
   typing, so nothing has to be deleted first. A product with a natural unit starts with one piece or spoon and can be
   switched to grams. A part keeps its unit. A dish with an empty amount cannot be saved, the missing product is named.
