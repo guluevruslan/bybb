@@ -141,6 +141,10 @@ Decided by the user:
   the part over it, numbers of days within the norm (5% to either side), above and below it, average protein, fat and
   carbohydrates, and a list. A tap on a day shows its numbers and opens it. Without a norm the same screen has no norm lines.
 - **Own products and dishes** have a list in the nutrition settings: create, correct, delete. Deleted food stays in old records.
+  The list (user, 26 December 2026) has a search over own foods, by name and brand, and two blocks, "Products" and "Dishes". Both are
+  collapsed when the list is opened; the heading shows the count and a plus that adds a food of this kind. After an edit the list is as
+  it was left, and the block of a newly created food is open. A search shows the matches of both blocks at once; without matches it
+  offers to add a product or a dish with the typed name.
 - **No portions** (user, 26 December 2026): the amount of food is counted in grams, because a person has to know the weight of a
   portion anyway. A food that was never logged starts with 100 g, afterwards with the last amount, first of the same
   meal, then of any meal. Foods with a natural unit (piece, slice, spoon, glass, cup) start in grams too, with the weight
