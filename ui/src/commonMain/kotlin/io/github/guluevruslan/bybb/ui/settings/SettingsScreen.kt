@@ -25,8 +25,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.settings
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_app
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_app_sub
-import io.github.guluevruslan.bybb.ui.generated.resources.settings_body
-import io.github.guluevruslan.bybb.ui.generated.resources.settings_body_sub
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_data
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_data_sub
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_exercises
@@ -38,7 +36,6 @@ import org.jetbrains.compose.resources.stringResource
 fun SettingsScreen(
     backTitle: String,
     onBack: () -> Unit,
-    onBody: () -> Unit,
     onExercises: () -> Unit,
     onData: () -> Unit,
     onApp: () -> Unit,
@@ -50,12 +47,6 @@ fun SettingsScreen(
         modifier = modifier,
     ) {
         SettingsTitle(stringResource(Res.string.settings))
-        SettingsBigButton(
-            icon = BybbIconKind.PERSON,
-            title = stringResource(Res.string.settings_body),
-            subtitle = stringResource(Res.string.settings_body_sub),
-            onClick = onBody,
-        )
         SettingsBigButton(
             icon = BybbIconKind.BARBELL,
             title = stringResource(Res.string.settings_exercises),

@@ -120,7 +120,6 @@ class HomeScreenshotTest {
     private fun HomeContent(state: HomeState) {
         HomeScreen(
             state = state,
-            onSettings = {},
             onResume = {},
             onCreate = {},
             onRestore = {},
@@ -171,7 +170,6 @@ class HomeScreenshotTest {
             BybbTheme(dark = false) {
                 HomeScreen(
                     state = runningState,
-                    onSettings = { fired += "settings" },
                     onResume = { fired += "resume" },
                     onCreate = { fired += "create" },
                     onRestore = { fired += "restore" },
@@ -192,7 +190,6 @@ class HomeScreenshotTest {
         } finally {
             scene.closeFrames()
         }
-        assertTrue("settings" in fired, "Settings did not fire: $fired")
         assertTrue("resume" in fired, "Resume did not fire: $fired")
         assertTrue("create" in fired, "Create did not fire: $fired")
         assertTrue("program:legs" in fired, "Program did not fire: $fired")
@@ -203,7 +200,6 @@ class HomeScreenshotTest {
             BybbTheme(dark = false) {
                 HomeScreen(
                     state = firstState,
-                    onSettings = {},
                     onResume = {},
                     onCreate = { firstFired += "create" },
                     onRestore = { firstFired += "restore" },

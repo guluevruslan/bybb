@@ -342,7 +342,7 @@ class BodyMetricScreenTest {
 
     private fun openBody(h: Harness) {
         if (h.state.screen == AppScreen.Home) {
-            h.state.openSettings()
+            h.state.openMenu()
             h.state.openBody()
         }
         h.settle()
@@ -821,7 +821,7 @@ class BodyMetricScreenTest {
         val draft = assertNotNull(restored.bodyMeasure)
         assertEquals(LocalDate(2026, 11, 15), draft.day)
         assertEquals("70", draft.values[BodyMetric.WEIGHT])
-        assertEquals("Home/Settings/Body/BodyBasics/BodyMetric:WEIGHT", restored.screenPaths.last())
+        assertEquals("Home/Menu/Body/BodyBasics/BodyMetric:WEIGHT", restored.screenPaths.last())
 
         val h2 = openHarness(state = restored)
         try {
@@ -865,7 +865,7 @@ class BodyMetricScreenTest {
         val h = openHarness()
         try {
             h.settle()
-            h.clickDescription("Settings")
+            h.clickText("Menu")
             h.settle()
             h.clickRow("My body")
             h.settle()

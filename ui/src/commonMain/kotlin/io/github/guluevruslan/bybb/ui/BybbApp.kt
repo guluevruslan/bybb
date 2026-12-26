@@ -176,6 +176,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.food_title
 import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.generated.resources.log_note
 import io.github.guluevruslan.bybb.ui.generated.resources.make_copy
+import io.github.guluevruslan.bybb.ui.generated.resources.menu
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_program_title
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_finished_workout_title
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_workout_title
@@ -201,7 +202,11 @@ import io.github.guluevruslan.bybb.ui.generated.resources.summary_note_placehold
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_cancelled
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_note_title
-import io.github.guluevruslan.bybb.ui.components.LocalFoodTab
+import io.github.guluevruslan.bybb.ui.components.AppSection
+import io.github.guluevruslan.bybb.ui.components.BottomNavigation
+import io.github.guluevruslan.bybb.ui.components.DEFAULT_QUICK_SECTIONS
+import io.github.guluevruslan.bybb.ui.components.LocalBottomNavigation
+import io.github.guluevruslan.bybb.ui.food.CalendarKind
 import io.github.guluevruslan.bybb.ui.food.FoodCalendarHost
 import io.github.guluevruslan.bybb.ui.food.FoodHost
 import io.github.guluevruslan.bybb.ui.food.FoodSource
@@ -214,6 +219,7 @@ import io.github.guluevruslan.bybb.ui.home.formatDate
 import io.github.guluevruslan.bybb.ui.home.homeState
 import io.github.guluevruslan.bybb.ui.history.HistoryScreen
 import io.github.guluevruslan.bybb.ui.history.historyState
+import io.github.guluevruslan.bybb.ui.menu.MenuScreen
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemSheet
 import io.github.guluevruslan.bybb.ui.item.catalogDetails
@@ -348,16 +354,38 @@ fun BybbApp(
     bodyActions: BodyActions = NoBodyActions,
     foodSource: FoodSource = FoodSource(),
 ) {
-    val openFoodTab: () -> Unit = {
-        if (state.screen == AppScreen.History) {
-            state.goHome()
-            state.openFood()
-        } else {
-            state.openFood()
-        }
+    var message by remember { mutableStateOf<String?>(null) }
+    var messageToken by remember { mutableStateOf(0) }
+
+    val showMessage: (String) -> Unit = { text ->
+        message = text
+        messageToken += 1
     }
+
+    val notReady = stringResource(Res.string.screen_not_ready)
+    val navigation = BottomNavigation(
+        quick = DEFAULT_QUICK_SECTIONS,
+        onMenu = state::openMenu,
+        onSection = { section ->
+            when (section) {
+                AppSection.WORKOUTS -> state.goHome()
+                AppSection.FOOD -> {
+                    if (state.screen != AppScreen.Home && state.screen != AppScreen.Menu) {
+                        state.goHome()
+                    }
+                    state.openFood()
+                }
+                AppSection.CALENDAR -> state.openHistory()
+                AppSection.BODY -> {
+                    if (state.screen != AppScreen.Menu) state.openMenu()
+                    state.openBody()
+                }
+                AppSection.INTAKES -> showMessage(notReady)
+            }
+        },
+    )
     BybbTheme(dark = dark) {
-        CompositionLocalProvider(LocalFoodTab provides openFoodTab) {
+        CompositionLocalProvider(LocalBottomNavigation provides navigation) {
         val colors = BybbTheme.colors
         val typography = BybbTheme.typography
         // Leaving the current screen closes the explanation sheet with it.
@@ -369,7 +397,6 @@ fun BybbApp(
                 state.closeInfo()
             }
         }
-        val notReady = stringResource(Res.string.screen_not_ready)
         val saveFailed = stringResource(Res.string.save_program_failed)
         val saveChangesFailed = stringResource(Res.string.save_changes_failed)
         val saveExerciseFailed = stringResource(Res.string.save_exercise_failed)
@@ -402,14 +429,6 @@ fun BybbApp(
             if (screenPaths.any { it !in knownPaths }) {
                 knownPaths = (knownPaths + screenPaths).distinct()
             }
-        }
-
-        var message by remember { mutableStateOf<String?>(null) }
-        var messageToken by remember { mutableStateOf(0) }
-
-        val showMessage: (String) -> Unit = { text ->
-            message = text
-            messageToken += 1
         }
 
         val foodActions = remember(foodSource) { foodActionsFor(foodSource) }
@@ -1476,7 +1495,6 @@ fun BybbApp(
                         }
                         HomeScreen(
                             state = home,
-                            onSettings = state::openSettings,
                             onResume = {
                                 val id = currentWorkout?.id
                                 if (id != null) state.openWorkout(id)
@@ -1485,7 +1503,10 @@ fun BybbApp(
                             onRestore = { showMessage(notReady) },
                             onProgram = state::openProgram,
                             onStart = ::startWorkout,
-                            onHistory = state::openHistory,
+                            onHistory = {
+                                calendarKindController.select(CalendarKind.WORKOUTS)
+                                state.openHistory()
+                            },
                             modifier = if (
                                 state.notificationsSheet || state.repeatProgramId != null
                             ) {
@@ -1496,18 +1517,22 @@ fun BybbApp(
                         )
                     }
 
-                    AppScreen.Settings -> {
-                        val settingsHistoryTitle = stringResource(Res.string.history)
-                        val settingsFoodTitle = stringResource(Res.string.food_title)
-                        val backTitle = when (state.settingsOrigin) {
-                            AppScreen.History -> settingsHistoryTitle
-                            AppScreen.Food -> settingsFoodTitle
-                            else -> titleWorkouts
-                        }
-                        SettingsScreen(
-                            backTitle = backTitle,
-                            onBack = state::back,
+                    AppScreen.Menu -> {
+                        MenuScreen(
+                            onCalendar = state::openHistory,
                             onBody = state::openBody,
+                            onWorkouts = state::goHome,
+                            onNutrition = state::openFood,
+                            onSupplements = { showMessage(notReady) },
+                            onSettings = state::openSettings,
+                            onFeedback = { showMessage(notReady) },
+                        )
+                    }
+
+                    AppScreen.Settings -> {
+                        SettingsScreen(
+                            backTitle = originTitle(state.originOf(AppScreen.Settings)),
+                            onBack = state::back,
                             onExercises = state::openSettingsExercises,
                             onData = state::openSettingsData,
                             onApp = state::openSettingsApp,
@@ -1517,7 +1542,7 @@ fun BybbApp(
                     AppScreen.Body -> {
                         val records = bodyRecordsState.value
                         BodyScreen(
-                            backTitle = stringResource(Res.string.settings),
+                            backTitle = originTitle(state.originOf(AppScreen.Body)),
                             onBack = state::back,
                             onPart = state::openBodyPart,
                             onRecord = { part ->
@@ -1724,7 +1749,8 @@ fun BybbApp(
                         )
                         HistoryScreen(
                             state = historyScreenState,
-                            onSettings = state::openSettings,
+                            backTitle = originTitle(state.originOf(AppScreen.History)),
+                            onBack = state::back,
                             onExport = { showMessage(notReady) },
                             onPrevious = {
                                 state.changeHistoryMonth(shownMonth.previous(), currentMonth)
@@ -1733,7 +1759,6 @@ fun BybbApp(
                                 state.changeHistoryMonth(shownMonth.next(), currentMonth)
                             },
                             onWorkout = state::openPastWorkout,
-                            onHome = state::goHome,
                             onSelectDay = state::selectHistoryDay,
                             onSkipProgram = { programId, day ->
                                 scope.launch {
@@ -1786,10 +1811,8 @@ fun BybbApp(
                             language = localeLanguage,
                             today = today,
                             onMessage = showMessage,
-                            onAppSettings = state::openSettings,
-                            onWorkouts = state::goHome,
-                            onHistory = {
-                                state.goHome()
+                            onCalendar = {
+                                calendarKindController.select(CalendarKind.NUTRITION)
                                 state.openHistory()
                             },
                             programs = programs,
@@ -1995,7 +2018,7 @@ fun BybbApp(
                             WorkoutScreen(
                                 state = screenState,
                                 onBack = state::back,
-                                onMenu = state::openMenu,
+                                onMenu = state::openProgramMenu,
                                 onEdit = state::openEditWorkout,
                                 onRow = row@{ itemId ->
                                     val item = workout.items.firstOrNull { it.id == itemId } ?: return@row
@@ -2285,7 +2308,7 @@ fun BybbApp(
                                     Modifier
                                 },
                                 onBack = if (fromHistory) state::back else null,
-                                onMenu = if (fromHistory) state::openMenu else null,
+                                onMenu = if (fromHistory) state::openProgramMenu else null,
                                 onEdit = if (fromHistory) state::openEditPast else null,
                             )
                             if (state.summaryNoteOpen) {
@@ -4305,6 +4328,18 @@ private fun TimerGoalEffect(
     }
 }
 
+/** The title of the screen below a page, shown as its back label. */
+@Composable
+private fun originTitle(origin: AppScreen): String = when (origin) {
+    AppScreen.Home -> stringResource(Res.string.title_workouts)
+    AppScreen.Menu -> stringResource(Res.string.menu)
+    AppScreen.Food -> stringResource(Res.string.food_title)
+    AppScreen.History -> stringResource(Res.string.history)
+    AppScreen.Settings -> stringResource(Res.string.settings)
+    AppScreen.Body -> stringResource(Res.string.body_title)
+    else -> stringResource(Res.string.title_workouts)
+}
+
 /** The title of the screen below a body entry or metric page, shown as its back label. */
 @Composable
 private fun bodyBackTitle(origin: AppScreen): String {
@@ -4441,7 +4476,7 @@ private fun AppProgram(
         ProgramScreen(
             state = programState,
             onBack = state::back,
-            onMenu = state::openMenu,
+            onMenu = state::openProgramMenu,
             onEdit = onEdit,
             onSchedule = onSchedule,
             onItem = { exerciseId ->

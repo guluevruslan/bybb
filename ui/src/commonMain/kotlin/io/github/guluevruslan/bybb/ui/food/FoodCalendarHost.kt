@@ -103,6 +103,8 @@ fun rememberCalendarKind(
     }
     return CalendarKindController(kind = kind) { next ->
         if (loaded && !saving && next != kind) {
+            val previous = kind
+            kind = next
             saving = true
             scope.launch {
                 try {
@@ -110,6 +112,7 @@ fun rememberCalendarKind(
                 } catch (error: CancellationException) {
                     throw error
                 } catch (_: Exception) {
+                    kind = previous
                     onMessage(saveFailed)
                 } finally {
                     saving = false

@@ -62,6 +62,7 @@ import kotlinx.datetime.LocalDate
 
 enum class AppScreen {
     Home,
+    Menu,
     History,
     NewProgram,
     EditProgram,
@@ -397,12 +398,14 @@ class AppState internal constructor(
 
     internal val screens: List<AppScreen> get() = stack
 
-    /** The screen below Settings in the stack, shown as the back label of Settings. */
-    val settingsOrigin: AppScreen
-        get() {
-            val index = stack.indexOfLast { it == AppScreen.Settings }
-            return if (index > 0) stack[index - 1] else AppScreen.Home
-        }
+    /**
+     * The screen below the last occurrence of [screen] in the stack,
+     * shown as its back label; Home when there is none.
+     */
+    fun originOf(screen: AppScreen): AppScreen {
+        val index = stack.indexOfLast { it == screen }
+        return if (index > 0) stack[index - 1] else AppScreen.Home
+    }
 
     /**
      * The screen below the body entry or metric page in the stack, shown as its back label.
@@ -422,6 +425,7 @@ class AppState internal constructor(
             val tokens = stack.map { screen ->
                 when (screen) {
                     AppScreen.Home -> "Home"
+                    AppScreen.Menu -> "Menu"
                     AppScreen.History -> "History"
                     AppScreen.NewProgram -> "NewProgram:$draftId"
                     AppScreen.EditProgram -> "EditProgram:$draftId"
@@ -550,7 +554,7 @@ class AppState internal constructor(
         stack.removeAt(stack.lastIndex)
     }
 
-    fun openMenu() {
+    fun openProgramMenu() {
         val allowed = screen == AppScreen.Program ||
             screen == AppScreen.Workout ||
             (summaryFromHistory && !summaryNoteOpen)
@@ -826,17 +830,44 @@ class AppState internal constructor(
         resetProgram()
     }
 
+    /** Opens the calendar page on top of Home, Menu or a root board of Food. */
     fun openHistory() {
-        if (screen != AppScreen.Home) return
+        val allowed = when (screen) {
+            AppScreen.Home, AppScreen.Menu -> true
+            AppScreen.Food -> food.canLeaveByBar()
+            else -> false
+        }
+        if (!allowed) return
         historyMonth = null
         historyDay = null
         stack.add(AppScreen.History)
     }
 
-    /** Opens the Food tab from Home; the FoodState keeps its place across tab switches. */
+    /** Opens the menu from Home or a root board of Food; the stack becomes [Home, Menu]. */
+    fun openMenu() {
+        val allowed = when (screen) {
+            AppScreen.Home -> true
+            AppScreen.Food -> food.canLeaveByBar()
+            else -> false
+        }
+        if (!allowed) return
+        if (screen == AppScreen.Food) food.leaveFood()
+        stack.clear()
+        stack.add(AppScreen.Home)
+        stack.add(AppScreen.Menu)
+    }
+
+    /** Opens the Food tab from Home or the menu; the FoodState keeps its place across tab switches. */
     fun openFood() {
-        if (screen != AppScreen.Home) return
-        stack.add(AppScreen.Food)
+        when (screen) {
+            AppScreen.Home -> stack.add(AppScreen.Food)
+            AppScreen.Menu -> {
+                stack.clear()
+                stack.add(AppScreen.Home)
+                stack.add(AppScreen.Food)
+            }
+            else -> Unit
+        }
     }
 
     /** Opens the diary of [day] from the nutrition calendar; Back returns to the calendar. */
@@ -865,14 +896,9 @@ class AppState internal constructor(
         historyDay = null
     }
 
-    /** Opens Settings from a root screen; a double tap keeps one screen. */
+    /** Opens Settings from the menu; a double tap keeps one screen. */
     fun openSettings() {
-        val allowed = when (screen) {
-            AppScreen.Home, AppScreen.History -> true
-            AppScreen.Food -> food.canOpenAppSettings()
-            else -> false
-        }
-        if (!allowed) return
+        if (screen != AppScreen.Menu) return
         settingsDraft = SettingsDraft()
         settingsAppSheet = SettingsAppSheet.NONE
         stack.add(AppScreen.Settings)
@@ -896,9 +922,9 @@ class AppState internal constructor(
         stack.add(AppScreen.SettingsApp)
     }
 
-    /** Opens My body from Settings; a double tap keeps one screen. */
+    /** Opens My body from the menu; a double tap keeps one screen. */
     fun openBody() {
-        if (screen != AppScreen.Settings) return
+        if (screen != AppScreen.Menu) return
         bodySheet = BodySheetState()
         bodyEntry = null
         bodyMetric = null
@@ -1056,9 +1082,6 @@ class AppState internal constructor(
         summaryNoteOpen = false
         summaryNoteDraft = ""
         pastEdit = null
-        stack.clear()
-        stack.add(AppScreen.Home)
-        stack.add(AppScreen.History)
         stack.add(AppScreen.Summary)
     }
 

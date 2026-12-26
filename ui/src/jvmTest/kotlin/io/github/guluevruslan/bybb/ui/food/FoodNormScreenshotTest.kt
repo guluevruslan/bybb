@@ -121,8 +121,7 @@ class FoodNormScreenshotTest {
             language = language,
             today = day,
             onMessage = {},
-            onWorkouts = {},
-            onHistory = {},
+            onCalendar = {},
         )
     }
 

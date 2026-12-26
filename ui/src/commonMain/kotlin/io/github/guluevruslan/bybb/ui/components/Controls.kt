@@ -35,19 +35,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.edit
+import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.generated.resources.menu
-import io.github.guluevruslan.bybb.ui.generated.resources.settings
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.compose.resources.stringResource
 
-/** The gear of the root screens: a round 48 dp button with the settings label. */
+/** The calendar of the root screens: a round 48 dp button with the calendar label. */
 @Composable
-fun SettingsButton(
+fun CalendarButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
-    val label = stringResource(Res.string.settings)
+    val label = stringResource(Res.string.history)
     Box(
         modifier = modifier
             .size(48.dp)
@@ -57,7 +57,7 @@ fun SettingsButton(
         contentAlignment = Alignment.Center,
     ) {
         BybbIcon(
-            icon = BybbIconKind.GEAR,
+            icon = BybbIconKind.CALENDAR,
             contentDescription = null,
             size = 24.dp,
             color = colors.text,

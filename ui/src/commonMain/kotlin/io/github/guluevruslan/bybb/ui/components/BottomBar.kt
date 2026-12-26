@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -24,29 +23,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
-import io.github.guluevruslan.bybb.ui.generated.resources.food_title
-import io.github.guluevruslan.bybb.ui.generated.resources.history
-import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
+import io.github.guluevruslan.bybb.ui.generated.resources.menu
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.compose.resources.stringResource
 
-enum class MainTab {
-    WORKOUTS,
-    FOOD,
-    HISTORY,
-}
-
-/** Opens the Food tab from the Workouts and Calendar tabs; null keeps [BottomBar]'s onTab. */
-val LocalFoodTab = staticCompositionLocalOf<(() -> Unit)?> { null }
-
+/** The bottom bar: Menu first, then the quick sections; null selects the Menu tab. */
 @Composable
 fun BottomBar(
-    selected: MainTab,
-    onTab: (MainTab) -> Unit,
+    selected: AppSection?,
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
-    val openFood = LocalFoodTab.current
+    val navigation = LocalBottomNavigation.current
     Column(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
@@ -60,30 +48,21 @@ fun BottomBar(
                 .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 14.dp),
         ) {
             BottomTab(
-                label = stringResource(Res.string.title_workouts),
-                icon = BybbIconKind.BARBELL,
-                selected = selected == MainTab.WORKOUTS,
-                onClick = { if (selected != MainTab.WORKOUTS) onTab(MainTab.WORKOUTS) },
+                label = stringResource(Res.string.menu),
+                icon = BybbIconKind.MENU,
+                selected = selected == null,
+                onClick = { if (selected != null) navigation.onMenu() },
                 modifier = Modifier.weight(1f),
             )
-            BottomTab(
-                label = stringResource(Res.string.food_title),
-                icon = BybbIconKind.FOOD,
-                selected = selected == MainTab.FOOD,
-                onClick = {
-                    if (selected != MainTab.FOOD) {
-                        if (openFood != null) openFood() else onTab(MainTab.FOOD)
-                    }
-                },
-                modifier = Modifier.weight(1f),
-            )
-            BottomTab(
-                label = stringResource(Res.string.history),
-                icon = BybbIconKind.CALENDAR,
-                selected = selected == MainTab.HISTORY,
-                onClick = { if (selected != MainTab.HISTORY) onTab(MainTab.HISTORY) },
-                modifier = Modifier.weight(1f),
-            )
+            navigation.quick.forEach { section ->
+                BottomTab(
+                    label = section.label,
+                    icon = section.icon,
+                    selected = selected == section,
+                    onClick = { if (selected != section) navigation.onSection(section) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }

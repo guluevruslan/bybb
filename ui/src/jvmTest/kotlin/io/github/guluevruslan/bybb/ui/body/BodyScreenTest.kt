@@ -322,7 +322,7 @@ class BodyScreenTest {
     }
 
     private fun openBody(h: Harness) {
-        h.state.openSettings()
+        h.state.openMenu()
         h.state.openBody()
         h.settle()
         assertEquals(AppScreen.Body, h.state.screen)
@@ -352,14 +352,17 @@ class BodyScreenTest {
         }
 
     @Test
-    fun settingsTileOpensBodyAndBackReturnsToSettings(): Unit = withLocale(ru) {
+    fun menuBodyTileOpensBodyAndBackReturnsToMenu(): Unit = withLocale(ru) {
         val h = openHarness()
         try {
             h.settle()
-            h.clickDescription("Настройки")
+            h.clickText("Меню")
             h.settle()
-            assertTrue(h.texts().any { it.startsWith("Моё состояние Рост, вес, состав тела, обхваты") })
-            h.clickRow("Моё состояние")
+            assertEquals(AppScreen.Menu, h.state.screen)
+            assertTrue(
+                h.texts().any { it.startsWith("Состояние тела Рост, вес, состав тела, обхваты") },
+            )
+            h.clickRow("Состояние тела")
             h.settle()
             assertEquals(AppScreen.Body, h.state.screen)
             assertTrue(h.texts().any { it == "Моё состояние" })
@@ -375,9 +378,9 @@ class BodyScreenTest {
             )
             assertTrue(h.texts().none { it == "Записать" })
 
-            h.clickText("Настройки")
+            h.clickText("Меню")
             h.settle()
-            assertEquals(AppScreen.Settings, h.state.screen)
+            assertEquals(AppScreen.Menu, h.state.screen)
             h.state.back()
             assertEquals(AppScreen.Home, h.state.screen)
         } finally {
@@ -838,7 +841,7 @@ class BodyScreenTest {
 
             h.state.back()
             h.settle()
-            assertEquals(AppScreen.Settings, h.state.screen)
+            assertEquals(AppScreen.Menu, h.state.screen)
         } finally {
             h.scene.closeFrames()
         }
@@ -867,7 +870,7 @@ class BodyScreenTest {
         assertEquals("31.02.1996", restored.bodySheet.input)
         assertTrue(restored.bodySheet.error)
         assertEquals(
-            listOf("Home", "Home/Settings", "Home/Settings/Body", "Home/Settings/Body/BodyBasics"),
+            listOf("Home", "Home/Menu", "Home/Menu/Body", "Home/Menu/Body/BodyBasics"),
             restored.screenPaths,
         )
 
@@ -897,7 +900,7 @@ class BodyScreenTest {
         val h = openHarness()
         try {
             h.settle()
-            h.clickDescription("Settings")
+            h.clickText("Menu")
             h.settle()
             assertTrue(
                 h.texts().any {

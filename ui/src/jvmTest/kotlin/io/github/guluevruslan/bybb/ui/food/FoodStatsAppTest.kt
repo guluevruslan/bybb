@@ -146,8 +146,7 @@ class FoodStatsAppTest {
                     language = "ru",
                     today = today,
                     onMessage = { messages += it },
-                    onWorkouts = {},
-                    onHistory = {},
+                    onCalendar = {},
                 )
             }
         }

@@ -440,8 +440,8 @@ class FoodState(
         }
     }
 
-    /** Whether the app settings can open over Food: a root board without a sheet or editor. */
-    fun canOpenAppSettings(): Boolean {
+    /** Whether the person can leave Food by the bar: a root board without a sheet or editor. */
+    fun canLeaveByBar(): Boolean {
         val current = screen
         if (current != null && current != FoodScreen.FIRST && current != FoodScreen.DIARY) {
             return false

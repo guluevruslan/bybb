@@ -36,15 +36,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.ui.components.AppSection
 import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
-import io.github.guluevruslan.bybb.ui.components.MainTab
+import io.github.guluevruslan.bybb.ui.components.CalendarButton
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ReorderItem
 import io.github.guluevruslan.bybb.ui.components.ReorderList
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
-import io.github.guluevruslan.bybb.ui.components.SettingsButton
 import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -123,9 +123,7 @@ internal fun FoodFittedTitle(
 internal fun FoodFirstScreen(
     onWithNorm: () -> Unit,
     onWithoutNorm: () -> Unit,
-    onWorkouts: () -> Unit,
-    onHistory: () -> Unit,
-    onAppSettings: () -> Unit,
+    onCalendar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
@@ -158,7 +156,7 @@ internal fun FoodFirstScreen(
                         text = stringResource(Res.string.food_title),
                         modifier = Modifier.weight(1f),
                     )
-                    SettingsButton(onClick = onAppSettings)
+                    CalendarButton(onClick = onCalendar)
                 }
                 Column(
                     modifier = Modifier
@@ -199,11 +197,7 @@ internal fun FoodFirstScreen(
                 }
             }
         }
-        FoodBottomBar(
-            selected = MainTab.FOOD,
-            onWorkouts = onWorkouts,
-            onHistory = onHistory,
-        )
+        BottomBar(selected = AppSection.FOOD)
     }
 }
 
@@ -473,22 +467,4 @@ internal fun FoodSettingsScreen(
             )
         }
     }
-}
-
-@Composable
-private fun FoodBottomBar(
-    selected: MainTab,
-    onWorkouts: () -> Unit,
-    onHistory: () -> Unit,
-) {
-    BottomBar(
-        selected = selected,
-        onTab = { tab ->
-            when (tab) {
-                MainTab.WORKOUTS -> onWorkouts()
-                MainTab.HISTORY -> onHistory()
-                else -> Unit
-            }
-        },
-    )
 }

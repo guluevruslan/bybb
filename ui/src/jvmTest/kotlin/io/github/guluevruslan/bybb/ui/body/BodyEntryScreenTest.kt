@@ -341,7 +341,7 @@ class BodyEntryScreenTest {
 
     private fun openBody(h: Harness) {
         if (h.state.screen == AppScreen.Home) {
-            h.state.openSettings()
+            h.state.openMenu()
             h.state.openBody()
         }
         h.settle()
@@ -742,7 +742,7 @@ class BodyEntryScreenTest {
         assertTrue(draft.ask)
         assertEquals(YearMonth(2026, 11), draft.calendarMonth)
         assertTrue(draft.saved.isEmpty())
-        assertEquals("Home/Settings/Body/BodyEntry", restored.screenPaths.last())
+        assertEquals("Home/Menu/Body/BodyEntry", restored.screenPaths.last())
 
         // The restored question saves to the restored day.
         val h2 = openHarness(state = restored)
@@ -782,7 +782,7 @@ class BodyEntryScreenTest {
         val h = openHarness()
         try {
             h.settle()
-            h.clickDescription("Settings")
+            h.clickText("Menu")
             h.settle()
             h.clickRow("My body")
             h.settle()

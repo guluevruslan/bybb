@@ -45,13 +45,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.ui.components.AppSection
 import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
-import io.github.guluevruslan.bybb.ui.components.MainTab
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
-import io.github.guluevruslan.bybb.ui.components.SettingsButton
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.food_add
@@ -76,6 +75,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.food_skip_label
 import io.github.guluevruslan.bybb.ui.generated.resources.food_title
 import io.github.guluevruslan.bybb.ui.generated.resources.food_totals
 import io.github.guluevruslan.bybb.ui.generated.resources.food_undo
+import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
 import org.jetbrains.compose.resources.stringResource
@@ -107,7 +107,7 @@ internal fun FoodDiaryScreen(
     onNext: () -> Unit,
     onStats: () -> Unit,
     onSettings: () -> Unit,
-    onAppSettings: () -> Unit,
+    onCalendar: () -> Unit,
     onNormPill: () -> Unit,
     onToggleMeal: (String) -> Unit,
     onEditMeal: (String) -> Unit,
@@ -121,8 +121,6 @@ internal fun FoodDiaryScreen(
     onAddMealClose: () -> Unit,
     onAddMealConfirm: () -> Unit,
     onEntry: (DiaryEntryLine) -> Unit,
-    onWorkouts: () -> Unit,
-    onHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
@@ -130,6 +128,7 @@ internal fun FoodDiaryScreen(
     val scroll = rememberScrollState()
     val statsLabel = stringResource(Res.string.food_totals)
     val settingsLabel = stringResource(Res.string.food_norm_plan)
+    val calendarLabel = stringResource(Res.string.history)
     val prevLabel = stringResource(Res.string.food_previous_day)
     val nextLabel = stringResource(Res.string.food_next_day)
     val dayTypeLabel = stringResource(Res.string.food_day_type, view.header.normName)
@@ -187,7 +186,11 @@ internal fun FoodDiaryScreen(
                             description = settingsLabel,
                             onClick = onSettings,
                         )
-                        SettingsButton(onClick = onAppSettings)
+                        IconButtonBox(
+                            icon = BybbIconKind.CALENDAR,
+                            description = calendarLabel,
+                            onClick = onCalendar,
+                        )
                     }
                     Row(
                         modifier = Modifier
@@ -317,16 +320,7 @@ internal fun FoodDiaryScreen(
                     }
                 }
             }
-            BottomBar(
-                selected = MainTab.FOOD,
-                onTab = { tab ->
-                    when (tab) {
-                        MainTab.WORKOUTS -> onWorkouts()
-                        MainTab.HISTORY -> onHistory()
-                        else -> Unit
-                    }
-                },
-            )
+            BottomBar(selected = AppSection.FOOD)
         }
         if (undoVisible) {
             Row(

@@ -128,8 +128,7 @@ class FoodStatsScreenshotTest {
             language = "ru",
             today = today,
             onMessage = {},
-            onWorkouts = {},
-            onHistory = {},
+            onCalendar = {},
         )
     }
 
@@ -149,8 +148,7 @@ class FoodStatsScreenshotTest {
             language = "en",
             today = today,
             onMessage = {},
-            onWorkouts = {},
-            onHistory = {},
+            onCalendar = {},
         )
     }
 
@@ -239,12 +237,12 @@ class FoodStatsScreenshotTest {
                 month = YearMonth(2027, 1),
                 today = today,
             ),
-            onSettings = {},
+            backTitle = "Тренировки",
+            onBack = {},
             onExport = {},
             onPrevious = {},
             onNext = {},
             onWorkout = {},
-            onHome = {},
             calendarKind = CalendarKind.NUTRITION,
             onCalendarKind = {},
             nutrition = {
