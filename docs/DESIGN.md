@@ -102,7 +102,7 @@ the last choice is remembered. The cycle calendar joins the switch when that sec
 
 ## Menu, feedback, supplements and medicines, draft
 
-Drawn on 26 December 2026; the user approved the mockups the same day. Reminders are still to be discussed.
+Drawn on 26 December 2026; the user approved the mockups the same day.
 The basic ideas are the user's; points marked (proposal) are ours.
 
 **Menu.** The bottom bar has three places: Menu, Workouts, Nutrition. The menu lists Calendar, Body, Workouts, Nutrition,
