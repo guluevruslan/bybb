@@ -872,13 +872,10 @@
     <string name="intake_pack_pill_number">Таблетка по счёту</string>
     <string name="intake_pack_start">Начало</string>
     <string name="intake_today">Сегодня</string>
-    <string name="intake_pack_today_at">Сегодня в %1$s</string>
-    <string name="intake_pack_break_day">Перерыв, день %1$d из %2$d</string>
     <string name="intake_pack_this_pack">Эта пачка</string>
     <string name="intake_pack_legend_unmarked">не отмечено</string>
     <string name="intake_pack_legend_coming">впереди</string>
     <string name="intake_pack_legend_empty">пустая</string>
-    <string name="intake_pack_unmarked">Таблетка %1$d не отмечена</string>
     <string name="intake_pack_check">Уточнить</string>
     <string name="intake_pack_missed_heading">Если таблетка пропущена</string>
     <string name="intake_pack_missed_body">Что делать, зависит от препарата и от номера таблетки. Это написано в инструкции, раздел о пропуске приёма. Если сомневаетесь, спросите врача или фармацевта.</string>

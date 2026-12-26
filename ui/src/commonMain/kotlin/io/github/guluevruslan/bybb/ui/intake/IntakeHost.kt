@@ -418,7 +418,7 @@ fun IntakeHost(
     }
 
     fun unmarkPackToday(target: IntakeItem, view: IntakePackView) {
-        runWrite { source.clearMark(target.id, today, view.time) }
+        runWrite { source.clearMark(target.id, today, view.unmarkTime) }
     }
 
     fun confirmMissedTaken(target: IntakeItem, draft: MissedPillDraft) {
@@ -610,6 +610,11 @@ fun IntakeHost(
                             onPause = { pauseItem(currentItem) },
                             onResume = { resumeItem(currentItem) },
                             onFinishAsk = state::askFinish,
+                            onTakeAgain = {
+                                state.openEditor(
+                                    contraceptiveTakeAgainDraft(currentItem, today, language),
+                                )
+                            },
                             onDeleteAsk = state::askDelete,
                         )
                     }

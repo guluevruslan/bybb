@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.ui.intake
 
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
+import io.github.guluevruslan.bybb.core.intake.DayPhase
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
 import io.github.guluevruslan.bybb.core.intake.IntakeKind
@@ -11,7 +12,13 @@ import io.github.guluevruslan.bybb.core.intake.IntakeStatus
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.packStart
+import io.github.guluevruslan.bybb.core.intake.pauseFrom
+import io.github.guluevruslan.bybb.core.intake.phaseOn
+import io.github.guluevruslan.bybb.core.intake.startNewPack
+import io.github.guluevruslan.bybb.core.intake.timesOn
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -213,10 +220,7 @@ class IntakePackMappingTest {
         assertEquals(LocalDate(2026, 12, 22), row.day)
         assertEquals("Таблетка 3 не отмечена", row.title)
         assertEquals("22 декабря", row.subtitle)
-        assertEquals("Уточнить", row.action)
         assertEquals("17 января 2027", view.nextPackText)
-        assertEquals("Следующая пачка", view.nextTitle)
-        assertEquals("Начать новую пачку раньше", view.startEarlierText)
     }
 
     @Test
@@ -229,7 +233,6 @@ class IntakePackMappingTest {
         val english = intakePackView(item, emptyList(), emptyList(), today, "en")
         assertEquals("Pill 23 is not marked", english.unmarked.first().title)
         assertEquals("December 23", english.unmarked.first().subtitle)
-        assertEquals("Check", english.unmarked.first().action)
     }
 
     @Test
@@ -314,6 +317,239 @@ class IntakePackMappingTest {
         assertEquals(today, newPlan.from)
         assertEquals(packStart(today, 5), newPlan.start)
         assertEquals(stored.plans.last(), changed.plans.first())
+    }
+
+    @Test
+    fun timeChangedInMiddleOfPack() {
+        val pack = IntakeRepeat.Pack.P28
+        val early = IntakePlan(
+            from = LocalDate(2026, 12, 1),
+            start = LocalDate(2026, 12, 1),
+            repeat = pack,
+            end = CourseEnd.Never,
+            times = listOf(IntakeTime(LocalTime(21, 0), 1000)),
+        )
+        val late = IntakePlan(
+            from = LocalDate(2026, 12, 20),
+            start = LocalDate(2026, 12, 1),
+            repeat = pack,
+            end = CourseEnd.Never,
+            times = listOf(IntakeTime(LocalTime(20, 0), 500)),
+        )
+        val stored = item(pack, LocalDate(2026, 12, 1), plans = listOf(early, late))
+        val todayRecord = IntakeRecord(
+            itemId = "p1",
+            day = today,
+            time = LocalTime(21, 0),
+            status = IntakeStatus.TAKEN,
+            amountMilli = 1000,
+            takenAt = LocalTime(21, 4),
+        )
+        val wrongTime = IntakeRecord(
+            itemId = "p1",
+            day = LocalDate(2026, 12, 8),
+            time = LocalTime(20, 0),
+            status = IntakeStatus.SKIPPED,
+            amountMilli = 1000,
+            takenAt = null,
+        )
+        val rightTime = IntakeRecord(
+            itemId = "p1",
+            day = LocalDate(2026, 12, 8),
+            time = LocalTime(21, 0),
+            status = IntakeStatus.TAKEN,
+            amountMilli = 1000,
+            takenAt = LocalTime(21, 2),
+        )
+        val newer = (20..23).map { dayOfMonth ->
+            IntakeRecord(
+                itemId = "p1",
+                day = LocalDate(2026, 12, dayOfMonth),
+                time = LocalTime(20, 0),
+                status = IntakeStatus.TAKEN,
+                amountMilli = 1000,
+                takenAt = null,
+            )
+        }
+        val records = listOf(todayRecord, wrongTime, rightTime) + newer
+        val view = intakePackView(stored, records, emptyList(), today, "ru")
+        assertEquals("Сегодня в 20:00", view.heading)
+        assertEquals(LocalTime(21, 0), view.pills[7].time)
+        assertEquals(1000, view.pills[7].amountMilli)
+        assertEquals(PackPillTone.TAKEN, view.pills[7].tone)
+        assertEquals("Таблетка 8, 8 декабря, принята", view.pills[7].description)
+        assertEquals(LocalTime(20, 0), view.pills[23].time)
+        assertEquals(500, view.pills[23].amountMilli)
+        assertEquals("Принято в 21:04", view.markedText)
+        assertEquals(LocalTime(20, 0), view.time)
+        assertEquals(LocalTime(21, 0), view.unmarkTime)
+        val unmarked = view.unmarked.first()
+        assertEquals(19, unmarked.pillNumber)
+        assertEquals(LocalDate(2026, 12, 19), unmarked.day)
+        assertEquals(LocalTime(21, 0), unmarked.time)
+        assertEquals(1000, unmarked.amountMilli)
+    }
+
+    @Test
+    fun pauseInMiddleOfPackGivesPlainPastPills() {
+        val pack = IntakeRepeat.Pack.P28
+        val stored = item(pack, LocalDate(2026, 12, 1)).pauseFrom(LocalDate(2026, 12, 20))
+        val view = intakePackView(stored, emptyList(), emptyList(), today, "ru")
+        for (number in 20..23) {
+            val pill = view.pills[number - 1]
+            assertEquals(PackPillTone.PLAIN, pill.tone)
+            assertFalse(pill.enabled)
+            assertEquals(
+                "Таблетка $number, ${formatLongDate(pill.date, "ru")}",
+                pill.description,
+            )
+        }
+        assertEquals(PackPillTone.MISSED, view.pills[18].tone)
+        assertTrue(view.pills[18].enabled)
+        assertEquals(listOf(19, 18, 17), view.unmarked.map { it.pillNumber })
+    }
+
+    @Test
+    fun schemeChangedInMiddleUsesPhaseOfPastDay() {
+        val pack = IntakeRepeat.Pack.P21_7_EMPTY
+        val old = IntakePlan(
+            from = LocalDate(2026, 12, 1),
+            start = LocalDate(2026, 12, 1),
+            repeat = pack,
+            end = CourseEnd.Never,
+            times = listOf(IntakeTime(LocalTime(21, 0), 1000)),
+        )
+        val new = IntakePlan(
+            from = today,
+            start = LocalDate(2026, 12, 1),
+            repeat = IntakeRepeat.Pack.P28,
+            end = CourseEnd.Never,
+            times = listOf(IntakeTime(LocalTime(21, 0), 1000)),
+        )
+        val stored = item(
+            pack = IntakeRepeat.Pack.P28,
+            start = LocalDate(2026, 12, 1),
+            plans = listOf(old, new),
+        )
+        val view = intakePackView(stored, emptyList(), emptyList(), today, "ru")
+        for (number in 22..23) {
+            val pill = view.pills[number - 1]
+            assertTrue(pill.empty)
+            assertEquals(PackPillTone.MISSED, pill.tone)
+        }
+        assertEquals(listOf(21, 20, 19), view.unmarked.map { it.pillNumber })
+        assertTrue(view.unmarked.none { it.pillNumber > 21 })
+    }
+
+    @Test
+    fun middleOfPackNewStartInFiveDaysKeepsThePack() {
+        val pack = IntakeRepeat.Pack.P21_7_EMPTY
+        val stored = item(pack, LocalDate(2026, 12, 1), from = LocalDate(2026, 12, 1))
+        val draft = contraceptiveDraftFromItem(stored, today, "ru")
+        assertEquals(PackMode.ALREADY, draft.packMode)
+        val start = today.plus(DatePeriod(days = 5))
+        val changed = draft.copy(packMode = PackMode.STARTING, start = start)
+        val saved = assertNotNull(toContraceptiveItem(changed, stored, today, "ru"))
+        assertEquals(2, saved.plans.size)
+        assertEquals(stored.plans.single(), saved.plans.first())
+        val newPlan = saved.plans.last()
+        assertEquals(start, newPlan.from)
+        assertEquals(start, newPlan.start)
+        assertEquals(pack, newPlan.repeat)
+        for (offset in 1..4) {
+            val day = today.plus(DatePeriod(days = offset))
+            val phase = saved.phaseOn(day) as DayPhase.Active
+            assertEquals(24 + offset, phase.pill?.number)
+            assertEquals(1, saved.timesOn(day).size)
+        }
+        val nextPack = saved.phaseOn(start) as DayPhase.Active
+        assertEquals(1, nextPack.pill?.number)
+    }
+
+    @Test
+    fun middleOfPackNewStartInFiveDaysWithNewTime() {
+        val pack = IntakeRepeat.Pack.P21_7_EMPTY
+        val stored = item(pack, LocalDate(2026, 12, 1), from = LocalDate(2026, 12, 1))
+        val draft = contraceptiveDraftFromItem(stored, today, "ru")
+        val start = today.plus(DatePeriod(days = 5))
+        val changed = draft.copy(
+            packMode = PackMode.STARTING,
+            start = start,
+            times = listOf(DraftTime(1, LocalTime(20, 0), "1")),
+        )
+        val saved = assertNotNull(toContraceptiveItem(changed, stored, today, "ru"))
+        assertEquals(3, saved.plans.size)
+        assertEquals(stored.plans.single(), saved.plans.first())
+        assertEquals(today, saved.plans[1].from)
+        assertEquals(LocalDate(2026, 12, 1), saved.plans[1].start)
+        assertEquals(pack, saved.plans[1].repeat)
+        assertEquals(LocalTime(20, 0), saved.plans[1].times.single().time)
+        assertEquals(start, saved.plans[2].from)
+        assertEquals(start, saved.plans[2].start)
+        assertEquals(LocalTime(20, 0), saved.plans[2].times.single().time)
+        for (offset in 0..4) {
+            val day = today.plus(DatePeriod(days = offset))
+            val phase = saved.phaseOn(day) as DayPhase.Active
+            assertEquals(24 + offset, phase.pill?.number)
+            assertEquals(LocalTime(20, 0), saved.timesOn(day).single().time)
+        }
+        assertEquals(LocalTime(21, 0), saved.timesOn(LocalDate(2026, 12, 23)).single().time)
+        val nextPack = saved.phaseOn(start) as DayPhase.Active
+        assertEquals(1, nextPack.pill?.number)
+    }
+
+    @Test
+    fun beforeStartMovedLaterAndEarlierReplacesFuturePlan() {
+        val pack = IntakeRepeat.Pack.P28
+        val future = today.plus(DatePeriod(days = 5))
+        val futurePlan = IntakePlan(
+            from = future,
+            start = future,
+            repeat = pack,
+            end = CourseEnd.Never,
+            times = listOf(IntakeTime(LocalTime(21, 0), 1000)),
+        )
+        val stored = item(pack, future, plans = listOf(futurePlan))
+        val draft = contraceptiveDraftFromItem(stored, today, "ru")
+        assertEquals(PackMode.STARTING, draft.packMode)
+        assertEquals(future, draft.start)
+
+        val later = future.plus(DatePeriod(days = 5))
+        val savedLater = assertNotNull(toContraceptiveItem(draft.copy(start = later), stored, today, "ru"))
+        assertEquals(1, savedLater.plans.size)
+        assertEquals(later, savedLater.plans.single().from)
+        assertEquals(later, savedLater.plans.single().start)
+
+        val earlier = today.plus(DatePeriod(days = 2))
+        val savedEarlier = assertNotNull(
+            toContraceptiveItem(draft.copy(start = earlier), stored, today, "ru"),
+        )
+        assertEquals(1, savedEarlier.plans.size)
+        assertEquals(earlier, savedEarlier.plans.single().from)
+        assertEquals(earlier, savedEarlier.plans.single().start)
+    }
+
+    @Test
+    fun newTimeAfterStartNewPackTomorrowKeepsThePlannedPack() {
+        val pack = IntakeRepeat.Pack.P28
+        val base = item(pack, LocalDate(2026, 12, 1), from = LocalDate(2026, 12, 1))
+        val tomorrow = today.plus(DatePeriod(days = 1))
+        val stored = base.startNewPack(tomorrow)
+        val draft = contraceptiveDraftFromItem(stored, today, "ru")
+        assertEquals(PackMode.ALREADY, draft.packMode)
+        assertEquals("24", draft.packPill)
+        val changed = draft.copy(times = listOf(DraftTime(1, LocalTime(20, 0), "1")))
+        val saved = assertNotNull(toContraceptiveItem(changed, stored, today, "ru"))
+        assertEquals(3, saved.plans.size)
+        val todayPhase = saved.phaseOn(today) as DayPhase.Active
+        assertEquals(24, todayPhase.pill?.number)
+        assertEquals(LocalTime(20, 0), saved.timesOn(today).single().time)
+        val tomorrowPhase = saved.phaseOn(tomorrow) as DayPhase.Active
+        assertEquals(1, tomorrowPhase.pill?.number)
+        assertEquals(LocalTime(20, 0), saved.timesOn(tomorrow).single().time)
+        val tomorrowPlan = saved.plans.last()
+        assertEquals(tomorrow, tomorrowPlan.from)
+        assertEquals(tomorrow, tomorrowPlan.start)
     }
 
     private fun LocalDate.minusDays(days: Int): LocalDate =

@@ -183,8 +183,9 @@ internal fun IntakeItemScreen(
                         onNextMonth = onNextMonth,
                         onDay = onDay,
                     )
-                    ItemActions(
-                        view = view,
+                    IntakeItemActions(
+                        paused = view.paused,
+                        finished = view.finished,
                         saving = saving,
                         onPause = onPause,
                         onResume = onResume,
@@ -509,9 +510,11 @@ private fun LegendItem(
     }
 }
 
+/** The pause, finish, take again and delete actions shared by the item and pack pages. */
 @Composable
-private fun ItemActions(
-    view: IntakeItemView,
+internal fun IntakeItemActions(
+    paused: Boolean,
+    finished: Boolean,
     saving: Boolean,
     onPause: () -> Unit,
     onResume: () -> Unit,
@@ -522,7 +525,7 @@ private fun ItemActions(
     Column(
         modifier = Modifier.fillMaxWidth(),
     ) {
-        if (view.finished) {
+        if (finished) {
             PrimaryButton(
                 text = stringResource(Res.string.intake_item_take_again),
                 onClick = onTakeAgain,
@@ -530,7 +533,7 @@ private fun ItemActions(
                 modifier = Modifier.fillMaxWidth(),
             )
             ActionDivider()
-        } else if (view.paused) {
+        } else if (paused) {
             PrimaryButton(
                 text = stringResource(Res.string.intake_item_resume),
                 onClick = onResume,
@@ -547,7 +550,7 @@ private fun ItemActions(
             )
             ActionDivider()
         }
-        if (!view.finished) {
+        if (!finished) {
             RedAction(
                 text = stringResource(Res.string.intake_item_finish),
                 enabled = !saving,

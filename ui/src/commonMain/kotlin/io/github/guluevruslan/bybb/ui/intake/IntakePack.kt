@@ -176,10 +176,32 @@ fun contraceptiveDraftFromItem(item: IntakeItem, today: LocalDate, language: Str
 }
 
 /**
+ * The scheme page draft of taking a finished contraceptive [item] again: it starts
+ * today with the first pill and the stored scheme and time.
+ */
+fun contraceptiveTakeAgainDraft(item: IntakeItem, today: LocalDate, language: String): IntakeDraft {
+    val base = contraceptiveDraftFromItem(item, today, language)
+    val end = when (val current = base.end) {
+        is CourseEnd.Until -> if (current.day < today) CourseEnd.Never else current
+        else -> current
+    }
+    val draft = base.copy(
+        packMode = PackMode.STARTING,
+        packPill = "1",
+        start = today,
+        end = end,
+        restartOnSave = true,
+        initial = null,
+    )
+    return draft.copy(initial = draft)
+}
+
+/**
  * Builds the contraceptive item to save. A new item gets one plan. A stored item keeps
  * its past plans: a new plan from today is written with the same start when only the
- * time changed, otherwise with the start of the chosen scheme and mode. Nothing changed
- * returns the stored item with the new name.
+ * time changed, otherwise with the start of the chosen scheme and mode. A start in the
+ * future leaves the current pack running until then, and a not yet started item replaces
+ * its future plan. Nothing changed returns the stored item with the new name.
  */
 fun toContraceptiveItem(
     draft: IntakeDraft,
@@ -227,29 +249,99 @@ fun toContraceptiveItem(
         draft.packMode == baseDraft.packMode &&
         draft.packPill.trim() == baseDraft.packPill &&
         draft.start == baseDraft.start
-    if (timeSame && scheduleSame) {
+    val restart = draft.restartOnSave
+    if (timeSame && scheduleSame && !restart) {
         return stored.copy(name = name)
     }
-    val start = if (scheduleSame) {
-        base.start
+    val phase = stored.phaseOn(today)
+    val updated = if (scheduleSame && !restart) {
+        // Only the time (or the dose) changed: the plan from today keeps the start,
+        // the repeat and the future plans, and they all get the new times.
+        val plan = IntakePlan(
+            from = today,
+            start = base.start,
+            repeat = base.repeat,
+            end = base.end,
+            times = times,
+        )
+        val future = stored.plans
+            .filter { it.from > today }
+            .map { futurePlan -> futurePlan.copy(times = times) }
+        val changed = if (phase is DayPhase.Finished || phase is DayPhase.Paused) {
+            stored.restart(plan)
+        } else {
+            stored.withPlan(plan)
+        }
+        changed.copy(plans = changed.plans + future)
     } else if (draft.packMode == PackMode.ALREADY) {
         val number = parseSheetNumber(draft.packPill, 1..pack.pillCount()) ?: return null
-        packStart(today, number)
-    } else {
-        draft.start
-    }
-    val plan = IntakePlan(
-        from = today,
-        start = start,
-        repeat = pack,
-        end = base.end,
-        times = times,
-    )
-    val phase = stored.phaseOn(today)
-    val updated = if (phase is DayPhase.Finished || phase is DayPhase.Paused) {
+        val plan = IntakePlan(
+            from = today,
+            start = packStart(today, number),
+            repeat = pack,
+            end = base.end,
+            times = times,
+        )
+        if (phase is DayPhase.Finished || phase is DayPhase.Paused) {
+            stored.restart(plan)
+        } else {
+            stored.withPlan(plan)
+        }
+    } else if (draft.start <= today) {
+        val plan = IntakePlan(
+            from = today,
+            start = today,
+            repeat = pack,
+            end = base.end,
+            times = times,
+        )
+        if (phase is DayPhase.Finished || phase is DayPhase.Paused) {
+            stored.restart(plan)
+        } else {
+            stored.withPlan(plan)
+        }
+    } else if (phase is DayPhase.Before) {
+        // The item has not started yet: the old future plan is replaced.
+        val plan = IntakePlan(
+            from = draft.start,
+            start = draft.start,
+            repeat = pack,
+            end = base.end,
+            times = times,
+        )
+        stored.copy(plans = stored.plans.filter { it.from < base.from } + plan)
+    } else if (phase is DayPhase.Finished || phase is DayPhase.Paused) {
+        val plan = IntakePlan(
+            from = draft.start,
+            start = draft.start,
+            repeat = pack,
+            end = base.end,
+            times = times,
+        )
         stored.restart(plan)
     } else {
-        stored.withPlan(plan)
+        // The current pack goes on until the new start; a new time applies from today.
+        val newPlan = IntakePlan(
+            from = draft.start,
+            start = draft.start,
+            repeat = pack,
+            end = base.end,
+            times = times,
+        )
+        val withToday = if (timeSame) {
+            stored
+        } else {
+            stored.withPlan(
+                IntakePlan(
+                    from = today,
+                    start = base.start,
+                    repeat = base.repeat,
+                    end = base.end,
+                    times = times,
+                ),
+            )
+        }
+        withToday.withPlan(newPlan)
     }
     return updated.copy(name = name, kind = IntakeKind.CONTRACEPTIVE, unit = DoseUnit.TABLET)
 }

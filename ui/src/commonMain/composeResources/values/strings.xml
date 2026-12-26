@@ -846,13 +846,10 @@
     <string name="intake_pack_pill_number">Pill number</string>
     <string name="intake_pack_start">Start</string>
     <string name="intake_today">Today</string>
-    <string name="intake_pack_today_at">Today at %1$s</string>
-    <string name="intake_pack_break_day">Break, day %1$d of %2$d</string>
     <string name="intake_pack_this_pack">This pack</string>
     <string name="intake_pack_legend_unmarked">not marked</string>
     <string name="intake_pack_legend_coming">coming</string>
     <string name="intake_pack_legend_empty">empty</string>
-    <string name="intake_pack_unmarked">Pill %1$d is not marked</string>
     <string name="intake_pack_check">Check</string>
     <string name="intake_pack_missed_heading">If a pill was missed</string>
     <string name="intake_pack_missed_body">What to do depends on the medicine and on the number of the pill. The leaflet explains it in the section about missed pills. If in doubt, ask your doctor or pharmacist.</string>

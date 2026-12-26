@@ -2,6 +2,7 @@ package io.github.guluevruslan.bybb.ui.intake
 
 import io.github.guluevruslan.bybb.core.intake.DayPhase
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
+import io.github.guluevruslan.bybb.core.intake.IntakePlan
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
 import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
 import io.github.guluevruslan.bybb.core.intake.IntakeStatus
@@ -36,7 +37,6 @@ data class PackUnmarkedView(
     val pillNumber: Int,
     val title: String,
     val subtitle: String,
-    val action: String,
     val time: LocalTime,
     val amountMilli: Int,
 )
@@ -50,20 +50,14 @@ data class IntakePackView(
     val canTake: Boolean,
     val markedText: String?,
     val showUnmark: Boolean,
-    val packTitle: String,
     val pills: List<PackPillView>,
-    val legendTaken: String,
-    val legendUnmarked: String,
-    val legendComing: String,
-    val legendEmpty: String,
     val unmarked: List<PackUnmarkedView>,
-    val nextTitle: String,
     val nextPackText: String?,
-    val startEarlierText: String,
     val paused: Boolean,
     val finished: Boolean,
     val time: LocalTime,
     val amountMilli: Int,
+    val unmarkTime: LocalTime,
 )
 
 /** The first day and the last day of the pack that contains [today]. */
@@ -117,22 +111,35 @@ fun intakePackView(
     val time = entry?.time ?: LocalTime(21, 0)
     val amountMilli = entry?.amountMilli ?: 1000
     val itemRecords = packRecords.filter { it.itemId == item.id }
+    val planFor: (LocalDate) -> IntakePlan = { day -> item.planOn(day) ?: plan }
+    val timeOn: (LocalDate) -> LocalTime = { day ->
+        planFor(day).times.firstOrNull()?.time ?: LocalTime(21, 0)
+    }
+    val amountOn: (LocalDate) -> Int = { day ->
+        planFor(day).times.firstOrNull()?.amountMilli ?: 1000
+    }
     val recordOn: (LocalDate) -> IntakeRecord? = { day ->
-        itemRecords.firstOrNull { it.day == day && it.time == time }
+        val dayTime = timeOn(day)
+        itemRecords.firstOrNull { it.day == day && it.time == dayTime }
             ?: itemRecords.firstOrNull { it.day == day }
     }
     val pills = (1..totalPills).map { number ->
         val date = packFirst.plus(DatePeriod(days = number - 1))
-        val empty = number > pack.active
         val record = recordOn(date)
         val taken = record?.status == IntakeStatus.TAKEN
         val skipped = record?.status == IntakeStatus.SKIPPED
         val future = date > today
+        val dayPhase = if (date < today) item.phaseOn(date) else null
+        val phasePill = (dayPhase as? DayPhase.Active)?.pill
+        val empty = if (dayPhase != null && phasePill != null) {
+            phasePill.empty
+        } else {
+            number > pack.active
+        }
         val tone = when {
             date < firstUse -> PackPillTone.PLAIN
             taken -> PackPillTone.TAKEN
-            date < today && !skipped -> PackPillTone.MISSED
-            date < today && skipped -> PackPillTone.MISSED
+            date < today -> if (phasePill != null) PackPillTone.MISSED else PackPillTone.PLAIN
             else -> PackPillTone.COMING
         }
         val dateText = formatLongDate(date, language)
@@ -160,8 +167,8 @@ fun intakePackView(
             future = future,
             enabled = date <= today && tone != PackPillTone.PLAIN,
             description = if (stateText == null) base else "$base, $stateText",
-            time = time,
-            amountMilli = amountMilli,
+            time = timeOn(date),
+            amountMilli = amountOn(date),
             takenAt = record?.takenAt,
         )
     }
@@ -183,9 +190,8 @@ fun intakePackView(
                     "Pill ${pill.number} is not marked"
                 },
                 subtitle = formatLongDate(pill.date, language),
-                action = if (ru) "Уточнить" else "Check",
-                time = time,
-                amountMilli = amountMilli,
+                time = pill.time,
+                amountMilli = pill.amountMilli,
             )
         }
     val phase = item.phaseOn(today)
@@ -226,20 +232,14 @@ fun intakePackView(
         canTake = phase is DayPhase.Active && !marked,
         markedText = if (marked) takenText(todayRecord?.takenAt, language) else null,
         showUnmark = marked,
-        packTitle = if (ru) "Эта пачка" else "This pack",
         pills = pills,
-        legendTaken = if (ru) "принято" else "taken",
-        legendUnmarked = if (ru) "не отмечено" else "not marked",
-        legendComing = if (ru) "впереди" else "coming",
-        legendEmpty = if (ru) "пустая" else "empty",
         unmarked = unmarked,
-        nextTitle = if (ru) "Следующая пачка" else "Next pack",
         nextPackText = nextText,
-        startEarlierText = if (ru) "Начать новую пачку раньше" else "Start a new pack earlier",
         paused = phase is DayPhase.Paused,
         finished = phase is DayPhase.Finished,
         time = time,
         amountMilli = amountMilli,
+        unmarkTime = todayRecord?.time ?: time,
     )
 }
 

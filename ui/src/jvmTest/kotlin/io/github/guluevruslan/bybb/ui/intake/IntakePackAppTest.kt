@@ -591,4 +591,113 @@ class IntakePackAppTest {
             h.close()
         }
     }
+
+    @Test
+    fun finishedPackTakesAgainWithStartToday(): Unit = withLocale(ru) {
+        val finished = item(
+            id = "p1",
+            plans = listOf(
+                plan(
+                    from = LocalDate(2026, 12, 1),
+                    start = LocalDate(2026, 12, 1),
+                    pack = IntakeRepeat.Pack.P28,
+                ),
+            ),
+        ).copy(finishedOn = LocalDate(2026, 12, 20))
+        val h = Harness(
+            fake = FakeIntake(initialItems = listOf(finished)),
+            state = IntakeState().apply {
+                openList()
+                openItem("p1")
+            },
+        )
+        try {
+            h.waitUntil { h.scene.hasText("Принимать снова") }
+            h.settle()
+            assertFalse(h.scene.hasText("Поставить на паузу"))
+            assertFalse(h.scene.hasText("Закончить курс"))
+            h.clickText("Принимать снова")
+            h.waitUntil { h.state.page == IntakePage.EDITOR }
+            h.settle()
+            val draft = assertNotNull(h.state.editor)
+            assertEquals(PackMode.STARTING, draft.packMode)
+            assertEquals(today, draft.start)
+            assertEquals(PackScheme.P28, draft.packScheme)
+            assertTrue(h.scene.hasText("Начинаю пачку"))
+            h.clickText("Сохранить")
+            h.waitUntil { h.fake.calls.size == 1 }
+            h.waitUntil { h.state.page == IntakePage.ITEM("p1") }
+            h.settle()
+            val saved = h.fake.itemsFlow.value.single()
+            assertNull(saved.finishedOn)
+            assertEquals(2, saved.plans.size)
+            val last = saved.plans.last()
+            assertEquals(today, last.from)
+            assertEquals(today, last.start)
+            assertEquals(IntakeRepeat.Pack.P28, last.repeat)
+            h.waitUntil { h.scene.hasText("Таблетка 1 из 28") }
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun timeChangedInMiddleMarksPastAndUnmarksTodayAtRecordTime(): Unit = withLocale(ru) {
+        val stored = item(
+            id = "p1",
+            plans = listOf(
+                plan(
+                    from = LocalDate(2026, 12, 1),
+                    start = LocalDate(2026, 12, 1),
+                    pack = IntakeRepeat.Pack.P28,
+                    time = LocalTime(21, 0),
+                ),
+                plan(
+                    from = today,
+                    start = LocalDate(2026, 12, 1),
+                    pack = IntakeRepeat.Pack.P28,
+                    time = LocalTime(20, 0),
+                ),
+            ),
+        )
+        val oldMark = IntakeRecord(
+            itemId = "p1",
+            day = today,
+            time = LocalTime(21, 0),
+            status = IntakeStatus.TAKEN,
+            amountMilli = 1000,
+            takenAt = LocalTime(21, 4),
+        )
+        val h = Harness(
+            fake = FakeIntake(initialItems = listOf(stored), initialRecords = listOf(oldMark)),
+            state = IntakeState().apply {
+                openList()
+                openItem("p1")
+            },
+        )
+        try {
+            h.waitUntil { h.scene.hasText("Принято в 21:04") }
+            h.waitUntil { h.scene.hasTextPrefix("Таблетка 23 не отмечена") }
+            h.settle()
+            assertTrue(h.scene.hasText("Сегодня в 20:00"))
+            h.clickText("Снять отметку")
+            h.waitUntil { h.fake.calls.size == 1 }
+            assertEquals("clear:p1:2026-12-24:21:00", h.fake.calls.single())
+            h.waitUntil { h.scene.hasText("Принято") }
+            h.waitUntil { h.scene.hasTextPrefix("Таблетка 23 не отмечена") }
+            h.settle()
+            h.clickRowPrefix("Таблетка 23 не отмечена")
+            h.waitUntil { h.state.missedPill != null }
+            h.settle()
+            h.clickText("Принято, забыли отметить")
+            h.waitUntil { h.fake.calls.size == 2 }
+            h.waitUntil { h.state.missedPill == null }
+            val marked = h.fake.recordsFlow.value.single()
+            assertEquals(LocalDate(2026, 12, 23), marked.day)
+            assertEquals(LocalTime(21, 0), marked.time)
+            assertEquals(IntakeStatus.TAKEN, marked.status)
+        } finally {
+            h.close()
+        }
+    }
 }

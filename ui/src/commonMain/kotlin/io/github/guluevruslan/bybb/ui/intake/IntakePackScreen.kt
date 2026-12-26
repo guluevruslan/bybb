@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,11 +49,12 @@ import io.github.guluevruslan.bybb.ui.components.SecondaryButton
 import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.food.SectionHeading
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
-import io.github.guluevruslan.bybb.ui.generated.resources.delete_confirm
 import io.github.guluevruslan.bybb.ui.generated.resources.edit
-import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_finish
-import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_pause
-import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_resume
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_legend_taken
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_pack_check
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_pack_legend_coming
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_pack_legend_empty
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_pack_legend_unmarked
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_pack_missed_body
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_pack_missed_heading
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_pack_missed_text
@@ -64,8 +64,11 @@ import io.github.guluevruslan.bybb.ui.generated.resources.intake_pack_new_today
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_pack_new_today_note
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_pack_new_tomorrow
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_pack_new_tomorrow_note
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_pack_next
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_pack_skipped
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_pack_start_earlier
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_pack_taken_forgot
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_pack_this_pack
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_taken
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_unmark_action
 import io.github.guluevruslan.bybb.ui.generated.resources.time_sheet_cancel
@@ -94,6 +97,7 @@ internal fun IntakePackScreen(
     onPause: () -> Unit,
     onResume: () -> Unit,
     onFinishAsk: () -> Unit,
+    onTakeAgain: () -> Unit,
     onDeleteAsk: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -101,6 +105,14 @@ internal fun IntakePackScreen(
     val typography = BybbTheme.typography
     val scroll = rememberScrollState()
     val editLabel = stringResource(Res.string.edit)
+    val packTitle = stringResource(Res.string.intake_pack_this_pack)
+    val legendTaken = stringResource(Res.string.intake_item_legend_taken)
+    val legendUnmarked = stringResource(Res.string.intake_pack_legend_unmarked)
+    val legendComing = stringResource(Res.string.intake_pack_legend_coming)
+    val legendEmpty = stringResource(Res.string.intake_pack_legend_empty)
+    val nextTitle = stringResource(Res.string.intake_pack_next)
+    val startEarlier = stringResource(Res.string.intake_pack_start_earlier)
+    val checkLabel = stringResource(Res.string.intake_pack_check)
     val dark = colors.background == DarkBybbColors.background
     Column(
         modifier = modifier
@@ -179,8 +191,16 @@ internal fun IntakePackScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        SectionHeading(view.packTitle)
-                        PackGridCard(view = view, dark = dark, onPill = onPill)
+                        SectionHeading(packTitle)
+                        PackGridCard(
+                            view = view,
+                            dark = dark,
+                            legendTaken = legendTaken,
+                            legendUnmarked = legendUnmarked,
+                            legendComing = legendComing,
+                            legendEmpty = legendEmpty,
+                            onPill = onPill,
+                        )
                     }
                     if (view.unmarked.isNotEmpty()) {
                         Column(
@@ -188,7 +208,11 @@ internal fun IntakePackScreen(
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             for (row in view.unmarked) {
-                                UnmarkedPillRow(row = row, onClick = { onCheckUnmarked(row) })
+                                UnmarkedPillRow(
+                                    row = row,
+                                    action = checkLabel,
+                                    onClick = { onCheckUnmarked(row) },
+                                )
                             }
                         }
                     }
@@ -206,7 +230,7 @@ internal fun IntakePackScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Text(
-                                    text = view.nextTitle,
+                                    text = nextTitle,
                                     modifier = Modifier.weight(1f),
                                     style = TextStyle(
                                         fontFamily = typography.bodyFont,
@@ -228,18 +252,20 @@ internal fun IntakePackScreen(
                                 )
                             }
                             TextAction(
-                                text = view.startEarlierText,
+                                text = startEarlier,
                                 icon = BybbIconKind.CALENDAR,
                                 onClick = onStartEarlier,
                             )
                         }
                     }
-                    PackActions(
-                        view = view,
+                    IntakeItemActions(
+                        paused = view.paused,
+                        finished = view.finished,
                         saving = saving,
                         onPause = onPause,
                         onResume = onResume,
                         onFinishAsk = onFinishAsk,
+                        onTakeAgain = onTakeAgain,
                         onDeleteAsk = onDeleteAsk,
                     )
                 }
@@ -324,6 +350,10 @@ private fun PackTodayCard(
 private fun PackGridCard(
     view: IntakePackView,
     dark: Boolean,
+    legendTaken: String,
+    legendUnmarked: String,
+    legendComing: String,
+    legendEmpty: String,
     onPill: (PackPillView) -> Unit,
 ) {
     val colors = BybbTheme.colors
@@ -356,9 +386,12 @@ private fun PackGridCard(
             }
         }
         PackLegend(
-            view = view,
             dark = dark,
             orange = orange,
+            legendTaken = legendTaken,
+            legendUnmarked = legendUnmarked,
+            legendComing = legendComing,
+            legendEmpty = legendEmpty,
         )
     }
 }
@@ -448,9 +481,12 @@ private fun PackPillCell(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PackLegend(
-    view: IntakePackView,
     dark: Boolean,
     orange: Color,
+    legendTaken: String,
+    legendUnmarked: String,
+    legendComing: String,
+    legendEmpty: String,
 ) {
     val colors = BybbTheme.colors
     val coming = if (dark) colors.background else colors.background
@@ -459,10 +495,10 @@ private fun PackLegend(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        LegendDot(label = view.legendTaken, fill = colors.primaryFill)
-        LegendDot(label = view.legendUnmarked, fill = orange)
-        LegendDot(label = view.legendComing, fill = coming, outline = colors.line)
-        LegendDot(label = view.legendEmpty, fill = coming, dashed = true)
+        LegendDot(label = legendTaken, fill = colors.primaryFill)
+        LegendDot(label = legendUnmarked, fill = orange)
+        LegendDot(label = legendComing, fill = coming, outline = colors.line)
+        LegendDot(label = legendEmpty, fill = coming, dashed = true)
     }
 }
 
@@ -532,6 +568,7 @@ private fun LegendDot(
 @Composable
 private fun UnmarkedPillRow(
     row: PackUnmarkedView,
+    action: String,
     onClick: () -> Unit,
 ) {
     val colors = BybbTheme.colors
@@ -572,7 +609,7 @@ private fun UnmarkedPillRow(
             )
         }
         Text(
-            text = row.action,
+            text = action,
             style = TextStyle(
                 fontFamily = typography.bodyFont,
                 fontWeight = FontWeight.W700,
@@ -580,124 +617,6 @@ private fun UnmarkedPillRow(
                 lineHeight = 21.6.sp,
             ),
             color = colors.primaryText,
-        )
-    }
-}
-
-@Composable
-private fun PackActions(
-    view: IntakePackView,
-    saving: Boolean,
-    onPause: () -> Unit,
-    onResume: () -> Unit,
-    onFinishAsk: () -> Unit,
-    onDeleteAsk: () -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        if (view.paused) {
-            PrimaryButton(
-                text = stringResource(Res.string.intake_item_resume),
-                onClick = onResume,
-                enabled = !saving,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            PackDivider()
-        } else {
-            PackQuietAction(
-                icon = BybbIconKind.CALENDAR,
-                text = stringResource(Res.string.intake_item_pause),
-                enabled = !saving,
-                onClick = onPause,
-            )
-            PackDivider()
-        }
-        if (!view.finished) {
-            PackRedAction(
-                text = stringResource(Res.string.intake_item_finish),
-                enabled = !saving,
-                onClick = onFinishAsk,
-            )
-            PackDivider()
-        }
-        PackRedAction(
-            text = stringResource(Res.string.delete_confirm),
-            enabled = !saving,
-            onClick = onDeleteAsk,
-        )
-    }
-}
-
-@Composable
-private fun PackDivider() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(BybbTheme.colors.line),
-    )
-}
-
-@Composable
-private fun PackQuietAction(
-    icon: BybbIconKind,
-    text: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 58.dp)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        BybbIcon(
-            icon = icon,
-            contentDescription = null,
-            size = 24.dp,
-            color = if (enabled) colors.text else colors.secondaryText,
-        )
-        Text(
-            text = text,
-            modifier = Modifier.weight(1f),
-            style = TextStyle(
-                fontFamily = BybbTheme.typography.bodyFont,
-                fontWeight = FontWeight.W600,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = if (enabled) colors.text else colors.secondaryText,
-            textAlign = TextAlign.Start,
-        )
-    }
-}
-
-@Composable
-private fun PackRedAction(
-    text: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 58.dp)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = text,
-            style = TextStyle(
-                fontFamily = BybbTheme.typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = if (enabled) colors.destructiveText else colors.secondaryText,
-            textAlign = TextAlign.Start,
         )
     }
 }
@@ -750,19 +669,11 @@ internal fun IntakeMissedPillSheet(
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    val title = if (language == "ru") {
-        stringResource(
-            Res.string.intake_pack_missed_title,
-            pillNumber,
-            formatLongDate(day, language),
-        )
-    } else {
-        stringResource(
-            Res.string.intake_pack_missed_title,
-            pillNumber,
-            formatLongDate(day, language),
-        )
-    }
+    val title = stringResource(
+        Res.string.intake_pack_missed_title,
+        pillNumber,
+        formatLongDate(day, language),
+    )
     BottomSheet(
         onClose = onClose,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 20.dp),
