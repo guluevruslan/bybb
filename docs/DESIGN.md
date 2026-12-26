@@ -109,8 +109,7 @@ Decided by the user:
 - Daily norm of protein, fat and carbohydrates: the same every day, a repeating week with different days, or different days
   placed freely over a month. The user enters own numbers or uses a calculator with a choice of formulas.
 - The first screen asks how to keep the diary: "With a norm" or "Without a norm" (in Russian "С нормой" and "Без
-  нормы"). It can be switched later in the nutrition
-  settings. Without a norm the diary shows the food and its calories: the total of the day and
+  нормы"). Later it changes by creating or deleting norms. Without a norm the diary shows the food and its calories: the total of the day and
   the same three bars as with a norm, but without a goal: grams and the share of calories from protein, fat and
   carbohydrates. Products with calories only are counted under the bars, because the shares are then incomplete.
 - **Norms** (name, color, protein, fat, carbohydrates) can be created in any number. The main **meal list** and the days are
@@ -163,8 +162,9 @@ Decided by the user:
 - Amounts can be typed everywhere: "2,5" pieces or 137 g.
 - Leaving a norm, meal list, product or dish with changes asks "Save the changes?".
 - Over the norm the summary stays calm: "One day changes little, the average of the week matters more."
-- When counting is turned on and norms already exist, the app offers them: all with their own days (default), one of them for
-  every day, or a new norm. The setup is not repeated.
+- **No switch for norms** (user, 26 December 2026): the nutrition settings have no switch "Count by norm", they simply list the saved
+  norms. The first norm works at once; without norms the diary shows only what was eaten. For one day the norm is chosen in
+  the diary, a norm without a schedule takes no days.
 - Without a norm everything stays simple: a checklist of the usual meals plus own ones, the same every day, no schedule.
   The meals can be reordered by dragging. An own product needs only its calories; protein, fat and carbohydrates are optional.
   Its editor has a switch "Calories" / "PFC" (in Russian "Калории" / "БЖУ") that works both ways at any time, in both diary modes;
