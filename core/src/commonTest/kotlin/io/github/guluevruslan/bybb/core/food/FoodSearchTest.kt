@@ -102,6 +102,21 @@ class FoodSearchTest {
     }
 
     @Test
+    fun findsCookingProducts() {
+        assertTrue("tomato-paste" in refs(ruEntries, "томатная паста"))
+        val tomato = refs(ruEntries, "томат")
+        assertTrue(tomato.size > 1)
+        assertTrue("tomato-paste" in tomato)
+        assertTrue("tomato-dried" in tomato)
+        assertTrue("ketchup" in tomato)
+        assertTrue("milk-condensed" in refs(ruEntries, "сгущёнка"))
+        val cucumbers = refs(ruEntries, "огурцы")
+        assertTrue("cucumber" in cucumbers)
+        assertTrue("cucumber-pickled" in cucumbers)
+        assertTrue("tomato-paste" in refs(enEntries, "paste"))
+    }
+
+    @Test
     fun noMatch() {
         assertEquals(emptyList(), refs(ruEntries, "xyzxyz"))
         assertEquals(emptyList(), refs(ruEntries, "ябл nonexistent"))
