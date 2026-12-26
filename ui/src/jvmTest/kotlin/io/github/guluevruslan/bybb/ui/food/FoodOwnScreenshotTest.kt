@@ -229,6 +229,44 @@ class FoodOwnScreenshotTest {
     }
 
     @Test
+    fun foodDishBrand() = screenshots(
+        name = "food-dish-brand",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        val branded = OwnProduct(
+            id = "own:3",
+            name = "Кетчуп",
+            nutrients = Nutrients(1145, 10, 1, 274),
+            brand = "Heinz",
+        )
+        val state = remember {
+            FoodState().apply {
+                openAdd(today, "Завтрак")
+                openOwnDish(addTarget, "Соус")
+                showOwnPartSearch()
+                addOwnPart(
+                    ref = "own:3",
+                    title = "Кетчуп Heinz",
+                    nutrients = Nutrients(1145, 10, 1, 274),
+                    units = emptyList(),
+                    language = "ru",
+                )
+                changeOwnPartAmount(0, "100")
+                showOwnPartSearch()
+                addOwnPart(
+                    ref = "ketchup",
+                    title = "Кетчуп",
+                    nutrients = Nutrients(1010, 10, 1, 274),
+                    units = emptyList(),
+                    language = "ru",
+                )
+                changeOwnPartAmount(1, "50")
+            }
+        }
+        OwnContent(state = state, products = listOf(branded))
+    }
+
+    @Test
     fun foodDishUnits() = screenshots(
         name = "food-dish-units",
         screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.BIG_FONT),
@@ -299,6 +337,23 @@ class FoodOwnScreenshotTest {
             FoodState(screen = FoodScreen.SETTINGS).apply { openMine() }
         }
         OwnContent(state = state, products = listOf(curd), dishes = listOf(plovDish()))
+    }
+
+    @Test
+    fun foodMineBrand() = screenshots(
+        name = "food-mine-brand",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        val branded = OwnProduct(
+            id = "own:3",
+            name = "Кетчуп",
+            nutrients = Nutrients(1145, 10, 1, 274),
+            brand = "Heinz",
+        )
+        val state = remember {
+            FoodState(screen = FoodScreen.SETTINGS).apply { openMine() }
+        }
+        OwnContent(state = state, products = listOf(curd, branded), dishes = listOf(plovDish()))
     }
 
     @Test

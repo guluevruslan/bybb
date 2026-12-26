@@ -1302,4 +1302,77 @@ class FoodAddMappingTest {
         assertNull(assertNotNull(recorded["r2"]).mark)
         assertEquals("своё блюдо", assertNotNull(recorded["r3"]).mark)
     }
+
+    @Test
+    fun brandComesOnlyFromOwnProductsInAddRowsRecordsAndAmountSheets() {
+        val products = listOf(
+            OwnProduct(
+                id = "own:1",
+                name = "Кетчуп",
+                nutrients = Nutrients(1010, 10, 1, 274),
+                brand = "Heinz",
+            ),
+        )
+        val dishes = listOf(dish("dish:1", "Салат", totalWeight = null, servings = null))
+        val entries = foodEntries("ru", products, dishes)
+        val ownEntry = entries.single { it.ref == "own:1" }
+        val eggEntry = entries.single { it.ref == "egg-boiled" }
+        val dishEntry = entries.single { it.ref == "dish:1" }
+
+        // Search and frequent rows: own products have the brand, built-in foods and dishes do not.
+        val rows = searchRows(
+            results = listOf(ownEntry, eggEntry, dishEntry),
+            history = emptyList(),
+            kind = MealKind.LUNCH,
+            language = "ru",
+            hasNorm = true,
+            recordedRefs = emptySet(),
+        ).associateBy { it.ref }
+        assertEquals("Heinz", assertNotNull(rows["own:1"]).brand)
+        assertEquals("Кетчуп Heinz", assertNotNull(rows["own:1"]).title)
+        assertNull(assertNotNull(rows["egg-boiled"]).brand)
+        assertEquals("Яйцо варёное", assertNotNull(rows["egg-boiled"]).title)
+        assertNull(assertNotNull(rows["dish:1"]).brand)
+        val frequent = frequentRows(
+            history = emptyList(),
+            kind = MealKind.BREAKFAST,
+            today = today,
+            allEntries = entries,
+            language = "ru",
+            hasNorm = true,
+            recordedRefs = emptySet(),
+        )
+        assertNull(frequent.single { it.ref == "egg-boiled" }.brand)
+
+        // Recorded rows: the own state is a brand even when the product is gone; built-in and dishes are not.
+        val recordedEntries = listOf(
+            entry("r1", today, "Обед", "Кетчуп", state = "Heinz", foodRef = "own:1"),
+            entry("r2", today, "Обед", "Яйцо", state = "варёное", position = 1, foodRef = "egg-boiled"),
+            entry("r3", today, "Обед", "Салат", state = "Heinz", position = 2, foodRef = "dish:1"),
+            entry("r4", today, "Обед", "Кетчуп", state = "Heinz", position = 3, foodRef = "own:99"),
+            entry("r5", today, "Обед", "Кетчуп Heinz", state = "Heinz", position = 4, foodRef = null),
+        )
+        val recorded = recordRows(recordedEntries, entries, "ru", hasNorm = true).associateBy { it.id }
+        assertEquals("Heinz", assertNotNull(recorded["r1"]).brand)
+        assertEquals("Кетчуп Heinz", assertNotNull(recorded["r1"]).title)
+        assertNull(assertNotNull(recorded["r2"]).brand)
+        assertNull(assertNotNull(recorded["r3"]).brand)
+        assertEquals("Heinz", assertNotNull(recorded["r4"]).brand)
+        assertNull(assertNotNull(recorded["r5"]).brand)
+
+        // Amount sheets follow the same rule.
+        assertEquals("Heinz", amountView(sheetFor(ownEntry, "ru"), hasNorm = true, language = "ru").brand)
+        val eggView = amountView(sheetFor(eggEntry, "ru"), hasNorm = true, language = "ru")
+        assertEquals("Яйцо варёное", eggView.title)
+        assertNull(eggView.brand)
+        assertNull(amountView(sheetFor(dishEntry, "ru"), hasNorm = true, language = "ru").brand)
+        val pastSheet = entryAmountSheet(
+            entry = recordedEntries[3],
+            day = today,
+            meal = "Обед",
+            units = emptyList(),
+            language = "ru",
+        )
+        assertEquals("Heinz", amountView(pastSheet, hasNorm = true, language = "ru").brand)
+    }
 }

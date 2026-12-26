@@ -525,6 +525,7 @@ private fun AddChoiceRow(
                         lineHeight = 21.6.sp,
                     ),
                     color = colors.text,
+                    brand = row.brand,
                 )
                 Text(
                     text = row.subtitle,
@@ -599,6 +600,7 @@ private fun AddRecordRow(
                         lineHeight = 21.6.sp,
                     ),
                     color = colors.text,
+                    brand = row.brand,
                 )
                 Text(
                     text = row.subtitle,
@@ -695,7 +697,19 @@ private fun AmountSheet(
             }
         },
     ) {
-        SheetTitle(view.title)
+        OwnMarkedTitle(
+            title = view.title,
+            mark = null,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W700,
+                fontSize = 20.sp,
+                lineHeight = 27.sp,
+            ),
+            color = colors.text,
+            modifier = Modifier.fillMaxWidth(),
+            brand = view.brand,
+        )
         if (!view.isTotals) {
             if (view.chips.isNotEmpty()) {
                 FlowRow(

@@ -40,6 +40,7 @@ data class FoodAddRow(
     val unitWeighted: Boolean = true,
     val dish: DishAmounts? = null,
     val mark: String? = null,
+    val brand: String? = null,
 )
 
 /** One recorded food of the meal. */
@@ -52,6 +53,7 @@ data class FoodRecordRow(
     val entry: FoodLogEntry,
     val dish: DishAmounts? = null,
     val mark: String? = null,
+    val brand: String? = null,
 )
 
 /** The offer to repeat the same meal of the previous day. */
@@ -104,6 +106,7 @@ data class AmountView(
     val shareWeightText: String = "",
     val warningText: String? = null,
     val editDishText: String? = null,
+    val brand: String? = null,
 )
 
 data class NumbersView(
@@ -132,6 +135,22 @@ fun foodDisplayName(name: String, state: String?, language: String): String {
     }
     return parts.filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { untitledFood(language) }
 }
+
+/** The brand of a food entry: the state of an own product, never of a built-in food or a dish. */
+fun foodEntryBrand(entry: FoodEntry): String? =
+    if (entry.own && entry.dish == null) {
+        entry.state?.trim()?.takeIf { it.isNotEmpty() }
+    } else {
+        null
+    }
+
+/** The brand of a log entry: the state when the reference is an own product, not a dish. */
+fun foodLogBrand(ref: String?, state: String?): String? =
+    if (isOwnFoodRef(ref) && ref?.startsWith("dish:") != true) {
+        state?.trim()?.takeIf { it.isNotEmpty() }
+    } else {
+        null
+    }
 
 private fun kcalWord(language: String): String = if (isRussian(language)) "ккал" else "kcal"
 
@@ -449,6 +468,7 @@ private fun rowFor(
         unitWeighted = unitWeighted,
         dish = entry.dish,
         mark = ownFoodMark(entry.own, entry.dish != null, language),
+        brand = foodEntryBrand(entry),
     )
 }
 
@@ -529,6 +549,7 @@ fun recordRows(
             dish = dish,
             language = language,
         ),
+        brand = foodLogBrand(entry.foodRef, entry.state),
     )
 }
 
@@ -806,6 +827,7 @@ fun amountView(sheet: AmountSheet, hasNorm: Boolean, language: String): AmountVi
         } else {
             null
         },
+        brand = foodLogBrand(sheet.ref, sheet.state),
     )
 }
 

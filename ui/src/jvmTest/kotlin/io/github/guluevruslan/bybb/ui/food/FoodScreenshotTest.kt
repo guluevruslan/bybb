@@ -48,6 +48,7 @@ class FoodScreenshotTest {
         position: Int = 0,
         foodRef: String? = null,
         unit: FoodUnitKind? = null,
+        state: String? = null,
     ): FoodLogEntry = FoodLogEntry(
         id = id,
         day = day,
@@ -55,7 +56,7 @@ class FoodScreenshotTest {
         position = position,
         foodRef = foodRef,
         name = name,
-        state = null,
+        state = state,
         amount = amount,
         nutrients = Nutrients(kcalTenths, proteinTenths, fatTenths, carbsTenths),
         totals = null,
@@ -445,6 +446,40 @@ class FoodScreenshotTest {
     }
 
     @Test
+    fun foodDayBrand() = screenshots(
+        name = "food-day-brand",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        val brandDay = FoodDay(
+            day = today,
+            entries = listOf(
+                entry(
+                    "br1", today, "Завтрак", "Кетчуп", grams(100), 1145, 10, 1, 274,
+                    position = 0, foodRef = "own:1", state = "Heinz",
+                ),
+                entry(
+                    "br2", today, "Завтрак", "Яйцо", grams(100), 1550, 126, 106, 11,
+                    position = 1, foodRef = "egg-boiled", state = "варёное",
+                ),
+            ),
+            choice = null,
+            meals = null,
+            skippedMeals = emptyList(),
+            saved = null,
+        )
+        DiaryContent(
+            mode = FoodMode.NORM,
+            day = brandDay,
+            previous = null,
+            norm = usualNorm,
+            mealLists = listOf(usualMealList),
+            stateFactory = {
+                FoodState().apply { toggleMealOpen("Завтрак") }
+            },
+        )
+    }
+
+    @Test
     fun foodPast() = screenshots(
         name = "food-past",
         screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
@@ -696,6 +731,34 @@ class FoodScreenshotTest {
                     name = "Кетчуп",
                     nutrients = Nutrients(912, 8, 0, 220),
                     brand = "Махеевъ",
+                ),
+            )
+        }
+        AddContent(
+            day = emptyDay(today),
+            previous = null,
+            products = products,
+            stateFactory = {
+                FoodState().apply {
+                    openAdd(today, "Обед")
+                    changeAddQuery("кетчуп")
+                }
+            },
+        )
+    }
+
+    @Test
+    fun foodSearchLongBrand() = screenshots(
+        name = "food-search-long-brand",
+        screens = listOf(TestScreen.NARROW, TestScreen.BIG_FONT),
+    ) {
+        val products = remember {
+            listOf(
+                OwnProduct(
+                    id = "own:1",
+                    name = "Кетчуп томатный с базиликом и оливковым маслом",
+                    nutrients = Nutrients(1145, 10, 1, 274),
+                    brand = "Heinz Tomato",
                 ),
             )
         }

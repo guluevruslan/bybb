@@ -808,4 +808,46 @@ class FoodOwnMappingTest {
         assertEquals("свой продукт", dishView.parts[0].mark)
         assertNull(dishView.parts[1].mark)
     }
+
+    @Test
+    fun brandIsMappedForMineRowsSearchRowsAndDishParts() {
+        val branded = OwnProduct(
+            id = "own:1",
+            name = "Кетчуп",
+            nutrients = Nutrients(1010, 10, 1, 274),
+            brand = "Heinz",
+        )
+        val plain = OwnProduct(
+            id = "own:2",
+            name = "Кефир",
+            nutrients = Nutrients(510),
+        )
+        val dish = Dish(
+            id = "dish:1",
+            name = "Соус",
+            totalWeight = null,
+            parts = listOf(DishPart("own:1", "Кетчуп Heinz", 500, Nutrients(1010, 10, 1, 274))),
+        )
+        val mine = mineRows(listOf(branded, plain), listOf(dish), "ru").associateBy { it.id }
+        assertEquals("Heinz", assertNotNull(mine["own:1"]).brand)
+        assertNull(assertNotNull(mine["own:2"]).brand)
+        assertNull(assertNotNull(mine["dish:1"]).brand)
+
+        val entries = foodEntries("ru", listOf(branded), emptyList())
+        val ownRow = ownSearchRows(entries.filter { it.ref == "own:1" }, "ru").single()
+        assertEquals("Heinz", ownRow.brand)
+        val builtInRow = ownSearchRows(entries.filter { it.ref == "ketchup" }, "ru").single()
+        assertNull(builtInRow.brand)
+        assertEquals("Кетчуп", builtInRow.title)
+
+        val editor = ownDishEditor(dish, "ru")
+        val withBrand = ownDishView(editor, "ru", mapOf("own:1" to "Heinz"))
+        assertEquals("Heinz", withBrand.parts.single().brand)
+        assertEquals("Кетчуп Heinz", withBrand.parts.single().title)
+        // The default map gives no brand, and a changed brand no longer matches the part title.
+        assertNull(ownDishView(editor, "ru").parts.single().brand)
+        val changed = ownDishView(editor, "ru", mapOf("own:1" to "Махеевъ"))
+        assertEquals("Махеевъ", changed.parts.single().brand)
+        assertNull(brandStart(changed.parts.single().title, changed.parts.single().brand))
+    }
 }

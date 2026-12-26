@@ -988,6 +988,40 @@ class FoodAddAppTest {
         }
     }
 
+    @Test
+    fun brandedRowKeepsItsFullNameOnTheSearchAndAmountSheet(): Unit = withLocale(ru) {
+        val food = FakeAdd()
+        food.normsFlow.value = listOf(usualNorm)
+        food.mealListsFlow.value = listOf(usualMealList)
+        food.productsFlow.value = listOf(
+            OwnProduct(
+                id = "own:1",
+                name = "Кетчуп",
+                nutrients = Nutrients(1010, 10, 1, 274),
+                brand = "Heinz",
+            ),
+        )
+        val h = Harness(food)
+        try {
+            h.waitForDesc("Поиск еды")
+            h.setField("Поиск еды", "heinz")
+            h.waitForTextContaining("Кетчуп Heinz")
+            assertTrue(
+                h.scene.dnodes().any {
+                    it.dtext().contains("Кетчуп Heinz") &&
+                        it.ddesc() == "свой продукт" &&
+                        visible(it)
+                },
+            )
+            h.clickClickableContaining("Кетчуп Heinz")
+            h.waitForDesc("Количество")
+            // The amount sheet title reads the same string.
+            h.waitForText("Кетчуп Heinz")
+        } finally {
+            h.close()
+        }
+    }
+
     private fun ImageComposeScene.dnodes(): List<SemanticsNode> {
         val result = mutableListOf<SemanticsNode>()
         fun visit(node: SemanticsNode) {

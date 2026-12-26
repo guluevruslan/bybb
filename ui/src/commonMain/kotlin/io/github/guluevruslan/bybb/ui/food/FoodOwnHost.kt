@@ -50,6 +50,11 @@ internal fun FoodOwnHost(
     val saveFailed = stringResource(Res.string.save_changes_failed)
     val sectionsLoaded = productsLoaded && dishesLoaded
     val editor = state.own
+    val productBrands = remember(products) {
+        products.mapNotNull { product ->
+            product.brand?.trim()?.takeIf { it.isNotEmpty() }?.let { product.id to it }
+        }.toMap()
+    }
 
     if (editor == null) {
         if (!sectionsLoaded) {
@@ -101,7 +106,7 @@ internal fun FoodOwnHost(
         null
     }
     val dishView = if (editor.kind == OwnKind.DISH) {
-        remember(editor, language) { ownDishView(editor, language) }
+        remember(editor, language, productBrands) { ownDishView(editor, language, productBrands) }
     } else {
         null
     }

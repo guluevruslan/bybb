@@ -579,6 +579,7 @@ private fun DishPartRow(
                         lineHeight = 21.6.sp,
                     ),
                     color = colors.text,
+                    brand = part.brand,
                 )
                 if (part.kcalText.isNotEmpty()) {
                     Text(
@@ -747,8 +748,9 @@ private fun MineRowView(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
-                Text(
-                    text = row.title,
+                OwnMarkedTitle(
+                    title = row.title,
+                    mark = null,
                     style = TextStyle(
                         fontFamily = typography.bodyFont,
                         fontWeight = FontWeight.W600,
@@ -756,6 +758,7 @@ private fun MineRowView(
                         lineHeight = 21.6.sp,
                     ),
                     color = colors.text,
+                    brand = row.brand,
                 )
                 Text(
                     text = row.subtitle,
@@ -889,6 +892,7 @@ internal fun OwnPartSearchSheet(
                                     lineHeight = 21.6.sp,
                                 ),
                                 color = colors.text,
+                                brand = row.brand,
                             )
                             Text(
                                 text = row.subtitle,
