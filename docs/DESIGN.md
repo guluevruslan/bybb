@@ -140,8 +140,9 @@ Decided by the user:
 - **Own products and dishes** have a list in the nutrition settings: create, correct, delete. Deleted food stays in old records.
 - **No portions** (user, 26 December 2026): the amount of food is counted in grams, because a person has to know the weight of a
   portion anyway. A food that was never logged starts with 100 g, afterwards with the last amount, first of the same
-  meal, then of any meal. Foods with a natural unit (piece, slice, spoon, glass, cup) start with one of it and can be
-  switched to grams. Own products and dishes have no portion weight; the nutrients of a dish are shown per 100 g.
+  meal, then of any meal. Foods with a natural unit (piece, slice, spoon, glass, cup) start in grams too, with the weight
+  of one unit (an egg 55 g, a spoon of oil 14 g), and can be switched to the unit by someone who did not weigh them. An entry
+  keeps the unit it was entered in: it is shown that way, and the next time the food starts with it. Own products and dishes have no portion weight; the nutrients of a dish are shown per 100 g.
 - Amounts can be typed everywhere: "2,5" pieces or 137 g.
 - Leaving a norm, meal list, product or dish with changes asks "Save the changes?".
 - Over the norm the summary stays calm: "One day changes little, the average of the week matters more."
