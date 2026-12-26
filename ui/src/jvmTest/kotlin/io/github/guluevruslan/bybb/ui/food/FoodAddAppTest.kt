@@ -248,6 +248,7 @@ class FoodAddAppTest {
         height: Int = 1700,
     ) {
         val clock = Clock()
+        private var lastEventTime = 0L
         val messages = mutableListOf<String>()
         val scene = testScene(width = width, height = height, density = Density(1f)) {
             BybbTheme(dark = false) {
@@ -354,10 +355,11 @@ class FoodAddAppTest {
 
         fun tapLater(description: String) {
             val center = scene.dnodeByDesc(description).boundsInRoot.center
-            val later = System.currentTimeMillis() + 2000
+            val later = maxOf(System.currentTimeMillis(), lastEventTime) + 2000
             scene.sendPointerEvent(PointerEventType.Press, center, timeMillis = later)
             clock.render(scene)
             scene.sendPointerEvent(PointerEventType.Release, center, timeMillis = later + 50)
+            lastEventTime = later + 50
             clock.render(scene)
             clock.settle(scene)
         }

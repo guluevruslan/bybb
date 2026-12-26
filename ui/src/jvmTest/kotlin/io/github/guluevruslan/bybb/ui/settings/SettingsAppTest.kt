@@ -322,6 +322,8 @@ class SettingsAppTest {
         val clock: Clock,
         val scene: ImageComposeScene,
     ) {
+        private var lastEventTime = 0L
+
         fun settle() = clock.settle(scene)
 
         fun clickNode(node: SemanticsNode) {
@@ -364,10 +366,11 @@ class SettingsAppTest {
 
         fun tapLater(description: String) {
             val center = scene.nodeByDescription(description).center()
-            val later = System.currentTimeMillis() + 2000
+            val later = maxOf(System.currentTimeMillis(), lastEventTime) + 2000
             scene.sendPointerEvent(PointerEventType.Press, center, timeMillis = later)
             clock.render(scene)
             scene.sendPointerEvent(PointerEventType.Release, center, timeMillis = later + 50)
+            lastEventTime = later + 50
             clock.render(scene)
             settle()
         }
