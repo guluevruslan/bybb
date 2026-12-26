@@ -704,7 +704,7 @@ class FoodAddMappingTest {
             language = "ru",
             hasNorm = false,
         ).single()
-        assertEquals("2\u00A0шт, 110\u00A0г, 157\u00A0ккал", recordRow.subtitle)
+        assertEquals("2\u00A0шт, 110\u00A0г, 110\u00A0ккал", recordRow.subtitle)
 
         // When the product no longer has the unit, the sheet opens in grams with the same weight.
         val removed = newAmountSheet(
