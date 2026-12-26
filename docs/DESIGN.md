@@ -121,7 +121,8 @@ mailbox made by the user, never a personal one.
 - An item has a unit (capsules, tablets, mg, g, ml, drops, IU), one or more times a day with a dose for each, and optionally "before, with or
   after food".
 - Repeat: every day, by weekdays, every N days, or with breaks (N days, weeks or months on, M off). Course: endless, a length in days,
-  weeks or months, or until a date.
+  weeks or months, or until a date. The editor calls the course "How long to take" ("Как долго принимать"). Both sheets are a list with
+  radio marks, and the details open inside the card of the selected kind, as in the schedule of a norm (user, 26 December 2026).
 - The day lists the intakes by time; a round button marks one, "Take all" marks a whole time. A tap on the row opens dose, time and
   "Skip". Past days can be corrected.
 - My list: now, on a break, finished. The page of an item shows the course and a month.
@@ -131,7 +132,7 @@ mailbox made by the user, never a personal one.
 pill is today's. The page shows the pack with taken, unmarked, coming and empty pills and the date of the next pack. For an unmarked pill
 the app only asks whether it was taken or skipped and points to the leaflet and the doctor.
 
-**Reminders** are to be discussed with the user separately. The draft: as for workouts, plus "Repeat until marked" every 30 or 60 minutes, quiet
+**Reminders** are to be discussed with the user separately. The draft: as for workouts, plus "Repeat until marked" every 30 or 60 minutes or an own interval (user), quiet
 hours at night, the name hidden on the lock screen, and "Taken", "In 30 minutes", "Skip" in the notification.
 
 ## Nutrition, draft
