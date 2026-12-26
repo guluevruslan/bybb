@@ -141,7 +141,7 @@ Decided by the user:
 - **No portions** (user, 26 December 2026): the amount of food is counted in grams, because a person has to know the weight of a
   portion anyway. A food that was never logged starts with 100 g, afterwards with the last amount, first of the same
   meal, then of any meal. Foods with a natural unit (piece, slice, spoon, glass, cup) start in grams too, with the weight
-  of one unit (an egg 55 g, a teaspoon of oil 5 g), and can be switched to the unit by someone who did not weigh them. The
+  of one unit (an egg 55 g, a teaspoon of oil 5 g; ten units when one is lighter than 2 g, almonds 12 g), and can be switched to the unit by someone who did not weigh them. The
   switch shows the weight of every unit: "г", "шт, 55 г", "ч. л., 5 г", "ст. л., 14 г". An entry
   keeps the unit it was entered in: it is shown that way, and the next time the food starts with it. Own products and dishes have no portion weight; the nutrients of a dish are shown per 100 g.
 - Amounts can be typed everywhere: "2,5" pieces or 137 g.
