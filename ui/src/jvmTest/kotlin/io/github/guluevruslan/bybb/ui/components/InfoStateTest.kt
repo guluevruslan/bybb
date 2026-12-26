@@ -51,7 +51,7 @@ class InfoStateTest {
         state.openInfo(InfoTopic.FORMULA)
 
         val saved = assertNotNull(save(state)) as List<*>
-        assertEquals("FORMULA", saved.last())
+        assertEquals("FORMULA", saved[181])
 
         val restored = assertNotNull(AppState.Saver.restore(saved))
         assertEquals(InfoTopic.FORMULA, restored.info)
@@ -75,7 +75,7 @@ class InfoStateTest {
         state.openInfo(InfoTopic.ACTIVITY)
 
         val saved = assertNotNull(save(state)) as List<*>
-        val older = assertNotNull(AppState.Saver.restore(saved.dropLast(1)))
+        val older = assertNotNull(AppState.Saver.restore(saved.take(181)))
 
         assertNull(older.info)
         assertEquals(AppScreen.Food, older.screen)

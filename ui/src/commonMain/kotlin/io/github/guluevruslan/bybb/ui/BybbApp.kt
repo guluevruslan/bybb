@@ -178,6 +178,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.log_note
 import io.github.guluevruslan.bybb.ui.generated.resources.make_copy
 import io.github.guluevruslan.bybb.ui.generated.resources.menu
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_program_title
+import io.github.guluevruslan.bybb.ui.generated.resources.menu_supplements
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_finished_workout_title
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_workout_title
 import io.github.guluevruslan.bybb.ui.generated.resources.new_program
@@ -219,6 +220,8 @@ import io.github.guluevruslan.bybb.ui.home.formatDate
 import io.github.guluevruslan.bybb.ui.home.homeState
 import io.github.guluevruslan.bybb.ui.history.HistoryScreen
 import io.github.guluevruslan.bybb.ui.history.historyState
+import io.github.guluevruslan.bybb.ui.intake.IntakeHost
+import io.github.guluevruslan.bybb.ui.intake.IntakeSource
 import io.github.guluevruslan.bybb.ui.menu.MenuScreen
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemSheet
@@ -309,6 +312,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 
 private const val MessageDurationNanos = 3_000_000_000L
@@ -353,6 +357,7 @@ fun BybbApp(
     bodyRecords: Flow<List<BodyRecord>> = flowOf(emptyList()),
     bodyActions: BodyActions = NoBodyActions,
     foodSource: FoodSource = FoodSource(),
+    intakeSource: IntakeSource = IntakeSource(),
 ) {
     var message by remember { mutableStateOf<String?>(null) }
     var messageToken by remember { mutableStateOf(0) }
@@ -363,7 +368,6 @@ fun BybbApp(
     }
 
     val notReady = stringResource(Res.string.screen_not_ready)
-    val currentNotReady by rememberUpdatedState(notReady)
     val navigation = remember(state) {
         BottomNavigation(
             quick = DEFAULT_QUICK_SECTIONS,
@@ -382,7 +386,12 @@ fun BybbApp(
                         if (state.screen != AppScreen.Menu) state.openMenu()
                         state.openBody()
                     }
-                    AppSection.INTAKES -> showMessage(currentNotReady)
+                    AppSection.INTAKES -> {
+                        if (state.screen != AppScreen.Home && state.screen != AppScreen.Menu) {
+                            state.goHome()
+                        }
+                        state.openIntakes()
+                    }
                 }
             },
         )
@@ -493,6 +502,8 @@ fun BybbApp(
             state.food.normUi.editor?.unsavedAsk,
             state.food.normUi.mealEditor?.deleteAsk,
             state.food.normUi.mealEditor?.unsavedAsk,
+            state.intake.sheet?.itemId,
+            state.intake.sheet?.timeOpen,
             state.info,
         )
         var settledLayer by remember { mutableStateOf(layer) }
@@ -1526,7 +1537,7 @@ fun BybbApp(
                             onBody = state::openBody,
                             onWorkouts = state::goHome,
                             onNutrition = state::openFood,
-                            onSupplements = { showMessage(notReady) },
+                            onSupplements = state::openIntakes,
                             onSettings = state::openSettings,
                             onFeedback = { showMessage(notReady) },
                         )
@@ -1823,6 +1834,21 @@ fun BybbApp(
                             programActions = actions,
                             onExit = state::back,
                             onInfo = state::openInfo,
+                        )
+                    }
+
+                    AppScreen.Intakes -> {
+                        IntakeHost(
+                            state = state.intake,
+                            source = intakeSource,
+                            language = localeLanguage,
+                            today = today,
+                            currentTime = {
+                                val time = now().toLocalDateTime(zone).time
+                                LocalTime(time.hour, time.minute)
+                            },
+                            onMessage = showMessage,
+                            onCalendar = state::openHistory,
                         )
                     }
 
@@ -4340,6 +4366,7 @@ private fun originTitle(origin: AppScreen): String = when (origin) {
     AppScreen.History -> stringResource(Res.string.history)
     AppScreen.Settings -> stringResource(Res.string.settings)
     AppScreen.Body -> stringResource(Res.string.body_title)
+    AppScreen.Intakes -> stringResource(Res.string.menu_supplements)
     else -> stringResource(Res.string.title_workouts)
 }
 

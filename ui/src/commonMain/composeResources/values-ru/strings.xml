@@ -778,4 +778,26 @@
     <string name="menu_supplements">БАДы и препараты</string>
     <string name="menu_supplements_sub">Список и напоминания</string>
     <string name="menu_feedback">Обратная связь</string>
+    <string name="intake_my_list">Мой список</string>
+    <string name="intake_empty_title">Здесь будет ваш список приёмов</string>
+    <string name="intake_empty_body">Добавьте витамины, лекарства или противозачаточные. Приложение напомнит и запомнит, что уже принято.</string>
+    <string name="intake_empty_note">Приложение не советует препараты и дозы. Назначение даёт врач, порядок приёма есть в инструкции.</string>
+    <string name="intake_taken">Принято</string>
+    <string name="intake_summary_count">%1$d из %2$d</string>
+    <string name="intake_day_empty">В этот день приёмов нет</string>
+    <string name="intake_day_empty_today">Сегодня приёмов нет</string>
+    <string name="intake_next_day">Следующий приём %1$s</string>
+    <string name="intake_take_all">Принять всё</string>
+    <string name="intake_mark">Отметить: %1$s</string>
+    <string name="intake_unmark">Снять отметку: %1$s</string>
+    <string name="intake_dose">Доза</string>
+    <string name="intake_time_taken">Время приёма</string>
+    <string name="intake_unmark_action">Снять отметку</string>
+    <string name="intake_unit_capsule">капс.</string>
+    <string name="intake_unit_tablet">табл.</string>
+    <string name="intake_unit_mg">мг</string>
+    <string name="intake_unit_g">г</string>
+    <string name="intake_unit_ml">мл</string>
+    <string name="intake_unit_drop">капли</string>
+    <string name="intake_unit_iu">МЕ</string>
 </resources>

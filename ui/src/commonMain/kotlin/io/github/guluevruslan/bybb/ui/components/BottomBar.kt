@@ -35,6 +35,7 @@ fun BottomBar(
 ) {
     val colors = BybbTheme.colors
     val navigation = LocalBottomNavigation.current
+    val menuSelected = selected == null || selected !in navigation.quick
     Column(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
@@ -50,7 +51,7 @@ fun BottomBar(
             BottomTab(
                 label = stringResource(Res.string.menu),
                 icon = BybbIconKind.MENU,
-                selected = selected == null,
+                selected = menuSelected,
                 onClick = { if (selected != null) navigation.onMenu() },
                 modifier = Modifier.weight(1f),
             )

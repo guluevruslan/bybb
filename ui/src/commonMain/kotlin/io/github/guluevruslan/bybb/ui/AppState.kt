@@ -32,6 +32,7 @@ import io.github.guluevruslan.bybb.ui.body.bodyPageTargetMetric
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.moved
 import io.github.guluevruslan.bybb.ui.food.FoodState
+import io.github.guluevruslan.bybb.ui.intake.IntakeState
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
 import io.github.guluevruslan.bybb.ui.item.itemKind
@@ -88,6 +89,7 @@ enum class AppScreen {
     BodyEntry,
     BodyMetric,
     Food,
+    Intakes,
 }
 
 /** The page of one part of My body. */
@@ -162,6 +164,7 @@ class AppState internal constructor(
     bodyMeasure: BodyMeasureDraft? = null,
     food: FoodState = FoodState(),
     info: InfoTopic? = null,
+    intake: IntakeState = IntakeState(),
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -184,7 +187,8 @@ class AppState internal constructor(
         get() = info != null || stack.size > 1 || notificationsSheet ||
             repeatProgramId != null ||
             bodySheet.sheet != BodySheet.NONE || bodyMeasure != null ||
-            (screen == AppScreen.Food && food.canGoBack())
+            (screen == AppScreen.Food && food.canGoBack()) ||
+            (screen == AppScreen.Intakes && intake.canGoBack())
 
     var draftId: Int = draftId
 
@@ -332,6 +336,8 @@ class AppState internal constructor(
     var info: InfoTopic? by mutableStateOf(info)
         private set
 
+    var intake: IntakeState by mutableStateOf(intake)
+
     fun openInfo(topic: InfoTopic) {
         info = topic
     }
@@ -451,6 +457,7 @@ class AppState internal constructor(
                     AppScreen.BodyEntry -> "BodyEntry"
                     AppScreen.BodyMetric -> "BodyMetric:${bodyMetric?.name.orEmpty()}"
                     AppScreen.Food -> "Food"
+                    AppScreen.Intakes -> "Intakes"
                 }
             }
             var path = ""
@@ -812,6 +819,7 @@ class AppState internal constructor(
         stack.clear()
         stack.add(AppScreen.Home)
         food.leaveFood()
+        intake.leave()
         log = null
         prepDraft = null
         activityItemId = null
@@ -835,6 +843,7 @@ class AppState internal constructor(
         val allowed = when (screen) {
             AppScreen.Home, AppScreen.Menu -> true
             AppScreen.Food -> food.canLeaveByBar()
+            AppScreen.Intakes -> intake.canLeaveByBar()
             else -> false
         }
         if (!allowed) return
@@ -848,10 +857,12 @@ class AppState internal constructor(
         val allowed = when (screen) {
             AppScreen.Home -> true
             AppScreen.Food -> food.canLeaveByBar()
+            AppScreen.Intakes -> intake.canLeaveByBar()
             else -> false
         }
         if (!allowed) return
         if (screen == AppScreen.Food) food.leaveFood()
+        if (screen == AppScreen.Intakes) intake.leave()
         stack.clear()
         stack.add(AppScreen.Home)
         stack.add(AppScreen.Menu)
@@ -866,6 +877,14 @@ class AppState internal constructor(
                 stack.add(AppScreen.Home)
                 stack.add(AppScreen.Food)
             }
+            else -> Unit
+        }
+    }
+
+    /** Opens the intake day screen from Home or the menu; from the menu Back returns to it. */
+    fun openIntakes() {
+        when (screen) {
+            AppScreen.Home, AppScreen.Menu -> stack.add(AppScreen.Intakes)
             else -> Unit
         }
     }
@@ -1331,6 +1350,7 @@ class AppState internal constructor(
             notificationsSheet -> answerNotifications(false)
             repeatProgramId != null -> repeatProgramId = null
             screen == AppScreen.Food && food.back() -> Unit
+            screen == AppScreen.Intakes && intake.back() -> Unit
             bodyMeasure?.calendarOpen == true ->
                 bodyMeasure = bodyMeasure?.copy(calendarOpen = false)
             bodyMeasure != null -> bodyMeasure = null
@@ -1455,6 +1475,8 @@ class AppState internal constructor(
                     bodyDay = null
                 } else if (leaving == AppScreen.Food) {
                     food.leaveFood()
+                } else if (leaving == AppScreen.Intakes) {
+                    intake.leave()
                 }
             }
         }
@@ -1609,6 +1631,7 @@ class AppState internal constructor(
                         measure?.calendarMonth?.let { "${it.year}-${it.month}" } ?: "",
                         state.food.saveValues(),
                         state.info?.name ?: "",
+                        state.intake.saveValues(),
                     )
             },
             restore = { values ->
@@ -1911,6 +1934,9 @@ class AppState internal constructor(
                     info = (values.getOrNull(181) as? String)?.let { name ->
                         InfoTopic.entries.firstOrNull { it.name == name }
                     },
+                    intake = IntakeState.restore(
+                        (values.getOrNull(182) as? List<*>) ?: emptyList<Any?>(),
+                    ),
                 )
             },
         )
