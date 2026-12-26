@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -76,6 +77,7 @@ internal fun PillChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    unselectedColor: Color? = null,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -83,7 +85,7 @@ internal fun PillChip(
         modifier = modifier
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(24.dp))
-            .background(if (selected) colors.text else colors.field)
+            .background(if (selected) colors.text else unselectedColor ?: colors.field)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.selected = selected }
             .padding(horizontal = 16.dp, vertical = 4.dp),

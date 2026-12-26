@@ -1009,6 +1009,9 @@ class IntakeAddAppTest {
             h.clickText("Чт")
             h.waitUntil { DayOfWeek.THURSDAY in (h.state.intake.repeatSheet?.weekdays.orEmpty()) }
             h.settle()
+            h.clickText("Пт")
+            h.waitUntil { DayOfWeek.FRIDAY !in (h.state.intake.repeatSheet?.weekdays.orEmpty()) }
+            h.settle()
             h.clickText("Готово")
             h.waitUntil { h.state.intake.repeatSheet == null }
             h.settle()

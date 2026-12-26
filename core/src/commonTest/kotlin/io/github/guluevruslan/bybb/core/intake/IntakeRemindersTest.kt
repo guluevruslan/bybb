@@ -1,0 +1,969 @@
+package io.github.guluevruslan.bybb.core.intake
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
+
+class IntakeRemindersTest {
+    private val utc = TimeZone.UTC
+    private val day0 = LocalDate(2026, 1, 1)
+
+    private fun t(hour: Int, minute: Int = 0) = IntakeTime(LocalTime(hour, minute), 1000)
+
+    private fun instant(day: LocalDate, time: LocalTime, zone: TimeZone = utc): Instant =
+        LocalDateTime(day, time).toInstant(zone)
+
+    private fun item(
+        id: String = "a",
+        times: List<IntakeTime> = listOf(t(8)),
+        repeat: IntakeRepeat = IntakeRepeat.EveryDay,
+        end: CourseEnd = CourseEnd.Never,
+        from: LocalDate = day0,
+        start: LocalDate = from,
+        pauses: List<IntakePause> = emptyList(),
+        finishedOn: LocalDate? = null,
+        reminder: IntakeReminder = IntakeReminder(),
+    ) = IntakeItem(
+        id = id,
+        name = id,
+        kind = IntakeKind.SUPPLEMENT,
+        unit = DoseUnit.TABLET,
+        meal = MealRelation.ANY,
+        plans = listOf(
+            IntakePlan(
+                from = from,
+                start = start,
+                repeat = repeat,
+                end = end,
+                times = times,
+            ),
+        ),
+        pauses = pauses,
+        finishedOn = finishedOn,
+        reminder = reminder,
+    )
+
+    private fun record(
+        itemId: String,
+        day: LocalDate,
+        time: LocalTime,
+        status: IntakeStatus = IntakeStatus.TAKEN,
+    ) = IntakeRecord(itemId, day, time, status, 1000)
+
+    @Test
+    fun onceFiresOnlyAtPlannedMoment() {
+        val a = item()
+        val slot = IntakeSlot(day0, LocalTime(8, 0))
+        val planned = instant(day0, LocalTime(8, 0))
+        val due = intakeRemindersDue(
+            items = listOf(a),
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            snoozes = emptyList(),
+            after = instant(day0, LocalTime(7, 59)),
+            now = instant(day0, LocalTime(8, 1)),
+            zone = utc,
+        )
+        assertEquals(1, due.size)
+        assertEquals(slot, due.single().slot)
+        assertEquals(planned, due.single().at)
+        assertEquals(1, due.single().lines.size)
+        assertTrue(
+            intakeRemindersDue(
+                items = listOf(a),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                after = planned,
+                now = instant(day0, LocalTime(9, 0)),
+                zone = utc,
+            ).isEmpty(),
+        )
+        assertEquals(
+            planned,
+            nextIntakeReminderAt(
+                items = listOf(a),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                now = instant(day0, LocalTime(7, 0)),
+                zone = utc,
+            ),
+        )
+    }
+
+    @Test
+    fun repeatModes15And30And60() {
+        val base = instant(day0, LocalTime(8, 0))
+        for (step in listOf(15, 30, 60)) {
+            val settings = IntakeReminderSettings(mode = ReminderMode.Repeat(step))
+            val a = item()
+            assertEquals(
+                base + step.minutes,
+                nextIntakeReminderAt(
+                    items = listOf(a),
+                    records = emptyList(),
+                    settings = settings,
+                    snoozes = emptyList(),
+                    now = base,
+                    zone = utc,
+                ),
+                "step $step",
+            )
+            val due = intakeRemindersDue(
+                items = listOf(a),
+                records = emptyList(),
+                settings = settings,
+                snoozes = emptyList(),
+                after = base,
+                now = base + step.minutes,
+                zone = utc,
+            )
+            assertEquals(base + step.minutes, due.single().at, "step $step")
+            assertEquals(IntakeSlot(day0, LocalTime(8, 0)), due.single().slot)
+        }
+        // Every 30 minutes stops at the next planned intake, which is tomorrow at 8:00.
+        val thirty = IntakeReminderSettings(mode = ReminderMode.Repeat(30))
+        assertEquals(
+            instant(day0.plus(DatePeriod(days = 1)), LocalTime(8, 0)),
+            nextIntakeReminderAt(
+                items = listOf(item()),
+                records = emptyList(),
+                settings = thirty,
+                snoozes = emptyList(),
+                now = instant(day0, LocalTime(22, 30)),
+                zone = utc,
+            ),
+        )
+    }
+
+    @Test
+    fun itemOverridesSettingsInBothDirections() {
+        val base = instant(day0, LocalTime(8, 0))
+        val repeatItem = item(reminder = IntakeReminder(mode = ReminderMode.Repeat(60)))
+        assertEquals(
+            base + 60.minutes,
+            nextIntakeReminderAt(
+                items = listOf(repeatItem),
+                records = emptyList(),
+                settings = IntakeReminderSettings(mode = ReminderMode.Once),
+                snoozes = emptyList(),
+                now = base,
+                zone = utc,
+            ),
+        )
+        val onceItem = item(reminder = IntakeReminder(mode = ReminderMode.Once))
+        assertEquals(
+            instant(day0.plus(DatePeriod(days = 1)), LocalTime(8, 0)),
+            nextIntakeReminderAt(
+                items = listOf(onceItem),
+                records = emptyList(),
+                settings = IntakeReminderSettings(mode = ReminderMode.Repeat(15)),
+                snoozes = emptyList(),
+                now = base,
+                zone = utc,
+            ),
+        )
+    }
+
+    @Test
+    fun plannedAtNightIsRememberedAndRepeatsSkipNight() {
+        val late = item(times = listOf(t(23, 30)), reminder = IntakeReminder(mode = ReminderMode.Repeat(15)))
+        val latePlanned = instant(day0, LocalTime(23, 30))
+        val lateDue = intakeRemindersDue(
+            items = listOf(late),
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            snoozes = emptyList(),
+            after = latePlanned - 1.minutes,
+            now = latePlanned,
+            zone = utc,
+        )
+        assertEquals(latePlanned, lateDue.single().at)
+        // Next allowed repeat is at 08:00 next day.
+        assertEquals(
+            instant(day0.plus(DatePeriod(days = 1)), LocalTime(8, 0)),
+            nextIntakeReminderAt(
+                items = listOf(late),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                now = latePlanned,
+                zone = utc,
+            ),
+        )
+        val lateNight = item(
+            times = listOf(t(23, 30)),
+            reminder = IntakeReminder(mode = ReminderMode.Repeat(15), nightRepeats = true),
+        )
+        assertEquals(
+            latePlanned + 15.minutes,
+            nextIntakeReminderAt(
+                items = listOf(lateNight),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                now = latePlanned,
+                zone = utc,
+            ),
+        )
+
+        val early = item(times = listOf(t(2, 0)), reminder = IntakeReminder(mode = ReminderMode.Repeat(15)))
+        val earlyPlanned = instant(day0, LocalTime(2, 0))
+        assertEquals(
+            earlyPlanned,
+            nextIntakeReminderAt(
+                items = listOf(early),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                now = earlyPlanned - 1.minutes,
+                zone = utc,
+            ),
+        )
+        assertEquals(
+            instant(day0, LocalTime(8, 0)),
+            nextIntakeReminderAt(
+                items = listOf(early),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                now = earlyPlanned,
+                zone = utc,
+            ),
+        )
+        val earlyNight = item(
+            times = listOf(t(2, 0)),
+            reminder = IntakeReminder(mode = ReminderMode.Repeat(15), nightRepeats = true),
+        )
+        assertEquals(
+            earlyPlanned + 15.minutes,
+            nextIntakeReminderAt(
+                items = listOf(earlyNight),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                now = earlyPlanned,
+                zone = utc,
+            ),
+        )
+    }
+
+    @Test
+    fun repeatAfterMidnightBelongsToYesterdaysSlot() {
+        val late = item(
+            times = listOf(t(23, 30)),
+            reminder = IntakeReminder(mode = ReminderMode.Repeat(15), nightRepeats = true),
+        )
+        val moment = instant(day0.plus(DatePeriod(days = 1)), LocalTime(0, 30))
+        val due = intakeRemindersDue(
+            items = listOf(late),
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            snoozes = emptyList(),
+            after = moment - 1.minutes,
+            now = moment,
+            zone = utc,
+        )
+        assertEquals(IntakeSlot(day0, LocalTime(23, 30)), due.single().slot)
+        assertEquals(moment, due.single().at)
+    }
+
+    @Test
+    fun nextIntakeOfSameItemStopsRepeatsButAnotherItemDoesNot() {
+        val same = item(
+            id = "a",
+            times = listOf(t(8), t(12)),
+            reminder = IntakeReminder(mode = ReminderMode.Repeat(30)),
+        )
+        val at1130 = instant(day0, LocalTime(11, 30))
+        val due1130 = intakeRemindersDue(
+            items = listOf(same),
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            snoozes = emptyList(),
+            after = at1130 - 1.minutes,
+            now = at1130,
+            zone = utc,
+        )
+        assertEquals(IntakeSlot(day0, LocalTime(8, 0)), due1130.single().slot)
+        assertEquals(at1130, due1130.single().at)
+
+        val noon = instant(day0, LocalTime(12, 0))
+        val dueNoon = intakeRemindersDue(
+            items = listOf(same),
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            snoozes = emptyList(),
+            after = noon - 1.minutes,
+            now = noon,
+            zone = utc,
+        )
+        assertEquals(listOf(IntakeSlot(day0, LocalTime(12, 0))), dueNoon.map { it.slot })
+
+        val a = item(
+            id = "a",
+            times = listOf(t(8), t(12)),
+            reminder = IntakeReminder(mode = ReminderMode.Repeat(60)),
+        )
+        val b = item(id = "b", times = listOf(t(10)))
+        val at10 = instant(day0, LocalTime(10, 0))
+        val due = intakeRemindersDue(
+            items = listOf(a, b),
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            snoozes = emptyList(),
+            after = at10 - 1.minutes,
+            now = at10,
+            zone = utc,
+        )
+        assertEquals(2, due.size)
+        assertTrue(due.any { it.slot == IntakeSlot(day0, LocalTime(8, 0)) && it.at == at10 })
+        assertTrue(due.any { it.slot == IntakeSlot(day0, LocalTime(10, 0)) && it.at == at10 })
+    }
+
+    @Test
+    fun repeatsStopBefore24Hours() {
+        val everyOther = item(
+            repeat = IntakeRepeat.EveryDays(2),
+            reminder = IntakeReminder(mode = ReminderMode.Repeat(60), nightRepeats = true),
+        )
+        val base = instant(day0, LocalTime(8, 0))
+        val at0700 = base + (23 * 60).minutes
+        val due = intakeRemindersDue(
+            items = listOf(everyOther),
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            snoozes = emptyList(),
+            after = at0700 - 1.minutes,
+            now = at0700,
+            zone = utc,
+        )
+        assertEquals(at0700, due.single().at)
+        assertTrue(
+            intakeRemindersDue(
+                items = listOf(everyOther),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                after = base + 23.hours,
+                now = base + 25.hours,
+                zone = utc,
+            ).isEmpty(),
+        )
+    }
+
+    @Test
+    fun markedLinesHaveNoReminders() {
+        val a = item(id = "a")
+        val b = item(id = "b")
+        val time = LocalTime(8, 0)
+        val after = instant(day0, LocalTime(7, 59))
+        val now = instant(day0, LocalTime(8, 1))
+        val dueOne = intakeRemindersDue(
+            items = listOf(a, b),
+            records = listOf(record("a", day0, time)),
+            settings = IntakeReminderSettings(),
+            snoozes = emptyList(),
+            after = after,
+            now = now,
+            zone = utc,
+        )
+        assertEquals(listOf("b"), dueOne.single().lines.map { it.item.id })
+
+        val dueBoth = intakeRemindersDue(
+            items = listOf(a, b),
+            records = listOf(
+                record("a", day0, time),
+                record("b", day0, time, IntakeStatus.SKIPPED),
+            ),
+            settings = IntakeReminderSettings(),
+            snoozes = emptyList(),
+            after = after,
+            now = now,
+            zone = utc,
+        )
+        assertTrue(dueBoth.isEmpty())
+
+        assertEquals(
+            instant(day0.plus(DatePeriod(days = 1)), time),
+            nextIntakeReminderAt(
+                items = listOf(a),
+                records = listOf(record("a", day0, time)),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                now = now,
+                zone = utc,
+            ),
+        )
+    }
+
+    @Test
+    fun severalItemsInOneSlotWithDifferentModes() {
+        val a = item(id = "a", reminder = IntakeReminder(mode = ReminderMode.Repeat(15)))
+        val b = item(id = "b", reminder = IntakeReminder(mode = ReminderMode.Once))
+        val c = item(id = "c", reminder = IntakeReminder(mode = ReminderMode.Repeat(60)))
+        val at8 = instant(day0, LocalTime(8, 0))
+        val at815 = at8 + 15.minutes
+        val due8 = intakeRemindersDue(
+            items = listOf(a, b, c),
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            snoozes = emptyList(),
+            after = at8 - 1.minutes,
+            now = at8,
+            zone = utc,
+        )
+        assertEquals(1, due8.size)
+        assertEquals(listOf("a", "b", "c"), due8.single().lines.map { it.item.id })
+        assertEquals(at8, due8.single().at)
+
+        val due815 = intakeRemindersDue(
+            items = listOf(a, b, c),
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            snoozes = emptyList(),
+            after = at8,
+            now = at815,
+            zone = utc,
+        )
+        assertEquals(1, due815.size)
+        assertEquals(IntakeSlot(day0, LocalTime(8, 0)), due815.single().slot)
+        assertEquals(at815, due815.single().at)
+        assertEquals(listOf("a"), due815.single().lines.map { it.item.id })
+    }
+
+    @Test
+    fun snoozeWithOnceAndWithRepeat() {
+        val slot = IntakeSlot(day0, LocalTime(8, 0))
+        val at8 = instant(day0, LocalTime(8, 0))
+        val until = at8 + 20.minutes
+        val snooze = IntakeSnooze(slot, until)
+
+        val once = item(reminder = IntakeReminder(mode = ReminderMode.Once))
+        assertEquals(
+            until,
+            nextIntakeReminderAt(
+                items = listOf(once),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = listOf(snooze),
+                now = at8,
+                zone = utc,
+            ),
+        )
+        val dueOnce = intakeRemindersDue(
+            items = listOf(once),
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            snoozes = listOf(snooze),
+            after = at8,
+            now = until,
+            zone = utc,
+        )
+        assertEquals(slot, dueOnce.single().slot)
+        assertEquals(until, dueOnce.single().at)
+
+        val repeatItem = item(reminder = IntakeReminder(mode = ReminderMode.Repeat(15)))
+        // The repeat at 8:15 is not later than until, so it is dropped; until itself fires.
+        val dueRepeat = intakeRemindersDue(
+            items = listOf(repeatItem),
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            snoozes = listOf(snooze),
+            after = at8,
+            now = until + 1.minutes,
+            zone = utc,
+        )
+        assertEquals(until, dueRepeat.single().at)
+        // The next repeat is at 8:30.
+        assertEquals(
+            at8 + 30.minutes,
+            nextIntakeReminderAt(
+                items = listOf(repeatItem),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = listOf(snooze),
+                now = until,
+                zone = utc,
+            ),
+        )
+    }
+
+    @Test
+    fun snoozeAtNightFiresAtNight() {
+        val late = item(reminder = IntakeReminder(mode = ReminderMode.Repeat(15)))
+        val slot = IntakeSlot(day0, LocalTime(8, 0))
+        val earlyMorning = instant(day0.plus(DatePeriod(days = 1)), LocalTime(2, 0))
+        val snooze = IntakeSnooze(slot, earlyMorning)
+        val due = intakeRemindersDue(
+            items = listOf(late),
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            snoozes = listOf(snooze),
+            after = earlyMorning - 1.minutes,
+            now = earlyMorning,
+            zone = utc,
+        )
+        assertEquals(slot, due.single().slot)
+        assertEquals(earlyMorning, due.single().at)
+    }
+
+    @Test
+    fun pausedFinishedBreakHaveNoRemindersAndEmptyPillDoes() {
+        val time = LocalTime(8, 0)
+        val at8 = instant(day0, time)
+        val after = at8 - 1.minutes
+        val now = at8 + 1.minutes
+
+        val paused = item(pauses = listOf(IntakePause(day0, day0)))
+        assertTrue(
+            intakeRemindersDue(
+                items = listOf(paused),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                after = after,
+                now = now,
+                zone = utc,
+            ).isEmpty(),
+        )
+        assertEquals(
+            instant(day0.plus(DatePeriod(days = 1)), time),
+            nextIntakeReminderAt(
+                items = listOf(paused),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                now = at8,
+                zone = utc,
+            ),
+        )
+
+        val finished = item(finishedOn = day0)
+        assertTrue(
+            intakeRemindersDue(
+                items = listOf(finished),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                after = after,
+                now = now,
+                zone = utc,
+            ).isEmpty(),
+        )
+        assertNull(
+            nextIntakeReminderAt(
+                items = listOf(finished),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                now = at8,
+                zone = utc,
+            ),
+        )
+
+        val breaks = item(repeat = IntakeRepeat.Breaks(1, 1, PeriodUnit.DAY))
+        val breakDay = day0.plus(DatePeriod(days = 1))
+        assertTrue(
+            intakeRemindersDue(
+                items = listOf(breaks),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                after = instant(breakDay, time) - 1.minutes,
+                now = instant(breakDay, time) + 1.minutes,
+                zone = utc,
+            ).isEmpty(),
+        )
+        assertEquals(
+            instant(day0.plus(DatePeriod(days = 2)), time),
+            nextIntakeReminderAt(
+                items = listOf(breaks),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                now = instant(breakDay, time),
+                zone = utc,
+            ),
+        )
+
+        val pack = item(repeat = IntakeRepeat.Pack.P21_7_EMPTY)
+        val emptyDay = day0.plus(DatePeriod(days = 21))
+        val due = intakeRemindersDue(
+            items = listOf(pack),
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            snoozes = emptyList(),
+            after = instant(emptyDay, time) - 1.minutes,
+            now = instant(emptyDay, time),
+            zone = utc,
+        )
+        assertEquals(1, due.single().lines.size)
+        assertEquals(PillOfPack(22, 28, empty = true), due.single().lines.single().pill)
+    }
+
+    @Test
+    fun switchedOffAsAWholeAndPerItem() {
+        val a = item(id = "a")
+        val after = instant(day0, LocalTime(7, 59))
+        val now = instant(day0, LocalTime(8, 1))
+        val offSettings = IntakeReminderSettings(on = false)
+        assertTrue(
+            intakeRemindersDue(
+                items = listOf(a),
+                records = emptyList(),
+                settings = offSettings,
+                snoozes = emptyList(),
+                after = after,
+                now = now,
+                zone = utc,
+            ).isEmpty(),
+        )
+        assertNull(
+            nextIntakeReminderAt(
+                items = listOf(a),
+                records = emptyList(),
+                settings = offSettings,
+                snoozes = emptyList(),
+                now = instant(day0, LocalTime(7, 0)),
+                zone = utc,
+            ),
+        )
+
+        val offItem = item(id = "a", reminder = IntakeReminder(on = false))
+        assertTrue(
+            intakeRemindersDue(
+                items = listOf(offItem),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                after = after,
+                now = now,
+                zone = utc,
+            ).isEmpty(),
+        )
+        assertNull(
+            nextIntakeReminderAt(
+                items = listOf(offItem),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                now = instant(day0, LocalTime(7, 0)),
+                zone = utc,
+            ),
+        )
+
+        val b = item(id = "b")
+        val due = intakeRemindersDue(
+            items = listOf(offItem, b),
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            snoozes = emptyList(),
+            after = after,
+            now = now,
+            zone = utc,
+        )
+        assertEquals(listOf("b"), due.single().lines.map { it.item.id })
+    }
+
+    @Test
+    fun windowIsAfterExclusiveAndNowInclusive() {
+        val a = item()
+        val at8 = instant(day0, LocalTime(8, 0))
+        assertTrue(
+            intakeRemindersDue(
+                items = listOf(a),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                after = at8,
+                now = at8,
+                zone = utc,
+            ).isEmpty(),
+        )
+        assertTrue(
+            intakeRemindersDue(
+                items = listOf(a),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                after = at8,
+                now = instant(day0, LocalTime(9, 0)),
+                zone = utc,
+            ).isEmpty(),
+        )
+        assertEquals(
+            1,
+            intakeRemindersDue(
+                items = listOf(a),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                after = instant(day0, LocalTime(7, 59)),
+                now = at8,
+                zone = utc,
+            ).size,
+        )
+    }
+
+    @Test
+    fun nextReminderFarAway() {
+        // 2026-01-01 is Thursday; the next Monday is 2026-01-05.
+        val weekly = item(repeat = IntakeRepeat.Weekdays(setOf(DayOfWeek.MONDAY)))
+        assertEquals(
+            instant(LocalDate(2026, 1, 5), LocalTime(8, 0)),
+            nextIntakeReminderAt(
+                items = listOf(weekly),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                now = instant(day0, LocalTime(12, 0)),
+                zone = utc,
+            ),
+        )
+
+        // One month on, three months off from 2026-01-01: the next intake is 2026-05-01.
+        val monthly = item(repeat = IntakeRepeat.Breaks(1, 3, PeriodUnit.MONTH))
+        assertEquals(
+            instant(LocalDate(2026, 5, 1), LocalTime(8, 0)),
+            nextIntakeReminderAt(
+                items = listOf(monthly),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                now = instant(LocalDate(2026, 2, 15), LocalTime(0, 0)),
+                zone = utc,
+            ),
+        )
+    }
+
+    @Test
+    fun dstChangeUsesToInstantAndRealMinutes() {
+        val berlin = TimeZone.of("Europe/Berlin")
+        // 2027-03-28 02:00 CET jumps to 03:00 CEST.
+        val gapDay = LocalDate(2027, 3, 28)
+        val gapItem = item(from = gapDay, times = listOf(t(2, 30)))
+        val expected = LocalDateTime(gapDay, LocalTime(2, 30)).toInstant(berlin)
+        val due = intakeRemindersDue(
+            items = listOf(gapItem),
+            records = emptyList(),
+            settings = IntakeReminderSettings(),
+            snoozes = emptyList(),
+            after = expected - 1.minutes,
+            now = expected,
+            zone = berlin,
+        )
+        assertEquals(expected, due.single().at)
+        assertEquals(
+            expected,
+            nextIntakeReminderAt(
+                items = listOf(gapItem),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                now = expected - 1.minutes,
+                zone = berlin,
+            ),
+        )
+
+        val repeatItem = item(
+            from = gapDay,
+            times = listOf(t(1, 30)),
+            reminder = IntakeReminder(mode = ReminderMode.Repeat(90), nightRepeats = true),
+        )
+        val base = LocalDateTime(gapDay, LocalTime(1, 30)).toInstant(berlin)
+        assertEquals(
+            base + 90.minutes,
+            nextIntakeReminderAt(
+                items = listOf(repeatItem),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                now = base,
+                zone = berlin,
+            ),
+        )
+    }
+
+    @Test
+    fun lastDayOfCourseNotice() {
+        val lengthItem = item(end = CourseEnd.Length(3, PeriodUnit.DAY))
+        assertTrue(
+            courseNotices(
+                listOf(lengthItem),
+                IntakeReminderSettings(),
+                day0.plus(DatePeriod(days = 1)),
+            ).isEmpty(),
+        )
+        assertEquals(
+            listOf(CourseNotice.LastDay(lengthItem)),
+            courseNotices(
+                listOf(lengthItem),
+                IntakeReminderSettings(),
+                day0.plus(DatePeriod(days = 2)),
+            ),
+        )
+        assertTrue(
+            courseNotices(
+                listOf(lengthItem),
+                IntakeReminderSettings(),
+                day0.plus(DatePeriod(days = 3)),
+            ).isEmpty(),
+        )
+
+        val untilDay = LocalDate(2026, 1, 5)
+        val untilItem = item(end = CourseEnd.Until(untilDay))
+        assertEquals(
+            listOf(CourseNotice.LastDay(untilItem)),
+            courseNotices(listOf(untilItem), IntakeReminderSettings(), untilDay),
+        )
+        val offItem = item(
+            end = CourseEnd.Length(3, PeriodUnit.DAY),
+            reminder = IntakeReminder(on = false),
+        )
+        assertTrue(
+            courseNotices(
+                listOf(offItem),
+                IntakeReminderSettings(),
+                day0.plus(DatePeriod(days = 2)),
+            ).isEmpty(),
+        )
+        assertTrue(
+            courseNotices(
+                listOf(lengthItem),
+                IntakeReminderSettings(course = false),
+                day0.plus(DatePeriod(days = 2)),
+            ).isEmpty(),
+        )
+        assertEquals(
+            listOf(CourseNotice.LastDay(lengthItem)),
+            courseNotices(
+                listOf(lengthItem),
+                IntakeReminderSettings(on = false, course = true),
+                day0.plus(DatePeriod(days = 2)),
+            ),
+        )
+    }
+
+    @Test
+    fun packStartWithBreakOnly() {
+        val withBreak = item(repeat = IntakeRepeat.Pack.P21_7_OFF)
+        val day28 = day0.plus(DatePeriod(days = 28))
+        val day56 = day0.plus(DatePeriod(days = 56))
+        assertTrue(courseNotices(listOf(withBreak), IntakeReminderSettings(), day0).isEmpty())
+        assertTrue(
+            courseNotices(
+                listOf(withBreak),
+                IntakeReminderSettings(),
+                day0.plus(DatePeriod(days = 21)),
+            ).isEmpty(),
+        )
+        assertEquals(
+            listOf(CourseNotice.PackStarts(withBreak, day28)),
+            courseNotices(listOf(withBreak), IntakeReminderSettings(), day28),
+        )
+        assertEquals(
+            listOf(CourseNotice.PackStarts(withBreak, day56)),
+            courseNotices(listOf(withBreak), IntakeReminderSettings(), day56),
+        )
+
+        val noBreak = item(repeat = IntakeRepeat.Pack.P21_7_EMPTY)
+        assertTrue(courseNotices(listOf(noBreak), IntakeReminderSettings(), day28).isEmpty())
+        val p28 = item(repeat = IntakeRepeat.Pack.P28)
+        assertTrue(courseNotices(listOf(p28), IntakeReminderSettings(), day28).isEmpty())
+    }
+
+    @Test
+    fun noticesFireAtFirstTimeOfDay() {
+        val withBreak = item(times = listOf(t(8), t(20)), repeat = IntakeRepeat.Pack.P21_7_OFF)
+        val day28 = day0.plus(DatePeriod(days = 28))
+        val settings = IntakeReminderSettings()
+        assertEquals(
+            listOf(CourseNotice.PackStarts(withBreak, day28)),
+            noticesFor(IntakeSlot(day28, LocalTime(8, 0)), listOf(withBreak), settings),
+        )
+        assertTrue(
+            noticesFor(
+                IntakeSlot(day28, LocalTime(20, 0)),
+                listOf(withBreak),
+                settings,
+            ).isEmpty(),
+        )
+        val off = item(
+            times = listOf(t(8), t(20)),
+            repeat = IntakeRepeat.Pack.P21_7_OFF,
+            reminder = IntakeReminder(on = false),
+        )
+        assertTrue(
+            noticesFor(IntakeSlot(day28, LocalTime(8, 0)), listOf(off), settings).isEmpty(),
+        )
+
+        val at = instant(day28, LocalTime(8, 0))
+        assertEquals(
+            listOf(at to CourseNotice.PackStarts(withBreak, day28)),
+            courseNoticesDue(listOf(withBreak), settings, at - 1.minutes, at, utc),
+        )
+        assertEquals(
+            at,
+            nextCourseNoticeAt(
+                listOf(withBreak),
+                settings,
+                instant(day0, LocalTime(12, 0)),
+                utc,
+            ),
+        )
+
+        val farItem = item(end = CourseEnd.Length(30, PeriodUnit.DAY))
+        val lastDay = day0.plus(DatePeriod(days = 29))
+        assertEquals(
+            instant(lastDay, LocalTime(8, 0)),
+            nextCourseNoticeAt(
+                listOf(farItem),
+                settings,
+                instant(day0, LocalTime(12, 0)),
+                utc,
+            ),
+        )
+    }
+
+    @Test
+    fun pendingSnoozesDropOldAndResolvedOnes() {
+        val slotA = IntakeSlot(day0, LocalTime(8, 0))
+        val slotB = IntakeSlot(day0, LocalTime(12, 0))
+        val a = item(id = "a", times = listOf(t(8), t(12)))
+        val now = instant(day0, LocalTime(12, 30))
+        val freshA = IntakeSnooze(slotA, now - 1.hours)
+        val oldB = IntakeSnooze(slotB, now - 25.hours)
+        val resolvedB = IntakeSnooze(slotB, now - 1.hours)
+        assertEquals(
+            listOf(freshA, resolvedB),
+            pendingSnoozes(listOf(freshA, oldB, resolvedB), emptyList(), listOf(a), now),
+        )
+        val records = listOf(record("a", day0, LocalTime(12, 0)))
+        assertEquals(
+            listOf(freshA),
+            pendingSnoozes(listOf(freshA, oldB, resolvedB), records, listOf(a), now),
+        )
+        val paused = item(
+            id = "a",
+            times = listOf(t(8), t(12)),
+            pauses = listOf(IntakePause(day0, day0)),
+        )
+        assertTrue(
+            pendingSnoozes(listOf(freshA), emptyList(), listOf(paused), now).isEmpty(),
+        )
+    }
+}

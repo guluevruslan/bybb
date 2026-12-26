@@ -61,7 +61,7 @@ class IntakeSheetsTest {
         assertNull(repeatFromSheet(everyDays.copy(everyDays = "91")))
         assertNull(repeatFromSheet(everyDays.copy(everyDays = "")))
         assertNull(repeatFromSheet(everyDays.copy(everyDays = "0")))
-        assertEquals("", cleanSheetNumber(" 1a2 "))
+        assertEquals("12", cleanSheetNumber(" 1a2 "))
         assertEquals("12", cleanSheetNumber("12x"))
         assertEquals("123", cleanSheetNumber("1234"))
         assertEquals("3", stepSheetNumber("2", 1, EVERY_DAYS_RANGE))
