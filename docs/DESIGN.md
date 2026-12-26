@@ -147,6 +147,8 @@ Decided by the user:
 - **Parts of a dish** (user, 26 December 2026): a product measured in grams is added with an empty amount and the field ready for
   typing, so nothing has to be deleted first. A product with a natural unit starts with one piece or spoon and can be
   switched to grams. A part keeps its unit. A dish with an empty amount cannot be saved, the missing product is named.
+- **Number fields** (user, 26 December 2026, the whole app): a tap selects the whole number, so typing replaces it; a second tap
+  places the cursor.
 - Amounts can be typed everywhere: "2,5" pieces or 137 g.
 - Leaving a norm, meal list, product or dish with changes asks "Save the changes?".
 - Over the norm the summary stays calm: "One day changes little, the average of the week matters more."
