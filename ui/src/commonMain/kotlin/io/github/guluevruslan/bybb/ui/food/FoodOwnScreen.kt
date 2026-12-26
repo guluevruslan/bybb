@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,8 +32,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,9 +47,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,6 +73,9 @@ import io.github.guluevruslan.bybb.ui.components.SearchField
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.food_meal_collapse
+import io.github.guluevruslan.bybb.ui.generated.resources.food_meal_expand
+import io.github.guluevruslan.bybb.ui.generated.resources.food_mine_search
 import io.github.guluevruslan.bybb.ui.generated.resources.food_nothing_found
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.coroutines.launch
@@ -661,15 +671,26 @@ private fun RemovePartButton(
 @Composable
 internal fun FoodMineScreen(
     view: MineView,
+    scroll: ScrollState,
     onBack: () -> Unit,
+    onQuery: (String) -> Unit,
+    onToggle: (OwnKind) -> Unit,
     onRow: (MineRow) -> Unit,
-    onProduct: () -> Unit,
-    onDish: () -> Unit,
+    onProduct: (String) -> Unit,
+    onDish: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    val scroll = rememberScrollState()
+    var firstQuery by remember { mutableStateOf(true) }
+    LaunchedEffect(view.query) {
+        if (firstQuery) {
+            firstQuery = false
+        } else {
+            scroll.scrollTo(0)
+        }
+    }
+    val hasFoods = view.searching || view.sections.any { it.count > 0 }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -701,29 +722,207 @@ internal fun FoodMineScreen(
                     ),
                     color = colors.text,
                 )
-                if (view.rows.isEmpty()) {
-                    NoteText(view.emptyText)
+                if (hasFoods) {
+                    SearchField(
+                        value = view.query,
+                        onValueChange = onQuery,
+                        placeholder = view.searchPlaceholder,
+                        description = stringResource(Res.string.food_mine_search),
+                    )
                 } else {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        for (row in view.rows) {
-                            MineRowView(row = row, onClick = { onRow(row) })
-                        }
+                    NoteText(view.emptyText)
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    for (section in view.sections) {
+                        MineSectionView(
+                            section = section,
+                            searching = view.searching,
+                            onToggle = { onToggle(section.kind) },
+                            onAdd = {
+                                when (section.kind) {
+                                    OwnKind.PRODUCT -> onProduct("")
+                                    OwnKind.DISH -> onDish("")
+                                }
+                            },
+                            onRow = onRow,
+                        )
                     }
                 }
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    TextAction(
-                        text = view.addProductText,
-                        icon = BybbIconKind.PLUS,
-                        onClick = onProduct,
+                if (view.searching && view.sections.isEmpty()) {
+                    Text(
+                        text = view.nothingText,
+                        style = TextStyle(
+                            fontFamily = typography.bodyFont,
+                            fontWeight = FontWeight.W700,
+                            fontSize = 18.sp,
+                            lineHeight = 24.sp,
+                        ),
+                        color = colors.text,
                     )
-                    TextAction(
-                        text = view.addDishText,
-                        icon = BybbIconKind.PLUS,
-                        onClick = onDish,
-                    )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        AddOwnProductAction(
+                            text = view.addProductText,
+                            onClick = { onProduct(view.query.trim()) },
+                        )
+                        AddOwnProductAction(
+                            text = view.addDishText,
+                            onClick = { onDish(view.query.trim()) },
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MineSectionView(
+    section: MineSection,
+    searching: Boolean,
+    onToggle: () -> Unit,
+    onAdd: () -> Unit,
+    onRow: (MineRow) -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.field),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .padding(start = 14.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (searching) {
+                MineHeadingText(
+                    section = section,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(vertical = 8.dp),
+                )
+            } else {
+                val toggleLabel = stringResource(
+                    if (section.expanded) Res.string.food_meal_collapse else Res.string.food_meal_expand,
+                    section.title,
+                )
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 64.dp)
+                        .clickable(role = Role.Button, onClickLabel = toggleLabel, onClick = onToggle),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    BybbIcon(
+                        icon = if (section.expanded) {
+                            BybbIconKind.CHEVRON_UP
+                        } else {
+                            BybbIconKind.CHEVRON_DOWN
+                        },
+                        contentDescription = null,
+                        size = 20.dp,
+                        color = colors.secondaryText,
+                    )
+                    MineHeadingText(
+                        section = section,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(vertical = 8.dp),
+                    )
+                }
+            }
+            MinePlusButton(description = section.addLabel, onClick = onAdd)
+        }
+        if (section.expanded) {
+            if (section.rows.isEmpty()) {
+                Text(
+                    text = section.emptyText,
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W400,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                    ),
+                    color = colors.secondaryText,
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (row in section.rows) {
+                        MineRowView(row = row, onClick = { onRow(row) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MineHeadingText(
+    section: MineSection,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Text(
+        text = buildAnnotatedString {
+            append(section.title)
+            append(" ")
+            withStyle(
+                SpanStyle(
+                    fontWeight = FontWeight.W400,
+                    color = colors.secondaryText,
+                ),
+            ) {
+                append(section.count.toString())
+            }
+        },
+        modifier = modifier,
+        style = TextStyle(
+            fontFamily = typography.bodyFont,
+            fontWeight = FontWeight.W700,
+            fontSize = 18.sp,
+            lineHeight = 24.sp,
+        ),
+        color = colors.text,
+    )
+}
+
+@Composable
+private fun MinePlusButton(
+    description: String,
+    onClick: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.background)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        BybbIcon(
+            icon = BybbIconKind.PLUS,
+            contentDescription = null,
+            size = 24.dp,
+            color = colors.primaryText,
+        )
     }
 }
 
@@ -734,55 +933,49 @@ private fun MineRowView(
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 66.dp)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.background)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(1.dp),
-            ) {
-                OwnMarkedTitle(
-                    title = row.title,
-                    mark = null,
-                    style = TextStyle(
-                        fontFamily = typography.bodyFont,
-                        fontWeight = FontWeight.W600,
-                        fontSize = 16.sp,
-                        lineHeight = 21.6.sp,
-                    ),
-                    color = colors.text,
-                    brand = row.brand,
-                )
-                Text(
-                    text = row.subtitle,
-                    style = TextStyle(
-                        fontFamily = typography.bodyFont,
-                        fontWeight = FontWeight.W400,
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                    ),
-                    color = colors.secondaryText,
-                )
-            }
-            BybbIcon(
-                icon = BybbIconKind.NEXT,
-                contentDescription = null,
-                size = 22.dp,
+            OwnMarkedTitle(
+                title = row.title,
+                mark = null,
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W600,
+                    fontSize = 16.sp,
+                    lineHeight = 21.6.sp,
+                ),
                 color = colors.text,
+                brand = row.brand,
+            )
+            Text(
+                text = row.subtitle,
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W400,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                ),
+                color = colors.secondaryText,
             )
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(colors.line),
+        BybbIcon(
+            icon = BybbIconKind.NEXT,
+            contentDescription = null,
+            size = 18.dp,
+            color = colors.text,
         )
     }
 }

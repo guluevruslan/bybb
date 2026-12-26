@@ -382,6 +382,72 @@ class FoodOwnScreenshotTest {
     }
 
     @Test
+    fun foodMineOpened() = screenshots(
+        name = "food-mine-opened",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        val branded = OwnProduct(
+            id = "own:3",
+            name = "Кетчуп",
+            nutrients = Nutrients(1145, 10, 1, 274),
+            brand = "Heinz",
+        )
+        val state = remember {
+            FoodState(screen = FoodScreen.SETTINGS).apply {
+                openMine()
+                toggleMine(OwnKind.PRODUCT)
+                toggleMine(OwnKind.DISH)
+            }
+        }
+        OwnContent(state = state, products = listOf(curd, branded), dishes = listOf(plovDish()))
+    }
+
+    @Test
+    fun foodMineSearch() = screenshots(
+        name = "food-mine-search",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.BIG_FONT),
+    ) {
+        val branded = OwnProduct(
+            id = "own:3",
+            name = "Кетчуп",
+            nutrients = Nutrients(1145, 10, 1, 274),
+            brand = "Heinz",
+        )
+        val state = remember {
+            FoodState(screen = FoodScreen.SETTINGS).apply {
+                openMine()
+                changeMineQuery("к")
+            }
+        }
+        OwnContent(state = state, products = listOf(curd, branded), dishes = listOf(plovDish()))
+    }
+
+    @Test
+    fun foodMineNothingFound() = screenshots(
+        name = "food-mine-nothing-found",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        val state = remember {
+            FoodState(screen = FoodScreen.SETTINGS).apply {
+                openMine()
+                changeMineQuery("кекс")
+            }
+        }
+        OwnContent(state = state, products = listOf(curd), dishes = listOf(plovDish()))
+    }
+
+    @Test
+    fun foodMineEmpty() = screenshots(
+        name = "food-mine-empty",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    ) {
+        val state = remember {
+            FoodState(screen = FoodScreen.SETTINGS).apply { openMine() }
+        }
+        OwnContent(state = state)
+    }
+
+    @Test
     fun foodUnsaved() = screenshots(
         name = "food-unsaved",
         screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),

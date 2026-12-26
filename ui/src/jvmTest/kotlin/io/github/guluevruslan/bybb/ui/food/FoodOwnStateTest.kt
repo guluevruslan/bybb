@@ -645,13 +645,13 @@ class FoodOwnStateTest {
             with(SaverScope { true }) { save(state) }
         }
         val values = assertNotNull(saved) as List<*>
-        assertEquals(25, values.size)
+        assertEquals(26, values.size)
         val restored = assertNotNull(FoodState.Saver.restore(values))
         assertEquals(state.own, restored.own)
         assertEquals(state.ownDish, restored.ownDish)
 
         // A saved list from before the waiting dish has it as null and keeps the product.
-        val older = values.dropLast(1)
+        val older = values.dropLast(2)
         val old = assertNotNull(FoodState.Saver.restore(older))
         assertEquals(state.own, old.own)
         assertNull(old.ownDish)
@@ -737,5 +737,80 @@ class FoodOwnStateTest {
         val oldEditor = assertNotNull(assertNotNull(FoodState.Saver.restore(oldValues)).own)
         assertEquals("", oldEditor.brand)
         assertNull(oldEditor.original?.brand)
+    }
+
+    @Test
+    fun mineStateResetsTogglesAndOpensTheCreatedBlock() {
+        val state = FoodState(screen = FoodScreen.SETTINGS)
+        state.changeMineQuery("кот")
+        state.toggleMine(OwnKind.PRODUCT)
+        state.toggleMine(OwnKind.DISH)
+        assertEquals("кот", state.mineQuery)
+        assertTrue(state.mineProductsOpen)
+        assertTrue(state.mineDishesOpen)
+
+        state.openMine()
+        assertEquals(FoodScreen.MINE, state.screen)
+        assertEquals("", state.mineQuery)
+        assertFalse(state.mineProductsOpen)
+        assertFalse(state.mineDishesOpen)
+
+        state.toggleMine(OwnKind.PRODUCT)
+        assertTrue(state.mineProductsOpen)
+        assertFalse(state.mineDishesOpen)
+        state.toggleMine(OwnKind.PRODUCT)
+        assertFalse(state.mineProductsOpen)
+
+        state.changeMineQuery("x".repeat(70))
+        assertEquals(60, state.mineQuery.length)
+
+        state.changeMineQuery("суп")
+        state.mineCreated(OwnKind.DISH)
+        assertEquals("", state.mineQuery)
+        assertTrue(state.mineDishesOpen)
+        assertFalse(state.mineProductsOpen)
+
+        state.changeMineQuery("сыр")
+        state.mineCreated(OwnKind.PRODUCT)
+        assertEquals("", state.mineQuery)
+        assertTrue(state.mineProductsOpen)
+        assertTrue(state.mineDishesOpen)
+
+        // Opening and closing an editor keeps the query and the open blocks.
+        state.toggleMine(OwnKind.DISH)
+        state.changeMineQuery("творог")
+        state.openOwnProduct(target = null, name = "")
+        state.closeOwn()
+        assertEquals("творог", state.mineQuery)
+        assertTrue(state.mineProductsOpen)
+        assertFalse(state.mineDishesOpen)
+    }
+
+    @Test
+    fun saverKeepsMineQueryAndOpenBlocksAndOlderListsUseDefaults() {
+        val state = FoodState(screen = FoodScreen.SETTINGS)
+        state.openMine()
+        state.changeMineQuery("кот")
+        state.toggleMine(OwnKind.PRODUCT)
+        state.toggleMine(OwnKind.DISH)
+
+        val saved = with(FoodState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val values = assertNotNull(saved) as List<*>
+        assertEquals(26, values.size)
+        assertEquals(listOf<Any>("кот", true, true), values[25])
+        val restored = assertNotNull(FoodState.Saver.restore(values))
+        assertEquals(FoodScreen.MINE, restored.screen)
+        assertEquals("кот", restored.mineQuery)
+        assertTrue(restored.mineProductsOpen)
+        assertTrue(restored.mineDishesOpen)
+
+        // A saved list from before the mine block restores the defaults.
+        val old = values.dropLast(1)
+        val oldRestored = assertNotNull(FoodState.Saver.restore(old))
+        assertEquals("", oldRestored.mineQuery)
+        assertFalse(oldRestored.mineProductsOpen)
+        assertFalse(oldRestored.mineDishesOpen)
     }
 }

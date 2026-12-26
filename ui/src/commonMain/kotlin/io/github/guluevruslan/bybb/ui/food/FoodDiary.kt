@@ -808,7 +808,7 @@ private fun MealBlock(
                                             withStyle(
                                                 TextStyle(color = colors.secondaryText).toSpanStyle(),
                                             ) {
-                                                append(" ${entry.amountText}")
+                                                append(if (brandAt != null) ", ${entry.amountText}" else " ${entry.amountText}")
                                             }
                                         }
                                     },

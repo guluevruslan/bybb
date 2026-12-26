@@ -8,6 +8,7 @@ import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.core.food.dishPartWeight
 import io.github.guluevruslan.bybb.core.food.eaten
+import io.github.guluevruslan.bybb.core.food.searchFood
 import io.github.guluevruslan.bybb.core.food.startAmount
 import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.EntryCounts
@@ -121,6 +122,16 @@ fun addOwnProductText(query: String, language: String): String {
     }
 }
 
+/** The action that creates an own dish from [query]: the name is a part of the label. */
+fun addOwnDishText(query: String, language: String): String {
+    val name = query.trim()
+    return when {
+        name.isEmpty() -> if (isRussian(language)) "Добавить своё блюдо" else "Add own dish"
+        isRussian(language) -> "Добавить своё блюдо «$name»"
+        else -> "Add own dish “$name”"
+    }
+}
+
 /** One row of "Own products and dishes". */
 data class MineRow(
     val id: String,
@@ -130,12 +141,27 @@ data class MineRow(
     val brand: String? = null,
 )
 
+/** One collapsible block of "Own products and dishes": products or dishes. */
+data class MineSection(
+    val kind: OwnKind,
+    val title: String,
+    val count: Int,
+    val expanded: Boolean,
+    val rows: List<MineRow>,
+    val addLabel: String,
+    val emptyText: String,
+)
+
 /** Everything the list "Own products and dishes" shows. */
 data class MineView(
     val parentTitle: String,
     val title: String,
     val emptyText: String,
-    val rows: List<MineRow>,
+    val query: String,
+    val searchPlaceholder: String,
+    val searching: Boolean,
+    val sections: List<MineSection>,
+    val nothingText: String,
     val addProductText: String,
     val addDishText: String,
 )
@@ -554,24 +580,42 @@ fun ownSearchView(
 }
 
 /** The subtitle of a product in "Own products and dishes". */
-fun productRowSubtitle(nutrients: Nutrients, language: String): String {
-    val ru = isRussian(language)
-    val kind = if (ru) "продукт" else "product"
-    return foodRowSubtitle(kind, nutrients, language)
+fun productRowSubtitle(nutrients: Nutrients, language: String): String =
+    foodRowSubtitle(nutrients, language)
+
+/** The subtitle of a dish without servings in "Own products and dishes". */
+fun dishRowSubtitle(nutrients: Nutrients, language: String): String =
+    foodRowSubtitle(nutrients, language)
+
+/**
+ * The subtitle of a dish in "Own products and dishes": one part with its grams when the
+ * dish has servings, otherwise the values per 100 g.
+ */
+fun dishRowSubtitle(dish: Dish, language: String): String {
+    val nutrients = runCatching { dish.nutrients }.getOrNull() ?: return ""
+    val start = dishStartLog(dish)
+    val part = start.units.firstOrNull { it.kind == FoodUnitKind.PART }
+        ?.takeIf { start.unit == FoodUnitKind.PART }
+    if (part != null) {
+        val amountText = foodAmountText(
+            amount = start.amount,
+            unitKind = start.unit,
+            units = start.units,
+            language = language,
+            unitAmount = start.unitAmount,
+            unitWeighted = start.unitWeighted,
+        )
+        val kcal = kcalText(eaten(nutrients, part.amount).kcalRounded(), language)
+        return "$amountText: $kcal"
+    }
+    return foodRowSubtitle(nutrients, language)
 }
 
-/** The subtitle of a dish in "Own products and dishes". */
-fun dishRowSubtitle(nutrients: Nutrients, language: String): String {
-    val ru = isRussian(language)
-    val kind = if (ru) "блюдо" else "dish"
-    return foodRowSubtitle(kind, nutrients, language)
-}
-
-private fun foodRowSubtitle(kind: String, nutrients: Nutrients, language: String): String {
+private fun foodRowSubtitle(nutrients: Nutrients, language: String): String {
     val ru = isRussian(language)
     val per100 = if (ru) "на 100 г" else "per 100 g"
     val kcal = kcalText(kcalRounded(nutrients.kcal), language)
-    val head = "$kind, $per100 $kcal"
+    val head = "$per100: $kcal"
     val protein = nutrients.protein
     val fat = nutrients.fat
     val carbs = nutrients.carbs
@@ -604,15 +648,75 @@ fun mineRows(products: List<OwnProduct>, dishes: List<Dish>, language: String): 
             id = dish.id,
             kind = OwnKind.DISH,
             title = dish.name,
-            subtitle = dishRowSubtitle(nutrients, language),
+            subtitle = dishRowSubtitle(dish, language),
         )
     }
     return rows.sortedWith(compareBy({ it.title.lowercase() }, { it.id }))
 }
 
-/** The list "Own products and dishes" as its screen shows it. */
-fun mineView(products: List<OwnProduct>, dishes: List<Dish>, language: String): MineView {
+private fun mineSection(
+    kind: OwnKind,
+    rows: List<MineRow>,
+    expanded: Boolean,
+    language: String,
+): MineSection {
     val ru = isRussian(language)
+    return MineSection(
+        kind = kind,
+        title = when (kind) {
+            OwnKind.PRODUCT -> if (ru) "Продукты" else "Products"
+            OwnKind.DISH -> if (ru) "Блюда" else "Dishes"
+        },
+        count = rows.size,
+        expanded = expanded,
+        rows = rows,
+        addLabel = when (kind) {
+            OwnKind.PRODUCT -> if (ru) "Добавить продукт" else "Add product"
+            OwnKind.DISH -> if (ru) "Добавить блюдо" else "Add dish"
+        },
+        emptyText = if (ru) "Пока ничего" else "Nothing yet",
+    )
+}
+
+/**
+ * The list "Own products and dishes" as its screen shows it. Without a query both blocks
+ * are shown, products first, with the open state of the blocks; a query searches own
+ * products and dishes and shows only the blocks with matches.
+ */
+fun mineView(
+    products: List<OwnProduct>,
+    dishes: List<Dish>,
+    language: String,
+    query: String = "",
+    productsOpen: Boolean = false,
+    dishesOpen: Boolean = false,
+): MineView {
+    val ru = isRussian(language)
+    val searching = query.isNotBlank()
+    val allRows = mineRows(products, dishes, language)
+    val productRows = allRows.filter { it.kind == OwnKind.PRODUCT }
+    val dishRows = allRows.filter { it.kind == OwnKind.DISH }
+    val sections: List<MineSection>
+    if (searching) {
+        val ownEntries = foodEntries(language, products, dishes).filter { it.own }
+        val byId = allRows.associateBy { it.id }
+        val matched = searchFood(ownEntries, query).mapNotNull { entry -> byId[entry.ref] }
+        val matchedProducts = matched.filter { it.kind == OwnKind.PRODUCT }
+        val matchedDishes = matched.filter { it.kind == OwnKind.DISH }
+        sections = buildList {
+            if (matchedProducts.isNotEmpty()) {
+                add(mineSection(OwnKind.PRODUCT, matchedProducts, expanded = true, language = language))
+            }
+            if (matchedDishes.isNotEmpty()) {
+                add(mineSection(OwnKind.DISH, matchedDishes, expanded = true, language = language))
+            }
+        }
+    } else {
+        sections = listOf(
+            mineSection(OwnKind.PRODUCT, productRows, expanded = productsOpen, language = language),
+            mineSection(OwnKind.DISH, dishRows, expanded = dishesOpen, language = language),
+        )
+    }
     return MineView(
         parentTitle = if (ru) "Настройка питания" else "Nutrition settings",
         title = if (ru) "Свои продукты и блюда" else "Own products and dishes",
@@ -623,9 +727,21 @@ fun mineView(products: List<OwnProduct>, dishes: List<Dish>, language: String): 
             "Your products and dishes will be here. A product is set by calories or macros per 100 g. " +
                 "A dish is made of products and logged in grams."
         },
-        rows = mineRows(products, dishes, language),
-        addProductText = if (ru) "Свой продукт" else "Own product",
-        addDishText = if (ru) "Своё блюдо" else "Own dish",
+        query = query,
+        searchPlaceholder = if (ru) "Найти среди своих" else "Search your own",
+        searching = searching,
+        sections = sections,
+        nothingText = if (ru) "Среди своих ничего нет" else "Nothing among your own",
+        addProductText = if (searching) {
+            addOwnProductText(query, language)
+        } else {
+            if (ru) "Свой продукт" else "Own product"
+        },
+        addDishText = if (searching) {
+            addOwnDishText(query, language)
+        } else {
+            if (ru) "Своё блюдо" else "Own dish"
+        },
     )
 }
 

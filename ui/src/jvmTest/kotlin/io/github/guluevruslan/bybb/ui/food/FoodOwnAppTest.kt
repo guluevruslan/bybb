@@ -288,6 +288,9 @@ class FoodOwnAppTest {
             clock.settle(scene)
         }
 
+        /** Opens the collapsible block whose heading starts with [title]. */
+        fun openBlock(title: String) = clickClickableContaining(title)
+
         /** Taps the side chip whose merged node carries exactly this label. */
         fun clickChip(text: String) {
             waitUntil {
@@ -508,6 +511,7 @@ class FoodOwnAppTest {
         val state = startMine(food)
         val h = Harness(food, state)
         try {
+            h.openBlock("Продукты")
             h.waitForTextContaining("Творог домашний")
             h.clickClickableContaining("Творог домашний")
             h.waitForDesc("Белки, число")
@@ -583,6 +587,7 @@ class FoodOwnAppTest {
         val state = startMine(food)
         val h = Harness(food, state, language = "en")
         try {
+            h.openBlock("Products")
             h.waitForTextContaining("Homemade curd")
             h.clickClickableContaining("Homemade curd")
             h.waitForDesc("Protein, number")
@@ -631,7 +636,7 @@ class FoodOwnAppTest {
             val list = Harness(listFood, startMine(listFood))
             try {
                 list.waitForTextContaining("Здесь будут ваши продукты и блюда.")
-                list.clickText("Свой продукт")
+                list.clickDesc("Добавить продукт")
                 list.waitForDesc("Название продукта")
                 list.waitForDesc("Белки, число")
                 assertFalse(list.hasDesc("Калории, число"))
@@ -646,7 +651,7 @@ class FoodOwnAppTest {
             val dish = Harness(dishFood, startMine(dishFood))
             try {
                 dish.waitForTextContaining("Здесь будут ваши продукты и блюда.")
-                dish.clickText("Своё блюдо")
+                dish.clickDesc("Добавить блюдо")
                 dish.waitForDesc("Название блюда")
                 dish.clickText("Продукт")
                 dish.waitForDesc("Поиск продукта")
@@ -669,6 +674,7 @@ class FoodOwnAppTest {
             )
             val existing = Harness(existingFood, startMine(existingFood))
             try {
+                existing.openBlock("Продукты")
                 existing.waitForTextContaining("Кефир")
                 existing.clickClickableContaining("Кефир")
                 existing.waitForDesc("Калории, число")
@@ -686,7 +692,7 @@ class FoodOwnAppTest {
         try {
             h.waitForTextContaining("Здесь будут ваши продукты и блюда.")
             h.waitForText("Свои продукты и блюда")
-            h.clickText("Свой продукт")
+            h.clickDesc("Добавить продукт")
             h.waitForDesc("Название продукта")
             h.setField("Название продукта", "Творог")
             h.setField("Белки, число", "14")
@@ -697,7 +703,10 @@ class FoodOwnAppTest {
             assertEquals(listOf("saveProduct:Творог:1490:140:90:30"), food.calls)
             assertTrue(h.messages.isEmpty())
             h.waitUntil { state.own == null }
-            h.waitForTextContaining("продукт, на 100 г 149\u00A0ккал, Б 14 Ж 9 У 3")
+            assertTrue(state.mineProductsOpen)
+            assertFalse(state.mineDishesOpen)
+            // The created product opens the products block and shows its row there.
+            h.waitForTextContaining("на 100 г: 149\u00A0ккал, Б 14 Ж 9 У 3")
         } finally {
             h.close()
         }
@@ -732,7 +741,7 @@ class FoodOwnAppTest {
         val h = Harness(food, state)
         try {
             h.waitForTextContaining("Здесь будут ваши продукты и блюда.")
-            h.clickText("Свой продукт")
+            h.clickDesc("Добавить продукт")
             h.waitForDesc("Название продукта")
             h.setField("Название продукта", "Хлеб")
             h.setField("Белки, число", "80")
@@ -768,6 +777,7 @@ class FoodOwnAppTest {
             val state = startMine(food)
             val h = Harness(food, state)
             try {
+                h.openBlock("Продукты")
                 h.waitForTextContaining("Творог домашний")
                 h.clickClickableContaining("Творог домашний")
                 h.waitForDesc("Белки, число")
@@ -809,6 +819,7 @@ class FoodOwnAppTest {
         val state = startMine(food)
         val h = Harness(food, state)
         try {
+            h.openBlock("Продукты")
             h.waitForTextContaining("Творог домашний")
             h.clickClickableContaining("Творог домашний")
             h.setField("Белки, число", "17")
@@ -840,6 +851,7 @@ class FoodOwnAppTest {
         val state = startMine(food)
         val h = Harness(food, state)
         try {
+            h.openBlock("Продукты")
             h.waitForTextContaining("Творог домашний")
             h.clickClickableContaining("Творог домашний")
             h.waitForDesc("Название продукта")
@@ -861,6 +873,7 @@ class FoodOwnAppTest {
         val emptyState = startMine(emptyFood)
         val h2 = Harness(emptyFood, emptyState)
         try {
+            h2.openBlock("Продукты")
             h2.waitForTextContaining("Творог домашний")
             h2.clickClickableContaining("Творог домашний")
             h2.setField("Белки, число", "17")
@@ -883,6 +896,7 @@ class FoodOwnAppTest {
         val state = startMine(food)
         val h = Harness(food, state)
         try {
+            h.openBlock("Продукты")
             h.waitForTextContaining("Творог домашний")
             h.clickClickableContaining("Творог домашний")
             h.waitForText("Удалить продукт")
@@ -913,6 +927,7 @@ class FoodOwnAppTest {
         val state = startMine(food)
         val h = Harness(food, state)
         try {
+            h.openBlock("Продукты")
             h.waitForTextContaining("Творог домашний")
             h.clickClickableContaining("Творог домашний")
             h.waitForDesc("Белки, число")
@@ -990,7 +1005,7 @@ class FoodOwnAppTest {
         val h = Harness(food, state)
         try {
             h.waitForTextContaining("Здесь будут ваши продукты и блюда.")
-            h.clickText("Своё блюдо")
+            h.clickDesc("Добавить блюдо")
             h.waitForDesc("Название блюда")
             h.setField("Название блюда", "Плов")
 
@@ -1035,7 +1050,7 @@ class FoodOwnAppTest {
                 listOf("saveDish:Плов:2000:chicken-breast-raw:1000"),
                 food.calls,
             )
-            h.waitForTextContaining("блюдо, на 100 г 60\u00A0ккал, Б 11 Ж 1 У 0")
+            h.waitForTextContaining("на 100 г: 60\u00A0ккал, Б 11 Ж 1 У 0")
         } finally {
             h.close()
         }
@@ -1175,7 +1190,7 @@ class FoodOwnAppTest {
         val h = Harness(food, state)
         try {
             h.waitForTextContaining("Здесь будут ваши продукты и блюда.")
-            h.clickText("Своё блюдо")
+            h.clickDesc("Добавить блюдо")
             h.waitForDesc("Название блюда")
             h.setField("Название блюда", "Салат")
 
@@ -1232,7 +1247,7 @@ class FoodOwnAppTest {
         try {
             val paste = assertNotNull(FoodBase.find("tomato-paste"))
             h.waitForTextContaining("Здесь будут ваши продукты и блюда.")
-            h.clickText("Своё блюдо")
+            h.clickDesc("Добавить блюдо")
             h.waitForDesc("Название блюда")
             h.setField("Название блюда", "Соус")
             h.clickText("Продукт")
@@ -1272,6 +1287,7 @@ class FoodOwnAppTest {
         val state = startMine(food)
         val h = Harness(food, state)
         try {
+            h.openBlock("Блюда")
             h.waitForTextContaining("Яйца")
             h.clickClickableContaining("Яйца")
             h.waitForDesc("Готовый вес, число")
@@ -1296,6 +1312,7 @@ class FoodOwnAppTest {
         val nameState = startMine(nameFood)
         val h2 = Harness(nameFood, nameState)
         try {
+            h2.openBlock("Блюда")
             h2.waitForTextContaining("Яйца")
             h2.clickClickableContaining("Яйца")
             h2.waitForDesc("Название блюда")
@@ -1320,6 +1337,7 @@ class FoodOwnAppTest {
         val state = startMine(food)
         val h = Harness(food, state)
         try {
+            h.openBlock("Продукты")
             h.waitForTextContaining("Творог домашний")
             h.clickClickableContaining("Творог домашний")
             h.waitForDesc("Белки, число")
@@ -1342,7 +1360,7 @@ class FoodOwnAppTest {
         val h = Harness(food, state)
         try {
             h.waitForTextContaining("Здесь будут ваши продукты и блюда.")
-            h.clickText("Свой продукт")
+            h.clickDesc("Добавить продукт")
             h.waitForDesc("Название продукта")
             h.setField("Название продукта", "Кекс")
             h.setField("Белки, число", "10")
@@ -1406,7 +1424,7 @@ class FoodOwnAppTest {
         val h = Harness(food, state)
         try {
             h.waitForTextContaining("Здесь будут ваши продукты и блюда.")
-            h.clickText("Своё блюдо")
+            h.clickDesc("Добавить блюдо")
             h.waitForDesc("Название блюда")
             h.clickText("Продукт")
             h.waitForDesc("Поиск продукта")
@@ -1439,6 +1457,7 @@ class FoodOwnAppTest {
         val state = startMine(food)
         val h = Harness(food, state)
         try {
+            h.openBlock("Продукты")
             h.waitForTextContaining("Творог домашний")
             h.clickClickableContaining("Творог домашний")
             h.waitForDesc("Белки, число")
@@ -1480,7 +1499,7 @@ class FoodOwnAppTest {
         val h = Harness(food, state)
         try {
             h.waitForTextContaining("Здесь будут ваши продукты и блюда.")
-            h.clickText("Своё блюдо")
+            h.clickDesc("Добавить блюдо")
             h.waitForDesc("Название блюда")
             h.setField("Название блюда", "Борщ")
 
@@ -1565,7 +1584,7 @@ class FoodOwnAppTest {
         val h = Harness(food, state)
         try {
             h.waitForTextContaining("Здесь будут ваши продукты и блюда.")
-            h.clickText("Своё блюдо")
+            h.clickDesc("Добавить блюдо")
             h.waitForDesc("Название блюда")
             h.setField("Название блюда", "Борщ")
             h.clickText("Продукт")
@@ -1609,7 +1628,7 @@ class FoodOwnAppTest {
         val h = Harness(food, state)
         try {
             h.waitForTextContaining("Здесь будут ваши продукты и блюда.")
-            h.clickText("Своё блюдо")
+            h.clickDesc("Добавить блюдо")
             h.waitForDesc("Название блюда")
             h.setField("Название блюда", "Борщ")
             h.clickText("Продукт")
@@ -1695,6 +1714,7 @@ class FoodOwnAppTest {
             h.waitForTextContaining("Завтрак")
             h.clickClickableContaining("Завтрак")
             h.waitForTextContaining("Кетчуп Heinz")
+            h.waitForTextContaining("Кетчуп Heinz, 100\u00A0г")
             assertTrue(
                 h.scene.dnodes().none { it.ddesc() == "свой продукт" && visible(it) },
                 "The diary line itself has no own mark",
@@ -1755,6 +1775,155 @@ class FoodOwnAppTest {
             h.waitForDesc("Название продукта")
             h.setField("Название продукта", "Кетчуп\r\nHeinz\nкрасный")
             assertEquals("Кетчуп Heinz красный", h.fieldText("Название продукта"))
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun mineListStartsWithBothBlocksClosed() = withLocale(ru) {
+        val food = FakeOwn()
+        food.productsFlow.value = listOf(curd)
+        food.dishesFlow.value = listOf(eggDish)
+        val h = Harness(food, startMine(food))
+        try {
+            h.waitForText("Продукты 1")
+            h.waitForText("Блюда 1")
+            h.waitForDesc("Поиск среди своих")
+            assertFalse(h.hasTextContaining("Творог домашний"))
+            assertFalse(h.hasTextContaining("Яйца"))
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun mineBlockStaysOpenAfterEditingARow() = withLocale(ru) {
+        val food = FakeOwn()
+        food.productsFlow.value = listOf(curd)
+        val state = startMine(food)
+        val h = Harness(food, state)
+        try {
+            h.openBlock("Продукты")
+            h.waitForTextContaining("Творог домашний")
+            h.clickClickableContaining("Творог домашний")
+            h.waitForDesc("Белки, число")
+            assertTrue(state.mineProductsOpen)
+            assertFalse(state.mineDishesOpen)
+            assertTrue(state.back())
+            h.clock.settle(h.scene)
+            h.waitUntil { state.own == null }
+            assertTrue(state.mineProductsOpen)
+            h.waitForTextContaining("Творог домашний")
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun minePlusOpensTheEditorOfItsKindWithoutToggling() = withLocale(ru) {
+        val food = FakeOwn()
+        food.productsFlow.value = listOf(curd)
+        val state = startMine(food)
+        val h = Harness(food, state)
+        try {
+            h.waitForDesc("Добавить продукт")
+            h.clickDesc("Добавить продукт")
+            h.waitForDesc("Название продукта")
+            assertEquals(OwnKind.PRODUCT, state.own?.kind)
+            assertEquals("", state.own?.name)
+            assertFalse(state.mineProductsOpen)
+            assertFalse(state.mineDishesOpen)
+            // Closing the untouched editor leaves the block closed.
+            assertTrue(state.back())
+            h.clock.settle(h.scene)
+            h.waitUntil { state.own == null }
+            assertFalse(state.mineProductsOpen)
+            assertFalse(h.hasTextContaining("Творог домашний"))
+
+            h.clickDesc("Добавить блюдо")
+            h.waitForDesc("Название блюда")
+            assertEquals(OwnKind.DISH, state.own?.kind)
+            assertFalse(state.mineDishesOpen)
+            assertTrue(state.back())
+            h.clock.settle(h.scene)
+            h.waitUntil { state.own == null }
+            h.waitForText("Продукты 1")
+            h.waitForText("Блюда 0")
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun mineSearchShowsMatchesOfBothKinds() = withLocale(ru) {
+        val food = FakeOwn()
+        val branded = OwnProduct(
+            id = "own:1",
+            name = "Кетчуп",
+            nutrients = Nutrients(1010, 10, 1, 274),
+            brand = "Heinz",
+        )
+        val sauce = Dish(
+            id = "dish:1",
+            name = "Соус с кетчупом",
+            parts = listOf(DishPart("own:1", "Кетчуп Heinz", 1000, Nutrients(1010, 10, 1, 274))),
+        )
+        food.productsFlow.value = listOf(branded)
+        food.dishesFlow.value = listOf(sauce)
+        val state = startMine(food)
+        val h = Harness(food, state)
+        try {
+            h.waitForDesc("Поиск среди своих")
+            h.setField("Поиск среди своих", "кетчуп")
+            h.waitForText("Продукты 1")
+            h.waitForText("Блюда 1")
+            h.waitForTextContaining("Кетчуп Heinz")
+            h.waitForTextContaining("Соус с кетчупом")
+            assertTrue(
+                h.scene.dnodes().none {
+                    it.dtext() == "Продукты 1" && SemanticsActions.OnClick in it.config && visible(it)
+                },
+                "A searching heading is not clickable",
+            )
+
+            // By brand only the product matches.
+            h.setField("Поиск среди своих", "heinz")
+            h.waitForText("Продукты 1")
+            h.waitUntil { !h.hasText("Блюда 1") }
+            h.waitForTextContaining("Кетчуп Heinz")
+            h.waitUntil { !h.hasTextContaining("Соус с кетчупом") }
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun mineSearchNothingFoundOffersBothActionsWithTheTypedName() = withLocale(ru) {
+        val food = FakeOwn()
+        food.productsFlow.value = listOf(curd)
+        val state = startMine(food)
+        val h = Harness(food, state)
+        try {
+            h.waitForDesc("Поиск среди своих")
+            h.setField("Поиск среди своих", "кекс")
+            h.waitForText("Среди своих ничего нет")
+            h.waitForText("Добавить свой продукт «кекс»")
+            h.waitForText("Добавить своё блюдо «кекс»")
+            assertFalse(h.hasText("Продукты 1"))
+            assertFalse(h.hasText("Блюда 1"))
+
+            h.clickText("Добавить своё блюдо «кекс»")
+            h.waitForDesc("Название блюда")
+            assertEquals("кекс", h.fieldText("Название блюда"))
+            assertTrue(state.back())
+            h.waitForText("Сохранить изменения?")
+            h.clickText("Не сохранять")
+            h.waitUntil { state.own == null }
+
+            h.clickText("Добавить свой продукт «кекс»")
+            h.waitForDesc("Название продукта")
+            assertEquals("кекс", h.fieldText("Название продукта"))
         } finally {
             h.close()
         }

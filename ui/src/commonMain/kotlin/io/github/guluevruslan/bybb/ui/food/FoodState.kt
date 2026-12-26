@@ -86,6 +86,9 @@ class FoodState(
     diaryBackToTotals: Boolean = false,
     diaryFromCalendar: Boolean = false,
     foodCalendar: FoodCalendarUi = FoodCalendarUi(),
+    mineQuery: String = "",
+    mineProductsOpen: Boolean = false,
+    mineDishesOpen: Boolean = false,
 ) {
     /** The board chosen by the user; null shows the first entry or the diary by the mode. */
     var screen: FoodScreen? by mutableStateOf(screen)
@@ -182,6 +185,18 @@ class FoodState(
 
     /** The month and selected day of the nutrition calendar. */
     var foodCalendar: FoodCalendarUi by mutableStateOf(foodCalendar)
+        private set
+
+    /** The search text of "Own products and dishes". */
+    var mineQuery: String by mutableStateOf(mineQuery)
+        private set
+
+    /** True when the products block of "Own products and dishes" is open. */
+    var mineProductsOpen: Boolean by mutableStateOf(mineProductsOpen)
+        private set
+
+    /** True when the dishes block of "Own products and dishes" is open. */
+    var mineDishesOpen: Boolean by mutableStateOf(mineDishesOpen)
         private set
 
     /** True while a write is in flight; a second tap must not write again. */
@@ -625,7 +640,31 @@ class FoodState(
     /** Opens the list "Own products and dishes" from the nutrition settings. */
     fun openMine() {
         if (screen != FoodScreen.SETTINGS || own != null) return
+        mineQuery = ""
+        mineProductsOpen = false
+        mineDishesOpen = false
         screen = FoodScreen.MINE
+    }
+
+    fun changeMineQuery(text: String) {
+        mineQuery = text.take(SEARCH_MAX_LENGTH)
+    }
+
+    /** Opens or closes the block of [kind] in "Own products and dishes". */
+    fun toggleMine(kind: OwnKind) {
+        when (kind) {
+            OwnKind.PRODUCT -> mineProductsOpen = !mineProductsOpen
+            OwnKind.DISH -> mineDishesOpen = !mineDishesOpen
+        }
+    }
+
+    /** Opens the block of a food just created and clears the search. */
+    fun mineCreated(kind: OwnKind) {
+        mineQuery = ""
+        when (kind) {
+            OwnKind.PRODUCT -> mineProductsOpen = true
+            OwnKind.DISH -> mineDishesOpen = true
+        }
     }
 
     /** Closes the open editor; a product above a dish returns to that dish instead. */
@@ -1703,6 +1742,7 @@ class FoodState(
             ),
         ),
         saveOwn(ownDish),
+        arrayListOf(mineQuery, mineProductsOpen, mineDishesOpen),
     )
 
     companion object {
@@ -1749,6 +1789,7 @@ class FoodState(
                 ?.mapNotNull { it as? String }
                 .orEmpty()
             val extras = decodeFoodExtras(values.getOrNull(23))
+            val mine = values.getOrNull(25) as? List<*>
             return FoodState(
                 screen = screen,
                 mealsOrigin = origin,
@@ -1776,6 +1817,9 @@ class FoodState(
                 diaryBackToTotals = extras.diaryBackToTotals,
                 diaryFromCalendar = extras.diaryFromCalendar,
                 foodCalendar = extras.calendar,
+                mineQuery = mine?.getOrNull(0) as? String ?: "",
+                mineProductsOpen = mine?.getOrNull(1) as? Boolean ?: false,
+                mineDishesOpen = mine?.getOrNull(2) as? Boolean ?: false,
             )
         }
     }
