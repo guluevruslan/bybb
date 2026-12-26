@@ -138,6 +138,12 @@ class BackupRepositoryTest {
                 "INSERT INTO setting (\"key\", \"value\") VALUES ('reminders_checked_at', '1000')",
             )
             conn.exec(
+                "INSERT INTO setting (\"key\", \"value\") VALUES ('intake_snoozes', '2026-01-02|08:30|1000')",
+            )
+            conn.exec(
+                "INSERT INTO setting (\"key\", \"value\") VALUES ('intake_checked_at', '2000')",
+            )
+            conn.exec(
                 "INSERT INTO body_record (metric, day, value) VALUES ('WEIGHT', 20500, 75500)",
             )
             conn.exec(
@@ -377,6 +383,8 @@ class BackupRepositoryTest {
                 conn.exec("DELETE FROM workout WHERE id = 'w-run'")
                 conn.exec("DELETE FROM setting WHERE \"key\" = 'notifications_asked'")
                 conn.exec("UPDATE setting SET \"value\" = '9999' WHERE \"key\" = 'reminders_checked_at'")
+                conn.exec("UPDATE setting SET \"value\" = '2026-03-04|09:00|5000' WHERE \"key\" = 'intake_snoozes'")
+                conn.exec("UPDATE setting SET \"value\" = '8888' WHERE \"key\" = 'intake_checked_at'")
                 conn.exec("UPDATE setting SET \"value\" = '120' WHERE \"key\" = 'rest_seconds'")
             }
 
@@ -392,6 +400,8 @@ class BackupRepositoryTest {
             assertNotNull(db.workoutDao().set("ws1"))
             assertNull(db.settingDao().value("notifications_asked"))
             assertEquals("9999", db.settingDao().value("reminders_checked_at"))
+            assertEquals("2026-03-04|09:00|5000", db.settingDao().value("intake_snoozes"))
+            assertEquals("8888", db.settingDao().value("intake_checked_at"))
             assertEquals("90", db.settingDao().value("rest_seconds"))
         } finally {
             db.close()

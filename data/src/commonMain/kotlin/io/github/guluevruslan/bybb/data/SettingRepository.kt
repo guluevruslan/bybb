@@ -1,20 +1,39 @@
 package io.github.guluevruslan.bybb.data
 
+import io.github.guluevruslan.bybb.core.intake.IntakeReminderSettings
+import io.github.guluevruslan.bybb.core.intake.IntakeSnooze
+import io.github.guluevruslan.bybb.core.intake.IntakeSlot
+import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 internal object SettingKeys {
     const val NOTIFICATIONS_ASKED = "notifications_asked"
     const val REMINDERS_CHECKED_AT = "reminders_checked_at"
+    const val INTAKE_REMINDERS = "intake_reminders"
+    const val INTAKE_REMINDER_MODE = "intake_reminder_mode"
+    const val INTAKE_COURSE = "intake_course"
+    const val INTAKE_SNOOZES = "intake_snoozes"
+    const val INTAKE_CHECKED_AT = "intake_checked_at"
     const val REST_SECONDS = "rest_seconds"
     const val EXTEND_SECONDS = "extend_seconds"
     const val WEIGHT_STEP_GRAMS = "weight_step_grams"
     const val PREP_SECONDS = "prep_seconds"
     const val THEME = "theme"
+
+    /** Settings that belong to the device and are kept when a backup is restored. */
+    val DEVICE_KEYS = listOf(
+        NOTIFICATIONS_ASKED,
+        REMINDERS_CHECKED_AT,
+        INTAKE_SNOOZES,
+        INTAKE_CHECKED_AT,
+    )
 }
 
 class SettingRepository(database: BybbDatabase) {
@@ -37,6 +56,18 @@ class SettingRepository(database: BybbDatabase) {
                 weightStepGrams = AppSettings.weightStepGramsOr(values[SettingKeys.WEIGHT_STEP_GRAMS]),
                 prepSeconds = AppSettings.prepSecondsOr(values[SettingKeys.PREP_SECONDS]),
                 theme = AppSettings.themeOr(values[SettingKeys.THEME]),
+            )
+        }
+        .distinctUntilChanged()
+
+    /** Intake reminder settings; missing, broken or out-of-range values read as defaults. */
+    val intakeReminders: Flow<IntakeReminderSettings> = settingDao.all()
+        .map { rows ->
+            val values = rows.associate { it.key to it.value }
+            IntakeReminderSettings(
+                on = flagOr(values[SettingKeys.INTAKE_REMINDERS], default = true),
+                mode = reminderModeOr(values[SettingKeys.INTAKE_REMINDER_MODE]),
+                course = flagOr(values[SettingKeys.INTAKE_COURSE], default = true),
             )
         }
         .distinctUntilChanged()
@@ -97,5 +128,98 @@ class SettingRepository(database: BybbDatabase) {
                 value = at.toEpochMilliseconds().toString(),
             ),
         )
+    }
+
+    suspend fun setIntakeRemindersOn(on: Boolean) {
+        settingDao.put(SettingEntity(SettingKeys.INTAKE_REMINDERS, if (on) "1" else "0"))
+    }
+
+    suspend fun setIntakeReminderMode(mode: ReminderMode) {
+        val value = when (mode) {
+            ReminderMode.Once -> "once"
+            is ReminderMode.Repeat -> mode.minutes.toString()
+        }
+        settingDao.put(SettingEntity(SettingKeys.INTAKE_REMINDER_MODE, value))
+    }
+
+    suspend fun setCourseNoticesOn(on: Boolean) {
+        settingDao.put(SettingEntity(SettingKeys.INTAKE_COURSE, if (on) "1" else "0"))
+    }
+
+    suspend fun intakeSnoozes(): List<IntakeSnooze> {
+        val raw = settingDao.value(SettingKeys.INTAKE_SNOOZES) ?: return emptyList()
+        return raw.split('\n').mapNotNull { line -> parseSnooze(line) }
+    }
+
+    suspend fun setIntakeSnoozes(snoozes: List<IntakeSnooze>) {
+        settingDao.put(
+            SettingEntity(
+                key = SettingKeys.INTAKE_SNOOZES,
+                value = snoozes.joinToString("\n") { formatSnooze(it) },
+            ),
+        )
+    }
+
+    suspend fun intakeCheckedAt(): Instant? {
+        val millis = settingDao.value(SettingKeys.INTAKE_CHECKED_AT)?.toLongOrNull() ?: return null
+        return try {
+            Instant.fromEpochMilliseconds(millis)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+    suspend fun setIntakeCheckedAt(at: Instant) {
+        settingDao.put(
+            SettingEntity(
+                key = SettingKeys.INTAKE_CHECKED_AT,
+                value = at.toEpochMilliseconds().toString(),
+            ),
+        )
+    }
+
+    private fun flagOr(value: String?, default: Boolean): Boolean = when (value) {
+        "1" -> true
+        "0" -> false
+        else -> default
+    }
+
+    private fun reminderModeOr(value: String?): ReminderMode {
+        if (value == null || value == "once") return ReminderMode.Once
+        val minutes = value.toIntOrNull() ?: return ReminderMode.Once
+        return try {
+            ReminderMode.Repeat(minutes)
+        } catch (_: IllegalArgumentException) {
+            ReminderMode.Once
+        }
+    }
+
+    private fun parseSnooze(line: String): IntakeSnooze? {
+        val parts = line.split('|')
+        if (parts.size != 3) return null
+        val day = try {
+            LocalDate.parse(parts[0])
+        } catch (_: Exception) {
+            return null
+        }
+        val time = try {
+            LocalTime.parse(parts[1])
+        } catch (_: Exception) {
+            return null
+        }
+        val millis = parts[2].toLongOrNull() ?: return null
+        val until = try {
+            Instant.fromEpochMilliseconds(millis)
+        } catch (_: Exception) {
+            return null
+        }
+        return IntakeSnooze(IntakeSlot(day, time), until)
+    }
+
+    private fun formatSnooze(snooze: IntakeSnooze): String {
+        val time = snooze.slot.time
+        val hour = time.hour.toString().padStart(2, '0')
+        val minute = time.minute.toString().padStart(2, '0')
+        return "${snooze.slot.day}|$hour:$minute|${snooze.until.toEpochMilliseconds()}"
     }
 }

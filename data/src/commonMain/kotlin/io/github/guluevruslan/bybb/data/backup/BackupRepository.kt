@@ -333,9 +333,9 @@ private val FILTERED_TABLES = setOf("setting", "workout", "workout_item", "worko
 private suspend fun PooledConnection.deleteTable(table: String) {
     val tableSql = quoteIdentifier(table)
     if (table == "setting") {
-        val keys = listOf(SettingKeys.NOTIFICATIONS_ASKED, SettingKeys.REMINDERS_CHECKED_AT)
         val keyExclusion =
-            "${quoteIdentifier("key")} NOT IN (${keys.joinToString(", ") { quoteString(it) }})"
+            "${quoteIdentifier("key")} NOT IN (" +
+                SettingKeys.DEVICE_KEYS.joinToString(", ") { quoteString(it) } + ")"
         executePrepared("DELETE FROM $tableSql WHERE $keyExclusion")
     } else {
         executePrepared("DELETE FROM $tableSql")
@@ -346,9 +346,9 @@ private suspend fun PooledConnection.insertTable(table: String, columns: List<St
     val tableSql = quoteIdentifier(table)
     val columnList = columns.joinToString(", ") { quoteIdentifier(it) }
     if (table == "setting") {
-        val keys = listOf(SettingKeys.NOTIFICATIONS_ASKED, SettingKeys.REMINDERS_CHECKED_AT)
         val keyExclusion =
-            "${quoteIdentifier("key")} NOT IN (${keys.joinToString(", ") { quoteString(it) }})"
+            "${quoteIdentifier("key")} NOT IN (" +
+                SettingKeys.DEVICE_KEYS.joinToString(", ") { quoteString(it) } + ")"
         executePrepared(
             "INSERT INTO $tableSql ($columnList) " +
                 "SELECT $columnList FROM backup.$tableSql WHERE $keyExclusion",
