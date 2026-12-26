@@ -317,6 +317,11 @@ export) and App (lock, notifications, language, theme).
 
 ### Navigation
 
+- The three root screens (Workouts, Nutrition, Calendar) have a large title and no back label: the bottom bar moves
+  between them. Each of them has a gear in the top right corner that opens the same Settings. The back label in Settings is
+  the screen they were opened from, and back returns there with its state kept.
+- Nutrition also keeps the sliders ("Norm and plan") for its own setup. The export of workouts is a text action at the end of
+  the workout calendar.
 - Two different things with two different names. A **program** is a reusable plan: "New program" creates it, and
   "Add exercises" on its screen changes it. A **workout** is one session: "Start workout" on a program begins it. An
   exercise added during a workout goes only into that workout; the program does not change.
