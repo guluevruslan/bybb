@@ -200,6 +200,8 @@ class FoodAddMappingTest {
         )
         assertTrue(nothing.notFound)
         assertTrue(nothing.results.isEmpty())
+        assertEquals("Добавить свой продукт «щщщ»", nothing.addOwnText)
+        assertEquals("Добавить свой продукт «rice»", foundView.addOwnText)
 
         val pending = foodAddView(
             day = today,

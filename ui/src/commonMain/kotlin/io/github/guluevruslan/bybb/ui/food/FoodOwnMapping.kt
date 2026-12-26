@@ -96,7 +96,18 @@ data class OwnSearchView(
     val searchDescription: String,
     val rows: List<OwnSearchRow>,
     val empty: Boolean,
+    val addText: String,
 )
+
+/** The action that creates an own product from [query]: the name is a part of the label. */
+fun addOwnProductText(query: String, language: String): String {
+    val name = query.trim()
+    return when {
+        name.isEmpty() -> if (isRussian(language)) "Добавить свой продукт" else "Add own product"
+        isRussian(language) -> "Добавить свой продукт «$name»"
+        else -> "Add own product “$name”"
+    }
+}
 
 /** One row of "Own products and dishes". */
 data class MineRow(
@@ -169,8 +180,12 @@ private fun kcalRounded(tenths: Int): Int = (tenths + 5) / 10
 
 private fun macroGrams(tenths: Int): Int = (tenths + 5) / 10
 
-/** The editor of a product as the product screen shows it. */
-fun ownProductView(editor: OwnEditor, language: String): OwnProductView {
+/** The editor of a product as the product screen shows it. [waitingDish] is the dish below it. */
+fun ownProductView(
+    editor: OwnEditor,
+    language: String,
+    waitingDish: OwnEditor? = null,
+): OwnProductView {
     val ru = isRussian(language)
     val values = ownProductValues(editor)
     val grams = gramsUnit(language)
@@ -208,7 +223,7 @@ fun ownProductView(editor: OwnEditor, language: String): OwnProductView {
         }
     }
     return OwnProductView(
-        parentTitle = ownParentTitle(editor, language),
+        parentTitle = ownParentTitle(editor, language, waitingDish),
         namePlaceholder = if (ru) "Название продукта" else "Product name",
         name = editor.name,
         plain = editor.plain,
@@ -353,10 +368,18 @@ private fun dishNutrientsCells(nutrients: Nutrients?, language: String): List<Nu
     return cells
 }
 
-/** The parent screen title of the editor: the meal or the list of own food. */
-fun ownParentTitle(editor: OwnEditor, language: String): String =
-    editor.target?.meal
+/** The parent screen title of the editor: the dish, the meal or the list of own food. */
+fun ownParentTitle(
+    editor: OwnEditor,
+    language: String,
+    waitingDish: OwnEditor? = null,
+): String {
+    if (waitingDish != null && editor.kind == OwnKind.PRODUCT) {
+        return waitingDish.name.trim().ifEmpty { if (isRussian(language)) "Блюдо" else "Dish" }
+    }
+    return editor.target?.meal
         ?: if (isRussian(language)) "Свои продукты и блюда" else "Own products and dishes"
+}
 
 /** The rows of the product search sheet of a dish. */
 fun ownSearchRows(results: List<FoodEntry>, language: String): List<OwnSearchRow> = results.map { entry ->
@@ -388,6 +411,7 @@ fun ownSearchView(
         searchDescription = if (ru) "Поиск продукта" else "Product search",
         rows = rows,
         empty = editor.searchQuery.isNotBlank() && resultsReady && rows.isEmpty(),
+        addText = addOwnProductText(editor.searchQuery, language),
     )
 }
 

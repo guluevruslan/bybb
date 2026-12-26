@@ -604,9 +604,22 @@ class FoodOwnMappingTest {
         assertEquals("Продукт", empty.title)
         assertEquals("Название продукта", empty.placeholder)
         assertEquals("Поиск продукта", empty.searchDescription)
+        assertEquals("Добавить свой продукт «щщ»", empty.addText)
 
         val filled = ownSearchView(editor.copy(searchQuery = "творог"), results, "ru", resultsReady = true)
         assertFalse(filled.empty)
+        assertEquals("Добавить свой продукт «творог»", filled.addText)
+        assertEquals("Добавить свой продукт", addOwnProductText("  ", "ru"))
+        assertEquals("Add own product “tomato paste”", addOwnProductText(" tomato paste ", "en"))
+
+        // A product above a waiting dish takes the dish name as its back label.
+        val dish = newOwnDishEditor(null, "Борщ")
+        val product = newOwnProductEditor(null, true, "томатная паста")
+        assertEquals("Борщ", ownProductView(product, "ru", dish).parentTitle)
+        val untitledDish = newOwnDishEditor(null, "  ")
+        assertEquals("Блюдо", ownProductView(product, "ru", untitledDish).parentTitle)
+        assertEquals("Dish", ownProductView(product, "en", untitledDish).parentTitle)
+        assertEquals("Плов", ownParentTitle(editor, "ru"))
 
         assertEquals("Продукт: Творог домашний", ownUnsavedSubtitle(ownProductEditor(product(), "ru"), "ru"))
         assertEquals("Product: Homemade curd", ownUnsavedSubtitle(newOwnProductEditor(null, false, "Homemade curd"), "en"))

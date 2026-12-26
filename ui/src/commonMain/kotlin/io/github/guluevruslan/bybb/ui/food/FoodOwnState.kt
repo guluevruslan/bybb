@@ -429,11 +429,15 @@ fun ownDishEditor(
     )
 }
 
-/** True when the editor has unsaved changes; a new untouched editor is not dirty. */
-fun ownDirty(editor: OwnEditor): Boolean {
+/**
+ * True when the editor has unsaved changes; a new untouched editor is not dirty.
+ * The name prefilled from the search query of [waitingDish] is not a change by itself.
+ */
+fun ownDirty(editor: OwnEditor, waitingDish: OwnEditor? = null): Boolean {
     val original = editor.original
     if (original == null) {
-        if (editor.name.isNotBlank()) return true
+        val prefilled = waitingDish?.searchQuery?.trim()?.take(OWN_NAME_MAX).orEmpty()
+        if (editor.name != prefilled && (editor.name.isNotBlank() || prefilled.isNotBlank())) return true
         return when (editor.kind) {
             OwnKind.PRODUCT -> editor.kcalText.isNotEmpty() || editor.proteinText.isNotEmpty() ||
                 editor.fatText.isNotEmpty() || editor.carbsText.isNotEmpty()

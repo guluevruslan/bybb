@@ -94,7 +94,8 @@ internal fun FoodOwnHost(
         ownSearchView(editor = editor, results = searchResults, language = language, resultsReady = true)
     }
     val productView = if (editor.kind == OwnKind.PRODUCT) {
-        remember(editor, language) { ownProductView(editor, language) }
+        val waitingDish = state.ownDish
+        remember(editor, language, waitingDish) { ownProductView(editor, language, waitingDish) }
     } else {
         null
     }
@@ -121,7 +122,13 @@ internal fun FoodOwnHost(
                 try {
                     val product = ownProductFrom(current, values)
                     val target = current.target
-                    if (current.editId == null) {
+                    if (state.ownDish != null) {
+                        val nutrients = requireNotNull(values.nutrients)
+                        val id = current.editId ?: source.saveProduct(product).also { created ->
+                            state.ownProductCreated(created, product)
+                        }
+                        state.finishDishProduct(id, product.name, nutrients)
+                    } else if (current.editId == null) {
                         val id = source.saveProduct(product)
                         state.ownProductCreated(id, product)
                         if (target != null) {
@@ -367,6 +374,7 @@ internal fun FoodOwnHost(
                     }
                 },
                 onClose = state::closeOwnPartSearch,
+                onAddOwnProduct = { state.openOwnProductFromDish(plain = plainByDefault) },
             )
         }
         if (editor.deleteAsk) {

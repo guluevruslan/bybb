@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
@@ -740,6 +741,45 @@ private fun MineRowView(
     }
 }
 
+/** The text action with a plus that creates an own product from the search. */
+@Composable
+internal fun AddOwnProductAction(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable(role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        BybbIcon(
+            icon = BybbIconKind.PLUS,
+            contentDescription = null,
+            size = 24.dp,
+            color = colors.primaryText,
+        )
+        Text(
+            text = text,
+            modifier = Modifier.weight(1f),
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W700,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = colors.primaryText,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 /** The product search sheet of a dish. */
 @Composable
 internal fun OwnPartSearchSheet(
@@ -747,6 +787,7 @@ internal fun OwnPartSearchSheet(
     query: String,
     onQuery: (String) -> Unit,
     onPick: (OwnSearchRow) -> Unit,
+    onAddOwnProduct: () -> Unit,
     onClose: () -> Unit,
 ) {
     val colors = BybbTheme.colors
@@ -817,6 +858,7 @@ internal fun OwnPartSearchSheet(
                     )
                 }
             }
+            AddOwnProductAction(text = view.addText, onClick = onAddOwnProduct)
         }
     }
 }

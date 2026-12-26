@@ -243,6 +243,21 @@ class FoodOwnScreenshotTest {
     }
 
     @Test
+    fun foodDishSearchNothingFound() = screenshots(
+        name = "food-dish-search-nothing-found",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.BIG_FONT),
+    ) {
+        val state = remember {
+            FoodState().apply {
+                openOwnDish(null, "Борщ")
+                showOwnPartSearch()
+                changeOwnPartQuery("томатная паста")
+            }
+        }
+        OwnContent(state = state)
+    }
+
+    @Test
     fun foodMine() = screenshots(
         name = "food-mine",
         screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),

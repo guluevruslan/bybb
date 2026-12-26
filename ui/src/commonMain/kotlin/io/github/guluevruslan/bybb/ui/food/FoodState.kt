@@ -78,6 +78,7 @@ class FoodState(
     amount: AmountSheet? = null,
     numbers: NumbersSheet? = null,
     own: OwnEditor? = null,
+    ownDish: OwnEditor? = null,
     normUi: NormUi = NormUi(),
     calc: CalcUi? = null,
     daySheet: DaySheetState? = null,
@@ -149,6 +150,10 @@ class FoodState(
 
     /** The open screen of an own product or dish, or null when it is closed. */
     var own: OwnEditor? by mutableStateOf(own)
+        private set
+
+    /** The dish editor waiting below a product created from its search sheet, or null. */
+    var ownDish: OwnEditor? by mutableStateOf(ownDish)
         private set
 
     /** The state of the norms, meal lists, setup and the norm picker sheet. */
@@ -545,6 +550,18 @@ class FoodState(
         own = newOwnProductEditor(target, plain, name)
     }
 
+    /**
+     * Opens a new product editor above the dish that waits with its open search sheet.
+     * The name is prefilled with the trimmed query as typed, and the product has no meal target.
+     */
+    fun openOwnProductFromDish(plain: Boolean) {
+        val dish = own ?: return
+        if (ownDish != null || dish.kind != OwnKind.DISH || !dish.searchOpen) return
+        val name = dish.searchQuery.trim().take(OWN_NAME_MAX)
+        ownDish = dish
+        own = newOwnProductEditor(target = null, plain = plain, name = name)
+    }
+
     /** Opens an existing product for correction from the settings. */
     fun openOwnProductEdit(product: OwnProduct, language: String) {
         if (own != null) return
@@ -599,8 +616,39 @@ class FoodState(
         screen = FoodScreen.MINE
     }
 
+    /** Closes the open editor; a product above a dish returns to that dish instead. */
     fun closeOwn() {
-        own = null
+        val waiting = ownDish
+        if (waiting != null) {
+            own = waiting
+            ownDish = null
+        } else {
+            own = null
+        }
+    }
+
+    /**
+     * Adds the product just created from the search sheet of [ownDish] as its last part
+     * and returns to the dish with the search sheet closed. Nothing goes to the meal.
+     */
+    fun finishDishProduct(id: String, title: String, nutrients: Nutrients) {
+        val dish = ownDish ?: return
+        if (dish.kind != OwnKind.DISH) return
+        val part = OwnPart(
+            ref = id,
+            title = title,
+            nutrients = nutrients,
+            amountText = "",
+            unit = null,
+            units = listOf(FoodUnit.GRAM),
+        )
+        ownDish = null
+        own = dish.copy(
+            parts = dish.parts + part,
+            focusPart = dish.parts.size,
+            searchOpen = false,
+            searchQuery = "",
+        )
     }
 
     private fun updateOwn(block: (OwnEditor) -> OwnEditor) {
@@ -959,7 +1007,7 @@ class FoodState(
                 editor.deleteAsk -> cancelOwnDelete()
                 editor.recalc != null -> closeRecalc()
                 editor.unsavedAsk -> closeOwnUnsaved()
-                ownDirty(editor) -> openOwnUnsaved()
+                ownDirty(editor, ownDish) -> openOwnUnsaved()
                 else -> closeOwn()
             }
             return true
@@ -1707,6 +1755,7 @@ class FoodState(
                 calendar = foodCalendar,
             ),
         ),
+        saveOwn(ownDish),
     )
 
     companion object {
@@ -1772,6 +1821,7 @@ class FoodState(
                 amount = restoreAmount(values.getOrNull(17) as? List<*>),
                 numbers = restoreNumbers(values.getOrNull(18) as? List<*>),
                 own = restoreOwn(values.getOrNull(19) as? List<*>),
+                ownDish = restoreOwn(values.getOrNull(24) as? List<*>),
                 normUi = restoreNormUi(values.getOrNull(20)),
                 calc = restoreCalcUi(values.getOrNull(21)),
                 daySheet = restoreDaySheet(values.getOrNull(22)),

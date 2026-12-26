@@ -63,6 +63,7 @@ data class FoodAddView(
     val resultsTitle: String,
     val results: List<FoodAddRow>,
     val notFound: Boolean,
+    val addOwnText: String,
     val totalKcal: Int,
     val doneText: String,
 )
@@ -451,6 +452,7 @@ fun foodAddView(
         resultsTitle = if (ru) "Нашлось" else "Found",
         results = results,
         notFound = searching && resultsReady && results.isEmpty(),
+        addOwnText = addOwnProductText(query, language),
         totalKcal = totalKcal,
         doneText = doneText,
     )

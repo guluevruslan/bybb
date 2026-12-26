@@ -614,6 +614,23 @@ class FoodScreenshotTest {
     }
 
     @Test
+    fun foodSearchNothingFound() = screenshots(
+        name = "food-search-nothing-found",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        AddContent(
+            day = emptyDay(today),
+            previous = null,
+            stateFactory = {
+                FoodState().apply {
+                    openAdd(today, "Обед")
+                    changeAddQuery("томатная паста")
+                }
+            },
+        )
+    }
+
+    @Test
     fun foodAmountGrams() = screenshots(
         name = "food-amount-grams",
         screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.BIG_FONT),

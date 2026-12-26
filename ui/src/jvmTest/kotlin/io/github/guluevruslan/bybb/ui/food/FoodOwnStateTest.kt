@@ -457,7 +457,10 @@ class FoodOwnStateTest {
         assertNull(editor.focusPart)
 
         // A saved list from before T111 has no unit entries and reads as grams.
-        val old = values.dropLast(2)
+        val oldEditorValues = values[19] as List<*>
+        val old = values.mapIndexed { index, value ->
+            if (index == 19) oldEditorValues.dropLast(2) else value
+        }
         val oldEditor = assertNotNull(assertNotNull(FoodState.Saver.restore(old)).own)
         assertTrue(oldEditor.parts.all { it.unit == null })
         assertTrue(oldEditor.parts.all { it.units == listOf(FoodUnit.GRAM) })
@@ -514,5 +517,127 @@ class FoodOwnStateTest {
         assertEquals(AppScreen.Food, restored.screen)
         assertEquals(state.food.own, restored.food.own)
         assertTrue(assertNotNull(restored.food.own).unsavedAsk)
+    }
+
+    @Test
+    fun dishSearchOpensOwnProductFromQueryAndSaveReturnsItAsTheLastPart() {
+        val state = FoodState()
+        val beef = assertNotNull(FoodBase.find("beef-lean-raw"))
+        state.openOwnDish(null, "Борщ")
+        state.showOwnPartSearch()
+        state.addOwnPart(beef.key, beef.nameRu, beef.nutrients, listOf(FoodUnit.GRAM), "ru")
+        state.changeOwnPartAmount(0, "200")
+        state.showOwnPartSearch()
+        state.changeOwnPartQuery("  томатная паста  ")
+        state.openOwnProductFromDish(plain = true)
+
+        val waiting = assertNotNull(state.ownDish)
+        assertEquals(OwnKind.DISH, waiting.kind)
+        assertTrue(waiting.searchOpen)
+        assertEquals("  томатная паста  ", waiting.searchQuery)
+        assertEquals("200", waiting.parts.single().amountText)
+
+        val product = assertNotNull(state.own)
+        assertEquals(OwnKind.PRODUCT, product.kind)
+        assertEquals("томатная паста", product.name)
+        assertTrue(product.plain)
+        assertNull(product.target)
+        assertFalse(ownDirty(product, state.ownDish))
+        // Only one level: a second product does not replace the first one.
+        state.openOwnProductFromDish(plain = false)
+        assertEquals(OwnKind.PRODUCT, assertNotNull(state.own).kind)
+        assertEquals("томатная паста", state.own?.name)
+
+        state.changeOwnKcal("82")
+        assertTrue(ownDirty(assertNotNull(state.own), state.ownDish))
+        state.finishDishProduct("own:1", "томатная паста", Nutrients(820))
+        assertNull(state.ownDish)
+        val dish = assertNotNull(state.own)
+        assertEquals(OwnKind.DISH, dish.kind)
+        assertEquals("Борщ", dish.name)
+        assertFalse(dish.searchOpen)
+        assertEquals("", dish.searchQuery)
+        assertEquals(2, dish.parts.size)
+        val part = dish.parts.last()
+        assertEquals("own:1", part.ref)
+        assertEquals("томатная паста", part.title)
+        assertEquals(Nutrients(820), part.nutrients)
+        assertEquals("", part.amountText)
+        assertNull(part.unit)
+        assertEquals(listOf(FoodUnit.GRAM), part.units)
+        assertEquals(1, dish.focusPart)
+    }
+
+    @Test
+    fun productAboveDishPrefilledNameIsNotDirtyAndBackReturnsToSearch() {
+        val state = FoodState()
+        state.openOwnDish(null, "Борщ")
+        state.showOwnPartSearch()
+        state.changeOwnPartQuery("томатная паста")
+        state.openOwnProductFromDish(plain = false)
+        assertFalse(ownDirty(assertNotNull(state.own), state.ownDish))
+
+        // Without changes Back returns to the dish with its search sheet and query.
+        assertTrue(state.back())
+        assertNull(state.ownDish)
+        val dish = assertNotNull(state.own)
+        assertEquals(OwnKind.DISH, dish.kind)
+        assertTrue(dish.searchOpen)
+        assertEquals("томатная паста", dish.searchQuery)
+
+        // Any typed value asks the unsaved question.
+        state.openOwnProductFromDish(plain = false)
+        state.changeOwnProtein("5")
+        assertTrue(ownDirty(assertNotNull(state.own), state.ownDish))
+        assertTrue(state.back())
+        assertTrue(assertNotNull(state.own).unsavedAsk)
+        assertNotNull(state.ownDish)
+        assertTrue(state.back())
+        assertFalse(assertNotNull(state.own).unsavedAsk)
+        assertNotNull(state.ownDish)
+
+        // Closing the product while the dish waits brings the dish back untouched.
+        state.closeOwnUnsaved()
+        state.closeOwn()
+        assertNull(state.ownDish)
+        val returned = assertNotNull(state.own)
+        assertEquals(OwnKind.DISH, returned.kind)
+        assertTrue(returned.searchOpen)
+        assertEquals("томатная паста", returned.searchQuery)
+    }
+
+    @Test
+    fun waitingDishAndProductSurviveRestoreAndOlderListsRestoreItAndTheDishAsNull() {
+        val state = FoodState()
+        state.openOwnDish(null, "Борщ")
+        state.showOwnPartSearch()
+        state.changeOwnPartQuery("томатная паста")
+        state.openOwnProductFromDish(plain = true)
+        state.changeOwnKcal("82")
+
+        val saved = with(FoodState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val values = assertNotNull(saved) as List<*>
+        assertEquals(25, values.size)
+        val restored = assertNotNull(FoodState.Saver.restore(values))
+        assertEquals(state.own, restored.own)
+        assertEquals(state.ownDish, restored.ownDish)
+
+        // A saved list from before the waiting dish has it as null and keeps the product.
+        val older = values.dropLast(1)
+        val old = assertNotNull(FoodState.Saver.restore(older))
+        assertEquals(state.own, old.own)
+        assertNull(old.ownDish)
+
+        // After the restore the prefilled name is still not a change and Back returns to search.
+        restored.changeOwnKcal("")
+        assertFalse(ownDirty(assertNotNull(restored.own), restored.ownDish))
+        assertTrue(restored.back())
+        val dish = assertNotNull(restored.own)
+        assertEquals(OwnKind.DISH, dish.kind)
+        assertEquals("Борщ", dish.name)
+        assertTrue(dish.searchOpen)
+        assertEquals("томатная паста", dish.searchQuery)
     }
 }

@@ -50,7 +50,6 @@ import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SearchField
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
-import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.body_step_less
 import io.github.guluevruslan.bybb.ui.generated.resources.body_step_more
@@ -202,9 +201,8 @@ internal fun FoodAddScreen(
                                 ),
                                 color = colors.text,
                             )
-                            TextAction(
-                                text = stringResource(Res.string.food_own_product),
-                                icon = BybbIconKind.PLUS,
+                            AddOwnProductAction(
+                                text = view.addOwnText,
                                 onClick = onOwnProduct,
                             )
                         } else if (view.results.isNotEmpty()) {
