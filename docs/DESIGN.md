@@ -161,6 +161,7 @@ Decided by the user:
   tap away. An existing product opens on the side it was saved with.
 - **Brand** (user, 26 December 2026): an own product has an optional brand under its name. It is shown after the name ("Ketchup Heinz")
   and the search finds the product by it. Dishes and the built-in base have no brands.
+  Next to the name the brand has the same font and size, but a regular weight and the secondary colour, so the two do not run together.
 - **Mark of own foods** (user, 26 December 2026): own products and dishes have a small grey person icon after the name wherever they are
   mixed with the built-in base.
 - **Number fields** (user, 26 December 2026, the whole app): a tap selects the whole number, so typing replaces it; a second tap
