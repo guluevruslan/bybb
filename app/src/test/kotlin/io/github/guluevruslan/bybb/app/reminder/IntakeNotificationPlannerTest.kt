@@ -328,7 +328,7 @@ class IntakeNotificationPlannerTest {
         )
         assertTrue(update.cancel.isEmpty())
         assertEquals(1, update.update.size)
-        assertEquals(listOf("b"), update.update.single().lines.map { it.name })
+        assertEquals(listOf("Магний"), update.update.single().lines.map { it.name })
         assertEquals(listOf("b"), update.update.single().lines.map { it.itemId })
         assertEquals(IntakeSlotTitle.LATE, update.update.single().title)
 
