@@ -365,7 +365,7 @@ class BodyScreenTest {
             assertTrue(h.texts().any { it == "Моё состояние" })
             assertTrue(h.texts().any { it == "Основное Пол, возраст, рост, вес" })
             assertTrue(h.texts().any { it == "Состав тела Жир, вода, мышцы" })
-            assertTrue(h.texts().any { it == "Обхваты Шея, плечи, грудь, талия и другие" })
+            assertTrue(h.texts().any { it == "Обхваты Шея, плечи, грудь и другие" })
             // Two pencils beside composition and girths, none for basics.
             assertEquals(
                 listOf("Записать: Состав тела", "Записать: Обхваты"),
@@ -909,7 +909,7 @@ class BodyScreenTest {
             assertTrue(h.texts().any { it == "My body" })
             assertTrue(h.texts().any { it == "Basics Sex, age, height, weight" })
             assertTrue(h.texts().any { it == "Body composition Fat, water, muscle" })
-            assertTrue(h.texts().any { it == "Girths Neck, shoulders, chest, waist and more" })
+            assertTrue(h.texts().any { it == "Girths Neck, shoulders, chest and more" })
             assertTrue(h.texts().none { it == "Record" })
             assertEquals(
                 listOf("Record: Body composition", "Record: Girths"),

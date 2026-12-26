@@ -1508,120 +1508,17 @@ fun BybbApp(
                                     newBodyEntryDraft(part, today, records, separator),
                                 )
                             },
-                            modifier = if (
-                                state.bodySheet.sheet != BodySheet.NONE ||
-                                state.bodyMeasure != null
-                            ) {
-                                Modifier.clearAndSetSemantics {}
-                            } else {
-                                Modifier
-                            },
                         )
                     }
 
-                    AppScreen.BodyBasics -> {
-                        val profile = bodyProfileState.value
-                        val records = bodyRecordsState.value
-                        BodyPartScreen(
-                            part = BodyPart.BASIC,
-                            state = bodyState(profile, records, today, separator),
-                            backTitle = stringResource(Res.string.body_title),
-                            onBack = state::back,
-                            onSex = {
-                                state.openBodySheet(BodySheetState.sex(profile))
-                            },
-                            onBirthDate = {
-                                state.openBodySheet(BodySheetState.birth(profile))
-                            },
-                            onHeight = {
-                                state.openBodySheet(BodySheetState.height(profile, separator))
-                            },
-                            onWeight = {
-                                if (bodyMetricHasRecords(records, BodyMetric.WEIGHT)) {
-                                    state.openBodyMetric(BodyMetric.WEIGHT)
-                                } else {
-                                    state.openBodyMeasure(
-                                        newBodyMeasureDraft(BodyMetric.WEIGHT, today, records, separator),
-                                    )
-                                }
-                            },
-                            onMetric = { metric ->
-                                if (bodyMetricHasRecords(records, metric)) {
-                                    state.openBodyMetric(metric)
-                                } else {
-                                    state.openBodyMeasure(
-                                        newBodyMeasureDraft(metric, today, records, separator),
-                                    )
-                                }
-                            },
-                            onRecord = null,
-                            modifier = if (
-                                state.bodySheet.sheet != BodySheet.NONE ||
-                                state.bodyMeasure != null
-                            ) {
-                                Modifier.clearAndSetSemantics {}
-                            } else {
-                                Modifier
-                            },
-                        )
-                    }
-
-                    AppScreen.BodyComposition -> {
-                        val profile = bodyProfileState.value
-                        val records = bodyRecordsState.value
-                        BodyPartScreen(
-                            part = BodyPart.COMPOSITION,
-                            state = bodyState(profile, records, today, separator),
-                            backTitle = stringResource(Res.string.body_title),
-                            onBack = state::back,
-                            onSex = {
-                                state.openBodySheet(BodySheetState.sex(profile))
-                            },
-                            onBirthDate = {
-                                state.openBodySheet(BodySheetState.birth(profile))
-                            },
-                            onHeight = {
-                                state.openBodySheet(BodySheetState.height(profile, separator))
-                            },
-                            onWeight = {
-                                if (bodyMetricHasRecords(records, BodyMetric.WEIGHT)) {
-                                    state.openBodyMetric(BodyMetric.WEIGHT)
-                                } else {
-                                    state.openBodyMeasure(
-                                        newBodyMeasureDraft(BodyMetric.WEIGHT, today, records, separator),
-                                    )
-                                }
-                            },
-                            onMetric = { metric ->
-                                if (bodyMetricHasRecords(records, metric)) {
-                                    state.openBodyMetric(metric)
-                                } else {
-                                    state.openBodyMeasure(
-                                        newBodyMeasureDraft(metric, today, records, separator),
-                                    )
-                                }
-                            },
-                            onRecord = {
-                                state.openBodyEntry(
-                                    newBodyEntryDraft(BodyPart.COMPOSITION, today, records, separator),
-                                )
-                            },
-                            modifier = if (
-                                state.bodySheet.sheet != BodySheet.NONE ||
-                                state.bodyMeasure != null
-                            ) {
-                                Modifier.clearAndSetSemantics {}
-                            } else {
-                                Modifier
-                            },
-                        )
-                    }
-
+                    AppScreen.BodyBasics,
+                    AppScreen.BodyComposition,
                     AppScreen.BodyGirths -> {
+                        val part = BodyPart.entries.first { bodyPartScreen(it) == state.screen }
                         val profile = bodyProfileState.value
                         val records = bodyRecordsState.value
                         BodyPartScreen(
-                            part = BodyPart.GIRTH,
+                            part = part,
                             state = bodyState(profile, records, today, separator),
                             backTitle = stringResource(Res.string.body_title),
                             onBack = state::back,
@@ -1634,15 +1531,6 @@ fun BybbApp(
                             onHeight = {
                                 state.openBodySheet(BodySheetState.height(profile, separator))
                             },
-                            onWeight = {
-                                if (bodyMetricHasRecords(records, BodyMetric.WEIGHT)) {
-                                    state.openBodyMetric(BodyMetric.WEIGHT)
-                                } else {
-                                    state.openBodyMeasure(
-                                        newBodyMeasureDraft(BodyMetric.WEIGHT, today, records, separator),
-                                    )
-                                }
-                            },
                             onMetric = { metric ->
                                 if (bodyMetricHasRecords(records, metric)) {
                                     state.openBodyMetric(metric)
@@ -1652,10 +1540,14 @@ fun BybbApp(
                                     )
                                 }
                             },
-                            onRecord = {
-                                state.openBodyEntry(
-                                    newBodyEntryDraft(BodyPart.GIRTH, today, records, separator),
-                                )
+                            onRecord = if (part == BodyPart.BASIC) {
+                                null
+                            } else {
+                                {
+                                    state.openBodyEntry(
+                                        newBodyEntryDraft(part, today, records, separator),
+                                    )
+                                }
                             },
                             modifier = if (
                                 state.bodySheet.sheet != BodySheet.NONE ||

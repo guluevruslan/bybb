@@ -520,7 +520,7 @@
     <string name="body_basic">Основное</string>
     <string name="body_basic_sub">Пол, возраст, рост, вес</string>
     <string name="body_composition_sub">Жир, вода, мышцы</string>
-    <string name="body_girth_sub">Шея, плечи, грудь, талия и другие</string>
+    <string name="body_girth_sub">Шея, плечи, грудь и другие</string>
     <string name="body_sex">Пол</string>
     <string name="body_sex_optional">По желанию</string>
     <string name="body_birth">Дата рождения</string>

@@ -496,7 +496,7 @@
     <string name="body_basic">Basics</string>
     <string name="body_basic_sub">Sex, age, height, weight</string>
     <string name="body_composition_sub">Fat, water, muscle</string>
-    <string name="body_girth_sub">Neck, shoulders, chest, waist and more</string>
+    <string name="body_girth_sub">Neck, shoulders, chest and more</string>
     <string name="body_sex">Sex</string>
     <string name="body_sex_optional">Optional</string>
     <string name="body_birth">Date of birth</string>

@@ -106,7 +106,6 @@ class BodyScreenshotTest {
                 onSex = {},
                 onBirthDate = {},
                 onHeight = {},
-                onWeight = {},
                 onMetric = {},
                 onRecord = if (part == BodyPart.BASIC) null else ({ }),
             )

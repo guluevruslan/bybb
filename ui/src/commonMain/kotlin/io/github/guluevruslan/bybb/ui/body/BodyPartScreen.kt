@@ -55,7 +55,6 @@ fun BodyPartScreen(
     onSex: () -> Unit,
     onBirthDate: () -> Unit,
     onHeight: () -> Unit,
-    onWeight: () -> Unit,
     onMetric: (BodyMetric) -> Unit,
     onRecord: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -129,7 +128,7 @@ fun BodyPartScreen(
                             )
                             BodyValueRow(
                                 row = state.weight,
-                                onClick = onWeight,
+                                onClick = { onMetric(BodyMetric.WEIGHT) },
                             )
                         }
 
