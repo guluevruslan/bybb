@@ -29,6 +29,7 @@ import io.github.guluevruslan.bybb.ui.body.BodySheet
 import io.github.guluevruslan.bybb.ui.body.BodySheetState
 import io.github.guluevruslan.bybb.ui.body.bodyEntryDirty
 import io.github.guluevruslan.bybb.ui.body.bodyPageTargetMetric
+import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.moved
 import io.github.guluevruslan.bybb.ui.food.FoodState
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
@@ -159,6 +160,7 @@ class AppState internal constructor(
     bodyDay: LocalDate? = null,
     bodyMeasure: BodyMeasureDraft? = null,
     food: FoodState = FoodState(),
+    info: InfoTopic? = null,
 ) {
     constructor() : this(
         screens = listOf(AppScreen.Home),
@@ -178,7 +180,8 @@ class AppState internal constructor(
     val screen: AppScreen get() = stack.last()
 
     val canGoBack: Boolean
-        get() = stack.size > 1 || notificationsSheet || repeatProgramId != null ||
+        get() = info != null || stack.size > 1 || notificationsSheet ||
+            repeatProgramId != null ||
             bodySheet.sheet != BodySheet.NONE || bodyMeasure != null ||
             (screen == AppScreen.Food && food.canGoBack())
 
@@ -324,6 +327,17 @@ class AppState internal constructor(
         private set
 
     var food: FoodState by mutableStateOf(food)
+
+    var info: InfoTopic? by mutableStateOf(info)
+        private set
+
+    fun openInfo(topic: InfoTopic) {
+        info = topic
+    }
+
+    fun closeInfo() {
+        info = null
+    }
 
     private val belowCard: List<AppScreen>
         get() = if (screen == AppScreen.Card && stack.size > 1) {
@@ -1290,6 +1304,7 @@ class AppState internal constructor(
 
     fun back() {
         when {
+            info != null -> info = null
             notificationsSheet -> answerNotifications(false)
             repeatProgramId != null -> repeatProgramId = null
             screen == AppScreen.Food && food.back() -> Unit
@@ -1570,6 +1585,7 @@ class AppState internal constructor(
                         measure?.calendarOpen ?: false,
                         measure?.calendarMonth?.let { "${it.year}-${it.month}" } ?: "",
                         state.food.saveValues(),
+                        state.info?.name ?: "",
                     )
             },
             restore = { values ->
@@ -1869,6 +1885,9 @@ class AppState internal constructor(
                     food = FoodState.restore(
                         (values.getOrNull(180) as? List<*>) ?: emptyList<Any?>(),
                     ),
+                    info = (values.getOrNull(181) as? String)?.let { name ->
+                        InfoTopic.entries.firstOrNull { it.name == name }
+                    },
                 )
             },
         )

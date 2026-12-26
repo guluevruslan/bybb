@@ -63,6 +63,7 @@ import io.github.guluevruslan.bybb.data.FoodMode
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
 import io.github.guluevruslan.bybb.ui.components.PillAddChip
@@ -128,6 +129,7 @@ internal fun FoodNormHost(
     trainingDays: (LocalDate) -> Boolean,
     ready: Boolean,
     onMessage: (String) -> Unit,
+    onInfo: (InfoTopic) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
@@ -199,6 +201,7 @@ internal fun FoodNormHost(
             mealLists = mealLists,
             ready = ready,
             onMessage = onMessage,
+            onInfo = onInfo,
             modifier = modifier,
         )
         else -> Box(modifier.fillMaxSize().background(colors.background))
