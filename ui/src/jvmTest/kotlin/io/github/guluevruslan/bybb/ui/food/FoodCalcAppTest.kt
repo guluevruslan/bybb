@@ -192,8 +192,7 @@ class FoodCalcAppTest {
                         language = "ru",
                         today = today,
                         onMessage = { messages += it },
-                        onWorkouts = {},
-                        onHistory = {},
+                        onCalendar = {},
                     )
                 }
             }
@@ -623,7 +622,7 @@ class FoodCalcAppTest {
             h.waitForDesc("Возраст, число")
             h.setField("Возраст, число", "31")
             h.setField("Желаемый вес, число", "61")
-            h.clickText("Моё состояние")
+            h.clickText("Состояние тела")
             h.waitForText("Женщина, 30 лет, 168 см, 68 кг")
             h.clickText("Ввести вручную")
             h.waitForDesc("Возраст, число")

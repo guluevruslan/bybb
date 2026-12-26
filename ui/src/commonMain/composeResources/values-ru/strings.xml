@@ -514,9 +514,9 @@
         <item quantity="many">%1$d секунд</item>
         <item quantity="other">%1$d секунды</item>
     </plurals>
-    <string name="settings_body">Моё состояние</string>
+    <string name="settings_body">Состояние тела</string>
     <string name="settings_body_sub">Рост, вес, состав тела, обхваты</string>
-    <string name="body_title">Моё состояние</string>
+    <string name="body_title">Состояние тела</string>
     <string name="body_basic">Основное</string>
     <string name="body_basic_sub">Пол, возраст, рост, вес</string>
     <string name="body_composition_sub">Жир, вода, мышцы</string>
@@ -772,4 +772,10 @@
     <string name="info_dish_yield_weight_text">Точнее. Взвесьте кастрюлю с едой и вычтите вес пустой кастрюли.</string>
     <string name="info_dish_yield_oil_title">Если масло осталось на сковороде</string>
     <string name="info_dish_yield_oil_text">Запишите только то, что впиталось.</string>
+    <string name="menu_calendar_sub">Тренировки и питание по дням</string>
+    <string name="menu_workouts_sub">Программы и упражнения</string>
+    <string name="menu_food_sub">Дневник, нормы, итоги</string>
+    <string name="menu_supplements">БАДы и препараты</string>
+    <string name="menu_supplements_sub">Список и напоминания</string>
+    <string name="menu_feedback">Обратная связь</string>
 </resources>

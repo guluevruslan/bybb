@@ -713,6 +713,7 @@ class BybbAppTest {
         }
         try {
             waitForContent(scene, clock)
+            state.openMenu()
             state.openSettings()
             state.openSettingsData()
             clock.settle(scene)
@@ -3939,7 +3940,7 @@ class BybbAppTest {
         val state = remember {
             AppState().apply {
                 openProgram("id-Спина")
-                openMenu()
+                openProgramMenu()
             }
         }
         BybbApp(
@@ -9219,7 +9220,7 @@ class BybbAppTest {
         try {
             repeat(5) { clock.render(scene) }
             assertNotNull(scene.nodes().firstOrNull { it.text() == "Завершить тренировку" })
-            state.openMenu()
+            state.openProgramMenu()
             clock.settle(scene)
             clickNode(scene, clock, scene.nodeByText("Отменить тренировку"))
             clock.settle(scene)
@@ -9831,7 +9832,7 @@ class BybbAppTest {
         )
         try {
             repeat(5) { cancelClock.render(cancelScene) }
-            cancelState.openMenu()
+            cancelState.openProgramMenu()
             cancelClock.settle(cancelScene)
             clickNode(cancelScene, cancelClock, cancelScene.nodeByText("Отменить тренировку"))
             cancelClock.settle(cancelScene)
@@ -10127,7 +10128,7 @@ class BybbAppTest {
             ask.value = false
             clock.settle(scene)
             assertFalse(state.notificationsSheet)
-            state.openMenu()
+            state.openProgramMenu()
             clock.settle(scene)
             assertEquals(ProgramMenu.MAIN, state.menu)
             ask.value = true
@@ -10424,7 +10425,7 @@ class BybbAppTest {
             waitForContent(scene, clock)
             state.openProgram("id-Ноги")
             clock.settle(scene)
-            state.openMenu()
+            state.openProgramMenu()
             clock.settle(scene)
             assertEquals(ProgramMenu.MAIN, state.menu)
 
@@ -10535,7 +10536,7 @@ class BybbAppTest {
             waitForContent(scene, clock)
             state.openProgram("id-Ноги")
             clock.settle(scene)
-            state.openMenu()
+            state.openProgramMenu()
             clock.settle(scene)
 
             request.value = "id-Ноги"
@@ -10548,7 +10549,7 @@ class BybbAppTest {
             // Over the workout menu of the same workout the menu is closed too.
             request.value = null
             repeat(5) { clock.render(scene) }
-            state.openMenu()
+            state.openProgramMenu()
             clock.settle(scene)
             assertEquals(ProgramMenu.MAIN, state.menu)
             request.value = "id-Ноги"

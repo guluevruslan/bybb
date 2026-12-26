@@ -414,6 +414,7 @@ class SettingsAppTest {
     }
 
     private fun openExercises(h: Harness) {
+        h.state.openMenu()
         h.state.openSettings()
         h.state.openSettingsExercises()
         h.settle()
@@ -421,6 +422,7 @@ class SettingsAppTest {
     }
 
     private fun openApp(h: Harness) {
+        h.state.openMenu()
         h.state.openSettings()
         h.state.openSettingsApp()
         h.settle()
@@ -456,11 +458,14 @@ class SettingsAppTest {
         val h = openHarness()
         try {
             h.settle()
-            h.clickDescription("Настройки")
+            h.clickText("Меню")
+            h.settle()
+            assertEquals(AppScreen.Menu, h.state.screen)
+            h.clickRow("Настройки")
             h.settle()
             assertEquals(AppScreen.Settings, h.state.screen)
             assertTrue(h.scene.nodes().any { it.text() == "Настройки" })
-            assertTrue(h.scene.nodes().any { it.text() == "Тренировки" })
+            assertTrue(h.scene.nodes().any { it.text() == "Меню" })
             assertTrue(h.scene.nodes().none { it.text() == "Календарь" })
 
             h.clickRow("Упражнения")
@@ -521,7 +526,10 @@ class SettingsAppTest {
             h.state.back()
             h.settle()
             assertEquals(AppScreen.Settings, h.state.screen)
-            h.clickText("Тренировки")
+            h.clickText("Меню")
+            h.settle()
+            assertEquals(AppScreen.Menu, h.state.screen)
+            h.clickRow("Тренировки")
             h.settle()
             assertEquals(AppScreen.Home, h.state.screen)
         } finally {
@@ -984,7 +992,9 @@ class SettingsAppTest {
 
             // The rest bar takes the changed added time.
             h.settle()
-            h.clickDescription("Настройки")
+            h.clickText("Меню")
+            h.settle()
+            h.clickRow("Настройки")
             h.settle()
             h.clickRow("Упражнения")
             h.settle()
@@ -1259,7 +1269,6 @@ class SettingsAppTest {
             SettingsScreen(
                 backTitle = "Тренировки",
                 onBack = {},
-                onBody = {},
                 onExercises = {},
                 onData = {},
                 onApp = {},
@@ -1407,46 +1416,36 @@ class SettingsAppTest {
         }
     }
 
-    private fun checkGearOnEveryRoot(
+    private fun checkNoGearOnRoots(
         locale: Locale,
-        gearLabel: String,
+        settingsLabel: String,
         homeLabel: String,
-        historyLabel: String,
+        calendarLabel: String,
         foodLabel: String,
     ) {
         withLocale(locale) {
             val roots = listOf(
-                Triple(AppScreen.Home, homeLabel, { _: AppState -> }),
-                Triple(AppScreen.History, historyLabel, { state: AppState -> state.openHistory() }),
+                Triple(AppScreen.Home, homeLabel, { _: AppState -> Unit }),
+                Triple(AppScreen.History, calendarLabel, { state: AppState -> state.openHistory() }),
                 Triple(AppScreen.Food, foodLabel, { state: AppState -> state.openFood() }),
             )
-            for ((origin, label, setup) in roots) {
+            for ((origin, title, setup) in roots) {
                 val state = AppState().apply(setup)
                 val h = openHarness(state = state)
                 try {
-                    h.waitUntil {
-                        h.scene.nodes().any { it.description() == gearLabel }
-                    }
+                    h.waitUntil { h.scene.hasText(title) }
                     h.settle()
-                    val gear = h.scene.nodeByDescription(gearLabel)
-                    assertTrue(gear.text().isEmpty(), "The gear must have no text")
-                    assertEquals(
-                        Role.Button,
-                        gear.config.valueOrNull(SemanticsProperties.Role),
-                    )
-                    h.clickNode(gear)
-                    h.settle()
-                    assertEquals(AppScreen.Settings, state.screen)
-                    assertEquals(origin, state.settingsOrigin)
                     assertTrue(
-                        h.scene.hasClickableText(label),
-                        "Settings opened from $origin must show the '$label' back label",
+                        h.scene.nodes().none { it.description() == settingsLabel },
+                        "The gear must be gone from $origin",
                     )
-                    h.clickText(label)
-                    h.settle()
-                    assertEquals(origin, state.screen)
-                    h.waitUntil {
-                        h.scene.nodes().any { it.description() == gearLabel }
+                    if (origin != AppScreen.History) {
+                        val calendar = h.scene.nodeByDescription(calendarLabel)
+                        assertTrue(calendar.text().isEmpty(), "The calendar button has no text")
+                        assertEquals(
+                            Role.Button,
+                            calendar.config.valueOrNull(SemanticsProperties.Role),
+                        )
                     }
                 } finally {
                     h.scene.closeFrames()
@@ -1456,80 +1455,80 @@ class SettingsAppTest {
     }
 
     @Test
-    fun gearOnEveryRootOpensSettingsInRussian() {
-        checkGearOnEveryRoot(
+    fun noGearOnRootsInRussian() {
+        checkNoGearOnRoots(
             locale = ru,
-            gearLabel = "Настройки",
+            settingsLabel = "Настройки",
             homeLabel = "Тренировки",
-            historyLabel = "Календарь",
+            calendarLabel = "Календарь",
             foodLabel = "Питание",
         )
     }
 
     @Test
-    fun gearOnEveryRootOpensSettingsInEnglish() {
-        checkGearOnEveryRoot(
+    fun noGearOnRootsInEnglish() {
+        checkNoGearOnRoots(
             locale = Locale.ENGLISH,
-            gearLabel = "Settings",
+            settingsLabel = "Settings",
             homeLabel = "Workouts",
-            historyLabel = "Calendar",
+            calendarLabel = "Calendar",
             foodLabel = "Nutrition",
         )
     }
 
     @Test
-    fun backFromSettingsKeepsCalendarMonthAndDiaryDay(): Unit = withLocale(ru) {
-        val history = AppState().apply {
-            openHistory()
-            historyMonth = YearMonth(2026, 11)
-            selectHistoryDay(LocalDate(2026, 11, 24))
-        }
-        val historyHarness = openHarness(state = history)
+    fun settingsOpensFromMenuWithMenuBackLabel(): Unit = withLocale(ru) {
+        val state = AppState().apply { openMenu() }
+        val h = openHarness(state = state)
         try {
-            historyHarness.waitUntil {
-                historyHarness.scene.nodes().any { it.description() == "Настройки" }
-            }
-            historyHarness.settle()
-            historyHarness.clickDescription("Настройки")
-            historyHarness.settle()
-            assertEquals(AppScreen.Settings, history.screen)
-            historyHarness.clickText("Календарь")
-            historyHarness.settle()
-            assertEquals(AppScreen.History, history.screen)
-            assertEquals(YearMonth(2026, 11), history.historyMonth)
-            assertEquals(LocalDate(2026, 11, 24), history.historyDay)
-            historyHarness.waitUntil {
-                historyHarness.scene.nodes().any { it.description() == "Настройки" }
-            }
+            h.waitUntil { h.scene.hasText("Настройки") }
+            h.settle()
+            val row = h.scene.nodeByClickableTextPrefix("Настройки")
+            assertEquals(Role.Button, row.config.valueOrNull(SemanticsProperties.Role))
+            h.clickNode(row)
+            h.settle()
+            assertEquals(AppScreen.Settings, state.screen)
+            assertEquals(AppScreen.Menu, state.originOf(AppScreen.Settings))
+            assertTrue(h.scene.hasClickableText("Меню"))
+            h.clickText("Меню")
+            h.settle()
+            assertEquals(AppScreen.Menu, state.screen)
         } finally {
-            historyHarness.scene.closeFrames()
+            h.scene.closeFrames()
         }
+    }
 
+    @Test
+    fun menuAndSettingsKeepFoodDiaryDayAndMeal(): Unit = withLocale(ru) {
         val food = AppState().apply {
             openFood()
-            food.openDiaryFromCalendar(LocalDate(2026, 12, 23), today)
+            food.finishSetupConfirm()
+            food.goPrevious(today)
             food.toggleMealOpen("Завтрак")
         }
-        val foodHarness = openHarness(state = food)
+        val previousDay = food.food.currentDay(today)
+        val h = openHarness(state = food)
         try {
-            foodHarness.waitUntil {
-                foodHarness.scene.nodes().any { it.description() == "Настройки" }
-            }
-            foodHarness.settle()
-            foodHarness.clickDescription("Настройки")
-            foodHarness.settle()
+            h.waitUntil { h.scene.hasText("Вчера") }
+            h.settle()
+            h.clickText("Меню")
+            h.settle()
+            assertEquals(AppScreen.Menu, food.screen)
+            h.clickRow("Настройки")
+            h.settle()
             assertEquals(AppScreen.Settings, food.screen)
-            foodHarness.clickText("Питание")
-            foodHarness.settle()
+            h.clickText("Меню")
+            h.settle()
+            h.clickRow("Питание Дневник")
+            h.settle()
             assertEquals(AppScreen.Food, food.screen)
-            assertEquals(LocalDate(2026, 12, 23), food.food.currentDay(today))
+            h.waitUntil { h.scene.hasText("Вчера") }
+            h.settle()
+            assertEquals(previousDay, food.food.currentDay(today))
             assertTrue(food.food.isMealOpen("Завтрак"))
-            foodHarness.waitUntil {
-                foodHarness.scene.nodes().any { it.description() == "Настройки" } &&
-                    foodHarness.scene.hasText("Вчера")
-            }
+            assertTrue(h.scene.hasText("Вчера"))
         } finally {
-            foodHarness.scene.closeFrames()
+            h.scene.closeFrames()
         }
     }
 

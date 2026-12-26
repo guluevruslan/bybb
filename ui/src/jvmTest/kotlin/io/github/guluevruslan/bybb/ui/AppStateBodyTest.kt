@@ -22,7 +22,7 @@ class AppStateBodyTest {
     private val today = LocalDate(2026, 12, 22)
 
     private fun openBody(state: AppState = AppState()): AppState {
-        state.openSettings()
+        state.openMenu()
         state.openBody()
         return state
     }
@@ -57,13 +57,13 @@ class AppStateBodyTest {
             state.openBodyPart(part)
             assertEquals(screen, state.screen)
             assertEquals(
-                listOf("Home", "Home/Settings", "Home/Settings/Body", "Home/Settings/Body/${screen.name}"),
+                listOf("Home", "Home/Menu", "Home/Menu/Body", "Home/Menu/Body/${screen.name}"),
                 state.screenPaths,
             )
             state.back()
             assertEquals(AppScreen.Body, state.screen)
             state.back()
-            assertEquals(AppScreen.Settings, state.screen)
+            assertEquals(AppScreen.Menu, state.screen)
         }
     }
 
@@ -76,7 +76,7 @@ class AppStateBodyTest {
         state.openBodyPart(BodyPart.GIRTH)
         assertEquals(AppScreen.BodyComposition, state.screen)
         assertEquals(
-            listOf("Home", "Home/Settings", "Home/Settings/Body", "Home/Settings/Body/BodyComposition"),
+            listOf("Home", "Home/Menu", "Home/Menu/Body", "Home/Menu/Body/BodyComposition"),
             state.screenPaths,
         )
         state.back()
@@ -109,7 +109,7 @@ class AppStateBodyTest {
         assertEquals(BodyPart.GIRTH, state.bodyEntry?.part)
         assertEquals(AppScreen.BodyGirths, state.bodyOrigin)
         assertEquals(
-            "Home/Settings/Body/BodyGirths/BodyEntry",
+            "Home/Menu/Body/BodyGirths/BodyEntry",
             state.screenPaths.last(),
         )
         state.openBodyEntry(entry(BodyPart.GIRTH))
@@ -135,7 +135,7 @@ class AppStateBodyTest {
         assertEquals(BodyMetric.WEIGHT, state.bodyMetric)
         assertEquals(AppScreen.BodyBasics, state.bodyOrigin)
         assertEquals(
-            "Home/Settings/Body/BodyBasics/BodyMetric:WEIGHT",
+            "Home/Menu/Body/BodyBasics/BodyMetric:WEIGHT",
             state.screenPaths.last(),
         )
         state.back()
@@ -194,17 +194,17 @@ class AppStateBodyTest {
             val restored = roundTrip(state)
             assertEquals(screen, restored.screen)
             assertEquals(
-                listOf("Home", "Home/Settings", "Home/Settings/Body", "Home/Settings/Body/${screen.name}"),
+                listOf("Home", "Home/Menu", "Home/Menu/Body", "Home/Menu/Body/${screen.name}"),
                 restored.screenPaths,
             )
             restored.back()
             assertEquals(AppScreen.Body, restored.screen)
             restored.back()
-            assertEquals(AppScreen.Settings, restored.screen)
+            assertEquals(AppScreen.Menu, restored.screen)
         }
         val bodyRestored = roundTrip(openBody())
         assertEquals(AppScreen.Body, bodyRestored.screen)
-        assertEquals(listOf("Home", "Home/Settings", "Home/Settings/Body"), bodyRestored.screenPaths)
+        assertEquals(listOf("Home", "Home/Menu", "Home/Menu/Body"), bodyRestored.screenPaths)
     }
 
     @Test
@@ -217,7 +217,7 @@ class AppStateBodyTest {
         assertEquals(BodyPart.COMPOSITION, entryRestored.bodyEntry?.part)
         assertEquals(AppScreen.BodyComposition, entryRestored.bodyOrigin)
         assertEquals(
-            "Home/Settings/Body/BodyComposition/BodyEntry",
+            "Home/Menu/Body/BodyComposition/BodyEntry",
             entryRestored.screenPaths.last(),
         )
         entryRestored.closeBodyEntry()
@@ -239,7 +239,7 @@ class AppStateBodyTest {
         assertEquals(BodyMetric.WEIGHT, metricRestored.bodyMetric)
         assertEquals(AppScreen.BodyBasics, metricRestored.bodyOrigin)
         assertEquals(
-            "Home/Settings/Body/BodyBasics/BodyMetric:WEIGHT",
+            "Home/Menu/Body/BodyBasics/BodyMetric:WEIGHT",
             metricRestored.screenPaths.last(),
         )
         metricRestored.back()
@@ -279,6 +279,8 @@ class AppStateBodyTest {
         assertEquals(AppScreen.Body, restoredMetric.screen)
         restoredMetric.back()
         assertEquals(AppScreen.Settings, restoredMetric.screen)
+        restoredMetric.back()
+        assertEquals(AppScreen.Home, restoredMetric.screen)
 
         val entryState = AppState(
             screens = listOf(AppScreen.Home, AppScreen.Settings, AppScreen.Body, AppScreen.BodyEntry),

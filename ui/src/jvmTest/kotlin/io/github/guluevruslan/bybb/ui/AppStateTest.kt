@@ -507,13 +507,13 @@ class AppStateTest {
     @Test
     fun menuExistsOnlyOnProgramScreenAndBackClosesItFirst() {
         val state = AppState()
-        state.openMenu()
+        state.openProgramMenu()
         assertEquals(ProgramMenu.NONE, state.menu)
         state.askDelete()
         assertEquals(ProgramMenu.NONE, state.menu)
 
         state.openProgram("p1")
-        state.openMenu()
+        state.openProgramMenu()
         assertEquals(ProgramMenu.MAIN, state.menu)
         state.askDelete()
         assertEquals(ProgramMenu.ASK_DELETE, state.menu)
@@ -521,12 +521,12 @@ class AppStateTest {
         assertEquals(AppScreen.Program, state.screen)
         assertEquals(ProgramMenu.NONE, state.menu)
 
-        state.openMenu()
+        state.openProgramMenu()
         state.back()
         assertEquals(AppScreen.Program, state.screen)
         assertEquals(ProgramMenu.NONE, state.menu)
 
-        state.openMenu()
+        state.openProgramMenu()
         state.closeMenu()
         assertEquals(ProgramMenu.NONE, state.menu)
         state.back()
@@ -537,7 +537,7 @@ class AppStateTest {
     fun showCopySwitchesProgramAndClosesMenu() {
         val state = AppState()
         state.openProgram("p1")
-        state.openMenu()
+        state.openProgramMenu()
 
         state.showCopy("p1", "p2")
 
@@ -556,7 +556,7 @@ class AppStateTest {
     fun showCopyIgnoresAnotherShownProgram() {
         val state = AppState()
         state.openProgram("p1")
-        state.openMenu()
+        state.openProgramMenu()
 
         state.showCopy("p0", "p2")
 
@@ -593,7 +593,7 @@ class AppStateTest {
     fun leaveProgramAlsoClosesMenu() {
         val state = AppState()
         state.openProgram("p1")
-        state.openMenu()
+        state.openProgramMenu()
         state.leaveProgram("p1")
         assertEquals(AppScreen.Home, state.screen)
         assertEquals(ProgramMenu.NONE, state.menu)
@@ -667,7 +667,7 @@ class AppStateTest {
     fun saverKeepsProgramIdAndMenu() {
         val state = AppState()
         state.openProgram("p1")
-        state.openMenu()
+        state.openProgramMenu()
         state.askDelete()
 
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
@@ -726,7 +726,7 @@ class AppStateTest {
 
         state.back()
         state.openProgram("p1")
-        state.openMenu()
+        state.openProgramMenu()
         val draftIdBefore = state.draftId
         state.openEditProgram("Push", ProgramColor.MAIN[2], draft)
         assertEquals(AppScreen.Program, state.screen)
@@ -1052,7 +1052,7 @@ class AppStateTest {
         assertEquals(AppScreen.Home, state.screen)
 
         state.openProgram("p1")
-        state.openMenu()
+        state.openProgramMenu()
         state.openSchedule(draft)
         assertEquals(AppScreen.Program, state.screen)
         assertEquals(0, state.scheduleId)
@@ -1861,7 +1861,7 @@ class AppStateTest {
     fun leaveWorkoutOnlyWhenMatching() {
         val state = AppState()
         state.openWorkout("w1")
-        state.openMenu()
+        state.openProgramMenu()
 
         state.leaveWorkout("w2")
         assertEquals(AppScreen.Workout, state.screen)
@@ -1883,7 +1883,7 @@ class AppStateTest {
     fun workoutMenuAndBackOrder() {
         val state = AppState()
         state.openWorkout("w1")
-        state.openMenu()
+        state.openProgramMenu()
         assertEquals(ProgramMenu.MAIN, state.menu)
         state.askDelete()
         assertEquals(ProgramMenu.ASK_DELETE, state.menu)
@@ -1892,7 +1892,7 @@ class AppStateTest {
         assertEquals(AppScreen.Workout, state.screen)
         assertEquals(ProgramMenu.NONE, state.menu)
 
-        state.openMenu()
+        state.openProgramMenu()
         state.closeMenu()
         assertEquals(ProgramMenu.NONE, state.menu)
 
@@ -1907,7 +1907,7 @@ class AppStateTest {
     fun saverKeepsWorkoutScreenAndMenu() {
         val state = AppState()
         state.openWorkout("w1")
-        state.openMenu()
+        state.openProgramMenu()
         state.askDelete()
 
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
@@ -1958,7 +1958,7 @@ class AppStateTest {
         assertNull(state.log)
 
         state.openWorkout("w1")
-        state.openMenu()
+        state.openProgramMenu()
         state.openLog(item, SetKind.WEIGHT_REPS)
         assertEquals(AppScreen.Workout, state.screen)
         assertNull(state.log)
@@ -2148,7 +2148,7 @@ class AppStateTest {
         assertNull(state.activityItemId)
 
         state.openWorkout("w1")
-        state.openMenu()
+        state.openProgramMenu()
         state.openActivity("i-yoga")
         assertEquals(AppScreen.Workout, state.screen)
         assertNull(state.activityItemId)

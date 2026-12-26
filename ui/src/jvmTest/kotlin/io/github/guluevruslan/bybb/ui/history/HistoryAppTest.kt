@@ -348,51 +348,38 @@ class HistoryAppTest {
     }
 
     @Test
-    fun historyTabBackRowWorkoutsTabAndSystemBackLeadHome() = withLocale(ru) {
+    fun calendarOpensFromIconAndBackReturnsHome() = withLocale(ru) {
         val h = Harness(history = MutableStateFlow(listOf(historyWorkout("w1"))))
         try {
             h.waitForContent()
             h.clock.settle(h.scene)
             assertEquals(AppScreen.Home, h.state.screen)
 
-            h.clickNode(h.scene.tab("Календарь"))
+            val calendarButton = h.scene.nodeByDescription("Календарь")
+            assertEquals(Role.Button, calendarButton.config[SemanticsProperties.Role])
+            h.clickNode(calendarButton)
             h.clock.settle(h.scene)
             assertEquals(AppScreen.History, h.state.screen)
             assertEquals(listOf("Home", "Home/History"), h.state.screenPaths)
             assertTrue(h.scene.nodes().any { it.text() == "Календарь" })
-            assertEquals(
-                true,
-                h.scene.tab("Календарь").config[SemanticsProperties.Selected],
-            )
-            assertEquals(
-                false,
-                h.scene.tab("Тренировки").config[SemanticsProperties.Selected],
-            )
 
-            // A tap on the selected tab does nothing.
-            h.clickNode(h.scene.tab("Календарь"))
-            h.clock.settle(h.scene)
-            assertEquals(AppScreen.History, h.state.screen)
-            assertEquals(listOf("Home", "Home/History"), h.state.screenPaths)
-
-            // The calendar root has no back label: "Тренировки" is only the chip and the tab.
+            // The calendar has a back header, no bottom bar and no gear.
             assertTrue(
-                h.scene.nodes().none { node ->
-                    node.text() == "Тренировки" &&
-                        SemanticsProperties.Selected !in node.config
+                h.scene.nodes().none {
+                    SemanticsProperties.Role in it.config &&
+                        it.config[SemanticsProperties.Role] == Role.Tab
                 },
-                "The calendar must not show a back label",
             )
-            assertTrue(h.scene.nodes().any { it.description() == "Настройки" })
+            assertTrue(h.scene.nodes().none { it.description() == "Настройки" })
 
-            // The Workouts tab also leads Home.
-            h.clickNode(h.scene.tab("Тренировки"))
+            // The back header leads Home.
+            h.clickNode(h.scene.backRow("Тренировки"))
             h.clock.settle(h.scene)
             assertEquals(AppScreen.Home, h.state.screen)
             assertNull(h.state.historyMonth)
 
-            // System back from History leads Home.
-            h.clickNode(h.scene.tab("Календарь"))
+            // System back from History leads Home too.
+            h.clickNode(h.scene.nodeByDescription("Календарь"))
             h.clock.settle(h.scene)
             assertEquals(AppScreen.History, h.state.screen)
             h.state.back()
@@ -852,7 +839,7 @@ class HistoryAppTest {
             h.clickNode(h.scene.nodeByText("Заметка Старое"))
             h.waitUntil { h.state.summaryNoteOpen }
             h.clock.settle(h.scene)
-            h.state.openMenu()
+            h.state.openProgramMenu()
             assertEquals(ProgramMenu.NONE, h.state.menu)
             h.state.back()
             h.waitUntil { !h.state.summaryNoteOpen }
@@ -1021,7 +1008,7 @@ class HistoryAppTest {
             h.state.openPastWorkout("w2")
             h.waitUntil { h.scene.nodes().any { it.text() == "Что сделано" } }
             h.clock.settle(h.scene)
-            h.state.openMenu()
+            h.state.openProgramMenu()
             h.waitUntil { h.state.menu == ProgramMenu.MAIN }
             h.clock.settle(h.scene)
 
@@ -1260,7 +1247,7 @@ class HistoryAppTest {
             openHistory()
             historyMonth = YearMonth(2025, 11)
             openPastWorkout("w1")
-            openMenu()
+            openProgramMenu()
             askDelete()
         }
         assertEquals(ProgramMenu.ASK_DELETE, state.menu)
@@ -1310,7 +1297,7 @@ class HistoryAppTest {
                     node.description() == "Меню" && node.boundsInRoot.width > 0f
                 },
             )
-            h.state.openMenu()
+            h.state.openProgramMenu()
             assertEquals(ProgramMenu.NONE, h.state.menu)
             // The note still opens on a fresh summary.
             h.state.openSummaryNote("Новая")

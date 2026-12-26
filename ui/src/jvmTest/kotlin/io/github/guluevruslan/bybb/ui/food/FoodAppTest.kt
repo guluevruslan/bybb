@@ -655,15 +655,18 @@ class FoodAppTest {
             assertEquals(FoodScreen.MEALS, h.state.food.screen)
             assertTrue(h.mealChecked("Второй завтрак"))
 
-            // Root boards switch tabs through the bottom bar.
+            // Root boards open the calendar by its icon and come back by the header.
             h.clickText("Готово")
             h.waitUntil {
                 h.state.food.screen == FoodScreen.DIARY && h.food.modeFlow.value == FoodMode.PLAIN
             }
             h.clock.settle(h.scene)
-            h.clickTab("Календарь")
+            h.clickNode(h.scene.nodeByDescription("Календарь"))
+            h.clock.settle(h.scene)
             assertEquals(AppScreen.History, h.state.screen)
-            h.clickTab("Питание")
+            assertEquals(listOf("Home", "Home/Food", "Home/Food/History"), h.state.screenPaths)
+            h.clickNode(h.scene.backRow("Питание"))
+            h.clock.settle(h.scene)
             h.waitUntil { h.scene.nodes().any { it.description() == "Норма и план" } }
             assertEquals(AppScreen.Food, h.state.screen)
             assertEquals(FoodScreen.DIARY, h.state.food.screen)
@@ -751,16 +754,25 @@ class FoodAppTest {
     }
 
     @Test
-    fun tabGoesBetweenWorkoutsFoodAndCalendar(): Unit = withLocale(ru) {
+    fun barAndCalendarNavigateBetweenRoots(): Unit = withLocale(ru) {
         val h = Harness()
         try {
             h.openFood()
-            h.clickTab("Календарь")
+            assertEquals(true, h.scene.tab("Питание").config[SemanticsProperties.Selected])
+            assertEquals(false, h.scene.tab("Меню").config[SemanticsProperties.Selected])
+            h.clickNode(h.scene.nodeByDescription("Календарь"))
+            h.clock.settle(h.scene)
             assertEquals(AppScreen.History, h.state.screen)
-            assertEquals(true, h.scene.tab("Календарь").config[SemanticsProperties.Selected])
-            h.clickTab("Питание")
-            h.waitUntil { h.scene.nodes().any { it.text() == "Как вести дневник?" } }
+            assertTrue(h.scene.nodes().none { it.role() == Role.Tab })
+            h.clickNode(h.scene.backRow("Питание"))
+            h.clock.settle(h.scene)
             assertEquals(AppScreen.Food, h.state.screen)
+            h.waitUntil { h.scene.nodes().any { it.text() == "Как вести дневник?" } }
+            h.clickTab("Тренировки")
+            assertEquals(AppScreen.Home, h.state.screen)
+            h.clickTab("Меню")
+            assertEquals(AppScreen.Menu, h.state.screen)
+            assertEquals(true, h.scene.tab("Меню").config[SemanticsProperties.Selected])
             h.clickTab("Тренировки")
             assertEquals(AppScreen.Home, h.state.screen)
         } finally {
@@ -808,6 +820,15 @@ private fun ImageComposeScene.tab(label: String): SemanticsNode =
             node.boundsInRoot.width > 0f &&
             node.boundsInRoot.height > 0f
     } ?: error("Tab '$label' was not found")
+
+private fun ImageComposeScene.backRow(label: String): SemanticsNode =
+    nodes().firstOrNull { node ->
+        node.text() == label &&
+            SemanticsProperties.Selected !in node.config &&
+            SemanticsActions.OnClick in node.config &&
+            node.boundsInRoot.width > 0f &&
+            node.boundsInRoot.height > 0f
+    } ?: error("Back row '$label' was not found")
 
 private fun ImageComposeScene.nodeByText(text: String, prefix: Boolean = false): SemanticsNode =
     nodes().firstOrNull { node ->

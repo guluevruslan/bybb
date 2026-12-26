@@ -52,11 +52,11 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.color.figureColors as coreFigureColors
 import io.github.guluevruslan.bybb.core.color.fill
+import io.github.guluevruslan.bybb.ui.components.AppSection
 import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
-import io.github.guluevruslan.bybb.ui.components.MainTab
-import io.github.guluevruslan.bybb.ui.components.SettingsButton
+import io.github.guluevruslan.bybb.ui.components.CalendarButton
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
@@ -95,7 +95,6 @@ private fun ProgramColor.toColor(): Color = Color(0xFF000000L or rgb.toLong())
 @Composable
 fun HomeScreen(
     state: HomeState,
-    onSettings: () -> Unit,
     onResume: () -> Unit,
     onCreate: () -> Unit,
     onRestore: () -> Unit,
@@ -132,7 +131,7 @@ fun HomeScreen(
                 style = titleStyle,
                 color = colors.text,
             )
-            SettingsButton(onClick = onSettings)
+            CalendarButton(onClick = onHistory)
         }
 
         Column(
@@ -167,10 +166,7 @@ fun HomeScreen(
             }
         }
 
-        BottomBar(
-            selected = MainTab.WORKOUTS,
-            onTab = { tab -> if (tab == MainTab.HISTORY) onHistory() },
-        )
+        BottomBar(selected = AppSection.WORKOUTS)
     }
 }
 

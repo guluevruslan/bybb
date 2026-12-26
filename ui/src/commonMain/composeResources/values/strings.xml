@@ -746,4 +746,10 @@
     <string name="info_dish_yield_weight_text">More exact. Weigh the pot with the food and subtract the weight of the empty pot.</string>
     <string name="info_dish_yield_oil_title">If oil stayed in the pan</string>
     <string name="info_dish_yield_oil_text">Log only what was absorbed.</string>
+    <string name="menu_calendar_sub">Workouts and nutrition by day</string>
+    <string name="menu_workouts_sub">Programs and exercises</string>
+    <string name="menu_food_sub">Diary, norms, totals</string>
+    <string name="menu_supplements">Supplements and medicines</string>
+    <string name="menu_supplements_sub">List and reminders</string>
+    <string name="menu_feedback">Feedback</string>
 </resources>

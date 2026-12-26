@@ -9,7 +9,7 @@ import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.LanguageChoice
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
-import io.github.guluevruslan.bybb.ui.generated.resources.history
+import io.github.guluevruslan.bybb.ui.generated.resources.menu
 import io.github.guluevruslan.bybb.ui.generated.resources.settings
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_language
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_language_en
@@ -19,7 +19,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.settings_theme
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_theme_dark
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_theme_light
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_theme_system
-import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -31,7 +30,7 @@ class SettingsScreenshotTest {
     private val sample = AppSettings()
 
     @Composable
-    private fun SettingsContent(backTitle: String = stringResource(Res.string.title_workouts)) {
+    private fun SettingsContent(backTitle: String = stringResource(Res.string.menu)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -40,7 +39,6 @@ class SettingsScreenshotTest {
             SettingsScreen(
                 backTitle = backTitle,
                 onBack = {},
-                onBody = {},
                 onExercises = {},
                 onData = {},
                 onApp = {},
@@ -120,11 +118,11 @@ class SettingsScreenshotTest {
     }
 
     @Test
-    fun settingsFromCalendarRu() = screenshots(
-        name = "settings-from-calendar-ru",
+    fun settingsFromMenuRu() = screenshots(
+        name = "settings-from-menu-ru",
         screens = listOf(TestScreen.NORMAL, TestScreen.NARROW, TestScreen.BIG_FONT),
     ) {
-        SettingsContent(backTitle = stringResource(Res.string.history))
+        SettingsContent(backTitle = stringResource(Res.string.menu))
     }
 
     @Test

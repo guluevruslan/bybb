@@ -260,8 +260,7 @@ class FoodScreenshotTest {
             language = language,
             today = today,
             onMessage = {},
-            onWorkouts = {},
-            onHistory = {},
+            onCalendar = {},
         )
     }
 
@@ -308,8 +307,7 @@ class FoodScreenshotTest {
             language = language,
             today = today,
             onMessage = {},
-            onWorkouts = {},
-            onHistory = {},
+            onCalendar = {},
         )
     }
 
@@ -597,8 +595,7 @@ class FoodScreenshotTest {
             language = language,
             today = today,
             onMessage = {},
-            onWorkouts = {},
-            onHistory = {},
+            onCalendar = {},
         )
     }
 
@@ -980,8 +977,7 @@ class FoodScreenshotTest {
             language = language,
             today = today,
             onMessage = {},
-            onWorkouts = {},
-            onHistory = {},
+            onCalendar = {},
             programs = remember(programs) { flowOf(programs) },
             workoutHistoryFlow = remember { flowOf(emptyList<HistoryWorkout>()) },
         )

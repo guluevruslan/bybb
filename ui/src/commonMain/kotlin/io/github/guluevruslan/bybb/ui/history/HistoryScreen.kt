@@ -58,13 +58,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.color.fill
-import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
-import io.github.guluevruslan.bybb.ui.components.MainTab
 import io.github.guluevruslan.bybb.ui.components.PillChip
-import io.github.guluevruslan.bybb.ui.components.SettingsButton
+import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.TextAction
+import io.github.guluevruslan.bybb.ui.settings.SettingsTitle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_remove
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_remove_description
@@ -99,12 +98,12 @@ private fun ProgramColor.toColor(): Color = Color(0xFF000000L or rgb.toLong())
 @Composable
 fun HistoryScreen(
     state: HistoryState,
-    onSettings: () -> Unit,
+    backTitle: String,
+    onBack: () -> Unit,
     onExport: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onWorkout: (String) -> Unit,
-    onHome: () -> Unit,
     modifier: Modifier = Modifier,
     onSelectDay: (LocalDate) -> Unit = {},
     onSkipProgram: (String, LocalDate) -> Unit = { _, _ -> },
@@ -128,6 +127,10 @@ fun HistoryScreen(
                     .fillMaxSize()
                     .safeDrawingPadding(),
             ) {
+                ScreenHeader(
+                    title = backTitle,
+                    onBack = onBack,
+                )
                 if (low) {
                     Column(
                         modifier = Modifier
@@ -139,9 +142,10 @@ fun HistoryScreen(
                         Column(
                             modifier = Modifier
                                 .widthIn(max = 600.dp)
-                                .fillMaxWidth(),
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 4.dp),
                         ) {
-                            HistoryTitleRow(onSettings)
+                            HistoryTitle()
                             HistoryContent(
                                 state,
                                 dark,
@@ -168,9 +172,10 @@ fun HistoryScreen(
                         Column(
                             modifier = Modifier
                                 .widthIn(max = 600.dp)
-                                .fillMaxWidth(),
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 4.dp),
                         ) {
-                            HistoryTitleRow(onSettings)
+                            HistoryTitle()
                         }
                         Column(
                             modifier = Modifier
@@ -197,38 +202,14 @@ fun HistoryScreen(
                         }
                     }
                 }
-                BottomBar(
-                    selected = MainTab.HISTORY,
-                    onTab = { tab -> if (tab == MainTab.WORKOUTS) onHome() },
-                )
             }
         }
     }
 }
 
 @Composable
-private fun HistoryTitleRow(onSettings: () -> Unit) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(Res.string.history),
-            modifier = Modifier.weight(1f),
-            style = TextStyle(
-                fontFamily = typography.headingFont,
-                fontWeight = FontWeight.W800,
-                fontSize = 42.sp,
-                lineHeight = 42.sp,
-            ),
-            color = colors.text,
-        )
-        SettingsButton(onClick = onSettings)
-    }
+private fun HistoryTitle() {
+    SettingsTitle(stringResource(Res.string.history))
 }
 
 @Composable

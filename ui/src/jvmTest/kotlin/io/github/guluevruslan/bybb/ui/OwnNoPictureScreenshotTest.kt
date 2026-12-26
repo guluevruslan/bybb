@@ -168,7 +168,6 @@ class OwnNoPictureScreenshotTest {
     private fun HomeContent() {
         HomeScreen(
             state = homeState,
-            onSettings = {},
             onResume = {},
             onCreate = {},
             onRestore = {},

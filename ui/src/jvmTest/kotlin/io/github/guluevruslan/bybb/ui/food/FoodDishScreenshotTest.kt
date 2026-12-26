@@ -61,8 +61,7 @@ class FoodDishScreenshotTest {
             language = "ru",
             today = today,
             onMessage = {},
-            onWorkouts = {},
-            onHistory = {},
+            onCalendar = {},
         )
     }
 
@@ -86,8 +85,7 @@ class FoodDishScreenshotTest {
             language = "ru",
             today = today,
             onMessage = {},
-            onWorkouts = {},
-            onHistory = {},
+            onCalendar = {},
         )
     }
 

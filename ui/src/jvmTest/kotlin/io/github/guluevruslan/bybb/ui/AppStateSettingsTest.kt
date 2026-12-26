@@ -29,18 +29,27 @@ class AppStateSettingsTest {
         assertEquals(AppScreen.Home, state.screen)
 
         state.openSettings()
+        assertEquals(AppScreen.Home, state.screen)
+
+        state.openMenu()
+        state.openSettings()
         assertEquals(AppScreen.Settings, state.screen)
-        assertEquals(listOf("Home", "Home/Settings"), state.screenPaths)
+        assertEquals(listOf("Home", "Home/Menu", "Home/Menu/Settings"), state.screenPaths)
         assertTrue(state.canGoBack)
 
         // A double tap keeps one screen.
         state.openSettings()
-        assertEquals(listOf("Home", "Home/Settings"), state.screenPaths)
+        assertEquals(listOf("Home", "Home/Menu", "Home/Menu/Settings"), state.screenPaths)
 
         state.openSettingsExercises()
         assertEquals(AppScreen.SettingsExercises, state.screen)
         assertEquals(
-            listOf("Home", "Home/Settings", "Home/Settings/SettingsExercises"),
+            listOf(
+                "Home",
+                "Home/Menu",
+                "Home/Menu/Settings",
+                "Home/Menu/Settings/SettingsExercises",
+            ),
             state.screenPaths,
         )
         state.openSettingsData()
@@ -50,11 +59,19 @@ class AppStateSettingsTest {
         assertEquals(AppScreen.Settings, state.screen)
         state.openSettingsData()
         assertEquals(
-            listOf("Home", "Home/Settings", "Home/Settings/SettingsData"),
+            listOf(
+                "Home",
+                "Home/Menu",
+                "Home/Menu/Settings",
+                "Home/Menu/Settings/SettingsData",
+            ),
             state.screenPaths,
         )
         state.back()
         assertEquals(AppScreen.Settings, state.screen)
+        state.back()
+        assertEquals(AppScreen.Menu, state.screen)
+        assertTrue(state.canGoBack)
         state.back()
         assertEquals(AppScreen.Home, state.screen)
         assertFalse(state.canGoBack)
@@ -67,16 +84,27 @@ class AppStateSettingsTest {
         state.openSettingsApp()
         assertEquals(AppScreen.Home, state.screen)
 
+        state.openMenu()
         state.openSettings()
         state.openSettingsApp()
         assertEquals(AppScreen.SettingsApp, state.screen)
         assertEquals(
-            listOf("Home", "Home/Settings", "Home/Settings/SettingsApp"),
+            listOf(
+                "Home",
+                "Home/Menu",
+                "Home/Menu/Settings",
+                "Home/Menu/Settings/SettingsApp",
+            ),
             state.screenPaths,
         )
         state.openSettingsApp()
         assertEquals(
-            listOf("Home", "Home/Settings", "Home/Settings/SettingsApp"),
+            listOf(
+                "Home",
+                "Home/Menu",
+                "Home/Menu/Settings",
+                "Home/Menu/Settings/SettingsApp",
+            ),
             state.screenPaths,
         )
 
@@ -96,12 +124,15 @@ class AppStateSettingsTest {
         state.back()
         assertEquals(AppScreen.Settings, state.screen)
         state.back()
+        assertEquals(AppScreen.Menu, state.screen)
+        state.back()
         assertEquals(AppScreen.Home, state.screen)
     }
 
     @Test
     fun saverKeepsAppSettingsScreenAndSheet() {
         val state = AppState()
+        state.openMenu()
         state.openSettings()
         state.openSettingsApp()
         state.openSettingsAppSheet(SettingsAppSheet.LANGUAGE)
@@ -122,6 +153,7 @@ class AppStateSettingsTest {
     @Test
     fun settingsSheetsOpenOnlyOnExercisesScreenAndBackClosesThemFirst() {
         val state = AppState()
+        state.openMenu()
         state.openSettings()
         state.openSettingsSheet(SettingsDraft.forRest(settings))
         assertEquals(SettingsSheet.NONE, state.settingsDraft.sheet)
@@ -162,6 +194,8 @@ class AppStateSettingsTest {
         state.back()
         assertEquals(AppScreen.Settings, state.screen)
         state.back()
+        assertEquals(AppScreen.Menu, state.screen)
+        state.back()
         assertEquals(AppScreen.Home, state.screen)
         assertEquals(SettingsDraft(), state.settingsDraft)
     }
@@ -169,6 +203,7 @@ class AppStateSettingsTest {
     @Test
     fun changeDraftIsIgnoredWithoutAnOpenSheet() {
         val state = AppState()
+        state.openMenu()
         state.openSettings()
         state.openSettingsExercises()
         state.changeSettingsDraft(SettingsDraft.forPrep(AppSettings(prepSeconds = 20)))
@@ -179,6 +214,7 @@ class AppStateSettingsTest {
     @Test
     fun saverKeepsSettingsScreensAndOpenSheetWithTypedText() {
         val state = AppState()
+        state.openMenu()
         state.openSettings()
         state.openSettingsExercises()
         state.openSettingsSheet(SettingsDraft.forExtend(settings))
@@ -188,7 +224,12 @@ class AppStateSettingsTest {
         val restored = assertNotNull(AppState.Saver.restore(saved))
         assertEquals(AppScreen.SettingsExercises, restored.screen)
         assertEquals(
-            listOf("Home", "Home/Settings", "Home/Settings/SettingsExercises"),
+            listOf(
+                "Home",
+                "Home/Menu",
+                "Home/Menu/Settings",
+                "Home/Menu/Settings/SettingsExercises",
+            ),
             restored.screenPaths,
         )
         assertEquals(SettingsSheet.EXTEND, restored.settingsDraft.sheet)
@@ -202,12 +243,15 @@ class AppStateSettingsTest {
         restored.back()
         assertEquals(AppScreen.Settings, restored.screen)
         restored.back()
+        assertEquals(AppScreen.Menu, restored.screen)
+        restored.back()
         assertEquals(AppScreen.Home, restored.screen)
     }
 
     @Test
     fun saverKeepsWheelAndDraftValuesOfRestSheet() {
         val state = AppState()
+        state.openMenu()
         state.openSettings()
         state.openSettingsExercises()
         state.openSettingsSheet(SettingsDraft.forRest(settings))
@@ -231,6 +275,7 @@ class AppStateSettingsTest {
     @Test
     fun saverKeepsStepOwnTextAndPrepValue() {
         val state = AppState()
+        state.openMenu()
         state.openSettings()
         state.openSettingsExercises()
         state.openSettingsSheet(SettingsDraft.forStep(settings, ','))
@@ -251,6 +296,7 @@ class AppStateSettingsTest {
     @Test
     fun olderSavedListRestoresWithoutSettingsFields() {
         val state = AppState()
+        state.openMenu()
         state.openSettings()
         state.openSettingsExercises()
         state.openSettingsSheet(SettingsDraft.forRest(settings))
@@ -260,88 +306,264 @@ class AppStateSettingsTest {
         assertEquals(SettingsDraft(), older.settingsDraft)
         older.back()
         assertEquals(AppScreen.Settings, older.screen)
+        older.back()
+        assertEquals(AppScreen.Menu, older.screen)
     }
 
     @Test
-    fun settingsOpenFromThreeRootsAndBackKeepsTheirState() {
+    fun menuOpensFromHomeAndFoodAndBackReturnsHome() {
         val home = AppState()
-        home.openSettings()
-        assertEquals(AppScreen.Settings, home.screen)
-        assertEquals(AppScreen.Home, home.settingsOrigin)
-        assertEquals(listOf("Home", "Home/Settings"), home.screenPaths)
-        home.openSettings()
-        assertEquals(listOf("Home", "Home/Settings"), home.screenPaths)
+        home.openMenu()
+        assertEquals(AppScreen.Menu, home.screen)
+        assertEquals(listOf("Home", "Home/Menu"), home.screenPaths)
+        assertTrue(home.canGoBack)
+        // A double tap keeps one menu.
+        home.openMenu()
+        assertEquals(listOf("Home", "Home/Menu"), home.screenPaths)
+        home.back()
+        assertEquals(AppScreen.Home, home.screen)
+        assertFalse(home.canGoBack)
 
-        val history = AppState()
-        history.openHistory()
-        history.historyMonth = YearMonth(2026, 11)
-        history.selectHistoryDay(LocalDate(2026, 11, 24))
-        history.openSettings()
-        assertEquals(AppScreen.Settings, history.screen)
-        assertEquals(AppScreen.History, history.settingsOrigin)
-        assertEquals(
-            listOf("Home", "Home/History", "Home/History/Settings"),
-            history.screenPaths,
-        )
-        history.openSettings()
-        assertEquals(
-            listOf("Home", "Home/History", "Home/History/Settings"),
-            history.screenPaths,
-        )
-        history.back()
+        val food = AppState().apply { openFood() }
+        food.openMenu()
+        assertEquals(AppScreen.Menu, food.screen)
+        assertEquals(listOf("Home", "Home/Menu"), food.screenPaths)
+
+        // The menu is not available from other screens.
+        val history = AppState().apply { openHistory() }
+        history.openMenu()
         assertEquals(AppScreen.History, history.screen)
-        assertEquals(YearMonth(2026, 11), history.historyMonth)
-        assertEquals(LocalDate(2026, 11, 24), history.historyDay)
+        val settings = AppState().apply {
+            openMenu()
+            openSettings()
+        }
+        settings.openMenu()
+        assertEquals(AppScreen.Settings, settings.screen)
+    }
 
-        val today = LocalDate(2026, 12, 24)
-        val food = AppState()
-        food.openFood()
-        food.food.goPrevious(today)
-        food.food.toggleMealOpen("Завтрак")
-        food.openSettings()
-        assertEquals(AppScreen.Settings, food.screen)
-        assertEquals(AppScreen.Food, food.settingsOrigin)
-        assertEquals(listOf("Home", "Home/Food", "Home/Food/Settings"), food.screenPaths)
-        food.openSettings()
-        assertEquals(listOf("Home", "Home/Food", "Home/Food/Settings"), food.screenPaths)
-        food.back()
-        assertEquals(AppScreen.Food, food.screen)
-        assertEquals(LocalDate(2026, 12, 23), food.food.currentDay(today))
-        assertTrue(food.food.isMealOpen("Завтрак"))
+    @Test
+    fun foodOpensFromMenuOverHomeOnly() {
+        val state = AppState().apply { openMenu() }
+        state.openFood()
+        assertEquals(AppScreen.Food, state.screen)
+        assertEquals(listOf("Home", "Home/Food"), state.screenPaths)
+        state.back()
+        assertEquals(AppScreen.Home, state.screen)
 
-        val calendar = AppState()
-        calendar.openHistory()
-        calendar.openFoodDay(LocalDate(2026, 12, 23), today)
-        calendar.food.toggleMealOpen("Обед")
-        calendar.openSettings()
-        assertEquals(AppScreen.Settings, calendar.screen)
-        assertEquals(AppScreen.Food, calendar.settingsOrigin)
+        val fromHistory = AppState().apply { openHistory() }
+        fromHistory.openFood()
+        assertEquals(AppScreen.History, fromHistory.screen)
+    }
+
+    @Test
+    fun historyOpensFromHomeMenuAndFoodAndBackReturnsToOrigin() {
+        val home = AppState()
+        home.openHistory()
+        assertEquals(AppScreen.History, home.screen)
+        assertEquals(listOf("Home", "Home/History"), home.screenPaths)
+        home.back()
+        assertEquals(AppScreen.Home, home.screen)
+
+        val menu = AppState().apply { openMenu() }
+        menu.openHistory()
+        assertEquals(AppScreen.History, menu.screen)
+        assertEquals(listOf("Home", "Home/Menu", "Home/Menu/History"), menu.screenPaths)
+        menu.back()
+        assertEquals(AppScreen.Menu, menu.screen)
+
+        val fromFood = AppState().apply { openFood() }
+        fromFood.historyMonth = YearMonth(2026, 11)
+        fromFood.openHistory()
+        assertEquals(AppScreen.History, fromFood.screen)
+        assertEquals(listOf("Home", "Home/Food", "Home/Food/History"), fromFood.screenPaths)
+        assertNull(fromFood.historyMonth)
+        fromFood.back()
+        assertEquals(AppScreen.Food, fromFood.screen)
+
+        // History does not open over a non-root Food board.
+        val meals = AppState().apply {
+            openFood()
+            food.openMeals(emptyList(), "ru", FoodScreen.FIRST)
+        }
+        meals.openHistory()
+        assertEquals(AppScreen.Food, meals.screen)
+        assertEquals(listOf("Home", "Home/Food"), meals.screenPaths)
+    }
+
+    @Test
+    fun pastWorkoutFromCalendarOverFoodReturnsToCalendarThenFood() {
+        val state = AppState().apply {
+            openFood()
+            openHistory()
+            openPastWorkout("w1")
+        }
+        assertEquals(AppScreen.Summary, state.screen)
+        assertEquals("w1", state.summaryWorkoutId)
         assertEquals(
             listOf(
                 "Home",
-                "Home/History",
-                "Home/History/Food",
-                "Home/History/Food/Settings",
+                "Home/Food",
+                "Home/Food/History",
+                "Home/Food/History/Summary:w1",
             ),
-            calendar.screenPaths,
+            state.screenPaths,
         )
-        // Opening Settings does not leave Food.
-        assertEquals(LocalDate(2026, 12, 23), calendar.food.currentDay(today))
-        assertTrue(calendar.food.diaryFromCalendar)
-        calendar.back()
-        assertEquals(AppScreen.Food, calendar.screen)
-        assertEquals(LocalDate(2026, 12, 23), calendar.food.currentDay(today))
-        assertTrue(calendar.food.isMealOpen("Обед"))
-        assertTrue(calendar.food.diaryFromCalendar)
-        calendar.back()
-        assertEquals(AppScreen.History, calendar.screen)
+        assertTrue(state.summaryFromHistory)
+
+        state.back()
+        assertEquals(AppScreen.History, state.screen)
+        assertNull(state.summaryWorkoutId)
+        assertEquals(listOf("Home", "Home/Food", "Home/Food/History"), state.screenPaths)
+        state.back()
+        assertEquals(AppScreen.Food, state.screen)
+        assertEquals(listOf("Home", "Home/Food"), state.screenPaths)
     }
 
     @Test
-    fun settingsDoNotOpenOverOtherFoodScreensSheetsOrEditors() {
+    fun nutritionCalendarDayOverFoodBackTwice() {
+        val today = LocalDate(2026, 12, 24)
+        val state = AppState().apply {
+            openFood()
+            openHistory()
+            openFoodDay(LocalDate(2026, 12, 23), today)
+        }
+        assertEquals(AppScreen.Food, state.screen)
+        assertEquals(
+            listOf("Home", "Home/Food", "Home/Food/History", "Home/Food/History/Food"),
+            state.screenPaths,
+        )
+        assertEquals(LocalDate(2026, 12, 23), state.food.currentDay(today))
+        assertTrue(state.food.diaryFromCalendar)
+
+        state.back()
+        assertEquals(AppScreen.History, state.screen)
+        assertFalse(state.food.diaryFromCalendar)
+        assertEquals(listOf("Home", "Home/Food", "Home/Food/History"), state.screenPaths)
+
+        state.back()
+        assertEquals(AppScreen.Food, state.screen)
+        assertFalse(state.food.diaryFromCalendar)
+        assertEquals(listOf("Home", "Home/Food"), state.screenPaths)
+    }
+
+    @Test
+    fun settingsAndBodyOpenOnlyFromMenu() {
+        val roots = listOf(
+            AppState(),
+            AppState().apply { openHistory() },
+            AppState().apply { openFood() },
+        )
+        for (state in roots) {
+            val screen = state.screen
+            state.openSettings()
+            assertEquals(screen, state.screen)
+            state.openBody()
+            assertEquals(screen, state.screen)
+        }
+
+        val settings = AppState().apply {
+            openMenu()
+            openSettings()
+        }
+        assertEquals(AppScreen.Settings, settings.screen)
+        assertEquals(AppScreen.Menu, settings.originOf(AppScreen.Settings))
+        // My body no longer opens over Settings.
+        settings.openBody()
+        assertEquals(AppScreen.Settings, settings.screen)
+        settings.back()
+        assertEquals(AppScreen.Menu, settings.screen)
+
+        val body = AppState().apply {
+            openMenu()
+            openBody()
+        }
+        assertEquals(AppScreen.Body, body.screen)
+        assertEquals(AppScreen.Menu, body.originOf(AppScreen.Body))
+        assertEquals(listOf("Home", "Home/Menu", "Home/Menu/Body"), body.screenPaths)
+        body.back()
+        assertEquals(AppScreen.Menu, body.screen)
+    }
+
+    @Test
+    fun originOfFindsScreenBelowLastOccurrence() {
+        val state = AppState().apply {
+            openFood()
+            openHistory()
+            openFoodDay(LocalDate(2026, 12, 23), LocalDate(2026, 12, 24))
+            openHistory()
+        }
+        assertEquals(AppScreen.Food, state.originOf(AppScreen.History))
+        assertEquals(AppScreen.Home, state.originOf(AppScreen.Settings))
+        assertEquals(AppScreen.History, state.originOf(AppScreen.Food))
+        state.back()
+        assertEquals(AppScreen.Food, state.screen)
+        assertEquals(AppScreen.History, state.originOf(AppScreen.Food))
+    }
+
+    @Test
+    fun savedStackWithMenuRestores() {
+        val state = AppState().apply {
+            openMenu()
+            openBody()
+        }
+        val restored = roundTrip(state)
+        assertEquals(AppScreen.Body, restored.screen)
+        assertEquals(listOf("Home", "Home/Menu", "Home/Menu/Body"), restored.screenPaths)
+        assertEquals(AppScreen.Menu, restored.originOf(AppScreen.Body))
+        restored.back()
+        assertEquals(AppScreen.Menu, restored.screen)
+        restored.back()
+        assertEquals(AppScreen.Home, restored.screen)
+        assertFalse(restored.canGoBack)
+
+        val history = AppState().apply {
+            openMenu()
+            openHistory()
+        }
+        val restoredHistory = roundTrip(history)
+        assertEquals(AppScreen.History, restoredHistory.screen)
+        assertEquals(AppScreen.Menu, restoredHistory.originOf(AppScreen.History))
+        restoredHistory.back()
+        assertEquals(AppScreen.Menu, restoredHistory.screen)
+    }
+
+    @Test
+    fun oldSavedStacksRestoreAndGoBack() {
+        val base = assertNotNull(save(AppState())) as List<*>
+        fun withScreens(vararg screens: String): AppState =
+            assertNotNull(
+                AppState.Saver.restore(
+                    base.toMutableList().also { it[0] = screens.joinToString(",") },
+                ),
+            )
+
+        val history = withScreens("Home", "History")
+        assertEquals(AppScreen.History, history.screen)
+        history.back()
+        assertEquals(AppScreen.Home, history.screen)
+        assertFalse(history.canGoBack)
+
+        val settings = withScreens("Home", "Settings")
+        assertEquals(AppScreen.Settings, settings.screen)
+        assertEquals(AppScreen.Home, settings.originOf(AppScreen.Settings))
+        settings.back()
+        assertEquals(AppScreen.Home, settings.screen)
+
+        val body = withScreens("Home", "Settings", "Body")
+        assertEquals(AppScreen.Body, body.screen)
+        assertEquals(AppScreen.Settings, body.originOf(AppScreen.Body))
+        assertEquals(AppScreen.Home, body.originOf(AppScreen.Settings))
+        body.back()
+        assertEquals(AppScreen.Settings, body.screen)
+        body.back()
+        assertEquals(AppScreen.Home, body.screen)
+    }
+
+    @Test
+    fun menuOpensOnlyFromRootFoodBoard() {
         val today = LocalDate(2026, 12, 24)
         fun blocked(state: AppState) {
-            state.openSettings()
+            state.openMenu()
             assertEquals(AppScreen.Food, state.screen)
             assertEquals(listOf("Home", "Home/Food"), state.screenPaths)
         }
@@ -375,97 +597,88 @@ class AppStateSettingsTest {
             food.openOwnProduct(null, name = "Свой продукт")
         })
 
-        // The first entry and the plain diary are allowed.
+        // The first entry and the plain diary can leave to the menu.
         val first = AppState().apply { openFood() }
-        first.openSettings()
-        assertEquals(AppScreen.Settings, first.screen)
-        assertEquals(AppScreen.Food, first.settingsOrigin)
+        first.openMenu()
+        assertEquals(AppScreen.Menu, first.screen)
+
         val diary = AppState().apply {
             openFood()
             food.goPrevious(today)
+            food.toggleMealOpen("Завтрак")
         }
-        diary.openSettings()
-        assertEquals(AppScreen.Settings, diary.screen)
-        assertEquals(AppScreen.Food, diary.settingsOrigin)
+        diary.openMenu()
+        assertEquals(AppScreen.Menu, diary.screen)
+        assertEquals(listOf("Home", "Home/Menu"), diary.screenPaths)
     }
 
     @Test
-    fun saverKeepsSettingsFromEveryOriginAndScreensAboveIt() {
+    fun saverKeepsSettingsFromMenuAndScreensAboveIt() {
         val today = LocalDate(2026, 12, 24)
-        val home = AppState().apply {
+        val menu = AppState().apply {
+            openMenu()
             openSettings()
             openSettingsExercises()
         }
-        val homeRestored = roundTrip(home)
-        assertEquals(AppScreen.SettingsExercises, homeRestored.screen)
-        assertEquals(AppScreen.Home, homeRestored.settingsOrigin)
+        val menuRestored = roundTrip(menu)
+        assertEquals(AppScreen.SettingsExercises, menuRestored.screen)
+        assertEquals(AppScreen.Menu, menuRestored.originOf(AppScreen.Settings))
         assertEquals(
             listOf(
                 "Home",
-                "Home/Settings",
-                "Home/Settings/SettingsExercises",
+                "Home/Menu",
+                "Home/Menu/Settings",
+                "Home/Menu/Settings/SettingsExercises",
             ),
-            homeRestored.screenPaths,
+            menuRestored.screenPaths,
         )
-        homeRestored.back()
-        assertEquals(AppScreen.Settings, homeRestored.screen)
-        homeRestored.back()
-        assertEquals(AppScreen.Home, homeRestored.screen)
+        menuRestored.back()
+        assertEquals(AppScreen.Settings, menuRestored.screen)
+        menuRestored.back()
+        assertEquals(AppScreen.Menu, menuRestored.screen)
+        menuRestored.back()
+        assertEquals(AppScreen.Home, menuRestored.screen)
 
-        val history = AppState().apply {
-            openHistory()
-            historyMonth = YearMonth(2026, 11)
-            openSettings()
-            openSettingsData()
-        }
-        val historyRestored = roundTrip(history)
-        assertEquals(AppScreen.SettingsData, historyRestored.screen)
-        assertEquals(AppScreen.History, historyRestored.settingsOrigin)
-        assertEquals(
-            listOf(
-                "Home",
-                "Home/History",
-                "Home/History/Settings",
-                "Home/History/Settings/SettingsData",
-            ),
-            historyRestored.screenPaths,
-        )
-        historyRestored.back()
-        assertEquals(AppScreen.Settings, historyRestored.screen)
-        historyRestored.back()
-        assertEquals(AppScreen.History, historyRestored.screen)
-        assertEquals(YearMonth(2026, 11), historyRestored.historyMonth)
-
-        val food = AppState().apply {
-            openFood()
-            food.goPrevious(today)
-            food.toggleMealOpen("Завтрак")
-            openSettings()
-            openSettingsApp()
-        }
-        val foodRestored = roundTrip(food)
-        assertEquals(AppScreen.SettingsApp, foodRestored.screen)
-        assertEquals(AppScreen.Food, foodRestored.settingsOrigin)
-        assertEquals(
-            listOf(
-                "Home",
-                "Home/Food",
-                "Home/Food/Settings",
-                "Home/Food/Settings/SettingsApp",
-            ),
-            foodRestored.screenPaths,
-        )
-        foodRestored.back()
-        assertEquals(AppScreen.Settings, foodRestored.screen)
-        foodRestored.back()
-        assertEquals(AppScreen.Food, foodRestored.screen)
-        assertEquals(LocalDate(2026, 12, 23), foodRestored.food.currentDay(today))
-        assertTrue(foodRestored.food.isMealOpen("Завтрак"))
-
-        val above = listOf(
+        val aboveSettings = listOf(
             AppScreen.SettingsExercises,
             AppScreen.SettingsData,
             AppScreen.SettingsApp,
+        )
+        for (screen in aboveSettings) {
+            val state = AppState().apply {
+                openMenu()
+                when (screen) {
+                    AppScreen.SettingsExercises -> {
+                        openSettings()
+                        openSettingsExercises()
+                    }
+                    AppScreen.SettingsData -> {
+                        openSettings()
+                        openSettingsData()
+                    }
+                    AppScreen.SettingsApp -> {
+                        openSettings()
+                        openSettingsApp()
+                    }
+                    else -> error("Not a screen above Settings: $screen")
+                }
+            }
+            assertEquals(screen, state.screen)
+            val restored = roundTrip(state)
+            assertEquals(screen, restored.screen)
+            assertEquals(AppScreen.Menu, restored.originOf(AppScreen.Settings))
+            assertEquals(
+                listOf("Home", "Home/Menu", "Home/Menu/Settings"),
+                restored.screenPaths.take(3),
+            )
+            while (restored.screen != AppScreen.Settings) restored.back()
+            restored.back()
+            assertEquals(AppScreen.Menu, restored.screen)
+            restored.back()
+            assertEquals(AppScreen.Home, restored.screen)
+        }
+
+        val aboveBody = listOf(
             AppScreen.Body,
             AppScreen.BodyBasics,
             AppScreen.BodyComposition,
@@ -473,15 +686,10 @@ class AppStateSettingsTest {
             AppScreen.BodyEntry,
             AppScreen.BodyMetric,
         )
-        for (screen in above) {
+        for (screen in aboveBody) {
             val state = AppState().apply {
-                openHistory()
-                openFoodDay(LocalDate(2026, 12, 23), today)
-                openSettings()
+                openMenu()
                 when (screen) {
-                    AppScreen.SettingsExercises -> openSettingsExercises()
-                    AppScreen.SettingsData -> openSettingsData()
-                    AppScreen.SettingsApp -> openSettingsApp()
                     AppScreen.Body -> openBody()
                     AppScreen.BodyBasics -> {
                         openBody()
@@ -507,29 +715,22 @@ class AppStateSettingsTest {
                         openBodyPart(BodyPart.BASIC)
                         openBodyMetric(BodyMetric.WEIGHT)
                     }
-                    else -> error("Not a screen above Settings: $screen")
+                    else -> error("Not a screen above Body: $screen")
                 }
             }
             assertEquals(screen, state.screen)
             val restored = roundTrip(state)
             assertEquals(screen, restored.screen)
-            assertEquals(AppScreen.Food, restored.settingsOrigin)
+            assertEquals(AppScreen.Menu, restored.originOf(AppScreen.Body))
             assertEquals(
-                listOf(
-                    "Home",
-                    "Home/History",
-                    "Home/History/Food",
-                    "Home/History/Food/Settings",
-                ),
-                restored.screenPaths.take(4),
+                listOf("Home", "Home/Menu", "Home/Menu/Body"),
+                restored.screenPaths.take(3),
             )
-            while (restored.screen != AppScreen.Settings) restored.back()
+            while (restored.screen != AppScreen.Body) restored.back()
             restored.back()
-            assertEquals(AppScreen.Food, restored.screen)
-            assertEquals(LocalDate(2026, 12, 23), restored.food.currentDay(today))
-            assertTrue(restored.food.diaryFromCalendar)
+            assertEquals(AppScreen.Menu, restored.screen)
             restored.back()
-            assertEquals(AppScreen.History, restored.screen)
+            assertEquals(AppScreen.Home, restored.screen)
         }
     }
 

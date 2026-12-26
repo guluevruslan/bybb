@@ -74,8 +74,7 @@ class FoodCalcScreenshotTest {
             language = language,
             today = today,
             onMessage = {},
-            onWorkouts = {},
-            onHistory = {},
+            onCalendar = {},
         )
     }
 

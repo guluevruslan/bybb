@@ -116,12 +116,12 @@ class HistoryScreenTest {
         month: YearMonth = YearMonth(2026, 12),
         programs: List<Program> = emptyList(),
         selectedDay: LocalDate? = null,
-        onSettings: () -> Unit = {},
+        backTitle: String = "Тренировки",
+        onBack: () -> Unit = {},
         onExport: () -> Unit = {},
         onPrevious: () -> Unit = {},
         onNext: () -> Unit = {},
         onWorkout: (String) -> Unit = {},
-        onHome: () -> Unit = {},
         onSelectDay: (LocalDate) -> Unit = {},
         calendarKind: CalendarKind = CalendarKind.WORKOUTS,
         onCalendarKind: (CalendarKind) -> Unit = {},
@@ -134,12 +134,12 @@ class HistoryScreenTest {
                 programs = programs,
                 selectedDay = selectedDay,
             ),
-            onSettings = onSettings,
+            backTitle = backTitle,
+            onBack = onBack,
             onExport = onExport,
             onPrevious = onPrevious,
             onNext = onNext,
             onWorkout = onWorkout,
-            onHome = onHome,
             onSelectDay = onSelectDay,
             calendarKind = calendarKind,
             onCalendarKind = onCalendarKind,
@@ -156,7 +156,8 @@ class HistoryScreenTest {
         fontScale: Float = 1f,
         onWorkout: (String) -> Unit = {},
         onExport: () -> Unit = {},
-        onSettings: () -> Unit = {},
+        backTitle: String = "Тренировки",
+        onBack: () -> Unit = {},
     ): ImageComposeScene = testScene(width = width, height = height, density = Density(1f, fontScale)) {
         BybbTheme(dark = false) {
             Content(
@@ -166,7 +167,8 @@ class HistoryScreenTest {
                 selectedDay = selectedDay,
                 onWorkout = onWorkout,
                 onExport = onExport,
-                onSettings = onSettings,
+                backTitle = backTitle,
+                onBack = onBack,
             )
         }
     }
@@ -668,26 +670,27 @@ class HistoryScreenTest {
     }
 
     @Test
-    fun calendarRootShowsGearAndNoBackLabel() = withLocale(ru) {
-        var opened = 0
-        val scene = sceneOf(listOf(workout("w1")), onSettings = { opened += 1 })
+    fun calendarPageHasBackHeaderAndNoGear() = withLocale(ru) {
+        var backs = 0
+        val scene = sceneOf(
+            listOf(workout("w1")),
+            backTitle = "Меню",
+            onBack = { backs += 1 },
+        )
         try {
             render(scene)
             val nodes = scene.nodes()
             assertTrue(
-                nodes.any { it.description() == "Настройки" },
-                "The calendar root must have the gear",
+                nodes.none { it.description() == "Настройки" },
+                "The calendar must have no gear",
             )
-            assertTrue(
-                nodes.none { node ->
-                    node.text() == "Тренировки" && SemanticsProperties.Selected !in node.config
-                },
-                "The calendar root must have no back label",
-            )
-            val gear = nodes.first { it.description() == "Настройки" }
-            scene.click(gear.boundsInRoot.center.x, gear.boundsInRoot.center.y)
+            assertTrue(nodes.any { it.text() == "Календарь" }, "The calendar title is shown")
+            val back = nodes.first {
+                it.text() == "Меню" && SemanticsActions.OnClick in it.config
+            }
+            scene.click(back.boundsInRoot.center.x, back.boundsInRoot.center.y)
             render(scene, 2)
-            assertEquals(1, opened)
+            assertEquals(1, backs)
         } finally {
             scene.closeFrames()
         }
@@ -1318,12 +1321,12 @@ class HistoryScreenTest {
                             program("p1", "Верх тела", blue, schedule, skippedDays = skipped),
                         ),
                     ),
-                    onSettings = {},
+                    backTitle = "Тренировки",
+                    onBack = {},
                     onExport = {},
                     onPrevious = {},
                     onNext = {},
                     onWorkout = {},
-                    onHome = {},
                     onSelectDay = {},
                     onSkipProgram = { programId, day ->
                         calls += "skip:$programId:$day"
@@ -1392,12 +1395,12 @@ class HistoryScreenTest {
                             ),
                         ),
                     ),
-                    onSettings = {},
+                    backTitle = "Тренировки",
+                    onBack = {},
                     onExport = {},
                     onPrevious = {},
                     onNext = {},
                     onWorkout = {},
-                    onHome = {},
                     onSkipProgram = { programId, day -> calls += "skip:$programId:$day" },
                     onRestoreProgram = { programId, day -> calls += "restore:$programId:$day" },
                 )

@@ -146,12 +146,12 @@ class HistoryScreenshotTest {
                 programs = programs,
                 selectedDay = selectedDay,
             ),
-            onSettings = {},
+            backTitle = "Тренировки",
+            onBack = {},
             onExport = {},
             onPrevious = {},
             onNext = {},
             onWorkout = {},
-            onHome = {},
         )
     }
 

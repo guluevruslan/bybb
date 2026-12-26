@@ -718,7 +718,7 @@ class PastEditAppTest {
 
         state.openHistory()
         state.openPastWorkout("w1")
-        state.openMenu()
+        state.openProgramMenu()
         state.openEditPast()
         assertEquals(AppScreen.Summary, state.screen)
         state.closeMenu()
