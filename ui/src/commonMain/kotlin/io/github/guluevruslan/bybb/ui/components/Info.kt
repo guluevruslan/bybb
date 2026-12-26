@@ -33,6 +33,14 @@ import io.github.guluevruslan.bybb.ui.generated.resources.info_activity_medium_t
 import io.github.guluevruslan.bybb.ui.generated.resources.info_activity_medium_title
 import io.github.guluevruslan.bybb.ui.generated.resources.info_activity_title
 import io.github.guluevruslan.bybb.ui.generated.resources.info_description
+import io.github.guluevruslan.bybb.ui.generated.resources.info_dish_yield_intro
+import io.github.guluevruslan.bybb.ui.generated.resources.info_dish_yield_oil_text
+import io.github.guluevruslan.bybb.ui.generated.resources.info_dish_yield_oil_title
+import io.github.guluevruslan.bybb.ui.generated.resources.info_dish_yield_parts_text
+import io.github.guluevruslan.bybb.ui.generated.resources.info_dish_yield_parts_title
+import io.github.guluevruslan.bybb.ui.generated.resources.info_dish_yield_title
+import io.github.guluevruslan.bybb.ui.generated.resources.info_dish_yield_weight_text
+import io.github.guluevruslan.bybb.ui.generated.resources.info_dish_yield_weight_title
 import io.github.guluevruslan.bybb.ui.generated.resources.info_formula_closing
 import io.github.guluevruslan.bybb.ui.generated.resources.info_formula_harris_text
 import io.github.guluevruslan.bybb.ui.generated.resources.info_formula_harris_title
@@ -58,6 +66,7 @@ enum class InfoTopic {
     ACTIVITY,
     PACE,
     FORMULA,
+    DISH_YIELD,
 }
 
 private data class InfoOption(val title: String, val text: String)
@@ -222,5 +231,25 @@ private fun infoContent(topic: InfoTopic): InfoContent = when (topic) {
             ),
         ),
         closing = stringResource(Res.string.info_pace_closing),
+    )
+
+    InfoTopic.DISH_YIELD -> InfoContent(
+        title = stringResource(Res.string.info_dish_yield_title),
+        intro = stringResource(Res.string.info_dish_yield_intro),
+        options = listOf(
+            InfoOption(
+                title = stringResource(Res.string.info_dish_yield_parts_title),
+                text = stringResource(Res.string.info_dish_yield_parts_text),
+            ),
+            InfoOption(
+                title = stringResource(Res.string.info_dish_yield_weight_title),
+                text = stringResource(Res.string.info_dish_yield_weight_text),
+            ),
+            InfoOption(
+                title = stringResource(Res.string.info_dish_yield_oil_title),
+                text = stringResource(Res.string.info_dish_yield_oil_text),
+            ),
+        ),
+        closing = null,
     )
 }

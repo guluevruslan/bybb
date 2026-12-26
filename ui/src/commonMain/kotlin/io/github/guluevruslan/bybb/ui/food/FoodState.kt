@@ -15,6 +15,7 @@ import io.github.guluevruslan.bybb.core.food.Formula
 import io.github.guluevruslan.bybb.core.food.FoodUnit
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.countOf
+import io.github.guluevruslan.bybb.core.food.startAmount
 import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
@@ -77,6 +78,7 @@ class FoodState(
     amount: AmountSheet? = null,
     numbers: NumbersSheet? = null,
     own: OwnEditor? = null,
+    ownDish: OwnEditor? = null,
     normUi: NormUi = NormUi(),
     calc: CalcUi? = null,
     daySheet: DaySheetState? = null,
@@ -148,6 +150,10 @@ class FoodState(
 
     /** The open screen of an own product or dish, or null when it is closed. */
     var own: OwnEditor? by mutableStateOf(own)
+        private set
+
+    /** The dish editor waiting below a product created from its search sheet, or null. */
+    var ownDish: OwnEditor? by mutableStateOf(ownDish)
         private set
 
     /** The state of the norms, meal lists, setup and the norm picker sheet. */
@@ -481,6 +487,18 @@ class FoodState(
         amount = sheet.copy(countText = nextText)
     }
 
+    /** Chooses a share of the whole dish: [share] in hundredths (100 = all, 50 = half, 25 = quarter). */
+    fun selectAmountShare(share: Int, language: String) {
+        val sheet = amount ?: return
+        if (sheet.isTotals) return
+        if (share != 100 && share != 50 && share != 25) return
+        if (sheet.units.none { it.kind == FoodUnitKind.WHOLE }) return
+        amount = sheet.copy(
+            unitKind = FoodUnitKind.WHOLE,
+            countText = formatFoodCount(share, language),
+        )
+    }
+
     fun closeAmount() {
         amount = null
     }
@@ -544,6 +562,18 @@ class FoodState(
         own = newOwnProductEditor(target, plain, name)
     }
 
+    /**
+     * Opens a new product editor above the dish that waits with its open search sheet.
+     * The name is prefilled with the trimmed query as typed, and the product has no meal target.
+     */
+    fun openOwnProductFromDish(plain: Boolean) {
+        val dish = own ?: return
+        if (ownDish != null || dish.kind != OwnKind.DISH || !dish.searchOpen) return
+        val name = dish.searchQuery.trim().take(OWN_NAME_MAX)
+        ownDish = dish
+        own = newOwnProductEditor(target = null, plain = plain, name = name)
+    }
+
     /** Opens an existing product for correction from the settings. */
     fun openOwnProductEdit(product: OwnProduct, language: String) {
         if (own != null) return
@@ -558,9 +588,13 @@ class FoodState(
     }
 
     /** Opens an existing dish for correction from the settings. */
-    fun openOwnDishEdit(dish: Dish, language: String) {
+    fun openOwnDishEdit(
+        dish: Dish,
+        language: String,
+        unitsByRef: Map<String, List<FoodUnit>> = emptyMap(),
+    ) {
         if (own != null) return
-        own = ownDishEditor(dish, language)
+        own = ownDishEditor(dish, language, unitsByRef)
     }
 
     /**
@@ -594,8 +628,39 @@ class FoodState(
         screen = FoodScreen.MINE
     }
 
+    /** Closes the open editor; a product above a dish returns to that dish instead. */
     fun closeOwn() {
-        own = null
+        val waiting = ownDish
+        if (waiting != null) {
+            own = waiting
+            ownDish = null
+        } else {
+            own = null
+        }
+    }
+
+    /**
+     * Adds the product just created from the search sheet of [ownDish] as its last part
+     * and returns to the dish with the search sheet closed. Nothing goes to the meal.
+     */
+    fun finishDishProduct(id: String, title: String, nutrients: Nutrients) {
+        val dish = ownDish ?: return
+        if (dish.kind != OwnKind.DISH) return
+        val part = OwnPart(
+            ref = id,
+            title = title,
+            nutrients = nutrients,
+            amountText = "",
+            unit = null,
+            units = listOf(FoodUnit.GRAM),
+        )
+        ownDish = null
+        own = dish.copy(
+            parts = dish.parts + part,
+            focusPart = dish.parts.size,
+            searchOpen = false,
+            searchQuery = "",
+        )
     }
 
     private fun updateOwn(block: (OwnEditor) -> OwnEditor) {
@@ -627,13 +692,20 @@ class FoodState(
         updateOwn { it.copy(weightText = cleanOwnInput(text)) }
     }
 
+    fun changeOwnServings(text: String) {
+        updateOwn { it.copy(servingsText = cleanServingsInput(text)) }
+    }
+
+    fun stepOwnServings(direction: Int) {
+        updateOwn { it.copy(servingsText = stepServingsText(it.servingsText, direction)) }
+    }
+
     fun changeOwnPartAmount(index: Int, text: String) {
         updateOwn { editor ->
             if (index !in editor.parts.indices) return@updateOwn editor
-            val cleaned = cleanOwnInput(text)
             editor.copy(
                 parts = editor.parts.mapIndexed { i, part ->
-                    if (i == index) part.copy(amountText = cleaned) else part
+                    if (i == index) part.copy(amountText = cleanOwnPartInput(part, text)) else part
                 },
             )
         }
@@ -670,12 +742,52 @@ class FoodState(
             editor.copy(
                 parts = editor.parts.mapIndexed { i, part ->
                     if (i == index) {
-                        part.copy(amountText = stepGramText(part.amountText, direction, language))
+                        val next = if (ownPartUnitKind(part) == FoodUnitKind.GRAM) {
+                            stepGramText(part.amountText, direction, language)
+                        } else {
+                            stepFoodCount(ownPartUnit(part), part.amountText, direction, language)
+                        }
+                        part.copy(amountText = next)
                     } else {
                         part
                     }
                 },
             )
+        }
+    }
+
+    /** Switches a part between grams and a natural unit, keeping its weight. */
+    fun selectOwnPartUnit(index: Int, kind: FoodUnitKind, language: String) {
+        updateOwn { editor ->
+            if (index !in editor.parts.indices) return@updateOwn editor
+            editor.copy(
+                parts = editor.parts.mapIndexed { i, part ->
+                    if (i != index) return@mapIndexed part
+                    val from = ownPartUnitKind(part)
+                    val next = if (kind == FoodUnitKind.GRAM || part.units.any { it.kind == kind }) {
+                        kind
+                    } else {
+                        FoodUnitKind.GRAM
+                    }
+                    if (from == next) return@mapIndexed part
+                    val converted = if (part.amountText.isBlank()) {
+                        ""
+                    } else {
+                        changeFoodUnit(part.units, from, part.amountText, next, language)
+                    }
+                    part.copy(
+                        unit = next.takeIf { it != FoodUnitKind.GRAM },
+                        amountText = converted,
+                    )
+                },
+            )
+        }
+    }
+
+    /** Clears the one-time focus request of a part once its field got the focus. */
+    fun clearOwnPartFocus(index: Int) {
+        updateOwn { editor ->
+            if (editor.focusPart == index) editor.copy(focusPart = null) else editor
         }
     }
 
@@ -706,17 +818,32 @@ class FoodState(
     }
 
     /** Adds a product as a new part of the dish; the same product can be added again. */
-    fun addOwnPart(ref: String, title: String, nutrients: Nutrients, usualAmount: Int, language: String) {
+    fun addOwnPart(
+        ref: String,
+        title: String,
+        nutrients: Nutrients,
+        units: List<FoodUnit>,
+        language: String,
+    ) {
         updateOwn { editor ->
             if (!editor.searchOpen || editor.kind != OwnKind.DISH) return@updateOwn editor
-            val amount = usualAmount.coerceIn(FoodLimits.MIN_AMOUNT, FoodLimits.MAX_AMOUNT)
+            val safeUnits = units.ifEmpty { listOf(FoodUnit.GRAM) }
+            val natural = safeUnits.firstOrNull { it.kind != FoodUnitKind.GRAM }
+            val count = natural?.let { countOf(it, startAmount(safeUnits)) }
             val part = OwnPart(
                 ref = ref,
                 title = title,
                 nutrients = nutrients,
-                amountText = formatTenths(amount, language),
+                amountText = if (count == null) "" else formatFoodCount(count, language),
+                unit = natural?.kind,
+                units = safeUnits,
             )
-            editor.copy(parts = editor.parts + part, searchOpen = false, searchQuery = "")
+            editor.copy(
+                parts = editor.parts + part,
+                focusPart = if (natural == null) editor.parts.size else null,
+                searchOpen = false,
+                searchQuery = "",
+            )
         }
     }
 
@@ -900,7 +1027,7 @@ class FoodState(
                 editor.deleteAsk -> cancelOwnDelete()
                 editor.recalc != null -> closeRecalc()
                 editor.unsavedAsk -> closeOwnUnsaved()
-                ownDirty(editor) -> openOwnUnsaved()
+                ownDirty(editor, ownDish) -> openOwnUnsaved()
                 else -> closeOwn()
             }
             return true
@@ -1648,6 +1775,7 @@ class FoodState(
                 calendar = foodCalendar,
             ),
         ),
+        saveOwn(ownDish),
     )
 
     companion object {
@@ -1713,6 +1841,7 @@ class FoodState(
                 amount = restoreAmount(values.getOrNull(17) as? List<*>),
                 numbers = restoreNumbers(values.getOrNull(18) as? List<*>),
                 own = restoreOwn(values.getOrNull(19) as? List<*>),
+                ownDish = restoreOwn(values.getOrNull(24) as? List<*>),
                 normUi = restoreNormUi(values.getOrNull(20)),
                 calc = restoreCalcUi(values.getOrNull(21)),
                 daySheet = restoreDaySheet(values.getOrNull(22)),
@@ -1748,6 +1877,10 @@ private fun saveAmount(sheet: AmountSheet?): ArrayList<Any> {
         ArrayList(sheet.units.map { "${it.kind.name}:${it.amount}" }),
         sheet.unitKind.name,
         sheet.countText,
+        sheet.dishServings ?: -1,
+        sheet.dishCookedWeight ?: -1,
+        sheet.stalePart,
+        sheet.stalePartWeighted,
     )
 }
 
@@ -1820,6 +1953,10 @@ private fun restoreAmount(saved: List<*>?): AmountSheet? {
         units = units,
         unitKind = FoodUnitKind.GRAM,
         countText = savedCountText,
+        dishServings = intOrNull(saved.getOrNull(17)),
+        dishCookedWeight = intOrNull(saved.getOrNull(18)),
+        stalePart = saved.getOrNull(19) as? Boolean ?: false,
+        stalePartWeighted = saved.getOrNull(20) as? Boolean ?: true,
     )
     if (unitKindName == "PORTION" || oldUnitTenths != null) {
         // An older saved sheet with portions reads as grams with the same weight.
@@ -1913,8 +2050,40 @@ private fun saveOwn(editor: OwnEditor?): ArrayList<Any> {
         intList(original?.parts?.map { it.nutrients.fat ?: -1 }.orEmpty()),
         intList(original?.parts?.map { it.nutrients.carbs ?: -1 }.orEmpty()),
         intList(original?.parts?.map { it.amount }.orEmpty()),
+        stringList(editor.parts.map { encodeOwnPartUnits(it) }),
+        stringList(
+            original?.parts?.map { part ->
+                part.unit?.takeIf { it != FoodUnitKind.GRAM }?.name ?: ""
+            }.orEmpty(),
+        ),
+        editor.servingsText,
+        original?.servings ?: -1,
     )
 }
+
+private fun encodeOwnPartUnits(part: OwnPart): String =
+    (part.unit?.name ?: "") + "|" +
+        part.units.joinToString(";") { "${it.kind.name}:${it.amount}" }
+
+private fun decodeOwnPartUnits(raw: String?): Pair<FoodUnitKind?, List<FoodUnit>> {
+    val pieces = raw?.split('|', limit = 2).orEmpty()
+    val selected = FoodUnitKind.entries
+        .firstOrNull { it.name == pieces.getOrNull(0) }
+        ?.takeIf { it != FoodUnitKind.GRAM }
+    val units = pieces.getOrNull(1).orEmpty().split(';').mapNotNull { item ->
+        val parts = item.split(':')
+        if (parts.size != 2) return@mapNotNull null
+        val kind = FoodUnitKind.entries.firstOrNull { it.name == parts[0] } ?: return@mapNotNull null
+        val amount = parts[1].toIntOrNull() ?: return@mapNotNull null
+        runCatching { FoodUnit(kind, amount) }.getOrNull()
+    }.distinctBy { it.kind }
+    val safeUnits = if (units.isEmpty()) listOf(FoodUnit.GRAM) else units
+    val unit = selected?.takeIf { kind -> safeUnits.any { it.kind == kind } }
+    return unit to safeUnits
+}
+
+private fun unitKindFromName(name: String?): FoodUnitKind? =
+    FoodUnitKind.entries.firstOrNull { it.name == name }?.takeIf { it != FoodUnitKind.GRAM }
 
 private fun stringList(items: List<String>): ArrayList<String> = ArrayList(items)
 
@@ -1937,7 +2106,7 @@ private fun ownNutrients(kcal: Int, protein: Int, fat: Int, carbs: Int): Nutrien
     }.getOrNull()
 }
 
-private fun restoreOwnParts(raw: List<*>): List<OwnPart> {
+private fun restoreOwnParts(raw: List<*>, unitData: List<String>): List<OwnPart> {
     val refs = savedStrings(raw[0])
     val titles = savedStrings(raw[1])
     val kcals = savedInts(raw[2])
@@ -1954,17 +2123,20 @@ private fun restoreOwnParts(raw: List<*>): List<OwnPart> {
     for (index in refs.indices) {
         val nutrients = ownNutrients(kcals[index], proteins[index], fats[index], carbs[index])
             ?: return emptyList()
+        val (unit, units) = decodeOwnPartUnits(unitData.getOrNull(index))
         parts += OwnPart(
             ref = refs[index],
             title = titles[index],
             nutrients = nutrients,
             amountText = texts[index],
+            unit = unit,
+            units = units,
         )
     }
     return parts
 }
 
-private fun restoreOriginal(raw: List<*>, start: Int): OwnOriginal? {
+private fun restoreOriginal(raw: List<*>, start: Int, unitNames: List<String>): OwnOriginal? {
     val present = raw[start] as? Boolean ?: return null
     if (!present || raw.size < start + 19) return null
     val nutrients = ownNutrients(
@@ -1996,6 +2168,7 @@ private fun restoreOriginal(raw: List<*>, start: Int): OwnOriginal? {
             title = titles[index],
             nutrients = partNutrients,
             amount = amounts[index],
+            unit = unitKindFromName(unitNames.getOrNull(index)),
         )
     }
     val totalWeight = (raw[start + 7] as? Int)?.takeIf { it >= 0 }
@@ -2021,7 +2194,8 @@ private fun restoreOwn(saved: List<*>?): OwnEditor? {
         ?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() }
     val targetMeal = saved[3] as? String ?: ""
     val target = if (targetDay == null || targetMeal.isEmpty()) null else FoodAddTarget(targetDay, targetMeal)
-    val parts = restoreOwnParts(saved.subList(21, 28))
+    val partUnitData = savedStrings(saved.getOrNull(47))
+    val parts = restoreOwnParts(saved.subList(21, 28), partUnitData)
     val recalc = if (saved[16] as? Boolean == true) {
         val choice = Recalculate.entries.firstOrNull { it.name == (saved[20] as? String) }
         val counts = EntryCounts(
@@ -2034,8 +2208,10 @@ private fun restoreOwn(saved: List<*>?): OwnEditor? {
     } else {
         null
     }
+    val originalPartUnits = savedStrings(saved.getOrNull(48))
+    val originalServings = intOrNull(saved.getOrNull(50))
     val original = if (saved[28] as? Boolean == true) {
-        restoreOriginal(saved, 28) ?: return null
+        restoreOriginal(saved, 28, originalPartUnits)?.copy(servings = originalServings) ?: return null
     } else {
         null
     }
@@ -2050,6 +2226,7 @@ private fun restoreOwn(saved: List<*>?): OwnEditor? {
         fatText = saved[8] as? String ?: "",
         carbsText = saved[9] as? String ?: "",
         weightText = saved[11] as? String ?: "",
+        servingsText = saved.getOrNull(49) as? String ?: "",
         searchOpen = saved[12] as? Boolean ?: false,
         searchQuery = saved[13] as? String ?: "",
         deleteAsk = saved[14] as? Boolean ?: false,

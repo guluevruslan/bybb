@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
+import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
@@ -104,7 +105,8 @@ class FoodOwnAppTest {
             day = { day -> flowFor(day) },
             previousDay = { _ -> null },
             addItem = { day, meal, item: FoodToLog ->
-                calls += "add:$meal:${item.foodRef}:${item.amount}:${item.name}"
+                calls += "add:$meal:${item.foodRef}:${item.amount}:${item.name}" +
+                    (item.unit?.let { ":$it" } ?: "")
                 if (failAddNext) {
                     failAddNext = false
                     throw IllegalStateException("Write failed")
@@ -123,6 +125,9 @@ class FoodOwnAppTest {
                     nutrients = item.nutrients,
                     totals = null,
                     createdAt = 1L,
+                    unit = item.unit,
+                    unitAmount = item.unitAmount,
+                    unitWeighted = item.unitWeighted,
                 )
                 flowFor(day).value = current.copy(entries = current.entries + created)
                 created.id
@@ -320,6 +325,14 @@ class FoodOwnAppTest {
         fun countDesc(description: String): Int =
             scene.dnodes().count { it.ddesc() == description && visible(it) }
 
+        fun isFocused(description: String): Boolean =
+            scene.dnodes().any { node ->
+                node.ddesc() == description &&
+                    visible(node) &&
+                    SemanticsProperties.Focused in node.config &&
+                    node.config[SemanticsProperties.Focused]
+            }
+
         fun isDisabled(text: String): Boolean {
             val node = scene.dnodes().firstOrNull { it.dtext() == text && visible(it) }
                 ?: error("Node '$text' was not found")
@@ -347,7 +360,7 @@ class FoodOwnAppTest {
             h.waitForDesc("Поиск еды")
             h.waitForText("Ничего не нашлось")
             // The query becomes the name of the new product.
-            h.clickText("Свой продукт")
+            h.clickText("Добавить свой продукт «Творог домашний»")
             h.waitForDesc("Название продукта")
             assertEquals("Творог домашний", h.fieldText("Название продукта"))
             h.waitForText("На 100 г")
@@ -903,9 +916,11 @@ class FoodOwnAppTest {
             h.setField("Поиск продукта", "куриная грудка сырая")
             h.clickClickableContaining("Куриная грудка сырая")
             h.waitForDesc("Куриная грудка сырая, число")
-            assertEquals("100", h.fieldText("Куриная грудка сырая, число"))
+            assertEquals("", h.fieldText("Куриная грудка сырая, число"))
+            assertFalse(h.hasTextContaining("ккал"))
+            assertEquals("", h.fieldText("Готовый вес, число"))
+            h.setField("Куриная грудка сырая, число", "100")
             h.waitForText("120\u00A0ккал")
-            assertEquals("", h.fieldText("Вес готового, число"))
             h.waitForText("100")
 
             // The same product can be a second part.
@@ -914,15 +929,20 @@ class FoodOwnAppTest {
             h.setField("Поиск продукта", "куриная грудка сырая")
             h.clickClickableContaining("Куриная грудка сырая")
             h.waitUntil { h.countDesc("Куриная грудка сырая, число") == 2 }
-            assertEquals("", h.fieldText("Вес готового, число"))
+            val fields = h.scene.dnodes().filter { it.ddesc() == "Куриная грудка сырая, число" }
+            assertEquals("", fields.last().config[SemanticsProperties.EditableText].text)
+            assertEquals("", h.fieldText("Готовый вес, число"))
+            val result = fields.last().config[SemanticsActions.SetText].action?.invoke(AnnotatedString("100"))
+            assertTrue(result == true, "Could not set the second part field")
+            h.clock.settle(h.scene)
             h.waitForText("200")
 
             h.clickDesc("Убрать: Куриная грудка сырая")
             h.waitUntil { h.countDesc("Куриная грудка сырая, число") == 1 }
-            assertEquals("", h.fieldText("Вес готового, число"))
+            assertEquals("", h.fieldText("Готовый вес, число"))
             h.waitForText("100")
 
-            h.setField("Вес готового, число", "200")
+            h.setField("Готовый вес, число", "200")
             h.waitForText("На 100 г готового блюда")
             h.waitForText("60")
             h.waitForText("11,3")
@@ -955,6 +975,9 @@ class FoodOwnAppTest {
             h.setField("Поиск продукта", "яйцо варёное")
             h.clickClickableContaining("Яйцо варёное")
             h.waitForDesc("Яйцо варёное, число")
+            assertEquals("1", h.fieldText("Яйцо варёное, число"))
+            h.waitForText("шт, 50\u00A0г")
+            h.clickChip("г")
             assertEquals("50", h.fieldText("Яйцо варёное, число"))
             h.clickText("Сохранить блюдо")
             h.waitUntil { food.calls.size == 2 }
@@ -975,6 +998,150 @@ class FoodOwnAppTest {
     }
 
     @Test
+    fun dishWithPartsCreatedFromMealIsAddedWithOnePartAndRetries(): Unit = withLocale(ru) {
+        val food = FakeOwn()
+        food.normsFlow.value = listOf(usualNorm)
+        food.mealListsFlow.value = listOf(usualMealList)
+        val state = FoodState(screen = FoodScreen.DIARY).apply { openAdd(today, "Обед") }
+        val h = Harness(food, state)
+        try {
+            h.waitForDesc("Поиск еды")
+            h.clickText("Своё блюдо")
+            h.waitForDesc("Название блюда")
+            h.setField("Название блюда", "Суп")
+            h.clickText("Продукт")
+            h.waitForDesc("Поиск продукта")
+            h.setField("Поиск продукта", "яйцо варёное")
+            h.clickClickableContaining("Яйцо варёное")
+            h.waitForDesc("Яйцо варёное, число")
+            h.clickChip("г")
+            assertEquals("50", h.fieldText("Яйцо варёное, число"))
+            h.setField("Готовый вес, число", "300")
+            h.setField("На сколько частей, число", "8")
+            food.failAddNext = true
+            h.clickText("Сохранить блюдо")
+            h.waitUntil { h.messages.isNotEmpty() }
+            assertEquals("Не удалось сохранить изменения", h.messages.last())
+            h.waitUntil { food.calls.size == 2 }
+            assertEquals("dish:1", state.own?.editId)
+            h.clickText("Сохранить блюдо")
+            h.waitUntil { state.own == null }
+            assertEquals(
+                listOf(
+                    "saveDish:Суп:3000:egg-boiled:500",
+                    "add:Обед:dish:1:375:Суп:PART",
+                    "add:Обед:dish:1:375:Суп:PART",
+                ),
+                food.calls,
+            )
+            assertEquals("Добавлено в Обед: Суп, 1\u00A0часть, 37,5\u00A0г", h.messages.last())
+            val entry = food.flowFor(today).value.entries.single()
+            assertEquals(375, entry.amount)
+            assertEquals(FoodUnitKind.PART, entry.unit)
+            assertEquals(375, entry.unitAmount)
+            assertTrue(entry.unitWeighted)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun dishWithPartsAndNoCookedWeightIsAddedAsOnePartWithoutGrams(): Unit = withLocale(ru) {
+        val food = FakeOwn()
+        food.normsFlow.value = listOf(usualNorm)
+        food.mealListsFlow.value = listOf(usualMealList)
+        val state = FoodState(screen = FoodScreen.DIARY).apply { openAdd(today, "Обед") }
+        val h = Harness(food, state)
+        try {
+            h.waitForDesc("Поиск еды")
+            h.clickText("Своё блюдо")
+            h.waitForDesc("Название блюда")
+            h.setField("Название блюда", "Суп")
+            h.clickText("Продукт")
+            h.waitForDesc("Поиск продукта")
+            h.setField("Поиск продукта", "яйцо варёное")
+            h.clickClickableContaining("Яйцо варёное")
+            h.waitForDesc("Яйцо варёное, число")
+            h.clickChip("г")
+            h.setField("Яйцо варёное, число", "400")
+            h.setField("На сколько частей, число", "8")
+            h.clickText("Сохранить блюдо")
+            h.waitUntil { state.own == null }
+            assertEquals(
+                listOf(
+                    "saveDish:Суп:null:egg-boiled:4000",
+                    "add:Обед:dish:1:500:Суп:PART",
+                ),
+                food.calls,
+            )
+            assertEquals("Добавлено в Обед: Суп, 1\u00A0часть", h.messages.last())
+            val entry = food.flowFor(today).value.entries.single()
+            assertEquals(500, entry.amount)
+            assertEquals(FoodUnitKind.PART, entry.unit)
+            assertEquals(500, entry.unitAmount)
+            assertFalse(entry.unitWeighted)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun dishPartsFocusEmptyGramsStartNaturalUnitsAndReopenInTheirUnits(): Unit = withLocale(ru) {
+        val food = FakeOwn()
+        val state = startMine(food)
+        val h = Harness(food, state)
+        try {
+            h.waitForTextContaining("Здесь будут ваши продукты и блюда.")
+            h.clickText("Своё блюдо")
+            h.waitForDesc("Название блюда")
+            h.setField("Название блюда", "Салат")
+
+            h.clickText("Продукт")
+            h.waitForDesc("Поиск продукта")
+            h.setField("Поиск продукта", "говядина постная сырая")
+            h.clickClickableContaining("Говядина постная сырая")
+            h.waitForDesc("Говядина постная сырая, число")
+            assertEquals("", h.fieldText("Говядина постная сырая, число"))
+            h.waitUntil { h.isFocused("Говядина постная сырая, число") }
+            h.setField("Говядина постная сырая, число", "500")
+            h.waitForText("650\u00A0ккал")
+            assertEquals("500", h.fieldText("Говядина постная сырая, число"))
+            h.waitUntil { state.own?.focusPart == null }
+
+            h.clickText("Продукт")
+            h.waitForDesc("Поиск продукта")
+            h.setField("Поиск продукта", "яйцо куриное")
+            h.clickClickableContaining("Яйцо куриное")
+            h.waitForDesc("Яйцо куриное, число")
+            assertEquals("1", h.fieldText("Яйцо куриное, число"))
+            h.waitForText("шт, 55\u00A0г")
+            h.clickChip("г")
+            assertEquals("55", h.fieldText("Яйцо куриное, число"))
+            h.clickChip("шт, 55\u00A0г")
+            assertEquals("1", h.fieldText("Яйцо куриное, число"))
+            assertFalse(h.isFocused("Яйцо куриное, число"))
+
+            h.clickText("Сохранить блюдо")
+            h.waitUntil { state.own == null }
+            assertEquals(
+                listOf("saveDish:Салат:null:beef-lean-raw:5000+egg:550"),
+                food.calls,
+            )
+            h.waitForTextContaining("Салат")
+            h.clickClickableContaining("Салат")
+            h.waitForDesc("Название блюда")
+            h.waitForDesc("Говядина постная сырая, число")
+            assertEquals("500", h.fieldText("Говядина постная сырая, число"))
+            assertEquals("1", h.fieldText("Яйцо куриное, число"))
+            h.waitForText("шт, 55\u00A0г")
+            assertFalse(h.isFocused("Говядина постная сырая, число"))
+            assertFalse(h.isFocused("Яйцо куриное, число"))
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
     fun correctingDishAsksToRecalculateWhenNutrientsChange(): Unit = withLocale(ru) {
         val food = FakeOwn()
         food.dishesFlow.value = listOf(eggDish)
@@ -984,8 +1151,8 @@ class FoodOwnAppTest {
         try {
             h.waitForTextContaining("Яйца")
             h.clickClickableContaining("Яйца")
-            h.waitForDesc("Вес готового, число")
-            h.setField("Вес готового, число", "100")
+            h.waitForDesc("Готовый вес, число")
+            h.setField("Готовый вес, число", "100")
             h.clickText("Сохранить блюдо")
             h.waitForText("Пересчитать прошлые записи?")
             h.waitForTextContaining("За 7 дней")
@@ -1123,17 +1290,18 @@ class FoodOwnAppTest {
             h.setField("Поиск продукта", "куриная грудка сырая")
             h.clickClickableContaining("Куриная грудка сырая")
             h.waitForDesc("Куриная грудка сырая, число")
-            assertEquals("", h.fieldText("Вес готового, число"))
+            h.setField("Куриная грудка сырая, число", "100")
+            assertEquals("", h.fieldText("Готовый вес, число"))
             h.waitForText("100")
 
-            h.setField("Вес готового, число", "200")
-            assertEquals("200", h.fieldText("Вес готового, число"))
-            h.setField("Вес готового, число", "")
-            h.waitUntil { h.fieldText("Вес готового, число").isEmpty() }
+            h.setField("Готовый вес, число", "200")
+            assertEquals("200", h.fieldText("Готовый вес, число"))
+            h.setField("Готовый вес, число", "")
+            h.waitUntil { h.fieldText("Готовый вес, число").isEmpty() }
             h.waitForText("100")
             for (typed in listOf("2", "25", "250")) {
-                h.setField("Вес готового, число", typed)
-                assertEquals(typed, h.fieldText("Вес готового, число"))
+                h.setField("Готовый вес, число", typed)
+                assertEquals(typed, h.fieldText("Готовый вес, число"))
             }
             h.waitForText("На 100 г готового блюда")
         } finally {
@@ -1174,6 +1342,174 @@ class FoodOwnAppTest {
             assertFalse(h.hasText("Сохранить"))
             h.clickText("Не сохранять")
             h.waitUntil { state.own == null }
+            assertTrue(food.calls.isEmpty())
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun dishSearchCreatesMissingProductAndAddsItAsTheLastPart(): Unit = withLocale(ru) {
+        val food = FakeOwn()
+        food.modeFlow.value = FoodMode.PLAIN
+        food.normsFlow.value = emptyList()
+        val state = startMine(food)
+        val h = Harness(food, state)
+        try {
+            h.waitForTextContaining("Здесь будут ваши продукты и блюда.")
+            h.clickText("Своё блюдо")
+            h.waitForDesc("Название блюда")
+            h.setField("Название блюда", "Борщ")
+
+            h.clickText("Продукт")
+            h.waitForDesc("Поиск продукта")
+            h.setField("Поиск продукта", "говядина постная сырая")
+            h.clickClickableContaining("Говядина постная сырая")
+            h.waitForDesc("Говядина постная сырая, число")
+            h.setField("Говядина постная сырая, число", "200")
+
+            h.clickText("Продукт")
+            h.waitForDesc("Поиск продукта")
+            h.setField("Поиск продукта", "кимчи")
+            h.waitForText("Ничего не нашлось")
+            h.waitForText("Добавить свой продукт «кимчи»")
+            h.clickText("Добавить свой продукт «кимчи»")
+
+            h.waitForDesc("Название продукта")
+            assertEquals("кимчи", h.fieldText("Название продукта"))
+            // The back label is the name of the dish.
+            h.waitForText("Борщ")
+            h.waitForDesc("Калории, число")
+            h.setField("Калории, число", "82")
+            h.clickText("Сохранить")
+
+            h.waitUntil { food.calls.size == 1 }
+            assertEquals(listOf("saveProduct:кимчи:820:null:null:null"), food.calls)
+            assertTrue(h.messages.isEmpty(), "Nothing is added to the meal")
+
+            h.waitForDesc("Название блюда")
+            assertFalse(h.hasDesc("Поиск продукта"))
+            assertEquals("200", h.fieldText("Говядина постная сырая, число"))
+            h.waitForDesc("кимчи, число")
+            assertEquals("", h.fieldText("кимчи, число"))
+            h.waitUntil { h.isFocused("кимчи, число") }
+
+            // The new product is found in the dish search at once.
+            h.clickText("Продукт")
+            h.waitForDesc("Поиск продукта")
+            h.setField("Поиск продукта", "кимчи")
+            assertFalse(h.hasText("Ничего не нашлось"))
+            h.waitForTextContaining("кимчи")
+            h.waitForTextContaining("82\u00A0ккал")
+            assertTrue(state.back())
+            h.clock.settle(h.scene)
+            h.waitForDesc("Название блюда")
+
+            h.setField("кимчи, число", "50")
+            h.clickText("Сохранить блюдо")
+            h.waitUntil { food.calls.size == 2 }
+            assertEquals(
+                listOf(
+                    "saveProduct:кимчи:820:null:null:null",
+                    "saveDish:Борщ:null:beef-lean-raw:2000+own:1:500",
+                ),
+                food.calls,
+            )
+            h.waitUntil { state.own == null }
+
+            // The new product is found in the diary search at once.
+            assertTrue(state.back())
+            h.clock.settle(h.scene)
+            assertTrue(state.back())
+            h.clock.settle(h.scene)
+            state.openAdd(today, "Обед")
+            h.waitForDesc("Поиск еды")
+            h.setField("Поиск еды", "кимчи")
+            h.waitForTextContaining("кимчи")
+            h.waitForTextContaining("82\u00A0ккал")
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun dishProductFailedSaveKeepsInputAndRetryCreatesOneProduct(): Unit = withLocale(ru) {
+        val food = FakeOwn()
+        food.modeFlow.value = FoodMode.PLAIN
+        food.normsFlow.value = emptyList()
+        val state = startMine(food)
+        val h = Harness(food, state)
+        try {
+            h.waitForTextContaining("Здесь будут ваши продукты и блюда.")
+            h.clickText("Своё блюдо")
+            h.waitForDesc("Название блюда")
+            h.setField("Название блюда", "Борщ")
+            h.clickText("Продукт")
+            h.waitForDesc("Поиск продукта")
+            h.setField("Поиск продукта", "кимчи")
+            h.clickText("Добавить свой продукт «кимчи»")
+            h.waitForDesc("Название продукта")
+            h.setField("Калории, число", "82")
+
+            food.failNext = true
+            h.clickText("Сохранить")
+            h.waitUntil { h.messages.isNotEmpty() }
+            assertEquals("Не удалось сохранить изменения", h.messages.last())
+            assertEquals(OwnKind.PRODUCT, state.own?.kind)
+            assertNotNull(state.ownDish)
+            assertEquals("кимчи", h.fieldText("Название продукта"))
+            assertEquals("82", h.fieldText("Калории, число"))
+            assertTrue(food.productsFlow.value.isEmpty())
+
+            h.clickText("Сохранить")
+            h.waitUntil { state.own?.kind == OwnKind.DISH }
+            assertEquals(2, food.calls.count { it.startsWith("saveProduct:") })
+            assertEquals(1, food.productsFlow.value.size)
+            assertEquals("own:1", state.own?.parts?.last()?.ref)
+            h.waitForDesc("кимчи, число")
+            h.waitForDesc("Название блюда")
+            assertEquals(listOf("Не удалось сохранить изменения"), h.messages)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun dishProductBackAsksUnsavedAndDiscardReturnsToTheSearchSheet(): Unit = withLocale(ru) {
+        val food = FakeOwn()
+        food.modeFlow.value = FoodMode.PLAIN
+        food.normsFlow.value = emptyList()
+        val state = startMine(food)
+        val h = Harness(food, state)
+        try {
+            h.waitForTextContaining("Здесь будут ваши продукты и блюда.")
+            h.clickText("Своё блюдо")
+            h.waitForDesc("Название блюда")
+            h.setField("Название блюда", "Борщ")
+            h.clickText("Продукт")
+            h.waitForDesc("Поиск продукта")
+            h.setField("Поиск продукта", "кимчи")
+            h.clickText("Добавить свой продукт «кимчи»")
+            h.waitForDesc("Название продукта")
+
+            // The prefilled name alone is not a change: Back returns to the search sheet.
+            h.clickText("Борщ")
+            h.waitForDesc("Поиск продукта")
+            assertEquals("кимчи", h.fieldText("Поиск продукта"))
+            h.waitForText("Ничего не нашлось")
+            assertNull(state.ownDish)
+
+            h.clickText("Добавить свой продукт «кимчи»")
+            h.waitForDesc("Калории, число")
+            h.setField("Калории, число", "82")
+            h.clickText("Борщ")
+            h.waitForText("Сохранить изменения?")
+            h.waitForText("Продукт: кимчи")
+            h.clickText("Не сохранять")
+            h.waitForDesc("Поиск продукта")
+            assertEquals("кимчи", h.fieldText("Поиск продукта"))
+            assertNull(state.ownDish)
+            assertEquals(OwnKind.DISH, state.own?.kind)
             assertTrue(food.calls.isEmpty())
         } finally {
             h.close()

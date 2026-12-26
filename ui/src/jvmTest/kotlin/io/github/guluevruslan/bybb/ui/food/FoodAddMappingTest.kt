@@ -9,6 +9,8 @@ import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.core.food.UsedFood
 import io.github.guluevruslan.bybb.core.food.searchFood
 import io.github.guluevruslan.bybb.core.food.startAmount
+import io.github.guluevruslan.bybb.data.Dish
+import io.github.guluevruslan.bybb.data.DishPart
 import io.github.guluevruslan.bybb.data.FoodDay
 import io.github.guluevruslan.bybb.data.FoodLogEntry
 import kotlin.test.Test
@@ -200,6 +202,8 @@ class FoodAddMappingTest {
         )
         assertTrue(nothing.notFound)
         assertTrue(nothing.results.isEmpty())
+        assertEquals("Добавить свой продукт «щщщ»", nothing.addOwnText)
+        assertEquals("Добавить свой продукт «rice»", foundView.addOwnText)
 
         val pending = foodAddView(
             day = today,
@@ -801,4 +805,404 @@ class FoodAddMappingTest {
 
     private fun LocalDate.minusDays(days: Int): LocalDate =
         LocalDate.fromEpochDays(toEpochDays() - days)
+
+    private val dishNutrients = Nutrients(1000, 100, 100, 100)
+
+    private fun dish(
+        id: String,
+        name: String,
+        totalWeight: Int?,
+        partsSum: Int = 30000,
+        servings: Int?,
+    ): Dish = Dish(
+        id = id,
+        name = name,
+        totalWeight = totalWeight,
+        parts = listOf(DishPart("egg", "Яйцо", partsSum, dishNutrients)),
+        servings = servings,
+    )
+
+    private fun sheetFor(
+        entry: io.github.guluevruslan.bybb.core.food.FoodEntry,
+        language: String,
+        history: List<UsedFood> = emptyList(),
+        kind: MealKind = MealKind.BREAKFAST,
+    ): AmountSheet {
+        val row = searchRows(listOf(entry), history, kind, language, hasNorm = true, recordedRefs = emptySet()).single()
+        return newAmountSheet(
+            day = today,
+            meal = "Завтрак",
+            ref = row.ref,
+            name = row.name,
+            state = row.state,
+            nutrients = row.nutrients,
+            units = row.units,
+            amount = row.amount,
+            language = language,
+            unitKind = row.unitKind,
+            dish = row.dish,
+        )
+    }
+
+    @Test
+    fun dishAmountSheetHasFourStartCasesInRussianAndEnglish() {
+        val dishes = listOf(
+            dish("dish:servings", "Суп", totalWeight = null, servings = 8),
+            dish("dish:weight", "Каша", totalWeight = 30000, servings = null),
+            dish("dish:both", "Плов", totalWeight = 30000, servings = 8),
+            dish("dish:nothing", "Салат", totalWeight = null, partsSum = 3000, servings = null),
+        )
+        val ruEntries = foodEntries("ru", emptyList(), dishes).filter { it.dish != null }.associateBy { it.ref }
+        val enEntries = foodEntries("en", emptyList(), dishes).filter { it.dish != null }.associateBy { it.ref }
+
+        // 1. Parts only: starts with 1 part, chip without grams, no cooked weight.
+        val ruServings = sheetFor(assertNotNull(ruEntries["dish:servings"]), "ru")
+        assertEquals(FoodUnitKind.PART, ruServings.unitKind)
+        assertEquals("1", ruServings.countText)
+        assertEquals(3750, ruServings.amount())
+        val ruServingsView = amountView(ruServings, hasNorm = true, language = "ru")
+        assertEquals(listOf("часть", "г"), ruServingsView.chips.map { it.label })
+        assertEquals(listOf(true, false), ruServingsView.chips.map { it.selected })
+        assertEquals("1 из 8 частей", ruServingsView.hint)
+        assertNull(ruServingsView.warningText)
+        assertTrue(ruServingsView.showStepper)
+        // In grams without a cooked weight the visible warning and the editor action appear.
+        val ruServingsGrams = ruServings.copy(unitKind = FoodUnitKind.GRAM, countText = "375")
+        val ruServingsGramsView = amountView(ruServingsGrams, hasNorm = true, language = "ru")
+        assertEquals("375\u00A0г", ruServingsGramsView.hint)
+        assertEquals(
+            "Готовый вес не указан, поэтому считаем по весу сырых продуктов. " +
+                "Для супа или каши точнее выбрать долю.",
+            ruServingsGramsView.warningText,
+        )
+        assertEquals("Указать вес или части", ruServingsGramsView.editDishText)
+        val enServingsView = amountView(sheetFor(assertNotNull(enEntries["dish:servings"]), "en"), true, "en")
+        assertEquals(listOf("part", "g"), enServingsView.chips.map { it.label })
+        assertEquals("1 of 8 parts", enServingsView.hint)
+        val enServingsGrams = amountView(
+            sheetFor(assertNotNull(enEntries["dish:servings"]), "en")
+                .copy(unitKind = FoodUnitKind.GRAM, countText = "375"),
+            true,
+            "en",
+        )
+        assertEquals(
+            "The cooked weight is not given, so the raw weight is used. " +
+                "For a soup or porridge a share is more exact.",
+            enServingsGrams.warningText,
+        )
+        assertEquals("Enter weight or parts", enServingsGrams.editDishText)
+
+        // 2. Cooked weight only: grams, 100 g, no chips, no warning.
+        val ruWeight = sheetFor(assertNotNull(ruEntries["dish:weight"]), "ru")
+        assertEquals(FoodUnitKind.GRAM, ruWeight.unitKind)
+        assertEquals("100", ruWeight.countText)
+        val ruWeightView = amountView(ruWeight, hasNorm = true, language = "ru")
+        assertTrue(ruWeightView.chips.isEmpty())
+        assertEquals("100\u00A0г", ruWeightView.hint)
+        assertNull(ruWeightView.warningText)
+        val enWeightView = amountView(sheetFor(assertNotNull(enEntries["dish:weight"]), "en"), true, "en")
+        assertTrue(enWeightView.chips.isEmpty())
+        assertEquals("100\u00A0g", enWeightView.hint)
+
+        // 3. Both: starts with 1 part, chip names the part weight, hint adds the grams.
+        val ruBoth = sheetFor(assertNotNull(ruEntries["dish:both"]), "ru")
+        assertEquals(FoodUnitKind.PART, ruBoth.unitKind)
+        assertEquals("1", ruBoth.countText)
+        val ruBothView = amountView(ruBoth, hasNorm = true, language = "ru")
+        assertEquals(listOf("часть, 375\u00A0г", "г"), ruBothView.chips.map { it.label })
+        assertEquals(listOf(true, false), ruBothView.chips.map { it.selected })
+        assertEquals("1 из 8 частей, это 375\u00A0г", ruBothView.hint)
+        assertNull(ruBothView.warningText)
+        val ruBothGrams = amountView(ruBoth.copy(unitKind = FoodUnitKind.GRAM, countText = "375"), true, "ru")
+        assertNull(ruBothGrams.warningText)
+        assertEquals("375\u00A0г", ruBothGrams.hint)
+        val enBothView = amountView(sheetFor(assertNotNull(enEntries["dish:both"]), "en"), true, "en")
+        assertEquals(listOf("part, 375\u00A0g", "g"), enBothView.chips.map { it.label })
+        assertEquals("1 of 8 parts, 375\u00A0g", enBothView.hint)
+
+        // 4. Neither: grams and 100 g, chips g, all, quarter, half, warning in grams.
+        val ruNothing = sheetFor(assertNotNull(ruEntries["dish:nothing"]), "ru")
+        assertEquals(FoodUnitKind.GRAM, ruNothing.unitKind)
+        assertEquals("100", ruNothing.countText)
+        val ruNothingView = amountView(ruNothing, hasNorm = true, language = "ru")
+        assertEquals(listOf("г", "Всё", "Четверть", "Половина"), ruNothingView.chips.map { it.label })
+        assertEquals(listOf(true, false, false, false), ruNothingView.chips.map { it.selected })
+        assertEquals("100\u00A0г", ruNothingView.hint)
+        assertNotNull(ruNothingView.warningText)
+        assertEquals("Указать вес или части", ruNothingView.editDishText)
+        assertTrue(ruNothingView.showStepper)
+        // A share hides the field and the buttons and shows the weight of the share.
+        val quarter = ruNothing.copy(unitKind = FoodUnitKind.WHOLE, countText = "0,25")
+        assertEquals(750, quarter.amount())
+        val quarterView = amountView(quarter, hasNorm = true, language = "ru")
+        assertFalse(quarterView.showStepper)
+        assertEquals("Четверть блюда", quarterView.shareWeightText)
+        assertEquals("", quarterView.hint)
+        assertEquals(listOf(false, false, true, false), quarterView.chips.map { it.selected })
+        assertNull(quarterView.warningText)
+        assertEquals(
+            "Половина блюда",
+            amountView(
+                ruNothing.copy(unitKind = FoodUnitKind.WHOLE, countText = "0,5"),
+                hasNorm = true,
+                language = "ru",
+            ).shareWeightText,
+        )
+        assertEquals(
+            "Всё блюдо",
+            amountView(
+                ruNothing.copy(unitKind = FoodUnitKind.WHOLE, countText = "1"),
+                hasNorm = true,
+                language = "ru",
+            ).shareWeightText,
+        )
+        assertEquals(3000, ruNothing.copy(unitKind = FoodUnitKind.WHOLE, countText = "1").amount())
+        assertEquals(1500, ruNothing.copy(unitKind = FoodUnitKind.WHOLE, countText = "0,5").amount())
+        val enNothing = sheetFor(assertNotNull(enEntries["dish:nothing"]), "en")
+        val enNothingView = amountView(
+            enNothing,
+            true,
+            "en",
+        )
+        assertEquals(listOf("g", "All", "Quarter", "Half"), enNothingView.chips.map { it.label })
+        assertEquals("100\u00A0g", enNothingView.hint)
+        assertNotNull(enNothingView.warningText)
+        assertEquals("Enter weight or parts", enNothingView.editDishText)
+        assertEquals(
+            "Quarter of the dish",
+            amountView(
+                enNothing.copy(unitKind = FoodUnitKind.WHOLE, countText = "0.25"),
+                hasNorm = true,
+                language = "en",
+            ).shareWeightText,
+        )
+    }
+
+    @Test
+    fun dishPartStepsByHalfAndAcceptsFractions() {
+        val entry = foodEntries(
+            "ru",
+            emptyList(),
+            listOf(dish("dish:1", "Суп", totalWeight = 30000, servings = 8)),
+        ).single { it.dish != null }
+        val sheet = sheetFor(entry, "ru")
+        val part = assertNotNull(sheet.units.firstOrNull { it.kind == FoodUnitKind.PART })
+        assertEquals("1,5", stepFoodCount(part, sheet.countText, 1, "ru"))
+        assertEquals("0,5", stepFoodCount(part, sheet.countText, -1, "ru"))
+        assertEquals(33, parseFoodCount("0,33"))
+        val typed = sheet.copy(countText = "0,33")
+        assertEquals(1238, typed.amount())
+        val view = amountView(typed, hasNorm = true, language = "ru")
+        assertEquals("0,33 из 8 частей, это 123,8\u00A0г", view.hint)
+        // Typed input keeps the digits and decimal separator.
+        assertEquals("0,33", cleanDecimalInput("-0,33"))
+        assertEquals("1,5", cleanDecimalInput("1a,5"))
+    }
+
+    @Test
+    fun entryTextsUsePluralsPartsAndWholeShares() {
+        fun partEntry(amount: Int, weighted: Boolean = true) = FoodLogEntry(
+            id = "e1",
+            day = today,
+            meal = "Завтрак",
+            position = 0,
+            foodRef = "dish:1",
+            name = "Суп",
+            state = null,
+            amount = amount,
+            nutrients = dishNutrients,
+            totals = null,
+            createdAt = 0L,
+            unit = FoodUnitKind.PART,
+            unitAmount = 3750,
+            unitWeighted = weighted,
+        )
+        fun wholeEntry(amount: Int) = partEntry(amount).copy(
+            unit = FoodUnitKind.WHOLE,
+            unitAmount = 30000,
+        )
+        assertEquals("1\u00A0часть, 375\u00A0г", entryAmountText(partEntry(3750), "ru"))
+        assertEquals("2\u00A0части, 750\u00A0г", entryAmountText(partEntry(7500), "ru"))
+        assertEquals("5\u00A0частей, 1\u00A0875\u00A0г", entryAmountText(partEntry(18750), "ru"))
+        assertEquals("1,5\u00A0части, 562,5\u00A0г", entryAmountText(partEntry(5625), "ru"))
+        assertEquals("1\u00A0часть", entryAmountText(partEntry(3750, weighted = false), "ru"))
+        assertEquals("1\u00A0part, 375\u00A0g", entryAmountText(partEntry(3750), "en"))
+        assertEquals("2\u00A0parts, 750\u00A0g", entryAmountText(partEntry(7500), "en"))
+        assertEquals("5\u00A0parts, 1,875\u00A0g", entryAmountText(partEntry(18750), "en"))
+        assertEquals("1.5\u00A0parts, 562.5\u00A0g", entryAmountText(partEntry(5625), "en"))
+        assertEquals("1\u00A0part", entryAmountText(partEntry(3750, weighted = false), "en"))
+
+        assertEquals("всё блюдо", entryAmountText(wholeEntry(30000), "ru"))
+        assertEquals("половина блюда", entryAmountText(wholeEntry(15000), "ru"))
+        assertEquals("четверть блюда", entryAmountText(wholeEntry(7500), "ru"))
+        assertEquals("whole dish", entryAmountText(wholeEntry(30000), "en"))
+        assertEquals("half of the dish", entryAmountText(wholeEntry(15000), "en"))
+        assertEquals("quarter of the dish", entryAmountText(wholeEntry(7500), "en"))
+
+        // The diary shows the same text and the old entry keeps it when the dish changed.
+        val oldDish = dish("dish:1", "Суп", totalWeight = 30000, servings = 8)
+        val changedDish = dish("dish:1", "Суп", totalWeight = 50000, partsSum = 40000, servings = 8)
+        val data = FoodDay(today, listOf(partEntry(3750)), null, null, emptyList(), null)
+        val view = diaryView(
+            day = today,
+            today = today,
+            data = data,
+            norm = null,
+            mealLists = emptyList(),
+            plainMeals = listOf("Завтрак"),
+            previous = null,
+            products = emptyList(),
+            dishes = listOf(changedDish),
+            language = "ru",
+        )
+        assertEquals("1\u00A0часть, 375\u00A0г", view.meals.single().entries.single().amountText)
+        val changedWhole = diaryView(
+            day = today,
+            today = today,
+            data = FoodDay(today, listOf(wholeEntry(7500)), null, null, emptyList(), null),
+            norm = null,
+            mealLists = emptyList(),
+            plainMeals = listOf("Завтрак"),
+            previous = null,
+            products = emptyList(),
+            dishes = listOf(oldDish, changedDish),
+            language = "ru",
+        )
+        assertEquals("четверть блюда", changedWhole.meals.single().entries.single().amountText)
+    }
+
+    @Test
+    fun dishStartsFromHistoryWithTheWeightOfToday() {
+        val history = listOf(
+            UsedFood(
+                ref = "dish:1",
+                mealKind = "Завтрак",
+                day = yesterday,
+                amount = 3750,
+                unit = FoodUnitKind.PART,
+                unitAmount = 3750,
+            ),
+        )
+        val todayServings = dish("dish:1", "Суп", totalWeight = 40000, servings = 8)
+        val entry = foodEntries("ru", emptyList(), listOf(todayServings)).single { it.dish != null }
+        // The old 1 part of 375 g becomes 1 part of the new pot, 500 g.
+        val row = searchRows(listOf(entry), history, MealKind.BREAKFAST, "ru", hasNorm = false, emptySet()).single()
+        assertEquals(FoodUnitKind.PART, row.unitKind)
+        assertEquals(5000, row.amount)
+        assertEquals(5000, row.unitAmount)
+        assertTrue(row.unitWeighted)
+        assertTrue(row.subtitle.startsWith("1\u00A0часть, 500\u00A0г"))
+        val sheet = sheetFor(entry, "ru", history)
+        assertEquals(FoodUnitKind.PART, sheet.unitKind)
+        assertEquals("1", sheet.countText)
+        assertEquals(5000, sheet.amount())
+        // The same count of 1.5 parts keeps its count.
+        val oneAndHalf = history.map { it.copy(amount = 5625) }
+        val sheetOneAndHalf = sheetFor(entry, "ru", oneAndHalf)
+        assertEquals("1,5", sheetOneAndHalf.countText)
+        assertEquals(7500, sheetOneAndHalf.amount())
+
+        // A quarter of the old pot stays a quarter of the new one.
+        val nothingToday = dish("dish:2", "Салат", totalWeight = null, partsSum = 4000, servings = null)
+        val nothingEntry = foodEntries("ru", emptyList(), listOf(nothingToday)).single { it.dish != null }
+        val wholeHistory = listOf(
+            UsedFood(
+                ref = "dish:2",
+                mealKind = "Завтрак",
+                day = yesterday,
+                amount = 750,
+                unit = FoodUnitKind.WHOLE,
+                unitAmount = 3000,
+            ),
+        )
+        val quarterSheet = sheetFor(nothingEntry, "ru", wholeHistory)
+        assertEquals(FoodUnitKind.WHOLE, quarterSheet.unitKind)
+        assertEquals("0,25", quarterSheet.countText)
+        assertEquals(1000, quarterSheet.amount())
+        val quarterView = amountView(quarterSheet, hasNorm = true, language = "ru")
+        assertFalse(quarterView.showStepper)
+        assertEquals("Четверть блюда", quarterView.shareWeightText)
+
+        // The dish no longer offers the part: the start of point 4 applies.
+        val weightOnlyToday = dish("dish:1", "Суп", totalWeight = 40000, servings = null)
+        val weightOnlyEntry = foodEntries("ru", emptyList(), listOf(weightOnlyToday)).single { it.dish != null }
+        val fallbackSheet = sheetFor(weightOnlyEntry, "ru", history)
+        assertEquals(FoodUnitKind.GRAM, fallbackSheet.unitKind)
+        assertEquals("100", fallbackSheet.countText)
+        assertEquals(1000, fallbackSheet.amount())
+        // Missing old unit weight also falls back to the default start.
+        val noWeightHistory = history.map { it.copy(unitAmount = null) }
+        val noWeightSheet = sheetFor(entry, "ru", noWeightHistory)
+        assertEquals(FoodUnitKind.PART, noWeightSheet.unitKind)
+        assertEquals("1", noWeightSheet.countText)
+        assertEquals(5000, noWeightSheet.amount())
+
+        // A recorded entry keeps its unit weight of the past when the dish changed.
+        val oldEntry = entry(
+            "e1", today, "Завтрак", "Суп", amount = 3750,
+            foodRef = "dish:1", unit = FoodUnitKind.PART,
+        ).copy(unitAmount = 3750, unitWeighted = true)
+        val editSheet = entryAmountSheet(
+            entry = oldEntry,
+            day = today,
+            meal = "Завтрак",
+            units = entry.units,
+            language = "ru",
+            dish = entry.dish,
+        )
+        assertEquals(FoodUnitKind.PART, editSheet.unitKind)
+        assertEquals("1", editSheet.countText)
+        assertEquals(3750, editSheet.amount())
+        assertTrue(editSheet.stalePart)
+        assertEquals("1\u00A0часть, 375\u00A0г", amountView(editSheet, hasNorm = true, language = "ru").hint)
+    }
+
+    @Test
+    fun oldPartEntryKeepsItsWeightWithoutTheTotalCount() {
+        val changedDish = dish("dish:1", "Суп", totalWeight = 30000, servings = 6)
+        val entryToday = foodEntries("ru", emptyList(), listOf(changedDish)).single { it.dish != null }
+        val oldEntry = entry(
+            "e1", today, "Завтрак", "Суп", amount = 3750,
+            foodRef = "dish:1", unit = FoodUnitKind.PART,
+        ).copy(unitAmount = 3750, unitWeighted = true)
+        val sheet = entryAmountSheet(
+            entry = oldEntry,
+            day = today,
+            meal = "Завтрак",
+            units = entryToday.units,
+            language = "ru",
+            dish = entryToday.dish,
+        )
+        assertEquals(FoodUnitKind.PART, sheet.unitKind)
+        assertEquals("1", sheet.countText)
+        assertTrue(sheet.stalePart)
+        val view = amountView(sheet, hasNorm = true, language = "ru")
+        assertEquals("часть, 375\u00A0г", view.chips.first().label)
+        assertEquals("1\u00A0часть, 375\u00A0г", view.hint)
+        assertNull(view.warningText)
+
+        // The entry was logged without a cooked weight: no grams in the label or hint.
+        val noWeightDish = dish("dish:1", "Суп", totalWeight = null, partsSum = 30000, servings = 6)
+        val noWeightToday = foodEntries("ru", emptyList(), listOf(noWeightDish)).single { it.dish != null }
+        val unweightedSheet = entryAmountSheet(
+            entry = oldEntry.copy(unitWeighted = false),
+            day = today,
+            meal = "Завтрак",
+            units = noWeightToday.units,
+            language = "ru",
+            dish = noWeightToday.dish,
+        )
+        assertTrue(unweightedSheet.stalePart)
+        val unweightedView = amountView(unweightedSheet, hasNorm = true, language = "ru")
+        assertEquals("часть", unweightedView.chips.first().label)
+        assertEquals("1\u00A0часть", unweightedView.hint)
+    }
+
+    @Test
+    fun partCountTwentyOneTakesGenitiveSingular() {
+        val manyDish = dish("dish:3", "Суп", totalWeight = 30000, servings = 21)
+        val entry = foodEntries("ru", emptyList(), listOf(manyDish)).single { it.dish != null }
+        val view = amountView(sheetFor(entry, "ru"), hasNorm = true, language = "ru")
+        assertEquals("1 из 21 части, это 142,9\u00A0г", view.hint)
+    }
 }

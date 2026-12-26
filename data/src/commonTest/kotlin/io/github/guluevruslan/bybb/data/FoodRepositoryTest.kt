@@ -251,6 +251,76 @@ class FoodRepositoryTest {
     }
 
     @Test
+    fun dishPartKeepsUnitAndUnknownNameReadsAsGrams() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val dish = Dish(
+                name = "Omelette",
+                parts = listOf(
+                    DishPart("egg", "Egg", 500, egg, FoodUnitKind.PIECE),
+                    DishPart("oil", "Oil", 50, egg),
+                ),
+            )
+            repo.saveDish(dish)
+            val saved = repo.dishes.first().single()
+            assertEquals(FoodUnitKind.PIECE, saved.parts[0].unit)
+            assertNull(saved.parts[1].unit)
+            assertEquals(dish.nutrients, saved.nutrients)
+            assertEquals(listOf(500, 50), saved.parts.map { it.amount })
+
+            val dao = db.foodDao()
+            dao.insertDish(FoodDishEntity(id = "dish:raw", name = "Raw"))
+            dao.insertParts(
+                listOf(
+                    FoodDishPartEntity(
+                        dishId = "dish:raw",
+                        position = 0,
+                        foodRef = "egg",
+                        name = "Unknown",
+                        amount = 500,
+                        kcal = egg.kcal,
+                        protein = egg.protein,
+                        fat = egg.fat,
+                        carbs = egg.carbs,
+                        unit = "PORTION",
+                    ),
+                    FoodDishPartEntity(
+                        dishId = "dish:raw",
+                        position = 1,
+                        foodRef = "egg",
+                        name = "Grams name",
+                        amount = 500,
+                        kcal = egg.kcal,
+                        protein = egg.protein,
+                        fat = egg.fat,
+                        carbs = egg.carbs,
+                        unit = "GRAM",
+                    ),
+                    FoodDishPartEntity(
+                        dishId = "dish:raw",
+                        position = 2,
+                        foodRef = "egg",
+                        name = "Piece name",
+                        amount = 500,
+                        kcal = egg.kcal,
+                        protein = egg.protein,
+                        fat = egg.fat,
+                        carbs = egg.carbs,
+                        unit = "PIECE",
+                    ),
+                ),
+            )
+            val raw = repo.dishes.first().first { it.id == "dish:raw" }
+            assertNull(raw.parts[0].unit)
+            assertNull(raw.parts[1].unit)
+            assertEquals(FoodUnitKind.PIECE, raw.parts[2].unit)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun addNumbersStoresTotalsEntry() = runTest {
         val db = open()
         try {
@@ -955,6 +1025,227 @@ class FoodRepositoryTest {
             val entry = repo.day(today).first().entries.single()
             assertEquals(Nutrients.MAX_KCAL, entry.nutrients?.kcal)
             assertEquals(Nutrients.MAX_MACRO, entry.nutrients?.protein)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun dishServingsAreSavedAndWrongValuesReadAsNull() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val id = repo.saveDish(
+                Dish(
+                    name = "Soup",
+                    totalWeight = 30000,
+                    parts = listOf(DishPart("egg", "Egg", 2000, egg)),
+                    servings = 8,
+                ),
+            )
+            assertEquals(8, repo.dishes.first().single().servings)
+            val noServings = repo.saveDish(
+                Dish(
+                    name = "Salt",
+                    totalWeight = 30000,
+                    parts = listOf(DishPart("egg", "Egg", 2000, egg)),
+                ),
+            )
+            assertNull(repo.dishes.first().first { it.id == noServings }.servings)
+
+            // Out-of-range values written directly read as null instead of breaking the dish.
+            val dao = db.foodDao()
+            for ((suffix, value) in listOf("zero" to 0, "big" to 100)) {
+                val rawId = "dish:$suffix"
+                dao.insertDish(FoodDishEntity(id = rawId, name = "Raw $suffix", servings = value))
+                dao.insertParts(
+                    listOf(
+                        FoodDishPartEntity(
+                            dishId = rawId,
+                            position = 0,
+                            foodRef = "egg",
+                            name = "Egg",
+                            amount = 1000,
+                            kcal = egg.kcal,
+                            protein = egg.protein,
+                            fat = egg.fat,
+                            carbs = egg.carbs,
+                        ),
+                    ),
+                )
+            }
+            val dishes = repo.dishes.first()
+            assertNull(dishes.first { it.id == "dish:zero" }.servings)
+            assertNull(dishes.first { it.id == "dish:big" }.servings)
+
+            // A wrong value saved through the repository is stored as not given.
+            repo.saveDish(
+                Dish(
+                    id = id,
+                    name = "Soup",
+                    totalWeight = 30000,
+                    parts = listOf(DishPart("egg", "Egg", 2000, egg)),
+                    servings = 100,
+                ),
+            )
+            assertNull(repo.dishes.first().first { it.id == id }.servings)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun entryKeepsUnitAmountOfADishAndCopiesIt() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val dishId = repo.saveDish(
+                Dish(
+                    name = "Soup",
+                    totalWeight = 30000,
+                    parts = listOf(DishPart("egg", "Egg", 2000, egg)),
+                    servings = 8,
+                ),
+            )
+            val nutrients = repo.dishes.first().single().nutrients
+            val id = repo.add(
+                today,
+                "Breakfast",
+                FoodToLog(
+                    foodRef = dishId,
+                    name = "Soup",
+                    amount = 3750,
+                    nutrients = nutrients,
+                    unit = FoodUnitKind.PART,
+                    unitAmount = 3750,
+                ),
+            )
+            val saved = repo.day(today).first().entries.single()
+            assertEquals(FoodUnitKind.PART, saved.unit)
+            assertEquals(3750, saved.unitAmount)
+            assertTrue(saved.unitWeighted)
+            assertEquals(eaten(nutrients, 3750), saved.eaten)
+            assertEquals(
+                listOf(UsedFood(dishId, "Breakfast", today, 3750, FoodUnitKind.PART, 3750)),
+                repo.history(today).first(),
+            )
+
+            // Editing the amount in the same unit keeps the unit weight of the entry.
+            repo.updateAmount(id, 7500, FoodUnitKind.PART)
+            val changed = repo.day(today).first().entries.single()
+            assertEquals(7500, changed.amount)
+            assertEquals(3750, changed.unitAmount)
+            // Switching to grams forgets the unit weight.
+            repo.updateAmount(id, 7500, FoodUnitKind.GRAM)
+            val grams = repo.day(today).first().entries.single()
+            assertNull(grams.unit)
+            assertNull(grams.unitAmount)
+            // Switching from grams to a dish part takes the unit weight of the dish today.
+            repo.updateAmount(id, 3750, FoodUnitKind.PART)
+            val partAgain = repo.day(today).first().entries.single()
+            assertEquals(FoodUnitKind.PART, partAgain.unit)
+            assertEquals(3750, partAgain.unitAmount)
+            assertTrue(partAgain.unitWeighted)
+
+            // Copying a meal copies the unit, the unit weight and whether grams are real.
+            repo.add(
+                yesterday,
+                "Breakfast",
+                FoodToLog(
+                    foodRef = dishId,
+                    name = "Soup",
+                    amount = 3750,
+                    nutrients = nutrients,
+                    unit = FoodUnitKind.PART,
+                    unitAmount = 3750,
+                    unitWeighted = false,
+                ),
+            )
+            val old = repo.day(yesterday).first().entries.single()
+            assertFalse(old.unitWeighted)
+            assertEquals(3750, old.unitAmount)
+            repo.copyMeal(yesterday, "Breakfast", today, "Lunch")
+            val copy = repo.day(today).first().entries.first { it.meal == "Lunch" }
+            assertEquals(FoodUnitKind.PART, copy.unit)
+            assertEquals(3750, copy.unitAmount)
+            assertFalse(copy.unitWeighted)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun wrongUnitAmountValuesReadAsNull() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            // Out-of-range and non-dish values are dropped on add.
+            repo.add(
+                today,
+                "Breakfast",
+                listOf(
+                    FoodToLog(
+                        foodRef = "dish:x",
+                        name = "Zero",
+                        amount = 1000,
+                        nutrients = egg,
+                        unit = FoodUnitKind.PART,
+                        unitAmount = 0,
+                    ),
+                    FoodToLog(
+                        foodRef = "egg",
+                        name = "Piece",
+                        amount = 1000,
+                        nutrients = egg,
+                        unit = FoodUnitKind.PIECE,
+                        unitAmount = 750,
+                    ),
+                ),
+            )
+            val added = repo.day(today).first().entries
+            assertTrue(added.all { it.unitAmount == null })
+
+            // Broken rows written directly read with null unit amounts, not dropped.
+            val dao = db.foodDao()
+            dao.insertEntries(
+                listOf(
+                    FoodEntryEntity(
+                        id = "bad-range",
+                        day = today.toEpochDays().toInt(),
+                        meal = "Lunch",
+                        position = 0,
+                        foodRef = "dish:x",
+                        name = "Range",
+                        amount = 1000,
+                        kcal = egg.kcal,
+                        protein = egg.protein,
+                        fat = egg.fat,
+                        carbs = egg.carbs,
+                        createdAt = 1L,
+                        unit = "PART",
+                        unitAmount = 100_000,
+                    ),
+                    FoodEntryEntity(
+                        id = "bad-kind",
+                        day = today.toEpochDays().toInt(),
+                        meal = "Lunch",
+                        position = 1,
+                        foodRef = "egg",
+                        name = "Kind",
+                        amount = 1000,
+                        kcal = egg.kcal,
+                        protein = egg.protein,
+                        fat = egg.fat,
+                        carbs = egg.carbs,
+                        createdAt = 1L,
+                        unit = "PIECE",
+                        unitAmount = 750,
+                    ),
+                ),
+            )
+            val broken = repo.day(today).first().entries.filter { it.meal == "Lunch" }
+            assertEquals(listOf("bad-range", "bad-kind"), broken.map { it.id })
+            assertTrue(broken.all { it.unitAmount == null })
         } finally {
             db.close()
         }

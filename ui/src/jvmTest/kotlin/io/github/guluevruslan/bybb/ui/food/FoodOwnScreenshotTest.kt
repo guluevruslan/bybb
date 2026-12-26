@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import io.github.guluevruslan.bybb.core.food.FoodBase
 import io.github.guluevruslan.bybb.core.food.FoodProduct
+import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
@@ -85,10 +86,12 @@ class FoodOwnScreenshotTest {
             ref = product.key,
             title = foodDisplayName(product.nameRu, product.stateRu, language),
             nutrients = product.nutrients,
-            usualAmount = product.usualAmount,
+            units = product.units,
             language = language,
         )
-        changeOwnPartAmount(assertNotNull(own).parts.lastIndex, grams)
+        val index = assertNotNull(own).parts.lastIndex
+        selectOwnPartUnit(index, FoodUnitKind.GRAM, language)
+        changeOwnPartAmount(index, grams)
     }
 
     @Composable
@@ -193,6 +196,38 @@ class FoodOwnScreenshotTest {
     }
 
     @Test
+    fun foodDishUnits() = screenshots(
+        name = "food-dish-units",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.BIG_FONT),
+    ) {
+        val state = remember {
+            val beef = assertNotNull(FoodBase.find("beef-lean-raw"))
+            val egg = assertNotNull(FoodBase.find("egg-boiled"))
+            FoodState().apply {
+                openAdd(today, "Завтрак")
+                openOwnDish(addTarget, "Салат")
+                showOwnPartSearch()
+                addOwnPart(
+                    ref = beef.key,
+                    title = foodDisplayName(beef.nameRu, beef.stateRu, "ru"),
+                    nutrients = beef.nutrients,
+                    units = beef.units,
+                    language = "ru",
+                )
+                showOwnPartSearch()
+                addOwnPart(
+                    ref = egg.key,
+                    title = foodDisplayName(egg.nameRu, egg.stateRu, "ru"),
+                    nutrients = egg.nutrients,
+                    units = egg.units,
+                    language = "ru",
+                )
+            }
+        }
+        OwnContent(state = state)
+    }
+
+    @Test
     fun foodRecalc() = screenshots(
         name = "food-recalc",
         screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
@@ -205,6 +240,21 @@ class FoodOwnScreenshotTest {
             }
         }
         OwnContent(state = state, products = listOf(curd))
+    }
+
+    @Test
+    fun foodDishSearchNothingFound() = screenshots(
+        name = "food-dish-search-nothing-found",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.BIG_FONT),
+    ) {
+        val state = remember {
+            FoodState().apply {
+                openOwnDish(null, "Борщ")
+                showOwnPartSearch()
+                changeOwnPartQuery("кимчи")
+            }
+        }
+        OwnContent(state = state)
     }
 
     @Test

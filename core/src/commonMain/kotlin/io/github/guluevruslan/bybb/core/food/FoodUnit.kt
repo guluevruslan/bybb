@@ -8,6 +8,8 @@ enum class FoodUnitKind {
     GLASS,
     CUP,
     GRAM,
+    PART,
+    WHOLE,
 }
 
 /**
@@ -61,3 +63,42 @@ fun startAmount(units: List<FoodUnit>): Int {
 /** One unit lighter than 2 g is too small to start with, so ten of it are taken. */
 private const val SMALL_UNIT_AMOUNT = 20
 private const val SMALL_UNIT_COUNT = 10
+
+/**
+ * The weight of one part of a dish whose whole weight is [weight] tenths of a gram,
+ * split into [servings] parts, rounded half up. Null when [servings] is not given
+ * or is out of [FoodLimits.MIN_SERVINGS]..[FoodLimits.MAX_SERVINGS].
+ */
+fun dishPartWeight(weight: Int, servings: Int?): Int? {
+    if (servings == null || servings !in FoodLimits.MIN_SERVINGS..FoodLimits.MAX_SERVINGS) return null
+    if (weight <= 0) return null
+    val amount = (2L * weight + servings) / (2L * servings)
+    return if (amount in FoodLimits.MIN_AMOUNT.toLong()..FoodLimits.MAX_AMOUNT.toLong()) {
+        amount.toInt()
+    } else {
+        null
+    }
+}
+
+/**
+ * The units of a dish. [totalWeight] is the given cooked weight (null = the sum [partsSum]
+ * of the raw parts); [servings] is the number of parts. W is the cooked weight or the sum.
+ * A dish with parts gets [FoodUnitKind.PART] with the rounded weight W / servings; a dish
+ * with neither a cooked weight nor parts gets [FoodUnitKind.WHOLE] with weight W.
+ * A unit whose rounded weight is outside [FoodLimits.MIN_AMOUNT]..[FoodLimits.MAX_AMOUNT]
+ * is not offered. Grams are always the last unit.
+ */
+fun dishUnits(totalWeight: Int?, partsSum: Int, servings: Int?): List<FoodUnit> {
+    val weight = totalWeight ?: partsSum
+    val result = mutableListOf<FoodUnit>()
+    val safeServings = servings?.takeIf { it in FoodLimits.MIN_SERVINGS..FoodLimits.MAX_SERVINGS }
+    if (safeServings != null) {
+        dishPartWeight(weight, safeServings)?.let { result += FoodUnit(FoodUnitKind.PART, it) }
+    } else if (totalWeight == null) {
+        if (weight in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) {
+            result += FoodUnit(FoodUnitKind.WHOLE, weight)
+        }
+    }
+    result += FoodUnit.GRAM
+    return result
+}

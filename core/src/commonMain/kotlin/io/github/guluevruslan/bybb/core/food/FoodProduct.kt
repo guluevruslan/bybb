@@ -52,6 +52,17 @@ data class FoodProduct(
     }
 }
 
+/**
+ * What makes a dish special in the food lists: [cookedWeight] is the given weight of
+ * the cooked dish in tenths of a gram (null = not given), [weight] is W (the cooked
+ * weight or the sum of the raw parts) and [servings] is the number of parts.
+ */
+data class DishAmounts(
+    val cookedWeight: Int?,
+    val weight: Int,
+    val servings: Int?,
+)
+
 /** What the food search works on: a built-in product, an own product or a dish. */
 data class FoodEntry(
     val ref: String,
@@ -61,6 +72,7 @@ data class FoodEntry(
     val nutrients: Nutrients,
     val units: List<FoodUnit>,
     val own: Boolean,
+    val dish: DishAmounts? = null,
 )
 
 internal fun joinNonBlank(vararg parts: String?): String =

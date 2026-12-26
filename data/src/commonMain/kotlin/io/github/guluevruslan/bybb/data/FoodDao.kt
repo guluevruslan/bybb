@@ -23,6 +23,7 @@ data class UsedFoodRow(
     val day: Int,
     val amount: Int,
     val unit: String? = null,
+    @ColumnInfo(name = "unit_amount") val unitAmount: Int? = null,
 )
 
 @Dao
@@ -182,7 +183,7 @@ interface FoodDao {
     suspend fun previousEntryDay(day: Int): Int?
 
     @Query(
-        "SELECT food_ref AS ref, meal AS meal_kind, day, amount, unit FROM food_entry " +
+        "SELECT food_ref AS ref, meal AS meal_kind, day, amount, unit, unit_amount FROM food_entry " +
             "WHERE food_ref IS NOT NULL AND amount IS NOT NULL AND day >= :since " +
             "ORDER BY day DESC, position",
     )

@@ -743,4 +743,12 @@
     <string name="info_pace_fast_title">Fast</string>
     <string name="info_pace_fast_text">0.75&#160;kg per week, about 825&#160;kcal per day. This pace is harder to keep.</string>
     <string name="info_pace_closing">If your goal weight equals your current weight, the pace changes nothing. The norm never goes below resting burn; then the weight will change more slowly.</string>
+    <string name="info_dish_yield_title">How much came out</string>
+    <string name="info_dish_yield_intro">Cooking mostly changes water: meat loses it, grains absorb it. Water has no calories, so the whole dish has almost as many as the raw products.</string>
+    <string name="info_dish_yield_parts_title">By parts</string>
+    <string name="info_dish_yield_parts_text">Divide the dish by eye, for example into 8 plates. No scale is needed.</string>
+    <string name="info_dish_yield_weight_title">By weight</string>
+    <string name="info_dish_yield_weight_text">More exact. Weigh the pot with the food and subtract the weight of the empty pot.</string>
+    <string name="info_dish_yield_oil_title">If oil stayed in the pan</string>
+    <string name="info_dish_yield_oil_text">Log only what was absorbed.</string>
 </resources>

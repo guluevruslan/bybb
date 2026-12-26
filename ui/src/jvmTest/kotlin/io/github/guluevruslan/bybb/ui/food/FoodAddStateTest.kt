@@ -163,6 +163,27 @@ class FoodAddStateTest {
     }
 
     @Test
+    fun stalePartFlagsAreSavedAndRestored(): Unit {
+        val state = FoodState()
+        state.openAdd(today, "Завтрак")
+        state.showAmount(
+            eggSheet().copy(
+                dishServings = 8,
+                stalePart = true,
+                stalePartWeighted = false,
+            ),
+        )
+        val saved = with(FoodState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val restored = assertNotNull(FoodState.Saver.restore(assertNotNull(saved)))
+        val amount = assertNotNull(restored.amount)
+        assertEquals(8, amount.dishServings)
+        assertTrue(amount.stalePart)
+        assertFalse(amount.stalePartWeighted)
+    }
+
+    @Test
     fun amountTextKeepsDigitsAndOneSeparator(): Unit {
         val state = FoodState()
         state.openAdd(today, "Завтрак")

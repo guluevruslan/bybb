@@ -1,9 +1,11 @@
 package io.github.guluevruslan.bybb.ui.food
 
+import io.github.guluevruslan.bybb.core.food.Eaten
 import io.github.guluevruslan.bybb.core.food.FoodEntry
 import io.github.guluevruslan.bybb.core.food.FoodUnit
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.Nutrients
+import io.github.guluevruslan.bybb.core.food.dishPartWeight
 import io.github.guluevruslan.bybb.core.food.eaten
 import io.github.guluevruslan.bybb.core.food.startAmount
 import io.github.guluevruslan.bybb.data.Dish
@@ -54,6 +56,9 @@ data class OwnDishPartView(
     val title: String,
     val kcalText: String,
     val value: String,
+    val suffix: String,
+    val chips: List<AmountChip>,
+    val focus: Boolean,
     val lessLabel: String,
     val moreLabel: String,
     val inputLabel: String,
@@ -69,10 +74,12 @@ data class OwnDishView(
     val parts: List<OwnDishPartView>,
     val addProductText: String,
     val cookedTitle: String,
+    val yieldHint: String,
     val weight: StepField,
+    val servings: StepField,
     val nutrientsTitle: String,
     val nutrients: List<NutrientCell>,
-    val note: String,
+    val totalLine: String,
     val limitText: String?,
     val deleteText: String?,
     val saveText: String,
@@ -93,7 +100,18 @@ data class OwnSearchView(
     val searchDescription: String,
     val rows: List<OwnSearchRow>,
     val empty: Boolean,
+    val addText: String,
 )
+
+/** The action that creates an own product from [query]: the name is a part of the label. */
+fun addOwnProductText(query: String, language: String): String {
+    val name = query.trim()
+    return when {
+        name.isEmpty() -> if (isRussian(language)) "Добавить свой продукт" else "Add own product"
+        isRussian(language) -> "Добавить свой продукт «$name»"
+        else -> "Add own product “$name”"
+    }
+}
 
 /** One row of "Own products and dishes". */
 data class MineRow(
@@ -166,8 +184,12 @@ private fun kcalRounded(tenths: Int): Int = (tenths + 5) / 10
 
 private fun macroGrams(tenths: Int): Int = (tenths + 5) / 10
 
-/** The editor of a product as the product screen shows it. */
-fun ownProductView(editor: OwnEditor, language: String): OwnProductView {
+/** The editor of a product as the product screen shows it. [waitingDish] is the dish below it. */
+fun ownProductView(
+    editor: OwnEditor,
+    language: String,
+    waitingDish: OwnEditor? = null,
+): OwnProductView {
     val ru = isRussian(language)
     val values = ownProductValues(editor)
     val grams = gramsUnit(language)
@@ -205,7 +227,7 @@ fun ownProductView(editor: OwnEditor, language: String): OwnProductView {
         }
     }
     return OwnProductView(
-        parentTitle = ownParentTitle(editor, language),
+        parentTitle = ownParentTitle(editor, language, waitingDish),
         namePlaceholder = if (ru) "Название продукта" else "Product name",
         name = editor.name,
         plain = editor.plain,
@@ -253,27 +275,103 @@ fun ownDishView(editor: OwnEditor, language: String): OwnDishView {
     val sum = ownPartsSum(editor.parts)
     val sumText = if (sum == null) "" else formatTenths(sum, language)
     val weight = stepField(
-        label = if (ru) "Вес готового" else "Cooked weight",
-        hint = null,
+        label = if (ru) "Готовый вес" else "Cooked weight",
+        hint = if (ru) "без кастрюли" else "without the pot",
         value = editor.weightText,
         suffix = grams,
         language = language,
         placeholder = sumText.ifEmpty { "0" },
     )
+    val servings = stepField(
+        label = if (ru) "На сколько частей" else "Number of parts",
+        hint = if (ru) "например, тарелок" else "for example plates",
+        value = editor.servingsText,
+        suffix = "",
+        language = language,
+    )
     val parts = editor.parts.mapIndexed { index, part ->
-        val amount = parseGramText(part.amountText)
+        val weight = ownPartWeight(part)
+        val kind = ownPartUnitKind(part)
+        val kcalLine = weight?.let { kcalText(eaten(part.nutrients, it).kcalRounded(), language) }.orEmpty()
+        val detail = if (weight != null && kind != FoodUnitKind.GRAM) {
+            "${gramsText(weight, language)}, $kcalLine"
+        } else {
+            kcalLine
+        }
+        val natural = part.units.filter { it.kind != FoodUnitKind.GRAM }
+        val gram = part.units.firstOrNull { it.kind == FoodUnitKind.GRAM } ?: FoodUnit.GRAM
+        val chips = if (natural.isEmpty()) {
+            emptyList()
+        } else {
+            (natural + gram).map { unit ->
+                AmountChip(
+                    kind = unit.kind,
+                    label = amountChipLabel(unit, language),
+                    selected = unit.kind == kind,
+                )
+            }
+        }
         OwnDishPartView(
             index = index,
             title = part.title,
-            kcalText = if (amount == null) "" else kcalText(eaten(part.nutrients, amount).kcalRounded(), language),
+            kcalText = detail,
             value = part.amountText,
+            suffix = foodUnitLabel(kind, language),
+            chips = chips,
+            focus = editor.focusPart == index,
             lessLabel = "${part.title}: ${if (ru) "меньше" else "less"}",
             moreLabel = "${part.title}: ${if (ru) "больше" else "more"}",
             inputLabel = "${part.title}, ${if (ru) "число" else "number"}",
             removeLabel = if (ru) "Убрать: ${part.title}" else "Remove: ${part.title}",
         )
     }
-    val nutrients = dishNutrientsCells(values.nutrients, language)
+    val dishWeight = values.weightValue
+    val totalEaten = if (values.parts.isNotEmpty()) {
+        Eaten.sum(values.parts.map { eaten(it.nutrients, it.amount) })
+    } else {
+        Eaten.ZERO
+    }
+    val partWeight = if (values.servings != null && dishWeight != null) {
+        dishPartWeight(dishWeight, values.servings)
+    } else {
+        null
+    }
+    val nutrientsTitle: String
+    val nutrients: List<NutrientCell>
+    if (values.servings != null && values.nutrients != null) {
+        val headingGrams = if (values.totalWeight != null && partWeight != null) {
+            ", ${gramsText(partWeight, language)}"
+        } else {
+            ""
+        }
+        nutrientsTitle = (if (ru) "Одна часть" else "One part") + headingGrams
+        nutrients = if (partWeight != null) {
+            dishShareCells(values.parts, values.servings, language)
+        } else {
+            emptyList()
+        }
+    } else {
+        nutrients = dishNutrientsCells(values.nutrients, PER_100_G, language)
+        nutrientsTitle = if (nutrients.isEmpty()) {
+            ""
+        } else if (ru) {
+            "На 100 г готового блюда"
+        } else {
+            "Per 100 g of the cooked dish"
+        }
+    }
+    val totalLine = if (values.nutrients != null && dishWeight != null) {
+        val head = if (ru) "Всё блюдо: " else "Whole dish: "
+        val per100 = if (values.totalWeight != null) {
+            val tail = if (ru) ". На 100 г: " else ". Per 100 g: "
+            tail + kcalText(kcalRounded(values.nutrients.kcal), language)
+        } else {
+            ""
+        }
+        head + kcalText(totalEaten.kcalRounded(), language) + per100
+    } else {
+        ""
+    }
     return OwnDishView(
         parentTitle = ownParentTitle(editor, language),
         namePlaceholder = if (ru) "Название блюда" else "Dish name",
@@ -281,17 +379,17 @@ fun ownDishView(editor: OwnEditor, language: String): OwnDishView {
         productsTitle = if (ru) "Продукты" else "Products",
         parts = parts,
         addProductText = if (ru) "Продукт" else "Product",
-        cookedTitle = if (ru) "Готовое блюдо" else "Cooked dish",
-        weight = weight,
-        nutrientsTitle = if (nutrients.isEmpty()) "" else if (ru) "На 100 г готового блюда" else "Per 100 g of the cooked dish",
-        nutrients = nutrients,
-        note = if (ru) {
-            "При варке и жарке вес меняется, " +
-                "поэтому взвесьте готовое блюдо или оставьте сумму продуктов."
+        cookedTitle = if (ru) "Сколько получилось" else "How much came out",
+        yieldHint = if (ru) {
+            "Заполните что-то одно, оба поля или ничего"
         } else {
-            "Cooking changes the weight, " +
-                "so weigh the cooked dish or keep the sum of the products."
+            "Fill in one of them, both or nothing"
         },
+        weight = weight,
+        servings = servings,
+        nutrientsTitle = nutrientsTitle,
+        nutrients = nutrients,
+        totalLine = totalLine,
         limitText = if (values.limitError) {
             if (ru) "Состав не помещается в 100 г продукта" else "The dish gives values above the limits per 100 g"
         } else {
@@ -303,9 +401,13 @@ fun ownDishView(editor: OwnEditor, language: String): OwnDishView {
     )
 }
 
-private fun dishNutrientsCells(nutrients: Nutrients?, language: String): List<NutrientCell> {
+private fun dishNutrientsCells(
+    nutrients: Nutrients?,
+    amount: Int,
+    language: String,
+): List<NutrientCell> {
     if (nutrients == null) return emptyList()
-    val eatenFood = eaten(nutrients, PER_100_G)
+    val eatenFood = eaten(nutrients, amount)
     val ru = isRussian(language)
     val cells = mutableListOf(
         NutrientCell(value = numberText(eatenFood.kcalRounded(), language), label = kcalUnit(language)),
@@ -327,10 +429,51 @@ private fun dishNutrientsCells(nutrients: Nutrients?, language: String): List<Nu
     return cells
 }
 
-/** The parent screen title of the editor: the meal or the list of own food. */
-fun ownParentTitle(editor: OwnEditor, language: String): String =
-    editor.target?.meal
+/** The nutrients of one of [count] parts, from the exact sum of the raw parts. */
+private fun dishShareCells(
+    parts: List<OwnSnapshotPart>,
+    count: Int,
+    language: String,
+): List<NutrientCell> {
+    if (parts.isEmpty() || count <= 0) return emptyList()
+    val total = Eaten.sum(parts.map { eaten(it.nutrients, it.amount) })
+    val ru = isRussian(language)
+    val divisor = count.toLong()
+    val kcal = ((total.kcal + 5000L * divisor) / (10_000L * divisor)).toInt()
+    val cells = mutableListOf(
+        NutrientCell(value = numberText(kcal, language), label = kcalUnit(language)),
+    )
+    if (parts.all { it.nutrients.complete }) {
+        fun tenths(value: Long): Int =
+            ((value + 500L * divisor) / (1000L * divisor)).toInt()
+        cells += NutrientCell(
+            value = formatTenths(tenths(total.protein), language),
+            label = if (ru) "белки" else "protein",
+        )
+        cells += NutrientCell(
+            value = formatTenths(tenths(total.fat), language),
+            label = if (ru) "жиры" else "fat",
+        )
+        cells += NutrientCell(
+            value = formatTenths(tenths(total.carbs), language),
+            label = if (ru) "углеводы" else "carbs",
+        )
+    }
+    return cells
+}
+
+/** The parent screen title of the editor: the dish, the meal or the list of own food. */
+fun ownParentTitle(
+    editor: OwnEditor,
+    language: String,
+    waitingDish: OwnEditor? = null,
+): String {
+    if (waitingDish != null && editor.kind == OwnKind.PRODUCT) {
+        return waitingDish.name.trim().ifEmpty { if (isRussian(language)) "Блюдо" else "Dish" }
+    }
+    return editor.target?.meal
         ?: if (isRussian(language)) "Свои продукты и блюда" else "Own products and dishes"
+}
 
 /** The rows of the product search sheet of a dish. */
 fun ownSearchRows(results: List<FoodEntry>, language: String): List<OwnSearchRow> = results.map { entry ->
@@ -362,6 +505,7 @@ fun ownSearchView(
         searchDescription = if (ru) "Поиск продукта" else "Product search",
         rows = rows,
         empty = editor.searchQuery.isNotBlank() && resultsReady && rows.isEmpty(),
+        addText = addOwnProductText(editor.searchQuery, language),
     )
 }
 
@@ -553,10 +697,16 @@ fun ownSaveBlocker(editor: OwnEditor, language: String): String? {
                     if (ru) "Укажите название" else "Enter a name"
                 editor.parts.isEmpty() ->
                     if (ru) "Добавьте продукты" else "Add products"
+                editor.parts.any { it.amountText.isBlank() } -> {
+                    val title = editor.parts.first { it.amountText.isBlank() }.title
+                    if (ru) "Укажите вес: $title" else "Enter the weight: $title"
+                }
                 values.parts.isEmpty() ->
                     if (ru) "Проверьте вес продуктов" else "Check the product amounts"
                 editor.weightText.isNotBlank() && parseGramText(editor.weightText) == null ->
                     if (ru) "Проверьте вес готового блюда" else "Check the cooked weight"
+                editor.servingsText.isNotBlank() && parseServingsText(editor.servingsText) == null ->
+                    if (ru) "Частей: от 1 до 99" else "Parts: from 1 to 99"
                 values.limitError ->
                     if (ru) {
                         "Состав не помещается в 100 г продукта"
@@ -592,8 +742,10 @@ fun addedToMealText(
     language: String,
     unitKind: FoodUnitKind? = null,
     units: List<FoodUnit> = emptyList(),
+    unitAmount: Int? = null,
+    unitWeighted: Boolean = true,
 ): String {
-    val amountText = foodAmountText(amount, unitKind, units, language)
+    val amountText = foodAmountText(amount, unitKind, units, language, unitAmount, unitWeighted)
     return if (isRussian(language)) {
         "Добавлено в $meal: $displayName, $amountText"
     } else {

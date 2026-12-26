@@ -769,4 +769,12 @@
     <string name="info_pace_fast_title">Быстрый</string>
     <string name="info_pace_fast_text">0,75&#160;кг в неделю, около 825&#160;ккал в день. Такой темп труднее выдержать.</string>
     <string name="info_pace_closing">Если желаемый вес равен текущему, темп ни на что не влияет. Ниже расхода в покое норма не опускается, тогда вес будет меняться медленнее.</string>
+    <string name="info_dish_yield_title">Сколько получилось</string>
+    <string name="info_dish_yield_intro">При готовке меняется в основном вода: мясо её теряет, крупа набирает. В воде нет калорий, поэтому во всём блюде их почти столько же, сколько в сырых продуктах.</string>
+    <string name="info_dish_yield_parts_title">По частям</string>
+    <string name="info_dish_yield_parts_text">Разделите блюдо на глаз, например на 8 тарелок. Весы не нужны.</string>
+    <string name="info_dish_yield_weight_title">По весу</string>
+    <string name="info_dish_yield_weight_text">Точнее. Взвесьте кастрюлю с едой и вычтите вес пустой кастрюли.</string>
+    <string name="info_dish_yield_oil_title">Если масло осталось на сковороде</string>
+    <string name="info_dish_yield_oil_text">Запишите только то, что впиталось.</string>
 </resources>
