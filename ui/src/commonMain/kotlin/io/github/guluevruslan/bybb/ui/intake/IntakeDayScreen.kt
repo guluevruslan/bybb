@@ -64,6 +64,7 @@ private val DisabledArrowDark = Color(0xFF74767C)
 @Composable
 internal fun IntakeDayScreen(
     view: IntakeDayView,
+    contentReady: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onMyList: () -> Unit,
@@ -170,22 +171,24 @@ internal fun IntakeDayScreen(
                         .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (view.isEmptyList) {
-                        EmptyListCard(onAdd = onAdd)
-                    } else {
-                        val summary = view.summary
-                        if (summary != null) SummaryCard(summary)
-                        val emptyDay = view.emptyDay
-                        if (emptyDay != null) EmptyDayCard(emptyDay)
-                        for (group in view.groups) {
-                            TimeGroupCard(
-                                group = group,
-                                onRow = onRow,
-                                onMark = onMark,
-                                onTakeAll = { onTakeAll(group) },
-                            )
+                    if (contentReady) {
+                        if (view.isEmptyList) {
+                            EmptyListCard(onAdd = onAdd)
+                        } else {
+                            val summary = view.summary
+                            if (summary != null) SummaryCard(summary)
+                            val emptyDay = view.emptyDay
+                            if (emptyDay != null) EmptyDayCard(emptyDay)
+                            for (group in view.groups) {
+                                TimeGroupCard(
+                                    group = group,
+                                    onRow = onRow,
+                                    onMark = onMark,
+                                    onTakeAll = { onTakeAll(group) },
+                                )
+                            }
+                            AddAction(onAdd = onAdd)
                         }
-                        AddAction(onAdd = onAdd)
                     }
                 }
             }
@@ -254,8 +257,8 @@ private fun EmptyListCard(onAdd: () -> Unit) {
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
                 .background(colors.field)
-                .padding(horizontal = 24.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             BybbIcon(
@@ -273,7 +276,7 @@ private fun EmptyListCard(onAdd: () -> Unit) {
                     lineHeight = 27.sp,
                 ),
                 color = colors.text,
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Start,
             )
             Text(
                 text = stringResource(Res.string.intake_empty_body),
@@ -284,7 +287,7 @@ private fun EmptyListCard(onAdd: () -> Unit) {
                     lineHeight = 21.6.sp,
                 ),
                 color = colors.secondaryText,
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Start,
             )
             PrimaryButton(
                 text = stringResource(Res.string.food_add),

@@ -63,6 +63,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
@@ -260,6 +261,7 @@ class IntakeAppTest {
     private inner class Harness(
         val state: AppState = AppState(),
         val intake: FakeIntake = FakeIntake(),
+        val source: IntakeSource = intake.source,
     ) {
         val clock = Clock()
         private var pointerTime = 1_000L
@@ -281,7 +283,7 @@ class IntakeAppTest {
                 dark = false,
                 now = { now },
                 zone = TimeZone.UTC,
-                intakeSource = intake.source,
+                intakeSource = source,
             )
         }
 
@@ -863,6 +865,48 @@ class IntakeAppTest {
             h.waitUntil { h.state.screen == AppScreen.Home }
             h.settle()
             assertEquals(listOf("Home"), h.state.screenPaths)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun changingTheDayHidesRowsUntilTheNewRecordsEmit(): Unit = withLocale(ru) {
+        val yesterday = LocalDate(2026, 12, 23)
+        val taken = IntakeRecord(
+            itemId = "i1",
+            day = today,
+            time = LocalTime(8, 0),
+            status = IntakeStatus.TAKEN,
+            amountMilli = 1000,
+            takenAt = LocalTime(8, 12),
+        )
+        val yesterdayRecords = MutableStateFlow<List<IntakeRecord>?>(null)
+        val source = IntakeSource(
+            items = MutableStateFlow(listOf(item())),
+            records = { from, _ ->
+                if (from == today) {
+                    flowOf(listOf(taken))
+                } else {
+                    yesterdayRecords.mapNotNull { it }
+                }
+            },
+        )
+        val h = Harness(state = AppState().apply { openMenu() }, source = source)
+        try {
+            h.openFromMenu()
+            h.waitUntil { h.scene.nodes().any { it.description() == "Снять отметку: Железо" } }
+            h.clickDescription("Предыдущий день")
+            h.waitUntil { h.state.intake.day(today) == yesterday }
+            h.waitUntil { h.scene.hasText("Вчера") }
+            // The records of the new day have not emitted yet: header and bar stay, rows do not.
+            assertFalse(h.scene.nodes().any { it.description() == "Отметить: Железо" })
+            assertFalse(h.scene.hasText("Принято"))
+            assertTrue(h.scene.hasText("Вчера"))
+            assertTrue(h.scene.nodes().any { it.role() == Role.Tab && it.text() == "Меню" })
+
+            yesterdayRecords.value = emptyList()
+            h.waitUntil { h.scene.nodes().any { it.description() == "Отметить: Железо" } }
         } finally {
             h.close()
         }

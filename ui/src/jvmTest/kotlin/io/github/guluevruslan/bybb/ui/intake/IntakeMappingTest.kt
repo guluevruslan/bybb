@@ -74,17 +74,17 @@ class IntakeMappingTest {
             assertEquals(expected, doseText(unit, amount, "ru"), "$unit $amount ru")
         }
         val english = listOf(
-            Triple(DoseUnit.CAPSULE, 1000, "1 capsule"),
-            Triple(DoseUnit.CAPSULE, 2000, "2 capsules"),
-            Triple(DoseUnit.CAPSULE, 500, "0.5 capsule"),
-            Triple(DoseUnit.TABLET, 1000, "1 tablet"),
-            Triple(DoseUnit.TABLET, 2000, "2 tablets"),
-            Triple(DoseUnit.TABLET, 500, "0.5 tablet"),
-            Triple(DoseUnit.ML, 5000, "5 ml"),
-            Triple(DoseUnit.G, 3000, "3 g"),
-            Triple(DoseUnit.DROP, 10000, "10 drops"),
-            Triple(DoseUnit.MG, 200000, "200 mg"),
-            Triple(DoseUnit.IU, 400000, "400 IU"),
+            Triple(DoseUnit.CAPSULE, 1000, "1\u00A0capsule"),
+            Triple(DoseUnit.CAPSULE, 2000, "2\u00A0capsules"),
+            Triple(DoseUnit.CAPSULE, 500, "0.5\u00A0capsule"),
+            Triple(DoseUnit.TABLET, 1000, "1\u00A0tablet"),
+            Triple(DoseUnit.TABLET, 2000, "2\u00A0tablets"),
+            Triple(DoseUnit.TABLET, 500, "0.5\u00A0tablet"),
+            Triple(DoseUnit.ML, 5000, "5\u00A0ml"),
+            Triple(DoseUnit.G, 3000, "3\u00A0g"),
+            Triple(DoseUnit.DROP, 10000, "10\u00A0drops"),
+            Triple(DoseUnit.MG, 200000, "200\u00A0mg"),
+            Triple(DoseUnit.IU, 400000, "400\u00A0IU"),
         )
         for ((unit, amount, expected) in english) {
             assertEquals(expected, doseText(unit, amount, "en"), "$unit $amount en")
@@ -193,7 +193,7 @@ class IntakeMappingTest {
 
         val english = intakeDayView(listOf(taken), records, today, today, "en")
         val englishRow = english.groups.single().rows.single()
-        assertEquals("1 tablet. Taken at 08:12", englishRow.subtitle)
+        assertEquals("1\u00A0tablet. Taken at 08:12", englishRow.subtitle)
         assertEquals("Remove mark: Железо", englishRow.markDescription)
 
         val englishSkipped = intakeDayView(
@@ -203,11 +203,11 @@ class IntakeMappingTest {
             today,
             "en",
         )
-        assertEquals("1 tablet. Skipped", englishSkipped.groups.single().rows.single().subtitle)
+        assertEquals("1\u00A0tablet. Skipped", englishSkipped.groups.single().rows.single().subtitle)
 
         val englishUnmarked = intakeDayView(listOf(taken), emptyList(), yesterday, today, "en")
         assertEquals(
-            "1 tablet, before food. Not marked",
+            "1\u00A0tablet, before food. Not marked",
             englishUnmarked.groups.single().rows.single().subtitle,
         )
         assertEquals("Mark: Железо", englishUnmarked.groups.single().rows.single().markDescription)

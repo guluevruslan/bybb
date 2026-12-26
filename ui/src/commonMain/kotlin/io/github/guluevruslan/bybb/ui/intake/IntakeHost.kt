@@ -25,6 +25,12 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import org.jetbrains.compose.resources.stringResource
 
+/** The records of one day, kept together with the day they belong to. */
+private data class DayRecords(
+    val day: LocalDate,
+    val records: List<IntakeRecord>,
+)
+
 /**
  * The host of the intake screens: collects the items and the records of the opened day,
  * runs the writes and shows the day with the sheet of one intake above it.
@@ -51,20 +57,21 @@ fun IntakeHost(
     val itemsState by itemsFlow.collectAsState(initial = null)
     val day = state.day(today)
     val recordsFlow = remember(source, day) {
-        source.records(day, day).map<List<IntakeRecord>, List<IntakeRecord>?> { it }
+        source.records(day, day).map<List<IntakeRecord>, DayRecords> { DayRecords(day, it) }
     }
     val recordsState by recordsFlow.collectAsState(initial = null)
     val items = itemsState
-    val records = recordsState
-    if (items == null || records == null) {
+    if (items == null) {
         Box(modifier = modifier.fillMaxSize().background(colors.background))
         return
     }
+    val contentReady = recordsState?.day == day
+    val records = if (contentReady) recordsState?.records ?: emptyList() else emptyList()
     val view = remember(items, records, day, today, language) {
         intakeDayView(items, records, day, today, language)
     }
     val sheet = state.sheet
-    val sheetView = if (sheet != null) {
+    val sheetView = if (sheet != null && contentReady) {
         remember(sheet, items, records, today, language) {
             intakeSheetView(sheet, items, records, today, language)
         }
@@ -192,6 +199,7 @@ fun IntakeHost(
         ) {
             IntakeDayScreen(
                 view = view,
+                contentReady = contentReady,
                 onPrevious = { state.previous(today) },
                 onNext = { state.next(today) },
                 onMyList = { onMessage(notReady) },
