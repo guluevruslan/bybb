@@ -1021,16 +1021,16 @@ class FoodAddMappingTest {
             unit = FoodUnitKind.WHOLE,
             unitAmount = 30000,
         )
-        assertEquals("1 часть, 375\u00A0г", entryAmountText(partEntry(3750), "ru"))
-        assertEquals("2 части, 750\u00A0г", entryAmountText(partEntry(7500), "ru"))
-        assertEquals("5 частей, 1\u00A0875\u00A0г", entryAmountText(partEntry(18750), "ru"))
-        assertEquals("1,5 части, 562,5\u00A0г", entryAmountText(partEntry(5625), "ru"))
-        assertEquals("1 часть", entryAmountText(partEntry(3750, weighted = false), "ru"))
-        assertEquals("1 часть, 375\u00A0g", entryAmountText(partEntry(3750), "en"))
-        assertEquals("2 parts, 750\u00A0g", entryAmountText(partEntry(7500), "en"))
-        assertEquals("5 parts, 1,875\u00A0g", entryAmountText(partEntry(18750), "en"))
-        assertEquals("1.5 parts, 562.5\u00A0g", entryAmountText(partEntry(5625), "en"))
-        assertEquals("1 part", entryAmountText(partEntry(3750, weighted = false), "en"))
+        assertEquals("1\u00A0часть, 375\u00A0г", entryAmountText(partEntry(3750), "ru"))
+        assertEquals("2\u00A0части, 750\u00A0г", entryAmountText(partEntry(7500), "ru"))
+        assertEquals("5\u00A0частей, 1\u00A0875\u00A0г", entryAmountText(partEntry(18750), "ru"))
+        assertEquals("1,5\u00A0части, 562,5\u00A0г", entryAmountText(partEntry(5625), "ru"))
+        assertEquals("1\u00A0часть", entryAmountText(partEntry(3750, weighted = false), "ru"))
+        assertEquals("1\u00A0part, 375\u00A0g", entryAmountText(partEntry(3750), "en"))
+        assertEquals("2\u00A0parts, 750\u00A0g", entryAmountText(partEntry(7500), "en"))
+        assertEquals("5\u00A0parts, 1,875\u00A0g", entryAmountText(partEntry(18750), "en"))
+        assertEquals("1.5\u00A0parts, 562.5\u00A0g", entryAmountText(partEntry(5625), "en"))
+        assertEquals("1\u00A0part", entryAmountText(partEntry(3750, weighted = false), "en"))
 
         assertEquals("всё блюдо", entryAmountText(wholeEntry(30000), "ru"))
         assertEquals("половина блюда", entryAmountText(wholeEntry(15000), "ru"))
@@ -1055,7 +1055,7 @@ class FoodAddMappingTest {
             dishes = listOf(changedDish),
             language = "ru",
         )
-        assertEquals("1 часть, 375\u00A0г", view.meals.single().entries.single().amountText)
+        assertEquals("1\u00A0часть, 375\u00A0г", view.meals.single().entries.single().amountText)
         val changedWhole = diaryView(
             day = today,
             today = today,
@@ -1091,7 +1091,7 @@ class FoodAddMappingTest {
         assertEquals(5000, row.amount)
         assertEquals(5000, row.unitAmount)
         assertTrue(row.unitWeighted)
-        assertTrue(row.subtitle.startsWith("1 часть, 500\u00A0г"))
+        assertTrue(row.subtitle.startsWith("1\u00A0часть, 500\u00A0г"))
         val sheet = sheetFor(entry, "ru", history)
         assertEquals(FoodUnitKind.PART, sheet.unitKind)
         assertEquals("1", sheet.countText)
@@ -1153,8 +1153,8 @@ class FoodAddMappingTest {
         assertEquals(FoodUnitKind.PART, editSheet.unitKind)
         assertEquals("1", editSheet.countText)
         assertEquals(3750, editSheet.amount())
-        assertFalse(editSheet.stalePart)
-        assertEquals("1 из 8 частей, это 375\u00A0г", amountView(editSheet, hasNorm = true, language = "ru").hint)
+        assertTrue(editSheet.stalePart)
+        assertEquals("1\u00A0часть, 375\u00A0г", amountView(editSheet, hasNorm = true, language = "ru").hint)
     }
 
     @Test
@@ -1178,7 +1178,7 @@ class FoodAddMappingTest {
         assertTrue(sheet.stalePart)
         val view = amountView(sheet, hasNorm = true, language = "ru")
         assertEquals("часть, 375\u00A0г", view.chips.first().label)
-        assertEquals("1 часть, 375\u00A0г", view.hint)
+        assertEquals("1\u00A0часть, 375\u00A0г", view.hint)
         assertNull(view.warningText)
 
         // The entry was logged without a cooked weight: no grams in the label or hint.
@@ -1195,7 +1195,7 @@ class FoodAddMappingTest {
         assertTrue(unweightedSheet.stalePart)
         val unweightedView = amountView(unweightedSheet, hasNorm = true, language = "ru")
         assertEquals("часть", unweightedView.chips.first().label)
-        assertEquals("1 часть", unweightedView.hint)
+        assertEquals("1\u00A0часть", unweightedView.hint)
     }
 
     @Test

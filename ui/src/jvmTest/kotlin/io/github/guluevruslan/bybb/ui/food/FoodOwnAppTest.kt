@@ -1034,7 +1034,7 @@ class FoodOwnAppTest {
                 ),
                 food.calls,
             )
-            assertEquals("Добавлено в Обед: Суп, 1 часть, 37,5\u00A0г", h.messages.last())
+            assertEquals("Добавлено в Обед: Суп, 1\u00A0часть, 37,5\u00A0г", h.messages.last())
             val entry = food.flowFor(today).value.entries.single()
             assertEquals(375, entry.amount)
             assertEquals(FoodUnitKind.PART, entry.unit)
@@ -1074,7 +1074,7 @@ class FoodOwnAppTest {
                 ),
                 food.calls,
             )
-            assertEquals("Добавлено в Обед: Суп, 1 часть", h.messages.last())
+            assertEquals("Добавлено в Обед: Суп, 1\u00A0часть", h.messages.last())
             val entry = food.flowFor(today).value.entries.single()
             assertEquals(500, entry.amount)
             assertEquals(FoodUnitKind.PART, entry.unit)

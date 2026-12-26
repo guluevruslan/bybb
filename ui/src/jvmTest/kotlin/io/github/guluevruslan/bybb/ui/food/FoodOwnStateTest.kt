@@ -459,7 +459,7 @@ class FoodOwnStateTest {
         // A saved list from before T111 has no unit entries and reads as grams.
         val oldEditorValues = values[19] as List<*>
         val old = values.mapIndexed { index, value ->
-            if (index == 19) oldEditorValues.dropLast(2) else value
+            if (index == 19) oldEditorValues.take(47) else value
         }
         val oldEditor = assertNotNull(assertNotNull(FoodState.Saver.restore(old)).own)
         assertTrue(oldEditor.parts.all { it.unit == null })

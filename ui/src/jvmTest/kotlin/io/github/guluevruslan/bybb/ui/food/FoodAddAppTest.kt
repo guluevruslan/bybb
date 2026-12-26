@@ -874,7 +874,7 @@ class FoodAddAppTest {
         val h = Harness(food, state)
         try {
             h.waitForDesc("Поиск еды")
-            h.waitForTextContaining("1 часть, 375\u00A0г")
+            h.waitForTextContaining("1\u00A0часть, 375\u00A0г")
             h.clickClickableContaining("Суп")
             h.waitForDesc("Количество")
             assertEquals("1", h.fieldText("Количество"))
@@ -891,8 +891,8 @@ class FoodAddAppTest {
             h.clickClickableContaining("Готово")
             h.waitUntil { h.state.addTarget == null }
             h.clickClickableContaining("Завтрак")
-            h.waitForText("Суп")
-            h.waitForText("1 часть, 375\u00A0г")
+            h.waitForTextContaining("Суп")
+            h.waitForTextContaining("1\u00A0часть, 375\u00A0г")
         } finally {
             h.close()
         }
@@ -940,8 +940,8 @@ class FoodAddAppTest {
             h.clickClickableContaining("Готово")
             h.waitUntil { h.state.addTarget == null }
             h.clickClickableContaining("Завтрак")
-            h.waitForText("Салат")
-            h.waitForText("четверть блюда")
+            h.waitForTextContaining("Салат")
+            h.waitForTextContaining("четверть блюда")
         } finally {
             h.close()
         }
@@ -978,7 +978,7 @@ class FoodAddAppTest {
             h.clickText("Сохранить блюдо")
             h.waitUntil { state.own == null }
             assertEquals(listOf("updateDish:dish:2:NOT:Салат"), food.calls)
-            h.waitForTextContaining("1 часть")
+            h.waitForTextContaining("1\u00A0часть")
             h.clickClickableContaining("Салат")
             h.waitForDesc("Количество")
             assertEquals("1", h.fieldText("Количество"))

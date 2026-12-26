@@ -610,7 +610,7 @@ class FoodOwnMappingTest {
         assertEquals("например, тарелок", view.servings.labelHint)
         assertEquals("8", view.servings.value)
         assertEquals("Одна часть, 375\u00A0г", view.nutrientsTitle)
-        assertEquals("40", view.nutrients[0].value)
+        assertEquals("151", view.nutrients[0].value)
         assertEquals("ккал", view.nutrients[0].label)
         assertEquals("Всё блюдо: 1\u00A0210\u00A0ккал. На 100 г: 40\u00A0ккал", view.totalLine)
 
