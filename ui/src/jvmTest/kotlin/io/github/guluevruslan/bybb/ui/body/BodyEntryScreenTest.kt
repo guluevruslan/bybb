@@ -346,7 +346,7 @@ class BodyEntryScreenTest {
         val h = openHarness()
         try {
             openEntry(h, "Состав тела")
-            assertTrue(h.texts().any { it == "Мои параметры" })
+            assertTrue(h.texts().any { it == "Моё состояние" })
             assertTrue(h.texts().any { it == "Состав тела" })
             assertTrue(h.texts().any { it == "Сегодня" })
             assertTrue(h.texts().any { it == "Заполните только то, что измерили." })
@@ -608,7 +608,7 @@ class BodyEntryScreenTest {
 
             openEntry(h)
             h.setTextFieldText("Грудь", "91")
-            h.clickText("Мои параметры")
+            h.clickText("Моё состояние")
             h.settle()
             assertEquals(AppScreen.BodyEntry, h.state.screen)
             assertTrue(h.state.bodyEntry?.ask == true)
@@ -635,7 +635,7 @@ class BodyEntryScreenTest {
             // Save from the question stores the value and returns.
             openEntry(h)
             h.setTextFieldText("Грудь", "91")
-            h.clickText("Мои параметры")
+            h.clickText("Моё состояние")
             h.settle()
             h.clickText("Сохранить")
             h.waitUntil { h.state.screen == AppScreen.Body && h.actions.saved.isNotEmpty() }
@@ -664,7 +664,7 @@ class BodyEntryScreenTest {
             h.settle()
             assertEquals(LocalDate(2026, 11, 15), h.state.bodyEntry?.day)
             h.setTextFieldText("Грудь", "91,5")
-            h.clickText("Мои параметры")
+            h.clickText("Моё состояние")
             h.settle()
             saved = assertNotNull(saveState(h.state))
         } finally {
@@ -723,12 +723,12 @@ class BodyEntryScreenTest {
             h.settle()
             h.clickDescription("Settings")
             h.settle()
-            h.clickRow("My parameters")
+            h.clickRow("My body")
             h.settle()
             h.clickDescription("Record: Girths")
             h.settle()
             assertEquals(AppScreen.BodyEntry, h.state.screen)
-            assertTrue(h.texts().any { it == "My parameters" })
+            assertTrue(h.texts().any { it == "My body" })
             assertTrue(h.texts().any { it == "Girths" })
             assertTrue(h.texts().any { it == "Today" })
             assertTrue(h.texts().any { it == "Fill in only what you measured." })
@@ -756,7 +756,7 @@ class BodyEntryScreenTest {
 
             h.setTextFieldText("Chest", "91.5")
             assertTrue(h.texts().any { it == "Save" })
-            h.clickText("My parameters")
+            h.clickText("My body")
             h.settle()
             assertTrue(h.texts().any { it == "Save changes?" })
             assertTrue(h.texts().any { it == "Do not save" })
@@ -769,6 +769,35 @@ class BodyEntryScreenTest {
             h.setTextFieldText("Fat", "99")
             assertTrue(h.texts().any { it == "check the number" })
             assertTrue(h.texts().any { it == "Save" })
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun entryFromThePartPageSavesAndReturnsToIt(): Unit = withLocale(ru) {
+        val h = openHarness()
+        try {
+            openBody(h)
+            h.clickRow("Обхваты")
+            h.settle()
+            assertEquals(AppScreen.BodyGirths, h.state.screen)
+            assertTrue(h.texts().any { it == "Моё состояние" })
+            assertTrue(h.texts().any { it == "Обхваты" })
+            h.clickDescription("Записать: Обхваты")
+            h.settle()
+            assertEquals(AppScreen.BodyEntry, h.state.screen)
+            assertTrue(h.texts().any { it == "Обхваты" })
+            assertFalse(h.texts().any { it == "Моё состояние" })
+
+            h.setTextFieldText("Грудь", "91")
+            h.clickText("Сохранить")
+            h.waitUntil { h.state.screen == AppScreen.BodyGirths && h.actions.saved.isNotEmpty() }
+            h.settle()
+            assertNull(h.state.bodyEntry)
+            assertEquals(mapOf(BodyMetric.CHEST to 910), h.actions.saved.single().second)
+            assertTrue(h.texts().any { it == "Моё состояние" })
+            assertTrue(h.texts().any { it.startsWith("Грудь") })
         } finally {
             h.scene.closeFrames()
         }

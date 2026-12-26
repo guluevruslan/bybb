@@ -78,16 +78,17 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsBigButton(
-    icon: BybbIconKind,
+internal fun SettingsBigButton(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
+    icon: BybbIconKind? = null,
+    modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 92.dp)
             .clip(RoundedCornerShape(20.dp))
@@ -97,12 +98,14 @@ private fun SettingsBigButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        BybbIcon(
-            icon = icon,
-            contentDescription = null,
-            size = 28.dp,
-            color = colors.text,
-        )
+        if (icon != null) {
+            BybbIcon(
+                icon = icon,
+                contentDescription = null,
+                size = 28.dp,
+                color = colors.text,
+            )
+        }
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(3.dp),

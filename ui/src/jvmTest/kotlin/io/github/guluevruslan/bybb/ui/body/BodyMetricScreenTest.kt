@@ -349,8 +349,22 @@ class BodyMetricScreenTest {
         assertEquals(AppScreen.Body, h.state.screen)
     }
 
-    private fun openWeightPage(h: Harness) {
+    private fun openBasics(h: Harness) {
         openBody(h)
+        h.clickRow("Основное")
+        h.settle()
+        assertEquals(AppScreen.BodyBasics, h.state.screen)
+    }
+
+    private fun openGirths(h: Harness) {
+        openBody(h)
+        h.clickRow("Обхваты")
+        h.settle()
+        assertEquals(AppScreen.BodyGirths, h.state.screen)
+    }
+
+    private fun openWeightPage(h: Harness) {
+        openBasics(h)
         h.clickRow("Вес")
         h.settle()
         assertEquals(AppScreen.BodyMetric, h.state.screen)
@@ -603,21 +617,21 @@ class BodyMetricScreenTest {
 
             h.state.back()
             h.settle()
-            assertEquals(AppScreen.Body, h.state.screen)
+            assertEquals(AppScreen.BodyBasics, h.state.screen)
         } finally {
             h.scene.closeFrames()
         }
     }
 
     @Test
-    fun emptyWeightRowOpensTheSheetDirectlyFromTheBodyScreen(): Unit = withLocale(ru) {
+    fun emptyWeightRowOpensTheSheetDirectlyFromTheBasicsPage(): Unit = withLocale(ru) {
         val records = MutableStateFlow(listOf(BodyRecord(BodyMetric.FAT, day19, 250)))
         val h = openHarness(recordsFlow = records)
         try {
-            openBody(h)
+            openBasics(h)
             h.clickRow("Вес")
             h.settle()
-            assertEquals(AppScreen.Body, h.state.screen)
+            assertEquals(AppScreen.BodyBasics, h.state.screen)
             assertNotNull(h.state.bodyMeasure)
             assertFalse(h.texts().any { it == "Записать замер" })
             assertEquals("", h.scene.textFieldText("Вес"))
@@ -673,13 +687,14 @@ class BodyMetricScreenTest {
             assertTrue(h.texts().any { it == "68,4" })
             assertTrue(h.texts().any { it == "Замер удалён" })
 
-            // Deleting the last record returns to My parameters.
+            // Deleting the last record returns to the Basics part page.
             h.clickRow("18 декабря")
             h.settle()
             h.clickText("Удалить замер")
-            h.waitUntil { h.state.screen == AppScreen.Body && h.actions.deleted.size == 2 }
+            h.waitUntil { h.state.screen == AppScreen.BodyBasics && h.actions.deleted.size == 2 }
             h.settle()
-            assertTrue(h.texts().any { it == "Мои параметры" })
+            assertTrue(h.texts().any { it == "Основное" })
+            assertTrue(h.texts().any { it == "Моё состояние" })
             assertTrue(h.texts().any { it == "Замер удалён" })
         } finally {
             h.scene.closeFrames()
@@ -690,11 +705,12 @@ class BodyMetricScreenTest {
     fun pairPageSheetAndPairDelete(): Unit = withLocale(ru) {
         val h = openHarness()
         try {
-            openBody(h)
+            openGirths(h)
             h.clickRow("Бицепс")
             h.settle()
             assertEquals(AppScreen.BodyMetric, h.state.screen)
             assertEquals(BodyMetric.BICEPS_RIGHT, h.state.bodyMetric)
+            assertTrue(h.texts().any { it == "Обхваты" })
             assertTrue(h.texts().any { it == "Бицепс" })
             assertTrue(h.texts().any { it == "29,5 / 29" })
             assertTrue(h.texts().any { it == "19 декабря, справа и слева" })
@@ -736,7 +752,7 @@ class BodyMetricScreenTest {
         )
         val h = openHarness(recordsFlow = records)
         try {
-            openBody(h)
+            openGirths(h)
             h.clickRow("Бицепс")
             h.settle()
             assertEquals(AppScreen.BodyMetric, h.state.screen)
@@ -757,10 +773,11 @@ class BodyMetricScreenTest {
             h.settle()
             assertEquals("29", h.scene.textFieldText("Бицепс, левый"))
             h.clickText("Удалить замер")
-            h.waitUntil { h.state.screen == AppScreen.Body && h.actions.deleted.size == 2 }
+            h.waitUntil { h.state.screen == AppScreen.BodyGirths && h.actions.deleted.size == 2 }
             h.settle()
             assertEquals(BodyMetric.BICEPS_LEFT, h.actions.deleted[1].first)
-            assertTrue(h.texts().any { it == "Мои параметры" })
+            assertTrue(h.texts().any { it == "Обхваты" })
+            assertTrue(h.texts().any { it == "Моё состояние" })
         } finally {
             h.scene.closeFrames()
         }
@@ -804,7 +821,7 @@ class BodyMetricScreenTest {
         val draft = assertNotNull(restored.bodyMeasure)
         assertEquals(LocalDate(2026, 11, 15), draft.day)
         assertEquals("70", draft.values[BodyMetric.WEIGHT])
-        assertEquals("Home/Settings/Body/BodyMetric:WEIGHT", restored.screenPaths.last())
+        assertEquals("Home/Settings/Body/BodyBasics/BodyMetric:WEIGHT", restored.screenPaths.last())
 
         val h2 = openHarness(state = restored)
         try {
@@ -819,9 +836,9 @@ class BodyMetricScreenTest {
             h2.scene.closeFrames()
         }
 
-        // Older saved state without the metric page restores to My parameters.
+        // Older saved state without the metric page restores to the Basics part page.
         val older = assertNotNull(AppState.Saver.restore((saved as List<*>).take(166)))
-        assertEquals(AppScreen.Body, older.screen)
+        assertEquals(AppScreen.BodyBasics, older.screen)
         assertNull(older.bodyMetric)
         assertNull(older.bodyMeasure)
         assertNull(older.bodyDay)
@@ -850,12 +867,15 @@ class BodyMetricScreenTest {
             h.settle()
             h.clickDescription("Settings")
             h.settle()
-            h.clickRow("My parameters")
+            h.clickRow("My body")
+            h.settle()
+            h.clickRow("Basics")
             h.settle()
             h.clickRow("Weight")
             h.settle()
             assertEquals(AppScreen.BodyMetric, h.state.screen)
             val texts = h.texts()
+            assertTrue(texts.any { it == "Basics" })
             assertTrue(texts.any { it == "Weight" })
             assertTrue(texts.any { it == "68" })
             assertTrue(texts.any { it == "December 19, \u22123.4 kg in 3 months" })
@@ -871,8 +891,17 @@ class BodyMetricScreenTest {
 
             h.state.back()
             h.settle()
+            assertEquals(AppScreen.BodyBasics, h.state.screen)
+            h.state.back()
+            h.settle()
+            assertEquals(AppScreen.Body, h.state.screen)
+            h.clickRow("Girths")
+            h.settle()
+            assertEquals(AppScreen.BodyGirths, h.state.screen)
             h.clickRow("Biceps")
             h.settle()
+            assertEquals(AppScreen.BodyMetric, h.state.screen)
+            assertTrue(h.texts().any { it == "Girths" })
             assertTrue(h.texts().any { it == "right" })
             assertTrue(h.texts().any { it == "left" })
             h.clickText("Record a measurement")
@@ -886,7 +915,12 @@ class BodyMetricScreenTest {
             h.settle()
             h.state.back()
             h.settle()
-
+            assertEquals(AppScreen.BodyGirths, h.state.screen)
+            h.state.back()
+            h.settle()
+            assertEquals(AppScreen.Body, h.state.screen)
+            h.clickRow("Basics")
+            h.settle()
             h.clickRow("Weight")
             h.settle()
             h.clickRow("December 19")

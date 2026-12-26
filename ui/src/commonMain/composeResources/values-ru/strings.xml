@@ -514,10 +514,13 @@
         <item quantity="many">%1$d секунд</item>
         <item quantity="other">%1$d секунды</item>
     </plurals>
-    <string name="settings_body">Мои параметры</string>
+    <string name="settings_body">Моё состояние</string>
     <string name="settings_body_sub">Рост, вес, состав тела, обхваты</string>
-    <string name="body_title">Мои параметры</string>
+    <string name="body_title">Моё состояние</string>
     <string name="body_basic">Основное</string>
+    <string name="body_basic_sub">Пол, возраст, рост, вес</string>
+    <string name="body_composition_sub">Жир, вода, мышцы</string>
+    <string name="body_girth_sub">Шея, плечи, грудь, талия и другие</string>
     <string name="body_sex">Пол</string>
     <string name="body_sex_optional">По желанию</string>
     <string name="body_birth">Дата рождения</string>

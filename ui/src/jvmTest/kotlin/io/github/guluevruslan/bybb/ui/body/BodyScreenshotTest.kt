@@ -16,8 +16,11 @@ import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.body.cleanBirthDate
 import io.github.guluevruslan.bybb.ui.components.DateSheet
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.body_basic
 import io.github.guluevruslan.bybb.ui.generated.resources.body_birth
 import io.github.guluevruslan.bybb.ui.generated.resources.body_birth_why
+import io.github.guluevruslan.bybb.ui.generated.resources.body_composition
+import io.github.guluevruslan.bybb.ui.generated.resources.body_girth
 import io.github.guluevruslan.bybb.ui.generated.resources.body_title
 import io.github.guluevruslan.bybb.ui.generated.resources.settings
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
@@ -67,7 +70,24 @@ class BodyScreenshotTest {
     )
 
     @Composable
-    private fun BodyContent(
+    private fun MainContent() {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(BybbTheme.colors.background),
+        ) {
+            BodyScreen(
+                backTitle = stringResource(Res.string.settings),
+                onBack = {},
+                onPart = {},
+                onRecord = {},
+            )
+        }
+    }
+
+    @Composable
+    private fun PartContent(
+        part: BodyPart,
         profile: BodyProfile = sampleProfile,
         records: List<BodyRecord> = sampleRecords(),
         locale: String = "ru",
@@ -78,16 +98,17 @@ class BodyScreenshotTest {
                 .fillMaxSize()
                 .background(BybbTheme.colors.background),
         ) {
-            BodyScreen(
+            BodyPartScreen(
+                part = part,
                 state = bodyState(profile, records, today, separator),
-                backTitle = stringResource(Res.string.settings),
+                backTitle = stringResource(Res.string.body_title),
                 onBack = {},
                 onSex = {},
                 onBirthDate = {},
                 onHeight = {},
                 onWeight = {},
                 onMetric = {},
-                onRecord = { _ -> },
+                onRecord = if (part == BodyPart.BASIC) null else ({ }),
             )
         }
     }
@@ -104,19 +125,69 @@ class BodyScreenshotTest {
     }
 
     @Test
-    fun bodyRu() = screenshots("body-ru") {
-        BodyContent()
+    fun bodyMainRu() = screenshots(
+        name = "body-main-ru",
+        screens = listOf(
+            TestScreen.NORMAL,
+            TestScreen.NORMAL_DARK,
+            TestScreen.NARROW,
+            TestScreen.BIG_FONT,
+            TestScreen.LANDSCAPE,
+        ),
+    ) {
+        MainContent()
     }
 
     @Test
-    fun bodyEmptyRu() = screenshots(
-        name = "body-empty-ru",
+    fun bodyMainEn() = screenshots(
+        name = "body-main-en",
+        locale = Locale.ENGLISH,
         screens = listOf(TestScreen.NORMAL),
     ) {
-        BodyContent(
+        MainContent()
+    }
+
+    private val partScreens = listOf(
+        TestScreen.NORMAL,
+        TestScreen.NORMAL_DARK,
+        TestScreen.NARROW,
+        TestScreen.BIG_FONT,
+    )
+
+    @Test
+    fun bodyBasicsRu() = screenshots(
+        name = "body-basics-ru",
+        screens = partScreens,
+    ) {
+        PartContent(BodyPart.BASIC)
+    }
+
+    @Test
+    fun bodyCompositionRu() = screenshots(
+        name = "body-composition-ru",
+        screens = partScreens,
+    ) {
+        PartContent(BodyPart.COMPOSITION)
+    }
+
+    @Test
+    fun bodyCompositionEmptyRu() = screenshots(
+        name = "body-composition-empty-ru",
+        screens = partScreens,
+    ) {
+        PartContent(
+            part = BodyPart.COMPOSITION,
             profile = BodyProfile(),
             records = emptyList(),
         )
+    }
+
+    @Test
+    fun bodyGirthRu() = screenshots(
+        name = "body-girth-ru",
+        screens = partScreens,
+    ) {
+        PartContent(BodyPart.GIRTH)
     }
 
     @Test
@@ -153,15 +224,6 @@ class BodyScreenshotTest {
                 onClose = {},
             )
         }
-    }
-
-    @Test
-    fun bodyEn() = screenshots(
-        name = "body-en",
-        locale = Locale.ENGLISH,
-        screens = listOf(TestScreen.NORMAL),
-    ) {
-        BodyContent(locale = "en")
     }
 
     @Composable
@@ -241,6 +303,13 @@ class BodyScreenshotTest {
     )
 
     @Composable
+    private fun partTitle(part: BodyPart): String = when (part) {
+        BodyPart.BASIC -> stringResource(Res.string.body_basic)
+        BodyPart.COMPOSITION -> stringResource(Res.string.body_composition)
+        BodyPart.GIRTH -> stringResource(Res.string.body_girth)
+    }
+
+    @Composable
     private fun MetricContent(
         metric: BodyMetric,
         records: List<BodyRecord> = metricRecords(),
@@ -260,7 +329,7 @@ class BodyScreenshotTest {
                 period = period,
                 selectedDay = null,
                 decimalSeparator = separator,
-                backTitle = stringResource(Res.string.body_title),
+                backTitle = partTitle(metric.part),
                 onBack = {},
                 onPeriod = {},
                 onSelectDay = {},

@@ -68,13 +68,13 @@ import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.body_ask_title
+import io.github.guluevruslan.bybb.ui.generated.resources.body_basic
 import io.github.guluevruslan.bybb.ui.generated.resources.body_check_number
 import io.github.guluevruslan.bybb.ui.generated.resources.body_composition
 import io.github.guluevruslan.bybb.ui.generated.resources.body_date_description
 import io.github.guluevruslan.bybb.ui.generated.resources.body_discard
 import io.github.guluevruslan.bybb.ui.generated.resources.body_fill_hint
 import io.github.guluevruslan.bybb.ui.generated.resources.body_girth
-import io.github.guluevruslan.bybb.ui.generated.resources.body_title
 import io.github.guluevruslan.bybb.ui.generated.resources.body_was
 import io.github.guluevruslan.bybb.ui.generated.resources.body_yesterday
 import io.github.guluevruslan.bybb.ui.generated.resources.save
@@ -208,7 +208,7 @@ fun BodyEntryScreen(
 private fun partTitle(part: BodyPart): String = when (part) {
     BodyPart.COMPOSITION -> stringResource(Res.string.body_composition)
     BodyPart.GIRTH -> stringResource(Res.string.body_girth)
-    BodyPart.BASIC -> stringResource(Res.string.body_title)
+    BodyPart.BASIC -> stringResource(Res.string.body_basic)
 }
 
 @Composable
