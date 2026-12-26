@@ -6,6 +6,7 @@ import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
 import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.IntakePlan
+import io.github.guluevruslan.bybb.core.intake.IntakeReminder
 import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
@@ -54,6 +55,7 @@ data class IntakeDraft(
     val packOff: String = "0",
     val packMode: PackMode = PackMode.STARTING,
     val packPill: String = "1",
+    val reminder: IntakeReminder = IntakeReminder(),
 ) {
     /** True when something differs from the copy taken when the editor was opened. */
     val changed: Boolean
@@ -129,6 +131,7 @@ fun intakeDraftFromItem(item: IntakeItem, today: LocalDate, language: String): I
         repeat = plan.repeat,
         start = plan.start,
         end = plan.end,
+        reminder = item.reminder,
     )
     return base.copy(initial = base)
 }
@@ -261,6 +264,7 @@ fun toItem(draft: IntakeDraft, stored: IntakeItem?, today: LocalDate): IntakeIte
             unit = draft.unit,
             meal = draft.meal,
             plans = listOf(plan),
+            reminder = draft.reminder,
         )
     }
     val base = stored.planOn(today) ?: stored.plans.first()
@@ -271,7 +275,7 @@ fun toItem(draft: IntakeDraft, stored: IntakeItem?, today: LocalDate): IntakeIte
         draft.start != base.start ||
         draft.end != base.end
     if (!scheduleChanged && !draft.restartOnSave) {
-        return stored.copy(name = name, meal = draft.meal)
+        return stored.copy(name = name, meal = draft.meal, reminder = draft.reminder)
     }
     val from = if (base.from > today) base.from else today
     val plan = IntakePlan(
@@ -285,7 +289,7 @@ fun toItem(draft: IntakeDraft, stored: IntakeItem?, today: LocalDate): IntakeIte
     val needsRestart = draft.restartOnSave ||
         phase is DayPhase.Finished || phase is DayPhase.Paused
     val updated = if (needsRestart) stored.restart(plan) else stored.withPlan(plan)
-    return updated.copy(name = name, meal = draft.meal)
+    return updated.copy(name = name, meal = draft.meal, reminder = draft.reminder)
 }
 
 private fun ruPlural(n: Int, one: String, few: String, many: String): String {

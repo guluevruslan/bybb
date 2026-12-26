@@ -22,6 +22,7 @@ import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.settings.AppSettings
+import io.github.guluevruslan.bybb.core.settings.NotificationGroup
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.ui.body.BodyEntryDraft
 import io.github.guluevruslan.bybb.ui.body.BodyMeasureDraft
@@ -86,6 +87,7 @@ enum class AppScreen {
     SettingsExercises,
     SettingsData,
     SettingsApp,
+    SettingsNotifications,
     Body,
     BodyBasics,
     BodyComposition,
@@ -160,6 +162,7 @@ class AppState internal constructor(
     cardNoteExerciseId: String? = null,
     settingsDraft: SettingsDraft = SettingsDraft(),
     settingsAppSheet: SettingsAppSheet = SettingsAppSheet.NONE,
+    notificationExpanded: Set<NotificationGroup> = emptySet(),
     repeatProgramId: String? = null,
     bodySheet: BodySheetState = BodySheetState(),
     bodyEntry: BodyEntryDraft? = null,
@@ -317,6 +320,8 @@ class AppState internal constructor(
     var settingsAppSheet: SettingsAppSheet by mutableStateOf(settingsAppSheet)
         private set
 
+    var notificationExpanded: Set<NotificationGroup> by mutableStateOf(notificationExpanded)
+
     var repeatProgramId: String? by mutableStateOf(repeatProgramId)
         private set
 
@@ -459,6 +464,7 @@ class AppState internal constructor(
                     AppScreen.SettingsExercises -> "SettingsExercises"
                     AppScreen.SettingsData -> "SettingsData"
                     AppScreen.SettingsApp -> "SettingsApp"
+                    AppScreen.SettingsNotifications -> "SettingsNotifications"
                     AppScreen.Body -> "Body"
                     AppScreen.BodyBasics -> "BodyBasics"
                     AppScreen.BodyComposition -> "BodyComposition"
@@ -839,12 +845,14 @@ class AppState internal constructor(
         historyDay = null
         settingsDraft = SettingsDraft()
         settingsAppSheet = SettingsAppSheet.NONE
+        notificationExpanded = emptySet()
         bodySheet = BodySheetState()
         bodyEntry = null
         bodyMetric = null
         bodyPeriod = BodyPeriod.THREE_MONTHS
         bodyDay = null
         bodyMeasure = null
+        notificationExpanded = emptySet()
         repeatProgramId = null
         resetSummary()
         resetProgram()
@@ -992,6 +1000,23 @@ class AppState internal constructor(
         if (screen != AppScreen.Settings) return
         settingsAppSheet = SettingsAppSheet.NONE
         stack.add(AppScreen.SettingsApp)
+    }
+
+    /** Opens the notifications page from the App settings or from the note in an item.
+     * A double tap keeps one page. */
+    fun openSettingsNotifications() {
+        if (screen != AppScreen.SettingsApp && screen != AppScreen.Intakes) return
+        notificationExpanded = emptySet()
+        stack.add(AppScreen.SettingsNotifications)
+    }
+
+    fun toggleNotificationGroup(group: NotificationGroup) {
+        if (screen != AppScreen.SettingsNotifications) return
+        notificationExpanded = if (group in notificationExpanded) {
+            notificationExpanded - group
+        } else {
+            notificationExpanded + group
+        }
     }
 
     /** Opens My body from the menu; a double tap keeps one screen. */
@@ -1519,10 +1544,12 @@ class AppState internal constructor(
                     leaving == AppScreen.Settings ||
                     leaving == AppScreen.SettingsExercises ||
                     leaving == AppScreen.SettingsData ||
-                    leaving == AppScreen.SettingsApp
+                    leaving == AppScreen.SettingsApp ||
+                    leaving == AppScreen.SettingsNotifications
                 ) {
                     settingsDraft = SettingsDraft()
                     settingsAppSheet = SettingsAppSheet.NONE
+                    notificationExpanded = emptySet()
                 } else if (leaving == AppScreen.SettingsBackup) {
                     backup.reset()
                 } else if (leaving == AppScreen.BodyBasics) {
@@ -1692,6 +1719,7 @@ class AppState internal constructor(
                         state.food.saveValues(),
                         state.info?.name ?: "",
                         state.intake.saveValues(),
+                        ArrayList(state.notificationExpanded.map { it.name }),
                     )
             },
             restore = { values ->
@@ -1997,6 +2025,12 @@ class AppState internal constructor(
                     intake = IntakeState.restore(
                         (values.getOrNull(182) as? List<*>) ?: emptyList<Any?>(),
                     ),
+                    notificationExpanded = (values.getOrNull(183) as? List<*>)
+                        ?.mapNotNull { name ->
+                            NotificationGroup.entries.firstOrNull { it.name == name as? String }
+                        }
+                        ?.toSet()
+                        .orEmpty(),
                 )
             },
         )

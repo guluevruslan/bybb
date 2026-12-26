@@ -2,10 +2,10 @@
 <resources>
     <string name="app_name">bybb</string>
     <string name="decimal_separator">.</string>
-    <string name="channel_progress">Rest or timer running</string>
-    <string name="channel_rest_end">End of rest</string>
-    <string name="channel_timer_goal">Timer goal</string>
-    <string name="channel_activity_plan">Activity plan</string>
+    <string name="channel_group_workouts">Workouts</string>
+    <string name="channel_group_intakes">Supplements and medicines</string>
+    <string name="channel_progress">Countdown</string>
+    <string name="channel_workout_signal">Signals during a workout</string>
     <string name="channel_workout_reminder">Workout reminders</string>
     <string name="notification_reminder_today_at">Workout at %1$s</string>
     <string name="notification_reminder_today">Workout today</string>

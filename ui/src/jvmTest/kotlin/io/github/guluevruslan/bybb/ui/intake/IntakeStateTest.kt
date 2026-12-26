@@ -151,7 +151,7 @@ class IntakeStateTest {
         assertEquals("i1", restored.intake.sheet?.itemId)
         assertEquals(true, restored.intake.sheet?.timeOpen)
 
-        val older = assertNotNull(AppState.Saver.restore(savedList.dropLast(1)))
+        val older = assertNotNull(AppState.Saver.restore(savedList.dropLast(2)))
         assertEquals(AppScreen.Intakes, older.screen)
         assertNull(older.intake.selectedDay)
         assertNull(older.intake.sheet)
@@ -448,7 +448,7 @@ class IntakeStateTest {
         }
         val savedList = assertNotNull(saved) as List<*>
         val olderList = savedList.toMutableList().also { values ->
-            values[values.lastIndex] = app.intake.saveValues().take(2)
+            values[savedList.size - 2] = app.intake.saveValues().take(2)
         }
         val older = assertNotNull(AppState.Saver.restore(olderList))
         assertEquals(AppScreen.Intakes, older.screen)

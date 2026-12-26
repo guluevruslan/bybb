@@ -57,8 +57,12 @@ import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Reminder
 import io.github.guluevruslan.bybb.core.food.PeriodKind
+import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.LanguageChoice
+import io.github.guluevruslan.bybb.core.settings.NotificationGroup
+import io.github.guluevruslan.bybb.core.settings.NotificationKind
+import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.LoggedSet
@@ -218,6 +222,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.save_exercise_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.save_program_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.screen_not_ready
 import io.github.guluevruslan.bybb.ui.generated.resources.settings
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_app
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_backup
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_data
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_language
@@ -302,6 +307,7 @@ import io.github.guluevruslan.bybb.ui.settings.SettingsDataScreen
 import io.github.guluevruslan.bybb.ui.settings.SettingsDraft
 import io.github.guluevruslan.bybb.ui.settings.SettingsExercisesScreen
 import io.github.guluevruslan.bybb.ui.settings.SettingsExtendSheet
+import io.github.guluevruslan.bybb.ui.settings.SettingsNotificationsScreen
 import io.github.guluevruslan.bybb.ui.settings.SettingsPrepSheet
 import io.github.guluevruslan.bybb.ui.settings.SettingsRestSheet
 import io.github.guluevruslan.bybb.ui.settings.SettingsScreen
@@ -364,6 +370,7 @@ fun BybbApp(
     language: LanguageChoice = LanguageChoice.SYSTEM,
     notificationsEnabled: Boolean = false,
     onNotificationSettings: () -> Unit = {},
+    onSystemNotificationSettings: () -> Unit = {},
     now: () -> Instant,
     onTimerGoal: () -> Unit = {},
     onKeepScreenOn: (Boolean) -> Unit = {},
@@ -380,6 +387,7 @@ fun BybbApp(
     bestSets: (String) -> Flow<List<BestSet>> = { flowOf(emptyList()) },
     history: Flow<List<HistoryWorkout>> = flowOf(emptyList()),
     settings: Flow<AppSettings> = flowOf(AppSettings()),
+    notifications: Flow<NotificationSettings> = flowOf(NotificationSettings()),
     settingActions: SettingActions = NoSettingActions,
     bodyProfile: Flow<BodyProfile> = flowOf(BodyProfile()),
     bodyRecords: Flow<List<BodyRecord>> = flowOf(emptyList()),
@@ -590,6 +598,20 @@ fun BybbApp(
             settings.collect { settingsState.value = it }
         }
         val appSettings = settingsState.value
+
+        val notificationConfirmedState = remember(notifications) {
+            mutableStateOf(NotificationSettings())
+        }
+        val notificationShownState = remember(notifications) {
+            mutableStateOf(NotificationSettings())
+        }
+        LaunchedEffect(notifications) {
+            notifications.collect {
+                notificationConfirmedState.value = it
+                notificationShownState.value = it
+            }
+        }
+        val shownNotifications = notificationShownState.value
 
         val bodyProfileState = remember(bodyProfile) { mutableStateOf(BodyProfile()) }
         LaunchedEffect(bodyProfile) {
@@ -1002,6 +1024,9 @@ fun BybbApp(
         var restBusy by remember { mutableStateOf(false) }
         var deletingSummary by remember { mutableStateOf(false) }
         var settingsBusy by remember { mutableStateOf(false) }
+        var notificationsBusy by remember { mutableStateOf(false) }
+        var intervalPending by remember { mutableStateOf<Int?>(null) }
+        var intervalRunning by remember { mutableStateOf(false) }
         var bodyBusy by remember { mutableStateOf(false) }
         val writes = remember { Mutex() }
 
@@ -1060,6 +1085,100 @@ fun BybbApp(
                     showMessage(saveChangesFailed)
                 } finally {
                     settingsBusy = false
+                }
+            }
+        }
+
+        fun writeNotification(next: NotificationSettings, write: suspend () -> Unit) {
+            if (notificationsBusy) return
+            notificationsBusy = true
+            notificationShownState.value = next
+            scope.launch {
+                try {
+                    writes.withLock {
+                        withContext(NonCancellable) {
+                            write()
+                        }
+                    }
+                } catch (error: CancellationException) {
+                    notificationShownState.value = notificationConfirmedState.value
+                    throw error
+                } catch (_: Exception) {
+                    notificationShownState.value = notificationConfirmedState.value
+                    showMessage(saveChangesFailed)
+                } finally {
+                    notificationsBusy = false
+                }
+            }
+        }
+
+        fun notificationsChange(next: NotificationSettings) {
+            val before = notificationShownState.value
+            if (next == before) return
+            writeNotification(next) {
+                if (before.workouts != next.workouts) {
+                    settingActions.setNotifyWorkouts(next.workouts)
+                }
+                if (before.workoutReminders != next.workoutReminders) {
+                    settingActions.setNotifyWorkoutReminders(next.workoutReminders)
+                }
+                if (before.duringWorkout != next.duringWorkout) {
+                    settingActions.setNotifyDuringWorkout(next.duringWorkout)
+                }
+                if (before.intakes != next.intakes) {
+                    settingActions.setNotifyIntakes(next.intakes)
+                }
+                if (before.takeOn != next.takeOn) {
+                    settingActions.setIntakeRemindersOn(next.takeOn)
+                }
+                if (before.course != next.course) {
+                    settingActions.setCourseNoticesOn(next.course)
+                }
+                if (before.mode != next.mode) {
+                    settingActions.setIntakeReminderMode(next.mode)
+                }
+            }
+        }
+
+        fun queueNotificationInterval(minutes: Int) {
+            notificationShownState.value =
+                notificationShownState.value.copy(mode = ReminderMode.Repeat(minutes))
+            intervalPending = minutes
+            if (intervalRunning) return
+            intervalRunning = true
+            scope.launch {
+                try {
+                    while (true) {
+                        var start: Long? = null
+                        var elapsed = false
+                        while (!elapsed) {
+                            val frame = withFrameNanos { it }
+                            if (start == null) start = frame
+                            if (frame - start >= 300_000_000L) elapsed = true
+                        }
+                        val next = intervalPending ?: break
+                        intervalPending = null
+                        try {
+                            writes.withLock {
+                                withContext(NonCancellable) {
+                                    settingActions.setIntakeReminderMode(
+                                        ReminderMode.Repeat(next),
+                                    )
+                                }
+                            }
+                        } catch (error: CancellationException) {
+                            notificationShownState.value = notificationConfirmedState.value
+                            throw error
+                        } catch (_: Exception) {
+                            notificationShownState.value = notificationConfirmedState.value
+                            intervalPending = null
+                            showMessage(saveChangesFailed)
+                            break
+                        }
+                        if (intervalPending == null) break
+                    }
+                } finally {
+                    intervalRunning = false
                 }
             }
         }
@@ -1839,7 +1958,7 @@ fun BybbApp(
                             theme = appSettings.theme,
                             notificationsEnabled = notificationsEnabled,
                             onBack = state::back,
-                            onNotifications = onNotificationSettings,
+                            onNotifications = state::openSettingsNotifications,
                             onLanguage = {
                                 state.openSettingsAppSheet(SettingsAppSheet.LANGUAGE)
                             },
@@ -1850,6 +1969,82 @@ fun BybbApp(
                                 Modifier.clearAndSetSemantics {}
                             } else {
                                 Modifier
+                            },
+                        )
+                    }
+
+                    AppScreen.SettingsNotifications -> {
+                        SettingsNotificationsScreen(
+                            backTitle = originTitle(
+                                state.originOf(AppScreen.SettingsNotifications),
+                            ),
+                            notifications = shownNotifications,
+                            notificationsEnabled = notificationsEnabled,
+                            expanded = state.notificationExpanded,
+                            onToggleExpanded = state::toggleNotificationGroup,
+                            onBack = state::back,
+                            onTurnOn = onNotificationSettings,
+                            onSoundVibration = onSystemNotificationSettings,
+                            onNotifyWorkouts = { on ->
+                                notificationsChange(
+                                    shownNotifications.withGroup(
+                                        NotificationGroup.WORKOUTS,
+                                        on,
+                                    ),
+                                )
+                            },
+                            onWorkoutReminders = { on ->
+                                notificationsChange(
+                                    shownNotifications.withKind(
+                                        NotificationKind.WORKOUT_REMINDERS,
+                                        on,
+                                    ),
+                                )
+                            },
+                            onDuringWorkout = { on ->
+                                notificationsChange(
+                                    shownNotifications.withKind(
+                                        NotificationKind.DURING_WORKOUT,
+                                        on,
+                                    ),
+                                )
+                            },
+                            onNotifyIntakes = { on ->
+                                notificationsChange(
+                                    shownNotifications.withGroup(
+                                        NotificationGroup.INTAKES,
+                                        on,
+                                    ),
+                                )
+                            },
+                            onTakeOn = { on ->
+                                notificationsChange(
+                                    shownNotifications.withKind(
+                                        NotificationKind.TIME_TO_TAKE,
+                                        on,
+                                    ),
+                                )
+                            },
+                            onCourse = { on ->
+                                notificationsChange(
+                                    shownNotifications.withKind(
+                                        NotificationKind.COURSE,
+                                        on,
+                                    ),
+                                )
+                            },
+                            onMode = { mode ->
+                                when (mode) {
+                                    ReminderMode.Once -> {
+                                        intervalPending = null
+                                        notificationsChange(
+                                            shownNotifications.copy(mode = ReminderMode.Once),
+                                        )
+                                    }
+                                    is ReminderMode.Repeat -> queueNotificationInterval(
+                                        mode.minutes,
+                                    )
+                                }
                             },
                         )
                     }
@@ -1951,6 +2146,8 @@ fun BybbApp(
                             },
                             onMessage = showMessage,
                             onCalendar = state::openHistory,
+                            notifications = shownNotifications,
+                            onOpenNotificationSettings = state::openSettingsNotifications,
                         )
                     }
 
@@ -4537,6 +4734,7 @@ private fun originTitle(origin: AppScreen): String = when (origin) {
     AppScreen.Settings -> stringResource(Res.string.settings)
     AppScreen.SettingsData -> stringResource(Res.string.settings_data)
     AppScreen.SettingsBackup -> stringResource(Res.string.settings_backup)
+    AppScreen.SettingsApp -> stringResource(Res.string.settings_app)
     AppScreen.Body -> stringResource(Res.string.body_title)
     AppScreen.Intakes -> stringResource(Res.string.menu_supplements)
     else -> stringResource(Res.string.title_workouts)

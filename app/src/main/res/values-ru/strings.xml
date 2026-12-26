@@ -2,10 +2,10 @@
 <resources>
     <string name="app_name">bybb</string>
     <string name="decimal_separator">,</string>
-    <string name="channel_progress">Идёт отдых или таймер</string>
-    <string name="channel_rest_end">Конец отдыха</string>
-    <string name="channel_timer_goal">Цель таймера</string>
-    <string name="channel_activity_plan">План занятия</string>
+    <string name="channel_group_workouts">Тренировки</string>
+    <string name="channel_group_intakes">БАДы и препараты</string>
+    <string name="channel_progress">Отсчёт</string>
+    <string name="channel_workout_signal">Сигналы во время тренировки</string>
     <string name="channel_workout_reminder">Напоминания о тренировках</string>
     <string name="notification_reminder_today_at">Тренировка в %1$s</string>
     <string name="notification_reminder_today">Сегодня тренировка</string>

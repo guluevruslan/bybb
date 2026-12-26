@@ -110,7 +110,10 @@ class BybbApplication : Application() {
         AppLanguage.applyDefaultLocale(this)
         SignalNotifications.createChannels(this)
         scope.launch {
-            programs.programs.collect {
+            combine(
+                programs.programs,
+                settings.notifications,
+            ) { programList, _ -> programList }.collect {
                 reminders.check()
             }
         }

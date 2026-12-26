@@ -23,6 +23,7 @@ import io.github.guluevruslan.bybb.core.intake.pauseFrom
 import io.github.guluevruslan.bybb.core.intake.phaseOn
 import io.github.guluevruslan.bybb.core.intake.resumeOn
 import io.github.guluevruslan.bybb.core.intake.startNewPack
+import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_add_title
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_my_list
@@ -80,6 +81,8 @@ fun IntakeHost(
     currentTime: () -> LocalTime,
     onMessage: (String) -> Unit,
     onCalendar: () -> Unit,
+    notifications: NotificationSettings = NotificationSettings(),
+    onOpenNotificationSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
@@ -777,7 +780,24 @@ fun IntakeHost(
                         }
                         else -> menuTitle
                     }
-                    if (draft.kind == IntakeKind.CONTRACEPTIVE) {
+                    if (state.editorReminders) {
+                        IntakeRemindersScreen(
+                            draft = draft,
+                            backTitle = backLabel,
+                            notifications = notifications,
+                            askOpen = state.editorAsk,
+                            onBack = { state.back() },
+                            onDone = state::closeEditorReminders,
+                            onReminder = state::changeEditorReminder,
+                            onOpenNotificationSettings = onOpenNotificationSettings,
+                            onSave = {
+                                state.closeEditorAsk()
+                                saveEditor()
+                            },
+                            onDiscard = state::discardEditor,
+                            onStay = state::closeEditorAsk,
+                        )
+                    } else if (draft.kind == IntakeKind.CONTRACEPTIVE) {
                         IntakePackEditorScreen(
                             draft = draft,
                             backLabel = backLabel,
@@ -806,6 +826,7 @@ fun IntakeHost(
                             onOpenTime = { state.openEditorTime(draft.times.firstOrNull()?.id ?: 1) },
                             onCloseTime = state::closeEditorTime,
                             onSetTime = { hour, minute -> state.setEditorTime(hour, minute) },
+                            onReminders = state::openEditorReminders,
                             onSave = {
                                 state.closeEditorAsk()
                                 saveEditor()
@@ -858,6 +879,7 @@ fun IntakeHost(
                         onCourseLengthStep = state::stepCourseLength,
                         onCourseUnit = state::selectCourseUnit,
                         onFinishCourse = state::finishCourseSheet,
+                        onReminders = state::openEditorReminders,
                         onSave = {
                             state.closeEditorAsk()
                             saveEditor()

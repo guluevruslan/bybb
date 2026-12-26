@@ -171,6 +171,7 @@ fun contraceptiveDraftFromItem(item: IntakeItem, today: LocalDate, language: Str
         packOff = pack.off.toString(),
         packMode = mode,
         packPill = pillNumber,
+        reminder = item.reminder,
     )
     return base.copy(initial = base)
 }
@@ -235,6 +236,7 @@ fun toContraceptiveItem(
             unit = DoseUnit.TABLET,
             meal = MealRelation.ANY,
             plans = listOf(plan),
+            reminder = draft.reminder,
         )
     }
     val base = stored.planOn(today) ?: stored.plans.last()
@@ -251,7 +253,7 @@ fun toContraceptiveItem(
         draft.start == baseDraft.start
     val restart = draft.restartOnSave
     if (timeSame && scheduleSame && !restart) {
-        return stored.copy(name = name)
+        return stored.copy(name = name, reminder = draft.reminder)
     }
     val phase = stored.phaseOn(today)
     val updated = if (scheduleSame && !restart) {
@@ -343,5 +345,10 @@ fun toContraceptiveItem(
         }
         withToday.withPlan(newPlan)
     }
-    return updated.copy(name = name, kind = IntakeKind.CONTRACEPTIVE, unit = DoseUnit.TABLET)
+    return updated.copy(
+        name = name,
+        kind = IntakeKind.CONTRACEPTIVE,
+        unit = DoseUnit.TABLET,
+        reminder = draft.reminder,
+    )
 }

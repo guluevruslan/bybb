@@ -38,6 +38,7 @@ import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Schedule
+import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.LanguageChoice
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
@@ -339,6 +340,34 @@ class MainActivity : ComponentActivity() {
                         app.settings.setPrepSeconds(seconds)
                     }
 
+                    override suspend fun setNotifyWorkouts(on: Boolean) {
+                        app.settings.setNotifyWorkouts(on)
+                    }
+
+                    override suspend fun setNotifyWorkoutReminders(on: Boolean) {
+                        app.settings.setNotifyWorkoutReminders(on)
+                    }
+
+                    override suspend fun setNotifyDuringWorkout(on: Boolean) {
+                        app.settings.setNotifyDuringWorkout(on)
+                    }
+
+                    override suspend fun setNotifyIntakes(on: Boolean) {
+                        app.settings.setNotifyIntakes(on)
+                    }
+
+                    override suspend fun setIntakeRemindersOn(on: Boolean) {
+                        app.settings.setIntakeRemindersOn(on)
+                    }
+
+                    override suspend fun setIntakeReminderMode(mode: ReminderMode) {
+                        app.settings.setIntakeReminderMode(mode)
+                    }
+
+                    override suspend fun setCourseNoticesOn(on: Boolean) {
+                        app.settings.setCourseNoticesOn(on)
+                    }
+
                     override suspend fun setTheme(theme: ThemeChoice) {
                         app.settings.setTheme(theme)
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -511,6 +540,7 @@ class MainActivity : ComponentActivity() {
                 language = language,
                 notificationsEnabled = notificationsEnabled,
                 onNotificationSettings = ::openNotificationSettings,
+                onSystemNotificationSettings = ::openSystemNotificationSettings,
                 workout = app.workouts.running,
                 exerciseNotes = app.workouts.exerciseNotes,
                 workoutActions = workoutActions,
@@ -551,6 +581,7 @@ class MainActivity : ComponentActivity() {
                 bestSets = app.workouts::bestSets,
                 history = app.workouts.history,
                 settings = app.settings.settings,
+                notifications = app.settings.notifications,
                 settingActions = settingActions,
                 bodyProfile = app.body.profile,
                 bodyRecords = app.body.records,
@@ -594,7 +625,12 @@ class MainActivity : ComponentActivity() {
         app.onActivityStarted()
         signalJob?.cancel()
         signalJob = lifecycleScope.launch {
-            app.workouts.running.collect { workout ->
+            combine(
+                app.workouts.running,
+                app.settings.notifications,
+            ) { workout, notifications ->
+                if (workout != null && notifications.duringWorkoutOn) workout else null
+            }.collect { workout ->
                 startServiceIfSignals(app, workout)
             }
         }
@@ -636,6 +672,10 @@ class MainActivity : ComponentActivity() {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             return
         }
+        openSystemNotificationSettings()
+    }
+
+    private fun openSystemNotificationSettings() {
         val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
         startActivity(intent)

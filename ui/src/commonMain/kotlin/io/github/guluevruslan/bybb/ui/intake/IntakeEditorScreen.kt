@@ -78,8 +78,11 @@ import io.github.guluevruslan.bybb.ui.generated.resources.intake_unit_mg
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_unit_ml
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_unit_tablets
 import io.github.guluevruslan.bybb.ui.generated.resources.name
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_reminders
 import io.github.guluevruslan.bybb.ui.generated.resources.repeat_label
 import io.github.guluevruslan.bybb.ui.generated.resources.save
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_notifications_off
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_notifications_on
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -167,6 +170,7 @@ internal fun IntakeEditorScreen(
     onCourseLengthStep: (Int) -> Unit,
     onCourseUnit: (PeriodUnit) -> Unit,
     onFinishCourse: () -> Unit,
+    onReminders: () -> Unit,
     onSave: () -> Unit,
     onDiscard: () -> Unit,
     onStay: () -> Unit,
@@ -355,6 +359,24 @@ internal fun IntakeEditorScreen(
                             value = courseText(draft.end, today, language),
                             subtitle = courseDatesText(draft.start, draft.end, today, language),
                             onClick = onOpenCourse,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(colors.line),
+                        )
+                        ValueRow(
+                            title = stringResource(Res.string.notify_reminders),
+                            value = stringResource(
+                                if (draft.reminder.on) {
+                                    Res.string.settings_notifications_on
+                                } else {
+                                    Res.string.settings_notifications_off
+                                },
+                            ),
+                            subtitle = null,
+                            onClick = onReminders,
                         )
                     }
                 }

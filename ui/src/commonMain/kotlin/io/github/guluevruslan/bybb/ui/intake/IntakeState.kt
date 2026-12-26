@@ -9,8 +9,10 @@ import androidx.compose.runtime.setValue
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeKind
+import io.github.guluevruslan.bybb.core.intake.IntakeReminder
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
+import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -90,6 +92,7 @@ class IntakeState(
     packCalendar: Boolean = false,
     packAsk: Boolean = false,
     missedPill: MissedPillDraft? = null,
+    editorReminders: Boolean = false,
 ) {
     /** The opened day; null means today, so that midnight moves it. */
     var selectedDay: LocalDate? by mutableStateOf(selectedDay)
@@ -153,6 +156,10 @@ class IntakeState(
 
     /** The open sheet of an unmarked pill of a pack, or null when it is closed. */
     var missedPill: MissedPillDraft? by mutableStateOf(missedPill)
+        private set
+
+    /** True while the reminders page of the open editor draft is shown. */
+    var editorReminders: Boolean by mutableStateOf(editorReminders)
         private set
 
     /** True while a write is in flight; a second tap must not write again. */
@@ -235,11 +242,29 @@ class IntakeState(
         packCalendar = false
         packAsk = false
         missedPill = null
+        editorReminders = false
     }
 
     fun changeEditor(draft: IntakeDraft) {
         if (page != IntakePage.EDITOR || editor == null) return
         editor = draft
+    }
+
+    /** Opens the reminders page of the editor draft. */
+    fun openEditorReminders() {
+        if (page != IntakePage.EDITOR || editor == null || editorReminders) return
+        editorReminders = true
+    }
+
+    /** Returns from the reminders page to the editor keeping the choices in the draft. */
+    fun closeEditorReminders() {
+        if (editorReminders) editorReminders = false
+    }
+
+    fun changeEditorReminder(reminder: IntakeReminder) {
+        val current = editor ?: return
+        if (page != IntakePage.EDITOR) return
+        changeEditor(current.copy(reminder = reminder))
     }
 
     fun changeEditorName(text: String) {
@@ -598,6 +623,7 @@ class IntakeState(
         repeatSheet = null
         courseSheet = null
         packCalendar = false
+        editorReminders = false
     }
 
     /** Chooses the shown month of an item page inside [first]..[current]. */
@@ -676,6 +702,7 @@ class IntakeState(
         repeatSheet = null
         courseSheet = null
         packCalendar = false
+        editorReminders = false
     }
 
     /** Opens the sheet of one intake; a second open while it is open is ignored. */
@@ -786,6 +813,8 @@ class IntakeState(
                 val current = editor
                 if (current != null && current.changed) {
                     editorAsk = true
+                } else if (editorReminders) {
+                    editorReminders = false
                 } else {
                     popEditor()
                 }
@@ -839,6 +868,7 @@ class IntakeState(
         packCalendar = false
         packAsk = false
         missedPill = null
+        editorReminders = false
     }
 
     fun beginWrite(): Boolean {
@@ -891,6 +921,7 @@ class IntakeState(
                 list.amountMilli,
             )
         } ?: arrayListOf<Any>(),
+        editorReminders,
     )
 
     companion object {
@@ -1037,6 +1068,9 @@ class IntakeState(
                 packCalendar = restoredPackCalendar,
                 packAsk = restoredPackAsk,
                 missedPill = restoredMissed,
+                editorReminders = page == IntakePage.EDITOR &&
+                    restoredEditor != null &&
+                    (values.getOrNull(18) as? Boolean ?: false),
             )
         }
 
@@ -1144,7 +1178,25 @@ class IntakeState(
             draft.packOff,
             draft.packMode.name,
             draft.packPill,
+            draft.reminder.on,
+            encodeDraftReminderMode(draft.reminder.mode),
+            draft.reminder.nightRepeats,
+            draft.reminder.showName,
         )
+
+        private fun encodeDraftReminderMode(mode: ReminderMode?): String = when (mode) {
+            null -> ""
+            ReminderMode.Once -> "once"
+            is ReminderMode.Repeat -> mode.minutes.toString()
+        }
+
+        private fun decodeDraftReminderMode(text: String?): ReminderMode? = when {
+            text.isNullOrEmpty() -> null
+            text == "once" -> ReminderMode.Once
+            else -> text.toIntOrNull()?.let { minutes ->
+                runCatching { ReminderMode.Repeat(minutes) }.getOrNull()
+            }
+        }
 
         private fun draftFromValues(raw: List<*>): IntakeDraft? {
             if (raw.size < 12) return null
@@ -1206,6 +1258,12 @@ class IntakeState(
                 packOff = raw.getOrNull(16) as? String ?: "0",
                 packMode = packMode,
                 packPill = raw.getOrNull(18) as? String ?: "1",
+                reminder = IntakeReminder(
+                    on = raw.getOrNull(19) as? Boolean ?: true,
+                    mode = decodeDraftReminderMode(raw.getOrNull(20) as? String),
+                    nightRepeats = raw.getOrNull(21) as? Boolean ?: false,
+                    showName = raw.getOrNull(22) as? Boolean ?: false,
+                ),
             )
         }
     }

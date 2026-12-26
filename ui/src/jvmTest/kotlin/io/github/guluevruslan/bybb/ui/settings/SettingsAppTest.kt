@@ -26,8 +26,11 @@ import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.food.PeriodKind
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.schedule.Schedule
+import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.LanguageChoice
+import io.github.guluevruslan.bybb.core.settings.NotificationGroup
+import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.data.NewExercise
@@ -98,6 +101,8 @@ class SettingsAppTest {
 
     private class FakeSettingActions(
         private val flow: MutableStateFlow<AppSettings>,
+        private val notificationsFlow: MutableStateFlow<NotificationSettings> =
+            MutableStateFlow(NotificationSettings()),
     ) : SettingActions {
         val calls = mutableListOf<String>()
         var failNext = 0
@@ -111,6 +116,19 @@ class SettingsAppTest {
                 throw IllegalStateException("Write failed")
             }
             flow.value = apply(flow.value)
+        }
+
+        private suspend fun recordNotification(
+            call: String,
+            apply: (NotificationSettings) -> NotificationSettings,
+        ) {
+            calls += call
+            gate?.await()
+            if (failNext > 0) {
+                failNext -= 1
+                throw IllegalStateException("Write failed")
+            }
+            notificationsFlow.value = apply(notificationsFlow.value)
         }
 
         override suspend fun setRestSeconds(seconds: Int) =
@@ -130,6 +148,32 @@ class SettingsAppTest {
 
         override suspend fun setLanguage(language: LanguageChoice) =
             record("language:${language.name}") { it }
+
+        override suspend fun setNotifyWorkouts(on: Boolean) =
+            recordNotification("notify_workouts:$on") { it.copy(workouts = on) }
+
+        override suspend fun setNotifyWorkoutReminders(on: Boolean) =
+            recordNotification("notify_workout_reminders:$on") { it.copy(workoutReminders = on) }
+
+        override suspend fun setNotifyDuringWorkout(on: Boolean) =
+            recordNotification("notify_during_workout:$on") { it.copy(duringWorkout = on) }
+
+        override suspend fun setNotifyIntakes(on: Boolean) =
+            recordNotification("notify_intakes:$on") { it.copy(intakes = on) }
+
+        override suspend fun setIntakeRemindersOn(on: Boolean) =
+            recordNotification("intake_reminders:$on") { it.copy(takeOn = on) }
+
+        override suspend fun setIntakeReminderMode(mode: ReminderMode) =
+            recordNotification(
+                "intake_reminder_mode:" + when (mode) {
+                    ReminderMode.Once -> "once"
+                    is ReminderMode.Repeat -> mode.minutes.toString()
+                },
+            ) { it.copy(mode = mode) }
+
+        override suspend fun setCourseNoticesOn(on: Boolean) =
+            recordNotification("intake_course:$on") { it.copy(course = on) }
     }
 
     private class FakeProgramActions : ProgramActions {
@@ -379,13 +423,15 @@ class SettingsAppTest {
     private fun openHarness(
         state: AppState = AppState(),
         settingsFlow: MutableStateFlow<AppSettings> = MutableStateFlow(AppSettings()),
+        notificationsFlow: MutableStateFlow<NotificationSettings> =
+            MutableStateFlow(NotificationSettings()),
         settingActions: FakeSettingActions? = null,
         workoutActions: MiniWorkoutActions = MiniWorkoutActions(),
         language: LanguageChoice = LanguageChoice.SYSTEM,
         notificationsEnabled: () -> Boolean = { false },
         onNotificationSettings: () -> Unit = {},
     ): Harness {
-        val actions = settingActions ?: FakeSettingActions(settingsFlow)
+        val actions = settingActions ?: FakeSettingActions(settingsFlow, notificationsFlow)
         val programs = MutableStateFlow(emptyList<Program>())
         val own = MutableStateFlow(emptyList<CatalogExercise>())
         val programActions = FakeProgramActions()
@@ -407,6 +453,7 @@ class SettingsAppTest {
                 workoutActions = workoutActions,
                 now = { workoutNow },
                 settings = settingsFlow,
+                notifications = notificationsFlow,
                 settingActions = actions,
             )
         }
@@ -427,6 +474,13 @@ class SettingsAppTest {
         h.state.openSettingsApp()
         h.settle()
         assertEquals(AppScreen.SettingsApp, h.state.screen)
+    }
+
+    private fun openNotifications(h: Harness) {
+        openApp(h)
+        h.clickRow("Уведомления")
+        h.settle()
+        assertEquals(AppScreen.SettingsNotifications, h.state.screen)
     }
 
     private fun workoutWithRest(): Workout {
@@ -1108,15 +1162,32 @@ class SettingsAppTest {
 
             h.clock.render(h.scene)
             h.clickRow("Уведомления")
-            h.waitUntil { opened == 1 }
+            h.settle()
+            assertEquals(AppScreen.SettingsNotifications, h.state.screen)
+            assertTrue(h.scene.nodes().any { it.text() == "Уведомления" })
+            assertTrue(h.scene.nodes().any { it.text() == "Приложение" })
+            assertTrue(
+                h.scene.nodes().any {
+                    it.text() == "Уведомления выключены в телефоне"
+                },
+            )
+            assertEquals(0, opened)
 
+            h.clickText("Включить")
+            h.waitUntil { opened == 1 }
             enabled.value = true
             h.settle()
+            assertTrue(
+                h.scene.nodes().none {
+                    it.text() == "Уведомления выключены в телефоне"
+                },
+            )
+
+            h.clickText("Приложение")
+            h.settle()
+            assertEquals(AppScreen.SettingsApp, h.state.screen)
             assertTrue(h.scene.nodes().any { it.text() == "Уведомления Включены" })
             assertTrue(h.scene.nodes().none { it.text() == "Уведомления Выключены" })
-
-            h.clickRow("Уведомления")
-            h.waitUntil { opened == 2 }
 
             h.clickText("Настройки")
             h.settle()
@@ -1124,6 +1195,158 @@ class SettingsAppTest {
         } finally {
             h.scene.closeFrames()
         }
+    }
+
+    @Test
+    fun notificationsGroupExpandsAndSwitchesKindsAndGroup(): Unit = withLocale(ru) {
+        val notificationsFlow = MutableStateFlow(NotificationSettings())
+        val h = openHarness(notificationsFlow = notificationsFlow)
+        try {
+            openNotifications(h)
+            assertTrue(h.scene.nodes().any { it.text() == "Тренировки Включены все" })
+            assertTrue(h.scene.nodes().any { it.text() == "БАДы и препараты Включены все" })
+            assertTrue(h.scene.nodes().none { it.text().startsWith("Напоминания о тренировках") })
+
+            h.clickRow("Тренировки")
+            h.settle()
+            assertTrue(
+                h.scene.nodes().any {
+                    it.text() == "Напоминания о тренировках По расписанию программ"
+                },
+            )
+            assertTrue(
+                h.scene.nodes().any {
+                    it.text() == "Во время тренировки Отдых, таймер, план занятия"
+                },
+            )
+
+            h.clickRow("Напоминания о тренировках")
+            h.waitUntil { notificationsFlow.value.workoutReminders == false }
+            h.settle()
+            assertTrue(h.scene.nodes().any { it.text() == "Тренировки Включены 1 из 2" })
+            assertEquals(true, notificationsFlow.value.workouts)
+            assertTrue(h.settingActions.calls.contains("notify_workout_reminders:false"))
+
+            h.clickRow("Во время тренировки")
+            h.waitUntil { notificationsFlow.value.workouts == false }
+            h.settle()
+            assertTrue(h.scene.nodes().any { it.text() == "Тренировки Выключены" })
+            assertTrue(h.settingActions.calls.contains("notify_during_workout:false"))
+            assertTrue(h.settingActions.calls.contains("notify_workouts:false"))
+            val disabled = h.scene.nodes().single {
+                it.text() == "Напоминания о тренировках По расписанию программ"
+            }
+            assertTrue(SemanticsProperties.Disabled in disabled.config)
+
+            h.clickDescription("Тренировки")
+            h.waitUntil {
+                notificationsFlow.value.workouts && notificationsFlow.value.workoutReminders
+            }
+            h.settle()
+            assertTrue(notificationsFlow.value.duringWorkout)
+            assertTrue(h.scene.nodes().any { it.text() == "Тренировки Включены все" })
+            assertTrue(h.settingActions.calls.contains("notify_workouts:true"))
+            assertTrue(h.settingActions.calls.contains("notify_workout_reminders:true"))
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun notificationsIntakeModesChipsAndStepperWriteTheLastValue(): Unit = withLocale(ru) {
+        val notificationsFlow = MutableStateFlow(NotificationSettings())
+        val h = openHarness(notificationsFlow = notificationsFlow)
+        try {
+            openNotifications(h)
+            h.clickRow("БАДы и препараты")
+            h.settle()
+            assertTrue(h.scene.nodes().any { it.text() == "Пора принять В назначенное время" })
+            assertTrue(
+                h.scene.nodes().any {
+                    it.text() == "Курс и новая пачка Конец курса, конец перерыва"
+                },
+            )
+            val once = h.scene.nodes().single {
+                it.text() == "Один раз" &&
+                    it.config.valueOrNull(SemanticsProperties.Role) == Role.RadioButton
+            }
+            assertEquals(true, once.config.valueOrNull(SemanticsProperties.Selected))
+
+            h.clickText("Повторять, пока не отмечу")
+            h.waitUntil {
+                notificationsFlow.value.mode == ReminderMode.Repeat(30) &&
+                    "intake_reminder_mode:30" in h.settingActions.calls
+            }
+            h.settle()
+            assertTrue(h.scene.nodes().any { it.text() == "30 минут" })
+            assertTrue(
+                h.scene.nodes().any {
+                    it.text() == "Повторы остановит «Принято», «Пропустить» или следующий приём."
+                },
+            )
+
+            h.clickText("Своё")
+            h.waitUntil {
+                notificationsFlow.value.mode == ReminderMode.Repeat(45) &&
+                    "intake_reminder_mode:45" in h.settingActions.calls
+            }
+            h.settle()
+            assertTrue(h.scene.nodes().any { it.text() == "45 мин" })
+
+            val before = h.settingActions.calls.size
+            h.clickDescription("Каждые: на 15 минут больше")
+            h.clock.render(h.scene)
+            h.clickDescription("Каждые: на 15 минут больше")
+            h.waitUntil {
+                notificationsFlow.value.mode == ReminderMode.Repeat(75) &&
+                    h.settingActions.calls.size > before
+            }
+            h.settle()
+            val written = h.settingActions.calls.drop(before)
+            assertEquals(listOf("intake_reminder_mode:75"), written)
+            assertTrue(h.scene.nodes().any { it.text() == "1 ч 15 мин" })
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun notificationsSaveFailurePutsTheSwitchBack(): Unit = withLocale(ru) {
+        val notificationsFlow = MutableStateFlow(NotificationSettings())
+        val h = openHarness(notificationsFlow = notificationsFlow)
+        try {
+            openNotifications(h)
+            h.settingActions.failNext = 1
+            h.clickDescription("Тренировки")
+            h.waitUntil { h.settingActions.calls.size == 1 }
+            h.settle()
+            assertEquals(NotificationSettings(), notificationsFlow.value)
+            assertTrue(h.scene.nodes().any { it.text() == "Тренировки Включены все" })
+            assertTrue(h.scene.nodes().any { it.text() == "Не удалось сохранить изменения" })
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun restoredNotificationsPageKeepsExpandedGroups(): Unit = withLocale(ru) {
+        val state = AppState()
+        val notificationsFlow = MutableStateFlow(NotificationSettings())
+        val h = openHarness(state = state, notificationsFlow = notificationsFlow)
+        var saved: Any? = null
+        try {
+            openNotifications(h)
+            h.clickRow("Тренировки")
+            h.settle()
+            saved = assertNotNull(saveState(state))
+        } finally {
+            h.scene.closeFrames()
+        }
+        val restored = assertNotNull(AppState.Saver.restore(saved))
+        assertEquals(AppScreen.SettingsNotifications, restored.screen)
+        assertTrue(NotificationGroup.WORKOUTS in restored.notificationExpanded)
+        restored.back()
+        assertEquals(AppScreen.SettingsApp, restored.screen)
     }
 
     @Test

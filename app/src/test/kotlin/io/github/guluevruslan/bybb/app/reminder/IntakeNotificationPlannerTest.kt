@@ -636,6 +636,59 @@ class IntakeNotificationPlannerTest {
     }
 
     @Test
+    fun switchedOffIntakeKindsShowNothingAndCancelShownNotifications() {
+        val items = listOf(item())
+        val now = instant("2026-01-10T08:05:00Z")
+        val checkedAt = instant("2026-01-10T07:00:00Z")
+
+        // "Time to take" off: nothing is due and shown slots are cancelled.
+        val offTake = IntakeReminderSettings(on = false, mode = ReminderMode.Repeat(30))
+        assertTrue(
+            IntakeNotificationPlanner.due(
+                items = items,
+                known = null,
+                records = emptyList(),
+                settings = offTake,
+                snoozes = emptyList(),
+                checkedAt = checkedAt,
+                now = now,
+                zone = utc,
+            ).isEmpty(),
+        )
+        val refresh = IntakeNotificationPlanner.refresh(
+            shown = listOf(IntakeShownSlot(slot, setOf("a"))),
+            items = items,
+            records = emptyList(),
+            settings = offTake,
+            now = now,
+            zone = utc,
+            language = "ru",
+        )
+        assertEquals(listOf(slot), refresh.cancel)
+        assertTrue(refresh.update.isEmpty())
+
+        // "Course and new pack" off: no course notifications due.
+        assertTrue(
+            IntakeNotificationPlanner.courseDue(
+                items = listOf(
+                    item(
+                        plans = listOf(
+                            plan(
+                                end = CourseEnd.Length(1, io.github.guluevruslan.bybb.core.intake.PeriodUnit.DAY),
+                            ),
+                        ),
+                    ),
+                ),
+                known = null,
+                settings = IntakeReminderSettings(course = false),
+                checkedAt = checkedAt,
+                now = now,
+                zone = utc,
+            ).isEmpty(),
+        )
+    }
+
+    @Test
     fun staleCourseTagsDropGoneAndSwitchedOffItems() {
         val items = listOf(
             item(id = "on"),

@@ -134,11 +134,23 @@ class SignalService : Service() {
                     library = ExerciseLibrary(own)
                 }
             }
-            combine(app.workouts.running, app.settings.settings) { workout, settings ->
-                workout to settings
-            }.collectLatest { (workout, settings) ->
-                if (workout == null) {
+            combine(
+                app.workouts.running,
+                app.settings.settings,
+                app.settings.notifications,
+            ) { workout, settings, notifications ->
+                Triple(workout, settings, notifications)
+            }.collectLatest { (workout, settings, notifications) ->
+                if (workout == null || !notifications.duringWorkoutOn) {
                     schedule.forgetWorkout()
+                    if (!notifications.duringWorkoutOn) {
+                        lastShown = null
+                        SignalNotifications.cancelAlert(this@SignalService)
+                        ServiceCompat.stopForeground(
+                            this@SignalService,
+                            ServiceCompat.STOP_FOREGROUND_REMOVE,
+                        )
+                    }
                     stopWhenIdle()
                     return@collectLatest
                 }

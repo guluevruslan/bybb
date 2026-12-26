@@ -1,0 +1,439 @@
+package io.github.guluevruslan.bybb.ui.intake
+
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.runtime.saveable.SaverScope
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsConfiguration
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.Density
+import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
+import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.intake.IntakeItem
+import io.github.guluevruslan.bybb.core.intake.IntakeKind
+import io.github.guluevruslan.bybb.core.intake.IntakeRecord
+import io.github.guluevruslan.bybb.core.intake.ReminderMode
+import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.schedule.Schedule
+import io.github.guluevruslan.bybb.core.settings.NotificationSettings
+import io.github.guluevruslan.bybb.data.NewProgram
+import io.github.guluevruslan.bybb.data.Program
+import io.github.guluevruslan.bybb.data.ProgramItem
+import io.github.guluevruslan.bybb.data.Workout
+import io.github.guluevruslan.bybb.data.WorkoutSet
+import io.github.guluevruslan.bybb.ui.AppScreen
+import io.github.guluevruslan.bybb.ui.AppState
+import io.github.guluevruslan.bybb.ui.BybbApp
+import io.github.guluevruslan.bybb.ui.ProgramActions
+import io.github.guluevruslan.bybb.ui.WorkoutActions
+import io.github.guluevruslan.bybb.ui.testing.click
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.withLocale
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+
+class IntakeRemindersAppTest {
+    private val ru = Locale.forLanguageTag("ru")
+    private val today = LocalDate(2026, 12, 24)
+    private val now = Instant.parse("2026-12-24T10:15:00Z")
+
+    private class FakeIntake {
+        val itemsFlow = MutableStateFlow(emptyList<IntakeItem>())
+        val calls = mutableListOf<String>()
+        val source = IntakeSource(
+            items = itemsFlow,
+            records = { _, _ -> MutableStateFlow(emptyList<IntakeRecord>()) },
+            saveItem = { item ->
+                calls += "save"
+                val saved = if (item.id.isEmpty()) item.copy(id = "i1") else item
+                itemsFlow.value = itemsFlow.value.filterNot { it.id == saved.id } + saved
+                saved.id
+            },
+        )
+    }
+
+    private object NoProgramActions : ProgramActions {
+        override suspend fun create(new: NewProgram): String = error("Not used")
+        override suspend fun changeItems(
+            id: String,
+            change: (List<ProgramItem>) -> List<ProgramItem>,
+        ) = error("Not used")
+        override suspend fun change(
+            id: String,
+            name: String,
+            color: ProgramColor,
+            change: (List<ProgramItem>) -> List<ProgramItem>,
+        ) = error("Not used")
+        override suspend fun setSchedule(id: String, schedule: Schedule?) = error("Not used")
+        override suspend fun copy(id: String, name: String): String = error("Not used")
+        override suspend fun delete(id: String) = error("Not used")
+        override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) =
+            error("Not used")
+        override suspend fun restoreDay(programId: String, day: LocalDate) = error("Not used")
+    }
+
+    private object NoWorkoutActions : WorkoutActions {
+        override suspend fun start(programId: String): String = error("Not used")
+        override suspend fun finish(id: String) = error("Not used")
+        override suspend fun cancel(id: String) = error("Not used")
+        override suspend fun logSet(
+            itemId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ): String = error("Not used")
+        override suspend fun correctSet(
+            setId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ) = error("Not used")
+        override suspend fun deleteSet(setId: String) = error("Not used")
+        override suspend fun setDone(itemId: String, done: Boolean) = error("Not used")
+        override suspend fun extendRest(workoutId: String) = error("Not used")
+        override suspend fun skipRest(workoutId: String) = error("Not used")
+        override suspend fun startTimer(
+            itemId: String,
+            goalSeconds: Int,
+            meters: Int?,
+            warmUp: Boolean,
+        ) = error("Not used")
+        override suspend fun skipTimerPrep(itemId: String) = error("Not used")
+        override suspend fun cancelTimer(itemId: String) = error("Not used")
+        override suspend fun stopTimer(itemId: String): WorkoutSet? = error("Not used")
+        override suspend fun setPrep(itemId: String, seconds: Int) = error("Not used")
+        override suspend fun setExerciseNote(exerciseId: String, note: String) = error("Not used")
+        override suspend fun startActivity(itemId: String) = error("Not used")
+        override suspend fun pauseActivity(itemId: String) = error("Not used")
+        override suspend fun addActivityMinutes(itemId: String, minutes: Int) = error("Not used")
+        override suspend fun logActivity(itemId: String): WorkoutSet? = error("Not used")
+        override suspend fun setStart(workoutId: String, at: Instant) = error("Not used")
+        override suspend fun addItem(
+            workoutId: String,
+            exerciseId: String,
+            restSeconds: Int?,
+            weightStepGrams: Int?,
+            prepSeconds: Int?,
+            plannedMinutes: Int?,
+        ): String = error("Not used")
+        override suspend fun removeItem(itemId: String) = error("Not used")
+        override suspend fun moveItem(itemId: String, toIndex: Int) = error("Not used")
+        override suspend fun setNote(workoutId: String, note: String) = error("Not used")
+        override suspend fun deleteFinished(id: String) = error("Not used")
+        override suspend fun setFinishedMinutes(workoutId: String, minutes: Int) = error("Not used")
+        override suspend fun addFinishedItem(workoutId: String, exerciseId: String): String =
+            error("Not used")
+        override suspend fun addFinishedSet(
+            itemId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ): String = error("Not used")
+        override suspend fun correctFinishedSet(
+            setId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ) = error("Not used")
+        override suspend fun setFinishedActivity(itemId: String, seconds: Int) = error("Not used")
+        override suspend fun deleteFinishedSet(setId: String): Boolean = error("Not used")
+    }
+
+    private class Clock {
+        private var time = 0L
+
+        fun render(scene: ImageComposeScene) {
+            time += 16_000_000L
+            scene.frame(time)
+        }
+
+        fun settle(scene: ImageComposeScene) = repeat(20) { render(scene) }
+
+        fun click(scene: ImageComposeScene, x: Float, y: Float) {
+            scene.click(x, y) { render(it) }
+        }
+    }
+
+    private inner class Harness(
+        val state: AppState = AppState(),
+        val intake: FakeIntake = FakeIntake(),
+        notifications: NotificationSettings = NotificationSettings(),
+    ) {
+        val notificationsFlow = MutableStateFlow(notifications)
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = MutableStateFlow(emptyList<Program>()),
+                ownExercises = MutableStateFlow(emptyList<CatalogExercise>()),
+                workout = MutableStateFlow<Workout?>(null),
+                exerciseNotes = MutableStateFlow<Map<String, String>>(emptyMap()),
+                actions = NoProgramActions,
+                createExercise = { error("Not used") },
+                workoutActions = NoWorkoutActions,
+                today = today,
+                dark = false,
+                now = { now },
+                zone = TimeZone.UTC,
+                notifications = notificationsFlow,
+                intakeSource = intake.source,
+            )
+        }
+
+        init {
+            repeat(3) { clock.render(scene) }
+        }
+
+        fun waitUntil(condition: () -> Boolean) {
+            repeat(160) {
+                if (condition()) return
+                clock.render(scene)
+            }
+            assertTrue(condition(), "Condition did not become true")
+        }
+
+        fun settle() = clock.settle(scene)
+
+        fun close() = scene.closeFrames()
+
+        fun openEditor(draft: IntakeDraft) {
+            state.openIntakes()
+            state.intake.openAdd()
+            state.intake.openEditor(draft)
+            settle()
+            assertEquals(IntakePage.EDITOR, state.intake.page)
+        }
+
+        fun clickNode(node: SemanticsNode) {
+            val center = node.boundsInRoot.center
+            clock.click(scene, center.x, center.y)
+            settle()
+        }
+
+        fun clickText(text: String) {
+            clickNode(scene.nodeByText(text))
+        }
+
+        fun clickRowPrefix(prefix: String) {
+            clickNode(scene.nodeByClickableTextPrefix(prefix))
+        }
+
+        fun clickDescription(description: String) {
+            clickNode(scene.nodeByDescription(description))
+        }
+    }
+
+    private fun draftWithTwoTimes(): IntakeDraft {
+        val fresh = newIntakeDraft(IntakeKind.SUPPLEMENT, "Омега-3", today)
+        val base = fresh.copy(
+            times = listOf(
+                DraftTime(1, LocalTime(8, 0), "1"),
+                DraftTime(2, LocalTime(20, 0), "1"),
+            ),
+            initial = null,
+        )
+        return base.copy(initial = base)
+    }
+
+    private fun ImageComposeScene.nodes(): List<SemanticsNode> {
+        val result = mutableListOf<SemanticsNode>()
+        fun visit(node: SemanticsNode) {
+            result += node
+            node.children.forEach(::visit)
+        }
+        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+        return result
+    }
+
+    private fun SemanticsNode.text(): String =
+        if (SemanticsProperties.Text in config) {
+            config[SemanticsProperties.Text].joinToString(" ") { it.text }
+        } else {
+            ""
+        }
+
+    private fun SemanticsNode.description(): String =
+        if (SemanticsProperties.ContentDescription in config) {
+            config[SemanticsProperties.ContentDescription].joinToString(" ")
+        } else {
+            ""
+        }
+
+    private fun <T> SemanticsConfiguration.valueOrNull(key: SemanticsPropertyKey<T>): T? =
+        if (key in this) this[key] else null
+
+    private fun ImageComposeScene.nodeByText(text: String): SemanticsNode =
+        nodes().firstOrNull { node ->
+            node.text() == text &&
+                node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+        } ?: error("Node '$text' was not found")
+
+    private fun ImageComposeScene.nodeByClickableTextPrefix(prefix: String): SemanticsNode =
+        nodes().firstOrNull { node ->
+            SemanticsActions.OnClick in node.config &&
+                node.text().startsWith(prefix) &&
+                node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+        } ?: error("Clickable node '$prefix' was not found")
+
+    private fun ImageComposeScene.nodeByDescription(description: String): SemanticsNode =
+        nodes().firstOrNull { node ->
+            node.description() == description &&
+                node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+        } ?: error("Node with description '$description' was not found")
+
+    private fun ImageComposeScene.hasText(text: String): Boolean =
+        nodes().any { node ->
+            node.text() == text && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+        }
+
+    @Test
+    fun itemRemindersPageEditsDraftAndSavesWithEditor(): Unit = withLocale(ru) {
+        val h = Harness()
+        try {
+            h.openEditor(draftWithTwoTimes())
+            assertTrue(h.scene.hasText("Напоминания Включены"))
+            h.clickRowPrefix("Напоминания")
+            assertTrue(h.state.intake.editorReminders)
+            assertTrue(h.scene.hasText("Напоминания"))
+            assertTrue(h.scene.hasText("Пора принять В 08:00 и в 20:00"))
+            assertTrue(h.scene.hasText("Как в настройках Сейчас: один раз"))
+            assertTrue(h.scene.hasText("Один раз"))
+            assertTrue(h.scene.hasText("Повторять, пока не отмечу"))
+            assertTrue(
+                h.scene.hasText(
+                    "Показывать название На заблокированном экране. Сейчас там будет «Пора принять»",
+                ),
+            )
+            assertFalse(h.scene.hasText("Не беспокоить ночью С 23:00 до 08:00"))
+
+            h.clickText("Повторять, пока не отмечу")
+            assertEquals(ReminderMode.Repeat(30), h.state.intake.editor?.reminder?.mode)
+            assertTrue(h.scene.hasText("Не беспокоить ночью С 23:00 до 08:00"))
+            assertTrue(
+                h.scene.hasText(
+                    "Повторы остановит «Принято», «Пропустить» или следующий приём.",
+                ),
+            )
+
+            h.clickRowPrefix("Не беспокоить ночью")
+            assertEquals(true, h.state.intake.editor?.reminder?.nightRepeats)
+            val quiet = h.scene.nodes().single {
+                it.text() == "Не беспокоить ночью С 23:00 до 08:00"
+            }
+            assertEquals(
+                ToggleableState.Off,
+                quiet.config.valueOrNull(SemanticsProperties.ToggleableState),
+            )
+
+            h.clickText("1 час")
+            assertEquals(ReminderMode.Repeat(60), h.state.intake.editor?.reminder?.mode)
+            h.clickText("Своё")
+            assertEquals(ReminderMode.Repeat(45), h.state.intake.editor?.reminder?.mode)
+            assertTrue(h.scene.hasText("45 мин"))
+            h.clickDescription("Каждые: на 15 минут больше")
+            assertEquals(ReminderMode.Repeat(60), h.state.intake.editor?.reminder?.mode)
+            h.clickDescription("Каждые: на 15 минут больше")
+            assertEquals(ReminderMode.Repeat(75), h.state.intake.editor?.reminder?.mode)
+            assertTrue(h.scene.hasText("1 ч 15 мин"))
+
+            h.clickRowPrefix("Показывать название")
+            assertEquals(true, h.state.intake.editor?.reminder?.showName)
+
+            h.clickRowPrefix("Как в настройках")
+            assertEquals(null, h.state.intake.editor?.reminder?.mode)
+
+            // Back with changes asks as the other editor pages do.
+            h.state.back()
+            h.settle()
+            assertTrue(h.state.intake.editorAsk)
+            assertTrue(h.scene.hasText("Сохранить изменения?"))
+            h.clickText("Вернуться")
+            h.settle()
+            assertFalse(h.state.intake.editorAsk)
+            assertTrue(h.state.intake.editorReminders)
+
+            h.clickText("Готово")
+            assertFalse(h.state.intake.editorReminders)
+            assertEquals(IntakePage.EDITOR, h.state.intake.page)
+            assertTrue(h.scene.hasText("Напоминания Включены"))
+
+            h.clickText("Сохранить")
+            h.waitUntil { h.intake.calls.contains("save") }
+            val saved = assertNotNull(h.intake.itemsFlow.value.firstOrNull())
+            assertEquals(true, saved.reminder.on)
+            assertEquals(true, saved.reminder.nightRepeats)
+            assertEquals(true, saved.reminder.showName)
+            assertEquals(null, saved.reminder.mode)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun remindersPageAndDraftSurviveAppStateRestore(): Unit = withLocale(ru) {
+        val h = Harness()
+        var saved: Any? = null
+        try {
+            h.openEditor(draftWithTwoTimes())
+            h.clickRowPrefix("Напоминания")
+            h.clickText("Повторять, пока не отмечу")
+            h.clickText("1 час")
+            h.clickRowPrefix("Показывать название")
+            assertEquals(ReminderMode.Repeat(60), h.state.intake.editor?.reminder?.mode)
+            saved = with(AppState.Saver) {
+                with(SaverScope { true }) { save(h.state) }
+            }
+        } finally {
+            h.close()
+        }
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+        assertEquals(AppScreen.Intakes, restored.screen)
+        assertTrue(restored.intake.editorReminders)
+        assertEquals(IntakePage.EDITOR, restored.intake.page)
+        val reminder = assertNotNull(restored.intake.editor?.reminder)
+        assertEquals(ReminderMode.Repeat(60), reminder.mode)
+        assertTrue(reminder.showName)
+    }
+
+    @Test
+    fun itemReminderSwitchOffHidesModesAndShowsTheSettingsNote(): Unit = withLocale(ru) {
+        val h = Harness(notifications = NotificationSettings(intakes = true, takeOn = false))
+        try {
+            h.openEditor(draftWithTwoTimes())
+            h.clickRowPrefix("Напоминания")
+            assertTrue(h.scene.hasText("Уведомления о приёме выключены в настройках"))
+            assertTrue(h.scene.hasText("Открыть настройки"))
+
+            h.clickRowPrefix("Пора принять")
+            assertEquals(false, h.state.intake.editor?.reminder?.on)
+            assertFalse(h.scene.hasText("Один раз"))
+
+            h.clickText("Открыть настройки")
+            assertEquals(AppScreen.SettingsNotifications, h.state.screen)
+            h.state.back()
+            h.settle()
+            assertEquals(AppScreen.Intakes, h.state.screen)
+            assertTrue(h.state.intake.editorReminders)
+
+            h.clickText("Готово")
+            assertTrue(h.scene.hasText("Напоминания Выключены"))
+        } finally {
+            h.close()
+        }
+    }
+}

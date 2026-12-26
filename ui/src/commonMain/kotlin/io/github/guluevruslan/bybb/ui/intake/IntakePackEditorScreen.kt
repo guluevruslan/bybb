@@ -72,7 +72,10 @@ import io.github.guluevruslan.bybb.ui.generated.resources.intake_time_exists
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_time_title
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_today
 import io.github.guluevruslan.bybb.ui.generated.resources.name
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_reminders
 import io.github.guluevruslan.bybb.ui.generated.resources.save
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_notifications_off
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_notifications_on
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -145,6 +148,7 @@ internal fun IntakePackEditorScreen(
     onOpenTime: () -> Unit,
     onCloseTime: () -> Unit,
     onSetTime: (Int, Int) -> Unit,
+    onReminders: () -> Unit,
     onSave: () -> Unit,
     onDiscard: () -> Unit,
     onStay: () -> Unit,
@@ -317,6 +321,23 @@ internal fun IntakePackEditorScreen(
                         title = stringResource(Res.string.intake_time_title),
                         value = formatIntakeTime(time.time),
                         onClick = onOpenTime,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(colors.line),
+                    )
+                    ValueRow(
+                        title = stringResource(Res.string.notify_reminders),
+                        value = stringResource(
+                            if (draft.reminder.on) {
+                                Res.string.settings_notifications_on
+                            } else {
+                                Res.string.settings_notifications_off
+                            },
+                        ),
+                        onClick = onReminders,
                     )
                 }
             }
