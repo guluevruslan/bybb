@@ -2,6 +2,10 @@ package io.github.guluevruslan.bybb.data
 
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.github.guluevruslan.bybb.core.intake.IntakeReminderSettings
+import io.github.guluevruslan.bybb.core.intake.IntakeSnooze
+import io.github.guluevruslan.bybb.core.intake.IntakeSlot
+import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import kotlin.test.Test
@@ -11,6 +15,8 @@ import kotlin.test.assertNull
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 class SettingRepositoryTest {
     private fun open(): BybbDatabase =
@@ -174,6 +180,150 @@ class SettingRepositoryTest {
             assertFailsWith<IllegalArgumentException> { repository.setPrepSeconds(-1) }
             assertFailsWith<IllegalArgumentException> { repository.setPrepSeconds(61) }
             assertEquals(AppSettings(), repository.settings.first())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun intakeRemindersDefaultsAndRoundTrip() = runTest {
+        val db = open()
+        try {
+            val repository = SettingRepository(db)
+            assertEquals(IntakeReminderSettings(), repository.intakeReminders.first())
+
+            repository.setIntakeRemindersOn(false)
+            repository.setIntakeReminderMode(ReminderMode.Repeat(30))
+            repository.setCourseNoticesOn(false)
+            assertEquals(
+                IntakeReminderSettings(on = false, mode = ReminderMode.Repeat(30), course = false),
+                repository.intakeReminders.first(),
+            )
+            assertEquals("0", db.settingDao().value("intake_reminders"))
+            assertEquals("30", db.settingDao().value("intake_reminder_mode"))
+            assertEquals("0", db.settingDao().value("intake_course"))
+
+            repository.setIntakeReminderMode(ReminderMode.Once)
+            assertEquals("once", db.settingDao().value("intake_reminder_mode"))
+            assertEquals(
+                IntakeReminderSettings(on = false, mode = ReminderMode.Once, course = false),
+                repository.intakeReminders.first(),
+            )
+
+            repository.setIntakeRemindersOn(true)
+            repository.setCourseNoticesOn(true)
+            assertEquals(IntakeReminderSettings(), repository.intakeReminders.first())
+            assertEquals("1", db.settingDao().value("intake_reminders"))
+            assertEquals("1", db.settingDao().value("intake_course"))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun invalidIntakeReminderValuesReadAsDefaults() = runTest {
+        val db = open()
+        try {
+            val repository = SettingRepository(db)
+            val dao = db.settingDao()
+            val invalidModes = listOf("abc", "", "15.5", "0", "-15", "16", "721", "ONCE")
+            for (mode in invalidModes) {
+                dao.put(SettingEntity("intake_reminder_mode", mode))
+                assertEquals(ReminderMode.Once, repository.intakeReminders.first().mode, "mode '$mode'")
+            }
+            dao.put(SettingEntity("intake_reminder_mode", "30"))
+            assertEquals(ReminderMode.Repeat(30), repository.intakeReminders.first().mode)
+
+            dao.put(SettingEntity("intake_reminders", "yes"))
+            dao.put(SettingEntity("intake_course", "2"))
+            assertEquals(IntakeReminderSettings(mode = ReminderMode.Repeat(30)), repository.intakeReminders.first())
+
+            dao.put(SettingEntity("intake_reminders", "0"))
+            dao.put(SettingEntity("intake_course", "0"))
+            assertEquals(
+                IntakeReminderSettings(on = false, mode = ReminderMode.Repeat(30), course = false),
+                repository.intakeReminders.first(),
+            )
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun intakeSnoozesRoundTripAndBrokenLinesIgnored() = runTest {
+        val db = open()
+        try {
+            val repository = SettingRepository(db)
+            assertEquals(emptyList(), repository.intakeSnoozes())
+
+            val first = IntakeSnooze(
+                slot = IntakeSlot(LocalDate(2026, 1, 2), LocalTime(8, 30)),
+                until = Instant.parse("2026-01-02T06:45:00Z"),
+            )
+            val second = IntakeSnooze(
+                slot = IntakeSlot(LocalDate(2026, 1, 3), LocalTime(23, 5)),
+                until = Instant.parse("2026-01-03T21:15:30.250Z"),
+            )
+            repository.setIntakeSnoozes(listOf(first, second))
+            assertEquals(
+                "2026-01-02|08:30|${first.until.toEpochMilliseconds()}\n" +
+                    "2026-01-03|23:05|${second.until.toEpochMilliseconds()}",
+                db.settingDao().value("intake_snoozes"),
+            )
+            assertEquals(listOf(first, second), repository.intakeSnoozes())
+
+            repository.setIntakeSnoozes(emptyList())
+            assertEquals(emptyList(), repository.intakeSnoozes())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun brokenSnoozeLinesAreIgnored() = runTest {
+        val db = open()
+        try {
+            val repository = SettingRepository(db)
+            val raw = listOf(
+                "garbage",
+                "2026-01-02|08:30",
+                "2026-01-02|08:30|1000|extra",
+                "not-a-date|08:00|1000",
+                "2026-01-02|25:00|1000",
+                "2026-01-02|08:00|abc",
+                "2026-01-04|07:05|0",
+                "",
+            ).joinToString("\n")
+            db.settingDao().put(SettingEntity("intake_snoozes", raw))
+            val expected = IntakeSnooze(
+                slot = IntakeSlot(LocalDate(2026, 1, 4), LocalTime(7, 5)),
+                until = Instant.fromEpochMilliseconds(0),
+            )
+            assertEquals(listOf(expected), repository.intakeSnoozes())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun intakeCheckedAtRoundTripAndBroken() = runTest {
+        val db = open()
+        try {
+            val repository = SettingRepository(db)
+            assertNull(repository.intakeCheckedAt())
+
+            val at = Instant.parse("2026-12-25T10:15:30.250Z")
+            repository.setIntakeCheckedAt(at)
+            assertEquals(at, repository.intakeCheckedAt())
+            assertEquals(
+                at.toEpochMilliseconds().toString(),
+                db.settingDao().value("intake_checked_at"),
+            )
+
+            db.settingDao().put(SettingEntity("intake_checked_at", "not a number"))
+            assertNull(repository.intakeCheckedAt())
+            db.settingDao().put(SettingEntity("intake_checked_at", ""))
+            assertNull(repository.intakeCheckedAt())
         } finally {
             db.close()
         }
