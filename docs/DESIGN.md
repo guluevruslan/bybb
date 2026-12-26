@@ -133,16 +133,20 @@ mailbox made by the user, never a personal one.
 pill is today's. The page shows the pack with taken, unmarked, coming and empty pills and the date of the next pack. For an unmarked pill
 the app only asks whether it was taken or skipped and points to the leaflet and the doctor.
 
-**Reminders** are to be discussed with the user separately. The draft: as for workouts, plus "Repeat until marked" every 30 or 60 minutes or an own interval in steps of 15 minutes, at least 15 (user), quiet
-hours at night, the name hidden on the lock screen, and "Taken", "In 30 minutes", "Skip" in the notification.
+**Reminders** (user, 26 December 2026). At the time of an intake a notification comes with "Taken", "In 30 minutes" and "Skip".
+- Mode: once (the default for everything) or repeated until marked, every 30 minutes, every hour or an own interval in steps of 15 minutes,
+  at least 15. "Taken", "Skip" or the next intake stops the repeats. Every item can override the mode of the settings.
+- At night, 23:00 to 08:00, repeats are silent unless the person chooses otherwise for the item. The reminder at the planned time itself comes.
+- The lock screen shows "Time to take" without a name by default; an item can be set to show its name.
+- (proposal, not answered yet) Empty pills are reminded of like the others; in a break without pills it is silent until the new pack.
 
 **Notification settings** (user, 26 December 2026): the page Settings, App, Notifications groups all notifications, so that a person can switch off
-workouts and keep supplements. The groups are collapsible (user): a heading with a main switch and a state ("2 of 3 on"), inside a switch for each kind.
+workouts and keep supplements. The groups are collapsible (user): a heading with a main switch and a state ("1 of 2 on"), inside a switch for each kind.
 A group that is off remembers its kinds.
-- Workouts: reminders, end of rest, timer and activity plan. Supplements and medicines: time to take, course and new pack.
+- Workouts have only two kinds (user): workout reminders, and during a workout (rest, timer, activity plan). Supplements and medicines: time to take, course and new pack.
 - "Time to take" is on by default. "Repeat until marked" is not a notification of its own but a mode of it (user): once, or repeated with an
   interval. The mode in the settings applies to all items; an item can have its own mode on its reminders page.
-- (proposal) An end of rest that is off has neither the countdown notification nor the signal; the countdown on the screen stays.
+- "During a workout" switched off removes both the countdown notification and the signals; the countdown on the screen stays.
 - Sound and vibration stay in the phone settings. The channels are grouped there in the same way.
 
 ## Nutrition, draft
