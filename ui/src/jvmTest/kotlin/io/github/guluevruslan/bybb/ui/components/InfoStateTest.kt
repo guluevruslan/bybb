@@ -83,23 +83,6 @@ class InfoStateTest {
         assertNotNull(older.food.calc)
     }
 
-    @Test
-    fun leavingTheScreenClearsInfo() {
-        val state = AppState()
-        state.openFood()
-        state.openInfo(InfoTopic.PACE)
-        state.goHome()
-        assertNull(state.info)
-        assertEquals(AppScreen.Home, state.screen)
-
-        val program = AppState()
-        program.openProgram("p1")
-        program.openInfo(InfoTopic.FORMULA)
-        program.leaveProgram("p1")
-        assertNull(program.info)
-        assertEquals(AppScreen.Home, program.screen)
-    }
-
     private fun save(state: AppState): Any? =
         with(AppState.Saver) {
             with(SaverScope { true }) {

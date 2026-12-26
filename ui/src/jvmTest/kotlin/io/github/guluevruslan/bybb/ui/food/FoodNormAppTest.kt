@@ -1061,7 +1061,7 @@ class FoodNormAppTest {
             with(SaverScope { true }) { save(state) }
         }
         val values = assertNotNull(saved) as List<*>
-        val foodValues = values.last() as List<*>
+        val foodValues = values[values.lastIndex - 1] as List<*>
         assertTrue(foodValues.last() is List<*>)
         val restored = assertNotNull(AppState.Saver.restore(saved))
         assertEquals(AppScreen.Food, restored.screen)

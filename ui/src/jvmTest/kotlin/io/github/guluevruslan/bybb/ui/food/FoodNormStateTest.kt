@@ -248,7 +248,7 @@ class FoodNormStateTest {
             with(SaverScope { true }) { save(state) }
         }
         val values = assertNotNull(saved) as List<*>
-        assertTrue(values.last() is List<*>)
+        assertTrue(values[values.lastIndex - 1] is List<*>)
         val restored = assertNotNull(AppState.Saver.restore(saved))
         assertEquals(AppScreen.Food, restored.screen)
         assertTrue(restored.food.normUi.pickOpen)
