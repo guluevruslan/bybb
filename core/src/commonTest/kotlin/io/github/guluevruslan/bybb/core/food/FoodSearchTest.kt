@@ -117,6 +117,42 @@ class FoodSearchTest {
     }
 
     @Test
+    fun brandIsSearchedLikeAnyOtherWord() {
+        val heinz = FoodEntry(
+            ref = "own:1",
+            name = "Кетчуп",
+            state = "Heinz",
+            otherNames = "",
+            nutrients = Nutrients(1010, 10, 1, 274),
+            units = listOf(FoodUnit.GRAM),
+            own = true,
+        )
+        val makheev = FoodEntry(
+            ref = "own:2",
+            name = "Кетчуп",
+            state = "Махеевъ",
+            otherNames = "",
+            nutrients = Nutrients(850, 8, 0, 220),
+            units = listOf(FoodUnit.GRAM),
+            own = true,
+        )
+        val entries = ruEntries + heinz + makheev
+
+        // Found by the brand alone and at the beginning of its word.
+        assertEquals(listOf("own:1"), refs(entries, "heinz"))
+        assertEquals(listOf("own:1"), refs(entries, "HEI"))
+        // Name and brand in any order.
+        assertEquals(refs(entries, "кетчуп heinz"), refs(entries, "heinz кетчуп"))
+        assertEquals(listOf("own:1"), refs(entries, "кетчуп heinz"))
+        // All products of one brand.
+        val heinzAgain = heinz.copy(ref = "own:3", name = "Соус", nutrients = Nutrients(500, 5, 1, 100))
+        assertEquals(setOf("own:1", "own:3"), refs(entries + heinzAgain, "heinz").toSet())
+        // Two products with the same name and different brands are both shown; the built-in ketchup follows.
+        assertEquals(listOf("own:1", "own:2", "ketchup"), refs(entries, "кетчуп"))
+        assertEquals(listOf("own:2"), refs(entries, "махеев"))
+    }
+
+    @Test
     fun noMatch() {
         assertEquals(emptyList(), refs(ruEntries, "xyzxyz"))
         assertEquals(emptyList(), refs(ruEntries, "ябл nonexistent"))

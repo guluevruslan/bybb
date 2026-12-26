@@ -672,6 +672,10 @@ class FoodState(
         updateOwn { it.copy(name = text.take(OWN_NAME_MAX)) }
     }
 
+    fun changeOwnBrand(text: String) {
+        updateOwn { it.copy(brand = text.take(OWN_BRAND_MAX)) }
+    }
+
     fun changeOwnKcal(text: String) {
         updateOwn { it.copy(kcalText = cleanOwnInput(text)) }
     }
@@ -2058,6 +2062,8 @@ private fun saveOwn(editor: OwnEditor?): ArrayList<Any> {
         ),
         editor.servingsText,
         original?.servings ?: -1,
+        editor.brand,
+        original?.brand.orEmpty(),
     )
 }
 
@@ -2210,8 +2216,11 @@ private fun restoreOwn(saved: List<*>?): OwnEditor? {
     }
     val originalPartUnits = savedStrings(saved.getOrNull(48))
     val originalServings = intOrNull(saved.getOrNull(50))
+    val originalBrand = (saved.getOrNull(52) as? String)?.takeIf { it.isNotEmpty() }
     val original = if (saved[28] as? Boolean == true) {
-        restoreOriginal(saved, 28, originalPartUnits)?.copy(servings = originalServings) ?: return null
+        restoreOriginal(saved, 28, originalPartUnits)
+            ?.copy(servings = originalServings, brand = originalBrand)
+            ?: return null
     } else {
         null
     }
@@ -2221,6 +2230,7 @@ private fun restoreOwn(saved: List<*>?): OwnEditor? {
         target = target,
         plain = saved[4] as? Boolean ?: false,
         name = saved[5] as? String ?: "",
+        brand = saved.getOrNull(51) as? String ?: "",
         kcalText = saved[6] as? String ?: "",
         proteinText = saved[7] as? String ?: "",
         fatText = saved[8] as? String ?: "",

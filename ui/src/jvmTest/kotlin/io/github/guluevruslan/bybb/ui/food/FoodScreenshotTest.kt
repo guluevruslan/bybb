@@ -12,10 +12,13 @@ import io.github.guluevruslan.bybb.core.food.NormDays
 import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.core.schedule.Repeat
 import io.github.guluevruslan.bybb.core.schedule.Schedule
+import io.github.guluevruslan.bybb.data.Dish
+import io.github.guluevruslan.bybb.data.DishPart
 import io.github.guluevruslan.bybb.data.FoodDay
 import io.github.guluevruslan.bybb.data.FoodLogEntry
 import io.github.guluevruslan.bybb.data.FoodMode
 import io.github.guluevruslan.bybb.data.HistoryWorkout
+import io.github.guluevruslan.bybb.data.OwnProduct
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
@@ -516,6 +519,8 @@ class FoodScreenshotTest {
         previous: FoodDay?,
         language: String = "ru",
         hasNorm: Boolean = true,
+        products: List<OwnProduct> = emptyList(),
+        dishes: List<Dish> = emptyList(),
         stateFactory: () -> FoodState,
     ) {
         val state = remember { stateFactory() }
@@ -530,12 +535,14 @@ class FoodScreenshotTest {
             MealList("ml1", "Main", listOf("Breakfast", "Lunch", "Dinner", "Snack"))
         }
         val norm = if (hasNorm) usualNorm.copy(name = if (language == "ru") "Обычная" else "Norm") else null
-        val source = remember(day, previous, language, hasNorm) {
+        val source = remember(day, previous, language, hasNorm, products, dishes) {
             FoodSource(
                 mode = flowOf(if (hasNorm) FoodMode.NORM else FoodMode.PLAIN),
                 plainMeals = flowOf(plain),
                 norms = flowOf(listOfNotNull(norm)),
                 mealLists = flowOf(if (hasNorm) listOf(mealList) else emptyList()),
+                products = flowOf(products),
+                dishes = flowOf(dishes),
                 day = { date ->
                     flowOf(
                         when {
@@ -625,6 +632,81 @@ class FoodScreenshotTest {
                 FoodState().apply {
                     openAdd(today, "Обед")
                     changeAddQuery("кимчи")
+                }
+            },
+        )
+    }
+
+    @Test
+    fun foodSearchOwnAndBuiltIn() = screenshots(
+        name = "food-search-own",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.BIG_FONT),
+    ) {
+        val products = remember {
+            listOf(
+                OwnProduct(
+                    id = "own:1",
+                    name = "Плесень сырная",
+                    nutrients = Nutrients(3530, 214, 287, 23),
+                    brand = "Heinz",
+                ),
+            )
+        }
+        val dishes = remember {
+            listOf(
+                Dish(
+                    id = "dish:1",
+                    name = "Плесень с орехами",
+                    totalWeight = null,
+                    parts = listOf(
+                        DishPart("own:1", "Плесень сырная Heinz", 1000, Nutrients(3530, 214, 287, 23)),
+                    ),
+                ),
+            )
+        }
+        AddContent(
+            day = emptyDay(today),
+            previous = null,
+            products = products,
+            dishes = dishes,
+            stateFactory = {
+                FoodState().apply {
+                    openAdd(today, "Обед")
+                    changeAddQuery("плесень")
+                }
+            },
+        )
+    }
+
+    @Test
+    fun foodSearchTwoBrands() = screenshots(
+        name = "food-search-two-brands",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW),
+    ) {
+        val products = remember {
+            listOf(
+                OwnProduct(
+                    id = "own:1",
+                    name = "Кетчуп",
+                    nutrients = Nutrients(1010, 10, 1, 274),
+                    brand = "Heinz",
+                ),
+                OwnProduct(
+                    id = "own:2",
+                    name = "Кетчуп",
+                    nutrients = Nutrients(850, 8, 0, 220),
+                    brand = "Махеевъ",
+                ),
+            )
+        }
+        AddContent(
+            day = emptyDay(today),
+            previous = null,
+            products = products,
+            stateFactory = {
+                FoodState().apply {
+                    openAdd(today, "Обед")
+                    changeAddQuery("кетчуп")
                 }
             },
         )

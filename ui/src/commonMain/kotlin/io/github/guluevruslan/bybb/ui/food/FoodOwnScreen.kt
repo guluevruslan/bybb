@@ -25,6 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,13 +36,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,6 +54,7 @@ import io.github.guluevruslan.bybb.data.Recalculate
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.BybbTextField
 import io.github.guluevruslan.bybb.ui.components.ChoiceChip
 import io.github.guluevruslan.bybb.ui.components.InfoButton
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
@@ -73,6 +79,7 @@ internal fun HeadingField(
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
+    val focusManager = LocalFocusManager.current
     val style = TextStyle(
         fontFamily = typography.headingFont,
         fontWeight = FontWeight.W800,
@@ -86,6 +93,9 @@ internal fun HeadingField(
             .fillMaxWidth()
             .semantics { contentDescription = placeholder },
         textStyle = style.copy(color = colors.text),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
         cursorBrush = SolidColor(colors.primaryText),
         decorationBox = { innerTextField ->
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -272,6 +282,7 @@ internal fun FoodProductScreen(
     view: OwnProductView,
     onBack: () -> Unit,
     onName: (String) -> Unit,
+    onBrand: (String) -> Unit,
     onKcal: (String) -> Unit,
     onKcalStep: (Int) -> Unit,
     onProtein: (String) -> Unit,
@@ -314,6 +325,12 @@ internal fun FoodProductScreen(
                     value = view.name,
                     onValueChange = onName,
                     placeholder = view.namePlaceholder,
+                )
+                BybbTextField(
+                    value = view.brand,
+                    onValueChange = onBrand,
+                    placeholder = view.brandPlaceholder,
+                    label = view.brandLabel,
                 )
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -534,14 +551,24 @@ private fun DishPartRow(
             .padding(vertical = 5.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        val mark = part.mark
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (mark != null) {
+                        Modifier.semantics { contentDescription = mark }
+                    } else {
+                        Modifier
+                    },
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = part.title,
+                OwnMarkedTitle(
+                    title = part.title,
+                    mark = mark,
                     style = TextStyle(
                         fontFamily = BybbTheme.typography.bodyFont,
                         fontWeight = FontWeight.W600,
@@ -831,18 +858,27 @@ internal fun OwnPartSearchSheet(
         }
         Column(modifier = Modifier.fillMaxWidth()) {
             for (row in view.rows) {
+                val mark = row.mark
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 60.dp)
                             .clickable(role = Role.Button, onClick = { onPick(row) })
+                            .then(
+                                if (mark != null) {
+                                    Modifier.semantics { contentDescription = mark }
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = row.title,
+                            OwnMarkedTitle(
+                                title = row.title,
+                                mark = mark,
                                 style = TextStyle(
                                     fontFamily = typography.bodyFont,
                                     fontWeight = FontWeight.W600,

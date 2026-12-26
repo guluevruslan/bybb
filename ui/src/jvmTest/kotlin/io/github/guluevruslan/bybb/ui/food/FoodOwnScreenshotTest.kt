@@ -147,6 +147,23 @@ class FoodOwnScreenshotTest {
     }
 
     @Test
+    fun foodProductBrand() = screenshots(
+        name = "food-product-brand",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.BIG_FONT),
+    ) {
+        val branded = OwnProduct(
+            id = "own:3",
+            name = "Кетчуп",
+            nutrients = Nutrients(1010, 10, 1, 274),
+            brand = "Heinz",
+        )
+        val state = remember {
+            FoodState().apply { openOwnProductEdit(branded, "ru") }
+        }
+        OwnContent(state = state, products = listOf(branded))
+    }
+
+    @Test
     fun foodProductPlain() = screenshots(
         name = "food-product-plain",
         screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.BIG_FONT),

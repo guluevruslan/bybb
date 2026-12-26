@@ -35,6 +35,7 @@ data class OwnProduct(
     val name: String,
     val nutrients: Nutrients,
     val archived: Boolean = false,
+    val brand: String? = null,
 )
 
 data class DishPart(
@@ -505,6 +506,7 @@ private fun FoodProductEntity.toOwnProductOrNull(): OwnProduct? {
         name = name,
         nutrients = nutrients,
         archived = archived,
+        brand = cleanBrand(brand),
     )
 }
 
@@ -655,8 +657,12 @@ private fun OwnProduct.toProductEntity(id: String): FoodProductEntity {
         fat = nutrients.fat,
         carbs = nutrients.carbs,
         archived = archived,
+        brand = cleanBrand(brand),
     )
 }
+
+private fun cleanBrand(brand: String?): String? =
+    brand?.trim()?.takeIf { it.isNotEmpty() }
 
 private fun Dish.requireWeightFits() {
     val coreParts = parts.map { CoreDishPart(it.nutrients, it.amount) }

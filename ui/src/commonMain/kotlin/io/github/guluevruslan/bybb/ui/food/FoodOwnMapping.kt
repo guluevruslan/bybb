@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.ui.food
 
 import io.github.guluevruslan.bybb.core.food.Eaten
+import io.github.guluevruslan.bybb.core.food.FoodBase
 import io.github.guluevruslan.bybb.core.food.FoodEntry
 import io.github.guluevruslan.bybb.core.food.FoodUnit
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
@@ -37,6 +38,9 @@ data class OwnProductView(
     val parentTitle: String,
     val namePlaceholder: String,
     val name: String,
+    val brandLabel: String,
+    val brandPlaceholder: String,
+    val brand: String,
     val plain: Boolean,
     val sectionTitle: String,
     val sideChips: List<OwnSideChip>,
@@ -63,6 +67,7 @@ data class OwnDishPartView(
     val moreLabel: String,
     val inputLabel: String,
     val removeLabel: String,
+    val mark: String? = null,
 )
 
 /** Everything the dish editor shows. */
@@ -91,6 +96,7 @@ data class OwnSearchRow(
     val ref: String,
     val title: String,
     val subtitle: String,
+    val mark: String? = null,
 )
 
 /** The product search sheet of a dish. */
@@ -149,6 +155,30 @@ data class RecalcView(
 
 /** The weight of 100 g in tenths of a gram. */
 private const val PER_100_G = 1000
+
+/** True when [ref] is an own product or an own dish rather than a built-in product. */
+internal fun isOwnFoodRef(ref: String?): Boolean =
+    !ref.isNullOrEmpty() && FoodBase.find(ref) == null
+
+/** What a screen reader says for the mark of an own food, or null for a built-in food. */
+fun ownFoodMark(own: Boolean, dish: Boolean, language: String): String? {
+    if (!own) return null
+    val ru = isRussian(language)
+    return when {
+        dish -> if (ru) "своё блюдо" else "own dish"
+        else -> if (ru) "свой продукт" else "own product"
+    }
+}
+
+/** The name of the food the editor edits, with the brand of a product. */
+fun ownDisplayName(editor: OwnEditor, language: String): String = when (editor.kind) {
+    OwnKind.PRODUCT -> foodDisplayName(
+        editor.name,
+        editor.brand.trim().takeIf { it.isNotEmpty() },
+        language,
+    )
+    OwnKind.DISH -> editor.name.trim().ifEmpty { untitledFood(language) }
+}
 
 private fun gramsUnit(language: String): String = if (isRussian(language)) "г" else "g"
 
@@ -230,6 +260,9 @@ fun ownProductView(
         parentTitle = ownParentTitle(editor, language, waitingDish),
         namePlaceholder = if (ru) "Название продукта" else "Product name",
         name = editor.name,
+        brandLabel = if (ru) "Бренд" else "Brand",
+        brandPlaceholder = if (ru) "Необязательно, например Heinz" else "Optional, for example Heinz",
+        brand = editor.brand,
         plain = editor.plain,
         sectionTitle = if (ru) "На 100 г" else "Per 100 g",
         sideChips = listOf(
@@ -323,6 +356,7 @@ fun ownDishView(editor: OwnEditor, language: String): OwnDishView {
             moreLabel = "${part.title}: ${if (ru) "больше" else "more"}",
             inputLabel = "${part.title}, ${if (ru) "число" else "number"}",
             removeLabel = if (ru) "Убрать: ${part.title}" else "Remove: ${part.title}",
+            mark = ownFoodMark(isOwnFoodRef(part.ref), dish = false, language = language),
         )
     }
     val dishWeight = values.weightValue
@@ -487,6 +521,7 @@ fun ownSearchRows(results: List<FoodEntry>, language: String): List<OwnSearchRow
             language = language,
             hasNorm = false,
         ),
+        mark = ownFoodMark(entry.own, entry.dish != null, language),
     )
 }
 
@@ -547,7 +582,11 @@ fun mineRows(products: List<OwnProduct>, dishes: List<Dish>, language: String): 
         rows += MineRow(
             id = product.id,
             kind = OwnKind.PRODUCT,
-            title = product.name,
+            title = foodDisplayName(
+                product.name,
+                product.brand?.trim()?.takeIf { it.isNotEmpty() },
+                language,
+            ),
             subtitle = productRowSubtitle(product.nutrients, language),
         )
     }
@@ -664,8 +703,8 @@ fun ownUnsavedSubtitle(editor: OwnEditor, language: String): String {
         OwnKind.PRODUCT -> if (ru) "Продукт" else "Product"
         OwnKind.DISH -> if (ru) "Блюдо" else "Dish"
     }
-    val name = editor.name.trim().ifEmpty { untitledFood(language) }
-    return "$kind: $name"
+    val shown = ownDisplayName(editor, language)
+    return "$kind: $shown"
 }
 
 /** A short line about what is missing when the editor cannot be saved, or null when it can. */

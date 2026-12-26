@@ -1251,6 +1251,71 @@ class FoodRepositoryTest {
         }
     }
 
+    @Test
+    fun productBrandIsSavedChangedAndBlankReadsAsNull() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val nutrients = Nutrients(1010, 10, 1, 274)
+            val id = repo.saveProduct(
+                OwnProduct(name = "Кетчуп", brand = "  Heinz  ", nutrients = nutrients),
+            )
+            assertEquals("Heinz", repo.products.first().single().brand)
+
+            repo.updateProduct(
+                OwnProduct(id = id, name = "Кетчуп", brand = "Махеевъ", nutrients = nutrients),
+                Recalculate.NOT,
+                today,
+            )
+            assertEquals("Махеевъ", repo.products.first().single().brand)
+
+            // Changing only the brand does not touch past entries.
+            val entryId = repo.add(
+                today,
+                "Lunch",
+                FoodToLog(
+                    foodRef = id,
+                    name = "Кетчуп",
+                    state = "Heinz",
+                    amount = 1000,
+                    nutrients = nutrients,
+                ),
+            )
+            repo.updateProduct(
+                OwnProduct(id = id, name = "Кетчуп", brand = "Махеевъ", nutrients = nutrients),
+                Recalculate.ALL,
+                today,
+            )
+            val entry = repo.day(today).first().entries.single()
+            assertEquals(entryId, entry.id)
+            assertEquals("Кетчуп", entry.name)
+            assertEquals("Heinz", entry.state)
+
+            // A blank brand is stored and read as null.
+            repo.updateProduct(
+                OwnProduct(id = id, name = "Кетчуп", brand = "   ", nutrients = nutrients),
+                Recalculate.NOT,
+                today,
+            )
+            assertNull(repo.products.first().single().brand)
+
+            db.foodDao().insertProduct(
+                FoodProductEntity(
+                    id = "own:blank",
+                    name = "Соус",
+                    kcal = nutrients.kcal,
+                    protein = nutrients.protein,
+                    fat = nutrients.fat,
+                    carbs = nutrients.carbs,
+                    brand = "  ",
+                ),
+            )
+            assertNull(repo.products.first().first { it.id == "own:blank" }.brand)
+        } finally {
+            db.close()
+        }
+    }
+
     private suspend fun nutrientsOn(repo: FoodRepository, day: LocalDate): Nutrients =
         assertNotNull(repo.day(day).first().entries.single().nutrients)
 }

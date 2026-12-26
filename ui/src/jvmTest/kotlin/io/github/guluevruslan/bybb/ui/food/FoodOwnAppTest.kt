@@ -1516,6 +1516,104 @@ class FoodOwnAppTest {
         }
     }
 
+    @Test
+    fun ownProductWithBrandIsLoggedShownFoundAndAddedToADish(): Unit = withLocale(ru) {
+        val food = FakeOwn()
+        food.normsFlow.value = listOf(usualNorm)
+        food.mealListsFlow.value = listOf(usualMealList)
+        val state = FoodState(screen = FoodScreen.DIARY).apply { openAdd(today, "Завтрак") }
+        val h = Harness(food, state)
+        try {
+            h.waitForDesc("Поиск еды")
+            h.clickText("Свой продукт")
+            h.waitForDesc("Название продукта")
+            h.setField("Название продукта", "Кетчуп")
+            h.waitForText("Необязательно, например Heinz")
+            h.waitForDesc("Бренд")
+            h.setField("Бренд", "Heinz")
+            h.setField("Белки, число", "1")
+            h.setField("Жиры, число", "0")
+            h.setField("Углеводы, число", "27")
+            h.waitForText("112\u00A0ккал")
+            h.clickText("Сохранить")
+            h.waitUntil { food.calls.size == 2 }
+            assertEquals(
+                listOf(
+                    "saveProduct:Кетчуп:1120:10:0:270",
+                    "add:Завтрак:own:1:1000:Кетчуп",
+                ),
+                food.calls,
+            )
+            assertEquals("Heinz", food.productsFlow.value.single().brand)
+            assertEquals("Heinz", food.flowFor(today).value.entries.single().state)
+            h.waitUntil { h.messages.isNotEmpty() }
+            assertEquals("Добавлено в Завтрак: Кетчуп Heinz, 100\u00A0г", h.messages.last())
+            h.waitUntil { state.own == null }
+
+            // "Already recorded" shows the brand and the own mark.
+            h.waitForText("Уже записано")
+            h.waitForTextContaining("Кетчуп Heinz")
+            h.waitUntil {
+                h.scene.dnodes().any {
+                    it.dtext().contains("Кетчуп Heinz") &&
+                        it.ddesc() == "свой продукт" &&
+                        visible(it)
+                }
+            }
+
+            // The diary line shows the brand without the mark.
+            h.clickClickableContaining("Готово")
+            h.waitUntil { state.addTarget == null }
+            h.waitForTextContaining("Завтрак")
+            h.clickClickableContaining("Завтрак")
+            h.waitForTextContaining("Кетчуп Heinz")
+            assertTrue(
+                h.scene.dnodes().none { it.ddesc() == "свой продукт" && visible(it) },
+                "The diary line itself has no own mark",
+            )
+
+            // The search by the brand finds it and marks the row.
+            state.openAdd(today, "Обед")
+            h.waitForDesc("Поиск еды")
+            h.setField("Поиск еды", "heinz")
+            h.waitForTextContaining("Кетчуп Heinz")
+            assertTrue(
+                h.scene.dnodes().any {
+                    it.dtext().contains("Кетчуп Heinz") &&
+                        it.ddesc() == "свой продукт" &&
+                        visible(it)
+                },
+            )
+
+            // A built-in product found by a word has no own mark.
+            h.setField("Поиск еды", "яйцо")
+            h.waitForTextContaining("Яйцо варёное")
+            assertTrue(
+                h.scene.dnodes().none { it.ddesc() == "свой продукт" && visible(it) },
+                "Built-in rows have no own mark",
+            )
+
+            // The product with the brand can be added to a dish.
+            h.setField("Поиск еды", "")
+            h.waitForText("Своё блюдо")
+            h.clickText("Своё блюдо")
+            h.waitForDesc("Название блюда")
+            h.setField("Название блюда", "Соус")
+            h.clickText("Продукт")
+            h.waitForDesc("Поиск продукта")
+            h.setField("Поиск продукта", "heinz")
+            h.waitForTextContaining("Кетчуп Heinz")
+            h.clickClickableContaining("Кетчуп Heinz")
+            h.waitForDesc("Кетчуп Heinz, число")
+            h.waitUntil {
+                h.scene.dnodes().any { it.ddesc() == "свой продукт" && visible(it) }
+            }
+            assertEquals("Кетчуп Heinz", state.own?.parts?.single()?.title)
+        } finally {
+            h.close()
+        }
+    }
+
     private fun ImageComposeScene.dnodes(): List<SemanticsNode> {
         val result = mutableListOf<SemanticsNode>()
         fun visit(node: SemanticsNode) {

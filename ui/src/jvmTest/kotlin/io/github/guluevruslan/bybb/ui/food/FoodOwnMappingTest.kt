@@ -760,4 +760,52 @@ class FoodOwnMappingTest {
             addedToMealText("Breakfast", "Curd", 2000, "en"),
         )
     }
+
+    @Test
+    fun brandIsShownInTheEditorMineRowsAndSearchRowsWithTheOwnMark() {
+        val branded = OwnProduct(
+            id = "own:1",
+            name = "Кетчуп",
+            nutrients = Nutrients(1010, 10, 1, 274),
+            brand = "Heinz",
+        )
+        val editor = ownProductEditor(branded, "ru")
+        assertEquals("Heinz", editor.brand)
+        assertEquals("Heinz", editor.original?.brand)
+        val ruView = ownProductView(editor, "ru")
+        assertEquals("Бренд", ruView.brandLabel)
+        assertEquals("Необязательно, например Heinz", ruView.brandPlaceholder)
+        assertEquals("Heinz", ruView.brand)
+        val enView = ownProductView(editor, "en")
+        assertEquals("Brand", enView.brandLabel)
+        assertEquals("Optional, for example Heinz", enView.brandPlaceholder)
+        assertEquals("Продукт: Кетчуп Heinz", ownUnsavedSubtitle(editor, "ru"))
+        assertEquals("Product: Кетчуп Heinz", ownUnsavedSubtitle(editor, "en"))
+        assertEquals("Кетчуп Heinz", ownDisplayName(editor, "ru"))
+
+        val rows = mineRows(listOf(branded), emptyList(), "ru")
+        assertEquals("Кетчуп Heinz", rows.single().title)
+
+        val entries = foodEntries("ru", listOf(branded), emptyList())
+        val ownRow = ownSearchRows(entries.filter { it.ref == "own:1" }, "ru").single()
+        assertEquals("Кетчуп Heinz", ownRow.title)
+        assertEquals("свой продукт", ownRow.mark)
+        val builtInRow = ownSearchRows(entries.filter { it.ref == "ketchup" }, "ru").single()
+        assertEquals("Кетчуп", builtInRow.title)
+        assertNull(builtInRow.mark)
+
+        // Dish parts take the mark from their reference.
+        val dish = Dish(
+            id = "dish:1",
+            name = "Соус",
+            totalWeight = null,
+            parts = listOf(
+                DishPart("own:1", "Кетчуп Heinz", 500, Nutrients(1010, 10, 1, 274)),
+                DishPart("ketchup", "Кетчуп", 500, Nutrients(1010, 10, 1, 274)),
+            ),
+        )
+        val dishView = ownDishView(ownDishEditor(dish, "ru"), "ru")
+        assertEquals("свой продукт", dishView.parts[0].mark)
+        assertNull(dishView.parts[1].mark)
+    }
 }
