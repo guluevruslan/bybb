@@ -132,7 +132,7 @@ mailbox made by the user, never a personal one.
 pill is today's. The page shows the pack with taken, unmarked, coming and empty pills and the date of the next pack. For an unmarked pill
 the app only asks whether it was taken or skipped and points to the leaflet and the doctor.
 
-**Reminders** are to be discussed with the user separately. The draft: as for workouts, plus "Repeat until marked" every 30 or 60 minutes or an own interval (user), quiet
+**Reminders** are to be discussed with the user separately. The draft: as for workouts, plus "Repeat until marked" every 30 or 60 minutes or an own interval in steps of 15 minutes, at least 15 (user), quiet
 hours at night, the name hidden on the lock screen, and "Taken", "In 30 minutes", "Skip" in the notification.
 
 ## Nutrition, draft
