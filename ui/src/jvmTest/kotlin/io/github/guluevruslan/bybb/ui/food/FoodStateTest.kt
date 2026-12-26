@@ -361,7 +361,7 @@ class FoodStateTest {
         assertNull(restored.stats)
         assertEquals(FoodScreen.DIARY, restored.screen)
 
-        val oldValues = (saved as List<*>).dropLast(2)
+        val oldValues = (saved as List<*>).take(23)
         val old = assertNotNull(FoodState.Saver.restore(oldValues))
         assertNull(old.stats)
         assertEquals(FoodCalendarUi(), old.foodCalendar)

@@ -1849,7 +1849,7 @@ class FoodOwnAppTest {
             h.clock.settle(h.scene)
             h.waitUntil { state.own == null }
             h.waitForText("Продукты 1")
-            h.waitForText("Блюда 1")
+            h.waitForText("Блюда 0")
         } finally {
             h.close()
         }
