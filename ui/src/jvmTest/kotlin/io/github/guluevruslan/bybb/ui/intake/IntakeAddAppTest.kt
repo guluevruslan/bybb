@@ -522,11 +522,16 @@ class IntakeAddAppTest {
             h.waitUntil { h.state.intake.page == IntakePage.ADD }
             h.settle()
 
-            // Birth control opens only the message for now.
+            // Birth control opens the scheme page.
             h.clickRowPrefix("Противозачаточные Готовые")
-            h.waitUntil { h.scene.hasText("Этот экран ещё не готов") }
-            repeat(220) { h.clock.render(h.scene) }
-            h.waitUntil { !h.scene.hasText("Этот экран ещё не готов") }
+            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
+            h.settle()
+            assertEquals(IntakeKind.CONTRACEPTIVE, h.state.intake.editor?.kind)
+            assertTrue(h.scene.hasText("Схема"))
+            assertTrue(h.scene.hasTextPrefix("21 + 7 дней перерыва"))
+            h.clickText("Что добавить")
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
 
             // Search offers supplement and medicine with the trimmed typed name.
             h.setText("Название", "  Аспирин  ")

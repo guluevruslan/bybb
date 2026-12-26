@@ -291,6 +291,7 @@ data class IntakeSheetView(
     val hasMark: Boolean,
     val skipAmountMilli: Int,
     val pill: PillOfPack?,
+    val missedCard: Boolean = false,
 )
 
 internal fun formatLongDate(day: LocalDate, language: String): String =
@@ -437,5 +438,6 @@ fun intakeSheetView(
         hasMark = hasMark,
         skipAmountMilli = skipAmount,
         pill = pill,
+        missedCard = pill != null && line?.mark == IntakeMark.SKIPPED,
     )
 }
