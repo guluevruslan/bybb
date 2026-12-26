@@ -2,7 +2,11 @@ package io.github.guluevruslan.bybb.ui.food
 
 import io.github.guluevruslan.bybb.core.food.DishPart as CoreDishPart
 import io.github.guluevruslan.bybb.core.food.FoodLimits
+import io.github.guluevruslan.bybb.core.food.FoodUnit
+import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.Nutrients
+import io.github.guluevruslan.bybb.core.food.amountOf
+import io.github.guluevruslan.bybb.core.food.countOf
 import io.github.guluevruslan.bybb.core.food.dishNutrients
 import io.github.guluevruslan.bybb.core.food.dishWeightFits
 import io.github.guluevruslan.bybb.data.Dish
@@ -20,12 +24,14 @@ enum class OwnKind {
 /** The longest name of a product or a dish. */
 const val OWN_NAME_MAX = 60
 
-/** One product in a dish editor with its raw amount. */
+/** One product in a dish editor with its raw amount and unit (null = grams). */
 data class OwnPart(
     val ref: String,
     val title: String,
     val nutrients: Nutrients,
     val amountText: String,
+    val unit: FoodUnitKind? = null,
+    val units: List<FoodUnit> = listOf(FoodUnit.GRAM),
 )
 
 /** A part of a saved dish. */
@@ -34,6 +40,7 @@ data class OwnSnapshotPart(
     val title: String,
     val nutrients: Nutrients,
     val amount: Int,
+    val unit: FoodUnitKind? = null,
 )
 
 /** What an existing product or dish looked like when its editor opened. */
@@ -69,6 +76,7 @@ data class OwnEditor(
     val fatText: String = "",
     val carbsText: String = "",
     val parts: List<OwnPart> = emptyList(),
+    val focusPart: Int? = null,
     val weightText: String = "",
     val searchOpen: Boolean = false,
     val searchQuery: String = "",
@@ -151,11 +159,34 @@ fun stepMacro100Text(text: String, direction: Int, language: String): String {
     return formatTenths(next, language)
 }
 
-/** The sum of the parsed amounts of [parts] in tenths, or null when a part is invalid. */
+/** Cleans the typed amount of [part]: grams keep one decimal, natural units keep two. */
+fun cleanOwnPartInput(part: OwnPart, text: String): String =
+    if (ownPartUnitKind(part) == FoodUnitKind.GRAM) cleanOwnInput(text) else cleanDecimalInput(text)
+
+/** The unit of [part] when its product still has it, otherwise grams. */
+fun ownPartUnitKind(part: OwnPart): FoodUnitKind {
+    val requested = part.unit?.takeIf { it != FoodUnitKind.GRAM } ?: return FoodUnitKind.GRAM
+    return if (part.units.any { it.kind == requested }) requested else FoodUnitKind.GRAM
+}
+
+/** The weight of one unit of [part], or a gram when the unit is missing. */
+fun ownPartUnit(part: OwnPart): FoodUnit =
+    part.units.firstOrNull { it.kind == ownPartUnitKind(part) } ?: FoodUnit.GRAM
+
+/** The weight of [part] in tenths of a gram, or null when its amount is empty or invalid. */
+fun ownPartWeight(part: OwnPart): Int? {
+    if (part.amountText.isBlank()) return null
+    val kind = ownPartUnitKind(part)
+    if (kind == FoodUnitKind.GRAM) return parseGramText(part.amountText)
+    val count = parseFoodCount(part.amountText)?.takeIf { it > 0 } ?: return null
+    return amountOf(ownPartUnit(part), count)
+}
+
+/** The sum of the parsed amounts of [parts] in tenths, or null when a part is invalid or empty. */
 fun ownPartsSum(parts: List<OwnPart>): Int? {
     var sum = 0
     for (part in parts) {
-        val amount = parseGramText(part.amountText) ?: return null
+        val amount = ownPartWeight(part) ?: return null
         sum += amount
     }
     return sum
@@ -231,12 +262,13 @@ fun ownDishValues(editor: OwnEditor): OwnDishValues {
     val snapshots = mutableListOf<OwnSnapshotPart>()
     var partsOk = editor.parts.isNotEmpty()
     for (part in editor.parts) {
-        val amount = parseGramText(part.amountText)
+        val amount = ownPartWeight(part)
         if (amount == null) {
             partsOk = false
             break
         }
-        snapshots += OwnSnapshotPart(part.ref, part.title, part.nutrients, amount)
+        val unit = ownPartUnitKind(part).takeIf { it != FoodUnitKind.GRAM }
+        snapshots += OwnSnapshotPart(part.ref, part.title, part.nutrients, amount, unit)
     }
     val weightText = editor.weightText.trim()
     val override = if (weightText.isEmpty()) null else parseGramText(weightText)
@@ -312,6 +344,7 @@ fun ownDishOriginal(dish: Dish): OwnOriginal {
                 title = part.name,
                 nutrients = part.nutrients,
                 amount = part.amount,
+                unit = part.unit?.takeIf { it != FoodUnitKind.GRAM },
             )
         },
         nutrients = nutrients,
@@ -343,14 +376,47 @@ fun newOwnDishEditor(target: FoodAddTarget?, name: String): OwnEditor =
         name = name.take(OWN_NAME_MAX),
     )
 
-/** The editor of an existing dish. */
-fun ownDishEditor(dish: Dish, language: String): OwnEditor {
+private fun dishPartUnits(ref: String, unitsByRef: Map<String, List<FoodUnit>>): List<FoodUnit> {
+    val provided = unitsByRef[ref].orEmpty()
+    return when {
+        provided.isEmpty() -> listOf(FoodUnit.GRAM)
+        provided.any { it.kind == FoodUnitKind.GRAM } -> provided
+        else -> provided + FoodUnit.GRAM
+    }
+}
+
+private fun availablePartUnit(kind: FoodUnitKind?, units: List<FoodUnit>): FoodUnitKind? =
+    kind?.takeIf { it != FoodUnitKind.GRAM }?.takeIf { requested -> units.any { it.kind == requested } }
+
+/** The editor of an existing dish. [unitsByRef] are the units of the products today. */
+fun ownDishEditor(
+    dish: Dish,
+    language: String,
+    unitsByRef: Map<String, List<FoodUnit>> = emptyMap(),
+): OwnEditor {
     val parts = dish.parts.map { part ->
+        val units = dishPartUnits(part.foodRef, unitsByRef)
+        val unit = availablePartUnit(part.unit, units)
+        val amountText = if (unit == null) {
+            formatTenths(part.amount, language)
+        } else {
+            val foodUnit = units.first { it.kind == unit }
+            formatFoodCount(countOf(foodUnit, part.amount), language)
+        }
         OwnPart(
             ref = part.foodRef,
             title = part.name,
             nutrients = part.nutrients,
-            amountText = formatTenths(part.amount, language),
+            amountText = amountText,
+            unit = unit,
+            units = units,
+        )
+    }
+    val original = ownDishOriginal(dish).let { orig ->
+        orig.copy(
+            parts = orig.parts.map { part ->
+                part.copy(unit = availablePartUnit(part.unit, dishPartUnits(part.ref, unitsByRef)))
+            },
         )
     }
     return OwnEditor(
@@ -359,7 +425,7 @@ fun ownDishEditor(dish: Dish, language: String): OwnEditor {
         name = dish.name,
         parts = parts,
         weightText = dish.totalWeight?.let { formatTenths(it, language) }.orEmpty(),
-        original = ownDishOriginal(dish),
+        original = original,
     )
 }
 
@@ -396,7 +462,9 @@ fun ownDirty(editor: OwnEditor): Boolean {
                 val part = editor.parts[index]
                 val saved = original.parts[index]
                 if (part.ref != saved.ref) return true
-                if (parseGramText(part.amountText) != saved.amount) return true
+                val unit = ownPartUnitKind(part).takeIf { it != FoodUnitKind.GRAM }
+                if (unit != saved.unit?.takeIf { it != FoodUnitKind.GRAM }) return true
+                if (ownPartWeight(part) != saved.amount) return true
             }
             if (editor.weightText.isBlank()) {
                 original.totalWeight != null
@@ -436,6 +504,7 @@ fun ownDishFrom(editor: OwnEditor, values: OwnDishValues): Dish = Dish(
             name = part.title,
             amount = part.amount,
             nutrients = part.nutrients,
+            unit = part.unit?.takeIf { it != FoodUnitKind.GRAM },
         )
     },
 )

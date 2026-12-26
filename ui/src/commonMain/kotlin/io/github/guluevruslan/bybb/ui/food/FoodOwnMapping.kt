@@ -54,6 +54,9 @@ data class OwnDishPartView(
     val title: String,
     val kcalText: String,
     val value: String,
+    val suffix: String,
+    val chips: List<AmountChip>,
+    val focus: Boolean,
     val lessLabel: String,
     val moreLabel: String,
     val inputLabel: String,
@@ -261,12 +264,35 @@ fun ownDishView(editor: OwnEditor, language: String): OwnDishView {
         placeholder = sumText.ifEmpty { "0" },
     )
     val parts = editor.parts.mapIndexed { index, part ->
-        val amount = parseGramText(part.amountText)
+        val weight = ownPartWeight(part)
+        val kind = ownPartUnitKind(part)
+        val kcalLine = weight?.let { kcalText(eaten(part.nutrients, it).kcalRounded(), language) }.orEmpty()
+        val detail = if (weight != null && kind != FoodUnitKind.GRAM) {
+            "${gramsText(weight, language)}, $kcalLine"
+        } else {
+            kcalLine
+        }
+        val natural = part.units.filter { it.kind != FoodUnitKind.GRAM }
+        val gram = part.units.firstOrNull { it.kind == FoodUnitKind.GRAM } ?: FoodUnit.GRAM
+        val chips = if (natural.isEmpty()) {
+            emptyList()
+        } else {
+            (natural + gram).map { unit ->
+                AmountChip(
+                    kind = unit.kind,
+                    label = amountChipLabel(unit, language),
+                    selected = unit.kind == kind,
+                )
+            }
+        }
         OwnDishPartView(
             index = index,
             title = part.title,
-            kcalText = if (amount == null) "" else kcalText(eaten(part.nutrients, amount).kcalRounded(), language),
+            kcalText = detail,
             value = part.amountText,
+            suffix = foodUnitLabel(kind, language),
+            chips = chips,
+            focus = editor.focusPart == index,
             lessLabel = "${part.title}: ${if (ru) "меньше" else "less"}",
             moreLabel = "${part.title}: ${if (ru) "больше" else "more"}",
             inputLabel = "${part.title}, ${if (ru) "число" else "number"}",
@@ -553,6 +579,10 @@ fun ownSaveBlocker(editor: OwnEditor, language: String): String? {
                     if (ru) "Укажите название" else "Enter a name"
                 editor.parts.isEmpty() ->
                     if (ru) "Добавьте продукты" else "Add products"
+                editor.parts.any { it.amountText.isBlank() } -> {
+                    val title = editor.parts.first { it.amountText.isBlank() }.title
+                    if (ru) "Укажите вес: $title" else "Enter the weight: $title"
+                }
                 values.parts.isEmpty() ->
                     if (ru) "Проверьте вес продуктов" else "Check the product amounts"
                 editor.weightText.isNotBlank() && parseGramText(editor.weightText) == null ->

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "d93821ff0055285609f29fa840c1882c",
+    "identityHash": "9d3ca01f18b296e0a9cb604edaf813da",
     "entities": [
       {
         "tableName": "exercise",
@@ -757,7 +757,7 @@
       },
       {
         "tableName": "food_dish_part",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`dish_id` TEXT NOT NULL, `position` INTEGER NOT NULL, `food_ref` TEXT NOT NULL, `name` TEXT NOT NULL, `amount` INTEGER NOT NULL, `kcal` INTEGER NOT NULL, `protein` INTEGER, `fat` INTEGER, `carbs` INTEGER, PRIMARY KEY(`dish_id`, `position`), FOREIGN KEY(`dish_id`) REFERENCES `food_dish`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`dish_id` TEXT NOT NULL, `position` INTEGER NOT NULL, `food_ref` TEXT NOT NULL, `name` TEXT NOT NULL, `amount` INTEGER NOT NULL, `kcal` INTEGER NOT NULL, `protein` INTEGER, `fat` INTEGER, `carbs` INTEGER, `unit` TEXT, PRIMARY KEY(`dish_id`, `position`), FOREIGN KEY(`dish_id`) REFERENCES `food_dish`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "dishId",
@@ -809,6 +809,11 @@
             "fieldPath": "carbs",
             "columnName": "carbs",
             "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "unit",
+            "columnName": "unit",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -1210,7 +1215,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd93821ff0055285609f29fa840c1882c')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9d3ca01f18b296e0a9cb604edaf813da')"
     ]
   }
 }

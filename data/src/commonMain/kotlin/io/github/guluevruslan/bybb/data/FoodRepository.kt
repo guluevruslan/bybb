@@ -41,6 +41,7 @@ data class DishPart(
     val name: String,
     val amount: Int,
     val nutrients: Nutrients,
+    val unit: FoodUnitKind? = null,
 )
 
 /** A dish; [totalWeight] is the weight of the cooked dish in tenths of a gram, null = sum of parts. */
@@ -461,6 +462,7 @@ private fun FoodDishEntity.toDishOrNull(parts: List<FoodDishPartEntity>): Dish? 
             name = part.name,
             amount = part.amount,
             nutrients = nutrients,
+            unit = unitFromStored(part.unit),
         )
     }
     if (mapped.isEmpty()) return null
@@ -609,6 +611,7 @@ private fun Dish.toEntities(id: String): Pair<FoodDishEntity, List<FoodDishPartE
             protein = part.nutrients.protein,
             fat = part.nutrients.fat,
             carbs = part.nutrients.carbs,
+            unit = unitToStored(part.unit),
         )
     }
     val entity = FoodDishEntity(

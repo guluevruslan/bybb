@@ -251,6 +251,76 @@ class FoodRepositoryTest {
     }
 
     @Test
+    fun dishPartKeepsUnitAndUnknownNameReadsAsGrams() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val dish = Dish(
+                name = "Omelette",
+                parts = listOf(
+                    DishPart("egg", "Egg", 500, egg, FoodUnitKind.PIECE),
+                    DishPart("oil", "Oil", 50, egg),
+                ),
+            )
+            repo.saveDish(dish)
+            val saved = repo.dishes.first().single()
+            assertEquals(FoodUnitKind.PIECE, saved.parts[0].unit)
+            assertNull(saved.parts[1].unit)
+            assertEquals(dish.nutrients, saved.nutrients)
+            assertEquals(listOf(500, 50), saved.parts.map { it.amount })
+
+            val dao = db.foodDao()
+            dao.insertDish(FoodDishEntity(id = "dish:raw", name = "Raw"))
+            dao.insertParts(
+                listOf(
+                    FoodDishPartEntity(
+                        dishId = "dish:raw",
+                        position = 0,
+                        foodRef = "egg",
+                        name = "Unknown",
+                        amount = 500,
+                        kcal = egg.kcal,
+                        protein = egg.protein,
+                        fat = egg.fat,
+                        carbs = egg.carbs,
+                        unit = "PORTION",
+                    ),
+                    FoodDishPartEntity(
+                        dishId = "dish:raw",
+                        position = 1,
+                        foodRef = "egg",
+                        name = "Grams name",
+                        amount = 500,
+                        kcal = egg.kcal,
+                        protein = egg.protein,
+                        fat = egg.fat,
+                        carbs = egg.carbs,
+                        unit = "GRAM",
+                    ),
+                    FoodDishPartEntity(
+                        dishId = "dish:raw",
+                        position = 2,
+                        foodRef = "egg",
+                        name = "Piece name",
+                        amount = 500,
+                        kcal = egg.kcal,
+                        protein = egg.protein,
+                        fat = egg.fat,
+                        carbs = egg.carbs,
+                        unit = "PIECE",
+                    ),
+                ),
+            )
+            val raw = repo.dishes.first().first { it.id == "dish:raw" }
+            assertNull(raw.parts[0].unit)
+            assertNull(raw.parts[1].unit)
+            assertEquals(FoodUnitKind.PIECE, raw.parts[2].unit)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun addNumbersStoresTotalsEntry() = runTest {
         val db = open()
         try {

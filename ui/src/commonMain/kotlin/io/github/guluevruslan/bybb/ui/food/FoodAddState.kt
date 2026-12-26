@@ -112,6 +112,7 @@ fun changeFoodUnit(
     language: String,
 ): String {
     if (from == to) return countText
+    if (countText.isBlank()) return ""
     val oldUnit = units.firstOrNull { it.kind == from } ?: FoodUnit.GRAM
     val newUnit = units.firstOrNull { it.kind == to } ?: FoodUnit.GRAM
     val count = parseFoodCount(countText)

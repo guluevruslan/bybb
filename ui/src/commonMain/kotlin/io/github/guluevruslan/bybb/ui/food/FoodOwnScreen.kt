@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,10 +28,16 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -38,10 +46,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.data.Recalculate
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.ChoiceChip
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
 import io.github.guluevruslan.bybb.ui.components.PillChip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
@@ -52,6 +62,7 @@ import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.food_nothing_found
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -386,6 +397,8 @@ internal fun FoodDishScreen(
     onName: (String) -> Unit,
     onPartAmount: (Int, String) -> Unit,
     onPartStep: (Int, Int) -> Unit,
+    onPartUnit: (Int, FoodUnitKind) -> Unit,
+    onPartFocused: (Int) -> Unit,
     onPartRemove: (Int) -> Unit,
     onAddProduct: () -> Unit,
     onWeight: (String) -> Unit,
@@ -429,60 +442,14 @@ internal fun FoodDishScreen(
                 ) {
                     SectionHeading(view.productsTitle)
                     for (part in view.parts) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 5.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = part.title,
-                                        style = TextStyle(
-                                            fontFamily = BybbTheme.typography.bodyFont,
-                                            fontWeight = FontWeight.W600,
-                                            fontSize = 16.sp,
-                                            lineHeight = 21.6.sp,
-                                        ),
-                                        color = colors.text,
-                                    )
-                                    if (part.kcalText.isNotEmpty()) {
-                                        Text(
-                                            text = part.kcalText,
-                                            style = TextStyle(
-                                                fontFamily = BybbTheme.typography.bodyFont,
-                                                fontWeight = FontWeight.W400,
-                                                fontSize = 13.sp,
-                                                lineHeight = 17.sp,
-                                            ),
-                                            color = colors.secondaryText,
-                                        )
-                                    }
-                                }
-                                RemovePartButton(
-                                    description = part.removeLabel,
-                                    onClick = { onPartRemove(part.index) },
-                                )
-                            }
-                            NumberStepper(
-                                label = null,
-                                labelHint = null,
-                                value = part.value,
-                                onValueChange = { text -> onPartAmount(part.index, text) },
-                                lessDescription = part.lessLabel,
-                                moreDescription = part.moreLabel,
-                                inputDescription = part.inputLabel,
-                                onLess = { onPartStep(part.index, -1) },
-                                onMore = { onPartStep(part.index, 1) },
-                                suffix = view.weight.suffix,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
+                        DishPartRow(
+                            part = part,
+                            onPartAmount = onPartAmount,
+                            onPartStep = onPartStep,
+                            onPartUnit = onPartUnit,
+                            onPartFocused = onPartFocused,
+                            onPartRemove = onPartRemove,
+                        )
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -521,6 +488,105 @@ internal fun FoodDishScreen(
             }
         }
         BottomAction(text = view.saveText, enabled = view.canSave, onSave = onSave)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DishPartRow(
+    part: OwnDishPartView,
+    onPartAmount: (Int, String) -> Unit,
+    onPartStep: (Int, Int) -> Unit,
+    onPartUnit: (Int, FoodUnitKind) -> Unit,
+    onPartFocused: (Int) -> Unit,
+    onPartRemove: (Int) -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val focusRequester = remember { FocusRequester() }
+    val bringRequester = remember { BringIntoViewRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(part.focus) {
+        if (part.focus) {
+            focusRequester.requestFocus()
+            scope.launch { bringRequester.bringIntoView() }
+            keyboard?.show()
+            onPartFocused(part.index)
+        }
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(bringRequester)
+            .padding(vertical = 5.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = part.title,
+                    style = TextStyle(
+                        fontFamily = BybbTheme.typography.bodyFont,
+                        fontWeight = FontWeight.W600,
+                        fontSize = 16.sp,
+                        lineHeight = 21.6.sp,
+                    ),
+                    color = colors.text,
+                )
+                if (part.kcalText.isNotEmpty()) {
+                    Text(
+                        text = part.kcalText,
+                        style = TextStyle(
+                            fontFamily = BybbTheme.typography.bodyFont,
+                            fontWeight = FontWeight.W400,
+                            fontSize = 13.sp,
+                            lineHeight = 17.sp,
+                        ),
+                        color = colors.secondaryText,
+                    )
+                }
+            }
+            RemovePartButton(
+                description = part.removeLabel,
+                onClick = { onPartRemove(part.index) },
+            )
+        }
+        if (part.chips.isNotEmpty()) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (chip in part.chips) {
+                    ChoiceChip(
+                        text = chip.label,
+                        selected = chip.selected,
+                        onClick = { onPartUnit(part.index, chip.kind) },
+                        minHeight = 48.dp,
+                        corner = 22.dp,
+                        horizontalPadding = 16.dp,
+                    )
+                }
+            }
+        }
+        NumberStepper(
+            label = null,
+            labelHint = null,
+            value = part.value,
+            onValueChange = { text -> onPartAmount(part.index, text) },
+            lessDescription = part.lessLabel,
+            moreDescription = part.moreLabel,
+            inputDescription = part.inputLabel,
+            onLess = { onPartStep(part.index, -1) },
+            onMore = { onPartStep(part.index, 1) },
+            suffix = part.suffix,
+            focusRequester = focusRequester,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

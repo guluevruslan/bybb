@@ -320,6 +320,14 @@ class FoodOwnAppTest {
         fun countDesc(description: String): Int =
             scene.dnodes().count { it.ddesc() == description && visible(it) }
 
+        fun isFocused(description: String): Boolean =
+            scene.dnodes().any { node ->
+                node.ddesc() == description &&
+                    visible(node) &&
+                    SemanticsProperties.Focused in node.config &&
+                    node.config[SemanticsProperties.Focused]
+            }
+
         fun isDisabled(text: String): Boolean {
             val node = scene.dnodes().firstOrNull { it.dtext() == text && visible(it) }
                 ?: error("Node '$text' was not found")
@@ -903,9 +911,11 @@ class FoodOwnAppTest {
             h.setField("Поиск продукта", "куриная грудка сырая")
             h.clickClickableContaining("Куриная грудка сырая")
             h.waitForDesc("Куриная грудка сырая, число")
-            assertEquals("100", h.fieldText("Куриная грудка сырая, число"))
-            h.waitForText("120\u00A0ккал")
+            assertEquals("", h.fieldText("Куриная грудка сырая, число"))
+            assertFalse(h.hasTextContaining("ккал"))
             assertEquals("", h.fieldText("Вес готового, число"))
+            h.setField("Куриная грудка сырая, число", "100")
+            h.waitForText("120\u00A0ккал")
             h.waitForText("100")
 
             // The same product can be a second part.
@@ -914,7 +924,13 @@ class FoodOwnAppTest {
             h.setField("Поиск продукта", "куриная грудка сырая")
             h.clickClickableContaining("Куриная грудка сырая")
             h.waitUntil { h.countDesc("Куриная грудка сырая, число") == 2 }
+            val fields = h.scene.dnodes().filter { it.ddesc() == "Куриная грудка сырая, число" }
+            assertEquals("", fields.last().config[SemanticsProperties.EditableText].text)
             assertEquals("", h.fieldText("Вес готового, число"))
+            h.waitForText("100")
+            val result = fields.last().config[SemanticsActions.SetText].action?.invoke(AnnotatedString("100"))
+            assertTrue(result == true, "Could not set the second part field")
+            h.clock.settle(h.scene)
             h.waitForText("200")
 
             h.clickDesc("Убрать: Куриная грудка сырая")
@@ -955,6 +971,9 @@ class FoodOwnAppTest {
             h.setField("Поиск продукта", "яйцо варёное")
             h.clickClickableContaining("Яйцо варёное")
             h.waitForDesc("Яйцо варёное, число")
+            assertEquals("1", h.fieldText("Яйцо варёное, число"))
+            h.waitForText("шт, 50\u00A0г")
+            h.clickChip("г")
             assertEquals("50", h.fieldText("Яйцо варёное, число"))
             h.clickText("Сохранить блюдо")
             h.waitUntil { food.calls.size == 2 }
@@ -969,6 +988,62 @@ class FoodOwnAppTest {
             assertEquals("Добавлено в Обед: Салат, 100\u00A0г", h.messages.last())
             h.waitUntil { state.own == null }
             h.waitForText("Уже записано")
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun dishPartsFocusEmptyGramsStartNaturalUnitsAndReopenInTheirUnits(): Unit = withLocale(ru) {
+        val food = FakeOwn()
+        val state = startMine(food)
+        val h = Harness(food, state)
+        try {
+            h.waitForTextContaining("Здесь будут ваши продукты и блюда.")
+            h.clickText("Своё блюдо")
+            h.waitForDesc("Название блюда")
+            h.setField("Название блюда", "Салат")
+
+            h.clickText("Продукт")
+            h.waitForDesc("Поиск продукта")
+            h.setField("Поиск продукта", "говядина постная сырая")
+            h.clickClickableContaining("Говядина постная сырая")
+            h.waitForDesc("Говядина постная сырая, число")
+            assertEquals("", h.fieldText("Говядина постная сырая, число"))
+            h.waitUntil { h.isFocused("Говядина постная сырая, число") }
+            h.setField("Говядина постная сырая, число", "500")
+            h.waitForText("650\u00A0ккал")
+            assertEquals("500", h.fieldText("Говядина постная сырая, число"))
+            h.waitUntil { state.own?.focusPart == null }
+
+            h.clickText("Продукт")
+            h.waitForDesc("Поиск продукта")
+            h.setField("Поиск продукта", "яйцо куриное")
+            h.clickClickableContaining("Яйцо куриное")
+            h.waitForDesc("Яйцо куриное, число")
+            assertEquals("1", h.fieldText("Яйцо куриное, число"))
+            h.waitForText("шт, 55\u00A0г")
+            h.clickChip("г")
+            assertEquals("55", h.fieldText("Яйцо куриное, число"))
+            h.clickChip("шт, 55\u00A0г")
+            assertEquals("1", h.fieldText("Яйцо куриное, число"))
+            assertFalse(h.isFocused("Яйцо куриное, число"))
+
+            h.clickText("Сохранить блюдо")
+            h.waitUntil { state.own == null }
+            assertEquals(
+                listOf("saveDish:Салат:null:beef-lean-raw:5000+egg:550"),
+                food.calls,
+            )
+            h.waitForTextContaining("Салат")
+            h.clickClickableContaining("Салат")
+            h.waitForDesc("Название блюда")
+            h.waitForDesc("Говядина постная сырая, число")
+            assertEquals("500", h.fieldText("Говядина постная сырая, число"))
+            assertEquals("1", h.fieldText("Яйцо куриное, число"))
+            h.waitForText("шт, 55\u00A0г")
+            assertFalse(h.isFocused("Говядина постная сырая, число"))
+            assertFalse(h.isFocused("Яйцо куриное, число"))
         } finally {
             h.close()
         }

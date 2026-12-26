@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import io.github.guluevruslan.bybb.core.food.FoodLimits
 import io.github.guluevruslan.bybb.core.food.searchFood
-import io.github.guluevruslan.bybb.core.food.startAmount
 import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.FoodToLog
 import io.github.guluevruslan.bybb.data.OwnProduct
@@ -57,6 +56,10 @@ internal fun FoodOwnHost(
             return
         }
         val view = remember(products, dishes, language) { mineView(products, dishes, language) }
+        val dishEntries = remember(language, products, sectionsLoaded) {
+            if (sectionsLoaded) foodEntries(language, products, emptyList()) else emptyList()
+        }
+        val dishUnitsByRef = remember(dishEntries) { dishEntries.associate { it.ref to it.units } }
         FoodMineScreen(
             view = view,
             onBack = { state.back() },
@@ -65,7 +68,7 @@ internal fun FoodOwnHost(
                     OwnKind.PRODUCT -> products.firstOrNull { it.id == row.id }
                         ?.let { state.openOwnProductEdit(it, language) }
                     OwnKind.DISH -> dishes.firstOrNull { it.id == row.id }
-                        ?.let { state.openOwnDishEdit(it, language) }
+                        ?.let { state.openOwnDishEdit(it, language, dishUnitsByRef) }
                 }
             },
             onProduct = { state.openOwnProduct(target = null, plain = plainByDefault, name = "") },
@@ -341,6 +344,8 @@ internal fun FoodOwnHost(
                     onName = state::changeOwnName,
                     onPartAmount = state::changeOwnPartAmount,
                     onPartStep = { index, direction -> state.stepOwnPartAmount(index, direction, language) },
+                    onPartUnit = { index, kind -> state.selectOwnPartUnit(index, kind, language) },
+                    onPartFocused = state::clearOwnPartFocus,
                     onPartRemove = state::removeOwnPart,
                     onAddProduct = state::showOwnPartSearch,
                     onWeight = state::changeOwnWeight,
@@ -358,8 +363,7 @@ internal fun FoodOwnHost(
                 onPick = { row ->
                     val entry = searchResults.firstOrNull { it.ref == row.ref }
                     if (entry != null) {
-                        val amount = startAmount(entry.units)
-                        state.addOwnPart(entry.ref, row.title, entry.nutrients, amount, language)
+                        state.addOwnPart(entry.ref, row.title, entry.nutrients, entry.units, language)
                     }
                 },
                 onClose = state::closeOwnPartSearch,

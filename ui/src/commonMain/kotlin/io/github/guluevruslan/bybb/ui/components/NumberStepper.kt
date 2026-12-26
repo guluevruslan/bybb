@@ -19,6 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +52,7 @@ fun NumberStepper(
     suffix: String? = null,
     placeholder: String = "0",
     big: Boolean = false,
+    focusRequester: FocusRequester? = null,
 ) {
     if (big) {
         BigNumberStepper(
@@ -78,6 +81,7 @@ fun NumberStepper(
             labelHint = labelHint,
             suffix = suffix,
             placeholder = placeholder,
+            focusRequester = focusRequester,
         )
     }
 }
@@ -230,6 +234,7 @@ private fun SmallNumberStepper(
     labelHint: String?,
     suffix: String?,
     placeholder: String,
+    focusRequester: FocusRequester?,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -310,6 +315,13 @@ private fun SmallNumberStepper(
                             onValueChange = onValueChange,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .then(
+                                    if (focusRequester != null) {
+                                        Modifier.focusRequester(focusRequester)
+                                    } else {
+                                        Modifier
+                                    },
+                                )
                                 .semantics { contentDescription = inputDescription },
                             textStyle = textStyle.copy(color = colors.text),
                         )

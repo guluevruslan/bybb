@@ -30,7 +30,10 @@ data class FoodDishEntity(
     val archived: Boolean = false,
 )
 
-/** A part of a dish with a snapshot of the product name and nutrients. */
+/**
+ * A part of a dish with a snapshot of the product name and nutrients.
+ * [unit] is the name of the unit the part was entered in, null for grams.
+ */
 @Entity(
     tableName = "food_dish_part",
     primaryKeys = ["dish_id", "position"],
@@ -54,6 +57,7 @@ data class FoodDishPartEntity(
     val protein: Int? = null,
     val fat: Int? = null,
     val carbs: Int? = null,
+    val unit: String? = null,
 )
 
 /**

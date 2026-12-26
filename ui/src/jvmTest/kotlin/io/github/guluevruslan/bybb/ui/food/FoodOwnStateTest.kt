@@ -1,6 +1,9 @@
 package io.github.guluevruslan.bybb.ui.food
 
 import androidx.compose.runtime.saveable.SaverScope
+import io.github.guluevruslan.bybb.core.food.FoodBase
+import io.github.guluevruslan.bybb.core.food.FoodUnit
+import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.DishPart
@@ -210,35 +213,36 @@ class FoodOwnStateTest {
         state.openOwnDish(null, "Плов")
         assertTrue(state.own?.parts?.isEmpty() == true)
         // Adding needs the search sheet to be open.
-        state.addOwnPart("own:1", "Творог домашний", Nutrients(1490, 140, 90, 30), 2000, "ru")
+        state.addOwnPart("own:1", "Творог домашний", Nutrients(1490, 140, 90, 30), listOf(FoodUnit.GRAM), "ru")
         assertTrue(state.own?.parts?.isEmpty() == true)
 
         state.showOwnPartSearch()
         assertTrue(assertNotNull(state.own).searchOpen)
         state.changeOwnPartQuery("творог")
         assertEquals("творог", state.own?.searchQuery)
-        state.addOwnPart("own:1", "Творог домашний", Nutrients(1490, 140, 90, 30), 2000, "ru")
+        state.addOwnPart("own:1", "Творог домашний", Nutrients(1490, 140, 90, 30), listOf(FoodUnit.GRAM), "ru")
         var editor = assertNotNull(state.own)
         assertFalse(editor.searchOpen)
         assertEquals("", editor.searchQuery)
         assertEquals(1, editor.parts.size)
-        assertEquals("200", editor.parts[0].amountText)
+        assertEquals("", editor.parts[0].amountText)
+        assertEquals(0, editor.focusPart)
         assertEquals("Творог домашний", editor.parts[0].title)
 
         state.showOwnPartSearch()
-        state.addOwnPart("own:1", "Творог домашний", Nutrients(1490, 140, 90, 30), 2000, "ru")
+        state.addOwnPart("own:1", "Творог домашний", Nutrients(1490, 140, 90, 30), listOf(FoodUnit.GRAM), "ru")
         editor = assertNotNull(state.own)
         assertEquals(2, editor.parts.size)
-        assertEquals(listOf("200", "200"), editor.parts.map { it.amountText })
+        assertEquals(listOf("", ""), editor.parts.map { it.amountText })
 
         state.stepOwnPartAmount(0, 1, "ru")
-        assertEquals(listOf("201", "200"), state.own?.parts?.map { it.amountText })
+        assertEquals(listOf("1", ""), state.own?.parts?.map { it.amountText })
         state.changeOwnPartAmount(1, "300")
-        assertEquals(listOf("201", "300"), state.own?.parts?.map { it.amountText })
+        assertEquals(listOf("1", "300"), state.own?.parts?.map { it.amountText })
 
         // The weight starts from the sum of the parts and can be stepped or typed.
         state.stepOwnWeight(1, "ru")
-        assertEquals("502", state.own?.weightText)
+        assertEquals("302", state.own?.weightText)
         state.changeOwnWeight("1500")
         assertEquals("1500", state.own?.weightText)
         state.stepOwnWeight(-1, "ru")
@@ -351,15 +355,126 @@ class FoodOwnStateTest {
     }
 
     @Test
+    fun newPartsStartEmptyInGramsOrWithTheFirstNaturalUnit() {
+        val state = FoodState()
+        state.openOwnDish(null, "Блюдо")
+        fun addByKey(key: String) {
+            val product = assertNotNull(FoodBase.find(key))
+            state.showOwnPartSearch()
+            state.addOwnPart(product.key, product.nameRu, product.nutrients, product.units, "ru")
+        }
+
+        addByKey("beef-lean-raw")
+        var editor = assertNotNull(state.own)
+        assertEquals("", editor.parts[0].amountText)
+        assertNull(editor.parts[0].unit)
+        assertEquals(0, editor.focusPart)
+
+        addByKey("egg")
+        editor = assertNotNull(state.own)
+        assertEquals("1", editor.parts[1].amountText)
+        assertEquals(FoodUnitKind.PIECE, editor.parts[1].unit)
+        assertNull(editor.focusPart)
+
+        addByKey("oil-sunflower")
+        editor = assertNotNull(state.own)
+        assertEquals("1", editor.parts[2].amountText)
+        assertEquals(FoodUnitKind.TEASPOON, editor.parts[2].unit)
+
+        addByKey("almonds")
+        editor = assertNotNull(state.own)
+        assertEquals("10", editor.parts[3].amountText)
+        assertEquals(FoodUnitKind.PIECE, editor.parts[3].unit)
+
+        state.clearOwnPartFocus(3)
+        assertNull(state.own?.focusPart)
+    }
+
+    @Test
+    fun partUnitsConvertKeepWeightAndAnEmptyNumberStaysEmpty() {
+        val state = FoodState()
+        val egg = assertNotNull(FoodBase.find("egg-boiled"))
+        state.openOwnDish(null, "Блюдо")
+        state.showOwnPartSearch()
+        state.addOwnPart(egg.key, egg.nameRu, egg.nutrients, egg.units, "ru")
+        assertEquals("1", state.own?.parts?.get(0)?.amountText)
+
+        state.selectOwnPartUnit(0, FoodUnitKind.GRAM, "ru")
+        assertEquals("50", state.own?.parts?.get(0)?.amountText)
+        assertNull(state.own?.parts?.get(0)?.unit)
+        state.selectOwnPartUnit(0, FoodUnitKind.PIECE, "ru")
+        assertEquals("1", state.own?.parts?.get(0)?.amountText)
+        assertEquals(FoodUnitKind.PIECE, state.own?.parts?.get(0)?.unit)
+
+        // Natural units step by half a unit as in the amount sheet; grams keep 1 g.
+        state.stepOwnPartAmount(0, 1, "ru")
+        assertEquals("1,5", state.own?.parts?.get(0)?.amountText)
+        state.selectOwnPartUnit(0, FoodUnitKind.GRAM, "ru")
+        assertEquals("75", state.own?.parts?.get(0)?.amountText)
+        state.stepOwnPartAmount(0, 1, "ru")
+        assertEquals("76", state.own?.parts?.get(0)?.amountText)
+
+        state.changeOwnPartAmount(0, "")
+        assertEquals("", state.own?.parts?.get(0)?.amountText)
+        state.selectOwnPartUnit(0, FoodUnitKind.PIECE, "ru")
+        assertEquals("", state.own?.parts?.get(0)?.amountText)
+        assertEquals(FoodUnitKind.PIECE, state.own?.parts?.get(0)?.unit)
+        state.selectOwnPartUnit(0, FoodUnitKind.GRAM, "ru")
+        assertEquals("", state.own?.parts?.get(0)?.amountText)
+
+        // A gram part steps by 1 g and starts at 1 g from empty.
+        val beef = assertNotNull(FoodBase.find("beef-lean-raw"))
+        state.showOwnPartSearch()
+        state.addOwnPart(beef.key, beef.nameRu, beef.nutrients, beef.units, "ru")
+        state.stepOwnPartAmount(1, 1, "ru")
+        assertEquals("1", state.own?.parts?.get(1)?.amountText)
+        state.stepOwnPartAmount(1, -1, "ru")
+        assertEquals("0", state.own?.parts?.get(1)?.amountText)
+    }
+
+    @Test
+    fun saverKeepsEmptyAmountsUnitsAndOlderListsRestoreAsGrams() {
+        val state = FoodState()
+        val beef = assertNotNull(FoodBase.find("beef-lean-raw"))
+        val egg = assertNotNull(FoodBase.find("egg-boiled"))
+        state.openOwnDish(null, "Блюдо")
+        state.showOwnPartSearch()
+        state.addOwnPart(beef.key, beef.nameRu, beef.nutrients, beef.units, "ru")
+        state.showOwnPartSearch()
+        state.addOwnPart(egg.key, egg.nameRu, egg.nutrients, egg.units, "ru")
+
+        val saved = with(FoodState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val values = assertNotNull(saved) as List<*>
+        val restored = assertNotNull(FoodState.Saver.restore(values))
+        val editor = assertNotNull(restored.own)
+        assertEquals("", editor.parts[0].amountText)
+        assertNull(editor.parts[0].unit)
+        assertEquals("1", editor.parts[1].amountText)
+        assertEquals(FoodUnitKind.PIECE, editor.parts[1].unit)
+        assertEquals(egg.units, editor.parts[1].units)
+        assertNull(editor.focusPart)
+
+        // A saved list from before T111 has no unit entries and reads as grams.
+        val old = values.dropLast(2)
+        val oldEditor = assertNotNull(assertNotNull(FoodState.Saver.restore(old)).own)
+        assertTrue(oldEditor.parts.all { it.unit == null })
+        assertTrue(oldEditor.parts.all { it.units == listOf(FoodUnit.GRAM) })
+        assertEquals(listOf("", "1"), oldEditor.parts.map { it.amountText })
+    }
+
+    @Test
     fun saverKeepsDishEditorWithPartsAndSearch() {
         val state = FoodState(screen = FoodScreen.DIARY)
+        val eggUnits = listOf(FoodUnit(FoodUnitKind.PIECE, 500), FoodUnit.GRAM)
         state.openAdd(today, "Завтрак")
         state.openOwnDish(state.addTarget, "Плов")
         state.showOwnPartSearch()
-        state.addOwnPart("egg-boiled", "Яйцо варёное", Nutrients(1550, 126, 106, 11), 500, "ru")
+        state.addOwnPart("egg-boiled", "Яйцо варёное", Nutrients(1550, 126, 106, 11), eggUnits, "ru")
         state.showOwnPartSearch()
-        state.addOwnPart("egg-boiled", "Яйцо варёное", Nutrients(1550, 126, 106, 11), 500, "ru")
-        state.changeOwnPartAmount(0, "100")
+        state.addOwnPart("egg-boiled", "Яйцо варёное", Nutrients(1550, 126, 106, 11), eggUnits, "ru")
+        state.changeOwnPartAmount(0, "2")
         state.changeOwnWeight("500")
         state.showOwnPartSearch()
         state.changeOwnPartQuery("рис")
@@ -372,7 +487,9 @@ class FoodOwnStateTest {
         val editor = assertNotNull(restored.own)
         assertEquals(OwnKind.DISH, editor.kind)
         assertEquals(FoodAddTarget(today, "Завтрак"), editor.target)
-        assertEquals(listOf("100", "50"), editor.parts.map { it.amountText })
+        assertEquals(listOf("2", "1"), editor.parts.map { it.amountText })
+        assertEquals(listOf(FoodUnitKind.PIECE, FoodUnitKind.PIECE), editor.parts.map { it.unit })
+        assertEquals(eggUnits, editor.parts[0].units)
         assertEquals("500", editor.weightText)
         assertTrue(editor.searchOpen)
         assertEquals("рис", editor.searchQuery)
