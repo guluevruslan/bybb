@@ -752,4 +752,26 @@
     <string name="menu_supplements">Supplements and medicines</string>
     <string name="menu_supplements_sub">List and reminders</string>
     <string name="menu_feedback">Feedback</string>
+    <string name="intake_my_list">My list</string>
+    <string name="intake_empty_title">Your list of intakes will be here</string>
+    <string name="intake_empty_body">Add vitamins, medicines or birth control pills. The app reminds you and remembers what was taken.</string>
+    <string name="intake_empty_note">The app does not advise medicines or doses. Your doctor prescribes them, and the leaflet explains how to take them.</string>
+    <string name="intake_taken">Taken</string>
+    <string name="intake_summary_count">%1$d of %2$d</string>
+    <string name="intake_day_empty">There are no intakes on this day</string>
+    <string name="intake_day_empty_today">No intakes today</string>
+    <string name="intake_next_day">Next intake: %1$s</string>
+    <string name="intake_take_all">Take all</string>
+    <string name="intake_mark">Mark: %1$s</string>
+    <string name="intake_unmark">Remove mark: %1$s</string>
+    <string name="intake_dose">Dose</string>
+    <string name="intake_time_taken">Time taken</string>
+    <string name="intake_unmark_action">Remove mark</string>
+    <string name="intake_unit_capsule">caps</string>
+    <string name="intake_unit_tablet">tabs</string>
+    <string name="intake_unit_mg">mg</string>
+    <string name="intake_unit_g">g</string>
+    <string name="intake_unit_ml">ml</string>
+    <string name="intake_unit_drop">drops</string>
+    <string name="intake_unit_iu">IU</string>
 </resources>

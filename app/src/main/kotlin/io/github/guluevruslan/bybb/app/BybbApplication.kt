@@ -9,6 +9,7 @@ import io.github.guluevruslan.bybb.data.BodyRepository
 import io.github.guluevruslan.bybb.data.BybbDatabase
 import io.github.guluevruslan.bybb.data.ExerciseRepository
 import io.github.guluevruslan.bybb.data.FoodRepository
+import io.github.guluevruslan.bybb.data.IntakeRepository
 import io.github.guluevruslan.bybb.data.NormRepository
 import io.github.guluevruslan.bybb.data.ProgramRepository
 import io.github.guluevruslan.bybb.data.SettingRepository
@@ -45,6 +46,8 @@ class BybbApplication : Application() {
     val food: FoodRepository by lazy {
         FoodRepository(database, today = { todayDate() }, trainingDays = { trainingDays() })
     }
+
+    val intakes: IntakeRepository by lazy { IntakeRepository(database) }
 
     val norms: NormRepository by lazy {
         NormRepository(database, today = { todayDate() }, trainingDays = { trainingDays() })

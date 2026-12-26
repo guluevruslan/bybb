@@ -53,6 +53,7 @@ import io.github.guluevruslan.bybb.ui.body.BodyActions
 import io.github.guluevruslan.bybb.ui.food.CalendarKind
 import io.github.guluevruslan.bybb.ui.food.FoodSource
 import io.github.guluevruslan.bybb.ui.food.trainingDaysRule
+import io.github.guluevruslan.bybb.ui.intake.IntakeSource
 import io.github.guluevruslan.bybb.ui.rememberAppState
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -442,6 +443,17 @@ class MainActivity : ComponentActivity() {
                     },
                 )
             }
+            val intakeSource = remember {
+                IntakeSource(
+                    items = app.intakes.items,
+                    records = app.intakes::records,
+                    mark = app.intakes::mark,
+                    markAll = app.intakes::markAll,
+                    clearMark = app.intakes::clearMark,
+                    saveItem = app.intakes::saveItem,
+                    deleteItem = app.intakes::deleteItem,
+                )
+            }
             BackHandler(enabled = state.canGoBack) { state.back() }
             val dark = when (currentSettings.theme) {
                 ThemeChoice.SYSTEM -> isSystemInDarkTheme()
@@ -513,6 +525,7 @@ class MainActivity : ComponentActivity() {
                 bodyRecords = app.body.records,
                 bodyActions = bodyActions,
                 foodSource = foodSource,
+                intakeSource = intakeSource,
             )
         }
     }

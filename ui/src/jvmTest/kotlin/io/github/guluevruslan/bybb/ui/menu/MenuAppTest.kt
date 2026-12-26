@@ -239,6 +239,19 @@ class MenuAppTest {
             h.settle()
             h.clickText("Меню")
             h.settle()
+            h.clickRow("БАДы и препараты Список")
+            h.waitUntil { h.state.screen == AppScreen.Intakes }
+            h.settle()
+            assertEquals(AppScreen.Intakes, h.state.screen)
+            assertEquals(
+                listOf("Home", "Home/Menu", "Home/Menu/Intakes"),
+                h.state.screenPaths,
+            )
+            assertTrue(h.scene.hasClickableText("Меню"))
+            h.clickText("Меню")
+            h.settle()
+            assertEquals(AppScreen.Menu, h.state.screen)
+
             h.clickRow("Настройки")
             h.settle()
             assertEquals(AppScreen.Settings, h.state.screen)
@@ -255,22 +268,13 @@ class MenuAppTest {
     fun unfinishedRowsShowMessageAndStayOnTheMenu(): Unit = withLocale(ru) {
         val h = Harness(AppState().apply { openMenu() })
         try {
-            h.waitUntil { h.scene.hasClickableTextPrefix("БАДы и препараты") }
-            h.settle()
-            h.clickRow("БАДы и препараты Список")
-            h.waitUntil { h.scene.hasText("Этот экран ещё не готов") }
-            h.settle()
-            assertEquals(AppScreen.Menu, h.state.screen)
-            assertEquals(listOf("Home", "Home/Menu"), h.state.screenPaths)
-
-            h.state.goHome()
-            h.settle()
-            h.clickText("Меню")
+            h.waitUntil { h.scene.hasClickableTextPrefix("Обратная связь") }
             h.settle()
             h.clickRow("Обратная связь")
             h.waitUntil { h.scene.hasText("Этот экран ещё не готов") }
             h.settle()
             assertEquals(AppScreen.Menu, h.state.screen)
+            assertEquals(listOf("Home", "Home/Menu"), h.state.screenPaths)
         } finally {
             h.close()
         }
