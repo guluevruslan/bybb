@@ -157,9 +157,9 @@ Decided by the user:
   last choice is offered. Old entries keep their text and numbers when the pot turns out different next time.
 - **Missing product** (user, 26 December 2026): a product search never ends with "Nothing found": it offers to create an own product with the
   typed name. From a dish the person returns to the dish and the new product is already in it.
-- **Side of a new product**: a new own product opens on macros, with and without norms; calories only are one tap away. An existing product opens on the side it was saved with.
-
-**Brand** (user, 26 December 2026): an own product has an optional brand under its name. It is shown after the name ("Ketchup Heinz")
+- **Side of a new product** (user, 26 December 2026): a new own product opens on macros, with and without norms; calories only are one
+  tap away. An existing product opens on the side it was saved with.
+- **Brand** (user, 26 December 2026): an own product has an optional brand under its name. It is shown after the name ("Ketchup Heinz")
   and the search finds the product by it. Dishes and the built-in base have no brands.
 - **Mark of own foods** (user, 26 December 2026): own products and dishes have a small grey person icon after the name wherever they are
   mixed with the built-in base.
