@@ -151,7 +151,6 @@ class FoodCalendarAppTest {
                     ),
                     backTitle = "Тренировки",
                     onBack = {},
-                    onExport = {},
                     onPrevious = {},
                     onNext = {},
                     onWorkout = {},

@@ -500,12 +500,12 @@ class SettingsAppTest {
             h.clickRow("Данные")
             h.settle()
             assertEquals(AppScreen.SettingsData, h.state.screen)
-            assertTrue(h.scene.nodes().any { it.text() == "Резервная копия Пока не готова" })
             assertTrue(
                 h.scene.nodes().any {
-                    it.text() == "Выгрузка Тренировки одним текстовым файлом"
+                    it.text() == "Резервная копия Сохранить в файл или восстановить"
                 },
             )
+            assertTrue(h.scene.nodes().none { it.text().startsWith("Выгрузка") })
             assertTrue(
                 h.scene.nodes().none { node ->
                     val value = node.text()
@@ -517,12 +517,21 @@ class SettingsAppTest {
 
             h.clickRow("Резервная копия")
             h.settle()
-            assertTrue(h.scene.nodes().any { it.text() == "Этот экран ещё не готов" })
+            assertEquals(AppScreen.SettingsBackup, h.state.screen)
+            assertTrue(h.scene.nodes().any { it.text() == "В файл" })
+            assertTrue(
+                h.scene.nodes().any {
+                    it.text() ==
+                        "Весь дневник одним файлом. Без пароля его откроет любой, к кому он попадёт."
+                },
+            )
+            assertTrue(h.scene.nodes().any { it.text() == "Защитить паролем" })
+            assertTrue(h.scene.nodes().any { it.text() == "Сохранить в файл" })
+            assertTrue(h.scene.nodes().any { it.text() == "Восстановить из файла" })
 
-            h.clickRow("Выгрузка")
+            h.state.back()
             h.settle()
-            assertTrue(h.scene.nodes().any { it.text() == "Этот экран ещё не готов" })
-
+            assertEquals(AppScreen.SettingsData, h.state.screen)
             h.state.back()
             h.settle()
             assertEquals(AppScreen.Settings, h.state.screen)
@@ -1320,7 +1329,6 @@ class SettingsAppTest {
                 backTitle = "Настройки",
                 onBack = {},
                 onBackup = {},
-                onExport = {},
             )
         }
         checkSizes("rest") {

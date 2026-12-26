@@ -29,6 +29,9 @@ import io.github.guluevruslan.bybb.ui.body.BodySheet
 import io.github.guluevruslan.bybb.ui.body.BodySheetState
 import io.github.guluevruslan.bybb.ui.body.bodyEntryDirty
 import io.github.guluevruslan.bybb.ui.body.bodyPageTargetMetric
+import io.github.guluevruslan.bybb.ui.backup.BackupBusy
+import io.github.guluevruslan.bybb.ui.backup.BackupSheet
+import io.github.guluevruslan.bybb.ui.backup.BackupState
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.moved
 import io.github.guluevruslan.bybb.ui.food.FoodState
@@ -91,6 +94,7 @@ enum class AppScreen {
     BodyMetric,
     Food,
     Intakes,
+    SettingsBackup,
 }
 
 /** The page of one part of My body. */
@@ -185,7 +189,9 @@ class AppState internal constructor(
     val screen: AppScreen get() = stack.last()
 
     val canGoBack: Boolean
-        get() = info != null || stack.size > 1 || notificationsSheet ||
+        get() = backup.sheet != BackupSheet.NONE ||
+            backup.busy != BackupBusy.NONE ||
+            info != null || stack.size > 1 || notificationsSheet ||
             repeatProgramId != null ||
             bodySheet.sheet != BodySheet.NONE || bodyMeasure != null ||
             (screen == AppScreen.Food && food.canGoBack()) ||
@@ -339,6 +345,8 @@ class AppState internal constructor(
 
     var intake: IntakeState by mutableStateOf(intake)
 
+    val backup = BackupState()
+
     fun openInfo(topic: InfoTopic) {
         info = topic
     }
@@ -459,6 +467,7 @@ class AppState internal constructor(
                     AppScreen.BodyMetric -> "BodyMetric:${bodyMetric?.name.orEmpty()}"
                     AppScreen.Food -> "Food"
                     AppScreen.Intakes -> "Intakes"
+                    AppScreen.SettingsBackup -> "SettingsBackup"
                 }
             }
             var path = ""
@@ -820,6 +829,7 @@ class AppState internal constructor(
     fun goHome() {
         stack.clear()
         stack.add(AppScreen.Home)
+        backup.reset()
         food.leaveFood()
         intake.leave()
         log = null
@@ -838,6 +848,33 @@ class AppState internal constructor(
         repeatProgramId = null
         resetSummary()
         resetProgram()
+    }
+
+    /**
+     * Drops every screen and draft that points to an id of the old database
+     * after a backup was restored, and returns to Home.
+     */
+    fun resetAfterRestore() {
+        goHome()
+        workoutId = null
+        log = null
+        prepDraft = null
+        activityItemId = null
+        editStartSheet = false
+        editNoteOpen = false
+        editNoteDraft = ""
+        pastEdit = null
+        pastScrollId = 0
+        historyMonth = null
+        historyDay = null
+        colorSheet = false
+        sheet = null
+        sheetIsNew = false
+        restSheet = false
+        menu = ProgramMenu.NONE
+        info = null
+        food = FoodState()
+        intake = IntakeState()
     }
 
     /** Opens the calendar page on top of Home, Menu or a root board of Food. */
@@ -942,6 +979,13 @@ class AppState internal constructor(
         if (screen != AppScreen.Settings) return
         settingsDraft = SettingsDraft()
         stack.add(AppScreen.SettingsData)
+    }
+
+    /** Opens the backup page from Settings -> Data; a double tap keeps one page. */
+    fun openSettingsBackup() {
+        if (screen != AppScreen.SettingsData) return
+        backup.reset()
+        stack.add(AppScreen.SettingsBackup)
     }
 
     fun openSettingsApp() {
@@ -1354,6 +1398,11 @@ class AppState internal constructor(
     }
 
     fun back() {
+        if (backup.busy != BackupBusy.NONE) return
+        if (backup.sheet != BackupSheet.NONE) {
+            backup.closeSheet()
+            return
+        }
         when {
             info != null -> info = null
             notificationsSheet -> answerNotifications(false)
@@ -1474,6 +1523,8 @@ class AppState internal constructor(
                 ) {
                     settingsDraft = SettingsDraft()
                     settingsAppSheet = SettingsAppSheet.NONE
+                } else if (leaving == AppScreen.SettingsBackup) {
+                    backup.reset()
                 } else if (leaving == AppScreen.BodyBasics) {
                     bodySheet = BodySheetState()
                 } else if (leaving == AppScreen.BodyEntry) {

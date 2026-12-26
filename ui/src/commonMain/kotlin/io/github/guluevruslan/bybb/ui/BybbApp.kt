@@ -76,12 +76,22 @@ import io.github.guluevruslan.bybb.data.StartWorkoutDecision
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
+import io.github.guluevruslan.bybb.data.backup.BackupFormat
 import io.github.guluevruslan.bybb.data.latestWorkoutToday
 import io.github.guluevruslan.bybb.data.startWorkoutDecision
 import io.github.guluevruslan.bybb.data.workoutsToday
 import io.github.guluevruslan.bybb.ui.activity.ActivityScreen
 import io.github.guluevruslan.bybb.ui.activity.activityState
 import io.github.guluevruslan.bybb.ui.activity.activityUnloggedSeconds
+import io.github.guluevruslan.bybb.ui.backup.BackupActions
+import io.github.guluevruslan.bybb.ui.backup.BackupBusy
+import io.github.guluevruslan.bybb.ui.backup.BackupFlow
+import io.github.guluevruslan.bybb.ui.backup.BackupMessages
+import io.github.guluevruslan.bybb.ui.backup.BackupPasswordSheet
+import io.github.guluevruslan.bybb.ui.backup.BackupPreviewSheet
+import io.github.guluevruslan.bybb.ui.backup.BackupScreen
+import io.github.guluevruslan.bybb.ui.backup.BackupSheet
+import io.github.guluevruslan.bybb.ui.backup.NoBackupActions
 import io.github.guluevruslan.bybb.ui.card.CardAction
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardScreen
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
@@ -128,6 +138,17 @@ import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_program
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_workout
+import io.github.guluevruslan.bybb.ui.generated.resources.backup_damaged
+import io.github.guluevruslan.bybb.ui.generated.resources.backup_open_confirm
+import io.github.guluevruslan.bybb.ui.generated.resources.backup_open_title
+import io.github.guluevruslan.bybb.ui.generated.resources.backup_password_title
+import io.github.guluevruslan.bybb.ui.generated.resources.backup_password_warning
+import io.github.guluevruslan.bybb.ui.generated.resources.backup_password_wrong
+import io.github.guluevruslan.bybb.ui.generated.resources.backup_restored
+import io.github.guluevruslan.bybb.ui.generated.resources.backup_save_failed
+import io.github.guluevruslan.bybb.ui.generated.resources.backup_save_file
+import io.github.guluevruslan.bybb.ui.generated.resources.backup_saved
+import io.github.guluevruslan.bybb.ui.generated.resources.backup_too_new
 import io.github.guluevruslan.bybb.ui.generated.resources.body_birth
 import io.github.guluevruslan.bybb.ui.generated.resources.body_birth_why
 import io.github.guluevruslan.bybb.ui.generated.resources.body_check_marked
@@ -196,6 +217,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.save_exercise_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.save_program_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.screen_not_ready
 import io.github.guluevruslan.bybb.ui.generated.resources.settings
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_backup
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_data
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_language
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_theme
 import io.github.guluevruslan.bybb.ui.generated.resources.start_workout_failed
@@ -362,6 +385,7 @@ fun BybbApp(
     bodyActions: BodyActions = NoBodyActions,
     foodSource: FoodSource = FoodSource(),
     intakeSource: IntakeSource = IntakeSource(),
+    backupActions: BackupActions = NoBackupActions,
 ) {
     var message by remember { mutableStateOf<String?>(null) }
     var messageToken by remember { mutableStateOf(0) }
@@ -430,6 +454,13 @@ fun BybbApp(
         val titleWorkouts = stringResource(Res.string.title_workouts)
         val localeLanguage = Locale.current.language
         val separator = stringResource(Res.string.decimal_separator).first()
+        val backupMessages = BackupMessages(
+            saved = stringResource(Res.string.backup_saved),
+            saveFailed = stringResource(Res.string.backup_save_failed),
+            damaged = stringResource(Res.string.backup_damaged),
+            tooNew = stringResource(Res.string.backup_too_new),
+            restored = stringResource(Res.string.backup_restored),
+        )
 
         val saveableStates = rememberSaveableStateHolder()
         val screenPaths = state.screenPaths
@@ -508,6 +539,7 @@ fun BybbApp(
             state.food.normUi.mealEditor?.unsavedAsk,
             state.intake.sheet?.itemId,
             state.intake.sheet?.timeOpen,
+            state.backup.sheet,
             state.info,
         )
         var settledLayer by remember { mutableStateOf(layer) }
@@ -922,6 +954,31 @@ fun BybbApp(
         }
 
         val scope = rememberCoroutineScope()
+        val backupShowMessage by rememberUpdatedState(showMessage)
+        val backupWorkoutRunning by rememberUpdatedState(currentWorkout != null)
+        val backupFlow = remember(state, backupActions, backupMessages, today) {
+            BackupFlow(
+                state = state,
+                actions = backupActions,
+                messages = backupMessages,
+                showMessage = { text -> backupShowMessage(text) },
+                today = { today },
+                workoutRunning = { backupWorkoutRunning },
+            )
+        }
+        val backupDiscardToken = state.backup.discardToken
+        LaunchedEffect(backupDiscardToken) {
+            while (state.backup.discardQueue.isNotEmpty()) {
+                val handle = state.backup.discardQueue.removeAt(0)
+                try {
+                    backupActions.discard(handle)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // The private snapshot folder is cleaned up on the next run.
+                }
+            }
+        }
         val focusManager = LocalFocusManager.current
         var creating by remember { mutableStateOf(false) }
         var creatingOwn by remember { mutableStateOf(false) }
@@ -1529,15 +1586,17 @@ fun BybbApp(
                                 if (id != null) state.openWorkout(id)
                             },
                             onCreate = state::openNewProgram,
-                            onRestore = { showMessage(notReady) },
+                            onRestore = { scope.launch { backupFlow.startRestore() } },
                             onProgram = state::openProgram,
                             onStart = ::startWorkout,
+                            restoreBusy = state.backup.busy == BackupBusy.OPENING,
                             onHistory = {
                                 calendarKindController.select(CalendarKind.WORKOUTS)
                                 state.openHistory()
                             },
                             modifier = if (
-                                state.notificationsSheet || state.repeatProgramId != null
+                                state.notificationsSheet || state.repeatProgramId != null ||
+                                    state.backup.sheet != BackupSheet.NONE
                             ) {
                                 Modifier.clearAndSetSemantics {}
                             } else {
@@ -1739,8 +1798,25 @@ fun BybbApp(
                         SettingsDataScreen(
                             backTitle = stringResource(Res.string.settings),
                             onBack = state::back,
-                            onBackup = { showMessage(notReady) },
-                            onExport = { showMessage(notReady) },
+                            onBackup = state::openSettingsBackup,
+                        )
+                    }
+
+                    AppScreen.SettingsBackup -> {
+                        BackupScreen(
+                            backTitle = originTitle(state.originOf(AppScreen.SettingsBackup)),
+                            protect = state.backup.protect,
+                            busy = state.backup.busy,
+                            workoutRunning = currentWorkout != null,
+                            onBack = state::back,
+                            onProtect = backupFlow::setProtect,
+                            onSave = { scope.launch { backupFlow.saveFromPage() } },
+                            onRestore = { scope.launch { backupFlow.startRestore() } },
+                            modifier = if (state.backup.sheet != BackupSheet.NONE) {
+                                Modifier.clearAndSetSemantics {}
+                            } else {
+                                Modifier
+                            },
                         )
                     }
 
@@ -1780,7 +1856,6 @@ fun BybbApp(
                             state = historyScreenState,
                             backTitle = originTitle(state.originOf(AppScreen.History)),
                             onBack = state::back,
-                            onExport = { showMessage(notReady) },
                             onPrevious = {
                                 state.changeHistoryMonth(shownMonth.previous(), currentMonth)
                             },
@@ -4297,6 +4372,73 @@ fun BybbApp(
                 )
             }
 
+            when (state.backup.sheet) {
+                BackupSheet.SAVE_PASSWORD -> BackupPasswordSheet(
+                    title = stringResource(Res.string.backup_password_title),
+                    note = stringResource(Res.string.backup_password_warning),
+                    password = state.backup.password,
+                    error = null,
+                    confirmText = stringResource(Res.string.backup_save_file),
+                    confirmEnabled = state.backup.password.length >=
+                        BackupFormat.MIN_PASSWORD_LENGTH,
+                    loading = state.backup.busy == BackupBusy.SAVING ||
+                        state.backup.busy == BackupBusy.SAVING_CURRENT,
+                    onPassword = { text ->
+                        if (state.backup.busy == BackupBusy.NONE) {
+                            state.backup.updatePassword(text)
+                        }
+                    },
+                    onConfirm = { scope.launch { backupFlow.confirmSavePassword() } },
+                    onClose = {
+                        if (state.backup.busy == BackupBusy.NONE) state.back()
+                    },
+                )
+
+                BackupSheet.OPEN_PASSWORD -> BackupPasswordSheet(
+                    title = stringResource(Res.string.backup_open_title),
+                    note = null,
+                    password = state.backup.password,
+                    error = if (state.backup.error) {
+                        stringResource(Res.string.backup_password_wrong)
+                    } else {
+                        null
+                    },
+                    confirmText = stringResource(Res.string.backup_open_confirm),
+                    confirmEnabled = state.backup.password.isNotEmpty(),
+                    loading = state.backup.busy == BackupBusy.OPENING,
+                    onPassword = { text ->
+                        if (state.backup.busy == BackupBusy.NONE) {
+                            state.backup.updatePassword(text)
+                        }
+                    },
+                    onConfirm = { scope.launch { backupFlow.confirmOpenPassword() } },
+                    onClose = {
+                        if (state.backup.busy == BackupBusy.NONE) state.back()
+                    },
+                )
+
+                BackupSheet.PREVIEW -> {
+                    val preview = state.backup.preview
+                    if (preview != null) {
+                        BackupPreviewSheet(
+                            preview = preview,
+                            current = state.backup.currentCounts,
+                            busy = state.backup.busy != BackupBusy.NONE,
+                            loadingReplace = state.backup.busy == BackupBusy.RESTORING,
+                            loadingSaveFirst = state.backup.busy == BackupBusy.SAVING_CURRENT,
+                            onReplace = { scope.launch { backupFlow.replace() } },
+                            onSaveFirst = { scope.launch { backupFlow.saveCurrentFirst() } },
+                            onClose = {
+                                if (state.backup.busy == BackupBusy.NONE) state.back()
+                            },
+                            zone = zone,
+                        )
+                    }
+                }
+
+                BackupSheet.NONE -> Unit
+            }
+
             val infoTopic = state.info
             if (infoTopic != null) {
                 InfoSheet(
@@ -4380,6 +4522,8 @@ private fun originTitle(origin: AppScreen): String = when (origin) {
     AppScreen.Food -> stringResource(Res.string.food_title)
     AppScreen.History -> stringResource(Res.string.history)
     AppScreen.Settings -> stringResource(Res.string.settings)
+    AppScreen.SettingsData -> stringResource(Res.string.settings_data)
+    AppScreen.SettingsBackup -> stringResource(Res.string.settings_backup)
     AppScreen.Body -> stringResource(Res.string.body_title)
     AppScreen.Intakes -> stringResource(Res.string.menu_supplements)
     else -> stringResource(Res.string.title_workouts)

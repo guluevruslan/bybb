@@ -15,8 +15,13 @@ import io.github.guluevruslan.bybb.data.NormRepository
 import io.github.guluevruslan.bybb.data.ProgramRepository
 import io.github.guluevruslan.bybb.data.SettingRepository
 import io.github.guluevruslan.bybb.data.WorkoutRepository
+import io.github.guluevruslan.bybb.data.backup.BackupRepository
+import io.github.guluevruslan.bybb.data.backup.JcaBackupCrypto
+import io.github.guluevruslan.bybb.data.backup.JcaBackupFiles
 import io.github.guluevruslan.bybb.data.openDatabase
+import io.github.guluevruslan.bybb.data.openDatabaseFile
 import io.github.guluevruslan.bybb.ui.food.trainingDaysRule
+import java.io.File
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +63,17 @@ class BybbApplication : Application() {
 
     val norms: NormRepository by lazy {
         NormRepository(database, today = { todayDate() }, trainingDays = { trainingDays() })
+    }
+
+    val backups: BackupRepository by lazy {
+        BackupRepository(
+            database = database,
+            crypto = JcaBackupCrypto(),
+            files = JcaBackupFiles(File(cacheDir, "backup")),
+            now = { Clock.System.now().toEpochMilliseconds() },
+            openSnapshot = { path -> openDatabaseFile(this, path) },
+            dispatcher = Dispatchers.IO,
+        )
     }
 
     internal fun todayDate(): LocalDate =

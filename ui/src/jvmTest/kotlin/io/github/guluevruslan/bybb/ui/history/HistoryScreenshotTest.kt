@@ -148,7 +148,6 @@ class HistoryScreenshotTest {
             ),
             backTitle = "Тренировки",
             onBack = {},
-            onExport = {},
             onPrevious = {},
             onNext = {},
             onWorkout = {},

@@ -239,7 +239,6 @@ class FoodStatsScreenshotTest {
             ),
             backTitle = "Тренировки",
             onBack = {},
-            onExport = {},
             onPrevious = {},
             onNext = {},
             onWorkout = {},

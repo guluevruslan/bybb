@@ -27,6 +27,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import io.github.guluevruslan.bybb.app.backup.AndroidBackupActions
 import io.github.guluevruslan.bybb.app.reminder.IntakeNotifications
 import io.github.guluevruslan.bybb.app.reminder.ReminderNotifications
 import io.github.guluevruslan.bybb.app.signal.SignalNotifications
@@ -77,6 +78,9 @@ class MainActivity : ComponentActivity() {
     private var openIntakesDay by mutableStateOf<LocalDate?>(null)
     private var askIntakeNotifications by mutableStateOf(false)
     private var signalJob: Job? = null
+    private val backupActions: AndroidBackupActions by lazy {
+        AndroidBackupActions(this, application as BybbApplication)
+    }
 
     private val notificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -97,6 +101,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val backupBridge = backupActions
         AppLanguage.applyDefaultLocale(this)
         language = AppLanguage.choice(this)
         if (savedInstanceState == null) {
@@ -552,6 +557,7 @@ class MainActivity : ComponentActivity() {
                 bodyActions = bodyActions,
                 foodSource = foodSource,
                 intakeSource = intakeSource,
+                backupActions = backupBridge,
             )
         }
     }

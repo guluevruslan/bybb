@@ -438,7 +438,6 @@
         <item quantity="many">%1$d тренировок</item>
         <item quantity="other">%1$d тренировки</item>
     </plurals>
-    <string name="export">Выгрузить</string>
     <string name="month_previous">Предыдущий месяц</string>
     <string name="month_next">Следующий месяц</string>
     <string name="history_empty">Здесь появятся завершённые тренировки, а их дни в календаре окрасятся в цвет программы.</string>
@@ -477,7 +476,7 @@
     <string name="settings_exercises">Упражнения</string>
     <string name="settings_exercises_sub">Отдых, шаг веса, подготовка</string>
     <string name="settings_data">Данные</string>
-    <string name="settings_data_sub">Резервная копия, выгрузка</string>
+    <string name="settings_data_sub">Резервная копия</string>
     <string name="settings_app">Приложение</string>
     <string name="settings_app_sub">Уведомления, язык, тема</string>
     <string name="settings_exercises_note">Отдых, шаг и подготовка подставятся, когда вы добавите новое упражнение. В каждом упражнении их можно изменить.</string>
@@ -490,9 +489,7 @@
     <string name="settings_extend_own_hint">От 1 до 300 секунд</string>
     <string name="settings_extend_own_description">Своё время прибавки в секундах</string>
     <string name="settings_backup">Резервная копия</string>
-    <string name="settings_backup_not_ready">Пока не готова</string>
-    <string name="settings_export">Выгрузка</string>
-    <string name="settings_export_sub">Тренировки одним текстовым файлом</string>
+    <string name="settings_backup_sub">Сохранить в файл или восстановить</string>
     <string name="settings_notifications">Уведомления</string>
     <string name="settings_notifications_on">Включены</string>
     <string name="settings_notifications_off">Выключены</string>
@@ -890,4 +887,47 @@
     <string name="intake_pack_new_tomorrow">Начать новую пачку завтра?</string>
     <string name="intake_pack_new_tomorrow_note">Завтра будет таблетка 1.</string>
     <string name="intake_pack_new_confirm">Начать новую пачку</string>
+    <string name="backup_title">Резервная копия</string>
+    <string name="backup_to_file">В файл</string>
+    <string name="backup_plain_note">Весь дневник одним файлом. Без пароля его откроет любой, к кому он попадёт.</string>
+    <string name="backup_password_note">Весь дневник одним файлом. Открыть его можно будет только с паролем.</string>
+    <string name="backup_running_note">Идущая тренировка в файл не попадёт</string>
+    <string name="backup_protect">Защитить паролем</string>
+    <string name="backup_save">Сохранить в файл</string>
+    <string name="backup_finish_first">Сначала завершите тренировку</string>
+    <string name="backup_password_title">Пароль для файла</string>
+    <string name="backup_password_warning">Запомните или запишите его: если забыть, файл уже никто не откроет.</string>
+    <string name="backup_password_placeholder">Не короче 6 символов</string>
+    <string name="backup_save_file">Сохранить файл</string>
+    <string name="backup_show_password">Показать</string>
+    <string name="backup_hide_password">Скрыть</string>
+    <string name="backup_open_title">Введите пароль от файла</string>
+    <string name="backup_open_confirm">Открыть</string>
+    <string name="backup_password_wrong">Пароль не подошёл или файл повреждён</string>
+    <string name="backup_preview_title">Заменить данные?</string>
+    <string name="backup_file_date">В файле от %1$s</string>
+    <string name="backup_current_phone">Сейчас на телефоне</string>
+    <string name="backup_replace_note">Всё, что сейчас на телефоне, заменится содержимым файла.</string>
+    <string name="backup_replace">Заменить</string>
+    <string name="backup_save_first">Сначала сохранить нынешние данные</string>
+    <string name="backup_cancel">Отмена</string>
+    <string name="backup_saved">Копия сохранена</string>
+    <string name="backup_damaged">Этот файл повреждён или создан не в bybb</string>
+    <string name="backup_too_new">Файл создан в более новой версии. Обновите приложение.</string>
+    <string name="backup_save_failed">Не получилось сохранить файл</string>
+    <string name="backup_restored">Данные восстановлены</string>
+    <string name="backup_food_days">дней питания: %1$d</string>
+    <string name="backup_intake_items">препаратов: %1$d</string>
+    <plurals name="backup_programs_count">
+        <item quantity="one">%1$d программа</item>
+        <item quantity="few">%1$d программы</item>
+        <item quantity="many">%1$d программ</item>
+        <item quantity="other">%1$d программы</item>
+    </plurals>
+    <plurals name="backup_workouts_count">
+        <item quantity="one">%1$d тренировка</item>
+        <item quantity="few">%1$d тренировки</item>
+        <item quantity="many">%1$d тренировок</item>
+        <item quantity="other">%1$d тренировки</item>
+    </plurals>
 </resources>

@@ -76,7 +76,6 @@ class SettingsScreenshotTest {
                 backTitle = stringResource(Res.string.settings),
                 onBack = {},
                 onBackup = {},
-                onExport = {},
             )
         }
     }

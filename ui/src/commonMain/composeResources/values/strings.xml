@@ -416,7 +416,6 @@
         <item quantity="one">%1$d workout</item>
         <item quantity="other">%1$d workouts</item>
     </plurals>
-    <string name="export">Export</string>
     <string name="month_previous">Previous month</string>
     <string name="month_next">Next month</string>
     <string name="history_empty">Finished workouts will appear here, and their days in the calendar take the color of the program.</string>
@@ -455,7 +454,7 @@
     <string name="settings_exercises">Exercises</string>
     <string name="settings_exercises_sub">Rest, weight step, preparation</string>
     <string name="settings_data">Data</string>
-    <string name="settings_data_sub">Backup, export</string>
+    <string name="settings_data_sub">Backup</string>
     <string name="settings_app">App</string>
     <string name="settings_app_sub">Notifications, language, theme</string>
     <string name="settings_exercises_note">Rest, step and preparation are applied when you add a new exercise. You can change them in each exercise.</string>
@@ -468,9 +467,7 @@
     <string name="settings_extend_own_hint">From 1 to 300 seconds</string>
     <string name="settings_extend_own_description">Your own added time in seconds</string>
     <string name="settings_backup">Backup</string>
-    <string name="settings_backup_not_ready">Not ready yet</string>
-    <string name="settings_export">Export</string>
-    <string name="settings_export_sub">Workouts in one text file</string>
+    <string name="settings_backup_sub">Save to a file or restore</string>
     <string name="settings_notifications">Notifications</string>
     <string name="settings_notifications_on">On</string>
     <string name="settings_notifications_off">Off</string>
@@ -864,4 +861,43 @@
     <string name="intake_pack_new_tomorrow">Start a new pack tomorrow?</string>
     <string name="intake_pack_new_tomorrow_note">Tomorrow becomes pill 1.</string>
     <string name="intake_pack_new_confirm">Start a new pack</string>
+    <string name="backup_title">Backup</string>
+    <string name="backup_to_file">To a file</string>
+    <string name="backup_plain_note">The whole diary in one file. Without a password anyone who gets it can open it.</string>
+    <string name="backup_password_note">The whole diary in one file. It can be opened only with the password.</string>
+    <string name="backup_running_note">The running workout is not included</string>
+    <string name="backup_protect">Protect with a password</string>
+    <string name="backup_save">Save to a file</string>
+    <string name="backup_finish_first">Finish the workout first</string>
+    <string name="backup_password_title">Password for the file</string>
+    <string name="backup_password_warning">Remember or write it down: if you forget, no one will be able to open the file.</string>
+    <string name="backup_password_placeholder">At least 6 characters</string>
+    <string name="backup_save_file">Save file</string>
+    <string name="backup_show_password">Show</string>
+    <string name="backup_hide_password">Hide</string>
+    <string name="backup_open_title">Enter the file password</string>
+    <string name="backup_open_confirm">Open</string>
+    <string name="backup_password_wrong">Password did not match or the file is damaged</string>
+    <string name="backup_preview_title">Replace data?</string>
+    <string name="backup_file_date">In the file from %1$s</string>
+    <string name="backup_current_phone">Currently on the phone</string>
+    <string name="backup_replace_note">Everything currently on the phone will be replaced with the contents of the file.</string>
+    <string name="backup_replace">Replace</string>
+    <string name="backup_save_first">Save current data first</string>
+    <string name="backup_cancel">Cancel</string>
+    <string name="backup_saved">Backup saved</string>
+    <string name="backup_damaged">This file is damaged or was not created in bybb</string>
+    <string name="backup_too_new">The file was created in a newer version. Update the app.</string>
+    <string name="backup_save_failed">Could not save the file</string>
+    <string name="backup_restored">Data restored</string>
+    <string name="backup_food_days">food days: %1$d</string>
+    <string name="backup_intake_items">supplements: %1$d</string>
+    <plurals name="backup_programs_count">
+        <item quantity="one">%1$d program</item>
+        <item quantity="other">%1$d programs</item>
+    </plurals>
+    <plurals name="backup_workouts_count">
+        <item quantity="one">%1$d workout</item>
+        <item quantity="other">%1$d workouts</item>
+    </plurals>
 </resources>
