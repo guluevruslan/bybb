@@ -136,6 +136,12 @@ the app only asks whether it was taken or skipped and points to the leaflet and 
 **Reminders** are to be discussed with the user separately. The draft: as for workouts, plus "Repeat until marked" every 30 or 60 minutes or an own interval in steps of 15 minutes, at least 15 (user), quiet
 hours at night, the name hidden on the lock screen, and "Taken", "In 30 minutes", "Skip" in the notification.
 
+**Notification settings** (user, 26 December 2026): the page Settings, App, Notifications groups all notifications, so that a person can switch off
+workouts and keep supplements. Each group has a main switch and one for each kind; a group that is off hides its kinds and remembers them.
+- Workouts: reminders, end of rest, timer and activity plan. Supplements and medicines: time to take, repeat until marked, course and new pack.
+- (proposal) An end of rest that is off has neither the countdown notification nor the signal; the countdown on the screen stays.
+- Sound and vibration stay in the phone settings. The channels are grouped there in the same way.
+
 ## Nutrition, draft
 
 Discussed on 25 December 2026. The mockups are on the canvas, pages "Питание" and "Питание, тёмная". The main goal is that
