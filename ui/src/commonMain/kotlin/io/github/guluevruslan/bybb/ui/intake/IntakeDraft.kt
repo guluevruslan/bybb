@@ -47,6 +47,7 @@ data class IntakeDraft(
     val end: CourseEnd,
     val initial: IntakeDraft? = null,
     val editedTimes: Set<Int> = emptySet(),
+    val restartOnSave: Boolean = false,
 ) {
     /** True when something differs from the copy taken when the editor was opened. */
     val changed: Boolean
@@ -124,6 +125,21 @@ fun intakeDraftFromItem(item: IntakeItem, today: LocalDate, language: String): I
         end = plan.end,
     )
     return base.copy(initial = base)
+}
+
+/**
+ * The draft of taking a finished [item] again: it starts on [today] and keeps the length
+ * of the course or has no end. Saving it restarts the item.
+ */
+fun takeAgainDraft(item: IntakeItem, today: LocalDate, language: String): IntakeDraft {
+    val base = intakeDraftFromItem(item, today, language)
+    val plan = item.planOn(today) ?: item.plans.last()
+    val end = when (val current = plan.end) {
+        is CourseEnd.Length -> current
+        else -> CourseEnd.Never
+    }
+    val raw = base.copy(start = today, end = end, initial = null, restartOnSave = true)
+    return raw.copy(initial = raw)
 }
 
 /**
@@ -248,7 +264,7 @@ fun toItem(draft: IntakeDraft, stored: IntakeItem?, today: LocalDate): IntakeIte
         draft.repeat != base.repeat ||
         draft.start != base.start ||
         draft.end != base.end
-    if (!scheduleChanged) {
+    if (!scheduleChanged && !draft.restartOnSave) {
         return stored.copy(name = name, meal = draft.meal)
     }
     val from = if (base.from > today) base.from else today
@@ -260,7 +276,8 @@ fun toItem(draft: IntakeDraft, stored: IntakeItem?, today: LocalDate): IntakeIte
         times = times,
     )
     val phase = stored.phaseOn(today)
-    val needsRestart = phase is DayPhase.Finished || phase is DayPhase.Paused
+    val needsRestart = draft.restartOnSave ||
+        phase is DayPhase.Finished || phase is DayPhase.Paused
     val updated = if (needsRestart) stored.restart(plan) else stored.withPlan(plan)
     return updated.copy(name = name, meal = draft.meal)
 }

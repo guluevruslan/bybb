@@ -841,4 +841,15 @@
     <string name="intake_course_no_end">Без конца</string>
     <string name="intake_course_length">Определённый срок</string>
     <string name="intake_course_until">До даты</string>
+    <string name="intake_item_pause">Поставить на паузу</string>
+    <string name="intake_item_resume">Продолжить</string>
+    <string name="intake_item_finish">Закончить курс</string>
+    <string name="intake_item_take_again">Принимать снова</string>
+    <string name="intake_item_finish_question">Закончить приём?</string>
+    <string name="intake_item_finish_note">Отметки останутся в календаре.</string>
+    <string name="intake_item_finish_confirm">Закончить</string>
+    <string name="intake_item_delete_question">Удалить вместе со всеми отметками?</string>
+    <string name="intake_item_legend_taken">принято</string>
+    <string name="intake_item_legend_missed">пропущено</string>
+    <string name="intake_open_item">Открыть %1$s</string>
 </resources>
