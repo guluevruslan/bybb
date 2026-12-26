@@ -3976,13 +3976,15 @@ fun BybbApp(
                     BodySheet.SEX -> {
                         BodySexSheet(
                             draft = bodySheetDraft,
-                            onDraft = state::changeBodySheet,
-                            onDone = {
-                                val chosen = bodySheetDraft.sex
-                                writeSetting(
-                                    write = { bodyActions.setSex(chosen) },
-                                    close = state::closeBodySheet,
-                                )
+                            onSelect = { chosen ->
+                                if (chosen == bodySheetDraft.sex) {
+                                    if (!settingsBusy) state.closeBodySheet()
+                                } else {
+                                    writeSetting(
+                                        write = { bodyActions.setSex(chosen) },
+                                        close = state::closeBodySheet,
+                                    )
+                                }
                             },
                             onClose = state::back,
                         )

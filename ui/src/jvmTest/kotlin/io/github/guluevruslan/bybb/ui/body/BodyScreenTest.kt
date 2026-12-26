@@ -43,6 +43,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.datetime.LocalDate
 
@@ -80,6 +81,7 @@ class BodyScreenTest {
     ) : BodyActions {
         val calls = mutableListOf<String>()
         var failNext = 0
+        var gate: CompletableDeferred<Unit>? = null
 
         private fun fail() {
             if (failNext > 0) {
@@ -105,6 +107,7 @@ class BodyScreenTest {
 
         override suspend fun setSex(sex: Sex?) {
             calls += "sex:${sex?.name ?: "none"}"
+            gate?.await()
             fail()
             profileFlow.value = profileFlow.value.copy(sex = sex)
         }
@@ -470,7 +473,7 @@ class BodyScreenTest {
     }
 
     @Test
-    fun sexSheetSavesOnlyByTheButton(): Unit = withLocale(ru) {
+    fun sexSheetSavesOnTapInRussian(): Unit = withLocale(ru) {
         val h = openHarness()
         try {
             openBody(h)
@@ -485,42 +488,116 @@ class BodyScreenTest {
                     it == "Нужен только формуле калорий. Если не указать, калькулятор спросит сам."
                 },
             )
+            assertFalse(h.texts().any { it == "Готово" })
 
+            // A tap writes the value once and closes the sheet.
             h.clickText("Мужской")
+            h.waitUntil {
+                h.state.bodySheet.sheet == BodySheet.NONE &&
+                    h.profileFlow.value.sex == Sex.MALE
+            }
             h.settle()
-            assertEquals(Sex.MALE, h.state.bodySheet.sex)
-            assertTrue(h.actions.calls.isEmpty())
-            assertNull(h.profileFlow.value.sex)
+            assertEquals(listOf("sex:MALE"), h.actions.calls)
+            assertTrue(h.texts().any { it == "Пол По желанию Мужской" })
 
-            h.clickText("Готово")
+            // A tap on the stored value closes without a write.
+            h.clickRow("Пол")
+            h.settle()
+            assertEquals(BodySheet.SEX, h.state.bodySheet.sheet)
+            assertEquals(
+                true,
+                h.scene.nodeByText("Мужской").config[SemanticsProperties.Selected],
+            )
+            h.clickText("Мужской")
             h.waitUntil { h.state.bodySheet.sheet == BodySheet.NONE }
             h.settle()
             assertEquals(listOf("sex:MALE"), h.actions.calls)
-            assertEquals(Sex.MALE, h.profileFlow.value.sex)
-            assertTrue(h.texts().any { it == "Пол По желанию Мужской" })
 
             // Changing to "not specified" clears the saved value.
             h.clickRow("Пол")
             h.settle()
             h.clickText("Не указывать")
-            h.clock.render(h.scene)
-            h.clickText("Готово")
-            h.waitUntil { h.state.bodySheet.sheet == BodySheet.NONE }
+            h.waitUntil {
+                h.state.bodySheet.sheet == BodySheet.NONE &&
+                    h.profileFlow.value.sex == null
+            }
             h.settle()
             assertEquals(listOf("sex:MALE", "sex:none"), h.actions.calls)
-            assertNull(h.profileFlow.value.sex)
             assertTrue(h.texts().any { it == "Пол По желанию Указать" })
 
-            // Cancelling drops the draft.
+            // Closing without a tap writes nothing.
             h.clickRow("Пол")
             h.settle()
-            h.clickText("Женский")
-            h.clock.render(h.scene)
             h.state.back()
             h.settle()
             assertEquals(BodySheet.NONE, h.state.bodySheet.sheet)
             assertEquals(2, h.actions.calls.size)
-            assertTrue(h.texts().any { it == "Пол По желанию Указать" })
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun sexSheetSecondTapWhileWritingDoesNothing(): Unit = withLocale(ru) {
+        val h = openHarness()
+        try {
+            openBody(h)
+            h.clickRow("Пол")
+            h.settle()
+            val gate = CompletableDeferred<Unit>()
+            h.actions.gate = gate
+
+            h.clickText("Мужской")
+            h.clock.render(h.scene)
+            h.clickText("Женский")
+            h.clock.render(h.scene)
+            assertEquals(BodySheet.SEX, h.state.bodySheet.sheet)
+            assertEquals(listOf("sex:MALE"), h.actions.calls)
+
+            gate.complete(Unit)
+            h.waitUntil {
+                h.state.bodySheet.sheet == BodySheet.NONE &&
+                    h.profileFlow.value.sex == Sex.MALE
+            }
+            h.settle()
+            assertEquals(listOf("sex:MALE"), h.actions.calls)
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun sexSheetFailedWriteKeepsSheet(): Unit = withLocale(ru) {
+        val profileFlow = MutableStateFlow(BodyProfile(sex = Sex.FEMALE))
+        val h = openHarness(profileFlow = profileFlow)
+        try {
+            openBody(h)
+            h.clickRow("Пол")
+            h.settle()
+            h.actions.failNext = 1
+
+            h.clickText("Мужской")
+            h.waitUntil { h.actions.calls.size == 1 }
+            h.settle()
+            assertEquals(BodySheet.SEX, h.state.bodySheet.sheet)
+            assertTrue(h.texts().any { it == "Не удалось сохранить изменения" })
+            assertEquals(Sex.FEMALE, h.profileFlow.value.sex)
+            assertEquals(
+                true,
+                h.scene.nodeByText("Женский").config[SemanticsProperties.Selected],
+            )
+            assertEquals(
+                false,
+                h.scene.nodeByText("Мужской").config[SemanticsProperties.Selected],
+            )
+
+            h.clickText("Мужской")
+            h.waitUntil {
+                h.state.bodySheet.sheet == BodySheet.NONE &&
+                    h.profileFlow.value.sex == Sex.MALE
+            }
+            h.settle()
+            assertEquals(listOf("sex:MALE", "sex:MALE"), h.actions.calls)
         } finally {
             h.scene.closeFrames()
         }
@@ -789,26 +866,6 @@ class BodyScreenTest {
     }
 
     @Test
-    fun sexSheetDraftSurvivesRestore(): Unit = withLocale(ru) {
-        val h = openHarness()
-        var saved: Any? = null
-        try {
-            openBody(h)
-            h.clickRow("Пол")
-            h.settle()
-            h.clickText("Мужской")
-            h.clock.render(h.scene)
-            saved = assertNotNull(saveState(h.state))
-        } finally {
-            h.scene.closeFrames()
-        }
-        val restored = assertNotNull(AppState.Saver.restore(saved))
-        assertEquals(BodySheet.SEX, restored.bodySheet.sheet)
-        assertEquals(Sex.MALE, restored.bodySheet.sex)
-        assertEquals(AppScreen.Body, restored.screen)
-    }
-
-    @Test
     fun englishLabels(): Unit = withLocale(en) {
         val h = openHarness()
         try {
@@ -846,7 +903,24 @@ class BodyScreenTest {
             assertTrue(h.texts().any { it == "Female" })
             assertTrue(h.texts().any { it == "Male" })
             assertTrue(h.texts().any { it == "Not specified" })
-            assertTrue(h.texts().any { it == "Done" })
+            assertFalse(h.texts().any { it == "Done" })
+
+            // A tap writes once and closes; a tap on the stored value writes nothing.
+            h.clickText("Female")
+            h.waitUntil {
+                h.state.bodySheet.sheet == BodySheet.NONE &&
+                    h.profileFlow.value.sex == Sex.FEMALE
+            }
+            h.settle()
+            assertEquals(listOf("sex:FEMALE"), h.actions.calls)
+            assertTrue(h.texts().any { it == "Sex Optional Female" })
+
+            h.clickRow("Sex")
+            h.settle()
+            h.clickText("Female")
+            h.waitUntil { h.state.bodySheet.sheet == BodySheet.NONE }
+            h.settle()
+            assertEquals(listOf("sex:FEMALE"), h.actions.calls)
         } finally {
             h.scene.closeFrames()
         }

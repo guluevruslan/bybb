@@ -530,7 +530,6 @@
     <string name="body_sex_none">Not specified</string>
     <string name="body_sex_why">Only needed for the calorie formula. If not set, the calculator will ask.</string>
     <string name="body_birth_why">Day, month and year, for example 14.03.1996.</string>
-    <string name="body_done">Done</string>
     <string name="body_error_height">Check height</string>
     <string name="body_error_birth">Check date</string>
     <plurals name="body_age_years">
@@ -542,7 +541,6 @@
     <string name="body_fill_hint">Fill in only what you measured.</string>
     <string name="body_was">was %1$s</string>
     <string name="body_check_number">check the number</string>
-    <string name="body_save_count">Save: %1$d</string>
     <string name="body_enter_number">Enter at least one number</string>
     <string name="body_check_marked">Check the marked numbers</string>
     <string name="body_saved">Measurement saved</string>

@@ -554,7 +554,6 @@
     <string name="body_sex_none">Не указывать</string>
     <string name="body_sex_why">Нужен только формуле калорий. Если не указать, калькулятор спросит сам.</string>
     <string name="body_birth_why">День, месяц и год, например 14.03.1996.</string>
-    <string name="body_done">Готово</string>
     <string name="body_error_height">Проверьте рост</string>
     <string name="body_error_birth">Проверьте дату</string>
     <plurals name="body_age_years">
@@ -568,7 +567,6 @@
     <string name="body_fill_hint">Заполните только то, что измерили.</string>
     <string name="body_was">было %1$s</string>
     <string name="body_check_number">проверьте число</string>
-    <string name="body_save_count">Сохранить: %1$d</string>
     <string name="body_enter_number">Введите хотя бы одно число</string>
     <string name="body_check_marked">Проверьте отмеченные числа</string>
     <string name="body_saved">Замер сохранён</string>
