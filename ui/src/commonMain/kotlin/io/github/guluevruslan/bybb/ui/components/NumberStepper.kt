@@ -14,21 +14,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -157,16 +153,13 @@ private fun BigNumberStepper(
             modifier = Modifier.weight(1f),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            BasicTextField(
+            NumberTextField(
                 value = value,
                 onValueChange = onValueChange,
                 modifier = Modifier
                     .fillMaxWidth()
                     .semantics { contentDescription = inputDescription },
                 textStyle = valueStyle.copy(color = colors.text),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                cursorBrush = SolidColor(colors.primaryText),
                 decorationBox = { innerTextField ->
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -312,16 +305,13 @@ private fun SmallNumberStepper(
                                 maxLines = 1,
                             )
                         }
-                        BasicTextField(
+                        NumberTextField(
                             value = value,
                             onValueChange = onValueChange,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .semantics { contentDescription = inputDescription },
                             textStyle = textStyle.copy(color = colors.text),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            cursorBrush = SolidColor(colors.primaryText),
                         )
                     }
                     if (suffix != null) {

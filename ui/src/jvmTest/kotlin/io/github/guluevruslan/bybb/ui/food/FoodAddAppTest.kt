@@ -2,10 +2,12 @@ package io.github.guluevruslan.bybb.ui.food
 
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.food.FoodTotals
 import io.github.guluevruslan.bybb.core.food.FoodUnit
@@ -240,6 +242,7 @@ class FoodAddAppTest {
         height: Int = 1700,
     ) {
         val clock = Clock()
+        private var lastEventTime = 0L
         val messages = mutableListOf<String>()
         val scene = testScene(width = width, height = height, density = Density(1f)) {
             BybbTheme(dark = false) {
@@ -331,6 +334,29 @@ class FoodAddAppTest {
 
         fun fieldText(description: String): String =
             scene.dnodeByDesc(description).config[SemanticsProperties.EditableText].text
+
+        fun selection(description: String): TextRange {
+            val node = scene.dnodeByDesc(description)
+            return node.config[SemanticsProperties.TextSelectionRange]
+        }
+
+        fun insertTextAtCursor(description: String, text: String) {
+            val node = scene.dnodeByDesc(description)
+            val action = node.config[SemanticsActions.InsertTextAtCursor]
+            assertTrue(action.action!!.invoke(AnnotatedString(text)) == true)
+            clock.settle(scene)
+        }
+
+        fun tapLater(description: String) {
+            val center = scene.dnodeByDesc(description).boundsInRoot.center
+            val later = maxOf(System.currentTimeMillis(), lastEventTime) + 2000
+            scene.sendPointerEvent(PointerEventType.Press, center, timeMillis = later)
+            clock.render(scene)
+            scene.sendPointerEvent(PointerEventType.Release, center, timeMillis = later + 50)
+            lastEventTime = later + 50
+            clock.render(scene)
+            clock.settle(scene)
+        }
     }
 
     private fun visible(node: SemanticsNode): Boolean =
@@ -397,6 +423,51 @@ class FoodAddAppTest {
                 food.calls,
             )
             h.waitUntil { !h.scene.dnodes().any { it.ddesc() == "Количество" && visible(it) } }
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun numberFieldTapSelectsWholeValueAndTypingReplacesIt(): Unit = withLocale(ru) {
+        val food = FakeAdd()
+        food.normsFlow.value = listOf(usualNorm)
+        food.mealListsFlow.value = listOf(usualMealList)
+        val h = Harness(food)
+        try {
+            h.waitForTextContaining("Яйцо варёное")
+            h.clickClickableContaining("Яйцо варёное")
+            h.waitForDesc("Количество")
+            h.setField("Количество", "100")
+            assertEquals("100", h.fieldText("Количество"))
+
+            h.clock.settle(h.scene)
+            h.clickNode(h.scene.dnodeByDesc("Количество"))
+            h.clock.settle(h.scene)
+            assertEquals(TextRange(0, 3), h.selection("Количество"))
+
+            // The first typed digit replaces the selected number.
+            h.insertTextAtCursor("Количество", "5")
+            assertEquals("5", h.fieldText("Количество"))
+            assertEquals("5", h.state.amount?.countText)
+
+            // A second tap while focused puts the cursor and removes the selection.
+            h.tapLater("Количество")
+            assertTrue(h.selection("Количество").collapsed)
+
+            // The plus button after typing works on the typed value.
+            h.clickDesc("Больше")
+            h.waitUntil { h.fieldText("Количество") == "15" }
+            assertEquals("15", h.state.amount?.countText)
+
+            // A removed letter does not appear.
+            h.insertTextAtCursor("Количество", "a")
+            assertEquals("15", h.fieldText("Количество"))
+
+            // A unit chip changes the text from outside.
+            h.clickText("шт, 50\u00A0г")
+            h.waitUntil { h.fieldText("Количество") == "0,3" }
+            assertEquals("0,3", h.state.amount?.countText)
         } finally {
             h.close()
         }

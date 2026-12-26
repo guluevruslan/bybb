@@ -3,8 +3,6 @@ package io.github.guluevruslan.bybb.ui.body
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,32 +15,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,6 +39,7 @@ import io.github.guluevruslan.bybb.core.body.before
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.NumberTextField
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.body_check_number
@@ -283,20 +269,6 @@ private fun MeasureField(
     val typography = BybbTheme.typography
     val requester = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
-    var value by remember(metric) {
-        mutableStateOf(TextFieldValue(text, selection = TextRange(text.length)))
-    }
-    var lastExternal by remember(metric) { mutableStateOf(text) }
-    var wasFocused by remember(metric) { mutableStateOf(false) }
-    var selectAllGesture by remember(metric) { mutableStateOf(false) }
-    SideEffect {
-        if (text != lastExternal) {
-            lastExternal = text
-            if (text != value.text) {
-                value = TextFieldValue(text, selection = TextRange(text.length))
-            }
-        }
-    }
     Box(
         modifier = Modifier
             .width(100.dp)
@@ -307,23 +279,7 @@ private fun MeasureField(
                 shape = RoundedCornerShape(12.dp),
             )
             .padding(horizontal = 10.dp)
-            .bringIntoViewRequester(requester)
-            .pointerInput(metric) {
-                awaitEachGesture {
-                    awaitFirstDown(
-                        requireUnconsumed = false,
-                        pass = PointerEventPass.Initial,
-                    )
-                    selectAllGesture = !wasFocused
-                    try {
-                        do {
-                            val event = awaitPointerEvent(PointerEventPass.Final)
-                        } while (event.changes.any { it.pressed })
-                    } finally {
-                        selectAllGesture = false
-                    }
-                }
-            },
+            .bringIntoViewRequester(requester),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -331,47 +287,13 @@ private fun MeasureField(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            BasicTextField(
-                value = value,
-                onValueChange = { raw ->
-                    if (selectAllGesture) {
-                        if (raw.text == value.text) {
-                            value = raw.copy(
-                                selection = TextRange(0, raw.text.length),
-                                composition = null,
-                            )
-                            return@BasicTextField
-                        }
-                    }
-                    val cleaned = BodyInput.clean(raw.text)
-                    val next = if (cleaned == raw.text) {
-                        raw
-                    } else {
-                        TextFieldValue(
-                            text = cleaned,
-                            selection = TextRange(cleaned.length),
-                            composition = null,
-                        )
-                    }
-                    value = next
-                    onText(cleaned)
-                },
+            NumberTextField(
+                value = text,
+                onValueChange = onText,
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 46.dp)
-                    .semantics { contentDescription = name }
-                    .onFocusChanged { state ->
-                        if (state.isFocused && !wasFocused) {
-                            value = value.copy(
-                                selection = TextRange(0, value.text.length),
-                                composition = null,
-                            )
-                            scope.launch { requester.bringIntoView() }
-                        } else if (!state.isFocused && wasFocused) {
-                            value = value.copy(selection = TextRange(value.text.length))
-                        }
-                        wasFocused = state.isFocused
-                    },
+                    .semantics { contentDescription = name },
                 textStyle = TextStyle(
                     fontFamily = typography.bodyFont,
                     fontWeight = FontWeight.W700,
@@ -380,9 +302,12 @@ private fun MeasureField(
                     color = colors.text,
                     textAlign = TextAlign.End,
                 ),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                cursorBrush = SolidColor(colors.primaryText),
+                clean = BodyInput::clean,
+                onFocusChange = { focused ->
+                    if (focused) {
+                        scope.launch { requester.bringIntoView() }
+                    }
+                },
                 decorationBox = { innerTextField ->
                     Box(
                         modifier = Modifier
