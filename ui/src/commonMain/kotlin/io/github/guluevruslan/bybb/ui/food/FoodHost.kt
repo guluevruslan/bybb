@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import io.github.guluevruslan.bybb.core.body.BodyProfile
 import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.food.FoodEntry
+import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.PeriodKind
@@ -718,6 +719,7 @@ fun FoodHost(
                 units = row.units,
                 amount = row.amount,
                 language = language,
+                unitKind = row.unitKind,
             ),
         )
     }
@@ -740,6 +742,7 @@ fun FoodHost(
                     state = row.state,
                     amount = row.amount,
                     nutrients = row.nutrients,
+                    unit = row.unitKind,
                 ),
             )
         }
@@ -808,13 +811,14 @@ fun FoodHost(
                         state = sheet.state,
                         amount = amount,
                         nutrients = nutrients,
+                        unit = sheet.unitKind.takeIf { it != FoodUnitKind.GRAM },
                     ),
                 )
                 state.closeAmount()
             }
         } else {
             runWrite {
-                source.updateAmount(entryId, amount)
+                source.updateAmount(entryId, amount, sheet.unitKind)
                 state.closeAmount()
             }
         }

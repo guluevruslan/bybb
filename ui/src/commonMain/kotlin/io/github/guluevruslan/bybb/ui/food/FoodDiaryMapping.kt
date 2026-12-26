@@ -3,11 +3,15 @@ package io.github.guluevruslan.bybb.ui.food
 import io.github.guluevruslan.bybb.core.food.DaySummary
 import io.github.guluevruslan.bybb.core.food.DayTarget
 import io.github.guluevruslan.bybb.core.food.Eaten
+import io.github.guluevruslan.bybb.core.food.FoodBase
+import io.github.guluevruslan.bybb.core.food.FoodLimits
+import io.github.guluevruslan.bybb.core.food.FoodUnit
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.MealEntry
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.SavedNorm
+import io.github.guluevruslan.bybb.core.food.countOf
 import io.github.guluevruslan.bybb.core.food.daySummary
 import io.github.guluevruslan.bybb.core.food.defaultMeals
 import io.github.guluevruslan.bybb.core.food.mealChecklist
@@ -137,6 +141,57 @@ private fun russianPlural(count: Int, forms: UnitForms): String {
     }
 }
 
+private fun unitForms(kind: FoodUnitKind, language: String): UnitForms =
+    if (isRussian(language)) {
+        when (kind) {
+            FoodUnitKind.PIECE -> UnitForms("шт", "шт", "шт", "шт")
+            FoodUnitKind.SLICE -> UnitForms("ломтик", "ломтика", "ломтиков", "ломтика")
+            FoodUnitKind.TABLESPOON -> UnitForms("ст. л.", "ст. л.", "ст. л.", "ст. л.")
+            FoodUnitKind.TEASPOON -> UnitForms("ч. л.", "ч. л.", "ч. л.", "ч. л.")
+            FoodUnitKind.GLASS -> UnitForms("стакан", "стакана", "стаканов", "стакана")
+            FoodUnitKind.CUP -> UnitForms("чашка", "чашки", "чашек", "чашки")
+            FoodUnitKind.GRAM -> UnitForms("г", "г", "г", "г")
+        }
+    } else {
+        when (kind) {
+            FoodUnitKind.PIECE -> UnitForms("pc", "pcs", "pcs", "pcs")
+            FoodUnitKind.SLICE -> UnitForms("slice", "slices", "slices", "slices")
+            FoodUnitKind.TABLESPOON -> UnitForms("tbsp", "tbsp", "tbsp", "tbsp")
+            FoodUnitKind.TEASPOON -> UnitForms("tsp", "tsp", "tsp", "tsp")
+            FoodUnitKind.GLASS -> UnitForms("glass", "glasses", "glasses", "glasses")
+            FoodUnitKind.CUP -> UnitForms("cup", "cups", "cups", "cups")
+            FoodUnitKind.GRAM -> UnitForms("g", "g", "g", "g")
+        }
+    }
+
+/** The word of [kind] for [count] hundredths of a unit. */
+internal fun foodUnitWord(kind: FoodUnitKind, count: Int, language: String): String {
+    val forms = unitForms(kind, language)
+    if (isRussian(language)) {
+        return if (count % 100 == 0) russianPlural(count / 100, forms) else forms.fraction
+    }
+    return if (count == 100) forms.one else forms.many
+}
+
+/**
+ * The amount of an entry: "110 г" in grams, or "2 шт, 110 г" in a natural unit.
+ * Falls back to grams when the kind is null or not among [units].
+ */
+fun foodAmountText(
+    amount: Int,
+    unitKind: FoodUnitKind?,
+    units: List<FoodUnit>,
+    language: String,
+): String {
+    val safe = amount.coerceIn(FoodLimits.MIN_AMOUNT, FoodLimits.MAX_AMOUNT)
+    val grams = gramsText(safe, language)
+    if (unitKind == null || unitKind == FoodUnitKind.GRAM) return grams
+    val unit = units.firstOrNull { it.kind == unitKind } ?: return grams
+    val count = countOf(unit, safe)
+    val word = foodUnitWord(unitKind, count, language)
+    return "${formatFoodCount(count, language)}\u00A0$word, $grams"
+}
+
 private val RU_WEEKDAYS = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
 private val EN_WEEKDAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 private val RU_MONTHS = listOf("янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек")
@@ -179,6 +234,10 @@ private fun joinMeals(names: List<String>, language: String): String {
 
 private fun mealKey(name: String): String = name.trim().lowercase()
 
+/** The units of a food by its reference; own products and dishes have only grams. */
+internal fun unitsOfFoodRef(ref: String?): List<FoodUnit> =
+    ref?.let { FoodBase.find(it)?.units } ?: listOf(FoodUnit.GRAM)
+
 private fun displayName(entry: FoodLogEntry): String {
     val parts = listOfNotNull(
         entry.name.trim().takeIf { it.isNotEmpty() },
@@ -194,7 +253,7 @@ private fun entryLine(
 ): DiaryEntryLine {
     val amount = entry.amount
     val amountText = if (amount != null) {
-        gramsText(amount, language)
+        foodAmountText(amount, entry.unit, unitsOfFoodRef(entry.foodRef), language)
     } else {
         ""
     }

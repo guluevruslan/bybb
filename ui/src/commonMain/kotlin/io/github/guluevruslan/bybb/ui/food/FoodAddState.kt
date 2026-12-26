@@ -215,7 +215,10 @@ data class NumbersSheet(
     val carbs: String = "",
 )
 
-/** An amount sheet for a food that is not recorded yet; it opens in grams at [amount] tenths of a gram. */
+/**
+ * An amount sheet for a food that is not recorded yet; it opens in [unitKind] when the
+ * product has that unit, otherwise in grams at [amount] tenths of a gram.
+ */
 fun newAmountSheet(
     day: LocalDate,
     meal: String,
@@ -226,10 +229,13 @@ fun newAmountSheet(
     units: List<FoodUnit>,
     amount: Int,
     language: String,
+    unitKind: FoodUnitKind? = null,
 ): AmountSheet {
     val safeUnits = units.ifEmpty { listOf(FoodUnit.GRAM) }
+    val safeKind = safeUnitKind(unitKind, safeUnits)
     val safeAmount = amount.coerceIn(FoodLimits.MIN_AMOUNT, FoodLimits.MAX_AMOUNT)
-    val count = countOf(FoodUnit.GRAM, safeAmount)
+    val unit = safeUnits.firstOrNull { it.kind == safeKind } ?: FoodUnit.GRAM
+    val count = countOf(unit, safeAmount)
     return AmountSheet(
         entryId = null,
         day = day,
@@ -240,12 +246,12 @@ fun newAmountSheet(
         nutrients = nutrients,
         totals = null,
         units = safeUnits,
-        unitKind = FoodUnitKind.GRAM,
+        unitKind = safeKind,
         countText = formatFoodCount(count, language),
     )
 }
 
-/** An amount sheet for a recorded entry in grams; a numbers entry opens only for removing. */
+/** An amount sheet for a recorded entry in its unit, or in grams when the entry has none. */
 fun entryAmountSheet(
     entry: FoodLogEntry,
     day: LocalDate,
@@ -272,8 +278,10 @@ fun entryAmountSheet(
         )
     }
     val safeUnits = units.ifEmpty { listOf(FoodUnit.GRAM) }
+    val safeKind = safeUnitKind(entry.unit, safeUnits)
     val safeAmount = amount.coerceIn(FoodLimits.MIN_AMOUNT, FoodLimits.MAX_AMOUNT)
-    val count = countOf(FoodUnit.GRAM, safeAmount)
+    val unit = safeUnits.firstOrNull { it.kind == safeKind } ?: FoodUnit.GRAM
+    val count = countOf(unit, safeAmount)
     return AmountSheet(
         entryId = entry.id,
         day = day,
@@ -284,7 +292,13 @@ fun entryAmountSheet(
         nutrients = nutrients,
         totals = null,
         units = safeUnits,
-        unitKind = FoodUnitKind.GRAM,
+        unitKind = safeKind,
         countText = formatFoodCount(count, language),
     )
+}
+
+/** The unit [kind] when [units] has it, otherwise grams. */
+fun safeUnitKind(kind: FoodUnitKind?, units: List<FoodUnit>): FoodUnitKind {
+    if (kind == null || kind == FoodUnitKind.GRAM) return FoodUnitKind.GRAM
+    return if (units.any { it.kind == kind }) kind else FoodUnitKind.GRAM
 }

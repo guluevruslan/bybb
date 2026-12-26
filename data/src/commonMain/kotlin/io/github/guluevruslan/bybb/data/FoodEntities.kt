@@ -59,6 +59,7 @@ data class FoodDishPartEntity(
 /**
  * A logged food entry. [kcal], [protein], [fat] and [carbs] are nutrients per 100 g,
  * or the totals of the entry in tenths when [total] is true (only numbers, [amount] is null).
+ * [unit] is the name of the unit the entry was entered in, null for grams.
  */
 @Entity(
     tableName = "food_entry",
@@ -79,6 +80,7 @@ data class FoodEntryEntity(
     val carbs: Int? = null,
     val total: Boolean = false,
     @ColumnInfo(name = "created_at") val createdAt: Long,
+    val unit: String? = null,
 )
 
 /**

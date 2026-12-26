@@ -4,6 +4,7 @@ import io.github.guluevruslan.bybb.core.food.DayChoice
 import io.github.guluevruslan.bybb.core.food.DishPart as CoreDishPart
 import io.github.guluevruslan.bybb.core.food.Eaten
 import io.github.guluevruslan.bybb.core.food.FoodLimits
+import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.FoodTotals
 import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.food.MealList
@@ -64,6 +65,7 @@ data class FoodToLog(
     val state: String? = null,
     val amount: Int,
     val nutrients: Nutrients,
+    val unit: FoodUnitKind? = null,
 )
 
 /**
@@ -82,6 +84,7 @@ data class FoodLogEntry(
     val nutrients: Nutrients?,
     val totals: FoodTotals?,
     val createdAt: Long,
+    val unit: FoodUnitKind? = null,
 ) {
     init {
         require((nutrients == null) != (totals == null)) {
@@ -162,6 +165,7 @@ class FoodRepository(
                         mealKind = row.mealKind,
                         day = LocalDate.fromEpochDays(row.day),
                         amount = row.amount,
+                        unit = unitFromStored(row.unit),
                     )
                 }
             }
@@ -228,6 +232,7 @@ class FoodRepository(
                 carbs = item.nutrients.carbs,
                 total = false,
                 createdAt = created,
+                unit = unitToStored(item.unit),
             )
         }
         return foodDao.addEntries(day.toEpochDays().toInt(), mealName, entities).map { it.id }
@@ -263,12 +268,12 @@ class FoodRepository(
         return foodDao.addEntries(day.toEpochDays().toInt(), mealName, listOf(entity)).single().id
     }
 
-    suspend fun updateAmount(id: String, amount: Int): FoodLogEntry {
+    suspend fun updateAmount(id: String, amount: Int, unit: FoodUnitKind? = null): FoodLogEntry {
         requireFoodAmount(amount)
         val entry = foodDao.entryById(id) ?: throw IllegalArgumentException("Entry $id does not exist")
         require(!entry.total) { "A numbers entry has no amount" }
         requireNotFuture(LocalDate.fromEpochDays(entry.day))
-        val updated = entry.copy(amount = amount)
+        val updated = entry.copy(amount = amount, unit = unitToStored(unit))
         foodDao.insertEntries(listOf(updated))
         return updated.toLogEntryOrNull() ?: throw IllegalStateException("Entry $id is broken")
     }
@@ -501,6 +506,7 @@ private fun FoodEntryEntity.toLogEntryOrNull(): FoodLogEntry? {
         nutrients = nutrients,
         totals = null,
         createdAt = createdAt,
+        unit = unitFromStored(unit),
     )
 }
 
@@ -540,8 +546,18 @@ private fun FoodLogEntry.toEntity(): FoodEntryEntity {
             carbs = nutrients.carbs,
             total = false,
             createdAt = createdAt,
+            unit = unitToStored(unit),
         )
     }
+}
+
+private fun unitToStored(unit: FoodUnitKind?): String? =
+    unit?.takeIf { it != FoodUnitKind.GRAM }?.name
+
+private fun unitFromStored(text: String?): FoodUnitKind? {
+    if (text == null) return null
+    val kind = FoodUnitKind.entries.firstOrNull { it.name == text } ?: return null
+    return kind.takeIf { it != FoodUnitKind.GRAM }
 }
 
 private fun FoodDayEntity.toSavedDay(): SavedDay? {
