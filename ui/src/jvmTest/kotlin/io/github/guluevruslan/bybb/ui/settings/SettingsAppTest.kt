@@ -1502,6 +1502,7 @@ class SettingsAppTest {
     fun menuAndSettingsKeepFoodDiaryDayAndMeal(): Unit = withLocale(ru) {
         val food = AppState().apply {
             openFood()
+            food.finishSetupConfirm()
             food.goPrevious(today)
             food.toggleMealOpen("Завтрак")
         }
@@ -1518,11 +1519,14 @@ class SettingsAppTest {
             assertEquals(AppScreen.Settings, food.screen)
             h.clickText("Меню")
             h.settle()
-            h.clickRow("Питание")
+            h.clickRow("Питание Дневник")
             h.settle()
             assertEquals(AppScreen.Food, food.screen)
+            h.waitUntil { h.scene.hasText("Вчера") }
+            h.settle()
             assertEquals(previousDay, food.food.currentDay(today))
             assertTrue(food.food.isMealOpen("Завтрак"))
+            assertTrue(h.scene.hasText("Вчера"))
         } finally {
             h.scene.closeFrames()
         }

@@ -466,7 +466,7 @@ fun calcView(
         sourceChips = listOf(
             CalcOption(
                 CalcSource.PARAMS,
-                if (ru) "Моё состояние" else "My body",
+                if (ru) "Состояние тела" else "My body",
                 calc.source == CalcSource.PARAMS,
             ),
             CalcOption(

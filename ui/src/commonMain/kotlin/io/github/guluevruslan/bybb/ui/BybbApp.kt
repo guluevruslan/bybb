@@ -363,27 +363,30 @@ fun BybbApp(
     }
 
     val notReady = stringResource(Res.string.screen_not_ready)
-    val navigation = BottomNavigation(
-        quick = DEFAULT_QUICK_SECTIONS,
-        onMenu = state::openMenu,
-        onSection = { section ->
-            when (section) {
-                AppSection.WORKOUTS -> state.goHome()
-                AppSection.FOOD -> {
-                    if (state.screen != AppScreen.Home && state.screen != AppScreen.Menu) {
-                        state.goHome()
+    val currentNotReady by rememberUpdatedState(notReady)
+    val navigation = remember(state) {
+        BottomNavigation(
+            quick = DEFAULT_QUICK_SECTIONS,
+            onMenu = state::openMenu,
+            onSection = { section ->
+                when (section) {
+                    AppSection.WORKOUTS -> state.goHome()
+                    AppSection.FOOD -> {
+                        if (state.screen != AppScreen.Home && state.screen != AppScreen.Menu) {
+                            state.goHome()
+                        }
+                        state.openFood()
                     }
-                    state.openFood()
+                    AppSection.CALENDAR -> state.openHistory()
+                    AppSection.BODY -> {
+                        if (state.screen != AppScreen.Menu) state.openMenu()
+                        state.openBody()
+                    }
+                    AppSection.INTAKES -> showMessage(currentNotReady)
                 }
-                AppSection.CALENDAR -> state.openHistory()
-                AppSection.BODY -> {
-                    if (state.screen != AppScreen.Menu) state.openMenu()
-                    state.openBody()
-                }
-                AppSection.INTAKES -> showMessage(notReady)
-            }
-        },
-    )
+            },
+        )
+    }
     BybbTheme(dark = dark) {
         CompositionLocalProvider(LocalBottomNavigation provides navigation) {
         val colors = BybbTheme.colors

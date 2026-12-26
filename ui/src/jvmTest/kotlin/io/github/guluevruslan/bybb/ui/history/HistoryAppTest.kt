@@ -364,7 +364,12 @@ class HistoryAppTest {
             assertTrue(h.scene.nodes().any { it.text() == "Календарь" })
 
             // The calendar has a back header, no bottom bar and no gear.
-            assertTrue(h.scene.nodes().none { it.config[SemanticsProperties.Role] == Role.Tab })
+            assertTrue(
+                h.scene.nodes().none {
+                    SemanticsProperties.Role in it.config &&
+                        it.config[SemanticsProperties.Role] == Role.Tab
+                },
+            )
             assertTrue(h.scene.nodes().none { it.description() == "Настройки" })
 
             // The back header leads Home.

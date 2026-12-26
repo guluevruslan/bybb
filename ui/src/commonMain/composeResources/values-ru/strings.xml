@@ -516,7 +516,7 @@
     </plurals>
     <string name="settings_body">Состояние тела</string>
     <string name="settings_body_sub">Рост, вес, состав тела, обхваты</string>
-    <string name="body_title">Моё состояние</string>
+    <string name="body_title">Состояние тела</string>
     <string name="body_basic">Основное</string>
     <string name="body_basic_sub">Пол, возраст, рост, вес</string>
     <string name="body_composition_sub">Жир, вода, мышцы</string>

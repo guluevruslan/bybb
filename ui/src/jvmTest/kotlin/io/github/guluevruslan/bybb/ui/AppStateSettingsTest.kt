@@ -639,18 +639,12 @@ class AppStateSettingsTest {
         menuRestored.back()
         assertEquals(AppScreen.Home, menuRestored.screen)
 
-        val above = listOf(
+        val aboveSettings = listOf(
             AppScreen.SettingsExercises,
             AppScreen.SettingsData,
             AppScreen.SettingsApp,
-            AppScreen.Body,
-            AppScreen.BodyBasics,
-            AppScreen.BodyComposition,
-            AppScreen.BodyGirths,
-            AppScreen.BodyEntry,
-            AppScreen.BodyMetric,
         )
-        for (screen in above) {
+        for (screen in aboveSettings) {
             val state = AppState().apply {
                 openMenu()
                 when (screen) {
@@ -666,6 +660,36 @@ class AppStateSettingsTest {
                         openSettings()
                         openSettingsApp()
                     }
+                    else -> error("Not a screen above Settings: $screen")
+                }
+            }
+            assertEquals(screen, state.screen)
+            val restored = roundTrip(state)
+            assertEquals(screen, restored.screen)
+            assertEquals(AppScreen.Menu, restored.originOf(AppScreen.Settings))
+            assertEquals(
+                listOf("Home", "Home/Menu", "Home/Menu/Settings"),
+                restored.screenPaths.take(3),
+            )
+            while (restored.screen != AppScreen.Settings) restored.back()
+            restored.back()
+            assertEquals(AppScreen.Menu, restored.screen)
+            restored.back()
+            assertEquals(AppScreen.Home, restored.screen)
+        }
+
+        val aboveBody = listOf(
+            AppScreen.Body,
+            AppScreen.BodyBasics,
+            AppScreen.BodyComposition,
+            AppScreen.BodyGirths,
+            AppScreen.BodyEntry,
+            AppScreen.BodyMetric,
+        )
+        for (screen in aboveBody) {
+            val state = AppState().apply {
+                openMenu()
+                when (screen) {
                     AppScreen.Body -> openBody()
                     AppScreen.BodyBasics -> {
                         openBody()
@@ -691,18 +715,18 @@ class AppStateSettingsTest {
                         openBodyPart(BodyPart.BASIC)
                         openBodyMetric(BodyMetric.WEIGHT)
                     }
-                    else -> error("Not a screen above Settings: $screen")
+                    else -> error("Not a screen above Body: $screen")
                 }
             }
             assertEquals(screen, state.screen)
             val restored = roundTrip(state)
             assertEquals(screen, restored.screen)
-            assertEquals(AppScreen.Menu, restored.originOf(AppScreen.Settings))
+            assertEquals(AppScreen.Menu, restored.originOf(AppScreen.Body))
             assertEquals(
-                listOf("Home", "Home/Menu", "Home/Menu/Settings"),
+                listOf("Home", "Home/Menu", "Home/Menu/Body"),
                 restored.screenPaths.take(3),
             )
-            while (restored.screen != AppScreen.Settings) restored.back()
+            while (restored.screen != AppScreen.Body) restored.back()
             restored.back()
             assertEquals(AppScreen.Menu, restored.screen)
             restored.back()

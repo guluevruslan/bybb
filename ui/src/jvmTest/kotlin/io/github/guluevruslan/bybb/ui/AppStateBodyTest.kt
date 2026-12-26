@@ -266,9 +266,9 @@ class AppStateBodyTest {
         assertEquals(
             listOf(
                 "Home",
-                "Home/Menu",
-                "Home/Menu/Body",
-                "Home/Menu/Body/BodyMetric:WEIGHT",
+                "Home/Settings",
+                "Home/Settings/Body",
+                "Home/Settings/Body/BodyMetric:WEIGHT",
             ),
             metricState.screenPaths,
         )
@@ -278,7 +278,9 @@ class AppStateBodyTest {
         restoredMetric.back()
         assertEquals(AppScreen.Body, restoredMetric.screen)
         restoredMetric.back()
-        assertEquals(AppScreen.Menu, restoredMetric.screen)
+        assertEquals(AppScreen.Settings, restoredMetric.screen)
+        restoredMetric.back()
+        assertEquals(AppScreen.Home, restoredMetric.screen)
 
         val entryState = AppState(
             screens = listOf(AppScreen.Home, AppScreen.Settings, AppScreen.Body, AppScreen.BodyEntry),

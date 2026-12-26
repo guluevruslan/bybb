@@ -7,8 +7,10 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.color.ProgramColor
@@ -202,7 +204,7 @@ class MenuAppTest {
     fun everyMenuRowOpensItsScreenAndReturnsToMenu(): Unit = withLocale(ru) {
         val h = Harness(AppState().apply { openMenu() })
         try {
-            h.waitUntil { h.scene.hasText("Календарь") }
+            h.waitUntil { h.scene.hasClickableTextPrefix("Календарь") }
             h.settle()
 
             h.clickRow("Календарь Тренировки и питание")
@@ -253,7 +255,7 @@ class MenuAppTest {
     fun unfinishedRowsShowMessageAndStayOnTheMenu(): Unit = withLocale(ru) {
         val h = Harness(AppState().apply { openMenu() })
         try {
-            h.waitUntil { h.scene.hasText("БАДы и препараты") }
+            h.waitUntil { h.scene.hasClickableTextPrefix("БАДы и препараты") }
             h.settle()
             h.clickRow("БАДы и препараты Список")
             h.waitUntil { h.scene.hasText("Этот экран ещё не готов") }
@@ -278,7 +280,7 @@ class MenuAppTest {
     fun menuRowsAreSingleButtons(): Unit = withLocale(ru) {
         val h = Harness(AppState().apply { openMenu() })
         try {
-            h.waitUntil { h.scene.hasText("Обратная связь") }
+            h.waitUntil { h.scene.hasClickableTextPrefix("Обратная связь") }
             h.settle()
             val titles = listOf(
                 "Календарь",
@@ -291,7 +293,7 @@ class MenuAppTest {
             )
             for (title in titles) {
                 val row = h.scene.nodes().firstOrNull { node ->
-                    node.config[SemanticsProperties.Role] == Role.Button &&
+                    node.config.valueOrNull(SemanticsProperties.Role) == Role.Button &&
                         node.text().startsWith(title) &&
                         node.boundsInRoot.width > 0f &&
                         node.boundsInRoot.height > 0f
@@ -323,7 +325,7 @@ class MenuAppTest {
     fun calendarIconOnFoodOpensNutritionCalendarAndMenuKeepsLastKind(): Unit = withLocale(ru) {
         val h = Harness(AppState().apply { openMenu() })
         try {
-            h.waitUntil { h.scene.hasText("Питание Дневник, нормы, итоги") }
+            h.waitUntil { h.scene.hasClickableTextPrefix("Питание Дневник") }
             h.settle()
             h.clickRow("Питание Дневник")
             h.waitUntil { h.scene.hasText("Как вести дневник?") || h.scene.nodes().any { it.description() == "Норма и план" } }
@@ -331,7 +333,7 @@ class MenuAppTest {
             h.clickDescription("Календарь")
             h.settle()
             assertEquals(AppScreen.History, h.state.screen)
-            assertEquals(listOf("Home", "Home/Food", "Home/History"), h.state.screenPaths)
+            assertEquals(listOf("Home", "Home/Food", "Home/Food/History"), h.state.screenPaths)
             assertTrue(h.scene.chip("Питание").config[SemanticsProperties.Selected])
             assertTrue(!h.scene.chip("Тренировки").config[SemanticsProperties.Selected])
 
@@ -362,14 +364,14 @@ class MenuAppTest {
             )
             assertEquals(
                 listOf(false, true, false),
-                h.scene.tabs().map { it.config[SemanticsProperties.Selected] },
+                h.scene.tabs().map { it.config.valueOrNull(SemanticsProperties.Selected) },
             )
 
             h.clickText("Меню")
             h.settle()
             assertEquals(
                 listOf(true, false, false),
-                h.scene.tabs().map { it.config[SemanticsProperties.Selected] },
+                h.scene.tabs().map { it.config.valueOrNull(SemanticsProperties.Selected) },
             )
 
             h.clickRow("Питание Дневник")
@@ -377,7 +379,7 @@ class MenuAppTest {
             h.settle()
             assertEquals(
                 listOf(false, false, true),
-                h.scene.tabs().map { it.config[SemanticsProperties.Selected] },
+                h.scene.tabs().map { it.config.valueOrNull(SemanticsProperties.Selected) },
             )
         } finally {
             h.close()
@@ -428,7 +430,7 @@ class MenuAppTest {
             )
             assertEquals(
                 listOf(false, false, true, false, false, false),
-                tabs.map { it.config[SemanticsProperties.Selected] },
+                tabs.map { it.config.valueOrNull(SemanticsProperties.Selected) },
             )
             val labels = tabs.map { it.text() }
             for (label in labels) {
@@ -471,10 +473,13 @@ class MenuAppTest {
 
     private fun ImageComposeScene.tabs(): List<SemanticsNode> =
         nodes().filter { node ->
-            node.config[SemanticsProperties.Role] == Role.Tab &&
+            node.config.valueOrNull(SemanticsProperties.Role) == Role.Tab &&
                 node.boundsInRoot.width > 0f &&
                 node.boundsInRoot.height > 0f
         }.sortedBy { it.boundsInRoot.left }
+
+    private fun <T> SemanticsConfiguration.valueOrNull(key: SemanticsPropertyKey<T>): T? =
+        if (key in this) this[key] else null
 
     private fun ImageComposeScene.chip(label: String): SemanticsNode =
         nodes().firstOrNull { node ->
@@ -523,6 +528,14 @@ class MenuAppTest {
     private fun ImageComposeScene.hasClickableText(text: String): Boolean =
         nodes().any { node ->
             node.text() == text &&
+                SemanticsActions.OnClick in node.config &&
+                node.boundsInRoot.width > 0f &&
+                node.boundsInRoot.height > 0f
+        }
+
+    private fun ImageComposeScene.hasClickableTextPrefix(prefix: String): Boolean =
+        nodes().any { node ->
+            node.text().startsWith(prefix) &&
                 SemanticsActions.OnClick in node.config &&
                 node.boundsInRoot.width > 0f &&
                 node.boundsInRoot.height > 0f

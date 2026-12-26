@@ -694,7 +694,7 @@ class BodyMetricScreenTest {
             h.waitUntil { h.state.screen == AppScreen.BodyBasics && h.actions.deleted.size == 2 }
             h.settle()
             assertTrue(h.texts().any { it == "Основное" })
-            assertTrue(h.texts().any { it == "Моё состояние" })
+            assertTrue(h.texts().any { it == "Состояние тела" })
             assertTrue(h.texts().any { it == "Замер удалён" })
         } finally {
             h.scene.closeFrames()
@@ -777,7 +777,7 @@ class BodyMetricScreenTest {
             h.settle()
             assertEquals(BodyMetric.BICEPS_LEFT, h.actions.deleted[1].first)
             assertTrue(h.texts().any { it == "Обхваты" })
-            assertTrue(h.texts().any { it == "Моё состояние" })
+            assertTrue(h.texts().any { it == "Состояние тела" })
         } finally {
             h.scene.closeFrames()
         }

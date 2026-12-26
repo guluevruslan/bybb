@@ -365,7 +365,7 @@ class BodyScreenTest {
             h.clickRow("Состояние тела")
             h.settle()
             assertEquals(AppScreen.Body, h.state.screen)
-            assertTrue(h.texts().any { it == "Моё состояние" })
+            assertTrue(h.texts().any { it == "Состояние тела" })
             assertTrue(h.texts().any { it == "Основное Пол, возраст, рост, вес" })
             assertTrue(h.texts().any { it == "Состав тела Жир, вода, мышцы" })
             assertTrue(h.texts().any { it == "Обхваты Шея, плечи, грудь и другие" })
@@ -979,7 +979,7 @@ class BodyScreenTest {
         try {
             openBody(h)
             openPart(h, "Основное", AppScreen.BodyBasics)
-            assertTrue(h.texts().any { it == "Моё состояние" })
+            assertTrue(h.texts().any { it == "Состояние тела" })
             assertTrue(h.texts().any { it == "Основное" })
             h.clickRow("Вес")
             h.settle()
@@ -989,14 +989,14 @@ class BodyScreenTest {
             h.settle()
 
             openPart(h, "Состав тела", AppScreen.BodyComposition)
-            assertTrue(h.texts().any { it == "Моё состояние" })
+            assertTrue(h.texts().any { it == "Состояние тела" })
             assertTrue(h.texts().any { it == "Состав тела" })
             // Record on the page opens the entry with the part as the back label.
             h.clickDescription("Записать: Состав тела")
             h.settle()
             assertEquals(AppScreen.BodyEntry, h.state.screen)
             assertTrue(h.texts().any { it == "Состав тела" })
-            assertFalse(h.texts().any { it == "Моё состояние" })
+            assertFalse(h.texts().any { it == "Состояние тела" })
             h.state.back()
             h.settle()
             assertEquals(AppScreen.BodyComposition, h.state.screen)
@@ -1008,7 +1008,7 @@ class BodyScreenTest {
             h.settle()
 
             openPart(h, "Обхваты", AppScreen.BodyGirths)
-            assertTrue(h.texts().any { it == "Моё состояние" })
+            assertTrue(h.texts().any { it == "Состояние тела" })
             assertTrue(h.texts().any { it == "Обхваты" })
             h.clickRow("Бицепс")
             h.settle()
@@ -1025,7 +1025,7 @@ class BodyScreenTest {
             h.clickDescription("Записать: Обхваты")
             h.settle()
             assertEquals(AppScreen.BodyEntry, h.state.screen)
-            assertTrue(h.texts().any { it == "Моё состояние" })
+            assertTrue(h.texts().any { it == "Состояние тела" })
             assertTrue(h.texts().any { it == "Обхваты" })
         } finally {
             h.scene.closeFrames()

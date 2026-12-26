@@ -664,7 +664,7 @@ class FoodAppTest {
             h.clickNode(h.scene.nodeByDescription("Календарь"))
             h.clock.settle(h.scene)
             assertEquals(AppScreen.History, h.state.screen)
-            assertEquals(listOf("Home", "Home/Food", "Home/History"), h.state.screenPaths)
+            assertEquals(listOf("Home", "Home/Food", "Home/Food/History"), h.state.screenPaths)
             h.clickNode(h.scene.backRow("Питание"))
             h.clock.settle(h.scene)
             h.waitUntil { h.scene.nodes().any { it.description() == "Норма и план" } }
