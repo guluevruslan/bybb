@@ -392,7 +392,7 @@ class FoodOwnStateTest {
     }
 
     @Test
-    fun partUnitsConvertKeepWeightAndAnEmptyNumberStaysEmpty() {
+    fun partUnitsConvertKeepWeightAndAnEmptyNumberGetsOneForUnits() {
         val state = FoodState()
         val egg = assertNotNull(FoodBase.find("egg-boiled"))
         state.openOwnDish(null, "Блюдо")
@@ -418,10 +418,10 @@ class FoodOwnStateTest {
         state.changeOwnPartAmount(0, "")
         assertEquals("", state.own?.parts?.get(0)?.amountText)
         state.selectOwnPartUnit(0, FoodUnitKind.PIECE, "ru")
-        assertEquals("", state.own?.parts?.get(0)?.amountText)
+        assertEquals("1", state.own?.parts?.get(0)?.amountText)
         assertEquals(FoodUnitKind.PIECE, state.own?.parts?.get(0)?.unit)
         state.selectOwnPartUnit(0, FoodUnitKind.GRAM, "ru")
-        assertEquals("", state.own?.parts?.get(0)?.amountText)
+        assertEquals("50", state.own?.parts?.get(0)?.amountText)
 
         // A gram part steps by 1 g and starts at 1 g from empty.
         val beef = assertNotNull(FoodBase.find("beef-lean-raw"))
@@ -431,6 +431,29 @@ class FoodOwnStateTest {
         assertEquals("1", state.own?.parts?.get(1)?.amountText)
         state.stepOwnPartAmount(1, -1, "ru")
         assertEquals("0", state.own?.parts?.get(1)?.amountText)
+    }
+
+    @Test
+    fun emptyGramPartSwitchedToSpoonsGetsOne() {
+        val state = FoodState()
+        val paste = assertNotNull(FoodBase.find("tomato-paste"))
+        state.openOwnDish(null, "Блюдо")
+        state.showOwnPartSearch()
+        state.addOwnPart(paste.key, paste.nameRu, paste.nutrients, paste.units, "ru")
+        assertEquals("1", state.own?.parts?.get(0)?.amountText)
+        assertEquals(FoodUnitKind.TEASPOON, state.own?.parts?.get(0)?.unit)
+
+        state.selectOwnPartUnit(0, FoodUnitKind.GRAM, "ru")
+        assertEquals("5", state.own?.parts?.get(0)?.amountText)
+        state.changeOwnPartAmount(0, "")
+        state.selectOwnPartUnit(0, FoodUnitKind.TABLESPOON, "ru")
+        assertEquals("1", state.own?.parts?.get(0)?.amountText)
+        assertEquals(FoodUnitKind.TABLESPOON, state.own?.parts?.get(0)?.unit)
+
+        state.changeOwnPartAmount(0, "0")
+        state.selectOwnPartUnit(0, FoodUnitKind.TEASPOON, "ru")
+        assertEquals("1", state.own?.parts?.get(0)?.amountText)
+        assertEquals(FoodUnitKind.TEASPOON, state.own?.parts?.get(0)?.unit)
     }
 
     @Test

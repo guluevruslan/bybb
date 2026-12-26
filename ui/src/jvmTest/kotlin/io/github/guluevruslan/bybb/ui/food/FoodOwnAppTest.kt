@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
+import io.github.guluevruslan.bybb.core.food.FoodBase
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.food.MealList
@@ -1218,6 +1219,46 @@ class FoodOwnAppTest {
             h.waitForText("шт, 55\u00A0г")
             assertFalse(h.isFocused("Говядина постная сырая, число"))
             assertFalse(h.isFocused("Яйцо куриное, число"))
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun dishPartSwitchesBetweenSpoonsKeepingTheNumberAndGramsShowTheWeight(): Unit = withLocale(ru) {
+        val food = FakeOwn()
+        val state = startMine(food)
+        val h = Harness(food, state)
+        try {
+            val paste = assertNotNull(FoodBase.find("tomato-paste"))
+            h.waitForTextContaining("Здесь будут ваши продукты и блюда.")
+            h.clickText("Своё блюдо")
+            h.waitForDesc("Название блюда")
+            h.setField("Название блюда", "Соус")
+            h.clickText("Продукт")
+            h.waitForDesc("Поиск продукта")
+            h.setField("Поиск продукта", "томатная паста")
+            h.clickClickableContaining(paste.nameRu)
+            h.waitForDesc("Томатная паста, число")
+            // The part starts with one teaspoon, 5 g.
+            assertEquals("1", h.fieldText("Томатная паста, число"))
+            h.waitForText("ч. л., 5\u00A0г")
+            h.waitForText("5\u00A0г, 4\u00A0ккал")
+
+            // Switching to a tablespoon keeps the number and shows its weight in the line.
+            h.clickChip("ст. л., 16\u00A0г")
+            assertEquals("1", h.fieldText("Томатная паста, число"))
+            h.waitForText("16\u00A0г, 13\u00A0ккал")
+            assertEquals(FoodUnitKind.TABLESPOON, state.own?.parts?.single()?.unit)
+
+            // Grams show the weight, and back to a teaspoon gives one again.
+            h.clickChip("г")
+            assertEquals("16", h.fieldText("Томатная паста, число"))
+            h.waitForText("13\u00A0ккал")
+            h.clickChip("ч. л., 5\u00A0г")
+            assertEquals("1", h.fieldText("Томатная паста, число"))
+            h.waitForText("5\u00A0г, 4\u00A0ккал")
+            assertEquals(FoodUnitKind.TEASPOON, state.own?.parts?.single()?.unit)
         } finally {
             h.close()
         }

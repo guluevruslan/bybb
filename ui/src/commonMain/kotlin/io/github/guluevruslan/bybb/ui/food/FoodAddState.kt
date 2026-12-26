@@ -104,7 +104,12 @@ fun stepFoodCount(unit: FoodUnit, countText: String, direction: Int, language: S
     return formatFoodCount(next, language)
 }
 
-/** Converts the typed count to [to] keeping the same amount of food. */
+/**
+ * Switches the typed count to [to]. Between natural units the number stays as typed
+ * (limited by the new unit); to grams the weight is shown; from grams a number is kept
+ * only when it is exactly a whole or half number of units, otherwise one is shown.
+ * An empty or zero count becomes 1 for a unit and stays empty for grams.
+ */
 fun changeFoodUnit(
     units: List<FoodUnit>,
     from: FoodUnitKind,
@@ -113,17 +118,27 @@ fun changeFoodUnit(
     language: String,
 ): String {
     if (from == to) return countText
-    if (countText.isBlank()) return ""
     val oldUnit = units.firstOrNull { it.kind == from } ?: FoodUnit.GRAM
     val newUnit = units.firstOrNull { it.kind == to } ?: FoodUnit.GRAM
     val count = parseFoodCount(countText)
-    val amount = if (count == null || count <= 0) {
-        FoodLimits.MIN_AMOUNT
-    } else {
-        amountOf(oldUnit, count)
+    val emptyOrZero = count == null || count <= 0
+    if (to == FoodUnitKind.GRAM) {
+        if (emptyOrZero) return ""
+        val amount = amountOf(oldUnit, count)
+        val grams = countOf(FoodUnit.GRAM, amount)
+        return formatFoodCount(grams, language)
     }
-    val next = countOf(newUnit, amount.coerceIn(FoodLimits.MIN_AMOUNT, FoodLimits.MAX_AMOUNT))
-    return formatFoodCount(next.coerceAtLeast(1), language)
+    if (emptyOrZero) return "1"
+    val next = when {
+        from == FoodUnitKind.GRAM -> {
+            val amount = amountOf(FoodUnit.GRAM, count)
+            val unitsCount = countOf(newUnit, amount)
+            val exact = unitsCount >= 100 && unitsCount % 50 == 0 && amountOf(newUnit, unitsCount) == amount
+            if (exact) unitsCount else 100
+        }
+        else -> count
+    }
+    return formatFoodCount(next.coerceAtMost(maxFoodCount(newUnit)), language)
 }
 
 /** The short name of a unit on a chip. */

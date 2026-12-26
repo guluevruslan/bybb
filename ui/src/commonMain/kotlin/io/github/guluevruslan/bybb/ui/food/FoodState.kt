@@ -774,11 +774,7 @@ class FoodState(
                         FoodUnitKind.GRAM
                     }
                     if (from == next) return@mapIndexed part
-                    val converted = if (part.amountText.isBlank()) {
-                        ""
-                    } else {
-                        changeFoodUnit(part.units, from, part.amountText, next, language)
-                    }
+                    val converted = changeFoodUnit(part.units, from, part.amountText, next, language)
                     part.copy(
                         unit = next.takeIf { it != FoodUnitKind.GRAM },
                         amountText = converted,

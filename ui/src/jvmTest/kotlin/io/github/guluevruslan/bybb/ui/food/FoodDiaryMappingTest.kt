@@ -640,7 +640,7 @@ class FoodDiaryMappingTest {
         assertEquals("Heinz", lines.getValue("a").brand)
         assertEquals("Яйцо варёное", lines.getValue("b").name)
         assertNull(lines.getValue("b").brand)
-        assertEquals("Салат", lines.getValue("c").name)
+        assertEquals("Салат Heinz", lines.getValue("c").name)
         assertNull(lines.getValue("c").brand)
         assertEquals("Кетчуп Heinz", lines.getValue("d").name)
         assertEquals("Heinz", lines.getValue("d").brand)

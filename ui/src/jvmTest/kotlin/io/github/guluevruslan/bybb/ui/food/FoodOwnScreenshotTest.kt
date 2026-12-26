@@ -299,6 +299,31 @@ class FoodOwnScreenshotTest {
     }
 
     @Test
+    fun foodDishLongUnitSuffix() = screenshots(
+        name = "food-dish-long-suffix",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NARROW, TestScreen.BIG_FONT),
+    ) {
+        val state = remember {
+            val paste = assertNotNull(FoodBase.find("tomato-paste"))
+            FoodState().apply {
+                openAdd(today, "Завтрак")
+                openOwnDish(addTarget, "Соус")
+                showOwnPartSearch()
+                addOwnPart(
+                    ref = paste.key,
+                    title = foodDisplayName(paste.nameRu, paste.stateRu, "ru"),
+                    nutrients = paste.nutrients,
+                    units = paste.units,
+                    language = "ru",
+                )
+                selectOwnPartUnit(0, FoodUnitKind.TABLESPOON, "ru")
+                changeOwnPartAmount(0, "0,25")
+            }
+        }
+        OwnContent(state = state)
+    }
+
+    @Test
     fun foodRecalc() = screenshots(
         name = "food-recalc",
         screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
