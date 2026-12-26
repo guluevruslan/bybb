@@ -251,7 +251,7 @@ class FoodOwnScreenshotTest {
             FoodState().apply {
                 openOwnDish(null, "Борщ")
                 showOwnPartSearch()
-                changeOwnPartQuery("томатная паста")
+                changeOwnPartQuery("кимчи")
             }
         }
         OwnContent(state = state)

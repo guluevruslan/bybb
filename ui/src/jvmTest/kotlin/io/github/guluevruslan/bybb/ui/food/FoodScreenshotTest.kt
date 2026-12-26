@@ -624,7 +624,7 @@ class FoodScreenshotTest {
             stateFactory = {
                 FoodState().apply {
                     openAdd(today, "Обед")
-                    changeAddQuery("томатная паста")
+                    changeAddQuery("кимчи")
                 }
             },
         )

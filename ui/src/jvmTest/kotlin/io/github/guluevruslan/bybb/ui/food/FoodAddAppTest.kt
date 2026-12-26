@@ -692,15 +692,36 @@ class FoodAddAppTest {
         val h = Harness(food, state)
         try {
             h.waitForDesc("Поиск еды")
-            h.setField("Поиск еды", "томатная паста")
+            h.setField("Поиск еды", "кимчи")
             h.waitForText("Ничего не нашлось")
+            h.waitForText("Добавить свой продукт «кимчи»")
+            h.clickText("Добавить свой продукт «кимчи»")
+            h.waitForDesc("Название продукта")
+            assertEquals("кимчи", h.fieldText("Название продукта"))
+            // The back label is the meal the product is created for.
+            h.waitForText("Обед")
+            assertEquals(FoodAddTarget(today, "Обед"), state.own?.target)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun diarySearchWithResultsOffersOwnProductWithTheQuery(): Unit = withLocale(ru) {
+        val food = FakeAdd()
+        food.normsFlow.value = listOf(usualNorm)
+        food.mealListsFlow.value = listOf(usualMealList)
+        val state = FoodState(screen = FoodScreen.DIARY).apply { openAdd(today, "Обед") }
+        val h = Harness(food, state)
+        try {
+            h.waitForDesc("Поиск еды")
+            h.setField("Поиск еды", "томатная паста")
+            h.waitForText("Нашлось")
+            h.waitForTextContaining("Томатная паста")
             h.waitForText("Добавить свой продукт «томатная паста»")
             h.clickText("Добавить свой продукт «томатная паста»")
             h.waitForDesc("Название продукта")
             assertEquals("томатная паста", h.fieldText("Название продукта"))
-            // The back label is the meal the product is created for.
-            h.waitForText("Обед")
-            assertEquals(FoodAddTarget(today, "Обед"), state.own?.target)
         } finally {
             h.close()
         }

@@ -213,6 +213,10 @@ internal fun FoodAddScreen(
                             for (row in view.results) {
                                 AddChoiceRow(row = row, onOpen = onRow, onToggle = onToggle)
                             }
+                            AddOwnProductAction(
+                                text = view.addOwnText,
+                                onClick = onOwnProduct,
+                            )
                         }
                     } else {
                         val repeat = view.repeat

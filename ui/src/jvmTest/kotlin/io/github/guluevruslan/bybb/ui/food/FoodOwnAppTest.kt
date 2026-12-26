@@ -1277,13 +1277,13 @@ class FoodOwnAppTest {
 
             h.clickText("Продукт")
             h.waitForDesc("Поиск продукта")
-            h.setField("Поиск продукта", "томатная паста")
+            h.setField("Поиск продукта", "кимчи")
             h.waitForText("Ничего не нашлось")
-            h.waitForText("Добавить свой продукт «томатная паста»")
-            h.clickText("Добавить свой продукт «томатная паста»")
+            h.waitForText("Добавить свой продукт «кимчи»")
+            h.clickText("Добавить свой продукт «кимчи»")
 
             h.waitForDesc("Название продукта")
-            assertEquals("томатная паста", h.fieldText("Название продукта"))
+            assertEquals("кимчи", h.fieldText("Название продукта"))
             // The back label is the name of the dish.
             h.waitForText("Борщ")
             h.waitForDesc("Калории, число")
@@ -1291,33 +1291,33 @@ class FoodOwnAppTest {
             h.clickText("Сохранить")
 
             h.waitUntil { food.calls.size == 1 }
-            assertEquals(listOf("saveProduct:томатная паста:820:null:null:null"), food.calls)
+            assertEquals(listOf("saveProduct:кимчи:820:null:null:null"), food.calls)
             assertTrue(h.messages.isEmpty(), "Nothing is added to the meal")
 
             h.waitForDesc("Название блюда")
             assertFalse(h.hasDesc("Поиск продукта"))
             assertEquals("200", h.fieldText("Говядина постная сырая, число"))
-            h.waitForDesc("томатная паста, число")
-            assertEquals("", h.fieldText("томатная паста, число"))
-            h.waitUntil { h.isFocused("томатная паста, число") }
+            h.waitForDesc("кимчи, число")
+            assertEquals("", h.fieldText("кимчи, число"))
+            h.waitUntil { h.isFocused("кимчи, число") }
 
             // The new product is found in the dish search at once.
             h.clickText("Продукт")
             h.waitForDesc("Поиск продукта")
-            h.setField("Поиск продукта", "томатная паста")
+            h.setField("Поиск продукта", "кимчи")
             assertFalse(h.hasText("Ничего не нашлось"))
-            h.waitForTextContaining("томатная паста")
+            h.waitForTextContaining("кимчи")
             h.waitForTextContaining("82\u00A0ккал")
             assertTrue(state.back())
             h.clock.settle(h.scene)
             h.waitForDesc("Название блюда")
 
-            h.setField("томатная паста, число", "50")
+            h.setField("кимчи, число", "50")
             h.clickText("Сохранить блюдо")
             h.waitUntil { food.calls.size == 2 }
             assertEquals(
                 listOf(
-                    "saveProduct:томатная паста:820:null:null:null",
+                    "saveProduct:кимчи:820:null:null:null",
                     "saveDish:Борщ:null:beef-lean-raw:2000+own:1:500",
                 ),
                 food.calls,
@@ -1331,8 +1331,8 @@ class FoodOwnAppTest {
             h.clock.settle(h.scene)
             state.openAdd(today, "Обед")
             h.waitForDesc("Поиск еды")
-            h.setField("Поиск еды", "томатная паста")
-            h.waitForTextContaining("томатная паста")
+            h.setField("Поиск еды", "кимчи")
+            h.waitForTextContaining("кимчи")
             h.waitForTextContaining("82\u00A0ккал")
         } finally {
             h.close()
@@ -1353,8 +1353,8 @@ class FoodOwnAppTest {
             h.setField("Название блюда", "Борщ")
             h.clickText("Продукт")
             h.waitForDesc("Поиск продукта")
-            h.setField("Поиск продукта", "томатная паста")
-            h.clickText("Добавить свой продукт «томатная паста»")
+            h.setField("Поиск продукта", "кимчи")
+            h.clickText("Добавить свой продукт «кимчи»")
             h.waitForDesc("Название продукта")
             h.setField("Калории, число", "82")
 
@@ -1364,7 +1364,7 @@ class FoodOwnAppTest {
             assertEquals("Не удалось сохранить изменения", h.messages.last())
             assertEquals(OwnKind.PRODUCT, state.own?.kind)
             assertNotNull(state.ownDish)
-            assertEquals("томатная паста", h.fieldText("Название продукта"))
+            assertEquals("кимчи", h.fieldText("Название продукта"))
             assertEquals("82", h.fieldText("Калории, число"))
             assertTrue(food.productsFlow.value.isEmpty())
 
@@ -1373,7 +1373,7 @@ class FoodOwnAppTest {
             assertEquals(2, food.calls.count { it.startsWith("saveProduct:") })
             assertEquals(1, food.productsFlow.value.size)
             assertEquals("own:1", state.own?.parts?.last()?.ref)
-            h.waitForDesc("томатная паста, число")
+            h.waitForDesc("кимчи, число")
             h.waitForDesc("Название блюда")
             assertEquals(listOf("Не удалось сохранить изменения"), h.messages)
         } finally {
@@ -1395,26 +1395,26 @@ class FoodOwnAppTest {
             h.setField("Название блюда", "Борщ")
             h.clickText("Продукт")
             h.waitForDesc("Поиск продукта")
-            h.setField("Поиск продукта", "томатная паста")
-            h.clickText("Добавить свой продукт «томатная паста»")
+            h.setField("Поиск продукта", "кимчи")
+            h.clickText("Добавить свой продукт «кимчи»")
             h.waitForDesc("Название продукта")
 
             // The prefilled name alone is not a change: Back returns to the search sheet.
             h.clickText("Борщ")
             h.waitForDesc("Поиск продукта")
-            assertEquals("томатная паста", h.fieldText("Поиск продукта"))
+            assertEquals("кимчи", h.fieldText("Поиск продукта"))
             h.waitForText("Ничего не нашлось")
             assertNull(state.ownDish)
 
-            h.clickText("Добавить свой продукт «томатная паста»")
+            h.clickText("Добавить свой продукт «кимчи»")
             h.waitForDesc("Калории, число")
             h.setField("Калории, число", "82")
             h.clickText("Борщ")
             h.waitForText("Сохранить изменения?")
-            h.waitForText("Продукт: томатная паста")
+            h.waitForText("Продукт: кимчи")
             h.clickText("Не сохранять")
             h.waitForDesc("Поиск продукта")
-            assertEquals("томатная паста", h.fieldText("Поиск продукта"))
+            assertEquals("кимчи", h.fieldText("Поиск продукта"))
             assertNull(state.ownDish)
             assertEquals(OwnKind.DISH, state.own?.kind)
             assertTrue(food.calls.isEmpty())

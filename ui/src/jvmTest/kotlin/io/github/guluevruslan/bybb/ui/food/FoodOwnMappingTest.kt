@@ -732,7 +732,7 @@ class FoodOwnMappingTest {
         val untitledDish = newOwnDishEditor(null, "  ")
         assertEquals("Блюдо", ownProductView(product, "ru", untitledDish).parentTitle)
         assertEquals("Dish", ownProductView(product, "en", untitledDish).parentTitle)
-        assertEquals("Плов", ownParentTitle(editor, "ru"))
+        assertEquals("Свои продукты и блюда", ownParentTitle(editor, "ru"))
 
         assertEquals("Продукт: Творог домашний", ownUnsavedSubtitle(ownProductEditor(product(), "ru"), "ru"))
         assertEquals("Product: Homemade curd", ownUnsavedSubtitle(newOwnProductEditor(null, false, "Homemade curd"), "en"))
