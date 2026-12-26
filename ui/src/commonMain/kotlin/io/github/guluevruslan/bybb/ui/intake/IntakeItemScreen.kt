@@ -521,7 +521,6 @@ private fun ItemActions(
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (view.finished) {
             PrimaryButton(
@@ -530,32 +529,83 @@ private fun ItemActions(
                 enabled = !saving,
                 modifier = Modifier.fillMaxWidth(),
             )
+            ActionDivider()
+        } else if (view.paused) {
+            PrimaryButton(
+                text = stringResource(Res.string.intake_item_resume),
+                onClick = onResume,
+                enabled = !saving,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ActionDivider()
         } else {
-            if (view.paused) {
-                PrimaryButton(
-                    text = stringResource(Res.string.intake_item_resume),
-                    onClick = onResume,
-                    enabled = !saving,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else {
-                PrimaryButton(
-                    text = stringResource(Res.string.intake_item_pause),
-                    onClick = onPause,
-                    enabled = !saving,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            QuietActionRow(
+                icon = BybbIconKind.CALENDAR,
+                text = stringResource(Res.string.intake_item_pause),
+                enabled = !saving,
+                onClick = onPause,
+            )
+            ActionDivider()
+        }
+        if (!view.finished) {
             RedAction(
                 text = stringResource(Res.string.intake_item_finish),
                 enabled = !saving,
                 onClick = onFinishAsk,
             )
+            ActionDivider()
         }
         RedAction(
             text = stringResource(Res.string.delete_confirm),
             enabled = !saving,
             onClick = onDeleteAsk,
+        )
+    }
+}
+
+@Composable
+private fun ActionDivider() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(BybbTheme.colors.line),
+    )
+}
+
+@Composable
+private fun QuietActionRow(
+    icon: BybbIconKind,
+    text: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 58.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        BybbIcon(
+            icon = icon,
+            contentDescription = null,
+            size = 24.dp,
+            color = if (enabled) colors.text else colors.secondaryText,
+        )
+        Text(
+            text = text,
+            modifier = Modifier.weight(1f),
+            style = TextStyle(
+                fontFamily = BybbTheme.typography.bodyFont,
+                fontWeight = FontWeight.W600,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = if (enabled) colors.text else colors.secondaryText,
+            textAlign = TextAlign.Start,
         )
     }
 }
@@ -567,12 +617,12 @@ private fun RedAction(
     onClick: () -> Unit,
 ) {
     val colors = BybbTheme.colors
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = 58.dp)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = text,
@@ -583,7 +633,7 @@ private fun RedAction(
                 lineHeight = 21.6.sp,
             ),
             color = if (enabled) colors.destructiveText else colors.secondaryText,
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.Start,
         )
     }
 }

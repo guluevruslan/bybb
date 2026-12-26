@@ -1048,7 +1048,9 @@ class IntakeAddAppTest {
             h.settle()
             assertEquals(today, h.state.intake.editor?.start)
             assertEquals(CourseEnd.Length(2, PeriodUnit.MONTH), h.state.intake.editor?.end)
-            assertTrue(h.scene.hasTextPrefix("Как долго принимать 2 месяца"))
+            assertTrue(
+                h.scene.hasTextPrefix("Как долго принимать С 24 декабря по 23 февраля 2 месяца"),
+            )
 
             h.clickText("Сохранить")
             h.waitUntil { h.intake.calls.size == 1 }

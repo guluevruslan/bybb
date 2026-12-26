@@ -122,9 +122,9 @@ private fun doseAtTime(unit: DoseUnit, amountMilli: Int, time: LocalTime, langua
 
 private fun timesCount(count: Int, language: String): String =
     if (language == "ru") {
-        "$count ${ruPlural(count, "раз", "раза", "раз")} в день"
+        "$count\u00A0${ruPlural(count, "раз", "раза", "раз")} в день"
     } else {
-        "$count times a day"
+        "$count\u00A0times a day"
     }
 
 /** The second line of an item that has an intake, a day off or is before its start today. */

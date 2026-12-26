@@ -75,6 +75,7 @@ class IntakeState(
     courseSheet: CourseSheetDraft? = null,
     itemMonth: YearMonth? = null,
     itemAsk: IntakeItemAsk? = null,
+    rootDay: LocalDate? = null,
 ) {
     /** The opened day; null means today, so that midnight moves it. */
     var selectedDay: LocalDate? by mutableStateOf(selectedDay)
@@ -122,6 +123,10 @@ class IntakeState(
 
     /** The open question sheet of an item: finishing or deleting it. */
     var itemAsk: IntakeItemAsk? by mutableStateOf(itemAsk)
+        private set
+
+    /** The day of the root page while a day page is open above it; null means today. */
+    var rootDay: LocalDate? by mutableStateOf(rootDay)
         private set
 
     /** True while a write is in flight; a second tap must not write again. */
@@ -487,6 +492,7 @@ class IntakeState(
     /** Opens the day page of [day] from an item page; Back returns to the item. */
     fun openDayFromItem(day: LocalDate, today: LocalDate) {
         if (page !is IntakePage.ITEM) return
+        rootDay = selectedDay
         selectedDay = if (day >= today) null else day
         pages = pages + IntakePage.DAY
     }
@@ -619,6 +625,8 @@ class IntakeState(
             IntakePage.DAY -> {
                 if (pages.size > 1) {
                     pages = pages.dropLast(1)
+                    selectedDay = rootDay
+                    rootDay = null
                     return true
                 }
                 return false
@@ -643,6 +651,7 @@ class IntakeState(
         courseSheet = null
         itemMonth = null
         itemAsk = null
+        rootDay = null
     }
 
     fun beginWrite(): Boolean {
@@ -682,6 +691,7 @@ class IntakeState(
         courseSheet?.let { sheet -> courseSheetValues(sheet) } ?: emptyList<Any>(),
         itemMonth?.let { month -> "${month.year}-${month.month}" } ?: "",
         itemAsk?.name ?: "",
+        rootDay?.toString() ?: "",
     )
 
     companion object {
@@ -755,7 +765,8 @@ class IntakeState(
                 restoredPages = restoredPages.dropLast(1).ifEmpty { listOf(IntakePage.DAY) }
             }
             val page = restoredPages.last()
-            val itemMonth = if (page is IntakePage.ITEM) {
+            val hasItem = restoredPages.any { it is IntakePage.ITEM }
+            val itemMonth = if (hasItem) {
                 (values.getOrNull(12) as? String)?.let { text -> parseYearMonth(text) }
             } else {
                 null
@@ -804,6 +815,7 @@ class IntakeState(
                 courseSheet = restoredCourse,
                 itemMonth = itemMonth,
                 itemAsk = itemAsk,
+                rootDay = parseLocalDate(values.getOrNull(14)),
             )
         }
 

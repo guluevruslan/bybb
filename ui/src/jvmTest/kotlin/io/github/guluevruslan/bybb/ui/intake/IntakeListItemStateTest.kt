@@ -138,6 +138,45 @@ class IntakeListItemStateTest {
     }
 
     @Test
+    fun dayOpenedFromItemReturnsToTheRootDay() {
+        val state = IntakeState()
+        val rootDay = LocalDate(2026, 12, 23)
+        state.previous(today)
+        assertEquals(rootDay, state.day(today))
+        state.openList()
+        state.openItem("i1")
+        val shown = LocalDate(2026, 12, 5)
+        state.openDayFromItem(shown, today)
+        assertEquals(IntakePage.DAY, state.page)
+        assertEquals(shown, state.day(today))
+        assertTrue(state.back())
+        assertEquals(IntakePage.ITEM("i1"), state.page)
+        assertTrue(state.back())
+        assertEquals(IntakePage.LIST, state.page)
+        assertTrue(state.back())
+        assertEquals(IntakePage.DAY, state.page)
+        assertEquals(rootDay, state.day(today))
+
+        val second = IntakeState()
+        second.previous(today)
+        second.openList()
+        second.openItem("i1")
+        second.openDayFromItem(shown, today)
+        val restored = assertNotNull(IntakeState.Saver.restore(savedValues(second)))
+        assertEquals(IntakePage.DAY, restored.page)
+        assertEquals(shown, restored.day(today))
+        assertEquals(
+            listOf(IntakePage.DAY, IntakePage.LIST, IntakePage.ITEM("i1"), IntakePage.DAY),
+            restored.pages,
+        )
+        assertTrue(restored.back())
+        assertTrue(restored.back())
+        assertTrue(restored.back())
+        assertEquals(IntakePage.DAY, restored.page)
+        assertEquals(rootDay, restored.day(today))
+    }
+
+    @Test
     fun itemSheetsAndMonthSurviveSaveAndRestore() {
         val state = IntakeState()
         state.openList()

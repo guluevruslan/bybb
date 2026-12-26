@@ -80,7 +80,7 @@ class IntakeItemMappingTest {
         assertEquals(
             listOf(
                 "1\u00A0tablet at 08:00",
-                "2 tablets at 20:00, until January 11",
+                "2\u00A0tablets at 20:00, until January 11",
             ),
             english.lines,
         )

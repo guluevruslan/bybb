@@ -13,6 +13,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeStatus
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
+import io.github.guluevruslan.bybb.core.intake.PillOfPack
 import io.github.guluevruslan.bybb.core.intake.phaseOn
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -78,7 +79,7 @@ class IntakeListMappingTest {
             intakeListActiveSubtitle(twoTimes, twoTimes.phaseOn(today), today, "ru"),
         )
         assertEquals(
-            "2 times a day, every day",
+            "2\u00A0times a day, every day",
             intakeListActiveSubtitle(twoTimes, twoTimes.phaseOn(today), today, "en"),
         )
 
@@ -170,7 +171,10 @@ class IntakeListMappingTest {
                 ),
             ),
         )
-        assertEquals(DayPhase.Active(), pack.phaseOn(today))
+        assertEquals(
+            DayPhase.Active(pill = PillOfPack(12, 28, false)),
+            pack.phaseOn(today),
+        )
         assertEquals(
             "21 + 7 пустых. Таблетка 12 из 28",
             intakeListActiveSubtitle(pack, pack.phaseOn(today), today, "ru"),
