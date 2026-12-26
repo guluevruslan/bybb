@@ -99,6 +99,11 @@ class FoodOwnMappingTest {
         // Empty macros are zero, but all three empty cannot be saved.
         assertFalse(ownProductValues(full.copy(proteinText = "", fatText = "", carbsText = "")).canSave)
         assertTrue(ownProductValues(full.copy(proteinText = "10", fatText = "", carbsText = "")).canSave)
+
+        // Only the open side is saved: the calories alone or the macros.
+        val bothSides = full.copy(kcalText = "51")
+        assertEquals(Nutrients(510), ownProductValues(bothSides.copy(plain = true)).nutrients)
+        assertEquals(Nutrients(1490, 140, 90, 30), ownProductValues(bothSides.copy(plain = false)).nutrients)
     }
 
     @Test
@@ -157,7 +162,9 @@ class FoodOwnMappingTest {
         assertEquals("Белки: меньше", view.macros[0].lessLabel)
         assertEquals("Белки: больше", view.macros[0].moreLabel)
         assertEquals("Белки, число", view.macros[0].inputLabel)
-        assertNull(view.setMacrosText)
+        assertEquals(listOf("Калории", "БЖУ"), view.sideChips.map { it.label })
+        assertEquals(listOf(false, true), view.sideChips.map { it.selected })
+        assertEquals(listOf(true, false), view.sideChips.map { it.calories })
         assertNull(view.limitText)
         assertEquals("Удалить продукт", view.deleteText)
         assertEquals("Сохранить", view.saveText)
@@ -175,7 +182,7 @@ class FoodOwnMappingTest {
     }
 
     @Test
-    fun plainProductViewShowsCaloriesOnlyAndTheSetMacrosLink() {
+    fun plainProductViewShowsCaloriesAndBothSideChips() {
         val editor = ownProductEditor(product(name = "Кефир", nutrients = Nutrients(510)), "ru")
         assertTrue(editor.plain)
         assertEquals("51", editor.kcalText)
@@ -187,7 +194,9 @@ class FoodOwnMappingTest {
         assertEquals("ккал", row.suffix)
         assertEquals("Калории, число", row.inputLabel)
         assertTrue(view.macros.isEmpty())
-        assertEquals("Указать БЖУ", view.setMacrosText)
+        assertEquals(listOf("Калории", "БЖУ"), view.sideChips.map { it.label })
+        assertEquals(listOf(true, false), view.sideChips.map { it.selected })
+        assertEquals(listOf(true, false), view.sideChips.map { it.calories })
         assertNull(row.labelHint)
 
         val edited = ownProductView(editor.copy(kcalText = "60"), "ru")
@@ -196,7 +205,8 @@ class FoodOwnMappingTest {
         val english = ownProductView(editor.copy(kcalText = "60"), "en")
         assertEquals("Calories", english.kcalRow?.label)
         assertEquals("was 51 kcal", english.kcalRow?.labelHint)
-        assertEquals("Set P/F/C", english.setMacrosText)
+        assertEquals(listOf("Calories", "P/F/C"), english.sideChips.map { it.label })
+        assertEquals(listOf(true, false), english.sideChips.map { it.selected })
         assertEquals("Калории", view.kcalLabel)
     }
 

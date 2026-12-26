@@ -132,7 +132,7 @@ class FoodOwnScreenshotTest {
     @Test
     fun foodProduct() = screenshots(
         name = "food-product",
-        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.BIG_FONT),
     ) {
         val state = remember {
             FoodState().apply {
@@ -146,7 +146,7 @@ class FoodOwnScreenshotTest {
     @Test
     fun foodProductPlain() = screenshots(
         name = "food-product-plain",
-        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.BIG_FONT),
     ) {
         val state = remember {
             FoodState().apply { openOwnProductEdit(kefir, "ru") }
