@@ -136,5 +136,6 @@ class IntakePlanTest {
         assertEquals(2, item.plans.size)
         assertEquals(listOf<IntakePause>(), item.pauses)
         assertEquals(null, item.finishedOn)
+        assertEquals(IntakeReminder(), item.reminder)
     }
 }
