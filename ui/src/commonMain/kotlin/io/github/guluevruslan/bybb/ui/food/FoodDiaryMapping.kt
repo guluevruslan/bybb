@@ -151,6 +151,8 @@ private fun unitForms(kind: FoodUnitKind, language: String): UnitForms =
             FoodUnitKind.GLASS -> UnitForms("стакан", "стакана", "стаканов", "стакана")
             FoodUnitKind.CUP -> UnitForms("чашка", "чашки", "чашек", "чашки")
             FoodUnitKind.GRAM -> UnitForms("г", "г", "г", "г")
+            FoodUnitKind.PART -> UnitForms("часть", "части", "частей", "части")
+            FoodUnitKind.WHOLE -> UnitForms("блюдо", "блюда", "блюд", "блюда")
         }
     } else {
         when (kind) {
@@ -161,6 +163,8 @@ private fun unitForms(kind: FoodUnitKind, language: String): UnitForms =
             FoodUnitKind.GLASS -> UnitForms("glass", "glasses", "glasses", "glasses")
             FoodUnitKind.CUP -> UnitForms("cup", "cups", "cups", "cups")
             FoodUnitKind.GRAM -> UnitForms("g", "g", "g", "g")
+            FoodUnitKind.PART -> UnitForms("part", "parts", "parts", "parts")
+            FoodUnitKind.WHOLE -> UnitForms("dish", "dishes", "dishes", "dishes")
         }
     }
 
@@ -173,8 +177,20 @@ internal fun foodUnitWord(kind: FoodUnitKind, count: Int, language: String): Str
     return if (count == 100) forms.one else forms.many
 }
 
+/** The text of a share of a whole dish by its count in hundredths of the whole. */
+private fun wholeDishText(count: Int, language: String): String {
+    val ru = isRussian(language)
+    return when {
+        count <= 37 -> if (ru) "четверть блюда" else "quarter of the dish"
+        count <= 75 -> if (ru) "половина блюда" else "half of the dish"
+        else -> if (ru) "всё блюдо" else "whole dish"
+    }
+}
+
 /**
- * The amount of an entry: "110 г" in grams, or "2 шт, 110 г" in a natural unit.
+ * The amount of an entry: "110 г" in grams, "2 шт, 110 г" in a natural unit,
+ * "1 часть, 375 г" for a dish part (or "1 часть" when its grams are not real),
+ * and "половина блюда" for a share of the whole dish.
  * Falls back to grams when the kind is null or not among [units].
  */
 fun foodAmountText(
@@ -182,14 +198,45 @@ fun foodAmountText(
     unitKind: FoodUnitKind?,
     units: List<FoodUnit>,
     language: String,
+    unitAmount: Int? = null,
+    unitWeighted: Boolean = true,
 ): String {
     val safe = amount.coerceIn(FoodLimits.MIN_AMOUNT, FoodLimits.MAX_AMOUNT)
     val grams = gramsText(safe, language)
     if (unitKind == null || unitKind == FoodUnitKind.GRAM) return grams
+    if (unitKind == FoodUnitKind.PART) {
+        val weight = unitAmount?.takeIf { it in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT }
+            ?: units.firstOrNull { it.kind == FoodUnitKind.PART }?.amount
+            ?: return grams
+        val count = countOf(FoodUnit(FoodUnitKind.PART, weight), safe)
+        val word = foodUnitWord(FoodUnitKind.PART, count, language)
+        val head = "${formatFoodCount(count, language)}\u00A0$word"
+        return if (unitWeighted) "$head, $grams" else head
+    }
+    if (unitKind == FoodUnitKind.WHOLE) {
+        val weight = unitAmount?.takeIf { it in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT }
+            ?: units.firstOrNull { it.kind == FoodUnitKind.WHOLE }?.amount
+            ?: return grams
+        val count = countOf(FoodUnit(FoodUnitKind.WHOLE, weight), safe)
+        return wholeDishText(count, language)
+    }
     val unit = units.firstOrNull { it.kind == unitKind } ?: return grams
     val count = countOf(unit, safe)
     val word = foodUnitWord(unitKind, count, language)
     return "${formatFoodCount(count, language)}\u00A0$word, $grams"
+}
+
+/** The amount text of a recorded entry, stable when its dish changes later. */
+internal fun entryAmountText(entry: FoodLogEntry, language: String): String {
+    val amount = entry.amount ?: return ""
+    return foodAmountText(
+        amount = amount,
+        unitKind = entry.unit,
+        units = unitsOfFoodRef(entry.foodRef),
+        language = language,
+        unitAmount = entry.unitAmount,
+        unitWeighted = entry.unitWeighted,
+    )
 }
 
 private val RU_WEEKDAYS = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
@@ -252,11 +299,7 @@ private fun entryLine(
     language: String,
 ): DiaryEntryLine {
     val amount = entry.amount
-    val amountText = if (amount != null) {
-        foodAmountText(amount, entry.unit, unitsOfFoodRef(entry.foodRef), language)
-    } else {
-        ""
-    }
+    val amountText = if (amount != null) entryAmountText(entry, language) else ""
     val rawName = displayName(entry)
     val name = rawName.ifEmpty {
         if (isRussian(language)) "Без названия" else "Unnamed"

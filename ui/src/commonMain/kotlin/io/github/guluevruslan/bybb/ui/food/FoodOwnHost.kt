@@ -14,6 +14,7 @@ import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.FoodToLog
 import io.github.guluevruslan.bybb.data.OwnProduct
 import io.github.guluevruslan.bybb.data.Recalculate
+import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
 import io.github.guluevruslan.bybb.ui.components.UnsavedChangesSheet
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -42,6 +43,7 @@ internal fun FoodOwnHost(
     dishesLoaded: Boolean,
     addReady: Boolean,
     onMessage: (String) -> Unit,
+    onInfo: (InfoTopic) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
@@ -357,6 +359,9 @@ internal fun FoodOwnHost(
                     onAddProduct = state::showOwnPartSearch,
                     onWeight = state::changeOwnWeight,
                     onWeightStep = { direction -> state.stepOwnWeight(direction, language) },
+                    onServings = state::changeOwnServings,
+                    onServingsStep = state::stepOwnServings,
+                    onInfo = onInfo,
                     onDelete = state::askOwnDelete,
                     onSave = ::saveOwn,
                 )

@@ -19,6 +19,7 @@ import io.github.guluevruslan.bybb.core.food.NormDays
 import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.core.food.UsedFood
 import io.github.guluevruslan.bybb.data.Dish
+import io.github.guluevruslan.bybb.data.DishPart
 import io.github.guluevruslan.bybb.data.FoodDay
 import io.github.guluevruslan.bybb.data.FoodLogEntry
 import io.github.guluevruslan.bybb.data.FoodMode
@@ -149,6 +150,8 @@ class FoodAddAppTest {
                     totals = null,
                     createdAt = 1L,
                     unit = item.unit,
+                    unitAmount = item.unitAmount,
+                    unitWeighted = item.unitWeighted,
                 )
                 flowFor(day).value = current.copy(entries = current.entries + created)
                 created.id
@@ -816,6 +819,101 @@ class FoodAddAppTest {
             assertTrue(h.scene.dnodes().any { it.ddesc() == "Количество" && visible(it) })
             assertEquals("2,5", h.fieldText("Количество"))
             assertEquals(1, food.calls.size)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun dishWithPartsLogsOnePartAndDiaryShowsIt(): Unit = withLocale(ru) {
+        val food = FakeAdd()
+        food.normsFlow.value = listOf(usualNorm)
+        food.mealListsFlow.value = listOf(usualMealList)
+        val dish = Dish(
+            id = "dish:1",
+            name = "Суп",
+            totalWeight = 30000,
+            parts = listOf(
+                DishPart("egg-boiled", "Яйцо варёное", 5000, Nutrients(1550, 126, 106, 11)),
+            ),
+            servings = 8,
+        )
+        food.dishesFlow.value = listOf(dish)
+        val state = FoodState(screen = FoodScreen.DIARY).apply {
+            openAdd(today, "Завтрак")
+            changeAddQuery("Суп")
+        }
+        val h = Harness(food, state)
+        try {
+            h.waitForDesc("Поиск еды")
+            h.waitForTextContaining("1 часть, 375\u00A0г")
+            h.clickClickableContaining("Суп")
+            h.waitForDesc("Количество")
+            assertEquals("1", h.fieldText("Количество"))
+            h.waitForText("часть, 375\u00A0г")
+            h.waitForText("1 из 8 частей, это 375\u00A0г")
+            h.clickText("Добавить")
+            h.waitUntil { food.flowFor(today).value.entries.size == 1 }
+            val entry = food.flowFor(today).value.entries.single()
+            assertEquals(3750, entry.amount)
+            assertEquals(FoodUnitKind.PART, entry.unit)
+            assertEquals(3750, entry.unitAmount)
+            assertTrue(entry.unitWeighted)
+            h.waitUntil { !h.scene.dnodes().any { it.ddesc() == "Количество" && visible(it) } }
+            h.clickClickableContaining("Готово")
+            h.waitUntil { h.state.addTarget == null }
+            h.clickClickableContaining("Завтрак")
+            h.waitForText("Суп")
+            h.waitForText("1 часть, 375\u00A0г")
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun dishWithNothingOpensInGramsWithWarningAndQuarterSaves(): Unit = withLocale(ru) {
+        val food = FakeAdd()
+        food.normsFlow.value = listOf(usualNorm)
+        food.mealListsFlow.value = listOf(usualMealList)
+        val dish = Dish(
+            id = "dish:2",
+            name = "Салат",
+            totalWeight = null,
+            parts = listOf(
+                DishPart("egg-boiled", "Яйцо варёное", 3000, Nutrients(1550, 126, 106, 11)),
+            ),
+        )
+        food.dishesFlow.value = listOf(dish)
+        val state = FoodState(screen = FoodScreen.DIARY).apply {
+            openAdd(today, "Завтрак")
+            changeAddQuery("Салат")
+        }
+        val h = Harness(food, state)
+        try {
+            h.waitForDesc("Поиск еды")
+            h.clickClickableContaining("Салат")
+            h.waitForDesc("Количество")
+            assertEquals("100", h.fieldText("Количество"))
+            h.waitForText(
+                "Готовый вес не указан, поэтому считаем по весу сырых продуктов. " +
+                    "Для супа или каши точнее выбрать долю.",
+            )
+            h.waitForText("Указать вес или части")
+            h.clickText("Четверть")
+            h.waitUntil { h.scene.dnodes().none { it.ddesc() == "Количество" && visible(it) } }
+            h.waitForText("75\u00A0г")
+            h.clickText("Добавить")
+            h.waitUntil { food.flowFor(today).value.entries.size == 1 }
+            val entry = food.flowFor(today).value.entries.single()
+            assertEquals(750, entry.amount)
+            assertEquals(FoodUnitKind.WHOLE, entry.unit)
+            assertEquals(3000, entry.unitAmount)
+            h.waitUntil { !h.scene.dnodes().any { it.ddesc() == "Количество" && visible(it) } }
+            h.clickClickableContaining("Готово")
+            h.waitUntil { h.state.addTarget == null }
+            h.clickClickableContaining("Завтрак")
+            h.waitForText("Салат")
+            h.waitForText("четверть блюда")
         } finally {
             h.close()
         }

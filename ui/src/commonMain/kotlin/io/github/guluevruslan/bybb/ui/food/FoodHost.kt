@@ -720,6 +720,7 @@ fun FoodHost(
                 amount = row.amount,
                 language = language,
                 unitKind = row.unitKind,
+                dish = row.dish,
             ),
         )
     }
@@ -743,6 +744,8 @@ fun FoodHost(
                     amount = row.amount,
                     nutrients = row.nutrients,
                     unit = row.unitKind,
+                    unitAmount = row.unitAmount,
+                    unitWeighted = row.unitWeighted,
                 ),
             )
         }
@@ -757,6 +760,7 @@ fun FoodHost(
                 meal = target.meal,
                 units = row.units,
                 language = language,
+                dish = row.dish,
             ),
         )
     }
@@ -778,6 +782,7 @@ fun FoodHost(
                 meal = line.meal,
                 units = row.units,
                 language = language,
+                dish = row.dish,
             ),
         )
     }
@@ -801,6 +806,14 @@ fun FoodHost(
         val entryId = sheet.entryId
         if (entryId == null) {
             val nutrients = sheet.nutrients ?: return
+            val unitKind = sheet.unitKind.takeIf { it != FoodUnitKind.GRAM }
+            val dishUnit = unitKind == FoodUnitKind.PART || unitKind == FoodUnitKind.WHOLE
+            val unitAmount = if (dishUnit) sheet.unit().amount else null
+            val unitWeighted = if (unitKind == FoodUnitKind.PART && sheet.isDish) {
+                sheet.dishCookedWeight != null
+            } else {
+                true
+            }
             runWrite {
                 source.addItem(
                     target.day,
@@ -811,7 +824,9 @@ fun FoodHost(
                         state = sheet.state,
                         amount = amount,
                         nutrients = nutrients,
-                        unit = sheet.unitKind.takeIf { it != FoodUnitKind.GRAM },
+                        unit = unitKind,
+                        unitAmount = unitAmount,
+                        unitWeighted = unitWeighted,
                     ),
                 )
                 state.closeAmount()
@@ -822,6 +837,14 @@ fun FoodHost(
                 state.closeAmount()
             }
         }
+    }
+
+    fun editAmountDish() {
+        val sheet = state.amount ?: return
+        val ref = sheet.ref ?: return
+        val dish = dishes.firstOrNull { it.id == ref } ?: return
+        val unitsByRef = allFoodEntries.associate { it.ref to it.units }
+        state.openOwnDishEdit(dish, language, unitsByRef)
     }
 
     fun removeAmount() {
@@ -889,6 +912,7 @@ fun FoodHost(
                     dishesLoaded = dishesLoaded,
                     addReady = addReady,
                     onMessage = onMessage,
+                    onInfo = onInfo,
                 )
             } else if (addTarget != null && addView != null) {
                 FoodAddScreen(
@@ -918,6 +942,8 @@ fun FoodHost(
                     onAmountClose = state::closeAmount,
                     onAmountText = state::changeAmountText,
                     onAmountUnit = { kind -> state.selectAmountUnit(kind, language) },
+                    onAmountShare = { share -> state.selectAmountShare(share, language) },
+                    onAmountEditDish = ::editAmountDish,
                     onAmountStep = { direction -> state.stepAmount(direction, language) },
                     onAmountConfirm = ::confirmAmount,
                     onAmountRemove = ::removeAmount,

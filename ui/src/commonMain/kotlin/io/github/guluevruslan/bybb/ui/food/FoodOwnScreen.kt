@@ -50,6 +50,8 @@ import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.ChoiceChip
+import io.github.guluevruslan.bybb.ui.components.InfoButton
+import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
 import io.github.guluevruslan.bybb.ui.components.PillChip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
@@ -147,7 +149,7 @@ private fun StepperRow(
             inputDescription = field.inputLabel,
             onLess = { onStep(-1) },
             onMore = { onStep(1) },
-            suffix = field.suffix,
+            suffix = field.suffix.ifEmpty { null },
             placeholder = field.placeholder,
             modifier = Modifier.padding(vertical = 5.dp),
         )
@@ -401,6 +403,9 @@ internal fun FoodDishScreen(
     onAddProduct: () -> Unit,
     onWeight: (String) -> Unit,
     onWeightStep: (Int) -> Unit,
+    onServings: (String) -> Unit,
+    onServingsStep: (Int) -> Unit,
+    onInfo: (InfoTopic) -> Unit = {},
     onDelete: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
@@ -465,8 +470,21 @@ internal fun FoodDishScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    SectionHeading(view.cookedTitle)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            SectionHeading(view.cookedTitle)
+                        }
+                        InfoButton(
+                            subject = view.cookedTitle,
+                            onClick = { onInfo(InfoTopic.DISH_YIELD) },
+                        )
+                    }
+                    NoteText(view.yieldHint)
                     StepperRow(field = view.weight, onText = onWeight, onStep = onWeightStep)
+                    StepperRow(field = view.servings, onText = onServings, onStep = onServingsStep)
                 }
                 if (view.nutrients.isNotEmpty()) {
                     if (view.nutrientsTitle.isNotEmpty()) {
@@ -474,7 +492,9 @@ internal fun FoodDishScreen(
                     }
                     NutrientGrid(cells = view.nutrients)
                 }
-                NoteText(view.note)
+                if (view.totalLine.isNotEmpty()) {
+                    NoteText(view.totalLine)
+                }
                 val limitText = view.limitText
                 if (limitText != null) {
                     ErrorText(limitText)

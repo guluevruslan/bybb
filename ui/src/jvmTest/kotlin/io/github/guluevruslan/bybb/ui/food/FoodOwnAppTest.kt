@@ -913,7 +913,7 @@ class FoodOwnAppTest {
             h.waitForDesc("Куриная грудка сырая, число")
             assertEquals("", h.fieldText("Куриная грудка сырая, число"))
             assertFalse(h.hasTextContaining("ккал"))
-            assertEquals("", h.fieldText("Вес готового, число"))
+            assertEquals("", h.fieldText("Готовый вес, число"))
             h.setField("Куриная грудка сырая, число", "100")
             h.waitForText("120\u00A0ккал")
             h.waitForText("100")
@@ -926,7 +926,7 @@ class FoodOwnAppTest {
             h.waitUntil { h.countDesc("Куриная грудка сырая, число") == 2 }
             val fields = h.scene.dnodes().filter { it.ddesc() == "Куриная грудка сырая, число" }
             assertEquals("", fields.last().config[SemanticsProperties.EditableText].text)
-            assertEquals("", h.fieldText("Вес готового, число"))
+            assertEquals("", h.fieldText("Готовый вес, число"))
             val result = fields.last().config[SemanticsActions.SetText].action?.invoke(AnnotatedString("100"))
             assertTrue(result == true, "Could not set the second part field")
             h.clock.settle(h.scene)
@@ -934,10 +934,10 @@ class FoodOwnAppTest {
 
             h.clickDesc("Убрать: Куриная грудка сырая")
             h.waitUntil { h.countDesc("Куриная грудка сырая, число") == 1 }
-            assertEquals("", h.fieldText("Вес готового, число"))
+            assertEquals("", h.fieldText("Готовый вес, число"))
             h.waitForText("100")
 
-            h.setField("Вес готового, число", "200")
+            h.setField("Готовый вес, число", "200")
             h.waitForText("На 100 г готового блюда")
             h.waitForText("60")
             h.waitForText("11,3")
@@ -1058,8 +1058,8 @@ class FoodOwnAppTest {
         try {
             h.waitForTextContaining("Яйца")
             h.clickClickableContaining("Яйца")
-            h.waitForDesc("Вес готового, число")
-            h.setField("Вес готового, число", "100")
+            h.waitForDesc("Готовый вес, число")
+            h.setField("Готовый вес, число", "100")
             h.clickText("Сохранить блюдо")
             h.waitForText("Пересчитать прошлые записи?")
             h.waitForTextContaining("За 7 дней")
@@ -1198,17 +1198,17 @@ class FoodOwnAppTest {
             h.clickClickableContaining("Куриная грудка сырая")
             h.waitForDesc("Куриная грудка сырая, число")
             h.setField("Куриная грудка сырая, число", "100")
-            assertEquals("", h.fieldText("Вес готового, число"))
+            assertEquals("", h.fieldText("Готовый вес, число"))
             h.waitForText("100")
 
-            h.setField("Вес готового, число", "200")
-            assertEquals("200", h.fieldText("Вес готового, число"))
-            h.setField("Вес готового, число", "")
-            h.waitUntil { h.fieldText("Вес готового, число").isEmpty() }
+            h.setField("Готовый вес, число", "200")
+            assertEquals("200", h.fieldText("Готовый вес, число"))
+            h.setField("Готовый вес, число", "")
+            h.waitUntil { h.fieldText("Готовый вес, число").isEmpty() }
             h.waitForText("100")
             for (typed in listOf("2", "25", "250")) {
-                h.setField("Вес готового, число", typed)
-                assertEquals(typed, h.fieldText("Вес готового, число"))
+                h.setField("Готовый вес, число", typed)
+                assertEquals(typed, h.fieldText("Готовый вес, число"))
             }
             h.waitForText("На 100 г готового блюда")
         } finally {

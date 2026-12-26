@@ -13,6 +13,7 @@ import io.github.guluevruslan.bybb.core.food.SavedDay
 import io.github.guluevruslan.bybb.core.food.SavedNorm
 import io.github.guluevruslan.bybb.core.food.UsedFood
 import io.github.guluevruslan.bybb.core.food.dishNutrients
+import io.github.guluevruslan.bybb.core.food.dishUnits
 import io.github.guluevruslan.bybb.core.food.dishWeightFits
 import io.github.guluevruslan.bybb.core.food.eaten as eatenOf
 import kotlin.time.Clock
@@ -44,13 +45,17 @@ data class DishPart(
     val unit: FoodUnitKind? = null,
 )
 
-/** A dish; [totalWeight] is the weight of the cooked dish in tenths of a gram, null = sum of parts. */
+/**
+ * A dish; [totalWeight] is the weight of the cooked dish in tenths of a gram, null = sum of parts.
+ * [servings] is the number of parts (1..99), null = not given.
+ */
 data class Dish(
     val id: String = "",
     val name: String,
     val totalWeight: Int? = null,
     val parts: List<DishPart>,
     val archived: Boolean = false,
+    val servings: Int? = null,
 ) {
     val nutrients: Nutrients
         get() = dishNutrients(
@@ -67,11 +72,15 @@ data class FoodToLog(
     val amount: Int,
     val nutrients: Nutrients,
     val unit: FoodUnitKind? = null,
+    val unitAmount: Int? = null,
+    val unitWeighted: Boolean = true,
 )
 
 /**
  * One logged entry. Either [nutrients] per 100 g with [amount] set, or [totals] for an
  * entry typed as numbers; exactly one of [nutrients] and [totals] is set.
+ * [unitAmount] is the weight of one unit at logging time for a dish part or the whole dish.
+ * [unitWeighted] is false when the unit's grams are not real (no cooked weight was given).
  */
 data class FoodLogEntry(
     val id: String,
@@ -86,6 +95,8 @@ data class FoodLogEntry(
     val totals: FoodTotals?,
     val createdAt: Long,
     val unit: FoodUnitKind? = null,
+    val unitAmount: Int? = null,
+    val unitWeighted: Boolean = true,
 ) {
     init {
         require((nutrients == null) != (totals == null)) {
@@ -167,6 +178,9 @@ class FoodRepository(
                         day = LocalDate.fromEpochDays(row.day),
                         amount = row.amount,
                         unit = unitFromStored(row.unit),
+                        unitAmount = row.unitAmount?.takeIf {
+                            it in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT
+                        },
                     )
                 }
             }
@@ -234,6 +248,8 @@ class FoodRepository(
                 total = false,
                 createdAt = created,
                 unit = unitToStored(item.unit),
+                unitAmount = cleanUnitAmount(item.unit, item.unitAmount),
+                unitWeighted = item.unitWeighted,
             )
         }
         return foodDao.addEntries(day.toEpochDays().toInt(), mealName, entities).map { it.id }
@@ -274,9 +290,50 @@ class FoodRepository(
         val entry = foodDao.entryById(id) ?: throw IllegalArgumentException("Entry $id does not exist")
         require(!entry.total) { "A numbers entry has no amount" }
         requireNotFuture(LocalDate.fromEpochDays(entry.day))
-        val updated = entry.copy(amount = amount, unit = unitToStored(unit))
+        val oldUnit = unitFromStored(entry.unit)
+        val dishUnit = unit == FoodUnitKind.PART || unit == FoodUnitKind.WHOLE
+        val keep = dishUnit && oldUnit == unit && entry.unitAmount != null &&
+            entry.unitAmount in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT
+        val unitAmount: Int?
+        val unitWeighted: Boolean
+        if (keep) {
+            unitAmount = entry.unitAmount
+            unitWeighted = entry.unitWeighted
+        } else if (dishUnit) {
+            val computed = dishUnitFor(entry.foodRef, unit)
+            unitAmount = computed?.first
+            unitWeighted = computed?.second ?: true
+        } else {
+            unitAmount = null
+            unitWeighted = true
+        }
+        val updated = entry.copy(
+            amount = amount,
+            unit = unitToStored(unit),
+            unitAmount = cleanUnitAmount(unit, unitAmount),
+            unitWeighted = unitWeighted,
+        )
         foodDao.insertEntries(listOf(updated))
         return updated.toLogEntryOrNull() ?: throw IllegalStateException("Entry $id is broken")
+    }
+
+    /** The weight of one [unit] of the dish [foodRef] today and whether its grams are real. */
+    private suspend fun dishUnitFor(
+        foodRef: String?,
+        unit: FoodUnitKind,
+    ): Pair<Int, Boolean>? {
+        val dishId = foodRef ?: return null
+        val dish = foodDao.dishById(dishId) ?: return null
+        val rows = foodDao.partsOfDishNow(dishId)
+        if (rows.isEmpty()) return null
+        val partsSum = rows.sumOf { it.amount.toLong() }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val servings = dish.servings?.takeIf {
+            it in FoodLimits.MIN_SERVINGS..FoodLimits.MAX_SERVINGS
+        }
+        val foodUnit = dishUnits(dish.totalWeight, partsSum, servings).firstOrNull { it.kind == unit }
+            ?: return null
+        val weighted = if (unit == FoodUnitKind.PART) dish.totalWeight != null else true
+        return foodUnit.amount to weighted
     }
 
     /** Removes the entry and returns it, so [restore] puts it back at the same position. */
@@ -472,6 +529,7 @@ private fun FoodDishEntity.toDishOrNull(parts: List<FoodDishPartEntity>): Dish? 
         totalWeight = totalWeight,
         parts = mapped,
         archived = archived,
+        servings = cleanServings(servings),
     )
 }
 
@@ -496,6 +554,8 @@ private fun FoodEntryEntity.toLogEntryOrNull(): FoodLogEntry? {
     val nutrients = nutrientsOrNull(kcal, protein, fat, carbs) ?: return null
     val grams = amount ?: return null
     if (grams !in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) return null
+    val storedUnit = unitFromStored(unit)
+    val storedUnitAmount = cleanUnitAmount(storedUnit, unitAmount)
     return FoodLogEntry(
         id = id,
         day = LocalDate.fromEpochDays(day),
@@ -508,7 +568,9 @@ private fun FoodEntryEntity.toLogEntryOrNull(): FoodLogEntry? {
         nutrients = nutrients,
         totals = null,
         createdAt = createdAt,
-        unit = unitFromStored(unit),
+        unit = storedUnit,
+        unitAmount = storedUnitAmount,
+        unitWeighted = if (storedUnitAmount != null) unitWeighted else true,
     )
 }
 
@@ -549,6 +611,8 @@ private fun FoodLogEntry.toEntity(): FoodEntryEntity {
             total = false,
             createdAt = createdAt,
             unit = unitToStored(unit),
+            unitAmount = cleanUnitAmount(unit, unitAmount),
+            unitWeighted = if (cleanUnitAmount(unit, unitAmount) != null) unitWeighted else true,
         )
     }
 }
@@ -561,6 +625,15 @@ private fun unitFromStored(text: String?): FoodUnitKind? {
     val kind = FoodUnitKind.entries.firstOrNull { it.name == text } ?: return null
     return kind.takeIf { it != FoodUnitKind.GRAM }
 }
+
+/** Only a dish part or the whole dish keeps the weight of one unit; a wrong value reads as null. */
+private fun cleanUnitAmount(unit: FoodUnitKind?, amount: Int?): Int? {
+    if (unit != FoodUnitKind.PART && unit != FoodUnitKind.WHOLE) return null
+    return amount?.takeIf { it in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT }
+}
+
+private fun cleanServings(servings: Int?): Int? =
+    servings?.takeIf { it in FoodLimits.MIN_SERVINGS..FoodLimits.MAX_SERVINGS }
 
 private fun FoodDayEntity.toSavedDay(): SavedDay? {
     if (!saved) return null
@@ -618,6 +691,7 @@ private fun Dish.toEntities(id: String): Pair<FoodDishEntity, List<FoodDishPartE
         id = id,
         name = cleanName(name),
         totalWeight = totalWeight,
+        servings = cleanServings(servings),
         archived = archived,
     )
     return entity to partEntities

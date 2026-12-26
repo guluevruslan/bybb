@@ -237,4 +237,6 @@ object FoodLimits {
     const val MIN_AMOUNT = 1
     const val MAX_AMOUNT = 99999
     const val DEFAULT_AMOUNT = 1000
+    const val MIN_SERVINGS = 1
+    const val MAX_SERVINGS = 99
 }

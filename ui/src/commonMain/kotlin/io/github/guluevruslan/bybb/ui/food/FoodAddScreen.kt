@@ -50,6 +50,7 @@ import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SearchField
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
+import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.body_step_less
 import io.github.guluevruslan.bybb.ui.generated.resources.body_step_more
@@ -102,6 +103,8 @@ internal fun FoodAddScreen(
     onAmountClose: () -> Unit,
     onAmountText: (String) -> Unit,
     onAmountUnit: (FoodUnitKind) -> Unit,
+    onAmountShare: (Int) -> Unit,
+    onAmountEditDish: () -> Unit,
     onAmountStep: (Int) -> Unit,
     onAmountConfirm: () -> Unit,
     onAmountRemove: () -> Unit,
@@ -300,6 +303,8 @@ internal fun FoodAddScreen(
             onClose = onAmountClose,
             onText = onAmountText,
             onUnit = onAmountUnit,
+            onShare = onAmountShare,
+            onEditDish = onAmountEditDish,
             onStep = onAmountStep,
             onConfirm = onAmountConfirm,
             onRemove = onAmountRemove,
@@ -607,6 +612,8 @@ private fun AmountSheet(
     onClose: () -> Unit,
     onText: (String) -> Unit,
     onUnit: (FoodUnitKind) -> Unit,
+    onShare: (Int) -> Unit,
+    onEditDish: () -> Unit,
     onStep: (Int) -> Unit,
     onConfirm: () -> Unit,
     onRemove: () -> Unit,
@@ -679,7 +686,10 @@ private fun AmountSheet(
                         ChoiceChip(
                             text = chip.label,
                             selected = chip.selected,
-                            onClick = { onUnit(chip.kind) },
+                            onClick = {
+                                val share = chip.share
+                                if (share != null) onShare(share) else onUnit(chip.kind)
+                            },
                             minHeight = 48.dp,
                             corner = 22.dp,
                             horizontalPadding = 16.dp,
@@ -687,17 +697,55 @@ private fun AmountSheet(
                     }
                 }
             }
-            NumberStepper(
-                value = view.countText,
-                onValueChange = onText,
-                lessDescription = lessLabel,
-                moreDescription = moreLabel,
-                inputDescription = quantityLabel,
-                onLess = { onStep(-1) },
-                onMore = { onStep(1) },
-                hint = view.hint,
-                big = true,
-            )
+            if (view.showStepper) {
+                NumberStepper(
+                    value = view.countText,
+                    onValueChange = onText,
+                    lessDescription = lessLabel,
+                    moreDescription = moreLabel,
+                    inputDescription = quantityLabel,
+                    onLess = { onStep(-1) },
+                    onMore = { onStep(1) },
+                    hint = view.hint,
+                    big = true,
+                )
+            } else if (view.shareWeightText.isNotEmpty()) {
+                Text(
+                    text = view.shareWeightText,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    style = TextStyle(
+                        fontFamily = typography.headingFont,
+                        fontWeight = FontWeight.W800,
+                        fontSize = 40.sp,
+                        lineHeight = 40.sp,
+                        textAlign = TextAlign.Center,
+                    ),
+                    color = colors.text,
+                )
+            }
+            val warningText = view.warningText
+            if (warningText != null) {
+                Text(
+                    text = warningText,
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W400,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                    ),
+                    color = colors.secondaryText,
+                )
+                val editText = view.editDishText
+                if (editText != null) {
+                    TextAction(
+                        text = editText,
+                        icon = BybbIconKind.PEN,
+                        onClick = onEditDish,
+                    )
+                }
+            }
         }
         NutrientGrid(cells = view.nutrients)
     }

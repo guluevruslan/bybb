@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.ui.food
 
+import io.github.guluevruslan.bybb.core.food.DishAmounts
 import io.github.guluevruslan.bybb.core.food.FoodLimits
 import io.github.guluevruslan.bybb.core.food.FoodTotals
 import io.github.guluevruslan.bybb.core.food.FoodUnit
@@ -136,6 +137,8 @@ fun foodUnitLabel(kind: FoodUnitKind, language: String): String {
         FoodUnitKind.GLASS -> if (ru) "стакан" else "glass"
         FoodUnitKind.CUP -> if (ru) "чашка" else "cup"
         FoodUnitKind.GRAM -> if (ru) "г" else "g"
+        FoodUnitKind.PART -> if (ru) "часть" else "part"
+        FoodUnitKind.WHOLE -> if (ru) "блюдо" else "dish"
     }
 }
 
@@ -189,8 +192,15 @@ data class AmountSheet(
     val units: List<FoodUnit> = listOf(FoodUnit.GRAM),
     val unitKind: FoodUnitKind = FoodUnitKind.GRAM,
     val countText: String = "",
+    val dishServings: Int? = null,
+    val dishCookedWeight: Int? = null,
 ) {
     val isTotals: Boolean get() = totals != null
+
+    /** True when the sheet edits a dish with parts or a whole dish. */
+    val isDish: Boolean
+        get() = dishServings != null || dishCookedWeight != null ||
+            units.any { it.kind == FoodUnitKind.PART || it.kind == FoodUnitKind.WHOLE }
 
     fun unit(): FoodUnit =
         units.firstOrNull { it.kind == unitKind }
@@ -231,6 +241,7 @@ fun newAmountSheet(
     amount: Int,
     language: String,
     unitKind: FoodUnitKind? = null,
+    dish: DishAmounts? = null,
 ): AmountSheet {
     val safeUnits = units.ifEmpty { listOf(FoodUnit.GRAM) }
     val safeKind = safeUnitKind(unitKind, safeUnits)
@@ -249,6 +260,8 @@ fun newAmountSheet(
         units = safeUnits,
         unitKind = safeKind,
         countText = formatFoodCount(count, language),
+        dishServings = dish?.servings,
+        dishCookedWeight = dish?.cookedWeight,
     )
 }
 
@@ -259,6 +272,7 @@ fun entryAmountSheet(
     meal: String,
     units: List<FoodUnit>,
     language: String,
+    dish: DishAmounts? = null,
 ): AmountSheet {
     val totals = entry.totals
     val amount = entry.amount
@@ -276,10 +290,21 @@ fun entryAmountSheet(
             units = listOf(FoodUnit.GRAM),
             unitKind = FoodUnitKind.GRAM,
             countText = "",
+            dishServings = dish?.servings,
+            dishCookedWeight = dish?.cookedWeight,
         )
     }
-    val safeUnits = units.ifEmpty { listOf(FoodUnit.GRAM) }
-    val safeKind = safeUnitKind(entry.unit, safeUnits)
+    val entryKind = entry.unit?.takeIf { it != FoodUnitKind.GRAM }
+    val baseUnits = units.ifEmpty { listOf(FoodUnit.GRAM) }
+    var safeUnits = baseUnits
+    var safeKind = safeUnitKind(entry.unit, safeUnits)
+    if ((entryKind == FoodUnitKind.PART || entryKind == FoodUnitKind.WHOLE) && safeKind == entryKind) {
+        // An old entry keeps the weight of its unit at logging time.
+        val old = entry.unitAmount?.takeIf { it in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT }
+        if (old != null) {
+            safeUnits = safeUnits.map { if (it.kind == entryKind) FoodUnit(entryKind, old) else it }
+        }
+    }
     val safeAmount = amount.coerceIn(FoodLimits.MIN_AMOUNT, FoodLimits.MAX_AMOUNT)
     val unit = safeUnits.firstOrNull { it.kind == safeKind } ?: FoodUnit.GRAM
     val count = countOf(unit, safeAmount)
@@ -295,6 +320,8 @@ fun entryAmountSheet(
         units = safeUnits,
         unitKind = safeKind,
         countText = formatFoodCount(count, language),
+        dishServings = dish?.servings,
+        dishCookedWeight = dish?.cookedWeight,
     )
 }
 

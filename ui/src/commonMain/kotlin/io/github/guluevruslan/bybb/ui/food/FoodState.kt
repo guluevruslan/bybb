@@ -487,6 +487,18 @@ class FoodState(
         amount = sheet.copy(countText = nextText)
     }
 
+    /** Chooses a share of the whole dish: [share] in hundredths (100 = all, 50 = half, 25 = quarter). */
+    fun selectAmountShare(share: Int, language: String) {
+        val sheet = amount ?: return
+        if (sheet.isTotals) return
+        if (share != 100 && share != 50 && share != 25) return
+        if (sheet.units.none { it.kind == FoodUnitKind.WHOLE }) return
+        amount = sheet.copy(
+            unitKind = FoodUnitKind.WHOLE,
+            countText = formatFoodCount(share, language),
+        )
+    }
+
     fun closeAmount() {
         amount = null
     }
@@ -678,6 +690,14 @@ class FoodState(
 
     fun changeOwnWeight(text: String) {
         updateOwn { it.copy(weightText = cleanOwnInput(text)) }
+    }
+
+    fun changeOwnServings(text: String) {
+        updateOwn { it.copy(servingsText = cleanServingsInput(text)) }
+    }
+
+    fun stepOwnServings(direction: Int) {
+        updateOwn { it.copy(servingsText = stepServingsText(it.servingsText, direction)) }
     }
 
     fun changeOwnPartAmount(index: Int, text: String) {
@@ -1857,6 +1877,8 @@ private fun saveAmount(sheet: AmountSheet?): ArrayList<Any> {
         ArrayList(sheet.units.map { "${it.kind.name}:${it.amount}" }),
         sheet.unitKind.name,
         sheet.countText,
+        sheet.dishServings ?: -1,
+        sheet.dishCookedWeight ?: -1,
     )
 }
 
@@ -1929,6 +1951,8 @@ private fun restoreAmount(saved: List<*>?): AmountSheet? {
         units = units,
         unitKind = FoodUnitKind.GRAM,
         countText = savedCountText,
+        dishServings = intOrNull(saved.getOrNull(17)),
+        dishCookedWeight = intOrNull(saved.getOrNull(18)),
     )
     if (unitKindName == "PORTION" || oldUnitTenths != null) {
         // An older saved sheet with portions reads as grams with the same weight.
@@ -2028,6 +2052,8 @@ private fun saveOwn(editor: OwnEditor?): ArrayList<Any> {
                 part.unit?.takeIf { it != FoodUnitKind.GRAM }?.name ?: ""
             }.orEmpty(),
         ),
+        editor.servingsText,
+        original?.servings ?: -1,
     )
 }
 
@@ -2179,8 +2205,9 @@ private fun restoreOwn(saved: List<*>?): OwnEditor? {
         null
     }
     val originalPartUnits = savedStrings(saved.getOrNull(48))
+    val originalServings = intOrNull(saved.getOrNull(50))
     val original = if (saved[28] as? Boolean == true) {
-        restoreOriginal(saved, 28, originalPartUnits) ?: return null
+        restoreOriginal(saved, 28, originalPartUnits)?.copy(servings = originalServings) ?: return null
     } else {
         null
     }
@@ -2195,6 +2222,7 @@ private fun restoreOwn(saved: List<*>?): OwnEditor? {
         fatText = saved[8] as? String ?: "",
         carbsText = saved[9] as? String ?: "",
         weightText = saved[11] as? String ?: "",
+        servingsText = saved.getOrNull(49) as? String ?: "",
         searchOpen = saved[12] as? Boolean ?: false,
         searchQuery = saved[13] as? String ?: "",
         deleteAsk = saved[14] as? Boolean ?: false,

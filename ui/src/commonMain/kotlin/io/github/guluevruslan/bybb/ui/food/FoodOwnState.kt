@@ -53,6 +53,7 @@ data class OwnOriginal(
     val totalWeight: Int?,
     val parts: List<OwnSnapshotPart>,
     val nutrients: Nutrients,
+    val servings: Int? = null,
 )
 
 /** The open "recalculate past entries?" sheet with the counts of the affected entries. */
@@ -78,6 +79,7 @@ data class OwnEditor(
     val parts: List<OwnPart> = emptyList(),
     val focusPart: Int? = null,
     val weightText: String = "",
+    val servingsText: String = "",
     val searchOpen: Boolean = false,
     val searchQuery: String = "",
     val deleteAsk: Boolean = false,
@@ -145,6 +147,24 @@ fun stepGramText(text: String, direction: Int, language: String): String {
     return formatTenths(next, language)
 }
 
+/** Keeps digits only, at most two of them, for the number of parts of a dish. */
+fun cleanServingsInput(text: String): String =
+    text.filter { it in '0'..'9' }.take(2)
+
+/** Parses the number of parts (1..99); an empty or wrong text is null. */
+fun parseServingsText(text: String): Int? =
+    text.trim().toIntOrNull()?.takeIf { it in FoodLimits.MIN_SERVINGS..FoodLimits.MAX_SERVINGS }
+
+/** Moves the number of parts by 1; minus at 1 clears the field, empty = not given. */
+fun stepServingsText(text: String, direction: Int): String {
+    val current = parseServingsText(text) ?: 0
+    return if (direction < 0) {
+        if (current <= 1) "" else (current - 1).toString()
+    } else {
+        if (current >= FoodLimits.MAX_SERVINGS) FoodLimits.MAX_SERVINGS.toString() else (current + 1).toString()
+    }
+}
+
 /** Moves typed calories by 1 kcal; minus never goes below zero. */
 fun stepKcalText(text: String, direction: Int, language: String): String {
     val current = parseOwnDecimal(text) ?: 0
@@ -210,6 +230,8 @@ data class OwnDishValues(
     val weightFits: Boolean,
     val limitError: Boolean,
     val canSave: Boolean,
+    val servings: Int? = null,
+    val servingsError: Boolean = false,
 )
 
 /** The calories from the valid macros of the editor, rounded as shown, or empty when there are none. */
@@ -273,6 +295,9 @@ fun ownDishValues(editor: OwnEditor): OwnDishValues {
     val weightText = editor.weightText.trim()
     val override = if (weightText.isEmpty()) null else parseGramText(weightText)
     val weightTextOk = weightText.isEmpty() || override != null
+    val servingsRaw = editor.servingsText.trim()
+    val servings = if (servingsRaw.isEmpty()) null else parseServingsText(servingsRaw)
+    val servingsOk = servingsRaw.isEmpty() || servings != null
     val hasParts = partsOk && weightTextOk
     val coreParts = if (hasParts) snapshots.map { CoreDishPart(it.nutrients, it.amount) } else emptyList()
     val nutrients: Nutrients?
@@ -291,7 +316,7 @@ fun ownDishValues(editor: OwnEditor): OwnDishValues {
     } else {
         override ?: snapshots.sumOf { it.amount }
     }
-    val canSave = nameOk && hasParts && nutrients != null && weightFits
+    val canSave = nameOk && hasParts && servingsOk && nutrients != null && weightFits
     return OwnDishValues(
         name = name,
         parts = if (partsOk) snapshots else emptyList(),
@@ -301,6 +326,8 @@ fun ownDishValues(editor: OwnEditor): OwnDishValues {
         weightFits = weightFits,
         limitError = hasParts && !weightFits,
         canSave = canSave,
+        servings = if (servingsOk) servings else null,
+        servingsError = !servingsOk,
     )
 }
 
@@ -348,6 +375,9 @@ fun ownDishOriginal(dish: Dish): OwnOriginal {
             )
         },
         nutrients = nutrients,
+        servings = dish.servings?.takeIf {
+            it in FoodLimits.MIN_SERVINGS..FoodLimits.MAX_SERVINGS
+        },
     )
 }
 
@@ -425,6 +455,10 @@ fun ownDishEditor(
         name = dish.name,
         parts = parts,
         weightText = dish.totalWeight?.let { formatTenths(it, language) }.orEmpty(),
+        servingsText = dish.servings
+            ?.takeIf { it in FoodLimits.MIN_SERVINGS..FoodLimits.MAX_SERVINGS }
+            ?.toString()
+            .orEmpty(),
         original = original,
     )
 }
@@ -441,7 +475,8 @@ fun ownDirty(editor: OwnEditor, waitingDish: OwnEditor? = null): Boolean {
         return when (editor.kind) {
             OwnKind.PRODUCT -> editor.kcalText.isNotEmpty() || editor.proteinText.isNotEmpty() ||
                 editor.fatText.isNotEmpty() || editor.carbsText.isNotEmpty()
-            OwnKind.DISH -> editor.parts.isNotEmpty() || editor.weightText.isNotEmpty()
+            OwnKind.DISH -> editor.parts.isNotEmpty() || editor.weightText.isNotEmpty() ||
+                editor.servingsText.isNotEmpty()
         }
     }
     if (editor.name.trim() != original.name) return true
@@ -471,9 +506,15 @@ fun ownDirty(editor: OwnEditor, waitingDish: OwnEditor? = null): Boolean {
                 if (ownPartWeight(part) != saved.amount) return true
             }
             if (editor.weightText.isBlank()) {
-                original.totalWeight != null
+                if (original.totalWeight != null) return true
+            } else if (parseGramText(editor.weightText) != original.totalWeight) {
+                return true
+            }
+            if (editor.servingsText.isBlank()) {
+                original.servings != null
             } else {
-                parseGramText(editor.weightText) != original.totalWeight
+                parseServingsText(editor.servingsText) != original.servings ||
+                    parseServingsText(editor.servingsText) == null
             }
         }
     }
@@ -511,6 +552,7 @@ fun ownDishFrom(editor: OwnEditor, values: OwnDishValues): Dish = Dish(
             unit = part.unit?.takeIf { it != FoodUnitKind.GRAM },
         )
     },
+    servings = values.servings,
 )
 
 /** The default choice of the recalculate sheet: the first period with entries. */

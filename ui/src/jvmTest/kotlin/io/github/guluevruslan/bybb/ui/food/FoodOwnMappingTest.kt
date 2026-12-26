@@ -234,15 +234,20 @@ class FoodOwnMappingTest {
         assertEquals("Куриная грудка, сырая, число", view.parts[0].inputLabel)
         assertEquals("Убрать: Куриная грудка, сырая", view.parts[0].removeLabel)
         assertEquals("Продукт", view.addProductText)
-        assertEquals("Готовое блюдо", view.cookedTitle)
-        assertEquals("Вес готового", view.weight.label)
+        assertEquals("Сколько получилось", view.cookedTitle)
+        assertEquals("Заполните что-то одно, оба поля или ничего", view.yieldHint)
+        assertEquals("Готовый вес", view.weight.label)
+        assertEquals("без кастрюли", view.weight.labelHint)
         assertEquals("", view.weight.value)
         assertEquals("800", view.weight.placeholder)
         assertEquals("г", view.weight.suffix)
+        assertEquals("На сколько частей", view.servings.label)
+        assertEquals("например, тарелок", view.servings.labelHint)
+        assertEquals("", view.servings.value)
         assertEquals("На 100 г готового блюда", view.nutrientsTitle)
         assertEquals(listOf("ккал", "белки", "жиры", "углеводы"), view.nutrients.map { it.label })
         assertEquals(listOf("212", "16,7", "1,9", "30"), view.nutrients.map { it.value })
-        assertTrue(view.note.startsWith("При варке и жарке вес меняется,"))
+        assertEquals("Всё блюдо: 1\u00A0695\u00A0ккал", view.totalLine)
         assertNull(view.limitText)
         assertNull(view.deleteText)
         assertEquals("Сохранить блюдо", view.saveText)
@@ -252,6 +257,7 @@ class FoodOwnMappingTest {
         assertEquals("1500", withWeight.weight.value)
         assertEquals("На 100 г готового блюда", withWeight.nutrientsTitle)
         assertEquals(listOf("113", "8,9", "1", "16"), withWeight.nutrients.map { it.value })
+        assertEquals("Всё блюдо: 1\u00A0695\u00A0ккал. На 100 г: 113\u00A0ккал", withWeight.totalLine)
 
         val empty = ownDishView(newOwnDishEditor(null, ""), "ru")
         assertEquals("", empty.weight.value)
@@ -578,6 +584,113 @@ class FoodOwnMappingTest {
         assertEquals("22 записи", recordsText(22, "ru"))
         assertEquals("1 entry", recordsText(1, "en"))
         assertEquals("2 entries", recordsText(2, "en"))
+    }
+
+    @Test
+    fun dishYieldExampleShowsPartAndWholeCalories() {
+        val editor = newOwnDishEditor(null, "Жаркое").copy(
+            parts = listOf(
+                OwnPart("beef-lean-raw", "Говядина", Nutrients(1300, 208, 45, 0), "500"),
+                OwnPart("potato-raw", "Картофель", Nutrients(770, 20, 1, 175), "400"),
+                OwnPart("oil-sunflower", "Масло", Nutrients(9000, 0, 1000, 0), "28"),
+            ),
+            weightText = "3000",
+            servingsText = "8",
+        )
+        val values = ownDishValues(editor)
+        assertTrue(values.canSave)
+        assertEquals(8, values.servings)
+        assertFalse(values.servingsError)
+        val view = ownDishView(editor, "ru")
+        assertEquals("Сколько получилось", view.cookedTitle)
+        assertEquals("Заполните что-то одно, оба поля или ничего", view.yieldHint)
+        assertEquals("Готовый вес", view.weight.label)
+        assertEquals("без кастрюли", view.weight.labelHint)
+        assertEquals("На сколько частей", view.servings.label)
+        assertEquals("например, тарелок", view.servings.labelHint)
+        assertEquals("8", view.servings.value)
+        assertEquals("Одна часть, 375\u00A0г", view.nutrientsTitle)
+        assertEquals("40", view.nutrients[0].value)
+        assertEquals("ккал", view.nutrients[0].label)
+        assertEquals("Всё блюдо: 1\u00A0210\u00A0ккал. На 100 г: 40\u00A0ккал", view.totalLine)
+
+        // Without a cooked weight the part heading has no grams and the whole line has no per-100 part.
+        val noWeight = ownDishView(editor.copy(weightText = ""), "ru")
+        assertEquals("Одна часть", noWeight.nutrientsTitle)
+        assertEquals("Всё блюдо: 1\u00A0210\u00A0ккал", noWeight.totalLine)
+        assertEquals("151", noWeight.nutrients[0].value)
+
+        // Without parts the editor shows the nutrients per 100 g as before.
+        val noParts = ownDishView(editor.copy(servingsText = ""), "ru")
+        assertEquals("На 100 г готового блюда", noParts.nutrientsTitle)
+        assertEquals("40", noParts.nutrients[0].value)
+        assertEquals("Всё блюдо: 1\u00A0210\u00A0ккал. На 100 г: 40\u00A0ккал", noParts.totalLine)
+
+        val english = ownDishView(editor, "en")
+        assertEquals("How much came out", english.cookedTitle)
+        assertEquals("Fill in one of them, both or nothing", english.yieldHint)
+        assertEquals("Cooked weight", english.weight.label)
+        assertEquals("without the pot", english.weight.labelHint)
+        assertEquals("Number of parts", english.servings.label)
+        assertEquals("for example plates", english.servings.labelHint)
+        assertEquals("One part, 375\u00A0g", english.nutrientsTitle)
+        assertEquals("Whole dish: 1,210\u00A0kcal. Per 100 g: 40\u00A0kcal", english.totalLine)
+    }
+
+    @Test
+    fun dishServingsStepAndValidation() {
+        assertEquals("12", cleanServingsInput("12a3"))
+        assertEquals("08", cleanServingsInput("08"))
+        assertEquals(8, parseServingsText("8"))
+        assertNull(parseServingsText(""))
+        assertNull(parseServingsText("0"))
+        assertNull(parseServingsText("100"))
+        assertEquals("", stepServingsText("1", -1))
+        assertEquals("", stepServingsText("", -1))
+        assertEquals("1", stepServingsText("", 1))
+        assertEquals("7", stepServingsText("8", -1))
+        assertEquals("9", stepServingsText("8", 1))
+        assertEquals("99", stepServingsText("99", 1))
+
+        val editor = newOwnDishEditor(null, "Суп").copy(
+            parts = listOf(OwnPart("egg", "Яйцо", Nutrients(1550, 126, 106, 11), "500")),
+            weightText = "3000",
+            servingsText = "8",
+        )
+        val values = ownDishValues(editor)
+        assertEquals(8, values.servings)
+        assertTrue(values.canSave)
+        val bad = ownDishValues(editor.copy(servingsText = "0"))
+        assertTrue(bad.servingsError)
+        assertNull(bad.servings)
+        assertFalse(bad.canSave)
+        assertEquals("Частей: от 1 до 99", ownSaveBlocker(editor.copy(servingsText = "0"), "ru"))
+        assertEquals("Parts: from 1 to 99", ownSaveBlocker(editor.copy(servingsText = "0"), "en"))
+    }
+
+    @Test
+    fun dishServingsCountAsAChangeWithoutChangingNutrients() {
+        val dish = Dish(
+            id = "dish:1",
+            name = "Суп",
+            totalWeight = 30000,
+            parts = listOf(DishPart("egg", "Яйцо", 5000, Nutrients(1550, 126, 106, 11))),
+            servings = 8,
+        )
+        val editor = ownDishEditor(dish, "ru")
+        assertEquals("8", editor.servingsText)
+        assertFalse(ownDirty(editor))
+        assertFalse(ownNutrientsChanged(editor, ownDishValues(editor).nutrients))
+        val changed = editor.copy(servingsText = "9")
+        assertTrue(ownDirty(changed))
+        assertEquals(8, ownDishOriginal(dish).servings)
+        val newNutrients = ownDishValues(changed).nutrients
+        assertEquals(ownDishValues(editor).nutrients, newNutrients)
+        assertFalse(ownNutrientsChanged(changed, newNutrients))
+        assertEquals(9, ownDishFrom(changed, ownDishValues(changed)).servings)
+        assertFalse(ownDirty(editor.copy(servingsText = "8")))
+        assertTrue(ownDirty(editor.copy(servingsText = "")))
+        assertEquals(dish, ownDishFrom(editor, ownDishValues(editor)))
     }
 
     @Test

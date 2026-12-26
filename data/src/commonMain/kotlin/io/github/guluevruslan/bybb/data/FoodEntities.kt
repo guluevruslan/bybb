@@ -21,12 +21,16 @@ data class FoodProductEntity(
     val archived: Boolean = false,
 )
 
-/** A dish. [totalWeight] is the weight of the cooked dish in tenths of a gram, null = sum of parts. */
+/**
+ * A dish. [totalWeight] is the weight of the cooked dish in tenths of a gram, null = sum of parts.
+ * [servings] is the number of parts (1..99), null = not given.
+ */
 @Entity(tableName = "food_dish")
 data class FoodDishEntity(
     @PrimaryKey val id: String,
     val name: String,
     @ColumnInfo(name = "total_weight") val totalWeight: Int? = null,
+    val servings: Int? = null,
     val archived: Boolean = false,
 )
 
@@ -85,6 +89,8 @@ data class FoodEntryEntity(
     val total: Boolean = false,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     val unit: String? = null,
+    @ColumnInfo(name = "unit_amount") val unitAmount: Int? = null,
+    @ColumnInfo(name = "unit_weighted") val unitWeighted: Boolean = true,
 )
 
 /**
