@@ -102,7 +102,8 @@ the last choice is remembered. The cycle calendar joins the switch when that sec
 
 ## Menu, feedback, supplements and medicines, draft
 
-Drawn on 26 December 2026, waits for the user's review. The basic ideas are the user's; points marked (proposal) are ours.
+Drawn on 26 December 2026; the user approved the mockups the same day. Reminders are still to be discussed.
+The basic ideas are the user's; points marked (proposal) are ours.
 
 **Menu.** The bottom bar has three places: Menu, Workouts, Nutrition. The menu lists Calendar, Body, Workouts, Nutrition,
 Supplements and medicines, and below them Settings and Feedback.
@@ -123,7 +124,7 @@ mailbox made by the user, never a personal one.
 - Repeat: every day, by weekdays, every N days, or with breaks (N days, weeks or months on, M off). Course: endless, a length in days,
   weeks or months, or until a date. The editor calls the course "How long to take" ("Как долго принимать"). Both sheets are a list with
   radio marks, and the details open inside the card of the selected kind, as in the schedule of a norm (user, 26 December 2026).
-- The day lists the intakes by time; a round button marks one, "Take all" marks a whole time. A tap on the row opens dose, time and
+- The day lists the intakes by time, each time in its own card, so that it is clear what "Take all" marks; a round button marks one, "Take all" marks a whole time. A tap on the row opens dose, time and
   "Skip". Past days can be corrected.
 - My list: now, on a break, finished. The page of an item shows the course and a month.
 - The calendar has a third switch, Intakes. A day shows whether everything was taken, by colour and by a sign.
