@@ -817,7 +817,11 @@ class IntakeAddAppTest {
             h.settle()
             assertTrue(h.scene.hasText("Уже в вашем списке"))
             assertTrue(h.scene.hasText("Железо"))
-            h.clickRowPrefix("Железо")
+            h.clickDescription("Открыть Железо")
+            h.waitUntil { h.state.intake.page == IntakePage.ITEM("i1") }
+            h.settle()
+            assertTrue(h.scene.hasText("Железо"))
+            h.clickDescription("Изменить")
             h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
             h.settle()
             assertEquals("i1", h.state.intake.editor?.itemId)
@@ -842,13 +846,13 @@ class IntakeAddAppTest {
                 capsules.config.valueOrNull(SemanticsProperties.Selected) ?: false,
             )
 
-            // Changing only the name keeps the stored plan and returns to the add page.
+            // Changing only the name keeps the stored plan and returns to the item page.
             h.setText("Название", "Железо новое")
             h.waitUntil { h.state.intake.editor?.name == "Железо новое" }
             h.settle()
             h.clickText("Сохранить")
             h.waitUntil { h.intake.calls.size == 1 }
-            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.waitUntil { h.state.intake.page == IntakePage.ITEM("i1") }
             h.waitUntil { h.intake.itemsFlow.value.single().name == "Железо новое" }
             h.settle()
             val saved = h.intake.itemsFlow.value.single()
@@ -1044,7 +1048,9 @@ class IntakeAddAppTest {
             h.settle()
             assertEquals(today, h.state.intake.editor?.start)
             assertEquals(CourseEnd.Length(2, PeriodUnit.MONTH), h.state.intake.editor?.end)
-            assertTrue(h.scene.hasTextPrefix("Как долго принимать 2 месяца"))
+            assertTrue(
+                h.scene.hasTextPrefix("Как долго принимать С 24 декабря по 23 февраля 2 месяца"),
+            )
 
             h.clickText("Сохранить")
             h.waitUntil { h.intake.calls.size == 1 }

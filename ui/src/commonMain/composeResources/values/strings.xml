@@ -815,4 +815,15 @@
     <string name="intake_course_no_end">No end</string>
     <string name="intake_course_length">A set time</string>
     <string name="intake_course_until">Until a date</string>
+    <string name="intake_item_pause">Pause</string>
+    <string name="intake_item_resume">Resume</string>
+    <string name="intake_item_finish">Finish the course</string>
+    <string name="intake_item_take_again">Take again</string>
+    <string name="intake_item_finish_question">Finish taking it?</string>
+    <string name="intake_item_finish_note">The marks stay in the calendar.</string>
+    <string name="intake_item_finish_confirm">Finish</string>
+    <string name="intake_item_delete_question">Delete it together with all marks?</string>
+    <string name="intake_item_legend_taken">taken</string>
+    <string name="intake_item_legend_missed">missed</string>
+    <string name="intake_open_item">Open %1$s</string>
 </resources>

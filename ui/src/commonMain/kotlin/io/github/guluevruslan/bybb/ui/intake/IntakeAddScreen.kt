@@ -50,6 +50,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.intake_kind_contracept
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_kind_medicine
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_medicine_hint
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_nothing_ready
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_open_item
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_supplements
 import io.github.guluevruslan.bybb.ui.generated.resources.name
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -162,6 +163,10 @@ internal fun IntakeAddScreen(
                                 AddRow(
                                     name = item.name,
                                     onClick = { onUsed(item) },
+                                    actionDescription = stringResource(
+                                        Res.string.intake_open_item,
+                                        item.name,
+                                    ),
                                 )
                             }
                         }
@@ -290,6 +295,7 @@ private fun KindRow(
 private fun AddRow(
     name: String,
     onClick: () -> Unit,
+    actionDescription: String? = null,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -318,10 +324,10 @@ private fun AddRow(
             contentAlignment = Alignment.Center,
         ) {
             BybbIcon(
-                icon = BybbIconKind.PLUS,
-                contentDescription = null,
+                icon = if (actionDescription != null) BybbIconKind.NEXT else BybbIconKind.PLUS,
+                contentDescription = actionDescription,
                 size = 24.dp,
-                color = colors.primaryText,
+                color = if (actionDescription != null) colors.secondaryText else colors.primaryText,
             )
         }
     }

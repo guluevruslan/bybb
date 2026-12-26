@@ -248,7 +248,7 @@ private fun DayArrow(
 }
 
 @Composable
-private fun EmptyListCard(onAdd: () -> Unit) {
+internal fun EmptyListCard(onAdd: () -> Unit) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -580,7 +580,7 @@ private fun RoundMarkButton(
 }
 
 @Composable
-private fun AddAction(onAdd: () -> Unit) {
+internal fun AddAction(onAdd: () -> Unit) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     Row(

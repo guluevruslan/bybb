@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
+import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.MealRelation
@@ -14,8 +15,36 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
-/** The pages of the intake section: the day, the search of what to add and the editor. */
-enum class IntakePage { DAY, ADD, EDITOR }
+/** The pages of the intake section: the day, the list, an item, the search of what to add and the editor. */
+sealed interface IntakePage {
+    data object DAY : IntakePage
+    data object LIST : IntakePage
+    data class ITEM(val itemId: String) : IntakePage
+    data object ADD : IntakePage
+    data object EDITOR : IntakePage
+}
+
+/** The question sheet open on the page of an item. */
+enum class IntakeItemAsk { FINISH, DELETE }
+
+internal fun encodeIntakePage(page: IntakePage): String = when (page) {
+    IntakePage.DAY -> "DAY"
+    IntakePage.LIST -> "LIST"
+    is IntakePage.ITEM -> "ITEM:${page.itemId}"
+    IntakePage.ADD -> "ADD"
+    IntakePage.EDITOR -> "EDITOR"
+}
+
+internal fun decodeIntakePage(text: String): IntakePage? = when {
+    text == "DAY" -> IntakePage.DAY
+    text == "LIST" -> IntakePage.LIST
+    text.startsWith("ITEM:") -> text.removePrefix("ITEM:")
+        .takeIf { it.isNotEmpty() }
+        ?.let { IntakePage.ITEM(it) }
+    text == "ADD" -> IntakePage.ADD
+    text == "EDITOR" -> IntakePage.EDITOR
+    else -> null
+}
 
 /** The open sheet of one intake with its draft values. */
 data class IntakeSheetDraft(
@@ -44,6 +73,9 @@ class IntakeState(
     editorAsk: Boolean = false,
     repeatSheet: RepeatSheetDraft? = null,
     courseSheet: CourseSheetDraft? = null,
+    itemMonth: YearMonth? = null,
+    itemAsk: IntakeItemAsk? = null,
+    rootDay: LocalDate? = null,
 ) {
     /** The opened day; null means today, so that midnight moves it. */
     var selectedDay: LocalDate? by mutableStateOf(selectedDay)
@@ -85,6 +117,18 @@ class IntakeState(
     var courseSheet: CourseSheetDraft? by mutableStateOf(courseSheet)
         private set
 
+    /** The chosen month of an item page; null means the current month. */
+    var itemMonth: YearMonth? by mutableStateOf(itemMonth)
+        private set
+
+    /** The open question sheet of an item: finishing or deleting it. */
+    var itemAsk: IntakeItemAsk? by mutableStateOf(itemAsk)
+        private set
+
+    /** The day of the root page while a day page is open above it; null means today. */
+    var rootDay: LocalDate? by mutableStateOf(rootDay)
+        private set
+
     /** True while a write is in flight; a second tap must not write again. */
     var saving: Boolean by mutableStateOf(false)
         private set
@@ -112,6 +156,7 @@ class IntakeState(
         selectedDay = if (nextDay >= today) null else nextDay
     }
 
+<<<<<<< HEAD
     /** Opens [day] on the day page, dropping sheets and other pages. */
     fun openDay(day: LocalDate) {
         leave()
@@ -120,7 +165,32 @@ class IntakeState(
 
     /** Opens the add page from the day. */
     fun openAdd() {
+=======
+    /** Opens the list from the day. */
+    fun openList() {
+>>>>>>> T132
         if (page != IntakePage.DAY || sheet != null) return
+        pages = pages + IntakePage.LIST
+    }
+
+    /** Opens the page of [itemId] from the list, the day sheet or the add page. */
+    fun openItem(itemId: String) {
+        if (itemId.isEmpty() || editor != null) return
+        val allowed = when (page) {
+            IntakePage.LIST, IntakePage.ADD -> true
+            IntakePage.DAY -> sheet == null
+            else -> false
+        }
+        if (!allowed) return
+        pages = pages + IntakePage.ITEM(itemId)
+        itemMonth = null
+        itemAsk = null
+    }
+
+    /** Opens the add page from the day or the list. */
+    fun openAdd() {
+        if (sheet != null || editor != null) return
+        if (page != IntakePage.DAY && page != IntakePage.LIST) return
         addQuery = ""
         pages = pages + IntakePage.ADD
     }
@@ -129,9 +199,9 @@ class IntakeState(
         if (page == IntakePage.ADD) addQuery = text
     }
 
-    /** Opens the editor with a new or stored draft from the add page. */
+    /** Opens the editor with a new or stored draft from the add page or an item page. */
     fun openEditor(draft: IntakeDraft) {
-        if (page != IntakePage.ADD || editor != null) return
+        if ((page != IntakePage.ADD && page !is IntakePage.ITEM) || editor != null) return
         editor = draft
         editorTimeId = null
         editorTimeError = false
@@ -374,13 +444,17 @@ class IntakeState(
         popEditor()
     }
 
-    /** Closes the editor after saving: a new item returns to the day, a stored one back. */
+    /** Closes the editor after saving: a new item returns to the day or the list, a stored one back. */
     fun finishEditor() {
         if (page != IntakePage.EDITOR) return
         val isNew = editor?.itemId == null
         editorAsk = false
         pages = if (isNew) {
-            listOf(IntakePage.DAY)
+            if (pages.contains(IntakePage.LIST)) {
+                listOf(IntakePage.DAY, IntakePage.LIST)
+            } else {
+                listOf(IntakePage.DAY)
+            }
         } else if (pages.size > 1) {
             pages.dropLast(1)
         } else {
@@ -391,6 +465,47 @@ class IntakeState(
         editorTimeError = false
         repeatSheet = null
         courseSheet = null
+    }
+
+    /** Chooses the shown month of an item page inside [first]..[current]. */
+    fun selectItemMonth(month: YearMonth, first: YearMonth, current: YearMonth) {
+        if (page !is IntakePage.ITEM) return
+        val clamped = when {
+            month < first -> first
+            month > current -> current
+            else -> month
+        }
+        itemMonth = if (clamped == current) null else clamped
+    }
+
+    /** Opens the question sheet of finishing an item. */
+    fun askFinish() {
+        if (page is IntakePage.ITEM && itemAsk == null) itemAsk = IntakeItemAsk.FINISH
+    }
+
+    /** Opens the question sheet of deleting an item. */
+    fun askDelete() {
+        if (page is IntakePage.ITEM && itemAsk == null) itemAsk = IntakeItemAsk.DELETE
+    }
+
+    fun closeItemAsk() {
+        if (itemAsk != null) itemAsk = null
+    }
+
+    /** Leaves the page of an item after it was deleted. */
+    fun finishItemDeleted(itemId: String) {
+        if (page != IntakePage.ITEM(itemId)) return
+        itemAsk = null
+        itemMonth = null
+        if (pages.size > 1) pages = pages.dropLast(1)
+    }
+
+    /** Opens the day page of [day] from an item page; Back returns to the item. */
+    fun openDayFromItem(day: LocalDate, today: LocalDate) {
+        if (page !is IntakePage.ITEM) return
+        rootDay = selectedDay
+        selectedDay = if (day >= today) null else day
+        pages = pages + IntakePage.DAY
     }
 
     private fun popEditor() {
@@ -451,7 +566,7 @@ class IntakeState(
     /** True when Back would close a sheet or leave the current page. */
     fun canGoBack(): Boolean =
         sheet != null || repeatSheet != null || courseSheet != null ||
-            editorTimeId != null || editorAsk || pages.size > 1
+            editorTimeId != null || editorAsk || itemAsk != null || pages.size > 1
 
     /**
      * Closes the time sheet of an intake, then the intake sheet, then the editor sheets
@@ -489,6 +604,10 @@ class IntakeState(
             editorAsk = false
             return true
         }
+        if (itemAsk != null) {
+            itemAsk = null
+            return true
+        }
         when (page) {
             IntakePage.EDITOR -> {
                 val current = editor
@@ -504,7 +623,25 @@ class IntakeState(
                 addQuery = ""
                 return true
             }
-            IntakePage.DAY -> return false
+            IntakePage.LIST -> {
+                if (pages.size > 1) pages = pages.dropLast(1)
+                return true
+            }
+            is IntakePage.ITEM -> {
+                if (pages.size > 1) pages = pages.dropLast(1)
+                itemMonth = null
+                itemAsk = null
+                return true
+            }
+            IntakePage.DAY -> {
+                if (pages.size > 1) {
+                    pages = pages.dropLast(1)
+                    selectedDay = rootDay
+                    rootDay = null
+                    return true
+                }
+                return false
+            }
         }
     }
 
@@ -523,6 +660,9 @@ class IntakeState(
         editorAsk = false
         repeatSheet = null
         courseSheet = null
+        itemMonth = null
+        itemAsk = null
+        rootDay = null
     }
 
     fun beginWrite(): Boolean {
@@ -550,7 +690,7 @@ class IntakeState(
                 draft.timeOpen,
             )
         } ?: arrayListOf<Any>(),
-        ArrayList(pages.map { it.name }),
+        ArrayList(pages.map { page -> encodeIntakePage(page) }),
         addQuery,
         editor != null,
         editor?.let { draftValues(it) } ?: emptyList<Any>(),
@@ -560,6 +700,9 @@ class IntakeState(
         editorAsk,
         repeatSheet?.let { sheet -> repeatSheetValues(sheet) } ?: emptyList<Any>(),
         courseSheet?.let { sheet -> courseSheetValues(sheet) } ?: emptyList<Any>(),
+        itemMonth?.let { month -> "${month.year}-${month.month}" } ?: "",
+        itemAsk?.name ?: "",
+        rootDay?.toString() ?: "",
     )
 
     companion object {
@@ -610,9 +753,7 @@ class IntakeState(
             val pageNames = (values.getOrNull(2) as? List<*>)
                 ?.mapNotNull { name -> name as? String }
                 .orEmpty()
-            val savedPages = pageNames.mapNotNull { name ->
-                IntakePage.entries.firstOrNull { it.name == name }
-            }
+            val savedPages = pageNames.mapNotNull { name -> decodeIntakePage(name) }
             val addQuery = values.getOrNull(3) as? String ?: ""
             val hasEditor = values.getOrNull(4) as? Boolean ?: false
             val editorRaw = values.getOrNull(5) as? List<*>
@@ -627,14 +768,26 @@ class IntakeState(
             } else {
                 null
             }
-            var restoredPages = listOf(IntakePage.DAY)
-            if (savedPages.contains(IntakePage.ADD) || savedPages.contains(IntakePage.EDITOR)) {
-                restoredPages = listOf(IntakePage.DAY, IntakePage.ADD)
+            var restoredPages = savedPages.ifEmpty { listOf(IntakePage.DAY) }
+            if (restoredPages.first() != IntakePage.DAY) {
+                restoredPages = listOf(IntakePage.DAY) + restoredPages
             }
-            if (savedPages.lastOrNull() == IntakePage.EDITOR && restoredEditor != null) {
-                restoredPages = restoredPages + IntakePage.EDITOR
+            if (restoredPages.last() == IntakePage.EDITOR && restoredEditor == null) {
+                restoredPages = restoredPages.dropLast(1).ifEmpty { listOf(IntakePage.DAY) }
             }
             val page = restoredPages.last()
+            val hasItem = restoredPages.any { it is IntakePage.ITEM }
+            val itemMonth = if (hasItem) {
+                (values.getOrNull(12) as? String)?.let { text -> parseYearMonth(text) }
+            } else {
+                null
+            }
+            val itemAsk = if (page is IntakePage.ITEM) {
+                (values.getOrNull(13) as? String)
+                    ?.let { name -> IntakeItemAsk.entries.firstOrNull { it.name == name } }
+            } else {
+                null
+            }
             val savedTimeId = (values.getOrNull(7) as? Int)?.takeIf { it >= 0 }
             val timeId = if (
                 page == IntakePage.EDITOR &&
@@ -671,11 +824,23 @@ class IntakeState(
                 editorAsk = ask,
                 repeatSheet = restoredRepeat,
                 courseSheet = restoredCourse,
+                itemMonth = itemMonth,
+                itemAsk = itemAsk,
+                rootDay = parseLocalDate(values.getOrNull(14)),
             )
         }
 
         private fun parseLocalDate(value: Any?): LocalDate? =
             (value as? String)?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() }
+
+        private fun parseYearMonth(text: String): YearMonth? {
+            val parts = text.split("-")
+            if (parts.size != 2) return null
+            val year = parts[0].toIntOrNull() ?: return null
+            val month = parts[1].toIntOrNull() ?: return null
+            if (month !in 1..12 || year !in 1..9999) return null
+            return YearMonth(year, month)
+        }
 
         private fun repeatSheetValues(sheet: RepeatSheetDraft): ArrayList<Any> = arrayListOf(
             sheet.kind.name,
@@ -749,6 +914,7 @@ class IntakeState(
             ArrayList(draft.times.map { it.time.hour * 60 + it.time.minute }),
             ArrayList(draft.times.map { it.amount }),
             ArrayList(draft.editedTimes.sorted()),
+            draft.restartOnSave,
         )
 
         private fun draftFromValues(raw: List<*>): IntakeDraft? {
@@ -798,6 +964,7 @@ class IntakeState(
                 end = end,
                 initial = null,
                 editedTimes = edited,
+                restartOnSave = raw.getOrNull(12) as? Boolean ?: false,
             )
         }
     }
