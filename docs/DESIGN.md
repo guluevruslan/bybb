@@ -97,7 +97,8 @@ the last choice is remembered. The cycle calendar joins the switch when that sec
   and returned. The schedule itself stays, there is no reminder for that day, and a norm that depends on workouts is chosen
   again at once. For a program repeated every N days a removed day counts as the start of the count.
 - Nutrition: calories of each day, colored as within, above or below the norm (5%), with an arrow so that color is not the only
-  sign. Future days show the planned norm. The totals of the month are one tap away.
+  sign. A dot in the color of the norm stands under every day that has one, also under future days, so that the order of the
+  norms can be followed; the names of the norms are under the calendar. The totals of the month are one tap away.
 
 ## Nutrition, draft
 
@@ -116,6 +117,9 @@ Decided by the user:
   chosen right on the screen of the norm. Meal lists are saved with a name and can be shared by several norms.
 - The **days belong to the norm**, there is no common schedule screen. A norm works every day, on weekdays, by workouts (on
   training or rest days) or on dates picked in the calendar. Days already taken show the color of the other norm.
+- **Schedule of a norm** (user, 26 December 2026): the sheet "When the norm applies" is one list with radio marks: every day, by
+  workouts, weekdays, own dates, no schedule. The days are chosen inside the card of the selected kind. Days of another norm
+  are named in words ("now 'Bulk'"), not only by a dot.
 - **One day has one norm.** When the chosen days overlap with other norms, the app lists them and asks: give the days to this
   norm or choose other days. The other norm then shows "every day, except Mon, Wed". A deleted norm gives its days back.
 - Days without a norm are listed under the norms; on these days the diary only counts what was eaten.
