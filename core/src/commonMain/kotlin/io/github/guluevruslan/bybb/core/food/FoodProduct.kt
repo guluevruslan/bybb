@@ -26,8 +26,8 @@ data class FoodProduct(
     val units: List<FoodUnit>,
     val words: String,
 ) {
-    /** The weight of the usual portion: the first unit. */
-    val usualAmount: Int get() = units.first().amount
+    /** The amount a food starts with: the first natural unit or 100 g when it has only grams. */
+    val usualAmount: Int get() = startAmount(units)
 
     /** This product as an entry of the search in the given language ("ru" or "en"). */
     fun toEntry(language: String): FoodEntry {
@@ -184,7 +184,6 @@ private fun parseUnits(raw: String, line: String): List<FoodUnit> {
             "tsp" -> FoodUnitKind.TEASPOON
             "glass" -> FoodUnitKind.GLASS
             "cup" -> FoodUnitKind.CUP
-            "portion" -> FoodUnitKind.PORTION
             "gram" -> FoodUnitKind.GRAM
             else -> fail(line, "unknown unit '${pieces[0]}'")
         }

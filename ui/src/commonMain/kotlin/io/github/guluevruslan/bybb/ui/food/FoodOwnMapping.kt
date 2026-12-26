@@ -1,9 +1,9 @@
 package io.github.guluevruslan.bybb.ui.food
 
 import io.github.guluevruslan.bybb.core.food.FoodEntry
-import io.github.guluevruslan.bybb.core.food.FoodUnit
 import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.core.food.eaten
+import io.github.guluevruslan.bybb.core.food.startAmount
 import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.EntryCounts
 import io.github.guluevruslan.bybb.data.OwnProduct
@@ -34,8 +34,6 @@ data class OwnProductView(
     val macros: List<StepField>,
     val setMacrosText: String?,
     val limitText: String?,
-    val portionTitle: String,
-    val portion: StepField,
     val deleteText: String?,
     val saveText: String,
     val canSave: Boolean,
@@ -63,7 +61,7 @@ data class OwnDishView(
     val addProductText: String,
     val cookedTitle: String,
     val weight: StepField,
-    val portion: StepField,
+    val nutrientsTitle: String,
     val nutrients: List<NutrientCell>,
     val note: String,
     val limitText: String?,
@@ -121,6 +119,9 @@ data class RecalcView(
     val options: List<RecalcOption>,
     val confirmText: String,
 )
+
+/** The weight of 100 g in tenths of a gram. */
+private const val PER_100_G = 1000
 
 private fun gramsUnit(language: String): String = if (isRussian(language)) "г" else "g"
 
@@ -194,10 +195,6 @@ fun ownProductView(editor: OwnEditor, language: String): OwnProductView {
             0
         }
     }
-    val portionHint = original?.let { orig ->
-        val current = parseGramText(editor.portionText)
-        if (current != null && current != orig.portion) wasText(orig.portion, language, grams) else null
-    }
     return OwnProductView(
         parentTitle = ownParentTitle(editor, language),
         namePlaceholder = if (ru) "Название продукта" else "Product name",
@@ -218,14 +215,6 @@ fun ownProductView(editor: OwnEditor, language: String): OwnProductView {
         } else {
             null
         },
-        portionTitle = if (ru) "Обычная порция" else "Usual portion",
-        portion = stepField(
-            label = if (ru) "Вес порции" else "Portion weight",
-            hint = portionHint,
-            value = editor.portionText,
-            suffix = grams,
-            language = language,
-        ),
         deleteText = if (editor.editId != null) (if (ru) "Удалить продукт" else "Delete product") else null,
         saveText = if (ru) "Сохранить" else "Save",
         canSave = values.canSave,
@@ -259,14 +248,6 @@ fun ownDishView(editor: OwnEditor, language: String): OwnDishView {
         language = language,
         placeholder = sumText.ifEmpty { "0" },
     )
-    val portionHint = portionCountText(values.weightValue, values.portion, language)
-    val portion = stepField(
-        label = if (ru) "Моя порция" else "My portion",
-        hint = portionHint,
-        value = editor.portionText,
-        suffix = grams,
-        language = language,
-    )
     val parts = editor.parts.mapIndexed { index, part ->
         val amount = parseGramText(part.amountText)
         OwnDishPartView(
@@ -280,7 +261,7 @@ fun ownDishView(editor: OwnEditor, language: String): OwnDishView {
             removeLabel = if (ru) "Убрать: ${part.title}" else "Remove: ${part.title}",
         )
     }
-    val nutrients = dishNutrientsCells(values.nutrients, values.portion, language)
+    val nutrients = dishNutrientsCells(values.nutrients, language)
     return OwnDishView(
         parentTitle = ownParentTitle(editor, language),
         namePlaceholder = if (ru) "Название блюда" else "Dish name",
@@ -290,13 +271,13 @@ fun ownDishView(editor: OwnEditor, language: String): OwnDishView {
         addProductText = if (ru) "Продукт" else "Product",
         cookedTitle = if (ru) "Готовое блюдо" else "Cooked dish",
         weight = weight,
-        portion = portion,
+        nutrientsTitle = if (nutrients.isEmpty()) "" else if (ru) "На 100 г готового блюда" else "Per 100 g of the cooked dish",
         nutrients = nutrients,
         note = if (ru) {
-            "Калории и БЖУ на одну порцию. При варке и жарке вес меняется, " +
+            "При варке и жарке вес меняется, " +
                 "поэтому взвесьте готовое блюдо или оставьте сумму продуктов."
         } else {
-            "Calories and macros per portion. Cooking changes the weight, " +
+            "Cooking changes the weight, " +
                 "so weigh the cooked dish or keep the sum of the products."
         },
         limitText = if (values.limitError) {
@@ -310,18 +291,9 @@ fun ownDishView(editor: OwnEditor, language: String): OwnDishView {
     )
 }
 
-/** The number of portions of the dish: the cooked weight divided by one portion, one decimal. */
-fun portionCountText(weight: Int?, portion: Int?, language: String): String? {
-    if (weight == null || portion == null || portion <= 0 || weight <= 0) return null
-    val tenths = ((weight.toLong() * 10L + portion / 2L) / portion).toInt()
-    if (tenths <= 0) return null
-    val count = formatTenths(tenths, language)
-    return if (isRussian(language)) "Порций в блюде: $count" else "Portions in the dish: $count"
-}
-
-private fun dishNutrientsCells(nutrients: Nutrients?, portion: Int?, language: String): List<NutrientCell> {
-    if (nutrients == null || portion == null) return emptyList()
-    val eatenFood = eaten(nutrients, portion)
+private fun dishNutrientsCells(nutrients: Nutrients?, language: String): List<NutrientCell> {
+    if (nutrients == null) return emptyList()
+    val eatenFood = eaten(nutrients, PER_100_G)
     val ru = isRussian(language)
     val cells = mutableListOf(
         NutrientCell(value = numberText(eatenFood.kcalRounded(), language), label = kcalUnit(language)),
@@ -350,14 +322,13 @@ fun ownParentTitle(editor: OwnEditor, language: String): String =
 
 /** The rows of the product search sheet of a dish. */
 fun ownSearchRows(results: List<FoodEntry>, language: String): List<OwnSearchRow> = results.map { entry ->
-    val amount = entry.units.firstOrNull()?.amount ?: FoodUnit.GRAM_AMOUNT
+    val amount = startAmount(entry.units)
     OwnSearchRow(
         ref = entry.ref,
         title = foodDisplayName(entry.name, entry.state, language),
         subtitle = foodItemSubtitle(
             nutrients = entry.nutrients,
             amount = amount,
-            units = entry.units,
             language = language,
             hasNorm = false,
         ),
@@ -445,10 +416,10 @@ fun mineView(products: List<OwnProduct>, dishes: List<Dish>, language: String): 
         title = if (ru) "Свои продукты и блюда" else "Own products and dishes",
         emptyText = if (ru) {
             "Здесь будут ваши продукты и блюда. Продукт задаётся калориями или БЖУ на 100 г. " +
-                "Блюдо собирается из продуктов и записывается одной порцией."
+                "Блюдо собирается из продуктов и записывается в граммах."
         } else {
             "Your products and dishes will be here. A product is set by calories or macros per 100 g. " +
-                "A dish is made of products and logged as one portion."
+                "A dish is made of products and logged in grams."
         },
         rows = mineRows(products, dishes, language),
         addProductText = if (ru) "Свой продукт" else "Own product",
@@ -560,8 +531,6 @@ fun ownSaveBlocker(editor: OwnEditor, language: String): String? {
                     }
                 values.nutrients == null ->
                     if (ru) "Заполните белки, жиры и углеводы" else "Enter protein, fat and carbs"
-                values.portion == null ->
-                    if (ru) "Укажите вес порции" else "Enter the portion weight"
                 else -> null
             }
         }
@@ -584,8 +553,6 @@ fun ownSaveBlocker(editor: OwnEditor, language: String): String? {
                     }
                 values.nutrients == null ->
                     if (ru) "Проверьте вес готового блюда" else "Check the cooked weight"
-                values.portion == null ->
-                    if (ru) "Укажите вес порции" else "Enter the portion weight"
                 else -> null
             }
         }
@@ -606,11 +573,11 @@ fun ownDeleteNote(language: String): String =
     if (isRussian(language)) "Прошлые записи останутся в дневнике." else "Past entries stay in the diary."
 
 /** The message after an own product or dish is saved and added to [meal]. */
-fun addedToMealText(meal: String, displayName: String, portion: Int, language: String): String {
-    val portionText = gramsText(portion, language)
+fun addedToMealText(meal: String, displayName: String, amount: Int, language: String): String {
+    val amountText = gramsText(amount, language)
     return if (isRussian(language)) {
-        "Добавлено в $meal: $displayName, $portionText"
+        "Добавлено в $meal: $displayName, $amountText"
     } else {
-        "Added to $meal: $displayName, $portionText"
+        "Added to $meal: $displayName, $amountText"
     }
 }

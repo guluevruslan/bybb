@@ -21,8 +21,7 @@ class FoodOwnMappingTest {
         id: String = "own:1",
         name: String = "Творог домашний",
         nutrients: Nutrients = Nutrients(1490, 140, 90, 30),
-        portion: Int = 2000,
-    ) = OwnProduct(id = id, name = name, nutrients = nutrients, portion = portion)
+    ) = OwnProduct(id = id, name = name, nutrients = nutrients)
 
     @Test
     fun cleanInputKeepsOneDecimalAndLimitsWholeDigits() {
@@ -64,21 +63,19 @@ class FoodOwnMappingTest {
     @Test
     fun productValuesCheckNameLimitsAndCalories() {
         val plain = newOwnProductEditor(null, plain = true, name = "Кефир")
-            .copy(kcalText = "51", portionText = "200")
+            .copy(kcalText = "51")
         val plainValues = ownProductValues(plain)
         assertEquals("Кефир", plainValues.name)
         assertEquals(Nutrients(510), plainValues.nutrients)
-        assertEquals(2000, plainValues.portion)
         assertFalse(plainValues.limitError)
         assertTrue(plainValues.canSave)
 
         assertFalse(ownProductValues(plain.copy(kcalText = "")).canSave)
         assertFalse(ownProductValues(plain.copy(kcalText = "0")).canSave)
         assertFalse(ownProductValues(plain.copy(name = "  ")).canSave)
-        assertFalse(ownProductValues(plain.copy(portionText = "0")).canSave)
 
         val full = newOwnProductEditor(null, plain = false, name = "Творог")
-            .copy(proteinText = "14", fatText = "9", carbsText = "3", portionText = "200")
+            .copy(proteinText = "14", fatText = "9", carbsText = "3")
         val fullValues = ownProductValues(full)
         assertEquals(1490, fullValues.nutrients?.kcal)
         assertEquals(140, fullValues.nutrients?.protein)
@@ -111,13 +108,11 @@ class FoodOwnMappingTest {
                 OwnPart("chicken-breast-raw", "Куриная грудка, сырая", Nutrients(1200, 225, 26, 0), "500"),
                 OwnPart("rice-dry", "Рис, сухой", Nutrients(3650, 71, 7, 800), "300"),
             ),
-            portionText = "300",
         )
         val values = ownDishValues(editor)
         assertTrue(values.canSave)
         assertNull(values.totalWeight)
         assertEquals(8000, values.weightValue)
-        assertEquals(3000, values.portion)
         assertTrue(values.weightFits)
         val nutrients = assertNotNull(values.nutrients)
         assertEquals(2119, nutrients.kcal)
@@ -164,19 +159,14 @@ class FoodOwnMappingTest {
         assertEquals("Белки, число", view.macros[0].inputLabel)
         assertNull(view.setMacrosText)
         assertNull(view.limitText)
-        assertEquals("Обычная порция", view.portionTitle)
-        assertEquals("Вес порции", view.portion.label)
-        assertEquals("200", view.portion.value)
-        assertNull(view.portion.labelHint)
         assertEquals("Удалить продукт", view.deleteText)
         assertEquals("Сохранить", view.saveText)
         assertTrue(view.canSave)
 
-        val edited = ownProductView(editor.copy(proteinText = "17", portionText = "250"), "ru")
+        val edited = ownProductView(editor.copy(proteinText = "17"), "ru")
         assertEquals("было 14 г", edited.macros[0].labelHint)
         assertNull(edited.macros[1].labelHint)
         assertEquals("161\u00A0ккал", edited.kcalValueText)
-        assertEquals("было 200 г", edited.portion.labelHint)
 
         val created = ownProductView(newOwnProductEditor(null, plain = false, name = ""), "ru")
         assertNull(created.deleteText)
@@ -186,7 +176,7 @@ class FoodOwnMappingTest {
 
     @Test
     fun plainProductViewShowsCaloriesOnlyAndTheSetMacrosLink() {
-        val editor = ownProductEditor(product(name = "Кефир", nutrients = Nutrients(510), portion = 2000), "ru")
+        val editor = ownProductEditor(product(name = "Кефир", nutrients = Nutrients(510)), "ru")
         assertTrue(editor.plain)
         assertEquals("51", editor.kcalText)
         val view = ownProductView(editor, "ru")
@@ -211,13 +201,12 @@ class FoodOwnMappingTest {
     }
 
     @Test
-    fun dishViewShowsPartsWeightPortionsAndNutrients() {
+    fun dishViewShowsPartsWeightAndNutrientsPer100Grams(): Unit {
         val editor = newOwnDishEditor(FoodAddTarget(today, "Завтрак"), "Плов").copy(
             parts = listOf(
                 OwnPart("chicken-breast-raw", "Куриная грудка, сырая", Nutrients(1200, 225, 26, 0), "500"),
                 OwnPart("rice-dry", "Рис, сухой", Nutrients(3650, 71, 7, 800), "300"),
             ),
-            portionText = "300",
         )
         val view = ownDishView(editor, "ru")
         assertEquals("Завтрак", view.parentTitle)
@@ -236,12 +225,10 @@ class FoodOwnMappingTest {
         assertEquals("", view.weight.value)
         assertEquals("800", view.weight.placeholder)
         assertEquals("г", view.weight.suffix)
-        assertEquals("Моя порция", view.portion.label)
-        assertEquals("300", view.portion.value)
-        assertEquals("Порций в блюде: 2,7", view.portion.labelHint)
+        assertEquals("На 100 г готового блюда", view.nutrientsTitle)
         assertEquals(listOf("ккал", "белки", "жиры", "углеводы"), view.nutrients.map { it.label })
-        assertEquals(listOf("636", "50,1", "5,7", "90"), view.nutrients.map { it.value })
-        assertTrue(view.note.startsWith("Калории и БЖУ на одну порцию."))
+        assertEquals(listOf("212", "16,7", "1,9", "30"), view.nutrients.map { it.value })
+        assertTrue(view.note.startsWith("При варке и жарке вес меняется,"))
         assertNull(view.limitText)
         assertNull(view.deleteText)
         assertEquals("Сохранить блюдо", view.saveText)
@@ -249,12 +236,13 @@ class FoodOwnMappingTest {
 
         val withWeight = ownDishView(editor.copy(weightText = "1500"), "ru")
         assertEquals("1500", withWeight.weight.value)
-        assertEquals("Порций в блюде: 5", withWeight.portion.labelHint)
+        assertEquals("На 100 г готового блюда", withWeight.nutrientsTitle)
+        assertEquals(listOf("113", "8,9", "1", "16"), withWeight.nutrients.map { it.value })
 
         val empty = ownDishView(newOwnDishEditor(null, ""), "ru")
         assertEquals("", empty.weight.value)
         assertEquals("0", empty.weight.placeholder)
-        assertNull(empty.portion.labelHint)
+        assertEquals("", empty.nutrientsTitle)
         assertTrue(empty.nutrients.isEmpty())
         assertFalse(empty.canSave)
 
@@ -271,7 +259,7 @@ class FoodOwnMappingTest {
         assertFalse(ownNutrientsChanged(productEditor, ownProductValues(productEditor).nutrients))
         assertEquals(savedProduct, ownProductFrom(productEditor, ownProductValues(productEditor)))
 
-        val plainProduct = product(id = "own:2", name = "Кефир", nutrients = Nutrients(510), portion = 2000)
+        val plainProduct = product(id = "own:2", name = "Кефир", nutrients = Nutrients(510))
         val plainEditor = ownProductEditor(plainProduct, "ru")
         assertEquals(plainProduct, ownProductFrom(plainEditor, ownProductValues(plainEditor)))
         assertFalse(ownDirty(plainEditor))
@@ -280,7 +268,6 @@ class FoodOwnMappingTest {
             id = "dish:1",
             name = "Яйца",
             totalWeight = null,
-            portion = 3000,
             parts = listOf(
                 DishPart(
                     foodRef = "egg-boiled",
@@ -292,7 +279,6 @@ class FoodOwnMappingTest {
         )
         val dishEditor = ownDishEditor(savedDish, "ru")
         assertEquals("50", dishEditor.parts[0].amountText)
-        assertEquals("300", dishEditor.portionText)
         assertEquals("", dishEditor.weightText)
         assertFalse(ownDirty(dishEditor))
         assertEquals(savedDish, ownDishFrom(dishEditor, ownDishValues(dishEditor)))
@@ -310,21 +296,17 @@ class FoodOwnMappingTest {
         assertFalse(ownDirty(untouchedProduct))
         assertTrue(ownDirty(untouchedProduct.copy(name = "Кекс")))
         assertTrue(ownDirty(untouchedProduct.copy(kcalText = "10")))
-        assertTrue(ownDirty(untouchedProduct.copy(portionText = "150")))
 
         val untouchedDish = newOwnDishEditor(null, "")
         assertFalse(ownDirty(untouchedDish))
         assertTrue(ownDirty(untouchedDish.copy(name = "Плов")))
         assertTrue(ownDirty(untouchedDish.copy(weightText = "500")))
-        assertTrue(ownDirty(untouchedDish.copy(portionText = "150")))
 
         val productEditor = ownProductEditor(product(), "ru")
         assertFalse(ownDirty(productEditor))
         assertFalse(ownDirty(productEditor.copy(name = " Творог домашний ")))
         assertTrue(ownDirty(productEditor.copy(name = "Творог")))
         assertTrue(ownDirty(productEditor.copy(proteinText = "15")))
-        assertTrue(ownDirty(productEditor.copy(portionText = "250")))
-        assertFalse(ownDirty(productEditor.copy(portionText = "200,0")))
         assertFalse(ownDirty(productEditor.copy(fatText = "9,0")))
 
         val plainEditor = ownProductEditor(product(nutrients = Nutrients(510)), "ru")
@@ -334,7 +316,6 @@ class FoodOwnMappingTest {
             id = "dish:1",
             name = "Яйца",
             totalWeight = 1000,
-            portion = 3000,
             parts = listOf(
                 DishPart("egg-boiled", "Яйцо варёное", 500, Nutrients(1550, 126, 106, 11)),
             ),
@@ -369,7 +350,6 @@ class FoodOwnMappingTest {
     fun nutrientChangeDetectsOnlyNutrientEdits() {
         val editor = ownProductEditor(product(), "ru")
         assertFalse(ownNutrientsChanged(editor, ownProductValues(editor.copy(name = "Другое")).nutrients))
-        assertFalse(ownNutrientsChanged(editor, ownProductValues(editor.copy(portionText = "250")).nutrients))
         assertTrue(ownNutrientsChanged(editor, ownProductValues(editor.copy(proteinText = "17")).nutrients))
         assertFalse(ownNutrientsChanged(newOwnProductEditor(null, true, "Новое"), Nutrients(100)))
     }
@@ -378,13 +358,12 @@ class FoodOwnMappingTest {
     fun mineRowsListSortedFoodsWithSubtitles() {
         val products = listOf(
             product(),
-            OwnProduct(id = "own:2", name = "Кефир", nutrients = Nutrients(510), portion = 2000),
+            OwnProduct(id = "own:2", name = "Кефир", nutrients = Nutrients(510)),
         )
         val dish = Dish(
             id = "dish:1",
             name = "Плов с курицей",
             totalWeight = null,
-            portion = 3000,
             parts = listOf(
                 DishPart("chicken-breast-raw", "Куриная грудка, сырая", 5000, Nutrients(1650, 310, 36, 0)),
                 DishPart("rice-dry", "Рис, сухой", 3000, Nutrients(3600, 70, 10, 780)),
@@ -481,7 +460,7 @@ class FoodOwnMappingTest {
         val rows = ownSearchRows(results, "ru")
         assertEquals(1, rows.size)
         assertEquals("Творог домашний", rows[0].title)
-        assertEquals("1\u00A0порция, 298\u00A0ккал", rows[0].subtitle)
+        assertEquals("100\u00A0г, 149\u00A0ккал", rows[0].subtitle)
 
         val editor = newOwnDishEditor(null, "Плов").copy(searchOpen = true, searchQuery = "щщ")
         val empty = ownSearchView(editor, emptyList(), "ru", resultsReady = true)

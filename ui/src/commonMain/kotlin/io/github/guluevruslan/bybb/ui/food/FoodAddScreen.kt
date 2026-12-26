@@ -66,7 +66,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.food_nothing_found
 import io.github.guluevruslan.bybb.ui.generated.resources.food_only_macros
 import io.github.guluevruslan.bybb.ui.generated.resources.food_own_dish
 import io.github.guluevruslan.bybb.ui.generated.resources.food_own_product
-import io.github.guluevruslan.bybb.ui.generated.resources.food_portion_open
+import io.github.guluevruslan.bybb.ui.generated.resources.food_amount_open
 import io.github.guluevruslan.bybb.ui.generated.resources.food_protein
 import io.github.guluevruslan.bybb.ui.generated.resources.food_quantity
 import io.github.guluevruslan.bybb.ui.generated.resources.food_remove
@@ -87,7 +87,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun FoodAddScreen(
     view: FoodAddView,
     ready: Boolean,
-    portion: PortionView?,
+    amount: AmountView?,
     numbers: NumbersView?,
     onBack: () -> Unit,
     onQuery: (String) -> Unit,
@@ -100,12 +100,12 @@ internal fun FoodAddScreen(
     onRecord: (FoodRecordRow) -> Unit,
     onRemoveRecord: (String) -> Unit,
     onDone: () -> Unit,
-    onPortionClose: () -> Unit,
-    onPortionText: (String) -> Unit,
-    onPortionUnit: (FoodUnitKind) -> Unit,
-    onPortionStep: (Int) -> Unit,
-    onPortionConfirm: () -> Unit,
-    onPortionRemove: () -> Unit,
+    onAmountClose: () -> Unit,
+    onAmountText: (String) -> Unit,
+    onAmountUnit: (FoodUnitKind) -> Unit,
+    onAmountStep: (Int) -> Unit,
+    onAmountConfirm: () -> Unit,
+    onAmountRemove: () -> Unit,
     onNumbersClose: () -> Unit,
     onNumbersName: (String) -> Unit,
     onNumbersProtein: (String) -> Unit,
@@ -130,7 +130,7 @@ internal fun FoodAddScreen(
             .safeDrawingPadding()
             .imePadding()
             .then(
-                if (portion != null || numbers != null) {
+                if (amount != null || numbers != null) {
                     Modifier.clearAndSetSemantics { }
                 } else {
                     Modifier
@@ -296,15 +296,15 @@ internal fun FoodAddScreen(
             }
         }
     }
-    if (portion != null) {
-        PortionSheet(
-            view = portion,
-            onClose = onPortionClose,
-            onText = onPortionText,
-            onUnit = onPortionUnit,
-            onStep = onPortionStep,
-            onConfirm = onPortionConfirm,
-            onRemove = onPortionRemove,
+    if (amount != null) {
+        AmountSheet(
+            view = amount,
+            onClose = onAmountClose,
+            onText = onAmountText,
+            onUnit = onAmountUnit,
+            onStep = onAmountStep,
+            onConfirm = onAmountConfirm,
+            onRemove = onAmountRemove,
         )
     }
     if (numbers != null) {
@@ -480,7 +480,7 @@ private fun AddChoiceRow(
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    val openLabel = stringResource(Res.string.food_portion_open, row.title)
+    val openLabel = stringResource(Res.string.food_amount_open, row.title)
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -604,8 +604,8 @@ private fun AddRecordRow(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PortionSheet(
-    view: PortionView,
+private fun AmountSheet(
+    view: AmountView,
     onClose: () -> Unit,
     onText: (String) -> Unit,
     onUnit: (FoodUnitKind) -> Unit,
@@ -671,20 +671,22 @@ private fun PortionSheet(
     ) {
         SheetTitle(view.title)
         if (!view.isTotals) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                for (chip in view.chips) {
-                    ChoiceChip(
-                        text = chip.label,
-                        selected = chip.selected,
-                        onClick = { onUnit(chip.kind) },
-                        minHeight = 48.dp,
-                        corner = 22.dp,
-                        horizontalPadding = 16.dp,
-                    )
+            if (view.chips.isNotEmpty()) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    for (chip in view.chips) {
+                        ChoiceChip(
+                            text = chip.label,
+                            selected = chip.selected,
+                            onClick = { onUnit(chip.kind) },
+                            minHeight = 48.dp,
+                            corner = 22.dp,
+                            horizontalPadding = 16.dp,
+                        )
+                    }
                 }
             }
             NumberStepper(

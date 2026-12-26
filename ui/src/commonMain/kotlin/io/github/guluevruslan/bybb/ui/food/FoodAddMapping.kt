@@ -4,7 +4,6 @@ import io.github.guluevruslan.bybb.core.food.Eaten
 import io.github.guluevruslan.bybb.core.food.FoodBase
 import io.github.guluevruslan.bybb.core.food.FoodEntry
 import io.github.guluevruslan.bybb.core.food.FoodLimits
-import io.github.guluevruslan.bybb.core.food.FoodProduct
 import io.github.guluevruslan.bybb.core.food.FoodTotals
 import io.github.guluevruslan.bybb.core.food.FoodUnit
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
@@ -14,6 +13,7 @@ import io.github.guluevruslan.bybb.core.food.UsedFood
 import io.github.guluevruslan.bybb.core.food.eaten
 import io.github.guluevruslan.bybb.core.food.frequentFood
 import io.github.guluevruslan.bybb.core.food.mealKind
+import io.github.guluevruslan.bybb.core.food.startAmount
 import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.FoodDay
 import io.github.guluevruslan.bybb.data.FoodLogEntry
@@ -66,7 +66,7 @@ data class FoodAddView(
     val doneText: String,
 )
 
-data class PortionChip(
+data class AmountChip(
     val kind: FoodUnitKind,
     val label: String,
     val selected: Boolean,
@@ -77,9 +77,9 @@ data class NutrientCell(
     val label: String,
 )
 
-data class PortionView(
+data class AmountView(
     val title: String,
-    val chips: List<PortionChip>,
+    val chips: List<AmountChip>,
     val countText: String,
     val hint: String,
     val nutrients: List<NutrientCell>,
@@ -114,29 +114,9 @@ private fun kcalWord(language: String): String = if (isRussian(language)) "кк�
 private fun kcalLine(kcal: Int, language: String): String =
     "${numberText(kcal, language)}\u00A0${kcalWord(language)}"
 
-private fun safeUnits(units: List<FoodUnit>): List<FoodUnit> =
-    units.ifEmpty { listOf(FoodUnit.GRAM) }
+private fun ownProductUnits(): List<FoodUnit> = listOf(FoodUnit.GRAM)
 
-private fun portionUnits(portion: Int): List<FoodUnit> {
-    val safe = portion.coerceIn(FoodLimits.MIN_AMOUNT, FoodLimits.MAX_AMOUNT)
-    return listOf(FoodUnit(FoodUnitKind.PORTION, safe), FoodUnit.GRAM)
-}
-
-private fun productUnits(product: FoodProduct): List<FoodUnit> = safeUnits(product.units)
-
-private fun ownProductUnits(product: OwnProduct): List<FoodUnit> =
-    if (product.portion in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) {
-        portionUnits(product.portion)
-    } else {
-        listOf(FoodUnit.GRAM)
-    }
-
-private fun dishUnits(dish: Dish): List<FoodUnit> =
-    if (dish.portion in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) {
-        portionUnits(dish.portion)
-    } else {
-        listOf(FoodUnit.GRAM)
-    }
+private fun dishUnits(): List<FoodUnit> = listOf(FoodUnit.GRAM)
 
 /** All foods the search looks in for [language]: built-in, own products and dishes. */
 fun foodEntries(
@@ -152,7 +132,7 @@ fun foodEntries(
             state = null,
             otherNames = "",
             nutrients = product.nutrients,
-            units = ownProductUnits(product),
+            units = ownProductUnits(),
             own = true,
         )
     }
@@ -163,7 +143,7 @@ fun foodEntries(
             state = null,
             otherNames = "",
             nutrients = dish.nutrients,
-            units = dishUnits(dish),
+            units = dishUnits(),
             own = true,
         )
     }
@@ -178,29 +158,38 @@ private fun unitsForRef(
     return allEntries.firstOrNull { it.ref == ref }?.units ?: listOf(FoodUnit.GRAM)
 }
 
-/** The latest amount of [ref] eaten in a meal of [kind], or null. */
-fun lastUsedAmount(history: List<UsedFood>, ref: String, kind: MealKind): Int? {
-    var best: UsedFood? = null
+/**
+ * The amount a food starts with: the latest amount in a meal of [kind], otherwise the latest
+ * amount in any meal, otherwise [startAmount] of [units].
+ */
+fun lastUsedAmount(
+    history: List<UsedFood>,
+    ref: String,
+    kind: MealKind,
+    units: List<FoodUnit>,
+): Int {
+    var sameMeal: UsedFood? = null
+    var anyMeal: UsedFood? = null
     for (item in history) {
         if (item.ref != ref) continue
-        if (mealKind(item.mealKind) != kind) continue
         if (item.amount !in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) continue
-        if (best == null || item.day > best.day) best = item
+        if (anyMeal == null || item.day > anyMeal.day) anyMeal = item
+        if (mealKind(item.mealKind) != kind) continue
+        if (sameMeal == null || item.day > sameMeal.day) sameMeal = item
     }
-    return best?.amount
+    return (sameMeal ?: anyMeal)?.amount ?: startAmount(units)
 }
 
-/** The line under a food name: amount, calories and, with a norm, macros. */
+/** The line under a food name: amount in grams, calories and, with a norm, macros. */
 fun foodItemSubtitle(
     nutrients: Nutrients,
     amount: Int,
-    units: List<FoodUnit>,
     language: String,
     hasNorm: Boolean,
 ): String {
     val safeAmount = amount.coerceIn(FoodLimits.MIN_AMOUNT, FoodLimits.MAX_AMOUNT)
     val eatenFood = eaten(nutrients, safeAmount)
-    val base = "${countText(safeUnits(units), safeAmount, language)}, " +
+    val base = "${gramsText(safeAmount, language)}, " +
         kcalLine(eatenFood.kcalRounded(), language)
     return if (hasNorm && nutrients.complete) {
         "$base, ${macrosText(eatenFood, language)}"
@@ -211,14 +200,13 @@ fun foodItemSubtitle(
 
 private fun foodEntrySubtitle(
     entry: FoodLogEntry,
-    units: List<FoodUnit>,
     language: String,
     hasNorm: Boolean,
 ): String {
     val amount = entry.amount
     val nutrients = entry.nutrients
     if (amount != null && nutrients != null) {
-        return foodItemSubtitle(nutrients, amount, units, language, hasNorm)
+        return foodItemSubtitle(nutrients, amount, language, hasNorm)
     }
     val eatenFood = entry.eaten
     val kcal = kcalLine(eatenFood.kcalRounded(), language)
@@ -294,7 +282,6 @@ private fun rowFor(
         subtitle = foodItemSubtitle(
             nutrients = entry.nutrients,
             amount = safeAmount,
-            units = entry.units,
             language = language,
             hasNorm = hasNorm,
         ),
@@ -348,9 +335,7 @@ fun searchRows(
     hasNorm: Boolean,
     recordedRefs: Set<String>,
 ): List<FoodAddRow> = results.map { entry ->
-    val amount = lastUsedAmount(history, entry.ref, kind)
-        ?: entry.units.firstOrNull()?.amount
-        ?: FoodUnit.GRAM_AMOUNT
+    val amount = lastUsedAmount(history, entry.ref, kind, entry.units)
     rowFor(entry, amount, language, hasNorm, recordedRefs)
 }
 
@@ -366,7 +351,7 @@ fun recordRows(
         id = entry.id,
         ref = entry.foodRef,
         title = foodDisplayName(entry.name, entry.state, language),
-        subtitle = foodEntrySubtitle(entry, units, language, hasNorm),
+        subtitle = foodEntrySubtitle(entry, language, hasNorm),
         units = units,
         entry = entry,
     )
@@ -440,8 +425,8 @@ fun foodAddView(
     )
 }
 
-/** The hint under the amount: the unit and the grams it means. */
-fun portionHint(unit: FoodUnit, amount: Int, language: String): String {
+/** The hint under the amount: grams, or the chosen unit and the grams it means. */
+fun amountHint(unit: FoodUnit, amount: Int, language: String): String {
     val grams = gramsText(amount, language)
     return if (unit.kind == FoodUnitKind.GRAM) {
         grams
@@ -451,8 +436,15 @@ fun portionHint(unit: FoodUnit, amount: Int, language: String): String {
     }
 }
 
-/** The portion sheet view for the open sheet. */
-fun portionView(sheet: PortionSheet, hasNorm: Boolean, language: String): PortionView {
+/** The label of a unit chip: grams stay "г", a natural unit names its weight. */
+fun amountChipLabel(unit: FoodUnit, language: String): String {
+    val label = foodUnitLabel(unit.kind, language)
+    if (unit.kind == FoodUnitKind.GRAM) return label
+    return "$label, ${gramsText(unit.amount, language)}"
+}
+
+/** The amount sheet view for the open sheet. */
+fun amountView(sheet: AmountSheet, hasNorm: Boolean, language: String): AmountView {
     val ru = isRussian(language)
     val totals = sheet.totals
     val eatenFood: Eaten
@@ -493,26 +485,28 @@ fun portionView(sheet: PortionSheet, hasNorm: Boolean, language: String): Portio
     }
     val isTotals = sheet.isTotals
     val amount = sheet.amount()
-    val chips = if (isTotals) {
+    val chips = if (isTotals || sheet.units.none { it.kind != FoodUnitKind.GRAM }) {
         emptyList()
     } else {
         val selectedKind = sheet.unit().kind
-        sheet.units.map { unit ->
-            PortionChip(
+        val gram = sheet.units.firstOrNull { it.kind == FoodUnitKind.GRAM } ?: FoodUnit.GRAM
+        val ordered = listOf(gram) + sheet.units.filter { it.kind != FoodUnitKind.GRAM }
+        ordered.map { unit ->
+            AmountChip(
                 kind = unit.kind,
-                label = foodUnitLabel(unit.kind, language),
+                label = amountChipLabel(unit, language),
                 selected = unit.kind == selectedKind,
             )
         }
     }
-    val hint = if (!isTotals && amount != null) portionHint(sheet.unit(), amount, language) else ""
+    val hint = if (!isTotals && amount != null) amountHint(sheet.unit(), amount, language) else ""
     val confirmText = when {
         isTotals -> ""
         sheet.entryId != null -> if (ru) "Сохранить" else "Save"
         else -> if (ru) "Добавить" else "Add"
     }
     val count = parseFoodCount(sheet.countText)
-    return PortionView(
+    return AmountView(
         title = foodDisplayName(sheet.name, sheet.state, language),
         chips = chips,
         countText = sheet.countText,

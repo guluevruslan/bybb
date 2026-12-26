@@ -266,8 +266,6 @@ internal fun FoodProductScreen(
     onCarbs: (String) -> Unit,
     onCarbsStep: (Int) -> Unit,
     onSetMacros: () -> Unit,
-    onPortion: (String) -> Unit,
-    onPortionStep: (Int) -> Unit,
     onDelete: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
@@ -362,13 +360,6 @@ internal fun FoodProductScreen(
                         )
                     }
                 }
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    SectionHeading(view.portionTitle)
-                    StepperRow(field = view.portion, onText = onPortion, onStep = onPortionStep)
-                }
                 val deleteText = view.deleteText
                 if (deleteText != null) {
                     DestructiveAction(text = deleteText, onClick = onDelete)
@@ -390,8 +381,6 @@ internal fun FoodDishScreen(
     onAddProduct: () -> Unit,
     onWeight: (String) -> Unit,
     onWeightStep: (Int) -> Unit,
-    onPortion: (String) -> Unit,
-    onPortionStep: (Int) -> Unit,
     onDelete: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
@@ -504,9 +493,11 @@ internal fun FoodDishScreen(
                 ) {
                     SectionHeading(view.cookedTitle)
                     StepperRow(field = view.weight, onText = onWeight, onStep = onWeightStep)
-                    StepperRow(field = view.portion, onText = onPortion, onStep = onPortionStep)
                 }
                 if (view.nutrients.isNotEmpty()) {
+                    if (view.nutrientsTitle.isNotEmpty()) {
+                        SectionHeading(view.nutrientsTitle)
+                    }
                     NutrientGrid(cells = view.nutrients)
                 }
                 NoteText(view.note)

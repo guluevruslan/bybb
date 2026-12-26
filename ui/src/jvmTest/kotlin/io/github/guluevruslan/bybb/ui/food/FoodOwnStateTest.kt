@@ -24,14 +24,12 @@ class FoodOwnStateTest {
         id = "own:1",
         name = "Творог домашний",
         nutrients = Nutrients(1490, 140, 90, 30),
-        portion = 2000,
     )
 
     private val savedDish = Dish(
         id = "dish:1",
         name = "Плов",
         totalWeight = null,
-        portion = 3000,
         parts = listOf(
             DishPart("egg-boiled", "Яйцо варёное", 500, Nutrients(1550, 126, 106, 11)),
         ),
@@ -87,11 +85,6 @@ class FoodOwnStateTest {
         assertEquals("1", state.own?.carbsText)
         state.stepOwnCarbs(-1, "ru")
         assertEquals("0", state.own?.carbsText)
-        state.changeOwnPortion("200")
-        state.stepOwnPortion(1, "ru")
-        assertEquals("201", state.own?.portionText)
-        state.stepOwnPortion(-1, "ru")
-        assertEquals("200", state.own?.portionText)
 
         state.setOwnPlain()
         assertFalse(assertNotNull(state.own).plain)
@@ -276,7 +269,6 @@ class FoodOwnStateTest {
         state.addOwnPart("egg-boiled", "Яйцо варёное", Nutrients(1550, 126, 106, 11), 500, "ru")
         state.changeOwnPartAmount(0, "100")
         state.changeOwnWeight("500")
-        state.changeOwnPortion("150")
         state.showOwnPartSearch()
         state.changeOwnPartQuery("рис")
 
@@ -290,7 +282,6 @@ class FoodOwnStateTest {
         assertEquals(FoodAddTarget(today, "Завтрак"), editor.target)
         assertEquals(listOf("100", "50"), editor.parts.map { it.amountText })
         assertEquals("500", editor.weightText)
-        assertEquals("150", editor.portionText)
         assertTrue(editor.searchOpen)
         assertEquals("рис", editor.searchQuery)
     }

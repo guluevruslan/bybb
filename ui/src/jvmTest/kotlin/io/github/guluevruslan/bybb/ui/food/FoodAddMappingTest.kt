@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.ui.food
 
+import io.github.guluevruslan.bybb.core.food.FoodBase
 import io.github.guluevruslan.bybb.core.food.FoodTotals
 import io.github.guluevruslan.bybb.core.food.FoodUnit
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
@@ -7,6 +8,7 @@ import io.github.guluevruslan.bybb.core.food.MealKind
 import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.core.food.UsedFood
 import io.github.guluevruslan.bybb.core.food.searchFood
+import io.github.guluevruslan.bybb.core.food.startAmount
 import io.github.guluevruslan.bybb.data.FoodDay
 import io.github.guluevruslan.bybb.data.FoodLogEntry
 import kotlin.test.Test
@@ -58,35 +60,31 @@ class FoodAddMappingTest {
         assertEquals("Без названия", foodDisplayName("", null, "ru"))
         assertEquals("Unnamed", foodDisplayName("  ", null, "en"))
 
-        val egg = FoodUnit(FoodUnitKind.PIECE, 500)
-        // 1 piece = 50 g: 78 kcal, 6 g protein, 5 g fat, 1 g carbs.
+        // Amounts are always shown in grams: 50 g of egg-boiled is 78 kcal.
         assertEquals(
-            "1\u00A0штука, 78\u00A0ккал, Б\u00A06 Ж\u00A05 У\u00A01",
+            "50\u00A0г, 78\u00A0ккал, Б\u00A06 Ж\u00A05 У\u00A01",
             foodItemSubtitle(
                 nutrients = Nutrients(1550, 126, 106, 11),
                 amount = 500,
-                units = listOf(egg, FoodUnit.GRAM),
                 language = "ru",
                 hasNorm = true,
             ),
         )
         assertEquals(
-            "1\u00A0штука, 78\u00A0ккал",
+            "50\u00A0г, 78\u00A0ккал",
             foodItemSubtitle(
                 nutrients = Nutrients(1550, 126, 106, 11),
                 amount = 500,
-                units = listOf(egg, FoodUnit.GRAM),
                 language = "ru",
                 hasNorm = false,
             ),
         )
         // 100 g of egg-boiled: 155 kcal, 12.6 g protein, 10.6 g fat, 1.1 g carbs.
         assertEquals(
-            "2\u00A0pieces, 155\u00A0kcal, P\u00A013 F\u00A011 C\u00A01",
+            "100\u00A0g, 155\u00A0kcal, P\u00A013 F\u00A011 C\u00A01",
             foodItemSubtitle(
                 nutrients = Nutrients(1550, 126, 106, 11),
                 amount = 1000,
-                units = listOf(egg, FoodUnit.GRAM),
                 language = "en",
                 hasNorm = true,
             ),
@@ -115,15 +113,15 @@ class FoodAddMappingTest {
             listOf("banana", "egg-boiled", "oatmeal", "curd-5", "buckwheat", "coffee"),
             rows.map { it.ref },
         )
-        // The last used amount of banana is 120 g = 1 piece; egg-boiled is 100 g = 2 pieces.
+        // History keeps the last amount in grams; defaults start at the natural unit or 100 g.
         assertEquals(1200, rows[0].amount)
-        assertEquals("1\u00A0штука, 107\u00A0ккал, Б\u00A01 Ж\u00A00 У\u00A027", rows[0].subtitle)
+        assertEquals("120\u00A0г, 107\u00A0ккал, Б\u00A01 Ж\u00A00 У\u00A027", rows[0].subtitle)
         assertEquals(1000, rows[1].amount)
-        assertEquals("2\u00A0штуки, 155\u00A0ккал, Б\u00A013 Ж\u00A011 У\u00A01", rows[1].subtitle)
-        // Defaults use the usual amount (the first unit).
-        assertEquals(2500, rows[2].amount)
-        assertEquals(1800, rows[3].amount)
-        assertEquals(1800, rows[4].amount)
+        assertEquals("100\u00A0г, 155\u00A0ккал, Б\u00A013 Ж\u00A011 У\u00A01", rows[1].subtitle)
+        // Defaults use the start amount: oatmeal, curd-5 and buckwheat are grams only.
+        assertEquals(1000, rows[2].amount)
+        assertEquals(1000, rows[3].amount)
+        assertEquals(1000, rows[4].amount)
         assertEquals(2000, rows[5].amount)
         // Only six rows stay even with more history.
         val many = (1..8).map { index ->
@@ -322,7 +320,7 @@ class FoodAddMappingTest {
     }
 
     @Test
-    fun portionSheetStepsConvertsUnitsAndShowsNutrients() {
+    fun amountSheetStepsConvertsUnitsAndShowsNutrients() {
         val eggBoiled = FoodUnit(FoodUnitKind.PIECE, 500)
         val units = listOf(eggBoiled, FoodUnit.GRAM)
         assertEquals(250, parseFoodCount("2,5"))
@@ -335,6 +333,7 @@ class FoodAddMappingTest {
         assertEquals("110", stepFoodCount(FoodUnit.GRAM, "100", 1, "ru"))
         assertEquals("90", stepFoodCount(FoodUnit.GRAM, "100", -1, "ru"))
         assertEquals("100", changeFoodUnit(units, FoodUnitKind.PIECE, "2", FoodUnitKind.GRAM, "ru"))
+        assertEquals("1", changeFoodUnit(units, FoodUnitKind.GRAM, "50", FoodUnitKind.PIECE, "ru"))
 
         // Minus never goes below one step and plus adds the step to an odd value.
         assertEquals("0,5", stepFoodCount(eggBoiled, "0,5", -1, "ru"))
@@ -362,7 +361,7 @@ class FoodAddMappingTest {
         assertEquals(100000, parseFoodCount(formatFoodCount(100000, "ru")))
         assertEquals(100000, parseFoodCount(formatFoodCount(100000, "en")))
 
-        val sheet = newPortionSheet(
+        val sheet = newAmountSheet(
             day = today,
             meal = "Завтрак",
             ref = "egg-boiled",
@@ -370,35 +369,41 @@ class FoodAddMappingTest {
             state = "варёное",
             nutrients = Nutrients(1550, 126, 106, 11),
             units = units,
-            amount = 1000,
+            amount = 500,
             language = "ru",
         )
-        assertEquals(FoodUnitKind.PIECE, sheet.unitKind)
-        assertEquals("2", sheet.countText)
-        assertEquals(1000, sheet.amount())
-        val view = portionView(sheet, hasNorm = true, language = "ru")
+        assertEquals(FoodUnitKind.GRAM, sheet.unitKind)
+        assertEquals("50", sheet.countText)
+        assertEquals(500, sheet.amount())
+        val view = amountView(sheet, hasNorm = true, language = "ru")
         assertEquals("Яйцо варёное", view.title)
-        assertEquals(listOf("шт.", "г"), view.chips.map { it.label })
+        assertEquals(listOf("г", "шт, 50\u00A0г"), view.chips.map { it.label })
         assertTrue(view.chips.first().selected)
-        assertEquals("шт., это 100\u00A0г", view.hint)
+        assertEquals("50\u00A0г", view.hint)
         assertEquals(
-            listOf("155", "12,6", "10,6", "1,1"),
+            listOf("78", "6,3", "5,3", "0,6"),
             view.nutrients.map { it.value },
         )
         assertEquals(listOf("ккал", "белки", "жиры", "углеводы"), view.nutrients.map { it.label })
         assertEquals("Добавить", view.confirmText)
         assertTrue(view.canConfirm)
 
-        val noNorm = portionView(sheet, hasNorm = false, language = "ru")
+        val noNorm = amountView(sheet, hasNorm = false, language = "ru")
         assertEquals(1, noNorm.nutrients.size)
-        assertEquals("155", noNorm.nutrients.first().value)
+        assertEquals("78", noNorm.nutrients.first().value)
         assertEquals("ккал", noNorm.nutrients.first().label)
 
-        val grams = sheet.copy(unitKind = FoodUnitKind.GRAM, countText = "100")
-        val gramsView = portionView(grams, hasNorm = true, language = "ru")
-        assertEquals("100\u00A0г", gramsView.hint)
+        val pieces = sheet.copy(unitKind = FoodUnitKind.PIECE, countText = "1")
+        val piecesView = amountView(pieces, hasNorm = true, language = "ru")
+        assertEquals("шт, это 50\u00A0г", piecesView.hint)
+        assertEquals(500, pieces.amount())
 
-        val recorded = entryPortionSheet(
+        val gramOnly = sheet.copy(units = listOf(FoodUnit.GRAM), countText = "100")
+        val gramOnlyView = amountView(gramOnly, hasNorm = true, language = "ru")
+        assertTrue(gramOnlyView.chips.isEmpty())
+        assertEquals("100\u00A0г", gramOnlyView.hint)
+
+        val recorded = entryAmountSheet(
             entry = entry("e1", today, "Завтрак", "Яйцо", "варёное", amount = 1500, foodRef = "egg-boiled"),
             day = today,
             meal = "Завтрак",
@@ -406,14 +411,15 @@ class FoodAddMappingTest {
             language = "ru",
         )
         assertEquals("e1", recorded.entryId)
-        assertEquals("3", recorded.countText)
-        val recordedView = portionView(recorded, hasNorm = true, language = "ru")
+        assertEquals(FoodUnitKind.GRAM, recorded.unitKind)
+        assertEquals("150", recorded.countText)
+        val recordedView = amountView(recorded, hasNorm = true, language = "ru")
         assertEquals("Сохранить", recordedView.confirmText)
         assertTrue(recordedView.removable)
 
         // A recorded 1000 g entry opens with "1000", not "1 000" or "1,000".
         val heavyEntry = entry("e2", today, "Завтрак", "Крупа", amount = 10000, foodRef = null)
-        val heavyRu = entryPortionSheet(
+        val heavyRu = entryAmountSheet(
             entry = heavyEntry,
             day = today,
             meal = "Завтрак",
@@ -422,7 +428,7 @@ class FoodAddMappingTest {
         )
         assertEquals("1000", heavyRu.countText)
         assertEquals(10000, heavyRu.amount())
-        val heavyEn = entryPortionSheet(
+        val heavyEn = entryAmountSheet(
             entry = heavyEntry,
             day = today,
             meal = "Завтрак",
@@ -432,21 +438,153 @@ class FoodAddMappingTest {
         assertEquals("1000", heavyEn.countText)
         assertEquals(10000, heavyEn.amount())
         assertEquals("1010", stepFoodCount(FoodUnit.GRAM, heavyRu.countText, 1, "ru"))
-        assertEquals("1\u00A0000\u00A0г", portionView(heavyRu, hasNorm = false, language = "ru").hint)
+        assertEquals("1\u00A0000\u00A0г", amountView(heavyRu, hasNorm = false, language = "ru").hint)
 
-        val totals = PortionSheet(
+        val totals = AmountSheet(
             entryId = "n1",
             day = today,
             meal = "Обед",
             name = "",
             totals = FoodTotals(2900, 200, 100, 300),
         )
-        val totalsView = portionView(totals, hasNorm = true, language = "ru")
+        val totalsView = amountView(totals, hasNorm = true, language = "ru")
         assertTrue(totalsView.isTotals)
         assertEquals("Без названия", totalsView.title)
         assertTrue(totalsView.removable)
         assertFalse(totalsView.canConfirm)
         assertEquals(listOf("290", "20", "10", "30"), totalsView.nutrients.map { it.value })
+    }
+
+    @Test
+    fun gramsOnlyFoodStartsAt100OrLastAmountAndHasNoChips(): Unit {
+        val entries = foodEntries("ru", emptyList(), emptyList())
+        val buckwheat = entries.first { it.ref == "buckwheat" }
+        val none = searchRows(
+            results = listOf(buckwheat),
+            history = emptyList(),
+            kind = MealKind.LUNCH,
+            language = "ru",
+            hasNorm = false,
+            recordedRefs = emptySet(),
+        ).single()
+        assertEquals(1000, none.amount)
+        val sheet = newAmountSheet(
+            day = today,
+            meal = "Обед",
+            ref = buckwheat.ref,
+            name = buckwheat.name,
+            state = buckwheat.state,
+            nutrients = buckwheat.nutrients,
+            units = buckwheat.units,
+            amount = none.amount,
+            language = "ru",
+        )
+        assertEquals("100", sheet.countText)
+        assertTrue(amountView(sheet, hasNorm = false, language = "ru").chips.isEmpty())
+
+        val history = listOf(UsedFood("buckwheat", "Ужин", yesterday, 600))
+        val logged = searchRows(
+            results = listOf(buckwheat),
+            history = history,
+            kind = MealKind.LUNCH,
+            language = "ru",
+            hasNorm = false,
+            recordedRefs = emptySet(),
+        ).single()
+        assertEquals(600, logged.amount)
+        val loggedSheet = newAmountSheet(
+            day = today,
+            meal = "Обед",
+            ref = buckwheat.ref,
+            name = buckwheat.name,
+            state = buckwheat.state,
+            nutrients = buckwheat.nutrients,
+            units = buckwheat.units,
+            amount = logged.amount,
+            language = "ru",
+        )
+        assertEquals("60", loggedSheet.countText)
+        assertEquals("60\u00A0г", amountView(loggedSheet, false, "ru").hint)
+    }
+
+    @Test
+    fun lastUsedAmountPrefersSameMealThenAnyMealThenStart(): Unit {
+        val egg = FoodBase.find("egg")!!.units
+        val history = listOf(
+            UsedFood("egg", "Ужин", today, 1100),
+            UsedFood("egg", "Завтрак", yesterday, 550),
+        )
+        assertEquals(550, lastUsedAmount(history, "egg", MealKind.BREAKFAST, egg))
+        assertEquals(1100, lastUsedAmount(history, "egg", MealKind.LUNCH, egg))
+        assertEquals(550, lastUsedAmount(emptyList(), "egg", MealKind.BREAKFAST, egg))
+
+        val oil = FoodBase.find("oil-sunflower")!!.units
+        val oilRow = searchRows(
+            results = listOf(FoodBase.find("oil-sunflower")!!.toEntry("ru")),
+            history = emptyList(),
+            kind = MealKind.LUNCH,
+            language = "ru",
+            hasNorm = false,
+            recordedRefs = emptySet(),
+        ).single()
+        // Oil starts with one teaspoon, 5 g.
+        assertEquals(50, oilRow.amount)
+        assertEquals(50, startAmount(oil))
+        assertEquals("5\u00A0г, 44\u00A0ккал", oilRow.subtitle)
+    }
+
+    @Test
+    fun eggOpensInGramsAndPiecesDoubleTheWeight(): Unit {
+        val egg = FoodBase.find("egg")!!
+        val amount = startAmount(egg.units)
+        assertEquals(550, amount)
+        val sheet = newAmountSheet(
+            day = today,
+            meal = "Завтрак",
+            ref = egg.key,
+            name = egg.nameRu,
+            state = egg.stateRu,
+            nutrients = egg.nutrients,
+            units = egg.units,
+            amount = amount,
+            language = "ru",
+        )
+        assertEquals(FoodUnitKind.GRAM, sheet.unitKind)
+        assertEquals("55", sheet.countText)
+        assertEquals(550, sheet.amount())
+        val view = amountView(sheet, hasNorm = false, language = "ru")
+        assertEquals(listOf("г", "шт, 55\u00A0г"), view.chips.map { it.label })
+
+        val piecesText = changeFoodUnit(egg.units, FoodUnitKind.GRAM, sheet.countText, FoodUnitKind.PIECE, "ru")
+        assertEquals("1", piecesText)
+        val pieces = sheet.copy(unitKind = FoodUnitKind.PIECE, countText = piecesText)
+        assertEquals(550, pieces.amount())
+        val two = pieces.copy(countText = "2")
+        assertEquals(1100, two.amount())
+    }
+
+    @Test
+    fun oilChipsNameTeaspoonAndTablespoonWeights(): Unit {
+        val oil = FoodBase.find("oil-sunflower")!!
+        val sheet = newAmountSheet(
+            day = today,
+            meal = "Обед",
+            ref = oil.key,
+            name = oil.nameRu,
+            state = oil.stateRu,
+            nutrients = oil.nutrients,
+            units = oil.units,
+            amount = startAmount(oil.units),
+            language = "ru",
+        )
+        assertEquals("5", sheet.countText)
+        val view = amountView(sheet, hasNorm = false, language = "ru")
+        assertEquals(
+            listOf("г", "ч. л., 5\u00A0г", "ст. л., 14\u00A0г"),
+            view.chips.map { it.label },
+        )
+        val enView = amountView(sheet, hasNorm = false, language = "en")
+        assertEquals(listOf("g", "tsp, 5\u00A0g", "tbsp, 14\u00A0g"), enView.chips.map { it.label })
     }
 
     @Test
@@ -463,7 +601,7 @@ class FoodAddMappingTest {
             recordedRefs = emptySet(),
         )
         assertTrue(rows.all { 'Б' !in it.subtitle && 'Ж' !in it.subtitle && 'У' !in it.subtitle })
-        assertEquals("1\u00A0штука, 78\u00A0ккал", rows.first { it.ref == "egg-boiled" }.subtitle)
+        assertEquals("50\u00A0г, 78\u00A0ккал", rows.first { it.ref == "egg-boiled" }.subtitle)
 
         val view = foodAddView(
             day = today,

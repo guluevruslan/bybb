@@ -57,14 +57,12 @@ class FoodOwnAppTest {
         id = "own:1",
         name = "Творог домашний",
         nutrients = Nutrients(1490, 140, 90, 30),
-        portion = 2000,
     )
 
     private val eggDish = Dish(
         id = "dish:1",
         name = "Яйца",
         totalWeight = null,
-        portion = 3000,
         parts = listOf(
             DishPart("egg-boiled", "Яйцо варёное", 500, Nutrients(1550, 126, 106, 11)),
         ),
@@ -131,8 +129,7 @@ class FoodOwnAppTest {
             },
             saveProduct = { product ->
                 calls += "saveProduct:${product.name}:${product.nutrients.kcal}:" +
-                    "${product.nutrients.protein}:${product.nutrients.fat}:${product.nutrients.carbs}:" +
-                    "${product.portion}"
+                    "${product.nutrients.protein}:${product.nutrients.fat}:${product.nutrients.carbs}"
                 gateAndMaybeFail()
                 val id = "own:${nextId++}"
                 productsFlow.value = productsFlow.value + product.copy(id = id)
@@ -140,7 +137,7 @@ class FoodOwnAppTest {
             },
             updateProduct = { product, recalc, _ ->
                 calls += "updateProduct:${product.id}:${recalc.name}:${product.name}:" +
-                    "${product.portion}:${product.nutrients.kcal}"
+                    "${product.nutrients.kcal}"
                 gateAndMaybeFail()
                 productsFlow.value = productsFlow.value.map {
                     if (it.id == product.id) product.copy(archived = it.archived) else it
@@ -153,7 +150,7 @@ class FoodOwnAppTest {
             },
             saveDish = { dish ->
                 val parts = dish.parts.joinToString("+") { "${it.foodRef}:${it.amount}" }
-                calls += "saveDish:${dish.name}:${dish.totalWeight}:${dish.portion}:$parts"
+                calls += "saveDish:${dish.name}:${dish.totalWeight}:$parts"
                 gateAndMaybeFail()
                 val id = "dish:${nextId++}"
                 dishesFlow.value = dishesFlow.value + dish.copy(id = id)
@@ -161,7 +158,7 @@ class FoodOwnAppTest {
             },
             updateDish = { dish, recalc, _ ->
                 calls += "updateDish:${dish.id}:${recalc.name}:${dish.name}:" +
-                    "${dish.totalWeight}:${dish.portion}"
+                    "${dish.totalWeight}"
                 gateAndMaybeFail()
                 dishesFlow.value = dishesFlow.value.map {
                     if (it.id == dish.id) dish.copy(archived = it.archived) else it
@@ -336,23 +333,21 @@ class FoodOwnAppTest {
             h.waitForDesc("Название продукта")
             assertEquals("Творог домашний", h.fieldText("Название продукта"))
             h.waitForText("На 100 г")
-            h.waitForText("Обычная порция")
             h.setField("Белки, число", "14")
             h.setField("Жиры, число", "9")
             h.setField("Углеводы, число", "3")
             h.waitForText("149\u00A0ккал")
-            h.setField("Вес порции, число", "200")
             h.clickText("Сохранить")
             h.waitUntil { food.calls.size == 2 }
             assertEquals(
                 listOf(
-                    "saveProduct:Творог домашний:1490:140:90:30:2000",
-                    "add:Завтрак:own:1:2000:Творог домашний",
+                    "saveProduct:Творог домашний:1490:140:90:30",
+                    "add:Завтрак:own:1:1000:Творог домашний",
                 ),
                 food.calls,
             )
             h.waitUntil { h.messages.isNotEmpty() }
-            assertEquals("Добавлено в Завтрак: Творог домашний, 200\u00A0г", h.messages.last())
+            assertEquals("Добавлено в Завтрак: Творог домашний, 100\u00A0г", h.messages.last())
             h.waitUntil { state.own == null }
             h.waitForText("Уже записано")
         } finally {
@@ -380,7 +375,7 @@ class FoodOwnAppTest {
             h.waitUntil { food.calls.size == 2 }
             assertEquals(
                 listOf(
-                    "saveProduct:Кефир:510:null:null:null:1000",
+                    "saveProduct:Кефир:510:null:null:null",
                     "add:Завтрак:own:1:1000:Кефир",
                 ),
                 food.calls,
@@ -416,7 +411,7 @@ class FoodOwnAppTest {
             h.clickText("Сохранить")
             h.waitUntil { food.calls.isNotEmpty() }
             assertEquals(
-                listOf("saveProduct:Кефир:550:30:30:40:1000", "add:Завтрак:own:1:1000:Кефир"),
+                listOf("saveProduct:Кефир:550:30:30:40", "add:Завтрак:own:1:1000:Кефир"),
                 food.calls,
             )
         } finally {
@@ -438,10 +433,9 @@ class FoodOwnAppTest {
             h.setField("Белки, число", "14")
             h.setField("Жиры, число", "9")
             h.setField("Углеводы, число", "3")
-            h.setField("Вес порции, число", "200")
             h.clickText("Сохранить")
             h.waitUntil { food.calls.isNotEmpty() }
-            assertEquals(listOf("saveProduct:Творог:1490:140:90:30:2000"), food.calls)
+            assertEquals(listOf("saveProduct:Творог:1490:140:90:30"), food.calls)
             assertTrue(h.messages.isEmpty())
             h.waitUntil { state.own == null }
             h.waitForTextContaining("продукт, на 100 г 149\u00A0ккал, Б 14 Ж 9 У 3")
@@ -492,7 +486,7 @@ class FoodOwnAppTest {
             assertFalse(h.isDisabled("Сохранить"))
             h.clickText("Сохранить")
             h.waitUntil { food.calls.isNotEmpty() }
-            assertEquals(listOf("saveProduct:Хлеб:5000:700:200:100:1000"), food.calls)
+            assertEquals(listOf("saveProduct:Хлеб:5000:700:200:100"), food.calls)
         } finally {
             h.close()
         }
@@ -536,7 +530,7 @@ class FoodOwnAppTest {
                 assertEquals(
                     listOf(
                         "count:own:1",
-                        "updateProduct:own:1:${expected.name}:Творог домашний:2000:1610",
+                        "updateProduct:own:1:${expected.name}:Творог домашний:1610",
                     ),
                     food.calls,
                 )
@@ -569,7 +563,7 @@ class FoodOwnAppTest {
             h.clickText("Пересчитать")
             h.waitUntil { state.own == null }
             assertEquals(
-                listOf("count:own:1", "updateProduct:own:1:DAYS30:Творог домашний:2000:1610"),
+                listOf("count:own:1", "updateProduct:own:1:DAYS30:Творог домашний:1610"),
                 food.calls,
             )
         } finally {
@@ -578,7 +572,7 @@ class FoodOwnAppTest {
     }
 
     @Test
-    fun noRecalcSheetForNameOrPortionOnlyOrWithNoEntries(): Unit = withLocale(ru) {
+    fun noRecalcSheetForNameOnlyOrWithNoEntries(): Unit = withLocale(ru) {
         val food = FakeOwn()
         food.productsFlow.value = listOf(curd)
         food.counts = EntryCounts(sevenDays = 3, thirtyDays = 11, allTime = 26)
@@ -589,11 +583,10 @@ class FoodOwnAppTest {
             h.clickClickableContaining("Творог домашний")
             h.waitForDesc("Название продукта")
             h.setField("Название продукта", "Творог зернистый")
-            h.setField("Вес порции, число", "250")
             h.clickText("Сохранить")
             h.waitUntil { state.own == null }
             assertEquals(
-                listOf("updateProduct:own:1:NOT:Творог зернистый:2500:1490"),
+                listOf("updateProduct:own:1:NOT:Творог зернистый:1490"),
                 food.calls,
             )
             assertFalse(h.hasText("Пересчитать прошлые записи?"))
@@ -613,7 +606,7 @@ class FoodOwnAppTest {
             h2.clickText("Сохранить")
             h2.waitUntil { emptyState.own == null }
             assertEquals(
-                listOf("count:own:1", "updateProduct:own:1:NOT:Творог домашний:2000:1610"),
+                listOf("count:own:1", "updateProduct:own:1:NOT:Творог домашний:1610"),
                 emptyFood.calls,
             )
             assertFalse(h2.hasText("Пересчитать прошлые записи?"))
@@ -696,7 +689,7 @@ class FoodOwnAppTest {
             h.clickText("Сохранить")
             h.waitUntil { state.own == null }
             assertEquals(
-                listOf("count:own:1", "updateProduct:own:1:NOT:Творог домашний:2000:1610"),
+                listOf("count:own:1", "updateProduct:own:1:NOT:Творог домашний:1610"),
                 food.calls,
             )
         } finally {
@@ -745,11 +738,10 @@ class FoodOwnAppTest {
             h.setField("Поиск продукта", "куриная грудка сырая")
             h.clickClickableContaining("Куриная грудка сырая")
             h.waitForDesc("Куриная грудка сырая, число")
-            assertEquals("150", h.fieldText("Куриная грудка сырая, число"))
-            h.waitForText("180\u00A0ккал")
+            assertEquals("100", h.fieldText("Куриная грудка сырая, число"))
+            h.waitForText("120\u00A0ккал")
             assertEquals("", h.fieldText("Вес готового, число"))
-            h.waitForText("150")
-            h.waitForText("Порций в блюде: 1,5")
+            h.waitForText("100")
 
             // The same product can be a second part.
             h.clickText("Продукт")
@@ -758,32 +750,31 @@ class FoodOwnAppTest {
             h.clickClickableContaining("Куриная грудка сырая")
             h.waitUntil { h.countDesc("Куриная грудка сырая, число") == 2 }
             assertEquals("", h.fieldText("Вес готового, число"))
-            h.waitForText("300")
-            h.waitForText("Порций в блюде: 3")
+            h.waitForText("200")
 
             h.clickDesc("Убрать: Куриная грудка сырая")
             h.waitUntil { h.countDesc("Куриная грудка сырая, число") == 1 }
             assertEquals("", h.fieldText("Вес готового, число"))
-            h.waitForText("150")
+            h.waitForText("100")
 
             h.setField("Вес готового, число", "200")
-            h.waitForText("Порций в блюде: 2")
-            h.waitForText("90")
-            h.waitForText("16,9")
+            h.waitForText("На 100 г готового блюда")
+            h.waitForText("60")
+            h.waitForText("11,3")
             h.clickText("Сохранить блюдо")
             h.waitUntil { state.own == null }
             assertEquals(
-                listOf("saveDish:Плов:2000:1000:chicken-breast-raw:1500"),
+                listOf("saveDish:Плов:2000:chicken-breast-raw:1000"),
                 food.calls,
             )
-            h.waitForTextContaining("блюдо, на 100 г 90\u00A0ккал, Б 17 Ж 2 У 0")
+            h.waitForTextContaining("блюдо, на 100 г 60\u00A0ккал, Б 11 Ж 1 У 0")
         } finally {
             h.close()
         }
     }
 
     @Test
-    fun dishCreatedFromMealIsAddedWithItsPortion(): Unit = withLocale(ru) {
+    fun dishCreatedFromMealIsAddedWith100Grams(): Unit = withLocale(ru) {
         val food = FakeOwn()
         food.normsFlow.value = listOf(usualNorm)
         food.mealListsFlow.value = listOf(usualMealList)
@@ -804,7 +795,7 @@ class FoodOwnAppTest {
             h.waitUntil { food.calls.size == 2 }
             assertEquals(
                 listOf(
-                    "saveDish:Салат:null:1000:egg-boiled:500",
+                    "saveDish:Салат:null:egg-boiled:500",
                     "add:Обед:dish:1:1000:Салат",
                 ),
                 food.calls,
@@ -837,7 +828,7 @@ class FoodOwnAppTest {
             h.clickText("Пересчитать")
             h.waitUntil { state.own == null }
             assertEquals(
-                listOf("count:dish:1", "updateDish:dish:1:DAYS7:Яйца:1000:3000"),
+                listOf("count:dish:1", "updateDish:dish:1:DAYS7:Яйца:1000"),
                 food.calls,
             )
         } finally {
@@ -857,7 +848,7 @@ class FoodOwnAppTest {
             h2.clickText("Сохранить блюдо")
             h2.waitUntil { nameState.own == null }
             assertEquals(
-                listOf("updateDish:dish:1:NOT:Яйца варёные:null:3000"),
+                listOf("updateDish:dish:1:NOT:Яйца варёные:null"),
                 nameFood.calls,
             )
             assertFalse(h2.hasText("Пересчитать прошлые записи?"))
@@ -908,7 +899,7 @@ class FoodOwnAppTest {
             food.gate?.complete(Unit)
             h.waitUntil { state.own == null }
             assertEquals(1, food.calls.size)
-            assertEquals("saveProduct:Кекс:400:100:0:0:1000", food.calls[0])
+            assertEquals("saveProduct:Кекс:400:100:0:0", food.calls[0])
         } finally {
             h.close()
         }
@@ -939,7 +930,7 @@ class FoodOwnAppTest {
             h.waitUntil { state.own == null }
             assertEquals(
                 listOf(
-                    "saveProduct:Кекс:400:100:0:0:1000",
+                    "saveProduct:Кекс:400:100:0:0",
                     "add:Завтрак:own:1:1000:Кекс",
                     "add:Завтрак:own:1:1000:Кекс",
                 ),
@@ -968,18 +959,18 @@ class FoodOwnAppTest {
             h.clickClickableContaining("Куриная грудка сырая")
             h.waitForDesc("Куриная грудка сырая, число")
             assertEquals("", h.fieldText("Вес готового, число"))
-            h.waitForText("150")
+            h.waitForText("100")
 
             h.setField("Вес готового, число", "200")
             assertEquals("200", h.fieldText("Вес готового, число"))
             h.setField("Вес готового, число", "")
             h.waitUntil { h.fieldText("Вес готового, число").isEmpty() }
-            h.waitForText("150")
+            h.waitForText("100")
             for (typed in listOf("2", "25", "250")) {
                 h.setField("Вес готового, число", typed)
                 assertEquals(typed, h.fieldText("Вес готового, число"))
             }
-            h.waitForText("Порций в блюде: 2,5")
+            h.waitForText("На 100 г готового блюда")
         } finally {
             h.close()
         }

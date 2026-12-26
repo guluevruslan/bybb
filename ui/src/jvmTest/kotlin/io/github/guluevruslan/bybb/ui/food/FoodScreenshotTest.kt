@@ -564,8 +564,8 @@ class FoodScreenshotTest {
     }
 
     @Test
-    fun foodPortion() = screenshots(
-        name = "food-portion",
+    fun foodAmountGrams() = screenshots(
+        name = "food-amount-grams",
         screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.BIG_FONT),
     ) {
         AddContent(
@@ -574,8 +574,37 @@ class FoodScreenshotTest {
             stateFactory = {
                 FoodState().apply {
                     openAdd(today, "Завтрак")
-                    showPortion(
-                        newPortionSheet(
+                    showAmount(
+                        newAmountSheet(
+                            day = today,
+                            meal = "Завтрак",
+                            ref = "buckwheat",
+                            name = "Гречка",
+                            state = "варёная",
+                            nutrients = Nutrients(920, 34, 6, 199),
+                            units = listOf(FoodUnit.GRAM),
+                            amount = 1000,
+                            language = "ru",
+                        ),
+                    )
+                }
+            },
+        )
+    }
+
+    @Test
+    fun foodAmountEggGrams() = screenshots(
+        name = "food-amount-egg-grams",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        AddContent(
+            day = emptyDay(today),
+            previous = null,
+            stateFactory = {
+                FoodState().apply {
+                    openAdd(today, "Завтрак")
+                    showAmount(
+                        newAmountSheet(
                             day = today,
                             meal = "Завтрак",
                             ref = "egg-boiled",
@@ -583,10 +612,40 @@ class FoodScreenshotTest {
                             state = "варёное",
                             nutrients = Nutrients(1550, 126, 106, 11),
                             units = listOf(FoodUnit(FoodUnitKind.PIECE, 500), FoodUnit.GRAM),
-                            amount = 1000,
+                            amount = 500,
                             language = "ru",
                         ),
                     )
+                }
+            },
+        )
+    }
+
+    @Test
+    fun foodAmountEggPieces() = screenshots(
+        name = "food-amount-egg-pieces",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        AddContent(
+            day = emptyDay(today),
+            previous = null,
+            stateFactory = {
+                FoodState().apply {
+                    openAdd(today, "Завтрак")
+                    showAmount(
+                        newAmountSheet(
+                            day = today,
+                            meal = "Завтрак",
+                            ref = "egg-boiled",
+                            name = "Яйцо",
+                            state = "варёное",
+                            nutrients = Nutrients(1550, 126, 106, 11),
+                            units = listOf(FoodUnit(FoodUnitKind.PIECE, 500), FoodUnit.GRAM),
+                            amount = 500,
+                            language = "ru",
+                        ),
+                    )
+                    selectAmountUnit(FoodUnitKind.PIECE, "ru")
                 }
             },
         )

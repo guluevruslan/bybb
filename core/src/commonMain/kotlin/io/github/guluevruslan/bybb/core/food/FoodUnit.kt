@@ -1,8 +1,5 @@
 package io.github.guluevruslan.bybb.core.food
 
-import kotlin.math.abs
-import kotlin.math.round
-
 enum class FoodUnitKind {
     PIECE,
     SLICE,
@@ -10,7 +7,6 @@ enum class FoodUnitKind {
     TEASPOON,
     GLASS,
     CUP,
-    PORTION,
     GRAM,
 }
 
@@ -53,16 +49,15 @@ fun countOf(unit: FoodUnit, amount: Int): Int {
 }
 
 /**
- * The first of [units] whose count for [amount] is a multiple of one half (tolerance 0.02),
- * otherwise grams.
+ * The amount a food starts with: the weight of the first natural unit, ten of it when one unit
+ * weighs less than 2 g (nuts, seeds), or [FoodLimits.DEFAULT_AMOUNT] when the food has only grams.
  */
-fun bestUnit(units: List<FoodUnit>, amount: Int): FoodUnit {
-    require(amount in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) { "amount out of range: $amount" }
-    for (unit in units) {
-        if (unit.kind == FoodUnitKind.GRAM) continue
-        val count = amount.toDouble() / unit.amount
-        val nearestHalf = round(count * 2.0) / 2.0
-        if (abs(count - nearestHalf) <= 0.02 + 1e-9) return unit
-    }
-    return units.firstOrNull { it.kind == FoodUnitKind.GRAM } ?: FoodUnit.GRAM
+fun startAmount(units: List<FoodUnit>): Int {
+    val unit = units.firstOrNull { it.kind != FoodUnitKind.GRAM } ?: return FoodLimits.DEFAULT_AMOUNT
+    val amount = if (unit.amount < SMALL_UNIT_AMOUNT) unit.amount * SMALL_UNIT_COUNT else unit.amount
+    return amount.coerceAtMost(FoodLimits.MAX_AMOUNT)
 }
+
+/** One unit lighter than 2 g is too small to start with, so ten of it are taken. */
+private const val SMALL_UNIT_AMOUNT = 20
+private const val SMALL_UNIT_COUNT = 10

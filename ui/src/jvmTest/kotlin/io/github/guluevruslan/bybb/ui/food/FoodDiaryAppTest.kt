@@ -550,7 +550,7 @@ class FoodDiaryAppTest {
     }
 
     @Test
-    fun tapOnRecordedFoodOpensItsPortionSheet(): Unit = withLocale(ru) {
+    fun tapOnRecordedFoodOpensItsAmountSheet(): Unit = withLocale(ru) {
         val food = FakeDiary()
         food.setDay(dayWith(today, listOf(entry("a", today, "Завтрак", "Каша", grams(200)))))
         val state = FoodState().apply { toggleMealOpen("Завтрак") }
@@ -563,10 +563,10 @@ class FoodDiaryAppTest {
             h.waitForText("200\u00A0г")
             h.waitForText("Сохранить")
             assertEquals(FoodAddTarget(today, "Завтрак"), h.state.addTarget)
-            assertNotNull(h.state.portion)
+            assertNotNull(h.state.amount)
             h.clock.settle(h.scene)
             h.clickText("Убрать")
-            h.waitUntil { h.state.portion == null }
+            h.waitUntil { h.state.amount == null }
             assertEquals("remove:a", food.calls.last())
             assertTrue(h.state.addTarget != null)
         } finally {

@@ -81,7 +81,6 @@ class FoodNormScreenshotTest {
         id = "own:1",
         name = "Творог домашний",
         nutrients = Nutrients(1490, 140, 90, 30),
-        portion = 2000,
     )
 
     private fun source(

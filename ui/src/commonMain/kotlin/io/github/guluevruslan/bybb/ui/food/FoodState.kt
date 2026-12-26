@@ -73,7 +73,7 @@ class FoodState(
     addTarget: FoodAddTarget? = null,
     undoIds: List<String> = emptyList(),
     addQuery: String = "",
-    portion: PortionSheet? = null,
+    amount: AmountSheet? = null,
     numbers: NumbersSheet? = null,
     own: OwnEditor? = null,
     normUi: NormUi = NormUi(),
@@ -137,8 +137,8 @@ class FoodState(
     var addQuery: String by mutableStateOf(addQuery)
         private set
 
-    /** The open portion sheet, or null when it is closed. */
-    var portion: PortionSheet? by mutableStateOf(portion)
+    /** The open amount sheet, or null when it is closed. */
+    var amount: AmountSheet? by mutableStateOf(amount)
         private set
 
     /** The open "only numbers" sheet, or null when it is closed. */
@@ -425,7 +425,7 @@ class FoodState(
             return false
         }
         return calc == null && own == null && !mealSheetOpen && !addMealSheetOpen &&
-            portion == null && numbers == null && addTarget == null && daySheet == null &&
+            amount == null && numbers == null && addTarget == null && daySheet == null &&
             normUi.editor == null && normUi.mealEditor == null && !normUi.pickOpen
     }
 
@@ -433,14 +433,14 @@ class FoodState(
     fun openAdd(day: LocalDate, meal: String) {
         addTarget = FoodAddTarget(day, meal)
         addQuery = ""
-        portion = null
+        amount = null
         numbers = null
     }
 
     fun closeAdd() {
         addTarget = null
         addQuery = ""
-        portion = null
+        amount = null
         numbers = null
     }
 
@@ -449,18 +449,18 @@ class FoodState(
         addQuery = text.take(SEARCH_MAX_LENGTH)
     }
 
-    fun showPortion(sheet: PortionSheet) {
+    fun showAmount(sheet: AmountSheet) {
         if (addTarget == null) return
-        portion = sheet
+        amount = sheet
     }
 
-    fun changePortionText(text: String) {
-        val sheet = portion ?: return
-        portion = sheet.copy(countText = cleanDecimalInput(text))
+    fun changeAmountText(text: String) {
+        val sheet = amount ?: return
+        amount = sheet.copy(countText = cleanDecimalInput(text))
     }
 
-    fun selectPortionUnit(kind: FoodUnitKind, language: String) {
-        val sheet = portion ?: return
+    fun selectAmountUnit(kind: FoodUnitKind, language: String) {
+        val sheet = amount ?: return
         if (sheet.isTotals) return
         val nextKind = if (sheet.units.any { it.kind == kind }) kind else FoodUnitKind.GRAM
         val nextText = changeFoodUnit(
@@ -470,18 +470,18 @@ class FoodState(
             to = nextKind,
             language = language,
         )
-        portion = sheet.copy(unitKind = nextKind, countText = nextText)
+        amount = sheet.copy(unitKind = nextKind, countText = nextText)
     }
 
-    fun stepPortion(direction: Int, language: String) {
-        val sheet = portion ?: return
+    fun stepAmount(direction: Int, language: String) {
+        val sheet = amount ?: return
         if (sheet.isTotals) return
         val nextText = stepFoodCount(sheet.unit(), sheet.countText, direction, language)
-        portion = sheet.copy(countText = nextText)
+        amount = sheet.copy(countText = nextText)
     }
 
-    fun closePortion() {
-        portion = null
+    fun closeAmount() {
+        amount = null
     }
 
     fun openNumbers(day: LocalDate, meal: String) {
@@ -622,10 +622,6 @@ class FoodState(
         updateOwn { it.copy(carbsText = cleanOwnInput(text)) }
     }
 
-    fun changeOwnPortion(text: String) {
-        updateOwn { it.copy(portionText = cleanOwnInput(text)) }
-    }
-
     fun changeOwnWeight(text: String) {
         updateOwn { it.copy(weightText = cleanOwnInput(text)) }
     }
@@ -656,10 +652,6 @@ class FoodState(
 
     fun stepOwnCarbs(direction: Int, language: String) {
         updateOwn { it.copy(carbsText = stepMacro100Text(it.carbsText, direction, language)) }
-    }
-
-    fun stepOwnPortion(direction: Int, language: String) {
-        updateOwn { it.copy(portionText = stepGramText(it.portionText, direction, language)) }
     }
 
     fun stepOwnWeight(direction: Int, language: String) {
@@ -867,7 +859,7 @@ class FoodState(
     /** True when Back would close something inside the Food tab. */
     fun canGoBack(): Boolean {
         if (
-            calc != null || own != null || addMealSheetOpen || portion != null || numbers != null ||
+            calc != null || own != null || addMealSheetOpen || amount != null || numbers != null ||
             addTarget != null || mealSheetOpen || normUi.mealEditor != null || normUi.editor != null ||
             daySheet != null || normUi.pickOpen
         ) {
@@ -904,8 +896,8 @@ class FoodState(
             closeAddMealSheet()
             return true
         }
-        if (portion != null) {
-            closePortion()
+        if (amount != null) {
+            closeAmount()
             return true
         }
         if (numbers != null) {
@@ -1629,7 +1621,7 @@ class FoodState(
         addTarget?.meal ?: "",
         ArrayList(undoIds),
         addQuery,
-        savePortion(portion),
+        saveAmount(amount),
         saveNumbers(numbers),
         saveOwn(own),
         saveNormUi(normUi),
@@ -1705,7 +1697,7 @@ class FoodState(
                 addTarget = target,
                 undoIds = undo,
                 addQuery = values.getOrNull(16) as? String ?: "",
-                portion = restorePortion(values.getOrNull(17) as? List<*>),
+                amount = restoreAmount(values.getOrNull(17) as? List<*>),
                 numbers = restoreNumbers(values.getOrNull(18) as? List<*>),
                 own = restoreOwn(values.getOrNull(19) as? List<*>),
                 normUi = restoreNormUi(values.getOrNull(20)),
@@ -1723,7 +1715,7 @@ class FoodState(
 private const val SEARCH_MAX_LENGTH = 60
 private const val NAME_MAX_LENGTH = 60
 
-private fun savePortion(sheet: PortionSheet?): ArrayList<Any> {
+private fun saveAmount(sheet: AmountSheet?): ArrayList<Any> {
     if (sheet == null) return ArrayList()
     return arrayListOf(
         sheet.entryId ?: "",
@@ -1748,7 +1740,7 @@ private fun savePortion(sheet: PortionSheet?): ArrayList<Any> {
 
 private fun intOrNull(value: Any?): Int? = (value as? Int)?.takeIf { it >= 0 }
 
-private fun restorePortion(saved: List<*>?): PortionSheet? {
+private fun restoreAmount(saved: List<*>?): AmountSheet? {
     if (saved == null || saved.size < 17) return null
     val dayText = saved[1] as? String ?: return null
     val day = runCatching { LocalDate.parse(dayText) }.getOrNull() ?: return null
@@ -1783,22 +1775,29 @@ private fun restorePortion(saved: List<*>?): PortionSheet? {
     } else {
         null
     }
+    var oldUnitTenths: Int? = null
     val units = (saved[14] as? List<*>)
         ?.mapNotNull { item ->
             val text = item as? String ?: return@mapNotNull null
             val parts = text.split(':')
             if (parts.size != 2) return@mapNotNull null
-            val kind = FoodUnitKind.entries.firstOrNull { it.name == parts[0] } ?: return@mapNotNull null
             val amount = parts[1].toIntOrNull() ?: return@mapNotNull null
+            if (parts[0] == "PORTION") {
+                oldUnitTenths = amount
+                return@mapNotNull null
+            }
+            val kind = FoodUnitKind.entries.firstOrNull { it.name == parts[0] } ?: return@mapNotNull null
             runCatching { FoodUnit(kind, amount) }.getOrNull()
         }
         .orEmpty()
         .ifEmpty { listOf(FoodUnit.GRAM) }
     val unitKindName = saved[15] as? String ?: FoodUnitKind.GRAM.name
-    val unitKind = FoodUnitKind.entries.firstOrNull { it.name == unitKindName } ?: FoodUnitKind.GRAM
+    val savedCountText = saved[16] as? String ?: ""
     val entryId = (saved[0] as? String)?.takeIf { it.isNotEmpty() }
     if (entryId == null && nutrients == null && totals == null) return null
-    return PortionSheet(
+    if (unitKindName == "PORTION" || oldUnitTenths != null) return null
+    val unitKind = FoodUnitKind.entries.firstOrNull { it.name == unitKindName } ?: FoodUnitKind.GRAM
+    return AmountSheet(
         entryId = entryId,
         day = day,
         meal = meal,
@@ -1809,7 +1808,7 @@ private fun restorePortion(saved: List<*>?): PortionSheet? {
         totals = totals,
         units = units,
         unitKind = unitKind,
-        countText = saved[16] as? String ?: "",
+        countText = savedCountText,
     )
 }
 
@@ -1849,7 +1848,7 @@ private fun saveOwn(editor: OwnEditor?): ArrayList<Any> {
         editor.proteinText,
         editor.fatText,
         editor.carbsText,
-        editor.portionText,
+        "",
         editor.weightText,
         editor.searchOpen,
         editor.searchQuery,
@@ -1873,7 +1872,7 @@ private fun saveOwn(editor: OwnEditor?): ArrayList<Any> {
         original?.protein ?: -1,
         original?.fat ?: -1,
         original?.carbs ?: -1,
-        original?.portion ?: 0,
+        0,
         original?.totalWeight ?: -1,
         original?.nutrients?.kcal ?: 0,
         original?.nutrients?.protein ?: -1,
@@ -1971,8 +1970,6 @@ private fun restoreOriginal(raw: List<*>, start: Int): OwnOriginal? {
             amount = amounts[index],
         )
     }
-    val portion = raw[start + 6] as? Int ?: return null
-    if (portion !in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) return null
     val totalWeight = (raw[start + 7] as? Int)?.takeIf { it >= 0 }
     return OwnOriginal(
         name = raw[start + 1] as? String ?: return null,
@@ -1980,7 +1977,6 @@ private fun restoreOriginal(raw: List<*>, start: Int): OwnOriginal? {
         protein = (raw[start + 3] as? Int)?.takeIf { it >= 0 },
         fat = (raw[start + 4] as? Int)?.takeIf { it >= 0 },
         carbs = (raw[start + 5] as? Int)?.takeIf { it >= 0 },
-        portion = portion,
         totalWeight = totalWeight,
         parts = parts,
         nutrients = nutrients,
@@ -2025,7 +2021,6 @@ private fun restoreOwn(saved: List<*>?): OwnEditor? {
         proteinText = saved[7] as? String ?: "",
         fatText = saved[8] as? String ?: "",
         carbsText = saved[9] as? String ?: "",
-        portionText = saved[10] as? String ?: DEFAULT_PORTION_TEXT,
         weightText = saved[11] as? String ?: "",
         searchOpen = saved[12] as? Boolean ?: false,
         searchQuery = saved[13] as? String ?: "",

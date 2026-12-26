@@ -17,9 +17,6 @@ enum class OwnKind {
     DISH,
 }
 
-/** The default portion weight of a new product or dish, in grams. */
-const val DEFAULT_PORTION_TEXT = "100"
-
 /** The longest name of a product or a dish. */
 const val OWN_NAME_MAX = 60
 
@@ -46,7 +43,6 @@ data class OwnOriginal(
     val protein: Int?,
     val fat: Int?,
     val carbs: Int?,
-    val portion: Int,
     val totalWeight: Int?,
     val parts: List<OwnSnapshotPart>,
     val nutrients: Nutrients,
@@ -72,7 +68,6 @@ data class OwnEditor(
     val proteinText: String = "",
     val fatText: String = "",
     val carbsText: String = "",
-    val portionText: String = DEFAULT_PORTION_TEXT,
     val parts: List<OwnPart> = emptyList(),
     val weightText: String = "",
     val searchOpen: Boolean = false,
@@ -166,11 +161,10 @@ fun ownPartsSum(parts: List<OwnPart>): Int? {
     return sum
 }
 
-/** The valid values of the product editor. [nutrients] and [portion] are null when invalid. */
+/** The valid values of the product editor. [nutrients] is null when invalid. */
 data class OwnProductValues(
     val name: String,
     val nutrients: Nutrients?,
-    val portion: Int?,
     val limitError: Boolean,
     val canSave: Boolean,
 )
@@ -181,34 +175,31 @@ data class OwnDishValues(
     val parts: List<OwnSnapshotPart>,
     val totalWeight: Int?,
     val weightValue: Int?,
-    val portion: Int?,
     val nutrients: Nutrients?,
     val weightFits: Boolean,
     val limitError: Boolean,
     val canSave: Boolean,
 )
 
-/** Checks the product editor: name, limits of the macros and the portion. */
+/** Checks the product editor: name and limits of the macros. */
 fun ownProductValues(editor: OwnEditor): OwnProductValues {
     val name = editor.name.trim()
     val nameOk = name.isNotEmpty() && name.length <= OWN_NAME_MAX
-    val portion = parseGramText(editor.portionText)
     if (editor.plain) {
         val kcal = parseKcalText(editor.kcalText)?.takeIf { it > 0 }
         val nutrients = kcal?.let { Nutrients(it) }
         return OwnProductValues(
             name = name,
             nutrients = nutrients,
-            portion = portion,
             limitError = false,
-            canSave = nameOk && portion != null && nutrients != null,
+            canSave = nameOk && nutrients != null,
         )
     }
     val protein = parseMacroTenths(editor.proteinText)
     val fat = parseMacroTenths(editor.fatText)
     val carbs = parseMacroTenths(editor.carbsText)
     if (protein == null || fat == null || carbs == null) {
-        return OwnProductValues(name, null, portion, false, false)
+        return OwnProductValues(name, null, false, false)
     }
     val sum = protein + fat + carbs
     val over = sum > Nutrients.MAX_MACRO
@@ -217,17 +208,15 @@ fun ownProductValues(editor: OwnEditor): OwnProductValues {
     return OwnProductValues(
         name = name,
         nutrients = nutrients,
-        portion = portion,
         limitError = over,
-        canSave = nameOk && portion != null && nutrients != null,
+        canSave = nameOk && nutrients != null,
     )
 }
 
-/** Checks the dish editor: name, parts, cooked weight and portion. */
+/** Checks the dish editor: name, parts and cooked weight. */
 fun ownDishValues(editor: OwnEditor): OwnDishValues {
     val name = editor.name.trim()
     val nameOk = name.isNotEmpty() && name.length <= OWN_NAME_MAX
-    val portion = parseGramText(editor.portionText)
     val snapshots = mutableListOf<OwnSnapshotPart>()
     var partsOk = editor.parts.isNotEmpty()
     for (part in editor.parts) {
@@ -259,13 +248,12 @@ fun ownDishValues(editor: OwnEditor): OwnDishValues {
     } else {
         override ?: snapshots.sumOf { it.amount }
     }
-    val canSave = nameOk && hasParts && portion != null && nutrients != null && weightFits
+    val canSave = nameOk && hasParts && nutrients != null && weightFits
     return OwnDishValues(
         name = name,
         parts = if (partsOk) snapshots else emptyList(),
         totalWeight = override,
         weightValue = effectiveWeight,
-        portion = portion,
         nutrients = nutrients,
         weightFits = weightFits,
         limitError = hasParts && !weightFits,
@@ -291,7 +279,6 @@ fun ownProductOriginal(product: OwnProduct): OwnOriginal {
         protein = nutrients.protein,
         fat = nutrients.fat,
         carbs = nutrients.carbs,
-        portion = product.portion,
         totalWeight = null,
         parts = emptyList(),
         nutrients = nutrients,
@@ -307,7 +294,6 @@ fun ownDishOriginal(dish: Dish): OwnOriginal {
         protein = nutrients.protein,
         fat = nutrients.fat,
         carbs = nutrients.carbs,
-        portion = dish.portion,
         totalWeight = dish.totalWeight,
         parts = dish.parts.map { part ->
             OwnSnapshotPart(
@@ -334,7 +320,6 @@ fun ownProductEditor(product: OwnProduct, language: String): OwnEditor {
         proteinText = nutrients.protein?.let { formatTenths(it, language) }.orEmpty(),
         fatText = nutrients.fat?.let { formatTenths(it, language) }.orEmpty(),
         carbsText = nutrients.carbs?.let { formatTenths(it, language) }.orEmpty(),
-        portionText = formatTenths(product.portion, language),
         original = ownProductOriginal(product),
     )
 }
@@ -361,7 +346,6 @@ fun ownDishEditor(dish: Dish, language: String): OwnEditor {
         kind = OwnKind.DISH,
         editId = dish.id,
         name = dish.name,
-        portionText = formatTenths(dish.portion, language),
         parts = parts,
         weightText = dish.totalWeight?.let { formatTenths(it, language) }.orEmpty(),
         original = ownDishOriginal(dish),
@@ -375,14 +359,11 @@ fun ownDirty(editor: OwnEditor): Boolean {
         if (editor.name.isNotBlank()) return true
         return when (editor.kind) {
             OwnKind.PRODUCT -> editor.kcalText.isNotEmpty() || editor.proteinText.isNotEmpty() ||
-                editor.fatText.isNotEmpty() || editor.carbsText.isNotEmpty() ||
-                editor.portionText != DEFAULT_PORTION_TEXT
-            OwnKind.DISH -> editor.parts.isNotEmpty() || editor.weightText.isNotEmpty() ||
-                editor.portionText != DEFAULT_PORTION_TEXT
+                editor.fatText.isNotEmpty() || editor.carbsText.isNotEmpty()
+            OwnKind.DISH -> editor.parts.isNotEmpty() || editor.weightText.isNotEmpty()
         }
     }
     if (editor.name.trim() != original.name) return true
-    if (parseGramText(editor.portionText) != original.portion) return true
     return when (editor.kind) {
         OwnKind.PRODUCT -> {
             if (editor.plain) {
@@ -429,7 +410,6 @@ fun ownProductFrom(editor: OwnEditor, values: OwnProductValues): OwnProduct = Ow
     id = editor.editId.orEmpty(),
     name = values.name,
     nutrients = requireNotNull(values.nutrients),
-    portion = requireNotNull(values.portion),
 )
 
 /** The dish to save from the editor. */
@@ -437,7 +417,6 @@ fun ownDishFrom(editor: OwnEditor, values: OwnDishValues): Dish = Dish(
     id = editor.editId.orEmpty(),
     name = values.name,
     totalWeight = values.totalWeight,
-    portion = requireNotNull(values.portion),
     parts = values.parts.map { part ->
         DishPart(
             foodRef = part.ref,

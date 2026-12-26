@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 
 /**
- * A number stepper with a typed value. [big] is the large centered stepper of a portion
+ * A number stepper with a typed value. [big] is the large centered stepper of an amount
  * sheet; otherwise it is a labeled row with a bordered field and +/- buttons.
  */
 @Composable

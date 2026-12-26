@@ -3,15 +3,11 @@ package io.github.guluevruslan.bybb.ui.food
 import io.github.guluevruslan.bybb.core.food.DaySummary
 import io.github.guluevruslan.bybb.core.food.DayTarget
 import io.github.guluevruslan.bybb.core.food.Eaten
-import io.github.guluevruslan.bybb.core.food.FoodBase
-import io.github.guluevruslan.bybb.core.food.FoodUnit
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.MealEntry
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.SavedNorm
-import io.github.guluevruslan.bybb.core.food.bestUnit
-import io.github.guluevruslan.bybb.core.food.countOf
 import io.github.guluevruslan.bybb.core.food.daySummary
 import io.github.guluevruslan.bybb.core.food.defaultMeals
 import io.github.guluevruslan.bybb.core.food.mealChecklist
@@ -112,19 +108,6 @@ private fun groupDigits(value: Int, separator: String): String {
 fun numberText(value: Int, language: String): String =
     groupDigits(value, if (isRussian(language)) "\u00A0" else ",")
 
-private fun decimalText(hundredths: Int, language: String): String {
-    val whole = hundredths / 100
-    val fraction = hundredths % 100
-    if (fraction == 0) return whole.toString()
-    val text = if (fraction % 10 == 0) {
-        "$whole${if (isRussian(language)) "," else "."}${fraction / 10}"
-    } else {
-        val frac = fraction.toString().padStart(2, '0')
-        "$whole${if (isRussian(language)) "," else "."}$frac"
-    }
-    return text
-}
-
 internal fun gramsText(amount: Int, language: String): String {
     val whole = amount / 10
     val fraction = amount % 10
@@ -143,28 +126,6 @@ private data class UnitForms(
     val fraction: String,
 )
 
-private fun russianForms(kind: FoodUnitKind): UnitForms = when (kind) {
-    FoodUnitKind.PIECE -> UnitForms("штука", "штуки", "штук", "штуки")
-    FoodUnitKind.SLICE -> UnitForms("ломтик", "ломтика", "ломтиков", "ломтика")
-    FoodUnitKind.TABLESPOON -> UnitForms("столовая ложка", "столовые ложки", "столовых ложек", "столовой ложки")
-    FoodUnitKind.TEASPOON -> UnitForms("чайная ложка", "чайные ложки", "чайных ложек", "чайной ложки")
-    FoodUnitKind.GLASS -> UnitForms("стакан", "стакана", "стаканов", "стакана")
-    FoodUnitKind.CUP -> UnitForms("чашка", "чашки", "чашек", "чашки")
-    FoodUnitKind.PORTION -> UnitForms("порция", "порции", "порций", "порции")
-    FoodUnitKind.GRAM -> UnitForms("г", "г", "г", "г")
-}
-
-private fun englishForms(kind: FoodUnitKind): UnitForms = when (kind) {
-    FoodUnitKind.PIECE -> UnitForms("piece", "pieces", "pieces", "pieces")
-    FoodUnitKind.SLICE -> UnitForms("slice", "slices", "slices", "slices")
-    FoodUnitKind.TABLESPOON -> UnitForms("tablespoon", "tablespoons", "tablespoons", "tablespoons")
-    FoodUnitKind.TEASPOON -> UnitForms("teaspoon", "teaspoons", "teaspoons", "teaspoons")
-    FoodUnitKind.GLASS -> UnitForms("glass", "glasses", "glasses", "glasses")
-    FoodUnitKind.CUP -> UnitForms("cup", "cups", "cups", "cups")
-    FoodUnitKind.PORTION -> UnitForms("portion", "portions", "portions", "portions")
-    FoodUnitKind.GRAM -> UnitForms("g", "g", "g", "g")
-}
-
 private fun russianPlural(count: Int, forms: UnitForms): String {
     val lastTwo = count % 100
     val last = count % 10
@@ -174,31 +135,6 @@ private fun russianPlural(count: Int, forms: UnitForms): String {
         last in 2..4 -> forms.few
         else -> forms.many
     }
-}
-
-private fun englishPlural(count: Int, forms: UnitForms): String =
-    if (count == 1) forms.one else forms.many
-
-/**
- * The text of [amount] tenths of a gram in the best unit of [units] for [language],
- * or in grams when no unit fits. Russian units use plural forms: "1 ломтик",
- * "2 ломтика", "5 ломтиков", "0,5 порции", "1,5 чашки".
- */
-fun countText(units: List<FoodUnit>, amount: Int, language: String): String {
-    val ru = isRussian(language)
-    val safeUnits = units.ifEmpty { listOf(FoodUnit.GRAM) }
-    val unit = bestUnit(safeUnits, amount)
-    if (unit.kind == FoodUnitKind.GRAM) return gramsText(amount, language)
-    val count = countOf(unit, amount)
-    val whole = count / 100
-    val fraction = count % 100
-    val forms = if (ru) russianForms(unit.kind) else englishForms(unit.kind)
-    val word = if (fraction != 0) {
-        if (ru) forms.fraction else englishPlural(2, forms)
-    } else {
-        if (ru) russianPlural(whole, forms) else englishPlural(whole, forms)
-    }
-    return "${decimalText(count, language)}\u00A0$word"
 }
 
 private val RU_WEEKDAYS = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
@@ -251,36 +187,14 @@ private fun displayName(entry: FoodLogEntry): String {
     return parts.joinToString(" ")
 }
 
-private fun entryUnits(
-    entry: FoodLogEntry,
-    products: List<OwnProduct>,
-    dishes: List<Dish>,
-): List<FoodUnit> {
-    val ref = entry.foodRef ?: return listOf(FoodUnit.GRAM)
-    FoodBase.find(ref)?.let { return it.units }
-    products.firstOrNull { it.id == ref }?.let { product ->
-        if (product.portion in 1..99999) {
-            return listOf(FoodUnit(FoodUnitKind.PORTION, product.portion), FoodUnit.GRAM)
-        }
-    }
-    dishes.firstOrNull { it.id == ref }?.let { dish ->
-        if (dish.portion in 1..99999) {
-            return listOf(FoodUnit(FoodUnitKind.PORTION, dish.portion), FoodUnit.GRAM)
-        }
-    }
-    return listOf(FoodUnit.GRAM)
-}
-
 private fun entryLine(
     entry: FoodLogEntry,
     meal: String,
-    products: List<OwnProduct>,
-    dishes: List<Dish>,
     language: String,
 ): DiaryEntryLine {
     val amount = entry.amount
     val amountText = if (amount != null) {
-        countText(entryUnits(entry, products, dishes), amount, language)
+        gramsText(amount, language)
     } else {
         ""
     }
@@ -476,7 +390,7 @@ fun diaryView(
             name = mealSummary.name,
             state = state,
             summaryText = summaryText,
-            entries = mealEntries.map { entryLine(it, mealSummary.name, products, dishes, language) },
+            entries = mealEntries.map { entryLine(it, mealSummary.name, language) },
             copyText = copyText,
         )
     }
