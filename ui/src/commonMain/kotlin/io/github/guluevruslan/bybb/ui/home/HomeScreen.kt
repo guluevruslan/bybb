@@ -56,6 +56,7 @@ import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.MainTab
+import io.github.guluevruslan.bybb.ui.components.SettingsButton
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
@@ -71,7 +72,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.minutes_in
 import io.github.guluevruslan.bybb.ui.generated.resources.my_programs
 import io.github.guluevruslan.bybb.ui.generated.resources.new_program
 import io.github.guluevruslan.bybb.ui.generated.resources.restore_file
-import io.github.guluevruslan.bybb.ui.generated.resources.settings
 import io.github.guluevruslan.bybb.ui.generated.resources.start_workout_card
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -132,22 +132,7 @@ fun HomeScreen(
                 style = titleStyle,
                 color = colors.text,
             )
-            val settingsLabel = stringResource(Res.string.settings)
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .clickable(role = Role.Button, onClick = onSettings)
-                    .semantics { contentDescription = settingsLabel },
-                contentAlignment = Alignment.Center,
-            ) {
-                BybbIcon(
-                    icon = BybbIconKind.GEAR,
-                    contentDescription = null,
-                    size = 24.dp,
-                    color = colors.text,
-                )
-            }
+            SettingsButton(onClick = onSettings)
         }
 
         Column(

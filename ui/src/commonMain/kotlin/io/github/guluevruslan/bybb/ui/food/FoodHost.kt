@@ -71,6 +71,7 @@ fun FoodHost(
     language: String,
     today: LocalDate,
     onMessage: (String) -> Unit,
+    onAppSettings: () -> Unit = {},
     onWorkouts: () -> Unit,
     onHistory: () -> Unit,
     programs: Flow<List<Program>> = EmptyProgramsFlow,
@@ -964,6 +965,7 @@ fun FoodHost(
                         },
                         onWorkouts = onWorkouts,
                         onHistory = onHistory,
+                        onAppSettings = onAppSettings,
                     )
                     FoodScreen.MEALS -> FoodMealsScreen(
                         state = state,
@@ -996,6 +998,7 @@ fun FoodHost(
                                 }
                             },
                             onSettings = state::showSettings,
+                            onAppSettings = onAppSettings,
                             onNormPill = ::openDaySheet,
                             onToggleMeal = state::toggleMealOpen,
                             onEditMeal = { meal ->

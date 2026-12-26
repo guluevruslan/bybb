@@ -9,6 +9,7 @@ import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.LanguageChoice
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.generated.resources.settings
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_language
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_language_en
@@ -30,14 +31,14 @@ class SettingsScreenshotTest {
     private val sample = AppSettings()
 
     @Composable
-    private fun SettingsContent() {
+    private fun SettingsContent(backTitle: String = stringResource(Res.string.title_workouts)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(BybbTheme.colors.background),
         ) {
             SettingsScreen(
-                backTitle = stringResource(Res.string.title_workouts),
+                backTitle = backTitle,
                 onBack = {},
                 onBody = {},
                 onExercises = {},
@@ -116,6 +117,14 @@ class SettingsScreenshotTest {
     @Test
     fun settingsRu() = screenshots("settings-ru") {
         SettingsContent()
+    }
+
+    @Test
+    fun settingsFromCalendarRu() = screenshots(
+        name = "settings-from-calendar-ru",
+        screens = listOf(TestScreen.NORMAL, TestScreen.NARROW, TestScreen.BIG_FONT),
+    ) {
+        SettingsContent(backTitle = stringResource(Res.string.history))
     }
 
     @Test

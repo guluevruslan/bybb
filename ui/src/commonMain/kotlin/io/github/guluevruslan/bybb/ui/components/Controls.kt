@@ -36,8 +36,34 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.edit
 import io.github.guluevruslan.bybb.ui.generated.resources.menu
+import io.github.guluevruslan.bybb.ui.generated.resources.settings
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.compose.resources.stringResource
+
+/** The gear of the root screens: a round 48 dp button with the settings label. */
+@Composable
+fun SettingsButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val label = stringResource(Res.string.settings)
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        BybbIcon(
+            icon = BybbIconKind.GEAR,
+            contentDescription = null,
+            size = 24.dp,
+            color = colors.text,
+        )
+    }
+}
 
 @Composable
 fun ScreenHeader(

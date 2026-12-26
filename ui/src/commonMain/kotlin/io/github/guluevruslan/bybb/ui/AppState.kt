@@ -373,6 +373,13 @@ class AppState internal constructor(
 
     internal val screens: List<AppScreen> get() = stack
 
+    /** The screen below Settings in the stack, shown as the back label of Settings. */
+    val settingsOrigin: AppScreen
+        get() {
+            val index = stack.indexOfLast { it == AppScreen.Settings }
+            return if (index > 0) stack[index - 1] else AppScreen.Home
+        }
+
     // Full path keys of the stack, one per screen from the bottom to the top.
     internal val screenPaths: List<String>
         get() {
@@ -819,9 +826,14 @@ class AppState internal constructor(
         historyDay = null
     }
 
-    /** Opens Settings from Home; a double tap keeps one screen. */
+    /** Opens Settings from a root screen; a double tap keeps one screen. */
     fun openSettings() {
-        if (screen != AppScreen.Home) return
+        val allowed = when (screen) {
+            AppScreen.Home, AppScreen.History -> true
+            AppScreen.Food -> food.canOpenAppSettings()
+            else -> false
+        }
+        if (!allowed) return
         settingsDraft = SettingsDraft()
         settingsAppSheet = SettingsAppSheet.NONE
         stack.add(AppScreen.Settings)

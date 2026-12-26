@@ -61,16 +61,16 @@ import io.github.guluevruslan.bybb.core.color.fill
 import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
-import io.github.guluevruslan.bybb.ui.components.EditPill
 import io.github.guluevruslan.bybb.ui.components.MainTab
-import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.PillChip
+import io.github.guluevruslan.bybb.ui.components.SettingsButton
+import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_remove
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_remove_description
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_removed_note
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_restore
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_restore_description
-import io.github.guluevruslan.bybb.ui.components.PillChip
 import io.github.guluevruslan.bybb.ui.food.CalendarKind
 import io.github.guluevruslan.bybb.ui.generated.resources.export
 import io.github.guluevruslan.bybb.ui.generated.resources.food_title
@@ -99,7 +99,7 @@ private fun ProgramColor.toColor(): Color = Color(0xFF000000L or rgb.toLong())
 @Composable
 fun HistoryScreen(
     state: HistoryState,
-    onBack: () -> Unit,
+    onSettings: () -> Unit,
     onExport: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
@@ -141,11 +141,11 @@ fun HistoryScreen(
                                 .widthIn(max = 600.dp)
                                 .fillMaxWidth(),
                         ) {
-                            HistoryHeader(state, onBack, onExport)
-                            HistoryTitle()
+                            HistoryTitleRow(onSettings)
                             HistoryContent(
                                 state,
                                 dark,
+                                onExport,
                                 onPrevious,
                                 onNext,
                                 onWorkout,
@@ -170,8 +170,7 @@ fun HistoryScreen(
                                 .widthIn(max = 600.dp)
                                 .fillMaxWidth(),
                         ) {
-                            HistoryHeader(state, onBack, onExport)
-                            HistoryTitle()
+                            HistoryTitleRow(onSettings)
                         }
                         Column(
                             modifier = Modifier
@@ -184,6 +183,7 @@ fun HistoryScreen(
                             HistoryContent(
                                 state,
                                 dark,
+                                onExport,
                                 onPrevious,
                                 onNext,
                                 onWorkout,
@@ -207,55 +207,35 @@ fun HistoryScreen(
 }
 
 @Composable
-private fun HistoryHeader(
-    state: HistoryState,
-    onBack: () -> Unit,
-    onExport: () -> Unit,
-) {
-    val exportText = stringResource(Res.string.export)
-    val trailing: (@Composable () -> Unit)? = if (state.showExport) {
-        {
-            Box(modifier = Modifier.padding(end = 8.dp)) {
-                EditPill(
-                    text = exportText,
-                    icon = null,
-                    onClick = onExport,
-                )
-            }
-        }
-    } else {
-        null
-    }
-    ScreenHeader(
-        title = stringResource(Res.string.title_workouts),
-        onBack = onBack,
-        trailing = trailing,
-    )
-}
-
-@Composable
-private fun HistoryTitle() {
+private fun HistoryTitleRow(onSettings: () -> Unit) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    Text(
-        text = stringResource(Res.string.history),
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
-        style = TextStyle(
-            fontFamily = typography.headingFont,
-            fontWeight = FontWeight.W800,
-            fontSize = 42.sp,
-            lineHeight = 42.sp,
-        ),
-        color = colors.text,
-    )
+            .padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(Res.string.history),
+            modifier = Modifier.weight(1f),
+            style = TextStyle(
+                fontFamily = typography.headingFont,
+                fontWeight = FontWeight.W800,
+                fontSize = 42.sp,
+                lineHeight = 42.sp,
+            ),
+            color = colors.text,
+        )
+        SettingsButton(onClick = onSettings)
+    }
 }
 
 @Composable
 private fun HistoryContent(
     state: HistoryState,
     dark: Boolean,
+    onExport: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onWorkout: (String) -> Unit,
@@ -347,6 +327,13 @@ private fun HistoryContent(
                         }
                     }
                 }
+            }
+            if (state.showExport) {
+                TextAction(
+                    text = stringResource(Res.string.export),
+                    icon = BybbIconKind.COPY,
+                    onClick = onExport,
+                )
             }
         }
     }

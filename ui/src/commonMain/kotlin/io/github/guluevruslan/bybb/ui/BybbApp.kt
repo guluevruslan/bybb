@@ -166,6 +166,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.equipment_kettlebell
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_machine
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_pullup_bar
 import io.github.guluevruslan.bybb.ui.generated.resources.exercise_has_sets
+import io.github.guluevruslan.bybb.ui.generated.resources.food_title
+import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.generated.resources.log_note
 import io.github.guluevruslan.bybb.ui.generated.resources.make_copy
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_program_title
@@ -1473,8 +1475,15 @@ fun BybbApp(
                     }
 
                     AppScreen.Settings -> {
+                        val settingsHistoryTitle = stringResource(Res.string.history)
+                        val settingsFoodTitle = stringResource(Res.string.food_title)
+                        val backTitle = when (state.settingsOrigin) {
+                            AppScreen.History -> settingsHistoryTitle
+                            AppScreen.Food -> settingsFoodTitle
+                            else -> titleWorkouts
+                        }
                         SettingsScreen(
-                            backTitle = titleWorkouts,
+                            backTitle = backTitle,
                             onBack = state::back,
                             onBody = state::openBody,
                             onExercises = state::openSettingsExercises,
@@ -1680,7 +1689,7 @@ fun BybbApp(
                         )
                         HistoryScreen(
                             state = historyScreenState,
-                            onBack = state::back,
+                            onSettings = state::openSettings,
                             onExport = { showMessage(notReady) },
                             onPrevious = {
                                 state.changeHistoryMonth(shownMonth.previous(), currentMonth)
@@ -1742,6 +1751,7 @@ fun BybbApp(
                             language = localeLanguage,
                             today = today,
                             onMessage = showMessage,
+                            onAppSettings = state::openSettings,
                             onWorkouts = state::goHome,
                             onHistory = {
                                 state.goHome()

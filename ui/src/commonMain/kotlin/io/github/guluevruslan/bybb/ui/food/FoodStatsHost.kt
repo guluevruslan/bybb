@@ -82,6 +82,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.food_stats_previous
 import io.github.guluevruslan.bybb.ui.generated.resources.food_stats_title
 import io.github.guluevruslan.bybb.ui.generated.resources.food_stats_week
 import io.github.guluevruslan.bybb.ui.generated.resources.food_stats_within
+import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
@@ -296,6 +297,7 @@ internal fun FoodStatsHost(
     val nextLabel = stringResource(Res.string.food_stats_next)
     val averageTitle = stringResource(Res.string.food_stats_average_title)
     val openDayText = stringResource(Res.string.food_stats_open_day)
+    val historyTitle = stringResource(Res.string.history)
 
     Column(
         modifier = modifier
@@ -309,7 +311,11 @@ internal fun FoodStatsHost(
         ) {
             Column(modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
                 ScreenHeader(
-                    title = nutritionTitleText(language),
+                    title = if (stats.fromCalendar) {
+                        historyTitle
+                    } else {
+                        nutritionTitleText(language)
+                    },
                     onBack = onBack,
                 )
             }

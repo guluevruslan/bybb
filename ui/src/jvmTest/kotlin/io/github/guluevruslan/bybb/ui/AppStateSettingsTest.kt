@@ -1,10 +1,17 @@
 package io.github.guluevruslan.bybb.ui
 
 import androidx.compose.runtime.saveable.SaverScope
+import io.github.guluevruslan.bybb.core.body.BodyMetric
+import io.github.guluevruslan.bybb.core.body.BodyPart
+import io.github.guluevruslan.bybb.core.food.PeriodKind
+import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.settings.AppSettings
+import io.github.guluevruslan.bybb.ui.body.newBodyEntryDraft
+import io.github.guluevruslan.bybb.ui.food.FoodScreen
 import io.github.guluevruslan.bybb.ui.settings.SettingsAppSheet
 import io.github.guluevruslan.bybb.ui.settings.SettingsDraft
 import io.github.guluevruslan.bybb.ui.settings.SettingsSheet
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -254,6 +261,267 @@ class AppStateSettingsTest {
         older.back()
         assertEquals(AppScreen.Settings, older.screen)
     }
+
+    @Test
+    fun settingsOpenFromThreeRootsAndBackKeepsTheirState() {
+        val home = AppState()
+        home.openSettings()
+        assertEquals(AppScreen.Settings, home.screen)
+        assertEquals(AppScreen.Home, home.settingsOrigin)
+        assertEquals(listOf("Home", "Home/Settings"), home.screenPaths)
+        home.openSettings()
+        assertEquals(listOf("Home", "Home/Settings"), home.screenPaths)
+
+        val history = AppState()
+        history.openHistory()
+        history.historyMonth = YearMonth(2026, 11)
+        history.selectHistoryDay(LocalDate(2026, 11, 24))
+        history.openSettings()
+        assertEquals(AppScreen.Settings, history.screen)
+        assertEquals(AppScreen.History, history.settingsOrigin)
+        assertEquals(
+            listOf("Home", "Home/History", "Home/History/Settings"),
+            history.screenPaths,
+        )
+        history.openSettings()
+        assertEquals(
+            listOf("Home", "Home/History", "Home/History/Settings"),
+            history.screenPaths,
+        )
+        history.back()
+        assertEquals(AppScreen.History, history.screen)
+        assertEquals(YearMonth(2026, 11), history.historyMonth)
+        assertEquals(LocalDate(2026, 11, 24), history.historyDay)
+
+        val today = LocalDate(2026, 12, 24)
+        val food = AppState()
+        food.openFood()
+        food.food.goPrevious(today)
+        food.food.toggleMealOpen("Завтрак")
+        food.openSettings()
+        assertEquals(AppScreen.Settings, food.screen)
+        assertEquals(AppScreen.Food, food.settingsOrigin)
+        assertEquals(listOf("Home", "Home/Food", "Home/Food/Settings"), food.screenPaths)
+        food.openSettings()
+        assertEquals(listOf("Home", "Home/Food", "Home/Food/Settings"), food.screenPaths)
+        food.back()
+        assertEquals(AppScreen.Food, food.screen)
+        assertEquals(LocalDate(2026, 12, 23), food.food.currentDay(today))
+        assertTrue(food.food.isMealOpen("Завтрак"))
+
+        val calendar = AppState()
+        calendar.openHistory()
+        calendar.openFoodDay(LocalDate(2026, 12, 23), today)
+        calendar.food.toggleMealOpen("Обед")
+        calendar.openSettings()
+        assertEquals(AppScreen.Settings, calendar.screen)
+        assertEquals(AppScreen.Food, calendar.settingsOrigin)
+        assertEquals(
+            listOf(
+                "Home",
+                "Home/History",
+                "Home/History/Food",
+                "Home/History/Food/Settings",
+            ),
+            calendar.screenPaths,
+        )
+        // Opening Settings does not leave Food.
+        assertEquals(LocalDate(2026, 12, 23), calendar.food.currentDay(today))
+        assertTrue(calendar.food.diaryFromCalendar)
+        calendar.back()
+        assertEquals(AppScreen.Food, calendar.screen)
+        assertEquals(LocalDate(2026, 12, 23), calendar.food.currentDay(today))
+        assertTrue(calendar.food.isMealOpen("Обед"))
+        assertTrue(calendar.food.diaryFromCalendar)
+        calendar.back()
+        assertEquals(AppScreen.History, calendar.screen)
+    }
+
+    @Test
+    fun settingsDoNotOpenOverOtherFoodScreensSheetsOrEditors() {
+        val today = LocalDate(2026, 12, 24)
+        fun blocked(state: AppState) {
+            state.openSettings()
+            assertEquals(AppScreen.Food, state.screen)
+            assertEquals(listOf("Home", "Home/Food"), state.screenPaths)
+        }
+
+        blocked(AppState().apply {
+            openFood()
+            food.openMeals(emptyList(), "ru", FoodScreen.FIRST)
+        })
+        blocked(AppState().apply {
+            openFood()
+            food.openSetup(fromSettings = false)
+        })
+        blocked(AppState().apply {
+            openFood()
+            food.showSettings()
+        })
+        blocked(AppState().apply {
+            openFood()
+            food.openStats(PeriodKind.WEEK, today, fromCalendar = false)
+        })
+        blocked(AppState().apply {
+            openFood()
+            food.openDaySheet(today, choice = null, meals = null, listId = null)
+        })
+        blocked(AppState().apply {
+            openFood()
+            food.openAdd(today, "Завтрак")
+        })
+        blocked(AppState().apply {
+            openFood()
+            food.openOwnProduct(null, plain = true, name = "Свой продукт")
+        })
+        blocked(AppState().apply {
+            openFood()
+            food.openPickNorm(fromSettings = false)
+        })
+
+        // The first entry and the plain diary are allowed.
+        val first = AppState().apply { openFood() }
+        first.openSettings()
+        assertEquals(AppScreen.Settings, first.screen)
+        assertEquals(AppScreen.Food, first.settingsOrigin)
+        val diary = AppState().apply {
+            openFood()
+            food.goPrevious(today)
+        }
+        diary.openSettings()
+        assertEquals(AppScreen.Settings, diary.screen)
+        assertEquals(AppScreen.Food, diary.settingsOrigin)
+    }
+
+    @Test
+    fun saverKeepsSettingsFromEveryOriginAndScreensAboveIt() {
+        val today = LocalDate(2026, 12, 24)
+        val home = AppState().apply {
+            openSettings()
+            openSettingsExercises()
+        }
+        val homeRestored = roundTrip(home)
+        assertEquals(AppScreen.SettingsExercises, homeRestored.screen)
+        assertEquals(AppScreen.Home, homeRestored.settingsOrigin)
+        assertEquals(
+            listOf(
+                "Home",
+                "Home/Settings",
+                "Home/Settings/SettingsExercises",
+            ),
+            homeRestored.screenPaths,
+        )
+        homeRestored.back()
+        assertEquals(AppScreen.Settings, homeRestored.screen)
+        homeRestored.back()
+        assertEquals(AppScreen.Home, homeRestored.screen)
+
+        val history = AppState().apply {
+            openHistory()
+            historyMonth = YearMonth(2026, 11)
+            openSettings()
+            openSettingsData()
+        }
+        val historyRestored = roundTrip(history)
+        assertEquals(AppScreen.SettingsData, historyRestored.screen)
+        assertEquals(AppScreen.History, historyRestored.settingsOrigin)
+        assertEquals(
+            listOf(
+                "Home",
+                "Home/History",
+                "Home/History/Settings",
+                "Home/History/Settings/SettingsData",
+            ),
+            historyRestored.screenPaths,
+        )
+        historyRestored.back()
+        assertEquals(AppScreen.Settings, historyRestored.screen)
+        historyRestored.back()
+        assertEquals(AppScreen.History, historyRestored.screen)
+        assertEquals(YearMonth(2026, 11), historyRestored.historyMonth)
+
+        val food = AppState().apply {
+            openFood()
+            food.goPrevious(today)
+            food.toggleMealOpen("Завтрак")
+            openSettings()
+            openSettingsApp()
+        }
+        val foodRestored = roundTrip(food)
+        assertEquals(AppScreen.SettingsApp, foodRestored.screen)
+        assertEquals(AppScreen.Food, foodRestored.settingsOrigin)
+        assertEquals(
+            listOf(
+                "Home",
+                "Home/Food",
+                "Home/Food/Settings",
+                "Home/Food/Settings/SettingsApp",
+            ),
+            foodRestored.screenPaths,
+        )
+        foodRestored.back()
+        assertEquals(AppScreen.Settings, foodRestored.screen)
+        foodRestored.back()
+        assertEquals(AppScreen.Food, foodRestored.screen)
+        assertEquals(LocalDate(2026, 12, 23), foodRestored.food.currentDay(today))
+        assertTrue(foodRestored.food.isMealOpen("Завтрак"))
+
+        val above = listOf(
+            AppScreen.SettingsExercises,
+            AppScreen.SettingsData,
+            AppScreen.SettingsApp,
+            AppScreen.Body,
+            AppScreen.BodyEntry,
+            AppScreen.BodyMetric,
+        )
+        for (screen in above) {
+            val state = AppState().apply {
+                openHistory()
+                openFoodDay(LocalDate(2026, 12, 23), today)
+                openSettings()
+                when (screen) {
+                    AppScreen.SettingsExercises -> openSettingsExercises()
+                    AppScreen.SettingsData -> openSettingsData()
+                    AppScreen.SettingsApp -> openSettingsApp()
+                    AppScreen.Body -> openBody()
+                    AppScreen.BodyEntry -> {
+                        openBody()
+                        openBodyEntry(
+                            newBodyEntryDraft(BodyPart.GIRTH, today, emptyList(), ','),
+                        )
+                    }
+                    AppScreen.BodyMetric -> {
+                        openBody()
+                        openBodyMetric(BodyMetric.WEIGHT)
+                    }
+                    else -> error("Not a screen above Settings: $screen")
+                }
+            }
+            assertEquals(screen, state.screen)
+            val restored = roundTrip(state)
+            assertEquals(screen, restored.screen)
+            assertEquals(AppScreen.Food, restored.settingsOrigin)
+            assertEquals(
+                listOf(
+                    "Home",
+                    "Home/History",
+                    "Home/History/Food",
+                    "Home/History/Food/Settings",
+                ),
+                restored.screenPaths.take(4),
+            )
+            while (restored.screen != AppScreen.Settings) restored.back()
+            restored.back()
+            assertEquals(AppScreen.Food, restored.screen)
+            assertEquals(LocalDate(2026, 12, 23), restored.food.currentDay(today))
+            assertTrue(restored.food.diaryFromCalendar)
+            restored.back()
+            assertEquals(AppScreen.History, restored.screen)
+        }
+    }
+
+    private fun roundTrip(state: AppState): AppState =
+        assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
 
     private fun save(state: AppState): Any? =
         with(AppState.Saver) {
