@@ -785,17 +785,10 @@ fun IntakeHost(
                             draft = draft,
                             backTitle = backLabel,
                             notifications = notifications,
-                            askOpen = state.editorAsk,
                             onBack = { state.back() },
                             onDone = state::closeEditorReminders,
                             onReminder = state::changeEditorReminder,
                             onOpenNotificationSettings = onOpenNotificationSettings,
-                            onSave = {
-                                state.closeEditorAsk()
-                                saveEditor()
-                            },
-                            onDiscard = state::discardEditor,
-                            onStay = state::closeEditorAsk,
                         )
                     } else if (draft.kind == IntakeKind.CONTRACEPTIVE) {
                         IntakePackEditorScreen(

@@ -93,14 +93,10 @@ class NotificationsScreenshotTest {
                 draft = ownDraft(),
                 backTitle = "Омега-3",
                 notifications = sample,
-                askOpen = false,
                 onBack = {},
                 onDone = {},
                 onReminder = {},
                 onOpenNotificationSettings = {},
-                onSave = {},
-                onDiscard = {},
-                onStay = {},
             )
         }
     }

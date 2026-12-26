@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -32,10 +31,8 @@ import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SwitchRow
 import io.github.guluevruslan.bybb.ui.components.TextAction
-import io.github.guluevruslan.bybb.ui.components.UnsavedChangesSheet
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
-import io.github.guluevruslan.bybb.ui.generated.resources.enter_name
-import io.github.guluevruslan.bybb.ui.generated.resources.intake_check_dose
+import io.github.guluevruslan.bybb.ui.generated.resources.log_done
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_intakes_off_note
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_open_settings
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_quiet_night
@@ -43,12 +40,12 @@ import io.github.guluevruslan.bybb.ui.generated.resources.notify_quiet_night_sub
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_reminders
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_repeats_stop
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_show_name
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_show_name_on_sub
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_show_name_sub
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_take
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_times_and
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_times_comma
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_times_one
-import io.github.guluevruslan.bybb.ui.generated.resources.log_done
 import io.github.guluevruslan.bybb.ui.settings.ReminderModeRows
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.compose.resources.stringResource
@@ -58,14 +55,10 @@ fun IntakeRemindersScreen(
     draft: IntakeDraft,
     backTitle: String,
     notifications: NotificationSettings,
-    askOpen: Boolean,
     onBack: () -> Unit,
     onDone: () -> Unit,
     onReminder: (IntakeReminder) -> Unit,
     onOpenNotificationSettings: () -> Unit,
-    onSave: () -> Unit,
-    onDiscard: () -> Unit,
-    onStay: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
@@ -74,6 +67,7 @@ fun IntakeRemindersScreen(
     val reminder = draft.reminder
     val effectiveMode = reminder.mode ?: notifications.mode
     val times = reminderTimesText(draft)
+    val label = draft.name.trim().ifEmpty { backTitle }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -83,8 +77,7 @@ fun IntakeRemindersScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
-                .imePadding()
-                .then(if (askOpen) Modifier.clearAndSetSemantics {} else Modifier),
+                .imePadding(),
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -95,7 +88,7 @@ fun IntakeRemindersScreen(
                         .widthIn(max = 600.dp)
                         .fillMaxWidth(),
                 ) {
-                    ScreenHeader(title = backTitle, onBack = onBack)
+                    ScreenHeader(title = label, onBack = onBack)
                 }
             }
             Box(
@@ -195,7 +188,13 @@ fun IntakeRemindersScreen(
                     ReminderCard {
                         SwitchRow(
                             title = stringResource(Res.string.notify_show_name),
-                            subtitle = stringResource(Res.string.notify_show_name_sub),
+                            subtitle = stringResource(
+                                if (reminder.showName) {
+                                    Res.string.notify_show_name_on_sub
+                                } else {
+                                    Res.string.notify_show_name_sub
+                                },
+                            ),
                             checked = reminder.showName,
                             onCheckedChange = { on ->
                                 onReminder(reminder.copy(showName = on))
@@ -223,20 +222,6 @@ fun IntakeRemindersScreen(
                     )
                 }
             }
-        }
-        if (askOpen) {
-            val blocked = when {
-                draft.nameBlank -> stringResource(Res.string.enter_name)
-                draft.doseInvalid -> stringResource(Res.string.intake_check_dose)
-                else -> null
-            }
-            UnsavedChangesSheet(
-                subtitle = draft.name,
-                onSave = onSave,
-                onDiscard = onDiscard,
-                onStay = onStay,
-                blocked = blocked,
-            )
         }
     }
 }

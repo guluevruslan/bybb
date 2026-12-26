@@ -12,9 +12,16 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.intake.CourseEnd
+import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
 import io.github.guluevruslan.bybb.core.intake.IntakeKind
+import io.github.guluevruslan.bybb.core.intake.IntakePlan
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
+import io.github.guluevruslan.bybb.core.intake.IntakeReminder
+import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
+import io.github.guluevruslan.bybb.core.intake.IntakeTime
+import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
@@ -353,18 +360,24 @@ class IntakeRemindersAppTest {
 
             h.clickRowPrefix("Показывать название")
             assertEquals(true, h.state.intake.editor?.reminder?.showName)
+            assertTrue(h.scene.hasText("Показывать название На заблокированном экране"))
+            assertFalse(
+                h.scene.hasText(
+                    "Показывать название На заблокированном экране. Сейчас там будет «Пора принять»",
+                ),
+            )
 
             h.clickRowPrefix("Как в настройках")
             assertEquals(null, h.state.intake.editor?.reminder?.mode)
 
-            // Back with changes asks as the other editor pages do.
+            // Back returns to the editor keeping the choice in the draft.
             h.state.back()
             h.settle()
-            assertTrue(h.state.intake.editorAsk)
-            assertTrue(h.scene.hasText("Сохранить изменения?"))
-            h.clickText("Вернуться")
-            h.settle()
+            assertFalse(h.state.intake.editorReminders)
             assertFalse(h.state.intake.editorAsk)
+            assertEquals(IntakePage.EDITOR, h.state.intake.page)
+            assertTrue(h.scene.hasText("Напоминания Включены"))
+            h.clickRowPrefix("Напоминания")
             assertTrue(h.state.intake.editorReminders)
 
             h.clickText("Готово")
@@ -436,4 +449,117 @@ class IntakeRemindersAppTest {
             h.close()
         }
     }
+
+    @Test
+    fun backLabelIsTheItemNameOrTheEditorTitleOfANewItem(): Unit = withLocale(ru) {
+        val named = Harness()
+        try {
+            named.openEditor(draftWithTwoTimes())
+            named.clickRowPrefix("Напоминания")
+            assertTrue(named.scene.hasText("Омега-3"))
+            assertFalse(named.scene.hasText("Что добавить"))
+        } finally {
+            named.close()
+        }
+        val blank = Harness()
+        try {
+            blank.openEditor(newIntakeDraft(IntakeKind.SUPPLEMENT, "", today))
+            blank.clickRowPrefix("Напоминания")
+            assertTrue(blank.scene.hasText("Что добавить"))
+            assertFalse(blank.scene.hasText("Омега-3"))
+        } finally {
+            blank.close()
+        }
+    }
+
+    @Test
+    fun showNameSubtitleChangesWithTheSwitch(): Unit = withLocale(ru) {
+        val h = Harness()
+        try {
+            h.openEditor(draftWithTwoTimes())
+            h.clickRowPrefix("Напоминания")
+            assertTrue(
+                h.scene.hasText(
+                    "Показывать название На заблокированном экране. Сейчас там будет «Пора принять»",
+                ),
+            )
+            h.clickRowPrefix("Показывать название")
+            assertEquals(true, h.state.intake.editor?.reminder?.showName)
+            assertTrue(h.scene.hasText("Показывать название На заблокированном экране"))
+            assertFalse(
+                h.scene.hasText(
+                    "Показывать название На заблокированном экране. Сейчас там будет «Пора принять»",
+                ),
+            )
+            h.clickRowPrefix("Показывать название")
+            assertEquals(false, h.state.intake.editor?.reminder?.showName)
+            assertTrue(
+                h.scene.hasText(
+                    "Показывать название На заблокированном экране. Сейчас там будет «Пора принять»",
+                ),
+            )
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun backFromRemindersReturnsToEditorThenAsksAndDiscardKeepsTheStoredReminder(): Unit =
+        withLocale(ru) {
+            val storedReminder = IntakeReminder(on = true, showName = false)
+            val item = IntakeItem(
+                id = "i1",
+                name = "Омега-3",
+                kind = IntakeKind.SUPPLEMENT,
+                unit = DoseUnit.CAPSULE,
+                meal = MealRelation.ANY,
+                plans = listOf(
+                    IntakePlan(
+                        from = today,
+                        start = today,
+                        repeat = IntakeRepeat.EveryDay,
+                        end = CourseEnd.Never,
+                        times = listOf(
+                            IntakeTime(LocalTime(8, 0), 1000),
+                            IntakeTime(LocalTime(20, 0), 1000),
+                        ),
+                    ),
+                ),
+                reminder = storedReminder,
+            )
+            val h = Harness()
+            try {
+                h.intake.itemsFlow.value = listOf(item)
+                h.state.openIntakes()
+                h.state.intake.openItem("i1")
+                h.settle()
+                h.state.intake.openEditor(intakeDraftFromItem(item, today, "ru"))
+                h.settle()
+                h.clickRowPrefix("Напоминания")
+                assertTrue(h.state.intake.editorReminders)
+                h.clickRowPrefix("Показывать название")
+                assertEquals(true, h.state.intake.editor?.reminder?.showName)
+
+                h.state.back()
+                h.settle()
+                assertFalse(h.state.intake.editorReminders)
+                assertFalse(h.state.intake.editorAsk)
+                assertEquals(IntakePage.EDITOR, h.state.intake.page)
+                assertEquals(true, h.state.intake.editor?.reminder?.showName)
+
+                h.state.back()
+                h.settle()
+                assertTrue(h.state.intake.editorAsk)
+                assertTrue(h.scene.hasText("Сохранить изменения?"))
+
+                h.clickText("Не сохранять")
+                h.waitUntil { h.state.intake.editor == null }
+                h.settle()
+                assertFalse(h.intake.calls.contains("save"))
+                assertEquals(storedReminder, h.intake.itemsFlow.value.single().reminder)
+                assertFalse(h.scene.hasText("Сохранить изменения?"))
+            } finally {
+                h.close()
+            }
+        }
 }

@@ -1253,6 +1253,37 @@ class SettingsAppTest {
     }
 
     @Test
+    fun notificationsGroupOffAndOnKeepsItsKinds(): Unit = withLocale(ru) {
+        val notificationsFlow = MutableStateFlow(NotificationSettings())
+        val h = openHarness(notificationsFlow = notificationsFlow)
+        try {
+            openNotifications(h)
+            h.clickRow("Тренировки")
+            h.settle()
+            h.clickRow("Напоминания о тренировках")
+            h.waitUntil { notificationsFlow.value.workoutReminders == false }
+            h.settle()
+            assertTrue(h.scene.nodes().any { it.text() == "Тренировки Включены 1 из 2" })
+
+            h.clickDescription("Тренировки")
+            h.waitUntil { notificationsFlow.value.workouts == false }
+            h.settle()
+            assertTrue(h.scene.nodes().any { it.text() == "Тренировки Выключены" })
+
+            h.clickDescription("Тренировки")
+            h.waitUntil { notificationsFlow.value.workouts == true }
+            h.settle()
+            assertEquals(false, notificationsFlow.value.workoutReminders)
+            assertEquals(true, notificationsFlow.value.duringWorkout)
+            assertTrue(h.scene.nodes().any { it.text() == "Тренировки Включены 1 из 2" })
+            assertTrue(h.settingActions.calls.contains("notify_workouts:true"))
+            assertFalse(h.settingActions.calls.contains("notify_workout_reminders:true"))
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
     fun notificationsIntakeModesChipsAndStepperWriteTheLastValue(): Unit = withLocale(ru) {
         val notificationsFlow = MutableStateFlow(NotificationSettings())
         val h = openHarness(notificationsFlow = notificationsFlow)

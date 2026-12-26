@@ -102,7 +102,7 @@ class NotificationSettingsTest {
     }
 
     @Test
-    fun groupOffKeepsKindsAndGroupOnTurnsThemAllOn() {
+    fun groupOffKeepsKindsAndGroupOnKeepsThemOrTurnsAllOn() {
         val off = NotificationSettings()
             .withGroup(NotificationGroup.INTAKES, false)
         assertFalse(off.intakes)
@@ -111,14 +111,26 @@ class NotificationSettingsTest {
         assertFalse(off.takeOnEffective)
         assertFalse(off.courseEffective)
 
-        val allOn = NotificationSettings()
+        val partial = NotificationSettings()
+            .withKind(NotificationKind.COURSE, false)
+        assertTrue(partial.intakes)
+        assertEquals(1, partial.onCount(NotificationGroup.INTAKES))
+        val partialOff = partial.withGroup(NotificationGroup.INTAKES, false)
+        assertFalse(partialOff.intakes)
+        val partialOn = partialOff.withGroup(NotificationGroup.INTAKES, true)
+        assertTrue(partialOn.intakes)
+        assertTrue(partialOn.takeOn)
+        assertFalse(partialOn.course)
+        assertEquals(1, partialOn.onCount(NotificationGroup.INTAKES))
+
+        val allOff = NotificationSettings()
             .withKind(NotificationKind.TIME_TO_TAKE, false)
             .withKind(NotificationKind.COURSE, false)
-        assertFalse(allOn.intakes)
-        assertFalse(allOn.takeOn)
-        assertFalse(allOn.course)
+        assertFalse(allOff.intakes)
+        assertFalse(allOff.takeOn)
+        assertFalse(allOff.course)
 
-        val turnedOn = allOn.withGroup(NotificationGroup.INTAKES, true)
+        val turnedOn = allOff.withGroup(NotificationGroup.INTAKES, true)
         assertTrue(turnedOn.intakes)
         assertTrue(turnedOn.takeOn)
         assertTrue(turnedOn.course)

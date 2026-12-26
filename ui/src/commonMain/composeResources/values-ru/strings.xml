@@ -968,6 +968,7 @@
     <string name="notify_quiet_night_sub">С 23:00 до 08:00</string>
     <string name="notify_show_name">Показывать название</string>
     <string name="notify_show_name_sub">На заблокированном экране. Сейчас там будет «Пора принять»</string>
+    <string name="notify_show_name_on_sub">На заблокированном экране</string>
     <string name="notify_intakes_off_note">Уведомления о приёме выключены в настройках</string>
     <string name="notify_open_settings">Открыть настройки</string>
     <string name="notify_times_one">В %1$s</string>

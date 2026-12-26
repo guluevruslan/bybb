@@ -96,11 +96,12 @@ data class NotificationSettings(
     }
 
     /**
-     * Switches the main switch of [group]. Switching a group on turns all its kinds on;
-     * switching it off keeps the kinds so that they come back on when it is turned on.
+     * Switches the main switch of [group]. Switching it off keeps its kinds. Switching
+     * it on keeps the kinds too; only when none of them is on it turns all of them on.
      */
     fun withGroup(group: NotificationGroup, on: Boolean): NotificationSettings {
         if (!on) return withGroupSwitch(group, false)
+        if (onCount(group) > 0) return withGroupSwitch(group, true)
         return when (group) {
             NotificationGroup.WORKOUTS -> copy(
                 workouts = true,

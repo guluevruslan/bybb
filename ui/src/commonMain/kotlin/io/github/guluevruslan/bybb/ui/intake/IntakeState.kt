@@ -811,10 +811,10 @@ class IntakeState(
         when (page) {
             IntakePage.EDITOR -> {
                 val current = editor
-                if (current != null && current.changed) {
-                    editorAsk = true
-                } else if (editorReminders) {
+                if (editorReminders) {
                     editorReminders = false
+                } else if (current != null && current.changed) {
+                    editorAsk = true
                 } else {
                     popEditor()
                 }

@@ -938,6 +938,7 @@
     <string name="notify_quiet_night_sub">From 23:00 to 08:00</string>
     <string name="notify_show_name">Show the name</string>
     <string name="notify_show_name_sub">On the locked screen. Now it says &quot;Time to take&quot;</string>
+    <string name="notify_show_name_on_sub">On the locked screen</string>
     <string name="notify_intakes_off_note">Reminders of intakes are off in the settings</string>
     <string name="notify_open_settings">Open settings</string>
     <string name="notify_times_one">At %1$s</string>
