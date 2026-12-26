@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
+import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
@@ -104,7 +105,8 @@ class FoodOwnAppTest {
             day = { day -> flowFor(day) },
             previousDay = { _ -> null },
             addItem = { day, meal, item: FoodToLog ->
-                calls += "add:$meal:${item.foodRef}:${item.amount}:${item.name}"
+                calls += "add:$meal:${item.foodRef}:${item.amount}:${item.name}" +
+                    (item.unit?.let { ":$it" } ?: "")
                 if (failAddNext) {
                     failAddNext = false
                     throw IllegalStateException("Write failed")
@@ -123,6 +125,9 @@ class FoodOwnAppTest {
                     nutrients = item.nutrients,
                     totals = null,
                     createdAt = 1L,
+                    unit = item.unit,
+                    unitAmount = item.unitAmount,
+                    unitWeighted = item.unitWeighted,
                 )
                 flowFor(day).value = current.copy(entries = current.entries + created)
                 created.id
@@ -987,6 +992,94 @@ class FoodOwnAppTest {
             assertEquals("Добавлено в Обед: Салат, 100\u00A0г", h.messages.last())
             h.waitUntil { state.own == null }
             h.waitForText("Уже записано")
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun dishWithPartsCreatedFromMealIsAddedWithOnePartAndRetries(): Unit = withLocale(ru) {
+        val food = FakeOwn()
+        food.normsFlow.value = listOf(usualNorm)
+        food.mealListsFlow.value = listOf(usualMealList)
+        val state = FoodState(screen = FoodScreen.DIARY).apply { openAdd(today, "Обед") }
+        val h = Harness(food, state)
+        try {
+            h.waitForDesc("Поиск еды")
+            h.clickText("Своё блюдо")
+            h.waitForDesc("Название блюда")
+            h.setField("Название блюда", "Суп")
+            h.clickText("Продукт")
+            h.waitForDesc("Поиск продукта")
+            h.setField("Поиск продукта", "яйцо варёное")
+            h.clickClickableContaining("Яйцо варёное")
+            h.waitForDesc("Яйцо варёное, число")
+            h.clickChip("г")
+            assertEquals("50", h.fieldText("Яйцо варёное, число"))
+            h.setField("Готовый вес, число", "300")
+            h.setField("На сколько частей, число", "8")
+            food.failAddNext = true
+            h.clickText("Сохранить блюдо")
+            h.waitUntil { h.messages.isNotEmpty() }
+            assertEquals("Не удалось сохранить изменения", h.messages.last())
+            h.waitUntil { food.calls.size == 2 }
+            assertEquals("dish:1", state.own?.editId)
+            h.clickText("Сохранить блюдо")
+            h.waitUntil { state.own == null }
+            assertEquals(
+                listOf(
+                    "saveDish:Суп:3000:egg-boiled:500",
+                    "add:Обед:dish:1:375:Суп:PART",
+                    "add:Обед:dish:1:375:Суп:PART",
+                ),
+                food.calls,
+            )
+            assertEquals("Добавлено в Обед: Суп, 1 часть, 37,5\u00A0г", h.messages.last())
+            val entry = food.flowFor(today).value.entries.single()
+            assertEquals(375, entry.amount)
+            assertEquals(FoodUnitKind.PART, entry.unit)
+            assertEquals(375, entry.unitAmount)
+            assertTrue(entry.unitWeighted)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun dishWithPartsAndNoCookedWeightIsAddedAsOnePartWithoutGrams(): Unit = withLocale(ru) {
+        val food = FakeOwn()
+        food.normsFlow.value = listOf(usualNorm)
+        food.mealListsFlow.value = listOf(usualMealList)
+        val state = FoodState(screen = FoodScreen.DIARY).apply { openAdd(today, "Обед") }
+        val h = Harness(food, state)
+        try {
+            h.waitForDesc("Поиск еды")
+            h.clickText("Своё блюдо")
+            h.waitForDesc("Название блюда")
+            h.setField("Название блюда", "Суп")
+            h.clickText("Продукт")
+            h.waitForDesc("Поиск продукта")
+            h.setField("Поиск продукта", "яйцо варёное")
+            h.clickClickableContaining("Яйцо варёное")
+            h.waitForDesc("Яйцо варёное, число")
+            h.clickChip("г")
+            h.setField("Яйцо варёное, число", "400")
+            h.setField("На сколько частей, число", "8")
+            h.clickText("Сохранить блюдо")
+            h.waitUntil { state.own == null }
+            assertEquals(
+                listOf(
+                    "saveDish:Суп:null:egg-boiled:4000",
+                    "add:Обед:dish:1:500:Суп:PART",
+                ),
+                food.calls,
+            )
+            assertEquals("Добавлено в Обед: Суп, 1 часть", h.messages.last())
+            val entry = food.flowFor(today).value.entries.single()
+            assertEquals(500, entry.amount)
+            assertEquals(FoodUnitKind.PART, entry.unit)
+            assertEquals(500, entry.unitAmount)
+            assertFalse(entry.unitWeighted)
         } finally {
             h.close()
         }

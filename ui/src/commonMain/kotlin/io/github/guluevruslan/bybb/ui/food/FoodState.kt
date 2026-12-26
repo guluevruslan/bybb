@@ -1879,6 +1879,8 @@ private fun saveAmount(sheet: AmountSheet?): ArrayList<Any> {
         sheet.countText,
         sheet.dishServings ?: -1,
         sheet.dishCookedWeight ?: -1,
+        sheet.stalePart,
+        sheet.stalePartWeighted,
     )
 }
 
@@ -1953,6 +1955,8 @@ private fun restoreAmount(saved: List<*>?): AmountSheet? {
         countText = savedCountText,
         dishServings = intOrNull(saved.getOrNull(17)),
         dishCookedWeight = intOrNull(saved.getOrNull(18)),
+        stalePart = saved.getOrNull(19) as? Boolean ?: false,
+        stalePartWeighted = saved.getOrNull(20) as? Boolean ?: true,
     )
     if (unitKindName == "PORTION" || oldUnitTenths != null) {
         // An older saved sheet with portions reads as grams with the same weight.

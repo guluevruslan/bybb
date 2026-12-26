@@ -187,6 +187,10 @@ private fun wholeDishText(count: Int, language: String): String {
     }
 }
 
+/** The same share text with a capital first letter, for the big line of an amount sheet. */
+internal fun wholeDishTitle(count: Int, language: String): String =
+    wholeDishText(count, language).replaceFirstChar { it.uppercase() }
+
 /**
  * The amount of an entry: "110 г" in grams, "2 шт, 110 г" in a natural unit,
  * "1 часть, 375 г" for a dish part (or "1 часть" when its grams are not real),

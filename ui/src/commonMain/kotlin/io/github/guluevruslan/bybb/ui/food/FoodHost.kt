@@ -843,7 +843,9 @@ fun FoodHost(
         val sheet = state.amount ?: return
         val ref = sheet.ref ?: return
         val dish = dishes.firstOrNull { it.id == ref } ?: return
+        if (state.own != null) return
         val unitsByRef = allFoodEntries.associate { it.ref to it.units }
+        state.closeAmount()
         state.openOwnDishEdit(dish, language, unitsByRef)
     }
 

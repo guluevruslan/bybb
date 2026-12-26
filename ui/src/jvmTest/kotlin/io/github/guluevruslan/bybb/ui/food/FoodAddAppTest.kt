@@ -222,6 +222,13 @@ class FoodAddAppTest {
                 flowFor(toDay).value = current.copy(entries = current.entries + created)
                 created.map { it.id }
             },
+            updateDish = { dish, recalc, _ ->
+                calls += "updateDish:${dish.id}:${recalc.name}:${dish.name}"
+                maybeFail()
+                dishesFlow.value = dishesFlow.value.map {
+                    if (it.id == dish.id) dish.copy(archived = it.archived) else it
+                }
+            },
             mode = modeFlow,
             plainMeals = plainMealsFlow,
             norms = normsFlow,
@@ -922,7 +929,7 @@ class FoodAddAppTest {
             h.waitForText("Указать вес или части")
             h.clickText("Четверть")
             h.waitUntil { h.scene.dnodes().none { it.ddesc() == "Количество" && visible(it) } }
-            h.waitForText("75\u00A0г")
+            h.waitForText("Четверть блюда")
             h.clickText("Добавить")
             h.waitUntil { food.flowFor(today).value.entries.size == 1 }
             val entry = food.flowFor(today).value.entries.single()
@@ -935,6 +942,47 @@ class FoodAddAppTest {
             h.clickClickableContaining("Завтрак")
             h.waitForText("Салат")
             h.waitForText("четверть блюда")
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun dishWarningActionOpensEditorAndRestartsAfterSavingParts(): Unit = withLocale(ru) {
+        val food = FakeAdd()
+        food.normsFlow.value = listOf(usualNorm)
+        food.mealListsFlow.value = listOf(usualMealList)
+        val dish = Dish(
+            id = "dish:2",
+            name = "Салат",
+            totalWeight = null,
+            parts = listOf(
+                DishPart("egg-boiled", "Яйцо варёное", 3000, Nutrients(1550, 126, 106, 11)),
+            ),
+        )
+        food.dishesFlow.value = listOf(dish)
+        val state = FoodState(screen = FoodScreen.DIARY).apply {
+            openAdd(today, "Завтрак")
+            changeAddQuery("Салат")
+        }
+        val h = Harness(food, state)
+        try {
+            h.waitForDesc("Поиск еды")
+            h.clickClickableContaining("Салат")
+            h.waitForDesc("Количество")
+            h.waitForText("Указать вес или части")
+            h.clickText("Указать вес или части")
+            h.waitForDesc("Название блюда")
+            assertNull(state.amount)
+            h.setField("На сколько частей, число", "4")
+            h.clickText("Сохранить блюдо")
+            h.waitUntil { state.own == null }
+            assertEquals(listOf("updateDish:dish:2:NOT:Салат"), food.calls)
+            h.waitForTextContaining("1 часть")
+            h.clickClickableContaining("Салат")
+            h.waitForDesc("Количество")
+            assertEquals("1", h.fieldText("Количество"))
+            h.waitForText("1 из 4 частей")
         } finally {
             h.close()
         }

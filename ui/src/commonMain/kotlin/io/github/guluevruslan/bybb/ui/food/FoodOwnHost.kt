@@ -195,6 +195,7 @@ internal fun FoodOwnHost(
             scope.launch {
                 try {
                     val dish = ownDishFrom(current, values)
+                    val start = dishStartLog(dish)
                     val target = current.target
                     if (current.editId == null) {
                         val id = source.saveDish(dish)
@@ -208,11 +209,25 @@ internal fun FoodOwnHost(
                                     foodRef = id,
                                     name = dish.name,
                                     state = null,
-                                    amount = FoodLimits.DEFAULT_AMOUNT,
+                                    amount = start.amount,
                                     nutrients = nutrients,
+                                    unit = start.unit,
+                                    unitAmount = start.unitAmount,
+                                    unitWeighted = start.unitWeighted,
                                 ),
                             )
-                            onMessage(addedToMealText(target.meal, dish.name, FoodLimits.DEFAULT_AMOUNT, language))
+                            onMessage(
+                                addedToMealText(
+                                    target.meal,
+                                    dish.name,
+                                    start.amount,
+                                    language,
+                                    start.unit,
+                                    start.units,
+                                    start.unitAmount,
+                                    start.unitWeighted,
+                                ),
+                            )
                             state.changeAddQuery("")
                         }
                         state.closeOwn()
@@ -229,11 +244,25 @@ internal fun FoodOwnHost(
                                 foodRef = current.editId,
                                 name = dish.name,
                                 state = null,
-                                amount = FoodLimits.DEFAULT_AMOUNT,
+                                amount = start.amount,
                                 nutrients = nutrients,
+                                unit = start.unit,
+                                unitAmount = start.unitAmount,
+                                unitWeighted = start.unitWeighted,
                             ),
                         )
-                        onMessage(addedToMealText(target.meal, dish.name, FoodLimits.DEFAULT_AMOUNT, language))
+                        onMessage(
+                            addedToMealText(
+                                target.meal,
+                                dish.name,
+                                start.amount,
+                                language,
+                                start.unit,
+                                start.units,
+                                start.unitAmount,
+                                start.unitWeighted,
+                            ),
+                        )
                         state.changeAddQuery("")
                         state.closeOwn()
                     } else if (!ownNutrientsChanged(current, values.nutrients)) {

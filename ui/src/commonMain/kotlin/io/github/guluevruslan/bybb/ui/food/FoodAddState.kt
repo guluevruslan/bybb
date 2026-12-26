@@ -194,6 +194,8 @@ data class AmountSheet(
     val countText: String = "",
     val dishServings: Int? = null,
     val dishCookedWeight: Int? = null,
+    val stalePart: Boolean = false,
+    val stalePartWeighted: Boolean = true,
 ) {
     val isTotals: Boolean get() = totals != null
 
@@ -298,10 +300,13 @@ fun entryAmountSheet(
     val baseUnits = units.ifEmpty { listOf(FoodUnit.GRAM) }
     var safeUnits = baseUnits
     var safeKind = safeUnitKind(entry.unit, safeUnits)
+    var stalePart = false
     if ((entryKind == FoodUnitKind.PART || entryKind == FoodUnitKind.WHOLE) && safeKind == entryKind) {
         // An old entry keeps the weight of its unit at logging time.
         val old = entry.unitAmount?.takeIf { it in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT }
         if (old != null) {
+            val todayPart = baseUnits.firstOrNull { it.kind == entryKind }?.amount
+            stalePart = entryKind == FoodUnitKind.PART && todayPart != null && todayPart != old
             safeUnits = safeUnits.map { if (it.kind == entryKind) FoodUnit(entryKind, old) else it }
         }
     }
@@ -322,6 +327,8 @@ fun entryAmountSheet(
         countText = formatFoodCount(count, language),
         dishServings = dish?.servings,
         dishCookedWeight = dish?.cookedWeight,
+        stalePart = stalePart,
+        stalePartWeighted = entry.unitWeighted,
     )
 }
 

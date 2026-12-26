@@ -60,7 +60,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.food_already_recorded
 import io.github.guluevruslan.bybb.ui.generated.resources.food_calories
 import io.github.guluevruslan.bybb.ui.generated.resources.food_carbs
 import io.github.guluevruslan.bybb.ui.generated.resources.food_fat
-import io.github.guluevruslan.bybb.ui.generated.resources.food_found
 import io.github.guluevruslan.bybb.ui.generated.resources.food_meal_edit
 import io.github.guluevruslan.bybb.ui.generated.resources.food_nothing_found
 import io.github.guluevruslan.bybb.ui.generated.resources.food_only_macros

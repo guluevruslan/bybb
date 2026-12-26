@@ -205,6 +205,44 @@ private fun dishDefaultStart(dish: DishAmounts, units: List<FoodUnit>): FoodStar
     }
 }
 
+/** The first log of a dish just saved: its start amount, unit and the units of today. */
+data class DishStartLog(
+    val amount: Int,
+    val unit: FoodUnitKind?,
+    val unitAmount: Int?,
+    val unitWeighted: Boolean,
+    val units: List<FoodUnit>,
+)
+
+/** The default first log of [dish] added to a meal right after saving. */
+fun dishStartLog(dish: Dish): DishStartLog {
+    val servings = dish.servings?.takeIf { it in FoodLimits.MIN_SERVINGS..FoodLimits.MAX_SERVINGS }
+    val partsSum = dish.parts.sumOf { it.amount.toLong() }
+        .coerceAtMost(Int.MAX_VALUE.toLong())
+        .toInt()
+    val weight = dish.totalWeight ?: partsSum
+    val units = dishUnits(dish.totalWeight, partsSum, servings)
+    val start = dishDefaultStart(DishAmounts(dish.totalWeight, weight, servings), units)
+    val part = units.firstOrNull { it.kind == FoodUnitKind.PART }
+    return if (start.unit == FoodUnitKind.PART && part != null) {
+        DishStartLog(
+            amount = start.amount,
+            unit = FoodUnitKind.PART,
+            unitAmount = part.amount,
+            unitWeighted = dish.totalWeight != null,
+            units = units,
+        )
+    } else {
+        DishStartLog(
+            amount = FoodLimits.DEFAULT_AMOUNT,
+            unit = null,
+            unitAmount = null,
+            unitWeighted = true,
+            units = units,
+        )
+    }
+}
+
 /**
  * The amount and unit a food starts with: the latest entry in a meal of [kind], otherwise
  * the latest entry in any meal, otherwise [startAmount] of [units] in grams.
@@ -569,7 +607,8 @@ private fun partChipLabel(sheet: AmountSheet, language: String): String {
     val ru = isRussian(language)
     val label = if (ru) "часть" else "part"
     val part = sheet.units.firstOrNull { it.kind == FoodUnitKind.PART }
-    return if (sheet.dishCookedWeight != null && part != null) {
+    val weighted = if (sheet.stalePart) sheet.stalePartWeighted else sheet.dishCookedWeight != null
+    return if (weighted && part != null) {
         "$label, ${gramsText(part.amount, language)}"
     } else {
         label
@@ -578,10 +617,21 @@ private fun partChipLabel(sheet: AmountSheet, language: String): String {
 
 private fun partCountWord(servings: Int, language: String): String {
     if (!isRussian(language)) return if (servings == 1) "part" else "parts"
-    return if (servings == 1) "части" else "частей"
+    return if (servings % 10 == 1 && servings % 100 != 11) "части" else "частей"
 }
 
 private fun partHint(sheet: AmountSheet, amount: Int, language: String): String {
+    if (sheet.stalePart) {
+        val part = sheet.units.firstOrNull { it.kind == FoodUnitKind.PART } ?: return ""
+        return foodAmountText(
+            amount = amount,
+            unitKind = FoodUnitKind.PART,
+            units = sheet.units,
+            language = language,
+            unitAmount = part.amount,
+            unitWeighted = sheet.stalePartWeighted,
+        )
+    }
     val count = sheet.parsedCount() ?: return ""
     val servings = sheet.dishServings ?: return amountHint(sheet.unit(), amount, language)
     val ru = isRussian(language)
@@ -729,7 +779,11 @@ fun amountView(sheet: AmountSheet, hasNorm: Boolean, language: String): AmountVi
         canConfirm = !isTotals && amount != null && (count ?: 0) > 0,
         isTotals = isTotals,
         showStepper = !isShare,
-        shareWeightText = if (isShare && amount != null) gramsText(amount, language) else "",
+        shareWeightText = if (isShare && amount != null) {
+            wholeDishTitle(parseFoodCount(sheet.countText) ?: 0, language)
+        } else {
+            ""
+        },
         warningText = warningText,
         editDishText = if (warningText != null) {
             if (ru) "Указать вес или части" else "Enter weight or parts"

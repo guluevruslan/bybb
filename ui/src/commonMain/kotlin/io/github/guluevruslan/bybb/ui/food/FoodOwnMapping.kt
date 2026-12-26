@@ -742,8 +742,10 @@ fun addedToMealText(
     language: String,
     unitKind: FoodUnitKind? = null,
     units: List<FoodUnit> = emptyList(),
+    unitAmount: Int? = null,
+    unitWeighted: Boolean = true,
 ): String {
-    val amountText = foodAmountText(amount, unitKind, units, language)
+    val amountText = foodAmountText(amount, unitKind, units, language, unitAmount, unitWeighted)
     return if (isRussian(language)) {
         "Добавлено в $meal: $displayName, $amountText"
     } else {
