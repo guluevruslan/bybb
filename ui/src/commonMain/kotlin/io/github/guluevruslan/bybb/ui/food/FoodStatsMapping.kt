@@ -76,7 +76,6 @@ fun totalsEntries(
     todayChoice: DayChoice?,
     norms: List<Norm>,
     isTraining: (LocalDate) -> Boolean,
-    counting: Boolean,
 ): List<DayFood> {
     val byDay = sums.associateBy { it.day }
     val result = mutableListOf<DayFood>()
@@ -103,7 +102,6 @@ fun totalsEntries(
                         saved = null,
                         norms = norms,
                         isTraining = isTraining,
-                        counting = counting,
                     ),
                 )
                 if (eaten != Eaten.ZERO || norm != null) {
@@ -119,7 +117,6 @@ fun totalsEntries(
                         saved = null,
                         norms = norms,
                         isTraining = isTraining,
-                        counting = counting,
                     ),
                 )
                 if (norm != null) {

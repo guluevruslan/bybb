@@ -222,9 +222,6 @@ interface FoodDao {
     @Query("SELECT * FROM food_day WHERE day = :day")
     suspend fun dayRowNow(day: Int): FoodDayEntity?
 
-    @Query("SELECT value FROM setting WHERE `key` = :key")
-    suspend fun settingValue(key: String): String?
-
     @Query("SELECT * FROM food_day WHERE day BETWEEN :from AND :to AND saved = 1 ORDER BY day")
     fun savedDaysBetween(from: Int, to: Int): Flow<List<FoodDayEntity>>
 
@@ -266,19 +263,14 @@ interface FoodDao {
     ) {
         val row = dayRowNow(dayEpoch) ?: FoodDayEntity(day = dayEpoch)
         val updated = if (dayEpoch < todayEpoch) {
-            val counting = settingValue(FoodSettingKeys.MODE) != FoodMode.PLAIN.name
             val snapshot: SavedNorm? = when (val parsed = choiceFromStored(choice)) {
                 is DayChoice.Norm -> choiceNormById(parsed.id)?.toSavedNormOrNull()
                 DayChoice.WithoutNorm -> null
                 null -> {
-                    if (!counting) {
-                        null
-                    } else {
-                        val dates = choiceDates().groupBy({ it.normId }, { it.toLocalDate() })
-                        val norms = choiceNorms().mapNotNull { entity -> entity.toNorm(dates[entity.id].orEmpty()) }
-                        val day = LocalDate.fromEpochDays(dayEpoch)
-                        ownerOf(norms, day, isTraining)?.let { SavedNorm(it.name, it.color, it.macros) }
-                    }
+                    val dates = choiceDates().groupBy({ it.normId }, { it.toLocalDate() })
+                    val norms = choiceNorms().mapNotNull { entity -> entity.toNorm(dates[entity.id].orEmpty()) }
+                    val day = LocalDate.fromEpochDays(dayEpoch)
+                    ownerOf(norms, day, isTraining)?.let { SavedNorm(it.name, it.color, it.macros) }
                 }
             }
             row.copy(

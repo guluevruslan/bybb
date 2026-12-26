@@ -522,7 +522,7 @@ class NormRepositoryTest {
     }
 
     @Test
-    fun switchingTheModeFreezesWithTheModeBeforeTheChange() = runTest {
+    fun modeIsOnlyTheFirstSetupMarkAndDoesNotChangeCounting() = runTest {
         val db = open()
         try {
             val repo = NormRepository(db, today = { today })
@@ -539,9 +539,10 @@ class NormRepositoryTest {
             food.add(yesterday, "Breakfast", entry)
             food.add(twoDaysAgo, "Breakfast", entry)
 
-            // NORM (or not set yet) counts the owner; leaving it keeps yesterday's norm.
+            // The stored mode is only the mark that the first setup is done.
             repo.setMode(FoodMode.PLAIN)
 
+            assertEquals(FoodMode.PLAIN, repo.mode.first())
             assertEquals(
                 SavedDay.WithNorm(SavedNorm("Main", 0x1F3FD6, macros)),
                 food.day(yesterday).first().saved,
@@ -556,17 +557,18 @@ class NormRepositoryTest {
     }
 
     @Test
-    fun switchingFromPlainToNormFreezesYesterdayAsNoNorm() = runTest {
+    fun storedPlainWithNormsCountsByTheirSchedule() = runTest {
         val db = open()
         try {
             val repo = NormRepository(db, today = { today })
             val food = FoodRepository(db, today = { today })
             val listId = repo.mainMeals()
+            val macros = Macros(100, 50, 100)
             repo.setMode(FoodMode.PLAIN)
             repo.saveNorm(
                 name = "Main",
                 color = 0x1F3FD6,
-                macros = Macros(100, 50, 100),
+                macros = macros,
                 mealListId = listId,
                 days = NormDays.EveryDay,
             )
@@ -574,32 +576,106 @@ class NormRepositoryTest {
 
             repo.setMode(FoodMode.NORM)
 
-            assertEquals(SavedDay.NoNorm, food.day(yesterday).first().saved)
+            assertEquals(
+                SavedDay.WithNorm(SavedNorm("Main", 0x1F3FD6, macros)),
+                food.day(yesterday).first().saved,
+            )
         } finally {
             db.close()
         }
     }
 
     @Test
-    fun plainModeSetChoiceNullSavesNoNormForPastDay() = runTest {
+    fun choiceNullOnPastDaySavesTheOwnerEvenInStoredPlainMode() = runTest {
         val db = open()
         try {
             val repo = NormRepository(db, today = { today })
             val food = FoodRepository(db, today = { today })
             val listId = repo.mainMeals()
+            val macros = Macros(100, 50, 100)
             repo.setMode(FoodMode.PLAIN)
             repo.saveNorm(
                 name = "Main",
                 color = 0x1F3FD6,
-                macros = Macros(100, 50, 100),
+                macros = macros,
                 mealListId = listId,
                 days = NormDays.EveryDay,
             )
 
             food.setChoice(yesterday, null)
 
-            assertEquals(SavedDay.NoNorm, food.day(yesterday).first().saved)
+            assertEquals(
+                SavedDay.WithNorm(SavedNorm("Main", 0x1F3FD6, macros)),
+                food.day(yesterday).first().saved,
+            )
             assertNull(food.day(yesterday).first().choice)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun firstNormWorksAtOnceEvenAfterThePlainSetup() = runTest {
+        val db = open()
+        try {
+            var now = today
+            val repo = NormRepository(db, today = { now })
+            val food = FoodRepository(db, today = { now })
+            val listId = repo.mainMeals()
+            val macros = Macros(100, 50, 100)
+            repo.setMode(FoodMode.PLAIN)
+            repo.saveNorm(
+                name = "Main",
+                color = 0x1F3FD6,
+                macros = macros,
+                mealListId = listId,
+                days = NormDays.EveryDay,
+            )
+            food.add(today, "Breakfast", entry)
+
+            // The stored PLAIN mode does not stop the first norm from counting today.
+            now = tomorrow
+            repo.freezePastDays()
+
+            assertEquals(
+                SavedDay.WithNorm(SavedNorm("Main", 0x1F3FD6, macros)),
+                food.day(today).first().saved,
+            )
+            assertEquals(FoodMode.PLAIN, repo.mode.first())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun deletingTheLastNormLeavesThePastAndClearsToday() = runTest {
+        val db = open()
+        try {
+            val repo = NormRepository(db, today = { today })
+            val food = FoodRepository(db, today = { today })
+            val listId = repo.mainMeals()
+            val macros = Macros(100, 50, 100)
+            val id = repo.saveNorm(
+                name = "Main",
+                color = 0x1F3FD6,
+                macros = macros,
+                mealListId = listId,
+                days = NormDays.EveryDay,
+            )
+            food.add(yesterday, "Breakfast", entry)
+            food.add(today, "Breakfast", entry)
+            repo.freezePastDays()
+            food.setChoice(today, DayChoice.Norm(id))
+
+            repo.deleteNorm(id)
+
+            assertTrue(repo.norms.first().isEmpty())
+            assertEquals(
+                SavedDay.WithNorm(SavedNorm("Main", 0x1F3FD6, macros)),
+                food.day(yesterday).first().saved,
+            )
+            assertNull(food.day(today).first().choice)
+            assertNull(food.day(today).first().saved)
         } finally {
             db.close()
         }

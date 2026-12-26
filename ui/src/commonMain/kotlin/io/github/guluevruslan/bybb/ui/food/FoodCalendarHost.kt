@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -44,7 +47,6 @@ import io.github.guluevruslan.bybb.core.food.DayChoice
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.history.monthGrid
 import io.github.guluevruslan.bybb.data.FoodDaySum
-import io.github.guluevruslan.bybb.data.FoodMode
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.MonthArrow
 import io.github.guluevruslan.bybb.ui.components.TextAction
@@ -193,20 +195,6 @@ internal fun FoodCalendarHost(
             onMessage(saveFailed)
         }
     }
-    var modeLoaded by remember(source) { mutableStateOf(false) }
-    var counting by remember(source) { mutableStateOf(false) }
-    LaunchedEffect(source) {
-        try {
-            source.mode.collect { mode ->
-                counting = mode == FoodMode.NORM
-                modeLoaded = true
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            onMessage(saveFailed)
-        }
-    }
     var todayLoaded by remember(source) { mutableStateOf(false) }
     var todayChoice by remember { mutableStateOf<DayChoice?>(null) }
     LaunchedEffect(source, today) {
@@ -221,10 +209,9 @@ internal fun FoodCalendarHost(
             onMessage(saveFailed)
         }
     }
-    val ready = loadedMonth == month && normsLoaded && trainingLoaded && modeLoaded &&
-        todayLoaded
+    val ready = loadedMonth == month && normsLoaded && trainingLoaded && todayLoaded
     val view = if (ready) {
-        val data = remember(month, sums, today, todayChoice, norms, trainingDays, counting) {
+        val data = remember(month, sums, today, todayChoice, norms, trainingDays) {
             calendarData(
                 month = month,
                 today = today,
@@ -232,7 +219,6 @@ internal fun FoodCalendarHost(
                 todayChoice = todayChoice,
                 norms = norms,
                 isTraining = trainingDays,
-                counting = counting,
             )
         }
         remember(data, today, state.foodCalendar.selectedDay, language) {
@@ -337,7 +323,7 @@ internal fun FoodCalendarHost(
                 }
             }
         }
-        CalendarLegend(dark = dark)
+        CalendarLegend(dark = dark, norms = view?.normLegend.orEmpty())
         view?.card?.let { card ->
             OpenDayCard(
                 title = card.title,
@@ -395,6 +381,7 @@ private fun CalendarDayCell(
         colors.text
     }
     val shape = RoundedCornerShape(12.dp)
+    val secondaryHeight = with(LocalDensity.current) { (11.sp * 1.2f).toDp() }
     val clickable = if (enabled) {
         Modifier.clickable(role = Role.Button, onClick = onClick)
     } else {
@@ -403,7 +390,7 @@ private fun CalendarDayCell(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .heightIn(min = 52.dp)
             .clip(shape)
             .background(background)
             .border(
@@ -433,17 +420,60 @@ private fun CalendarDayCell(
                 fontWeight = FontWeight.W600,
                 typographyBody = true,
             )
-            if (cell.secondaryText.isNotEmpty()) {
-                FittedLine(
-                    text = cell.secondaryText,
-                    color = secondaryColor,
-                    maxSize = 11.sp,
-                    minSize = 6.sp,
-                    fontWeight = FontWeight.W500,
-                    typographyBody = true,
-                )
+            Box(
+                modifier = Modifier.fillMaxWidth().height(secondaryHeight),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (cell.secondaryText.isNotEmpty()) {
+                    FittedLine(
+                        text = cell.secondaryText,
+                        color = secondaryColor,
+                        maxSize = 11.sp,
+                        minSize = 6.sp,
+                        fontWeight = FontWeight.W500,
+                        typographyBody = true,
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier.height(12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                val norm = cell.norm
+                if (norm != null) {
+                    NormDot(color = normRgb(norm.color))
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun NormDot(color: Color) {
+    Box(
+        modifier = Modifier
+            .size(12.dp)
+            .background(Color.White, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(9.dp)
+                .background(color, CircleShape),
+        )
+    }
+}
+
+@Composable
+private fun LegendNormDot(color: Color, dark: Boolean) {
+    if (dark) {
+        NormDot(color = color)
+    } else {
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .background(color, CircleShape),
+        )
     }
 }
 
@@ -497,7 +527,7 @@ private fun FittedLine(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CalendarLegend(dark: Boolean) {
+private fun CalendarLegend(dark: Boolean, norms: List<CalendarNorm>) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     val style = TextStyle(
@@ -506,26 +536,45 @@ private fun CalendarLegend(dark: Boolean) {
         fontSize = 14.sp,
         lineHeight = 19.sp,
     )
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        LegendSwatch(
-            color = if (dark) CalendarWithinDark else CalendarWithinLight,
-            text = stringResource(Res.string.food_calendar_legend_within),
-            style = style,
-        )
-        LegendSwatch(
-            color = if (dark) CalendarAboveDark else CalendarAboveLight,
-            text = stringResource(Res.string.food_calendar_legend_above),
-            style = style,
-        )
-        LegendSwatch(
-            color = if (dark) CalendarBelowDark else CalendarBelowLight,
-            text = stringResource(Res.string.food_calendar_legend_below),
-            style = style,
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            LegendSwatch(
+                color = if (dark) CalendarWithinDark else CalendarWithinLight,
+                text = stringResource(Res.string.food_calendar_legend_within),
+                style = style,
+            )
+            LegendSwatch(
+                color = if (dark) CalendarAboveDark else CalendarAboveLight,
+                text = stringResource(Res.string.food_calendar_legend_above),
+                style = style,
+            )
+            LegendSwatch(
+                color = if (dark) CalendarBelowDark else CalendarBelowLight,
+                text = stringResource(Res.string.food_calendar_legend_below),
+                style = style,
+            )
+        }
+        if (norms.isNotEmpty()) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                norms.forEach { norm ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        LegendNormDot(color = normRgb(norm.color), dark = dark)
+                        Text(text = norm.name, style = style, color = colors.text)
+                    }
+                }
+            }
+        }
     }
 }
 

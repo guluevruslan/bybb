@@ -22,14 +22,7 @@ enum class NormOrigin {
     SETUP,
     SETUP_CHECK,
     SETTINGS,
-    PICK,
     DAY,
-}
-
-/** Where the norm picker sheet was opened: the first entry or the settings. */
-enum class NormPickFrom {
-    FIRST,
-    SETTINGS,
 }
 
 /** Where the meal list editor returns after it closes. */
@@ -92,12 +85,8 @@ data class MealListEditorState(
     val unsavedAsk: Boolean = false,
 )
 
-/** The saved state of the norms, meal lists, setup and the picker sheet. */
+/** The saved state of the norms, meal lists and setup. */
 data class NormUi(
-    val pickOpen: Boolean = false,
-    val pickFrom: NormPickFrom = NormPickFrom.FIRST,
-    val pickChoice: String? = null,
-    val pickNormSaved: Boolean = false,
     val setupFromSettings: Boolean = false,
     val editor: NormEditorState? = null,
     val mealEditor: MealListEditorState? = null,
@@ -461,7 +450,11 @@ private fun saveNormEditor(editor: NormEditorState?): ArrayList<Any> {
 private fun restoreNormEditor(value: Any?): NormEditorState? {
     val raw = value as? List<*> ?: return null
     if (raw.size < 13) return null
-    val origin = NormOrigin.entries.firstOrNull { it.name == raw[1] as? String } ?: return null
+    val origin = when (raw[1] as? String) {
+        // An editor opened from the removed norm picker returns to the settings.
+        "PICK" -> NormOrigin.SETTINGS
+        else -> NormOrigin.entries.firstOrNull { it.name == raw[1] as? String } ?: return null
+    }
     val color = raw[3] as? Int ?: return null
     val days = restoreNormDays(raw[8]) ?: return null
     val baseline = restoreBaseline(raw[9]) ?: return null
@@ -558,10 +551,11 @@ private fun restoreMealEditor(value: Any?): MealListEditorState? {
 }
 
 internal fun saveNormUi(ui: NormUi): ArrayList<Any> = arrayListOf(
-    ui.pickOpen,
-    ui.pickFrom.name,
-    ui.pickChoice ?: "",
-    ui.pickNormSaved,
+    // The four places of the removed norm picker sheet stay as placeholders.
+    false,
+    "",
+    "",
+    false,
     ui.setupFromSettings,
     saveNormEditor(ui.editor),
     saveMealEditor(ui.mealEditor),
@@ -570,13 +564,8 @@ internal fun saveNormUi(ui: NormUi): ArrayList<Any> = arrayListOf(
 internal fun restoreNormUi(value: Any?): NormUi {
     val raw = value as? List<*> ?: return NormUi()
     if (raw.size < 7) return NormUi()
-    val pickFrom = NormPickFrom.entries.firstOrNull { it.name == raw[1] as? String }
-        ?: NormPickFrom.FIRST
+    // An older list with an open norm picker sheet restores as closed.
     return NormUi(
-        pickOpen = raw[0] as? Boolean ?: false,
-        pickFrom = pickFrom,
-        pickChoice = (raw[2] as? String)?.takeIf { it.isNotEmpty() },
-        pickNormSaved = raw[3] as? Boolean ?: false,
         setupFromSettings = raw[4] as? Boolean ?: false,
         editor = restoreNormEditor(raw[5]),
         mealEditor = restoreMealEditor(raw[6]),

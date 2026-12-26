@@ -5,7 +5,6 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.food.Macros
@@ -219,6 +218,7 @@ class FoodNormAppTest {
         val food: FakeNorm = FakeNorm(),
         val state: FoodState = FoodState(),
         height: Int = 2200,
+        val language: String = "ru",
     ) {
         val clock = Clock()
         val messages = mutableListOf<String>()
@@ -231,7 +231,7 @@ class FoodNormAppTest {
                         state = state,
                         source = food.source,
                         actions = foodActionsFor(food.source),
-                        language = "ru",
+                        language = language,
                         today = today,
                         onMessage = { messages += it },
                         onWorkouts = {},
@@ -536,89 +536,28 @@ class FoodNormAppTest {
     }
 
     @Test
-    fun pickerSheetOffersDaysOneForEveryDayOrNewNorm(): Unit = withLocale(ru) {
-        // All by their days: only the mode is written.
-        val allFood = FakeNorm(initialNorms = listOf(usual, carbs), initialLists = listOf(usualMeals, twoLunches))
-        val allState = FoodState()
-        val h1 = Harness(allFood, allState)
+    fun firstScreenWithExistingNormsOpensTheDiaryByTheirDays(): Unit = withLocale(ru) {
+        val food = FakeNorm(initialNorms = listOf(usual, carbs), initialLists = listOf(usualMeals, twoLunches))
+        val state = FoodState()
+        val h = Harness(food, state)
         try {
-            h1.waitForText("Как вести дневник?")
-            h1.clickClickableContaining("С нормой")
-            h1.waitForText("У вас уже есть нормы")
-            assertTrue(allState.normUi.pickOpen)
-            h1.waitForTextContaining("Все, по своим дням")
-            h1.waitForTextContaining("2\u00A0110\u00A0ккал, на каждый день")
-            h1.clickText("Продолжить")
-            h1.waitUntil { allState.screen == FoodScreen.DIARY && allFood.modeFlow.value == FoodMode.NORM }
-            assertEquals(listOf("mode:NORM"), allFood.calls)
-            assertFalse(allState.normUi.pickOpen)
+            h.waitForText("Как вести дневник?")
+            h.clickClickableContaining("С нормой")
+            h.waitUntil { state.screen == FoodScreen.DIARY && food.modeFlow.value == FoodMode.NORM }
+            assertEquals(listOf("mode:NORM"), food.calls)
+            h.clock.settle(h.scene)
+            h.waitForDesc("Тип дня: Обычная, изменить")
+            assertFalse(h.hasText("У вас уже есть нормы"))
         } finally {
-            h1.close()
-        }
-
-        // One norm for every day, with a retry that does not write the norm twice.
-        val oneFood = FakeNorm(initialNorms = listOf(usual, carbs), initialLists = listOf(usualMeals, twoLunches))
-        val oneState = FoodState()
-        val h2 = Harness(oneFood, oneState)
-        try {
-            h2.waitForText("Как вести дневник?")
-            h2.clickClickableContaining("С нормой")
-            h2.waitForText("У вас уже есть нормы")
-            h2.clickClickableContaining("Высокие углеводы")
-            oneFood.failModeNext = true
-            h2.clickText("Продолжить")
-            h2.waitUntil { h2.messages.isNotEmpty() }
-            assertEquals("Не удалось сохранить изменения", h2.messages.last())
-            assertTrue(oneState.normUi.pickOpen)
-            assertTrue(oneState.normUi.pickNormSaved)
-            assertEquals(
-                "saveNorm:n2:Высокие углеводы:${0xFFC61A}:140/55/320:ml2:EVERY_DAY:true",
-                oneFood.calls.first(),
-            )
-            assertEquals(listOf("saveNorm:n2:Высокие углеводы:${0xFFC61A}:140/55/320:ml2:EVERY_DAY:true", "mode:NORM"), oneFood.calls)
-
-            h2.clock.settle(h2.scene)
-            h2.clickText("Продолжить")
-            h2.waitUntil { oneState.screen == FoodScreen.DIARY && oneFood.modeFlow.value == FoodMode.NORM }
-            assertEquals(3, oneFood.calls.size)
-            assertEquals(1, oneFood.calls.count { it.startsWith("saveNorm") })
-            assertEquals(NormDays.EveryDay, oneFood.normsFlow.value.first { it.id == "n2" }.days)
-        } finally {
-            h2.close()
-        }
-
-        // A new norm from the sheet is selected and made the norm of every day.
-        val newFood = FakeNorm(initialNorms = listOf(usual), initialLists = listOf(usualMeals))
-        val newState = FoodState()
-        val h3 = Harness(newFood, newState)
-        try {
-            h3.waitForText("Как вести дневник?")
-            h3.clickClickableContaining("С нормой")
-            h3.waitForText("У вас уже есть нормы")
-            h3.clickText("Новая норма")
-            h3.waitForDesc("Название нормы")
-            assertEquals(NormOrigin.PICK, newState.normUi.editor?.origin)
-            assertEquals(NormDays.None, newState.normUi.editor?.days)
-            fillNorm(h3, name = "Моя норма")
-            h3.clickText("Сохранить")
-            h3.waitUntil { newState.screen == FoodScreen.FIRST && newState.normUi.pickOpen }
-            val newId = newState.normUi.pickChoice
-            assertNotNull(newId)
-            h3.clock.settle(h3.scene)
-            h3.waitForTextContaining("Моя норма")
-            h3.clickText("Продолжить")
-            h3.waitUntil { newState.screen == FoodScreen.DIARY && newFood.modeFlow.value == FoodMode.NORM }
-            assertEquals(NormDays.EveryDay, newFood.normsFlow.value.first { it.id == newId }.days)
-        } finally {
-            h3.close()
+            h.close()
         }
     }
 
     @Test
-    fun settingsShowsNormsMealListsOwnFoodAndTheSwitch(): Unit = withLocale(ru) {
+    fun settingsShowsNormsMealListsAndOwnFoodWithoutTheSwitch(): Unit = withLocale(ru) {
         val curd = OwnProduct("own:1", "Творог домашний", Nutrients(1490, 140, 90, 30))
         val food = FakeNorm(
-            initialMode = FoodMode.NORM,
+            initialMode = FoodMode.PLAIN,
             initialNorms = listOf(usual, carbs, fat),
             initialLists = listOf(usualMeals, twoLunches),
             initialProducts = listOf(curd),
@@ -631,44 +570,106 @@ class FoodNormAppTest {
             h.waitForTextContaining("2\u00A0335\u00A0ккал, «Два обеда», Пн, Ср")
             h.waitForTextContaining("2\u00A0025\u00A0ккал, «Обычный», Сб, Вс")
             h.waitForTextContaining("Завтрак, Обед, Второй обед, Ужин, Перекус")
+            h.waitForText("В дни без нормы Завтрак, Обед, Ужин, Перекус")
             h.waitForText("Новая норма")
             h.waitForText("Новый список")
             h.waitForTextContaining("Всего: 1")
             h.waitForTextContaining("Творог домашний")
-            h.waitForText("Считать по норме")
-
-            // Turning counting off writes the plain mode.
-            h.clock.settle(h.scene)
-            val switchNode = sceneSwitch(h.scene, "Считать по норме")
-            h.clickNode(switchNode)
-            h.waitUntil { food.modeFlow.value == FoodMode.PLAIN }
-            h.clock.settle(h.scene)
-            h.waitForTextContaining("Приёмы пищи")
-
-            // Turning it on again with norms offers the picker over the settings.
-            h.clock.settle(h.scene)
-            h.clickNode(sceneSwitch(h.scene, "Считать по норме"))
-            h.waitForText("У вас уже есть нормы")
-            assertEquals(FoodScreen.SETTINGS, state.screen)
-            h.clickText("Продолжить")
-            h.waitUntil {
-                food.modeFlow.value == FoodMode.NORM && !state.normUi.pickOpen
-            }
-            h.clock.settle(h.scene)
-            assertEquals(FoodScreen.SETTINGS, state.screen)
-            assertEquals(listOf("mode:PLAIN", "mode:NORM"), food.calls)
+            assertFalse(h.hasTextContaining("Считать по норме"))
+            assertFalse(h.hasTextContaining("Норм нет, дневник показывает только съеденное."))
+            assertTrue(state.back())
+            assertEquals(FoodScreen.DIARY, state.screen)
         } finally {
             h.close()
         }
     }
 
-    private fun sceneSwitch(scene: ImageComposeScene, title: String): SemanticsNode =
-        scene.dnodes().firstOrNull {
-            it.dtext().contains(title) &&
-                SemanticsProperties.Role in it.config &&
-                it.config[SemanticsProperties.Role] == Role.Switch &&
-                visible(it)
-        } ?: error("Switch '$title' was not found")
+    @Test
+    fun settingsWithoutNormsShowsTheEveryDayMealsAndNoSwitch(): Unit = withLocale(ru) {
+        val food = FakeNorm(initialMode = FoodMode.PLAIN)
+        val state = FoodState(screen = FoodScreen.SETTINGS)
+        val h = Harness(food, state)
+        try {
+            h.waitForText("Настройка питания")
+            h.waitForText("Норм нет, дневник показывает только съеденное.")
+            h.waitForText("Каждый день Завтрак, Обед, Ужин, Перекус")
+            h.waitForText("Новая норма")
+            assertFalse(h.hasTextContaining("Новый список"))
+            assertFalse(h.hasTextContaining("В дни без нормы"))
+            assertFalse(h.hasTextContaining("Считать по норме"))
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun switchIsGoneInEnglishSettings(): Unit = withLocale(Locale.ENGLISH) {
+        val food = FakeNorm(initialMode = FoodMode.PLAIN)
+        food.plainMealsFlow.value = listOf("Breakfast", "Lunch", "Dinner", "Snack")
+        val state = FoodState(screen = FoodScreen.SETTINGS)
+        val h = Harness(food, state, language = "en")
+        try {
+            h.waitForText("Nutrition settings")
+            h.waitForText("No norms, the diary shows only what was eaten.")
+            h.waitForText("Every day Breakfast, Lunch, Dinner, Snack")
+            h.waitForText("New norm")
+            assertFalse(h.hasTextContaining("Count by norm"))
+            assertFalse(h.hasTextContaining("New list"))
+            assertFalse(h.hasTextContaining("On days without a norm"))
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun firstNormFromSettingsWorksAtOnceAndDeletingItShowsOnlyEaten(): Unit = withLocale(ru) {
+        val food = FakeNorm(initialMode = FoodMode.PLAIN)
+        val state = FoodState(screen = FoodScreen.SETTINGS)
+        val h = Harness(food, state)
+        try {
+            h.waitForText("Настройка питания")
+            h.waitForText("Норм нет, дневник показывает только съеденное.")
+            h.clickText("Новая норма")
+            h.waitForDesc("Название нормы")
+            assertEquals(NormOrigin.SETTINGS, state.normUi.editor?.origin)
+            assertEquals(NormDays.EveryDay, state.normUi.editor?.days)
+            fillNorm(h)
+            h.clickText("Сохранить")
+            h.waitUntil { state.screen == FoodScreen.SETTINGS && food.normsFlow.value.size == 1 }
+            h.clock.settle(h.scene)
+            h.waitForTextContaining("2\u00A0110\u00A0ккал, «Обычный», каждый день")
+            assertFalse(h.hasText("У вас уже есть нормы"))
+            assertEquals(1, food.calls.count { it.startsWith("saveNorm") })
+
+            // Back to the diary: today is counted by the new norm at once.
+            assertTrue(state.back())
+            h.waitUntil { state.screen == FoodScreen.DIARY }
+            h.clock.settle(h.scene)
+            h.waitForDesc("Тип дня: Обычная, изменить")
+            h.waitForText("Осталось")
+
+            // Delete the last norm: the diary shows only what was eaten.
+            state.showSettings()
+            h.clock.settle(h.scene)
+            h.waitForText("Настройка питания")
+            h.clickClickableContaining("Обычная")
+            h.waitForDesc("Название нормы")
+            h.clickText("Удалить норму")
+            h.waitForText("Удалить норму «Обычная»?")
+            h.clickText("Удалить")
+            h.waitUntil { state.screen == FoodScreen.SETTINGS && food.normsFlow.value.isEmpty() }
+            h.clock.settle(h.scene)
+            h.waitForText("Норм нет, дневник показывает только съеденное.")
+            assertTrue(state.back())
+            h.waitUntil { state.screen == FoodScreen.DIARY }
+            h.clock.settle(h.scene)
+            h.waitForText("Съедено")
+            h.waitForDesc("Тип дня: Без нормы, изменить")
+            assertFalse(h.hasText("Осталось"))
+        } finally {
+            h.close()
+        }
+    }
 
     @Test
     fun confirmIsDisabledWithoutAnyNorm(): Unit = withLocale(ru) {
@@ -969,7 +970,7 @@ class FoodNormAppTest {
                 ScheduleDraft(ScheduleOptionKind.WEEKDAYS, weekdays = setOf(DayOfWeek.FRIDAY)),
                 restored.normUi.editor?.scheduleDraft,
             )
-            h.waitForText("Расписание")
+            h.waitForText("Когда действует норма")
             assertTrue(restored.back())
             h.clock.settle(h.scene)
             assertFalse(assertNotNull(restored.normUi.editor).scheduleSheet)
@@ -1003,31 +1004,31 @@ class FoodNormAppTest {
             h2.close()
         }
 
-        // The picker sheet open with a chosen norm.
-        val pickState = FoodState().apply {
-            openPickNorm(fromSettings = false)
-            selectPickNorm("n1")
+        // The picker sheet is gone: an older saved state with it restores closed.
+        val legacy = FoodState(screen = FoodScreen.SETTINGS)
+        val savedLegacy = with(FoodState.Saver) {
+            with(SaverScope { true }) { save(legacy) }
         }
-        val savedPick = with(FoodState.Saver) {
-            with(SaverScope { true }) { save(pickState) }
-        }
-        val restoredPick = assertNotNull(FoodState.Saver.restore(assertNotNull(savedPick)))
-        val h3 = Harness(food, restoredPick)
+        val legacyValues = ArrayList<Any?>(assertNotNull(savedLegacy as? List<*>))
+        val legacyNormUi = ArrayList(legacyValues[20] as List<*>)
+        legacyNormUi[0] = true
+        legacyNormUi[1] = "SETTINGS"
+        legacyNormUi[2] = "n1"
+        legacyNormUi[3] = true
+        legacyValues[20] = legacyNormUi
+        val restoredLegacy = FoodState.restore(legacyValues)
+        assertEquals(FoodScreen.SETTINGS, restoredLegacy.screen)
+        assertEquals(NormUi(), restoredLegacy.normUi)
+        val hLegacy = Harness(food, restoredLegacy)
         try {
-            h3.waitForText("У вас уже есть нормы")
-            assertTrue(restoredPick.normUi.pickOpen)
-            assertEquals("n1", restoredPick.normUi.pickChoice)
-            assertFalse(restoredPick.normUi.pickNormSaved)
-            h3.clickText("Продолжить")
-            h3.waitUntil {
-                restoredPick.screen == FoodScreen.DIARY && food.modeFlow.value == FoodMode.NORM
-            }
-            assertEquals(1, food.calls.count { it.startsWith("saveNorm") })
+            hLegacy.waitForText("Настройка питания")
+            assertFalse(hLegacy.hasText("У вас уже есть нормы"))
         } finally {
-            h3.close()
+            hLegacy.close()
         }
 
         // The check step restores and confirms.
+
         val setupFood = FakeNorm(
             initialNorms = listOf(usual),
             initialLists = listOf(usualMeals),
@@ -1124,29 +1125,20 @@ class FoodNormAppTest {
             h2.close()
         }
 
-        // The picker continuation writes once too.
+        // The first entry with existing norms writes only the setup mark and opens the diary.
         val pickFood = FakeNorm(
             initialNorms = listOf(usual, carbs),
             initialLists = listOf(usualMeals, twoLunches),
         )
-        val pickState = FoodState().apply {
-            openPickNorm(fromSettings = false)
-            selectPickNorm("n2")
-        }
+        val pickState = FoodState()
         val h3 = Harness(pickFood, pickState)
         try {
-            h3.waitForText("У вас уже есть нормы")
-            pickFood.gate = CompletableDeferred()
+            h3.waitForText("Как вести дневник?")
             h3.clock.settle(h3.scene)
-            h3.clickText("Продолжить")
-            h3.waitUntil { pickFood.calls.isNotEmpty() }
-            h3.clickText("Продолжить")
-            assertEquals(1, pickFood.calls.count { it.startsWith("saveNorm") })
-            pickFood.gate?.complete(Unit)
-            pickFood.gate = null
+            h3.clickClickableContaining("С нормой")
             h3.waitUntil { pickState.screen == FoodScreen.DIARY && pickFood.modeFlow.value == FoodMode.NORM }
-            assertEquals(1, pickFood.calls.count { it.startsWith("saveNorm") })
-            assertEquals(1, pickFood.calls.count { it == "mode:NORM" })
+            assertEquals(listOf("mode:NORM"), pickFood.calls)
+            assertEquals(0, pickFood.calls.count { it.startsWith("saveNorm") })
         } finally {
             h3.close()
         }
@@ -1165,12 +1157,13 @@ class FoodNormAppTest {
             h.waitForDesc("Название нормы")
             h.waitForTextContaining("Пн, Ср")
             h.clickClickableContaining("Дни недели")
-            h.waitForText("Расписание")
+            h.waitForText("Когда действует норма")
             h.waitForText("Каждый день")
             h.waitForText("По тренировкам")
             h.waitForText("Свои даты")
             h.waitForText("Без расписания")
-            h.waitForText("Уже заняты:")
+            h.waitForText("сейчас «Обычная»")
+            h.waitForText("сейчас «Высокие жиры»")
             h.waitForDesc("Вторник, занят: Обычная")
             h.waitForDesc("Суббота, занят: Высокие жиры")
             // Monday and Wednesday are the norm's own days: no other norm is named.
@@ -1198,7 +1191,7 @@ class FoodNormAppTest {
             h.clickClickableContaining("Дни недели")
             h.waitForText("Готово")
             h.clickText("По тренировкам")
-            h.clickDesc("День тренировки")
+            h.clickDesc("В дни тренировок")
             assertTrue(assertNotNull(state.normUi.editor?.scheduleDraft).training)
             assertTrue(state.back())
             h.clock.settle(h.scene)
@@ -1226,20 +1219,27 @@ class FoodNormAppTest {
         try {
             h.waitForDesc("Название нормы")
             h.clickClickableContaining("Дни недели")
-            h.waitForText("Расписание")
+            h.waitForText("Когда действует норма")
+            h.waitForDesc("Понедельник")
+            assertFalse(h.hasDesc("В дни тренировок, занят: Обычная"))
+            assertFalse(h.hasTextContaining("В дни отдыха"))
             h.clickText("По тренировкам")
-            h.waitForDesc("День тренировки, занят: Обычная")
-            h.waitForDesc("День отдыха, занят: Обычная")
-            h.clickDesc("День тренировки, занят: Обычная")
-            h.waitForText("День тренировки")
+            h.waitForDesc("В дни тренировок, занят: Обычная")
+            h.waitForDesc("В дни отдыха, занят: Обычная")
+            assertFalse(h.hasDesc("Понедельник"))
+            h.clickDesc("В дни тренировок, занят: Обычная")
+            h.waitForTextContaining("В дни тренировок")
+            h.clickDesc("В дни отдыха, занят: Обычная")
+            assertTrue(assertNotNull(state.normUi.editor?.scheduleDraft).rest)
+            h.waitForText("Готово")
             h.clickText("Готово")
             h.waitForNoText("Готово")
             assertEquals(
-                NormDays.ByTraining(training = true, rest = false),
+                NormDays.ByTraining(training = true, rest = true),
                 state.normUi.editor?.days,
             )
             h.waitForTextContaining("По тренировкам")
-            h.waitForTextContaining("тренировки")
+            h.waitForTextContaining("тренировки и отдых")
         } finally {
             h.close()
         }
@@ -1255,7 +1255,7 @@ class FoodNormAppTest {
         try {
             h2.waitForDesc("Название нормы")
             h2.clickClickableContaining("Дни недели")
-            h2.waitForText("Расписание")
+            h2.waitForText("Когда действует норма")
             h2.clickText("Свои даты")
             h2.waitForText("Декабрь 2026")
             val previous = h2.scene.dnodeByDesc("Предыдущий месяц")
@@ -1309,7 +1309,7 @@ class FoodNormAppTest {
             h.waitForDesc("Название нормы")
             fillNorm(h, name = "Тренировка", protein = "140", fat = "55", carbs = "320")
             h.clickClickableContaining("Без расписания")
-            h.waitForText("Расписание")
+            h.waitForText("Когда действует норма")
             h.clickText("Дни недели")
             h.clickDesc("Понедельник, занят: Обычная")
             h.clickDesc("Среда, занят: Обычная")
@@ -1328,7 +1328,7 @@ class FoodNormAppTest {
             assertTrue(assertNotNull(state.normUi.editor).clashAsk)
 
             h.clickText("Выбрать другие дни")
-            h.waitForText("Расписание")
+            h.waitForText("Когда действует норма")
             h.waitForText("Готово")
             assertFalse(assertNotNull(state.normUi.editor).clashAsk)
             assertTrue(assertNotNull(state.normUi.editor).scheduleSheet)

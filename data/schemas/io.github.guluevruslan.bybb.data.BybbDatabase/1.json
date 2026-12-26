@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "d21227037fae896a4f8d97066ed97f52",
+    "identityHash": "55ee03f4ebe4f87be10ea5feb97ab48b",
     "entities": [
       {
         "tableName": "exercise",
@@ -671,7 +671,7 @@
       },
       {
         "tableName": "food_product",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `kcal` INTEGER NOT NULL, `protein` INTEGER, `fat` INTEGER, `carbs` INTEGER, `archived` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `kcal` INTEGER NOT NULL, `protein` INTEGER, `fat` INTEGER, `carbs` INTEGER, `archived` INTEGER NOT NULL, `brand` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -711,6 +711,11 @@
             "columnName": "archived",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "brand",
+            "columnName": "brand",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -1231,7 +1236,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd21227037fae896a4f8d97066ed97f52')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '55ee03f4ebe4f87be10ea5feb97ab48b')"
     ]
   }
 }

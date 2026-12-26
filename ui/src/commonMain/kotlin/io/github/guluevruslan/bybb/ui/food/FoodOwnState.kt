@@ -24,6 +24,9 @@ enum class OwnKind {
 /** The longest name of a product or a dish. */
 const val OWN_NAME_MAX = 60
 
+/** The longest brand of an own product. */
+const val OWN_BRAND_MAX = 40
+
 /** One product in a dish editor with its raw amount and unit (null = grams). */
 data class OwnPart(
     val ref: String,
@@ -54,6 +57,7 @@ data class OwnOriginal(
     val parts: List<OwnSnapshotPart>,
     val nutrients: Nutrients,
     val servings: Int? = null,
+    val brand: String? = null,
 )
 
 /** The open "recalculate past entries?" sheet with the counts of the affected entries. */
@@ -72,6 +76,7 @@ data class OwnEditor(
     val target: FoodAddTarget? = null,
     val plain: Boolean = false,
     val name: String = "",
+    val brand: String = "",
     val kcalText: String = "",
     val proteinText: String = "",
     val fatText: String = "",
@@ -218,6 +223,7 @@ data class OwnProductValues(
     val nutrients: Nutrients?,
     val limitError: Boolean,
     val canSave: Boolean,
+    val brand: String = "",
 )
 
 /** The valid values of the dish editor. */
@@ -248,6 +254,7 @@ fun ownCalculatedKcalText(editor: OwnEditor): String {
 /** Checks the product editor: name and limits of the macros. */
 fun ownProductValues(editor: OwnEditor): OwnProductValues {
     val name = editor.name.trim()
+    val brand = editor.brand.trim()
     val nameOk = name.isNotEmpty() && name.length <= OWN_NAME_MAX
     if (editor.plain) {
         val kcal = parseKcalText(editor.kcalText)?.takeIf { it > 0 }
@@ -257,13 +264,14 @@ fun ownProductValues(editor: OwnEditor): OwnProductValues {
             nutrients = nutrients,
             limitError = false,
             canSave = nameOk && nutrients != null,
+            brand = brand,
         )
     }
     val protein = parseMacroTenths(editor.proteinText)
     val fat = parseMacroTenths(editor.fatText)
     val carbs = parseMacroTenths(editor.carbsText)
     if (protein == null || fat == null || carbs == null) {
-        return OwnProductValues(name, null, false, false)
+        return OwnProductValues(name, null, false, false, brand)
     }
     val sum = protein + fat + carbs
     val over = sum > Nutrients.MAX_MACRO
@@ -274,6 +282,7 @@ fun ownProductValues(editor: OwnEditor): OwnProductValues {
         nutrients = nutrients,
         limitError = over,
         canSave = nameOk && nutrients != null,
+        brand = brand,
     )
 }
 
@@ -352,6 +361,7 @@ fun ownProductOriginal(product: OwnProduct): OwnOriginal {
         totalWeight = null,
         parts = emptyList(),
         nutrients = nutrients,
+        brand = product.brand?.trim()?.takeIf { it.isNotEmpty() },
     )
 }
 
@@ -390,6 +400,7 @@ fun ownProductEditor(product: OwnProduct, language: String): OwnEditor {
         editId = product.id,
         plain = plain,
         name = product.name,
+        brand = product.brand.orEmpty(),
         kcalText = if (plain) formatTenths(nutrients.kcal, language) else "",
         proteinText = nutrients.protein?.let { formatTenths(it, language) }.orEmpty(),
         fatText = nutrients.fat?.let { formatTenths(it, language) }.orEmpty(),
@@ -473,8 +484,9 @@ fun ownDirty(editor: OwnEditor, waitingDish: OwnEditor? = null): Boolean {
         val prefilled = waitingDish?.searchQuery?.trim()?.take(OWN_NAME_MAX).orEmpty()
         if (editor.name != prefilled && (editor.name.isNotBlank() || prefilled.isNotBlank())) return true
         return when (editor.kind) {
-            OwnKind.PRODUCT -> editor.kcalText.isNotEmpty() || editor.proteinText.isNotEmpty() ||
-                editor.fatText.isNotEmpty() || editor.carbsText.isNotEmpty()
+            OwnKind.PRODUCT -> editor.brand.isNotBlank() || editor.kcalText.isNotEmpty() ||
+                editor.proteinText.isNotEmpty() || editor.fatText.isNotEmpty() ||
+                editor.carbsText.isNotEmpty()
             OwnKind.DISH -> editor.parts.isNotEmpty() || editor.weightText.isNotEmpty() ||
                 editor.servingsText.isNotEmpty()
         }
@@ -482,6 +494,7 @@ fun ownDirty(editor: OwnEditor, waitingDish: OwnEditor? = null): Boolean {
     if (editor.name.trim() != original.name) return true
     return when (editor.kind) {
         OwnKind.PRODUCT -> {
+            if (editor.brand.trim() != original.brand?.trim().orEmpty()) return true
             if (editor.plain) {
                 val kcal = parseKcalText(editor.kcalText)
                 val saved = kcal?.takeIf { it > 0 }?.let { Nutrients(it) }
@@ -536,6 +549,7 @@ fun ownProductFrom(editor: OwnEditor, values: OwnProductValues): OwnProduct = Ow
     id = editor.editId.orEmpty(),
     name = values.name,
     nutrients = requireNotNull(values.nutrients),
+    brand = values.brand.trim().takeIf { it.isNotEmpty() },
 )
 
 /** The dish to save from the editor. */

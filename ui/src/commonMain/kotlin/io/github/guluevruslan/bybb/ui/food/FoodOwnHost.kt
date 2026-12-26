@@ -108,7 +108,7 @@ internal fun FoodOwnHost(
     }
     val recalc = editor.recalc
     val recalcViewData = if (recalc != null) {
-        remember(recalc, editor.name, language) { recalcView(recalc, editor.name, language) }
+        remember(recalc, editor, language) { recalcView(recalc, ownDisplayName(editor, language), language) }
     } else {
         null
     }
@@ -124,12 +124,14 @@ internal fun FoodOwnHost(
                 try {
                     val product = ownProductFrom(current, values)
                     val target = current.target
+                    val brandState = product.brand?.trim()?.takeIf { it.isNotEmpty() }
+                    val displayName = foodDisplayName(product.name, brandState, language)
                     if (state.ownDish != null) {
                         val nutrients = requireNotNull(values.nutrients)
                         val id = current.editId ?: source.saveProduct(product).also { created ->
                             state.ownProductCreated(created, product)
                         }
-                        state.finishDishProduct(id, product.name, nutrients)
+                        state.finishDishProduct(id, displayName, nutrients)
                     } else if (current.editId == null) {
                         val id = source.saveProduct(product)
                         state.ownProductCreated(id, product)
@@ -140,12 +142,12 @@ internal fun FoodOwnHost(
                                 FoodToLog(
                                     foodRef = id,
                                     name = product.name,
-                                    state = null,
+                                    state = brandState,
                                     amount = FoodLimits.DEFAULT_AMOUNT,
                                     nutrients = product.nutrients,
                                 ),
                             )
-                            onMessage(addedToMealText(target.meal, product.name, FoodLimits.DEFAULT_AMOUNT, language))
+                            onMessage(addedToMealText(target.meal, displayName, FoodLimits.DEFAULT_AMOUNT, language))
                             state.changeAddQuery("")
                         }
                         state.closeOwn()
@@ -160,12 +162,12 @@ internal fun FoodOwnHost(
                             FoodToLog(
                                 foodRef = current.editId,
                                 name = product.name,
-                                state = null,
+                                state = brandState,
                                 amount = FoodLimits.DEFAULT_AMOUNT,
                                 nutrients = product.nutrients,
                             ),
                         )
-                        onMessage(addedToMealText(target.meal, product.name, FoodLimits.DEFAULT_AMOUNT, language))
+                        onMessage(addedToMealText(target.meal, displayName, FoodLimits.DEFAULT_AMOUNT, language))
                         state.changeAddQuery("")
                         state.closeOwn()
                     } else if (!ownNutrientsChanged(current, values.nutrients)) {
@@ -361,6 +363,7 @@ internal fun FoodOwnHost(
                     view = productView,
                     onBack = { state.back() },
                     onName = state::changeOwnName,
+                    onBrand = state::changeOwnBrand,
                     onKcal = state::changeOwnKcal,
                     onKcalStep = { direction -> state.stepOwnKcal(direction, language) },
                     onProtein = state::changeOwnProtein,

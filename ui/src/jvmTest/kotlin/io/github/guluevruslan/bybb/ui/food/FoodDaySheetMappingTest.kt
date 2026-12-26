@@ -93,7 +93,6 @@ class FoodDaySheetMappingTest {
             norms = listOf(usual, carbs),
             mealLists = mealLists,
             trainingDays = noTraining,
-            counting = true,
             draftChoice = null,
             draftListId = "ml1",
             trainingInfo = DayTrainingInfo(),
@@ -138,7 +137,6 @@ class FoodDaySheetMappingTest {
             norms = listOf(usual, carbs),
             mealLists = mealLists,
             trainingDays = noTraining,
-            counting = true,
             draftChoice = DayChoice.Norm("n2"),
             draftListId = "ml2",
             trainingInfo = DayTrainingInfo(),
@@ -159,7 +157,6 @@ class FoodDaySheetMappingTest {
             norms = listOf(usual, carbs),
             mealLists = mealLists,
             trainingDays = noTraining,
-            counting = true,
             draftChoice = DayChoice.WithoutNorm,
             draftListId = null,
             trainingInfo = DayTrainingInfo(),
@@ -170,7 +167,7 @@ class FoodDaySheetMappingTest {
     }
 
     @Test
-    fun sheetWithoutNormsOffersCreatingOneAndPlainModeHasNoSchedule() {
+    fun sheetWithoutNormsOffersCreatingOneAndNoScheduleNormIsNotSelected() {
         val empty = daySheetView(
             day = today,
             today = today,
@@ -178,7 +175,6 @@ class FoodDaySheetMappingTest {
             norms = emptyList(),
             mealLists = emptyList(),
             trainingDays = noTraining,
-            counting = false,
             draftChoice = null,
             draftListId = null,
             trainingInfo = DayTrainingInfo(),
@@ -189,29 +185,28 @@ class FoodDaySheetMappingTest {
         assertEquals("Создать норму", empty.newNormText)
         assertTrue(empty.mealChips.isEmpty())
 
-        // In plain mode the schedule norm is not marked and choosing it is an own choice.
-        val plain = daySheetView(
+        // A norm with no schedule takes no days: the day has no norm and choosing it is an own choice.
+        val noSchedule = daySheetView(
             day = today,
             today = today,
             data = day(),
-            norms = listOf(usual),
+            norms = listOf(carbs),
             mealLists = mealLists,
             trainingDays = noTraining,
-            counting = false,
             draftChoice = null,
             draftListId = null,
             trainingInfo = DayTrainingInfo(),
             language = "en",
         )
-        assertEquals("Without norm", plain.normRows[0].title)
-        assertEquals("Only what was eaten", plain.normRows[0].subtitle)
-        assertTrue(plain.normRows[0].selected)
-        assertEquals("2,110\u00A0kcal, 1,910 left", plain.normRows[1].subtitle)
-        assertFalse(plain.normRows[1].selected)
-        assertEquals(DayChoice.Norm("n1"), plain.normRows[1].choice)
-        assertEquals("New norm", plain.newNormText)
-        assertEquals("New", plain.newMealText)
-        assertEquals("Done", plain.doneText)
+        assertEquals("Without norm", noSchedule.normRows[0].title)
+        assertEquals("Only what was eaten", noSchedule.normRows[0].subtitle)
+        assertTrue(noSchedule.normRows[0].selected)
+        assertEquals("2,335\u00A0kcal, 2,135 left", noSchedule.normRows[1].subtitle)
+        assertFalse(noSchedule.normRows[1].selected)
+        assertEquals(DayChoice.Norm("n2"), noSchedule.normRows[1].choice)
+        assertEquals("New norm", noSchedule.newNormText)
+        assertEquals("New", noSchedule.newMealText)
+        assertEquals("Done", noSchedule.doneText)
     }
 
     @Test
@@ -224,7 +219,6 @@ class FoodDaySheetMappingTest {
             norms = listOf(usual, training),
             mealLists = mealLists,
             trainingDays = trainingDay,
-            counting = true,
             draftChoice = null,
             draftListId = "ml1",
             trainingInfo = DayTrainingInfo(planned = listOf(TrainingProgram("p1", "Ноги"))),
@@ -248,7 +242,6 @@ class FoodDaySheetMappingTest {
             norms = listOf(usual, training),
             mealLists = mealLists,
             trainingDays = trainingDay,
-            counting = true,
             draftChoice = null,
             draftListId = "ml1",
             trainingInfo = DayTrainingInfo(done = listOf("Ноги")),
@@ -268,7 +261,6 @@ class FoodDaySheetMappingTest {
             norms = listOf(usual, training),
             mealLists = mealLists,
             trainingDays = noTraining,
-            counting = true,
             draftChoice = null,
             draftListId = "ml1",
             trainingInfo = DayTrainingInfo(removed = listOf(TrainingProgram("p1", "Ноги"))),
@@ -290,7 +282,6 @@ class FoodDaySheetMappingTest {
             norms = listOf(usual, training),
             mealLists = mealLists,
             trainingDays = { it == yesterday },
-            counting = true,
             draftChoice = null,
             draftListId = "ml1",
             trainingInfo = DayTrainingInfo(done = listOf("Ноги")),
@@ -306,7 +297,6 @@ class FoodDaySheetMappingTest {
             norms = listOf(usual, training),
             mealLists = mealLists,
             trainingDays = trainingDay,
-            counting = true,
             draftChoice = DayChoice.Norm("n1"),
             draftListId = "ml1",
             trainingInfo = DayTrainingInfo(planned = listOf(TrainingProgram("p1", "Ноги"))),
@@ -323,7 +313,6 @@ class FoodDaySheetMappingTest {
             norms = listOf(usual, weekday),
             mealLists = mealLists,
             trainingDays = trainingDay,
-            counting = true,
             draftChoice = null,
             draftListId = "ml1",
             trainingInfo = DayTrainingInfo(planned = listOf(TrainingProgram("p1", "Ноги"))),
@@ -387,7 +376,6 @@ class FoodDaySheetMappingTest {
             norms = listOf(usual, carbs),
             mealLists = mealLists,
             trainingDays = noTraining,
-            counting = true,
             draftChoice = null,
             draftListId = null,
             trainingInfo = DayTrainingInfo(),
@@ -413,7 +401,6 @@ class FoodDaySheetMappingTest {
             norms = listOf(usual, carbs),
             mealLists = mealLists,
             trainingDays = noTraining,
-            counting = true,
             draftChoice = null,
             draftListId = null,
             trainingInfo = DayTrainingInfo(),
@@ -440,7 +427,6 @@ class FoodDaySheetMappingTest {
             norms = listOf(usual, carbs),
             mealLists = mealLists,
             trainingDays = noTraining,
-            counting = true,
             draftChoice = null,
             draftListId = null,
             trainingInfo = DayTrainingInfo(),
@@ -471,7 +457,6 @@ class FoodDaySheetMappingTest {
             norms = listOf(usual, carbs),
             mealLists = mealLists,
             trainingDays = noTraining,
-            counting = true,
             draftChoice = DayChoice.Norm("n1"),
             draftListId = null,
             trainingInfo = DayTrainingInfo(),
@@ -492,7 +477,6 @@ class FoodDaySheetMappingTest {
             norms = listOf(usual, carbs),
             mealLists = mealLists,
             trainingDays = noTraining,
-            counting = true,
             draftChoice = DayChoice.Norm("n1"),
             draftListId = null,
             trainingInfo = DayTrainingInfo(),
@@ -533,7 +517,6 @@ class FoodDaySheetMappingTest {
             norms = listOf(low, exact),
             mealLists = mealLists,
             trainingDays = noTraining,
-            counting = false,
             draftChoice = null,
             draftListId = null,
             trainingInfo = DayTrainingInfo(),
@@ -549,7 +532,6 @@ class FoodDaySheetMappingTest {
             norms = listOf(low, exact),
             mealLists = mealLists,
             trainingDays = noTraining,
-            counting = false,
             draftChoice = null,
             draftListId = null,
             trainingInfo = DayTrainingInfo(),
@@ -566,7 +548,6 @@ class FoodDaySheetMappingTest {
             norms = listOf(usual),
             mealLists = mealLists,
             trainingDays = noTraining,
-            counting = true,
             draftChoice = DayChoice.Norm("gone"),
             draftListId = null,
             trainingInfo = DayTrainingInfo(),
@@ -577,21 +558,20 @@ class FoodDaySheetMappingTest {
         assertTrue(deleted.normRows[1].subtitle.endsWith(", по расписанию"))
         assertNull(deleted.normRows[1].choice)
 
-        val deletedPlain = daySheetView(
+        val deletedNoSchedule = daySheetView(
             day = today,
             today = today,
             data = day(),
-            norms = listOf(usual),
+            norms = listOf(carbs),
             mealLists = mealLists,
             trainingDays = noTraining,
-            counting = false,
             draftChoice = DayChoice.Norm("gone"),
             draftListId = null,
             trainingInfo = DayTrainingInfo(),
             language = "ru",
         )
-        assertTrue(deletedPlain.normRows[0].selected)
-        assertFalse(deletedPlain.normRows[1].selected)
+        assertTrue(deletedNoSchedule.normRows[0].selected)
+        assertFalse(deletedNoSchedule.normRows[1].selected)
     }
 
     @Test
@@ -600,7 +580,6 @@ class FoodDaySheetMappingTest {
             draftChoice: DayChoice?,
             draftListId: String?,
             draftMeals: List<String>?,
-            counting: Boolean = true,
         ): List<Boolean> = daySheetView(
             day = today,
             today = today,
@@ -608,7 +587,6 @@ class FoodDaySheetMappingTest {
             norms = listOf(usual, carbs),
             mealLists = mealLists,
             trainingDays = noTraining,
-            counting = counting,
             draftChoice = draftChoice,
             draftListId = draftListId,
             trainingInfo = DayTrainingInfo(),
@@ -623,6 +601,5 @@ class FoodDaySheetMappingTest {
             chips(DayChoice.Norm("n2"), "ml1", mealLists[0].meals),
         )
         assertEquals(listOf(false, false), chips(DayChoice.WithoutNorm, "ml1", null))
-        assertEquals(listOf(false, false), chips(null, "ml1", null, counting = false))
     }
 }

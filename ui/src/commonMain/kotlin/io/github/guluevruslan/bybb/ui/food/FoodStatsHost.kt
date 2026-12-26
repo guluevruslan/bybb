@@ -57,7 +57,6 @@ import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.PeriodKind
 import io.github.guluevruslan.bybb.core.food.period
 import io.github.guluevruslan.bybb.data.FoodDaySum
-import io.github.guluevruslan.bybb.data.FoodMode
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.CardAction
 import io.github.guluevruslan.bybb.ui.components.MonthArrow
@@ -223,20 +222,6 @@ internal fun FoodStatsHost(
             onMessage(saveFailed)
         }
     }
-    var modeLoaded by remember(source) { mutableStateOf(false) }
-    var counting by remember(source) { mutableStateOf(false) }
-    LaunchedEffect(source) {
-        try {
-            source.mode.collect { mode ->
-                counting = mode == FoodMode.NORM
-                modeLoaded = true
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            onMessage(saveFailed)
-        }
-    }
     var todayLoaded by remember(source) { mutableStateOf(false) }
     var todayChoice by remember { mutableStateOf<DayChoice?>(null) }
     LaunchedEffect(source, today) {
@@ -251,8 +236,7 @@ internal fun FoodStatsHost(
             onMessage(saveFailed)
         }
     }
-    val ready = loadedRange == rangeKey && normsLoaded && trainingLoaded && modeLoaded &&
-        todayLoaded
+    val ready = loadedRange == rangeKey && normsLoaded && trainingLoaded && todayLoaded
     val view = if (ready) {
         remember(
             shownPeriod,
@@ -261,7 +245,6 @@ internal fun FoodStatsHost(
             todayChoice,
             norms,
             trainingDays,
-            counting,
             stats.selectedDay,
             language,
         ) {
@@ -272,7 +255,6 @@ internal fun FoodStatsHost(
                 todayChoice = todayChoice,
                 norms = norms,
                 isTraining = trainingDays,
-                counting = counting,
             )
             statsView(
                 period = shownPeriod,

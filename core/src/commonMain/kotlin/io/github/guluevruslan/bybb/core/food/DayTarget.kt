@@ -34,8 +34,7 @@ data class DayTarget(
  *
  * A past day with a saved state always keeps it: [SavedDay.NoNorm] means no norm, and
  * [SavedDay.WithNorm] gives its snapshot. Otherwise the user's [choice] for this day
- * wins. Then, when [counting] is on, the day belongs to its owner. Otherwise there is
- * no norm.
+ * wins. Then the day belongs to its owner; with no owner there is no norm.
  */
 fun resolveDay(
     day: LocalDate,
@@ -44,7 +43,6 @@ fun resolveDay(
     saved: SavedDay?,
     norms: List<Norm>,
     isTraining: (LocalDate) -> Boolean,
-    counting: Boolean,
 ): DayTarget? {
     if (day < today && saved != null) {
         return when (saved) {
@@ -65,10 +63,8 @@ fun resolveDay(
         }
         null -> Unit
     }
-    if (counting) {
-        val owner = ownerOf(norms, day, isTraining)
-        if (owner != null) return owner.toTarget()
-    }
+    val owner = ownerOf(norms, day, isTraining)
+    if (owner != null) return owner.toTarget()
     return null
 }
 

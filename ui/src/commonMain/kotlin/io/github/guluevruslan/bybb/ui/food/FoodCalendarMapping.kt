@@ -38,11 +38,15 @@ enum class CalendarTone {
     EMPTY,
 }
 
-/** The nutrition calendar data: the core month grid and the norm calories of each day. */
+/** The norm of a calendar day as the calendar shows it: its name and colour. */
+data class CalendarNorm(val name: String, val color: Int)
+
+/** The nutrition calendar data: the core month grid, the norm calories and the norms of each day. */
 data class CalendarData(
     val month: YearMonth,
     val calendar: MonthCalendar,
     val normKcalByDay: Map<LocalDate, Int>,
+    val normByDay: Map<LocalDate, CalendarNorm>,
 )
 
 /** One day cell of the nutrition calendar. */
@@ -53,6 +57,7 @@ data class CalendarCellView(
     val secondaryText: String,
     val description: String,
     val selected: Boolean,
+    val norm: CalendarNorm? = null,
 )
 
 /** The card under the nutrition calendar for the selected day. */
@@ -72,13 +77,11 @@ data class FoodCalendarView(
     val card: CalendarCardView?,
     val canPrevious: Boolean,
     val canNext: Boolean,
+    val normLegend: List<CalendarNorm> = emptyList(),
 )
 
 internal fun calendarNoRecordsText(language: String): String =
     if (isRussian(language)) "нет записей" else "no records"
-
-private fun normLower(language: String): String =
-    if (isRussian(language)) "норма" else "norm"
 
 private fun calendarBelow(diff: Int, language: String): String =
     if (isRussian(language)) {
@@ -99,8 +102,9 @@ private fun todayText(language: String): String =
 
 /**
  * Builds the nutrition calendar of [month] from the stored day sums, the norms and the
- * choice of [today]. Past days use their saved norm, today has no status colour because
- * the day is still going, and future days get their planned norm.
+ * choice of [today]. Past days use their saved norm (and have no norm without records),
+ * today has no status colour because the day is still going, and future days get their
+ * planned norm.
  */
 fun calendarData(
     month: YearMonth,
@@ -109,12 +113,12 @@ fun calendarData(
     todayChoice: DayChoice?,
     norms: List<Norm>,
     isTraining: (LocalDate) -> Boolean,
-    counting: Boolean,
 ): CalendarData {
     val grid = monthGrid(month)
     val byDay = sums.associateBy { it.day }
     val entries = mutableListOf<DayFood>()
     val normKcalByDay = mutableMapOf<LocalDate, Int>()
+    val normByDay = mutableMapOf<LocalDate, CalendarNorm>()
     var date = LocalDate(month.year, month.month, 1)
     val end = LocalDate(month.year, month.month, grid.days)
     while (date <= end) {
@@ -123,7 +127,10 @@ fun calendarData(
                 val sum = byDay[date]
                 if (sum != null) {
                     val norm = savedNormOf(sum.saved)
-                    if (norm != null) normKcalByDay[date] = norm.macros.kcal
+                    if (norm != null && sum.eaten != Eaten.ZERO) {
+                        normKcalByDay[date] = norm.macros.kcal
+                        normByDay[date] = CalendarNorm(norm.name, norm.color)
+                    }
                     entries += DayFood(day = date, eaten = sum.eaten, norm = norm)
                 }
             }
@@ -136,9 +143,11 @@ fun calendarData(
                     saved = null,
                     norms = norms,
                     isTraining = isTraining,
-                    counting = counting,
                 )
-                if (target != null) normKcalByDay[today] = target.macros.kcal
+                if (target != null) {
+                    normKcalByDay[today] = target.macros.kcal
+                    normByDay[today] = CalendarNorm(target.name, target.color)
+                }
                 if (eaten != Eaten.ZERO) {
                     entries += DayFood(day = today, eaten = eaten, norm = null)
                 }
@@ -151,9 +160,11 @@ fun calendarData(
                     saved = null,
                     norms = norms,
                     isTraining = isTraining,
-                    counting = counting,
                 )
-                if (target != null) normKcalByDay[date] = target.macros.kcal
+                if (target != null) {
+                    normKcalByDay[date] = target.macros.kcal
+                    normByDay[date] = CalendarNorm(target.name, target.color)
+                }
             }
         }
         date = date.plus(DatePeriod(days = 1))
@@ -168,21 +179,28 @@ fun calendarData(
         month = month,
         calendar = calendar,
         normKcalByDay = normKcalByDay,
+        normByDay = normByDay,
     )
 }
 
 private fun dayPrefix(date: LocalDate, today: LocalDate, language: String): String =
     if (date == today) todayText(language) else calendarDateText(date, language)
 
+private fun normSuffix(norm: CalendarNorm?, language: String): String = when {
+    norm == null -> ""
+    isRussian(language) -> ", норма «${norm.name}»"
+    else -> ", norm “${norm.name}”"
+}
+
 private fun cellDescription(
     date: LocalDate,
     cell: CalendarCell,
-    normKcal: Int?,
+    norm: CalendarNorm?,
     today: LocalDate,
     language: String,
 ): String {
     val prefix = dayPrefix(date, today, language)
-    return when (cell) {
+    val base = when (cell) {
         is CalendarCell.Logged -> {
             if (date == today) {
                 "$prefix: ${kcalText(cell.kcal, language)}, ${dayInProgressText(language)}"
@@ -205,11 +223,10 @@ private fun cellDescription(
                 }
             }
         }
-        is CalendarCell.Planned -> {
-            "$prefix: ${normLower(language)} ${kcalText(cell.normKcal, language)}"
-        }
+        is CalendarCell.Planned -> "$prefix: ${kcalText(cell.normKcal, language)}"
         CalendarCell.Nothing -> "$prefix: ${calendarNoRecordsText(language)}"
     }
+    return base + normSuffix(norm, language)
 }
 
 private fun cardView(
@@ -278,9 +295,11 @@ fun calendarView(
         month == currentMonth -> today
         else -> null
     }
+    val normLegend = mutableListOf<CalendarNorm>()
     val cells = data.calendar.days.mapIndexed { index, cell ->
         val date = LocalDate(month.year, month.month, index + 1)
-        val normKcal = data.normKcalByDay[date]
+        val norm = data.normByDay[date]
+        if (norm != null && norm !in normLegend) normLegend += norm
         val tone = when (cell) {
             is CalendarCell.Logged -> when (cell.state.status) {
                 DayStatus.BELOW -> CalendarTone.BELOW
@@ -300,16 +319,16 @@ fun calendarView(
                 }
                 arrow + numberText(cell.kcal, language)
             }
-            is CalendarCell.Planned -> numberText(cell.normKcal, language)
-            CalendarCell.Nothing -> ""
+            is CalendarCell.Planned, CalendarCell.Nothing -> ""
         }
         CalendarCellView(
             date = date,
             dayNumber = index + 1,
             tone = tone,
             secondaryText = secondary,
-            description = cellDescription(date, cell, normKcal, today, language),
+            description = cellDescription(date, cell, norm, today, language),
             selected = date == selected,
+            norm = norm,
         )
     }
     val card = selected?.let { date ->
@@ -325,5 +344,6 @@ fun calendarView(
         card = card,
         canPrevious = true,
         canNext = true,
+        normLegend = normLegend,
     )
 }

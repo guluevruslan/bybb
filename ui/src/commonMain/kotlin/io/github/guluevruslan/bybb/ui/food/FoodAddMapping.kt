@@ -39,6 +39,7 @@ data class FoodAddRow(
     val unitAmount: Int? = null,
     val unitWeighted: Boolean = true,
     val dish: DishAmounts? = null,
+    val mark: String? = null,
 )
 
 /** One recorded food of the meal. */
@@ -50,6 +51,7 @@ data class FoodRecordRow(
     val units: List<FoodUnit>,
     val entry: FoodLogEntry,
     val dish: DishAmounts? = null,
+    val mark: String? = null,
 )
 
 /** The offer to repeat the same meal of the previous day. */
@@ -115,13 +117,20 @@ data class NumbersView(
 
 fun foodAddMealKey(name: String): String = name.trim().lowercase()
 
-/** The visible name: the state is a part of it. */
+/**
+ * The visible name: the state (or the brand of an own product) is a part of it,
+ * unless the name already ends with it.
+ */
 fun foodDisplayName(name: String, state: String?, language: String): String {
-    val parts = listOfNotNull(
-        name.trim().takeIf { it.isNotEmpty() },
-        state?.trim()?.takeIf { it.isNotEmpty() },
-    )
-    return parts.joinToString(" ").ifEmpty { untitledFood(language) }
+    val cleanName = name.trim()
+    val cleanState = state?.trim().orEmpty()
+    val parts = when {
+        cleanName.isEmpty() -> listOf(cleanState)
+        cleanState.isEmpty() -> listOf(cleanName)
+        cleanName.endsWith(cleanState, ignoreCase = true) -> listOf(cleanName)
+        else -> listOf(cleanName, cleanState)
+    }
+    return parts.filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { untitledFood(language) }
 }
 
 private fun kcalWord(language: String): String = if (isRussian(language)) "ккал" else "kcal"
@@ -144,7 +153,7 @@ fun foodEntries(
         FoodEntry(
             ref = product.id,
             name = product.name,
-            state = null,
+            state = product.brand?.trim()?.takeIf { it.isNotEmpty() },
             otherNames = "",
             nutrients = product.nutrients,
             units = ownProductUnits(),
@@ -439,6 +448,7 @@ private fun rowFor(
         unitAmount = unitAmount,
         unitWeighted = unitWeighted,
         dish = entry.dish,
+        mark = ownFoodMark(entry.own, entry.dish != null, language),
     )
 }
 
@@ -505,6 +515,7 @@ fun recordRows(
 ): List<FoodRecordRow> = entries.map { entry ->
     val foodEntry = allEntries.firstOrNull { it.ref == entry.foodRef }
     val units = unitsForRef(entry.foodRef, allEntries)
+    val dish = foodEntry?.dish != null || entry.foodRef?.startsWith("dish:") == true
     FoodRecordRow(
         id = entry.id,
         ref = entry.foodRef,
@@ -513,6 +524,11 @@ fun recordRows(
         units = units,
         entry = entry,
         dish = foodEntry?.dish,
+        mark = ownFoodMark(
+            own = foodEntry?.own ?: (dish || isOwnFoodRef(entry.foodRef)),
+            dish = dish,
+            language = language,
+        ),
     )
 }
 

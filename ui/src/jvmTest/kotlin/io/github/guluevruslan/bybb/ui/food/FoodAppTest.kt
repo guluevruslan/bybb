@@ -13,6 +13,9 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.food.Macros
+import io.github.guluevruslan.bybb.core.food.Norm
+import io.github.guluevruslan.bybb.core.food.NormDays
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Schedule
@@ -52,9 +55,11 @@ class FoodAppTest {
     private class FakeFood(
         initialMode: FoodMode? = null,
         initialMeals: List<String> = emptyList(),
+        initialNorms: List<Norm> = emptyList(),
     ) {
         val modeFlow = MutableStateFlow(initialMode)
         val mealsFlow = MutableStateFlow(initialMeals)
+        val normsFlow = MutableStateFlow(initialNorms)
         val calls = mutableListOf<String>()
         var freezeCalls = 0
         var gate: CompletableDeferred<Unit>? = null
@@ -71,6 +76,7 @@ class FoodAppTest {
         val source = FoodSource(
             mode = modeFlow,
             plainMeals = mealsFlow,
+            norms = normsFlow,
             setMode = { mode ->
                 calls += "mode:${mode?.name}"
                 gateAndMaybeFail()
@@ -282,21 +288,6 @@ class FoodAppTest {
             it.role() == Role.Checkbox && it.text() == name
         } ?: error("Meal checkbox '$name' was not found")
         return node.config[SemanticsProperties.ToggleableState] == ToggleableState.On
-    }
-
-    private fun Harness.switchState(title: String): ToggleableState {
-        val node = scene.nodes().firstOrNull {
-            it.role() == Role.Switch && it.text().contains(title)
-        } ?: error("Switch '$title' was not found")
-        return node.config[SemanticsProperties.ToggleableState]
-    }
-
-    private fun Harness.clickSwitch(title: String) {
-        val node = scene.nodes().firstOrNull {
-            it.role() == Role.Switch && it.text().contains(title)
-        } ?: error("Switch '$title' was not found")
-        clickNode(node)
-        clock.settle(scene)
     }
 
     private fun Harness.setMealDraft(text: String) {
@@ -530,13 +521,20 @@ class FoodAppTest {
             h.clock.settle(h.scene)
             h.waitUntil { h.scene.nodes().any { it.text() == "Настройка питания" } }
             h.clock.settle(h.scene)
-            assertEquals(ToggleableState.Off, h.switchState("Считать по норме"))
             assertTrue(
-                h.scene.nodes().any { it.text() == "Приёмы пищи Обед, Завтрак, Поздний ужин" },
+                h.scene.nodes().any { it.text() == "Норм нет, дневник показывает только съеденное." },
+                "The no-norms line is missing",
+            )
+            assertTrue(
+                h.scene.nodes().any { it.text() == "Каждый день Обед, Завтрак, Поздний ужин" },
                 "The saved meals row is missing",
             )
+            assertTrue(
+                h.scene.nodes().none { it.text().contains("Считать по норме") },
+                "The counting switch is still shown",
+            )
 
-            h.clickText("Приёмы пищи", prefix = true)
+            h.clickText("Каждый день", prefix = true)
             h.waitUntil { h.scene.nodes().any { it.text() == "Приёмы пищи" } }
             h.clock.settle(h.scene)
             assertEquals(
@@ -564,7 +562,7 @@ class FoodAppTest {
             h.clock.settle(h.scene)
             h.waitUntil {
                 h.scene.nodes().any {
-                    it.text() == "Приёмы пищи Обед, Завтрак, Поздний ужин, Полдник"
+                    it.text() == "Каждый день Обед, Завтрак, Поздний ужин, Полдник"
                 }
             }
 
@@ -581,7 +579,7 @@ class FoodAppTest {
     }
 
     @Test
-    fun settingsSwitchShowsNotReadyAndTurnsCountingOff(): Unit = withLocale(ru) {
+    fun settingsWithoutTheSwitchShowsNoNormsOrTheSavedNorms(): Unit = withLocale(ru) {
         val plain = Harness(
             food = FakeFood(initialMode = FoodMode.PLAIN, initialMeals = listOf("Завтрак")),
         )
@@ -591,59 +589,51 @@ class FoodAppTest {
             plain.clock.settle(plain.scene)
             plain.waitUntil { plain.scene.nodes().any { it.text() == "Настройка питания" } }
             plain.clock.settle(plain.scene)
-            assertEquals(ToggleableState.Off, plain.switchState("Считать по норме"))
-
-            plain.clickSwitch("Считать по норме")
-            plain.waitUntil {
-                plain.scene.nodes().any { it.text() == "Ваша норма" }
-            }
+            assertTrue(
+                plain.scene.nodes().any {
+                    it.text() == "Норм нет, дневник показывает только съеденное."
+                },
+            )
+            assertTrue(plain.scene.nodes().any { it.text() == "Каждый день Завтрак" })
+            assertTrue(plain.scene.nodes().none { it.text().contains("Считать по норме") })
+            plain.clickText("Новая норма")
+            plain.waitUntil { plain.scene.nodeByDescription("Название нормы") != null }
             assertTrue(plain.food.calls.isEmpty())
-            assertEquals(FoodMode.PLAIN, plain.food.modeFlow.value)
-            assertEquals(FoodScreen.SETUP, plain.state.food.screen)
+            assertEquals(FoodScreen.NORM, plain.state.food.screen)
+            assertEquals(NormDays.EveryDay, plain.state.food.normUi.editor?.days)
         } finally {
             plain.close()
         }
 
-        val norm = Harness(
-            food = FakeFood(initialMode = FoodMode.NORM, initialMeals = listOf("Завтрак")),
+        val norm = Norm(
+            id = "n1",
+            name = "Обычная",
+            color = 0x1F3FD6,
+            macros = Macros(140, 70, 230),
+            mealListId = "ml1",
+            days = NormDays.EveryDay,
+            taken = 1L,
+        )
+        val saved = Harness(
+            food = FakeFood(
+                initialMode = FoodMode.PLAIN,
+                initialMeals = listOf("Завтрак"),
+                initialNorms = listOf(norm),
+            ),
         )
         try {
-            norm.openFood()
-            norm.clickNode(norm.scene.nodeByDescription("Норма и план"))
-            norm.clock.settle(norm.scene)
-            norm.waitUntil { norm.scene.nodes().any { it.text() == "Настройка питания" } }
-            norm.clock.settle(norm.scene)
-            assertEquals(ToggleableState.On, norm.switchState("Считать по норме"))
-            assertTrue(norm.scene.nodes().any { it.text() == "Приёмы пищи" })
-            assertTrue(
-                norm.scene.nodes().none {
-                    it.text().startsWith("Приёмы пищи") && it.text() != "Приёмы пищи"
-                },
-            )
-
-            norm.food.failNext = true
-            norm.clickSwitch("Считать по норме")
-            norm.waitUntil {
-                norm.scene.nodes().any { it.text() == "Не удалось сохранить изменения" }
-            }
-            assertEquals(listOf("mode:PLAIN"), norm.food.calls)
-            assertEquals(FoodMode.NORM, norm.food.modeFlow.value)
-            assertEquals(ToggleableState.On, norm.switchState("Считать по норме"))
-
-            norm.clock.settle(norm.scene)
-            norm.clickSwitch("Считать по норме")
-            norm.waitUntil {
-                norm.food.modeFlow.value == FoodMode.PLAIN &&
-                    norm.state.food.screen == FoodScreen.SETTINGS
-            }
-            norm.clock.settle(norm.scene)
-            assertEquals(listOf("mode:PLAIN", "mode:PLAIN"), norm.food.calls)
-            assertEquals(ToggleableState.Off, norm.switchState("Считать по норме"))
-            norm.waitUntil {
-                norm.scene.nodes().any { it.text() == "Приёмы пищи Завтрак" }
-            }
+            saved.openFood()
+            saved.clickNode(saved.scene.nodeByDescription("Норма и план"))
+            saved.clock.settle(saved.scene)
+            saved.waitUntil { saved.scene.nodes().any { it.text() == "Настройка питания" } }
+            saved.clock.settle(saved.scene)
+            assertTrue(saved.scene.nodes().any { it.text().startsWith("Обычная ") })
+            assertTrue(saved.scene.nodes().any { it.text() == "В дни без нормы Завтрак" })
+            assertTrue(saved.scene.nodes().any { it.text() == "Новый список" })
+            assertTrue(saved.scene.nodes().none { it.text().contains("Считать по норме") })
+            assertEquals(FoodScreen.SETTINGS, saved.state.food.screen)
         } finally {
-            norm.close()
+            saved.close()
         }
     }
 

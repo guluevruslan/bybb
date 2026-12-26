@@ -487,6 +487,7 @@ private fun AddChoiceRow(
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     val openLabel = stringResource(Res.string.food_amount_open, row.title)
+    val mark = row.mark
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -504,11 +505,19 @@ private fun AddChoiceRow(
                         onClickLabel = openLabel,
                         onClick = { onOpen(row) },
                     )
+                    .then(
+                        if (mark != null) {
+                            Modifier.semantics { contentDescription = mark }
+                        } else {
+                            Modifier
+                        },
+                    )
                     .padding(vertical = 6.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(
-                    text = row.title,
+                OwnMarkedTitle(
+                    title = row.title,
+                    mark = mark,
                     style = TextStyle(
                         fontFamily = typography.bodyFont,
                         fontWeight = FontWeight.W600,
@@ -552,6 +561,7 @@ private fun AddRecordRow(
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     val openLabel = stringResource(Res.string.food_meal_edit, row.title)
+    val mark = row.mark
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -569,11 +579,19 @@ private fun AddRecordRow(
                         onClickLabel = openLabel,
                         onClick = { onOpen(row) },
                     )
+                    .then(
+                        if (mark != null) {
+                            Modifier.semantics { contentDescription = mark }
+                        } else {
+                            Modifier
+                        },
+                    )
                     .padding(vertical = 6.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(
-                    text = row.title,
+                OwnMarkedTitle(
+                    title = row.title,
+                    mark = mark,
                     style = TextStyle(
                         fontFamily = typography.bodyFont,
                         fontWeight = FontWeight.W600,

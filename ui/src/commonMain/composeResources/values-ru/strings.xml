@@ -637,7 +637,6 @@
     <string name="food_meal_long">Не больше 40 символов</string>
     <string name="food_meal_duplicate">Такой приём пищи уже есть</string>
     <string name="food_settings_title">Настройка питания</string>
-    <string name="food_count_norm">Считать по норме</string>
     <string name="food_norm_plan">Норма и план</string>
     <string name="food_totals">Итоги</string>
     <string name="food_previous_day">Предыдущий день</string>
@@ -692,6 +691,9 @@
     <string name="food_setup_check_title">Всё верно?</string>
     <string name="food_setup_check_sub">Нажмите, чтобы изменить.</string>
     <string name="food_norms_section">Нормы</string>
+    <string name="food_norms_empty">Норм нет, дневник показывает только съеденное.</string>
+    <string name="food_meals_without_norm">В дни без нормы</string>
+    <string name="food_meals_every_day">Каждый день</string>
     <string name="food_more_norm">Ещё одна норма</string>
     <string name="food_new_norm">Новая норма</string>
     <string name="food_confirm">Подтвердить</string>
@@ -708,15 +710,7 @@
     <string name="food_meal_list_delete">Удалить список</string>
     <string name="food_new_meal_list">Новый список</string>
     <string name="food_norm_chip_new">Новый</string>
-    <string name="food_pick_norms_title">У вас уже есть нормы</string>
-    <string name="food_pick_norms_sub">Выберите, по какой считать.</string>
-    <string name="food_pick_all">Все, по своим дням</string>
-    <string name="food_pick_all_sub">Как было настроено</string>
-    <string name="food_pick_continue">Продолжить</string>
-    <string name="food_schedule_sheet_title">Расписание</string>
-    <string name="food_schedule_weekdays">По дням недели</string>
-    <string name="food_schedule_training">По тренировкам</string>
-    <string name="food_schedule_dates">По датам</string>
+    <string name="food_schedule_sheet_title">Когда действует норма</string>
     <string name="food_own_food_empty">Пока ничего</string>
     <string name="food_stats_title">Итоги</string>
     <string name="food_stats_week">Неделя</string>

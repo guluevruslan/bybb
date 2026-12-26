@@ -374,10 +374,6 @@ class AppStateSettingsTest {
             openFood()
             food.openOwnProduct(null, plain = true, name = "Свой продукт")
         })
-        blocked(AppState().apply {
-            openFood()
-            food.openPickNorm(fromSettings = false)
-        })
 
         // The first entry and the plain diary are allowed.
         val first = AppState().apply { openFood() }

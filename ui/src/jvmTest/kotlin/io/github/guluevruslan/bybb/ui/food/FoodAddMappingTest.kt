@@ -13,6 +13,7 @@ import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.DishPart
 import io.github.guluevruslan.bybb.data.FoodDay
 import io.github.guluevruslan.bybb.data.FoodLogEntry
+import io.github.guluevruslan.bybb.data.OwnProduct
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -1204,5 +1205,101 @@ class FoodAddMappingTest {
         val entry = foodEntries("ru", emptyList(), listOf(manyDish)).single { it.dish != null }
         val view = amountView(sheetFor(entry, "ru"), hasNorm = true, language = "ru")
         assertEquals("1 из 21 части, это 142,9\u00A0г", view.hint)
+    }
+
+    @Test
+    fun brandIsShownAfterNameOnceAndKeepsItsLetters() {
+        assertEquals("Кетчуп Heinz", foodDisplayName("Кетчуп", "Heinz", "ru"))
+        assertEquals("Кетчуп HeInz", foodDisplayName("Кетчуп", "HeInz", "ru"))
+        assertEquals("Ketchup Heinz", foodDisplayName("Ketchup", "Heinz", "en"))
+        // A name that already ends with the brand does not repeat it.
+        assertEquals("Кетчуп Heinz", foodDisplayName("Кетчуп Heinz", "Heinz", "ru"))
+        assertEquals("Кетчуп Heinz", foodDisplayName("Кетчуп Heinz", "heinz", "ru"))
+        assertEquals("Ketchup Heinz", foodDisplayName("Ketchup Heinz", "HEINZ", "en"))
+        // Built-in states are still joined.
+        assertEquals("Яйцо варёное", foodDisplayName("Яйцо", "варёное", "ru"))
+    }
+
+    @Test
+    fun ownProductIsFoundByBrandInBothLanguages() {
+        val products = listOf(
+            OwnProduct(
+                id = "own:1",
+                name = "Кетчуп",
+                nutrients = Nutrients(1010, 10, 1, 274),
+                brand = "Heinz",
+            ),
+            OwnProduct(
+                id = "own:2",
+                name = "Кетчуп",
+                nutrients = Nutrients(850, 8, 0, 220),
+                brand = "Махеевъ",
+            ),
+        )
+        for (language in listOf("ru", "en")) {
+            val entries = foodEntries(language, products, emptyList())
+            assertEquals(listOf("own:1"), searchFood(entries, "heinz").map { it.ref })
+            assertEquals(listOf("own:1"), searchFood(entries, "кетчуп heinz").map { it.ref })
+            assertEquals(
+                setOf("own:1", "own:2", "ketchup"),
+                searchFood(entries, "кетчуп").map { it.ref }.toSet(),
+            )
+            val row = searchRows(
+                results = searchFood(entries, "heinz"),
+                history = emptyList(),
+                kind = MealKind.LUNCH,
+                language = language,
+                hasNorm = true,
+                recordedRefs = emptySet(),
+            ).single()
+            assertEquals("Кетчуп Heinz", row.title)
+            assertEquals(if (language == "ru") "свой продукт" else "own product", row.mark)
+        }
+    }
+
+    @Test
+    fun markIsOnlyOnOwnFoods() {
+        val products = listOf(
+            OwnProduct(
+                id = "own:1",
+                name = "Кетчуп",
+                nutrients = Nutrients(1010, 10, 1, 274),
+                brand = "Heinz",
+            ),
+        )
+        val dishes = listOf(dish("dish:1", "Салат", totalWeight = null, servings = null))
+        val entries = foodEntries("ru", products, dishes)
+        val rows = searchRows(
+            results = searchFood(entries, "салат") + searchFood(entries, "кетчуп") +
+                searchFood(entries, "яйцо"),
+            history = emptyList(),
+            kind = MealKind.LUNCH,
+            language = "ru",
+            hasNorm = true,
+            recordedRefs = emptySet(),
+        ).associateBy { it.ref }
+        assertEquals("своё блюдо", assertNotNull(rows["dish:1"]).mark)
+        assertEquals("свой продукт", assertNotNull(rows["own:1"]).mark)
+        assertNull(assertNotNull(rows["egg"]).mark)
+        assertEquals("own dish", ownFoodMark(own = true, dish = true, language = "en"))
+        assertEquals("own product", ownFoodMark(own = true, dish = false, language = "en"))
+        assertNull(ownFoodMark(own = false, dish = false, language = "ru"))
+
+        // Recorded rows take the mark from the reference.
+        val recorded = recordRows(
+            entries = listOf(
+                entry("r1", today, "Обед", "Кетчуп", state = "Heinz", foodRef = "own:1"),
+                entry("r2", today, "Обед", "Яйцо", state = "варёное", position = 1, foodRef = "egg"),
+                entry("r3", today, "Обед", "Салат", position = 2, foodRef = "dish:1"),
+            ),
+            allEntries = entries,
+            language = "ru",
+            hasNorm = true,
+        ).associateBy { it.id }
+        assertEquals("Кетчуп Heinz", assertNotNull(recorded["r1"]).title)
+        assertEquals("свой продукт", assertNotNull(recorded["r1"]).mark)
+        assertEquals("Яйцо варёное", assertNotNull(recorded["r2"]).title)
+        assertNull(assertNotNull(recorded["r2"]).mark)
+        assertEquals("своё блюдо", assertNotNull(recorded["r3"]).mark)
     }
 }

@@ -194,30 +194,43 @@ class FoodNormScreenshotTest {
     }
 
     @Test
-    fun foodPickNorm() = screenshots(
-        name = "food-pick-norm",
-        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    fun foodSettings() = screenshots(
+        name = "food-settings",
+        screens = listOf(
+            TestScreen.NORMAL,
+            TestScreen.NORMAL_DARK,
+            TestScreen.NARROW,
+            TestScreen.BIG_FONT,
+        ),
     ) {
-        val state = remember {
-            FoodState().apply { openPickNorm(fromSettings = false) }
-        }
+        val state = remember { FoodState(screen = FoodScreen.SETTINGS) }
         val src = remember {
-            source(null, listOf(usual, carbs, fat), listOf(usualMeals, twoLunches))
+            source(
+                mode = FoodMode.PLAIN,
+                norms = listOf(usual, carbs, fat),
+                lists = listOf(usualMeals, twoLunches),
+                products = listOf(curd),
+            )
         }
         NormContent(state, src)
     }
 
     @Test
-    fun foodSettings() = screenshots(
-        name = "food-settings",
-        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+    fun foodSettingsNoNorms() = screenshots(
+        name = "food-settings-no-norms",
+        screens = listOf(
+            TestScreen.NORMAL,
+            TestScreen.NORMAL_DARK,
+            TestScreen.NARROW,
+            TestScreen.BIG_FONT,
+        ),
     ) {
         val state = remember { FoodState(screen = FoodScreen.SETTINGS) }
         val src = remember {
             source(
-                mode = FoodMode.NORM,
-                norms = listOf(usual, carbs, fat),
-                lists = listOf(usualMeals, twoLunches),
+                mode = FoodMode.PLAIN,
+                norms = emptyList(),
+                lists = emptyList(),
                 products = listOf(curd),
             )
         }
@@ -247,7 +260,12 @@ class FoodNormScreenshotTest {
     @Test
     fun foodDaysTraining() = screenshots(
         name = "food-days-training",
-        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+        screens = listOf(
+            TestScreen.NORMAL,
+            TestScreen.NORMAL_DARK,
+            TestScreen.NARROW,
+            TestScreen.BIG_FONT,
+        ),
     ) {
         val saturday = LocalDate(2026, 12, 26)
         val state = remember {

@@ -19,6 +19,7 @@ data class FoodProductEntity(
     val fat: Int? = null,
     val carbs: Int? = null,
     val archived: Boolean = false,
+    val brand: String? = null,
 )
 
 /**

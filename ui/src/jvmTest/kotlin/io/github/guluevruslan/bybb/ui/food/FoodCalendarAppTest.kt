@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.food.Eaten
+import io.github.guluevruslan.bybb.core.food.DayChoice
 import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.NormDays
@@ -84,6 +85,7 @@ class FoodCalendarAppTest {
         val sums: List<FoodDaySum> = emptyList(),
         initialKind: CalendarKind = CalendarKind.WORKOUTS,
         val normsList: List<Norm> = emptyList(),
+        val todayChoice: DayChoice? = null,
     ) {
         val modeFlow = MutableStateFlow<FoodMode?>(FoodMode.NORM)
         val normsFlow = MutableStateFlow(normsList)
@@ -108,7 +110,7 @@ class FoodCalendarAppTest {
                     FoodDay(
                         day = date,
                         entries = emptyList(),
-                        choice = null,
+                        choice = if (date == today) todayChoice else null,
                         meals = null,
                         skippedMeals = emptyList(),
                         saved = if (date < today) SavedDay.NoNorm else null,
@@ -349,14 +351,14 @@ class FoodCalendarAppTest {
             h.waitForText("Декабрь 2026")
             h.waitForText("↑ больше")
             h.waitForText("↓ меньше")
-            h.waitForDesc("Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150\u00A0ккал")
-            h.waitForDesc("Вт, 22 декабря: 2\u00A0150\u00A0ккал, в норме")
-            h.waitForDesc("Ср, 23 декабря: 2\u00A0600\u00A0ккал, больше на 450\u00A0ккал")
-            h.waitForDesc("Сегодня: 1\u00A0000\u00A0ккал, день идёт")
+            h.waitForDesc("Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150\u00A0ккал, норма «Обычная»")
+            h.waitForDesc("Вт, 22 декабря: 2\u00A0150\u00A0ккал, в норме, норма «Обычная»")
+            h.waitForDesc("Ср, 23 декабря: 2\u00A0600\u00A0ккал, больше на 450\u00A0ккал, норма «Обычная»")
+            h.waitForDesc("Сегодня: 1\u00A0000\u00A0ккал, день идёт, норма «Обычная»")
             h.waitForText("Сегодня: 1\u00A0000\u00A0ккал")
             h.waitForText("Норма 2\u00A0150, день идёт")
 
-            h.clickDesc("Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150\u00A0ккал")
+            h.clickDesc("Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150\u00A0ккал, норма «Обычная»")
             h.waitForText("Пн, 21 декабря: 2\u00A0000\u00A0ккал")
             h.waitForText("Норма 2\u00A0150, меньше на 150\u00A0ккал")
             h.clickText("Открыть день")
@@ -367,8 +369,8 @@ class FoodCalendarAppTest {
 
             h.clickDesc("Следующий месяц")
             h.waitForText("Январь 2027")
-            h.waitForDesc("Пт, 1 января: норма 2\u00A0150\u00A0ккал")
-            h.clickDesc("Пт, 1 января: норма 2\u00A0150\u00A0ккал")
+            h.waitForDesc("Пт, 1 января: 2\u00A0150\u00A0ккал, норма «Обычная»")
+            h.clickDesc("Пт, 1 января: 2\u00A0150\u00A0ккал, норма «Обычная»")
             h.waitForText("Пт, 1 января: 2\u00A0150\u00A0ккал")
             assertFalse(h.scene.hasText("Открыть день"))
 
@@ -417,7 +419,7 @@ class FoodCalendarAppTest {
         val h = Harness(food, state)
         try {
             h.waitForText("Декабрь 2026")
-            h.waitForDesc("Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150\u00A0ккал")
+            h.waitForDesc("Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150\u00A0ккал, норма «Обычная»")
             val gate = CompletableDeferred<Unit>()
             food.rangeGate = gate
             h.clickDesc("Предыдущий месяц")
@@ -486,5 +488,90 @@ class FoodCalendarAppTest {
         assertEquals(AppScreen.Food, state.screen)
         assertEquals(FoodScreen.DIARY, state.food.screen)
         assertNull(state.food.stats)
+    }
+
+    @Test
+    fun twoNormsShowDotsAndLegendInBothMonths(): Unit = withLocale(ru) {
+        val usual = Norm(
+            id = "n1",
+            name = "Обычная",
+            color = 0x1F3FD6,
+            macros = Macros(150, 70, 230),
+            mealListId = "ml1",
+            days = NormDays.Dates(
+                setOf(
+                    LocalDate(2026, 12, 22),
+                    LocalDate(2026, 12, 28),
+                    LocalDate(2027, 1, 5),
+                ),
+            ),
+            taken = 1L,
+        )
+        val bulk = Norm(
+            id = "n2",
+            name = "Для набора",
+            color = 0xFFC61A,
+            macros = Macros(180, 80, 280),
+            mealListId = "ml1",
+            days = NormDays.Dates(
+                setOf(
+                    LocalDate(2026, 12, 21),
+                    LocalDate(2026, 12, 29),
+                    LocalDate(2027, 1, 6),
+                ),
+            ),
+            taken = 2L,
+        )
+        val usualSaved = SavedNorm("Обычная", 0x1F3FD6, usual.macros)
+        val bulkSaved = SavedNorm("Для набора", 0xFFC61A, bulk.macros)
+        val food = FakeCalendar(
+            sums = listOf(
+                FoodDaySum(
+                    day = LocalDate(2026, 12, 21),
+                    eaten = eaten(2400),
+                    saved = SavedDay.WithNorm(bulkSaved),
+                ),
+                FoodDaySum(
+                    day = LocalDate(2026, 12, 22),
+                    eaten = eaten(2150),
+                    saved = SavedDay.WithNorm(usualSaved),
+                ),
+                FoodDaySum(day = today, eaten = eaten(1000), saved = null),
+            ),
+            normsList = listOf(usual, bulk),
+            initialKind = CalendarKind.NUTRITION,
+            todayChoice = DayChoice.Norm("n1"),
+        )
+        val h = Harness(food, height = 1800)
+        try {
+            h.waitForText("Декабрь 2026")
+            h.waitForDesc(
+                "Пн, 21 декабря: 2\u00A0400\u00A0ккал, меньше на 160\u00A0ккал, норма «Для набора»",
+            )
+            h.waitForDesc(
+                "Вт, 22 декабря: 2\u00A0150\u00A0ккал, в норме, норма «Обычная»",
+            )
+            h.waitForDesc(
+                "Сегодня: 1\u00A0000\u00A0ккал, день идёт, норма «Обычная»",
+            )
+            h.waitForDesc("Пн, 28 декабря: 2\u00A0150\u00A0ккал, норма «Обычная»")
+            h.waitForDesc("Вт, 29 декабря: 2\u00A0560\u00A0ккал, норма «Для набора»")
+            h.waitForText("Обычная")
+            h.waitForText("Для набора")
+            fun legendLeft(text: String): Float =
+                h.scene.dnodes().first { it.dtext() == text && visible(it) }.boundsInRoot.left
+            assertTrue(legendLeft("Для набора") < legendLeft("Обычная"))
+
+            h.clickDesc("Следующий месяц")
+            h.waitForText("Январь 2027")
+            h.waitForDesc("Пн, 4 января: нет записей")
+            h.waitForDesc("Вт, 5 января: 2\u00A0150\u00A0ккал, норма «Обычная»")
+            h.waitForDesc("Ср, 6 января: 2\u00A0560\u00A0ккал, норма «Для набора»")
+            h.waitForText("Обычная")
+            h.waitForText("Для набора")
+            assertTrue(legendLeft("Обычная") < legendLeft("Для набора"))
+        } finally {
+            h.close()
+        }
     }
 }

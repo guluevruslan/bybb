@@ -640,4 +640,76 @@ class FoodOwnStateTest {
         assertTrue(dish.searchOpen)
         assertEquals("томатная паста", dish.searchQuery)
     }
+
+    @Test
+    fun brandIsLimitedTrimmedAndMakesOnlyTheEditorDirty() {
+        val product = OwnProduct(
+            id = "own:1",
+            name = "Кетчуп",
+            nutrients = Nutrients(1145, 10, 1, 274),
+            brand = "Heinz",
+        )
+        val state = FoodState()
+        state.openOwnProductEdit(product, "ru")
+        assertEquals("Heinz", assertNotNull(state.own).brand)
+        assertFalse(ownDirty(assertNotNull(state.own)))
+
+        // Changing only the brand is dirty but does not change the nutrients.
+        state.changeOwnBrand("Махеевъ")
+        val changed = assertNotNull(state.own)
+        assertTrue(ownDirty(changed))
+        assertFalse(ownNutrientsChanged(changed, ownProductValues(changed).nutrients))
+
+        // At most 40 characters are kept and the saved brand is trimmed.
+        state.changeOwnBrand("x".repeat(50))
+        assertEquals(OWN_BRAND_MAX, assertNotNull(state.own).brand.length)
+        val spaced = changed.copy(brand = "  Махеевъ  ")
+        val values = ownProductValues(spaced)
+        assertEquals("Махеевъ", values.brand)
+        assertEquals("Махеевъ", ownProductFrom(spaced, values).brand)
+        val blank = changed.copy(brand = "   ")
+        assertNull(ownProductFrom(blank, ownProductValues(blank)).brand)
+
+        // A new product with only a brand typed is already a change.
+        state.closeOwn()
+        state.openOwnProduct(null, plain = false, name = "")
+        assertFalse(ownDirty(assertNotNull(state.own)))
+        state.changeOwnBrand("Heinz")
+        assertTrue(ownDirty(assertNotNull(state.own)))
+    }
+
+    @Test
+    fun saverKeepsBrandAtTheEndAndOlderListsRestoreItAsEmpty() {
+        val product = OwnProduct(
+            id = "own:1",
+            name = "Кетчуп",
+            nutrients = Nutrients(1145, 10, 1, 274),
+            brand = "Heinz",
+        )
+        val state = FoodState()
+        state.openOwnProductEdit(product, "ru")
+        state.changeOwnBrand("Махеевъ")
+
+        val saved = with(FoodState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val values = assertNotNull(saved) as List<*>
+        val editorValues = values[19] as List<*>
+        assertEquals("Махеевъ", editorValues[51])
+        assertEquals("Heinz", editorValues[52])
+
+        val restored = assertNotNull(FoodState.Saver.restore(values))
+        assertEquals(state.own, restored.own)
+        val editor = assertNotNull(restored.own)
+        assertEquals("Махеевъ", editor.brand)
+        assertEquals("Heinz", editor.original?.brand)
+
+        // A saved list from before the brand has no brand in the editor or its original.
+        val oldValues = values.mapIndexed { index, value ->
+            if (index == 19) editorValues.take(51) else value
+        }
+        val oldEditor = assertNotNull(assertNotNull(FoodState.Saver.restore(oldValues)).own)
+        assertEquals("", oldEditor.brand)
+        assertNull(oldEditor.original?.brand)
+    }
 }

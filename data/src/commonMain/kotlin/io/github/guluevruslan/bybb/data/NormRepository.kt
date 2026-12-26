@@ -39,7 +39,7 @@ class NormRepository(
         .map { rows -> rows.mapNotNull { it.toMealList() } }
         .distinctUntilChanged()
 
-    /** Null until the first setup chooses how to keep the diary. */
+    /** Null until the first setup chooses how to keep the diary; afterwards only the mark. */
     val mode: Flow<FoodMode?> = settingDao.all()
         .map { rows ->
             val raw = rows.firstOrNull { it.key == FoodSettingKeys.MODE }?.value
@@ -145,7 +145,7 @@ class NormRepository(
      * days, a deletion and the mode freeze the past days themselves.
      */
     suspend fun freezePastDays() {
-        normDao.freezePastDaysForMode(
+        normDao.freezePastDays(
             todayEpoch = today().toEpochDays().toInt(),
             isTraining = trainingDays(),
         )

@@ -71,7 +71,6 @@ class FoodStatsMappingTest {
         todayChoice = null,
         norms = listOf(norm),
         isTraining = { false },
-        counting = true,
     )
 
     private fun assertClose(expected: Float, actual: Float) {
@@ -178,7 +177,6 @@ class FoodStatsMappingTest {
             todayChoice = DayChoice.WithoutNorm,
             norms = listOf(changed),
             isTraining = { false },
-            counting = true,
         )
         val past = entries.first { it.day == LocalDate(2026, 12, 21) }
         assertEquals(normMacros, past.norm?.macros)
@@ -199,7 +197,6 @@ class FoodStatsMappingTest {
             todayChoice = null,
             norms = listOf(norm),
             isTraining = { false },
-            counting = true,
         )
         val view = statsView(
             period = month,
@@ -248,7 +245,6 @@ class FoodStatsMappingTest {
             todayChoice = DayChoice.WithoutNorm,
             norms = emptyList(),
             isTraining = { false },
-            counting = false,
         )
         val view = statsView(
             period = week,
@@ -306,7 +302,6 @@ class FoodStatsMappingTest {
             todayChoice = null,
             norms = listOf(changed),
             isTraining = { false },
-            counting = true,
         )
         val view = calendarView(
             data = data,
@@ -323,16 +318,17 @@ class FoodStatsMappingTest {
         assertEquals(CalendarTone.BELOW, below.tone)
         assertEquals("↓2\u00A0000", below.secondaryText)
         assertEquals(
-            "Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150\u00A0ккал",
+            "Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150\u00A0ккал, норма «Обычная»",
             below.description,
         )
+        assertEquals(CalendarNorm("Обычная", 0x1F3FD6), below.norm)
         assertTrue(below.selected)
 
         val within = view.cells[21]
         assertEquals(CalendarTone.WITHIN, within.tone)
         assertEquals("2\u00A0150", within.secondaryText)
         assertEquals(
-            "Вт, 22 декабря: 2\u00A0150\u00A0ккал, в норме",
+            "Вт, 22 декабря: 2\u00A0150\u00A0ккал, в норме, норма «Обычная»",
             within.description,
         )
 
@@ -340,7 +336,7 @@ class FoodStatsMappingTest {
         assertEquals(CalendarTone.ABOVE, above.tone)
         assertEquals("↑2\u00A0600", above.secondaryText)
         assertEquals(
-            "Ср, 23 декабря: 2\u00A0600\u00A0ккал, больше на 450\u00A0ккал",
+            "Ср, 23 декабря: 2\u00A0600\u00A0ккал, больше на 450\u00A0ккал, норма «Обычная»",
             above.description,
         )
 
@@ -348,7 +344,7 @@ class FoodStatsMappingTest {
         assertEquals(CalendarTone.NEUTRAL, todayCell.tone)
         assertEquals("1\u00A0000", todayCell.secondaryText)
         assertEquals(
-            "Сегодня: 1\u00A0000\u00A0ккал, день идёт",
+            "Сегодня: 1\u00A0000\u00A0ккал, день идёт, норма «Обычная»",
             todayCell.description,
         )
 
@@ -356,14 +352,16 @@ class FoodStatsMappingTest {
         assertEquals(CalendarTone.EMPTY, empty.tone)
         assertEquals("", empty.secondaryText)
         assertEquals("Пн, 7 декабря: нет записей", empty.description)
+        assertNull(empty.norm)
 
         val planned = view.cells[24]
         assertEquals(CalendarTone.PLANNED, planned.tone)
-        assertEquals("1\u00A0250", planned.secondaryText)
+        assertEquals("", planned.secondaryText)
         assertEquals(
-            "Пт, 25 декабря: норма 1\u00A0250\u00A0ккал",
+            "Пт, 25 декабря: 1\u00A0250\u00A0ккал, норма «Обычная»",
             planned.description,
         )
+        assertEquals(CalendarNorm("Обычная", 0x1F3FD6), planned.norm)
 
         val card = assertNotNull(view.card)
         assertEquals("Пн, 21 декабря: 2\u00A0000\u00A0ккал", card.title)
@@ -381,7 +379,6 @@ class FoodStatsMappingTest {
             todayChoice = null,
             norms = listOf(norm),
             isTraining = { false },
-            counting = true,
         )
         val current = calendarView(
             data = data,
@@ -402,7 +399,6 @@ class FoodStatsMappingTest {
             todayChoice = null,
             norms = listOf(norm),
             isTraining = { false },
-            counting = true,
         )
         val emptyMonth = calendarView(
             data = november,

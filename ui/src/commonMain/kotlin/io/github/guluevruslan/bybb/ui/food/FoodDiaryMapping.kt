@@ -290,11 +290,14 @@ internal fun unitsOfFoodRef(ref: String?): List<FoodUnit> =
     ref?.let { FoodBase.find(it)?.units } ?: listOf(FoodUnit.GRAM)
 
 private fun displayName(entry: FoodLogEntry): String {
-    val parts = listOfNotNull(
-        entry.name.trim().takeIf { it.isNotEmpty() },
-        entry.state?.trim()?.takeIf { it.isNotEmpty() },
-    )
-    return parts.joinToString(" ")
+    val name = entry.name.trim()
+    val state = entry.state?.trim().orEmpty()
+    return when {
+        name.isEmpty() -> state
+        state.isEmpty() -> name
+        name.endsWith(state, ignoreCase = true) -> name
+        else -> "$name $state"
+    }
 }
 
 private fun entryLine(

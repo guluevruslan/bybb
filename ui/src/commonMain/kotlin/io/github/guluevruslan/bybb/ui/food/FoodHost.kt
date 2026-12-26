@@ -329,7 +329,6 @@ fun FoodHost(
         saved = day.saved,
         norms = norms,
         isTraining = trainingDays,
-        counting = mode == FoodMode.NORM,
     )
     val view = remember(
         selectedDay,
@@ -402,7 +401,6 @@ fun FoodHost(
                 norms = norms,
                 mealLists = mealLists,
                 trainingDays = trainingDays,
-                counting = mode == FoodMode.NORM,
                 draftChoice = daySheet.choice,
                 draftListId = daySheet.listId,
                 trainingInfo = dayTraining,
@@ -489,30 +487,6 @@ fun FoodHost(
         }
     }
 
-    fun changeCounting(next: Boolean) {
-        if (next) {
-            if (!contentReady) return
-            if (norms.isNotEmpty()) {
-                state.openPickNorm(fromSettings = true)
-            } else {
-                state.openSetup(fromSettings = true)
-            }
-            return
-        }
-        if (!state.beginWrite()) return
-        scope.launch {
-            try {
-                actions.setMode(FoodMode.PLAIN)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                onMessage(saveFailed)
-            } finally {
-                state.endWrite()
-            }
-        }
-    }
-
     fun runWrite(block: suspend () -> Unit) {
         if (!state.beginWrite()) return
         scope.launch {
@@ -588,7 +562,6 @@ fun FoodHost(
             today = today,
             data = day,
             norms = norms,
-            counting = mode == FoodMode.NORM,
             trainingDays = trainingDays,
             draftChoice = sheet.choice,
             choiceTouched = sheet.choiceTouched,
@@ -878,7 +851,7 @@ fun FoodHost(
 
     val sheetOpen = state.mealSheetOpen && screen == FoodScreen.MEALS
     val addSheetOpen = state.addMealSheetOpen && screen == FoodScreen.DIARY
-    val covered = sheetOpen || state.normUi.pickOpen || daySheetVisible
+    val covered = sheetOpen || daySheetVisible
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -907,7 +880,7 @@ fun FoodHost(
                     source = source,
                     language = language,
                     today = today,
-                    plainByDefault = mode != FoodMode.NORM,
+                    plainByDefault = norms.isEmpty(),
                     products = products,
                     dishes = dishes,
                     productsLoaded = productsLoaded,
@@ -987,7 +960,10 @@ fun FoodHost(
                         onWithNorm = {
                             if (contentReady) {
                                 if (norms.isNotEmpty()) {
-                                    state.openPickNorm(fromSettings = false)
+                                    runWrite {
+                                        actions.setMode(FoodMode.NORM)
+                                        state.finishSetupConfirm()
+                                    }
                                 } else {
                                     state.openSetup(fromSettings = false)
                                 }
@@ -1056,7 +1032,6 @@ fun FoodHost(
                         )
                     }
                     FoodScreen.SETTINGS -> FoodSettingsScreen(
-                        counting = mode == FoodMode.NORM,
                         norms = if (contentReady) {
                             normRows(norms, mealLists, today, trainingDays, language)
                         } else {
@@ -1075,7 +1050,6 @@ fun FoodHost(
                             ""
                         },
                         onBack = { state.back() },
-                        onCountingChange = ::changeCounting,
                         onMeals = {
                             state.openMeals(plainMeals, language, FoodScreen.SETTINGS)
                         },
@@ -1113,17 +1087,6 @@ fun FoodHost(
                     else -> Unit
                 }
             }
-        }
-        if (state.normUi.pickOpen) {
-            FoodPickNormSheet(
-                state = state,
-                source = source,
-                language = language,
-                norms = norms,
-                mealLists = mealLists,
-                ready = contentReady,
-                onMessage = onMessage,
-            )
         }
         if (daySheetVisible && daySheetViewData != null) {
             FoodDaySheet(
