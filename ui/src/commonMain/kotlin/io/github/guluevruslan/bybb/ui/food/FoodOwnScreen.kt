@@ -88,12 +88,15 @@ internal fun HeadingField(
     )
     BasicTextField(
         value = value,
-        onValueChange = onValueChange,
+        onValueChange = { text ->
+            onValueChange(
+                text.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' '),
+            )
+        },
         modifier = Modifier
             .fillMaxWidth()
             .semantics { contentDescription = placeholder },
         textStyle = style.copy(color = colors.text),
-        singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
         keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
         cursorBrush = SolidColor(colors.primaryText),

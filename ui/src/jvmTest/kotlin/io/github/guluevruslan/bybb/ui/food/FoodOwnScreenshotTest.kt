@@ -154,13 +154,29 @@ class FoodOwnScreenshotTest {
         val branded = OwnProduct(
             id = "own:3",
             name = "Кетчуп",
-            nutrients = Nutrients(1010, 10, 1, 274),
+            nutrients = Nutrients(1145, 10, 1, 274),
             brand = "Heinz",
         )
         val state = remember {
             FoodState().apply { openOwnProductEdit(branded, "ru") }
         }
         OwnContent(state = state, products = listOf(branded))
+    }
+
+    @Test
+    fun foodProductLongName() = screenshots(
+        name = "food-product-long-name",
+        screens = listOf(TestScreen.NARROW),
+    ) {
+        val longProduct = OwnProduct(
+            id = "own:4",
+            name = "Сверхдлинное название продукта, которое переносится в строку",
+            nutrients = Nutrients(1145, 10, 1, 274),
+        )
+        val state = remember {
+            FoodState().apply { openOwnProductEdit(longProduct, "ru") }
+        }
+        OwnContent(state = state, products = listOf(longProduct))
     }
 
     @Test
