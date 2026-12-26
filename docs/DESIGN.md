@@ -417,6 +417,17 @@ Later: an animation, for example at launch, in which the letters turn back and l
 - Migrations only add. A published migration is never edited.
 - The rest timer is stored as the instant when it ends, so it survives closing the app.
 
+## Explanations
+
+Agreed on 26 December 2026: one common element for explanations in the whole app.
+
+- A small round "i" stands right after the heading or name it explains. A tap opens a bottom sheet: title, one or two sentences,
+  and, when the choice has options, a short paragraph for each of them. It closes with a tap outside or with back; there is no
+  button, because nothing is chosen in it.
+- Behind the "i" goes what explains a term or helps to choose. What is needed to act right now (an error, a warning, what a
+  button will do) stays visible on the page.
+- First places: activity, pace and formula in the calculator of the norm. New sections use the same element.
+
 ## Open questions
 
 - System backup facts (developer.android.com, December 2026): at most 25 MB per app, above that nothing is uploaded, so
