@@ -16,12 +16,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -52,7 +55,8 @@ fun NumberStepper(
     suffix: String? = null,
     placeholder: String = "0",
     big: Boolean = false,
-    focusRequester: FocusRequester? = null,
+    requestFocus: Boolean = false,
+    onFocusRequested: () -> Unit = {},
 ) {
     if (big) {
         BigNumberStepper(
@@ -81,7 +85,8 @@ fun NumberStepper(
             labelHint = labelHint,
             suffix = suffix,
             placeholder = placeholder,
-            focusRequester = focusRequester,
+            requestFocus = requestFocus,
+            onFocusRequested = onFocusRequested,
         )
     }
 }
@@ -234,9 +239,12 @@ private fun SmallNumberStepper(
     labelHint: String?,
     suffix: String?,
     placeholder: String,
-    focusRequester: FocusRequester?,
+    requestFocus: Boolean,
+    onFocusRequested: () -> Unit,
 ) {
     val colors = BybbTheme.colors
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     val typography = BybbTheme.typography
     val fontScale = LocalDensity.current.fontScale
     val fieldWidth = (88f * fontScale.coerceIn(1f, 1.5f)).dp
@@ -315,13 +323,7 @@ private fun SmallNumberStepper(
                             onValueChange = onValueChange,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .then(
-                                    if (focusRequester != null) {
-                                        Modifier.focusRequester(focusRequester)
-                                    } else {
-                                        Modifier
-                                    },
-                                )
+                                .focusRequester(focusRequester)
                                 .semantics { contentDescription = inputDescription },
                             textStyle = textStyle.copy(color = colors.text),
                         )
@@ -348,6 +350,13 @@ private fun SmallNumberStepper(
                     iconSize = 20,
                     onClick = onMore,
                 )
+                LaunchedEffect(requestFocus) {
+                    if (requestFocus) {
+                        focusRequester.requestFocus()
+                        keyboard?.show()
+                        onFocusRequested()
+                    }
+                }
             }
         }
         if (stacked) {

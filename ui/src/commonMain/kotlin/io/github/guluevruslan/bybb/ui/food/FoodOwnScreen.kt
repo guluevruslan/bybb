@@ -34,10 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -503,16 +500,11 @@ private fun DishPartRow(
     onPartRemove: (Int) -> Unit,
 ) {
     val colors = BybbTheme.colors
-    val focusRequester = remember { FocusRequester() }
     val bringRequester = remember { BringIntoViewRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(part.focus) {
         if (part.focus) {
-            focusRequester.requestFocus()
             scope.launch { bringRequester.bringIntoView() }
-            keyboard?.show()
-            onPartFocused(part.index)
         }
     }
     Column(
@@ -585,7 +577,8 @@ private fun DishPartRow(
             onLess = { onPartStep(part.index, -1) },
             onMore = { onPartStep(part.index, 1) },
             suffix = part.suffix,
-            focusRequester = focusRequester,
+            requestFocus = part.focus,
+            onFocusRequested = { onPartFocused(part.index) },
             modifier = Modifier.fillMaxWidth(),
         )
     }

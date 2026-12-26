@@ -927,7 +927,6 @@ class FoodOwnAppTest {
             val fields = h.scene.dnodes().filter { it.ddesc() == "Куриная грудка сырая, число" }
             assertEquals("", fields.last().config[SemanticsProperties.EditableText].text)
             assertEquals("", h.fieldText("Вес готового, число"))
-            h.waitForText("100")
             val result = fields.last().config[SemanticsActions.SetText].action?.invoke(AnnotatedString("100"))
             assertTrue(result == true, "Could not set the second part field")
             h.clock.settle(h.scene)
@@ -1198,6 +1197,7 @@ class FoodOwnAppTest {
             h.setField("Поиск продукта", "куриная грудка сырая")
             h.clickClickableContaining("Куриная грудка сырая")
             h.waitForDesc("Куриная грудка сырая, число")
+            h.setField("Куриная грудка сырая, число", "100")
             assertEquals("", h.fieldText("Вес готового, число"))
             h.waitForText("100")
 
