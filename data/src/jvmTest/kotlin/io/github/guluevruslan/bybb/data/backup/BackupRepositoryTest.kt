@@ -23,6 +23,7 @@ import io.github.guluevruslan.bybb.data.ProgramRepository
 import io.github.guluevruslan.bybb.data.SettingRepository
 import io.github.guluevruslan.bybb.data.WorkoutRepository
 import io.github.guluevruslan.bybb.data.collectInBackground
+import io.github.guluevruslan.bybb.data.openDatabaseFile
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -77,6 +78,7 @@ class BackupRepositoryTest {
         crypto = crypto,
         files = files,
         now = { now },
+        openSnapshot = ::openDatabaseFile,
         iterations = BackupFormat.MIN_ITERATIONS,
         dispatcher = dispatcher,
     )
@@ -440,6 +442,8 @@ class BackupRepositoryTest {
 
             assertEquals(BackupOpen.NeedsPassword, repo.open(bytes, null))
             assertEquals(BackupOpen.WrongPassword, repo.open(bytes, "secret2"))
+            assertEquals(BackupOpen.WrongPassword, repo.open(bytes, ""))
+            assertEquals(BackupOpen.WrongPassword, repo.open(bytes, "12345"))
             assertEquals(expected, dumpAllTables(db))
             assertTrue(files.list().isEmpty())
 

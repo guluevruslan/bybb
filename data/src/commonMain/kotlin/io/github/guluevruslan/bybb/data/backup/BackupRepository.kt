@@ -1,7 +1,6 @@
 package io.github.guluevruslan.bybb.data.backup
 
 import androidx.room3.PooledConnection
-import androidx.room3.Room
 import androidx.room3.Transactor
 import androidx.room3.useReaderConnection
 import androidx.room3.useWriterConnection
@@ -44,13 +43,16 @@ class BackupHandle internal constructor(internal val path: String)
  * database. Heavy work runs on [dispatcher].
  *
  * [iterations] is the PBKDF2 iteration count written into new encrypted files;
- * tests pass the lowest accepted value to keep them fast.
+ * tests pass the lowest accepted value to keep them fast. [openSnapshot] opens a
+ * snapshot file at the given path with Room; it is platform specific because
+ * only JVM and Android know how to build a database from a file path.
  */
 class BackupRepository(
     private val database: BybbDatabase,
     private val crypto: BackupCrypto,
     private val files: BackupFiles,
     private val now: () -> Long,
+    private val openSnapshot: (path: String) -> BybbDatabase,
     private val iterations: Int = BackupFormat.DEFAULT_ITERATIONS,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
@@ -115,9 +117,7 @@ class BackupRepository(
             val snapshotVersion = readSnapshotVersion(path) ?: return BackupOpen.Damaged
             if (snapshotVersion > currentDatabaseVersion()) return BackupOpen.TooNew
             val snapshotDb = try {
-                Room.databaseBuilder<BybbDatabase>(name = path)
-                    .setDriver(BundledSQLiteDriver())
-                    .build()
+                openSnapshot(path)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -179,9 +179,16 @@ class BackupRepository(
                 try {
                     transactor.withTransaction<Unit>(Transactor.SQLiteTransactionType.IMMEDIATE) {
                         executePrepared("PRAGMA defer_foreign_keys = ON")
+                        // Delete every table first: ON DELETE CASCADE acts at
+                        // once even with deferred foreign keys, so interleaving
+                        // deletes and inserts could wipe rows just restored.
                         for (table in tables) {
-                            restoreTable(table, columnsByTable.getValue(table))
+                            deleteTable(table)
                         }
+                        for (table in tables) {
+                            insertTable(table, columnsByTable.getValue(table))
+                        }
+                        verifyUnfilteredCounts(tables)
                         val violation = queryFirstValue("PRAGMA foreign_key_check")
                         if (violation != null) {
                             throw IllegalStateException(
@@ -321,59 +328,72 @@ private suspend fun PooledConnection.readCounts(): BackupCounts = BackupCounts(
     intakeItems = queryLong("SELECT COUNT(*) FROM ${quoteIdentifier("intake_item")}").toInt(),
 )
 
-private suspend fun PooledConnection.restoreTable(table: String, columns: List<String>) {
+private val FILTERED_TABLES = setOf("setting", "workout", "workout_item", "workout_set")
+
+private suspend fun PooledConnection.deleteTable(table: String) {
+    val tableSql = quoteIdentifier(table)
+    if (table == "setting") {
+        val keys = listOf(SettingKeys.NOTIFICATIONS_ASKED, SettingKeys.REMINDERS_CHECKED_AT)
+        val keyExclusion =
+            "${quoteIdentifier("key")} NOT IN (${keys.joinToString(", ") { quoteString(it) }})"
+        executePrepared("DELETE FROM $tableSql WHERE $keyExclusion")
+    } else {
+        executePrepared("DELETE FROM $tableSql")
+    }
+}
+
+private suspend fun PooledConnection.insertTable(table: String, columns: List<String>) {
     val tableSql = quoteIdentifier(table)
     val columnList = columns.joinToString(", ") { quoteIdentifier(it) }
-    val keys = listOf(SettingKeys.NOTIFICATIONS_ASKED, SettingKeys.REMINDERS_CHECKED_AT)
-    val keyExclusion = "${quoteIdentifier("key")} NOT IN (${keys.joinToString(", ") { quoteString(it) }})"
-    when (table) {
-        "setting" -> {
-            executePrepared("DELETE FROM $tableSql WHERE $keyExclusion")
-            executePrepared(
-                "INSERT INTO $tableSql ($columnList) " +
-                    "SELECT $columnList FROM backup.$tableSql WHERE $keyExclusion",
-            )
-        }
+    if (table == "setting") {
+        val keys = listOf(SettingKeys.NOTIFICATIONS_ASKED, SettingKeys.REMINDERS_CHECKED_AT)
+        val keyExclusion =
+            "${quoteIdentifier("key")} NOT IN (${keys.joinToString(", ") { quoteString(it) }})"
+        executePrepared(
+            "INSERT INTO $tableSql ($columnList) " +
+                "SELECT $columnList FROM backup.$tableSql WHERE $keyExclusion",
+        )
+    } else if (table == "workout") {
+        executePrepared(
+            "INSERT INTO $tableSql ($columnList) " +
+                "SELECT $columnList FROM backup.$tableSql " +
+                "WHERE ${quoteIdentifier("finished_at")} IS NOT NULL",
+        )
+    } else if (table == "workout_item") {
+        executePrepared(
+            "INSERT INTO $tableSql ($columnList) " +
+                "SELECT $columnList FROM backup.$tableSql " +
+                "WHERE ${quoteIdentifier("workout_id")} NOT IN (" +
+                "SELECT ${quoteIdentifier("id")} FROM backup.${quoteIdentifier("workout")} " +
+                "WHERE ${quoteIdentifier("finished_at")} IS NULL)",
+        )
+    } else if (table == "workout_set") {
+        executePrepared(
+            "INSERT INTO $tableSql ($columnList) " +
+                "SELECT $columnList FROM backup.$tableSql " +
+                "WHERE ${quoteIdentifier("workout_item_id")} NOT IN (" +
+                "SELECT ${quoteIdentifier("id")} FROM backup.${quoteIdentifier("workout_item")} " +
+                "WHERE ${quoteIdentifier("workout_id")} IN (" +
+                "SELECT ${quoteIdentifier("id")} FROM backup.${quoteIdentifier("workout")} " +
+                "WHERE ${quoteIdentifier("finished_at")} IS NULL))",
+        )
+    } else {
+        executePrepared(
+            "INSERT INTO $tableSql ($columnList) " +
+                "SELECT $columnList FROM backup.$tableSql",
+        )
+    }
+}
 
-        "workout" -> {
-            executePrepared("DELETE FROM $tableSql")
-            executePrepared(
-                "INSERT INTO $tableSql ($columnList) " +
-                    "SELECT $columnList FROM backup.$tableSql " +
-                    "WHERE ${quoteIdentifier("finished_at")} IS NOT NULL",
-            )
-        }
-
-        "workout_item" -> {
-            executePrepared("DELETE FROM $tableSql")
-            executePrepared(
-                "INSERT INTO $tableSql ($columnList) " +
-                    "SELECT $columnList FROM backup.$tableSql " +
-                    "WHERE ${quoteIdentifier("workout_id")} NOT IN (" +
-                    "SELECT ${quoteIdentifier("id")} FROM backup.${quoteIdentifier("workout")} " +
-                    "WHERE ${quoteIdentifier("finished_at")} IS NULL)",
-            )
-        }
-
-        "workout_set" -> {
-            executePrepared("DELETE FROM $tableSql")
-            executePrepared(
-                "INSERT INTO $tableSql ($columnList) " +
-                    "SELECT $columnList FROM backup.$tableSql " +
-                    "WHERE ${quoteIdentifier("workout_item_id")} NOT IN (" +
-                    "SELECT ${quoteIdentifier("id")} FROM backup.${quoteIdentifier("workout_item")} " +
-                    "WHERE ${quoteIdentifier("workout_id")} IN (" +
-                    "SELECT ${quoteIdentifier("id")} FROM backup.${quoteIdentifier("workout")} " +
-                    "WHERE ${quoteIdentifier("finished_at")} IS NULL))",
-            )
-        }
-
-        else -> {
-            executePrepared("DELETE FROM $tableSql")
-            executePrepared(
-                "INSERT INTO $tableSql ($columnList) " +
-                    "SELECT $columnList FROM backup.$tableSql",
-            )
+/** Checks that every table copied without a filter has as many rows as its backup. */
+private suspend fun PooledConnection.verifyUnfilteredCounts(tables: List<String>) {
+    for (table in tables) {
+        if (table in FILTERED_TABLES) continue
+        val tableSql = quoteIdentifier(table)
+        val live = queryLong("SELECT COUNT(*) FROM $tableSql")
+        val fromBackup = queryLong("SELECT COUNT(*) FROM backup.$tableSql")
+        check(live == fromBackup) {
+            "Table $table has $live rows after restore, the backup has $fromBackup"
         }
     }
 }

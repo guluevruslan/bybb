@@ -139,6 +139,7 @@ object BackupFormat {
             return DecodeResult.Damaged
         }
         if (password == null) return DecodeResult.NeedsPassword
+        if (password.length < MIN_PASSWORD_LENGTH) return DecodeResult.WrongPassword
         val saltStart = PLAIN_HEADER_SIZE + 4
         val nonceStart = saltStart + SALT_SIZE
         val salt = bytes.copyOfRange(saltStart, nonceStart)
