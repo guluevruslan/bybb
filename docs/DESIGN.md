@@ -11,8 +11,8 @@ supplements, the menstrual cycle, activity and sleep.
 ## Decisions
 
 - **Data stays on the device.** No account, no server of our own. The app works fully offline.
-- **Backup is required.** On Android it is the system backup to the user's own Google account plus manual saving to a file
-  and restoring from it. No separate sign-in. On iOS the same role goes to the user's iCloud.
+- **Backup is required.** The first release saves everything to a file, with an optional password, and restores from it. Copies in
+  the cloud (the user's own Google account, iCloud on iOS) come after the release (user, 26 December 2026).
 - **Minimum Android version:** Android 10 (API 29).
 - **Kotlin Multiplatform from the first day**, with shared logic and Compose Multiplatform UI.
 - **Languages:** Russian and English in the first version, more later. No text is hard-coded.
@@ -30,13 +30,13 @@ Before the first release (set by the user on 25 December 2026):
 1. Workouts, body parameters, calendar: built
 2. Nutrition with macros
 3. Supplements and medicines
-4. What is still missing from the base, bugs, a walk through the code, optimisation
+4. Backup to a file and the rest that is missing from the base (units, app lock), bugs, a walk through the code, optimisation
 5. Release on Google Play and, in parallel, the iOS version
 
-After the first release: Health Connect and HealthKit (energy, steps, distance, heart rate, sleep), backup to the cloud, menstrual
-cycle, lab results.
+After the first release: Health Connect and HealthKit (energy, steps, distance, heart rate, sleep), backup to the cloud, export of
+workouts to a text file, menstrual cycle, lab results.
 
-Export and statistics grow with every step. Goals and links between metrics in statistics are planned. The "Today"
+Statistics grow with every step. Goals and links between metrics in statistics are planned. The "Today"
 screen is under discussion. Water, wellbeing, progress photos and reminders come later.
 
 ## Ideas for the later sections
@@ -361,7 +361,7 @@ Proposed, to be confirmed on the mockups:
   A record is a working set better than all earlier workouts: the greatest weight, or for body weight the most repetitions,
   or for time the longest one. The first time an exercise is done is not a record; distance and activities have none.
   Records are always calculated from the sets, never stored, so correcting a past workout corrects them too.
-- Export: one Markdown file for a month, three months or all time, in the same format as FitBot (current programs, then
+- Export (after the first release; until then the app has no buttons for it): one Markdown file for a month, three months or all time, in the same format as FitBot (current programs, then
   workouts from oldest to newest, without the open one). The screen shows the number of workouts, a preview and
   one standard "Share" button, which opens the system share sheet. Not every phone offers saving to a file there, so the
   app adds its own "Save to phone" item to the sheet. With no workouts in the period there is no button. The FitBot
@@ -389,13 +389,15 @@ Proposed, to be confirmed on the mockups:
   a workout an exercise that already has sets cannot be removed. The remove icon is red.
 - The start time of the current workout can be corrected on the time wheels, but not into the future.
 - Units of weight: kilograms or pounds. The database always stores grams, only the display changes.
-- Backup screen. The system backup is only described: Android runs it by itself about once a day on Wi-Fi while the phone
+- Backup screen. The first release has only the file. Later the system backup is only described: Android runs it by itself about once a day on Wi-Fi while the phone
   is idle, and an app cannot start it. The time shown is when our backup agent last ran. A file holds the whole diary. By
   default it is saved at once without a password, and the screen says that anyone who gets it can open it. A switch
   "Protect with a password" asks for a password of at least 6 characters, encrypts the file and warns that a forgotten
   password cannot be recovered. Restoring such a file asks for the password first. Restoring compares the file with the phone and replaces everything after a
   confirmation that also offers to save the current data first. It is not possible during a workout. It is offered on the
   first launch too. A wrong or damaged file changes nothing and is reported.
+  The file is a snapshot of the whole database, so new sections get into it by themselves and an old file is migrated like the
+  app itself. A running workout is not included. The language and the marks of asked notifications stay as they are on the phone.
 
 Later: supersets, planned sets and reps, RPE, estimated one-rep maximum, weight suggestions, plate calculator.
 
