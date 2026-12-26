@@ -166,8 +166,13 @@ internal fun IntakeAddScreen(
                             }
                         }
                     }
-                    val results = searchSupplements(trimmed, language)
-                    if (results.isEmpty()) {
+                    val searched = searchSupplements(trimmed, language)
+                    val usedNames = used.map { it.name.lowercase() }.toSet()
+                    val results = searched.filter { entry ->
+                        entry.ru.lowercase() !in usedNames &&
+                            entry.en.lowercase() !in usedNames
+                    }
+                    if (searched.isEmpty()) {
                         SectionHeading(stringResource(Res.string.intake_nothing_ready))
                     } else {
                         Column(
@@ -182,7 +187,7 @@ internal fun IntakeAddScreen(
                             }
                         }
                     }
-                    val exact = results.any { entry ->
+                    val exact = searched.any { entry ->
                         entry.ru.equals(trimmed, ignoreCase = true) ||
                             entry.en.equals(trimmed, ignoreCase = true)
                     }

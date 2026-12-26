@@ -360,20 +360,24 @@ internal fun IntakeEditorScreen(
                 }
             }
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 20.dp),
+                modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                PrimaryButton(
-                    text = stringResource(Res.string.save),
-                    onClick = onSave,
-                    enabled = draft.canSave && !saving,
-                    hint = if (draft.nameBlank) stringResource(Res.string.enter_name) else null,
+                Box(
                     modifier = Modifier
                         .widthIn(max = 600.dp)
-                        .fillMaxWidth(),
-                )
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 20.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PrimaryButton(
+                        text = stringResource(Res.string.save),
+                        onClick = onSave,
+                        enabled = draft.canSave && !saving,
+                        hint = if (draft.nameBlank) stringResource(Res.string.enter_name) else null,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
         val openTime = timeOpenId?.let { id -> draft.times.firstOrNull { it.id == id } }
@@ -465,9 +469,9 @@ private fun TimeRow(
     val moreLabel = stringResource(Res.string.body_step_more, doseLabel)
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val stacked = maxWidth < 300.dp * fontScale
-        val timeButton: @Composable () -> Unit = {
+        val timeButton: @Composable (Modifier) -> Unit = { modifier ->
             Box(
-                modifier = Modifier
+                modifier = modifier
                     .heightIn(min = 48.dp)
                     .clickable(role = Role.Button, onClick = onOpenTime),
                 contentAlignment = Alignment.CenterStart,
@@ -491,7 +495,7 @@ private fun TimeRow(
                     .padding(vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                timeButton()
+                timeButton(Modifier.fillMaxWidth())
                 NumberStepper(
                     value = entry.amount,
                     onValueChange = onAmount,
@@ -501,7 +505,8 @@ private fun TimeRow(
                     onLess = { onAmount(stepIntakeAmount(entry.amount, unit, -1, language)) },
                     onMore = { onAmount(stepIntakeAmount(entry.amount, unit, 1, language)) },
                     suffix = doseUnitSuffix(unit),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.align(Alignment.End),
+                    matchWidth = false,
                 )
             }
         } else {
@@ -512,7 +517,7 @@ private fun TimeRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                timeButton()
+                timeButton(Modifier.weight(1f))
                 NumberStepper(
                     value = entry.amount,
                     onValueChange = onAmount,
@@ -522,7 +527,8 @@ private fun TimeRow(
                     onLess = { onAmount(stepIntakeAmount(entry.amount, unit, -1, language)) },
                     onMore = { onAmount(stepIntakeAmount(entry.amount, unit, 1, language)) },
                     suffix = doseUnitSuffix(unit),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier,
+                    matchWidth = false,
                 )
             }
         }

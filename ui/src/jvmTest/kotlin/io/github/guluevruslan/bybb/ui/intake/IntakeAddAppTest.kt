@@ -424,6 +424,13 @@ class IntakeAddAppTest {
                 node.boundsInRoot.height > 0f
         }
 
+    private fun ImageComposeScene.visibleTextCount(text: String): Int =
+        nodes().count { node ->
+            node.text() == text &&
+                node.boundsInRoot.width > 0f &&
+                node.boundsInRoot.height > 0f
+        }
+
     private fun ImageComposeScene.hasClickableTextPrefix(prefix: String): Boolean =
         nodes().any { node ->
             node.text().startsWith(prefix) &&
@@ -466,7 +473,7 @@ class IntakeAddAppTest {
             h.clickText("Сохранить")
             h.waitUntil { h.intake.calls.size == 1 }
             h.waitUntil { h.state.intake.page == IntakePage.DAY }
-            h.waitUntil { h.scene.hasText("Омега-3") }
+            h.waitUntil { h.scene.hasTextPrefix("Омега-3") }
             h.settle()
 
             val saved = h.intake.itemsFlow.value.single()
@@ -493,7 +500,7 @@ class IntakeAddAppTest {
         try {
             h.openFromMenu()
             h.waitForContent()
-            h.waitUntil { h.scene.hasText("Аспирин") }
+            h.waitUntil { h.scene.hasTextPrefix("Аспирин") }
             h.settle()
             h.clickText("Добавить")
             h.waitUntil { h.state.intake.page == IntakePage.ADD }
@@ -596,6 +603,40 @@ class IntakeAddAppTest {
             assertTrue(h.scene.hasText("Омега-3"))
             assertTrue(h.scene.hasText("Добавить БАД «омега»"))
             assertTrue(h.scene.hasText("Добавить лекарство «омега»"))
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun readySearchLeavesOutItemsAlreadyInTheList(): Unit = withLocale(ru) {
+        val stored = listOf(
+            item(id = "i1", name = "Железо", kind = IntakeKind.SUPPLEMENT),
+            item(id = "i2", name = "iron", kind = IntakeKind.SUPPLEMENT),
+        )
+        val h = Harness(intake = FakeIntake(initialItems = stored))
+        try {
+            h.openFromMenu()
+            h.waitForContent()
+            h.clickText("Добавить")
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+
+            // The ready entry is left out when its Russian name is in the list.
+            h.setText("Название", "желез")
+            h.waitUntil { h.state.intake.addQuery == "желез" }
+            h.settle()
+            assertTrue(h.scene.hasText("Уже в вашем списке"))
+            assertEquals(1, h.scene.visibleTextCount("Железо"))
+            assertFalse(h.scene.hasText("Среди готовых ничего нет"))
+
+            // Its English name is compared too, ignoring case.
+            h.setText("Название", "IRON")
+            h.waitUntil { h.state.intake.addQuery == "IRON" }
+            h.settle()
+            assertTrue(h.scene.hasText("iron"))
+            assertFalse(h.scene.hasText("Железо"))
+            assertFalse(h.scene.hasText("Среди готовых ничего нет"))
         } finally {
             h.close()
         }
@@ -766,7 +807,7 @@ class IntakeAddAppTest {
         try {
             h.openFromMenu()
             h.waitForContent()
-            h.waitUntil { h.scene.hasText("Железо") }
+            h.waitUntil { h.scene.hasTextPrefix("Железо") }
             h.settle()
             h.clickText("Добавить")
             h.waitUntil { h.state.intake.page == IntakePage.ADD }
