@@ -31,7 +31,13 @@ Before the first release (set by the user on 25 December 2026):
 2. Nutrition with macros
 3. Supplements and medicines
 4. Backup to a file and the rest that is missing from the base (units, app lock), bugs, a walk through the code, optimisation
-5. Release on Google Play and, in parallel, the iOS version
+5. Quality, when the features above are ready (user, 26 December 2026):
+   - review of the design of all elements for consistency, and a guideline of UI elements in a Markdown file;
+   - an independent review by fresh reviewers who do not know the app: code, architecture, performance, leaks, tests, builds;
+   - a fixed database schema and rules of compatibility: from the first release every change is a migration that keeps the data
+     of all earlier versions, and backup files of earlier versions stay readable;
+   - linters for the code, a check of test coverage and `CONTRIBUTING.md`
+6. Release on Google Play and, in parallel, the iOS version
 
 After the first release: Health Connect and HealthKit (energy, steps, distance, heart rate, sleep), backup to the cloud, export of
 workouts to a text file, menstrual cycle, lab results.
