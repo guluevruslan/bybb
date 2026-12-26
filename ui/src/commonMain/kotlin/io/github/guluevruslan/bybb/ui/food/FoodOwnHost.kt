@@ -3,6 +3,7 @@ package io.github.guluevruslan.bybb.ui.food
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,19 +57,40 @@ internal fun FoodOwnHost(
         }.toMap()
     }
 
+    val mineScroll = rememberScrollState()
+
     if (editor == null) {
         if (!sectionsLoaded) {
             Box(modifier = modifier.fillMaxSize().background(colors.background))
             return
         }
-        val view = remember(products, dishes, language) { mineView(products, dishes, language) }
+        val view = remember(
+            products,
+            dishes,
+            language,
+            state.mineQuery,
+            state.mineProductsOpen,
+            state.mineDishesOpen,
+        ) {
+            mineView(
+                products = products,
+                dishes = dishes,
+                language = language,
+                query = state.mineQuery,
+                productsOpen = state.mineProductsOpen,
+                dishesOpen = state.mineDishesOpen,
+            )
+        }
         val dishEntries = remember(language, products, sectionsLoaded) {
             if (sectionsLoaded) foodEntries(language, products, emptyList()) else emptyList()
         }
         val dishUnitsByRef = remember(dishEntries) { dishEntries.associate { it.ref to it.units } }
         FoodMineScreen(
             view = view,
+            scroll = mineScroll,
             onBack = { state.back() },
+            onQuery = state::changeMineQuery,
+            onToggle = state::toggleMine,
             onRow = { row ->
                 when (row.kind) {
                     OwnKind.PRODUCT -> products.firstOrNull { it.id == row.id }
@@ -77,8 +99,8 @@ internal fun FoodOwnHost(
                         ?.let { state.openOwnDishEdit(it, language, dishUnitsByRef) }
                 }
             },
-            onProduct = { state.openOwnProduct(target = null, name = "") },
-            onDish = { state.openOwnDish(target = null, name = "") },
+            onProduct = { name -> state.openOwnProduct(target = null, name = name) },
+            onDish = { name -> state.openOwnDish(target = null, name = name) },
             modifier = modifier,
         )
         return
@@ -155,6 +177,7 @@ internal fun FoodOwnHost(
                             state.changeAddQuery("")
                         }
                         state.closeOwn()
+                        if (target == null) state.mineCreated(OwnKind.PRODUCT)
                     } else if (target != null) {
                         if (ownDirty(current)) {
                             source.updateProduct(product, Recalculate.NOT, today)
@@ -237,6 +260,7 @@ internal fun FoodOwnHost(
                             state.changeAddQuery("")
                         }
                         state.closeOwn()
+                        if (target == null) state.mineCreated(OwnKind.DISH)
                     } else if (target != null) {
                         if (ownDirty(current)) {
                             source.updateDish(dish, Recalculate.NOT, today)

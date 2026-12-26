@@ -514,24 +514,168 @@ class FoodOwnMappingTest {
         val rows = mineRows(products, listOf(dish), "ru")
         assertEquals(listOf("Кефир", "Плов с курицей", "Творог домашний"), rows.map { it.title })
         assertEquals(OwnKind.PRODUCT, rows[0].kind)
-        assertEquals("продукт, на 100 г 51\u00A0ккал", rows[0].subtitle)
+        assertEquals("на 100 г: 51\u00A0ккал", rows[0].subtitle)
         assertEquals(OwnKind.DISH, rows[1].kind)
-        assertEquals("блюдо, на 100 г 238\u00A0ккал, Б 22 Ж 3 У 29", rows[1].subtitle)
-        assertEquals("продукт, на 100 г 149\u00A0ккал, Б 14 Ж 9 У 3", rows[2].subtitle)
+        assertEquals("на 100 г: 238\u00A0ккал, Б 22 Ж 3 У 29", rows[1].subtitle)
+        assertEquals("на 100 г: 149\u00A0ккал, Б 14 Ж 9 У 3", rows[2].subtitle)
         assertEquals("dish:1", rows[1].id)
 
         val english = mineRows(products, listOf(dish), "en")
-        assertEquals("product, per 100 g 149\u00A0kcal, P 14 F 9 C 3", english.last().subtitle)
-        assertEquals("dish, per 100 g 238\u00A0kcal, P 22 F 3 C 29", english[1].subtitle)
+        assertEquals("per 100 g: 149\u00A0kcal, P 14 F 9 C 3", english.last().subtitle)
+        assertEquals("per 100 g: 238\u00A0kcal, P 22 F 3 C 29", english[1].subtitle)
 
         val view = mineView(products, listOf(dish), "ru")
         assertEquals("Настройка питания", view.parentTitle)
         assertEquals("Свои продукты и блюда", view.title)
         assertEquals("Свой продукт", view.addProductText)
         assertEquals("Своё блюдо", view.addDishText)
+        assertEquals("", view.query)
+        assertEquals("Найти среди своих", view.searchPlaceholder)
+        assertFalse(view.searching)
+        assertEquals("Среди своих ничего нет", view.nothingText)
         assertTrue(view.emptyText.startsWith("Здесь будут ваши продукты и блюда."))
+        assertEquals(listOf(OwnKind.PRODUCT, OwnKind.DISH), view.sections.map { it.kind })
+        assertEquals(listOf("Продукты", "Блюда"), view.sections.map { it.title })
+        assertEquals(listOf(2, 1), view.sections.map { it.count })
+        assertEquals(listOf(false, false), view.sections.map { it.expanded })
+        assertEquals(listOf("Добавить продукт", "Добавить блюдо"), view.sections.map { it.addLabel })
+        assertEquals(listOf("Пока ничего", "Пока ничего"), view.sections.map { it.emptyText })
+        assertEquals(listOf("Кефир", "Творог домашний"), view.sections[0].rows.map { it.title })
+        assertEquals(listOf("Плов с курицей"), view.sections[1].rows.map { it.title })
         assertEquals("Всего: 3", ownFoodSummary(products, listOf(dish), "ru"))
         assertEquals("Total: 3", ownFoodSummary(products, listOf(dish), "en"))
+
+        val englishView = mineView(products, listOf(dish), "en", productsOpen = true)
+        assertEquals("Search your own", englishView.searchPlaceholder)
+        assertEquals("Nothing among your own", englishView.nothingText)
+        assertEquals(listOf("Products", "Dishes"), englishView.sections.map { it.title })
+        assertEquals(listOf(true, false), englishView.sections.map { it.expanded })
+        assertEquals(listOf("Add product", "Add dish"), englishView.sections.map { it.addLabel })
+        assertEquals(listOf("Nothing yet", "Nothing yet"), englishView.sections.map { it.emptyText })
+    }
+
+    @Test
+    fun dishSubtitlesShowPartAndGramsOrPerHundred() {
+        val part = DishPart("x", "X", 3750, Nutrients(730))
+        val withServings = Dish(
+            id = "dish:1",
+            name = "Суп",
+            totalWeight = 3750,
+            parts = listOf(part),
+            servings = 1,
+        )
+        assertEquals(
+            "1\u00A0часть, 375\u00A0г: 274\u00A0ккал",
+            dishRowSubtitle(withServings, "ru"),
+        )
+        assertEquals(
+            "1\u00A0part, 375\u00A0g: 274\u00A0kcal",
+            dishRowSubtitle(withServings, "en"),
+        )
+
+        // No cooked weight: the grams are not real and are left out.
+        val withoutWeight = withServings.copy(totalWeight = null)
+        assertEquals("1\u00A0часть: 274\u00A0ккал", dishRowSubtitle(withoutWeight, "ru"))
+        assertEquals("1\u00A0part: 274\u00A0kcal", dishRowSubtitle(withoutWeight, "en"))
+
+        // No servings: the same form as a product.
+        val withoutServings = withServings.copy(servings = null)
+        assertEquals("на 100 г: 73\u00A0ккал", dishRowSubtitle(withoutServings, "ru"))
+        assertEquals("per 100 g: 73\u00A0kcal", dishRowSubtitle(withoutServings, "en"))
+
+        val rows = mineRows(emptyList(), listOf(withServings), "ru")
+        assertEquals("1\u00A0часть, 375\u00A0г: 274\u00A0ккал", rows.single().subtitle)
+    }
+
+    @Test
+    fun mineViewShowsSectionsFromTheOpenState() {
+        val products = listOf(
+            product(),
+            OwnProduct(id = "own:2", name = "Кефир", nutrients = Nutrients(510)),
+        )
+        val dish = Dish(
+            id = "dish:1",
+            name = "Плов",
+            parts = listOf(DishPart("x", "X", 1000, Nutrients(1000))),
+        )
+        val view = mineView(
+            products = products,
+            dishes = listOf(dish),
+            language = "ru",
+            productsOpen = true,
+            dishesOpen = false,
+        )
+        assertFalse(view.searching)
+        assertEquals(listOf(true, false), view.sections.map { it.expanded })
+        assertEquals(listOf(2, 1), view.sections.map { it.count })
+
+        val empty = mineView(emptyList(), emptyList(), "ru", productsOpen = true)
+        assertEquals(listOf(OwnKind.PRODUCT, OwnKind.DISH), empty.sections.map { it.kind })
+        assertEquals(listOf(0, 0), empty.sections.map { it.count })
+        assertTrue(empty.sections.all { it.rows.isEmpty() })
+        assertEquals(listOf(true, false), empty.sections.map { it.expanded })
+    }
+
+    @Test
+    fun mineViewSearchFindsOwnFoodsByNameAndBrandInBothKinds() {
+        val branded = OwnProduct(
+            id = "own:1",
+            name = "Кетчуп",
+            nutrients = Nutrients(1010, 10, 1, 274),
+            brand = "Heinz",
+        )
+        val curd = OwnProduct(id = "own:2", name = "Творог", nutrients = Nutrients(1490, 140, 90, 30))
+        val ketchupDish = Dish(
+            id = "dish:1",
+            name = "Соус с кетчупом",
+            parts = listOf(DishPart("own:1", "Кетчуп Heinz", 1000, Nutrients(1010, 10, 1, 274))),
+        )
+        val otherDish = Dish(
+            id = "dish:2",
+            name = "Плов",
+            parts = listOf(DishPart("x", "X", 1000, Nutrients(1500))),
+        )
+        val archived = OwnProduct(
+            id = "own:3",
+            name = "Кетчуп старый",
+            nutrients = Nutrients(500),
+            archived = true,
+        )
+        val archivedDish = ketchupDish.copy(id = "dish:3", name = "Старый кетчуп", archived = true)
+
+        // By name: a product and a dish match, both blocks are open.
+        val byName = mineView(listOf(branded, curd), listOf(ketchupDish, otherDish), "ru", query = "кетчуп")
+        assertTrue(byName.searching)
+        assertEquals(listOf(OwnKind.PRODUCT, OwnKind.DISH), byName.sections.map { it.kind })
+        assertEquals(listOf(1, 1), byName.sections.map { it.count })
+        assertEquals(listOf(true, true), byName.sections.map { it.expanded })
+        assertEquals(listOf("Кетчуп Heinz"), byName.sections[0].rows.map { it.title })
+        assertEquals(listOf("Соус с кетчупом"), byName.sections[1].rows.map { it.title })
+        assertEquals("Добавить свой продукт «кетчуп»", byName.addProductText)
+        assertEquals("Добавить своё блюдо «кетчуп»", byName.addDishText)
+
+        // By brand: the branded product is found; archived foods never show.
+        val byBrand = mineView(listOf(branded, curd, archived), listOf(ketchupDish, archivedDish), "ru", query = "heinz")
+        assertEquals(listOf(OwnKind.PRODUCT), byBrand.sections.map { it.kind })
+        assertEquals(listOf("Кетчуп Heinz"), byBrand.sections.single().rows.map { it.title })
+
+        // A match only among dishes shows one block.
+        val dishOnly = mineView(listOf(branded, curd), listOf(ketchupDish, otherDish), "ru", query = "плов")
+        assertEquals(listOf(OwnKind.DISH), dishOnly.sections.map { it.kind })
+        assertEquals(listOf("Плов"), dishOnly.sections.single().rows.map { it.title })
+
+        // Nothing found: no sections and both add actions.
+        val nothing = mineView(listOf(branded, curd), listOf(ketchupDish), "ru", query = "кекс")
+        assertTrue(nothing.searching)
+        assertTrue(nothing.sections.isEmpty())
+        assertEquals("Среди своих ничего нет", nothing.nothingText)
+        assertEquals("Добавить свой продукт «кекс»", nothing.addProductText)
+        assertEquals("Добавить своё блюдо «кекс»", nothing.addDishText)
+
+        val english = mineView(listOf(branded), emptyList(), "en", query = "кекс")
+        assertEquals("Add own product “кекс”", english.addProductText)
+        assertEquals("Add own dish “кекс”", english.addDishText)
+        assertEquals("Nothing among your own", english.nothingText)
     }
 
     @Test
