@@ -152,6 +152,8 @@ Decided by the user:
   entry starts with 1 part when the parts are given, with 100 g when only the weight is given. With neither it starts in
   grams, followed by all, a quarter and a half; in grams a visible line says that the raw weight is used. Afterwards the
   last choice is offered. Old entries keep their text and numbers when the pot turns out different next time.
+- **Missing product** (user, 26 December 2026): a product search never ends with "Nothing found": it offers to create an own product with the
+  typed name. From a dish the person returns to the dish and the new product is already in it.
 - **Number fields** (user, 26 December 2026, the whole app): a tap selects the whole number, so typing replaces it; a second tap
   places the cursor.
 - Amounts can be typed everywhere: "2,5" pieces or 137 g.
