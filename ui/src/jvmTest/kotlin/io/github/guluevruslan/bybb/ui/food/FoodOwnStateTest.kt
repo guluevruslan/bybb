@@ -646,7 +646,7 @@ class FoodOwnStateTest {
         val product = OwnProduct(
             id = "own:1",
             name = "Кетчуп",
-            nutrients = Nutrients(1010, 10, 1, 274),
+            nutrients = Nutrients(1145, 10, 1, 274),
             brand = "Heinz",
         )
         val state = FoodState()
@@ -683,7 +683,7 @@ class FoodOwnStateTest {
         val product = OwnProduct(
             id = "own:1",
             name = "Кетчуп",
-            nutrients = Nutrients(1010, 10, 1, 274),
+            nutrients = Nutrients(1145, 10, 1, 274),
             brand = "Heinz",
         )
         val state = FoodState()

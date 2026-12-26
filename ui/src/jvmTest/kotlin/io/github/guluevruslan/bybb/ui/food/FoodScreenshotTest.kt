@@ -646,8 +646,8 @@ class FoodScreenshotTest {
             listOf(
                 OwnProduct(
                     id = "own:1",
-                    name = "Плесень сырная",
-                    nutrients = Nutrients(3530, 214, 287, 23),
+                    name = "Плесень сырная выдержанная с грецким орехом",
+                    nutrients = Nutrients(3531, 214, 287, 23),
                     brand = "Heinz",
                 ),
             )
@@ -659,7 +659,7 @@ class FoodScreenshotTest {
                     name = "Плесень с орехами",
                     totalWeight = null,
                     parts = listOf(
-                        DishPart("own:1", "Плесень сырная Heinz", 1000, Nutrients(3530, 214, 287, 23)),
+                        DishPart("own:1", "Плесень сырная выдержанная с грецким орехом Heinz", 1000, Nutrients(3531, 214, 287, 23)),
                     ),
                 ),
             )
@@ -688,13 +688,13 @@ class FoodScreenshotTest {
                 OwnProduct(
                     id = "own:1",
                     name = "Кетчуп",
-                    nutrients = Nutrients(1010, 10, 1, 274),
+                    nutrients = Nutrients(1145, 10, 1, 274),
                     brand = "Heinz",
                 ),
                 OwnProduct(
                     id = "own:2",
                     name = "Кетчуп",
-                    nutrients = Nutrients(850, 8, 0, 220),
+                    nutrients = Nutrients(912, 8, 0, 220),
                     brand = "Махеевъ",
                 ),
             )

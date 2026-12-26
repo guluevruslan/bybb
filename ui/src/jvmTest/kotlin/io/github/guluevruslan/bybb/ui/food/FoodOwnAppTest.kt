@@ -1616,6 +1616,24 @@ class FoodOwnAppTest {
         }
     }
 
+    @Test
+    fun pastedNameLineBreakBecomesSpace(): Unit = withLocale(ru) {
+        val food = FakeOwn()
+        food.modeFlow.value = FoodMode.PLAIN
+        food.normsFlow.value = emptyList()
+        val state = FoodState(screen = FoodScreen.DIARY).apply { openAdd(today, "Завтрак") }
+        val h = Harness(food, state)
+        try {
+            h.waitForDesc("Поиск еды")
+            h.clickText("Свой продукт")
+            h.waitForDesc("Название продукта")
+            h.setField("Название продукта", "Кетчуп\r\nHeinz\nкрасный")
+            assertEquals("Кетчуп Heinz красный", h.fieldText("Название продукта"))
+        } finally {
+            h.close()
+        }
+    }
+
     private fun ImageComposeScene.dnodes(): List<SemanticsNode> {
         val result = mutableListOf<SemanticsNode>()
         fun visit(node: SemanticsNode) {
