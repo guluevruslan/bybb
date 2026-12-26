@@ -556,22 +556,22 @@ class FoodState(
     }
 
     /** Opens a new product editor from a meal ([target]) or from the settings (null). */
-    fun openOwnProduct(target: FoodAddTarget?, plain: Boolean, name: String) {
+    fun openOwnProduct(target: FoodAddTarget?, name: String) {
         if (own != null) return
         addMealSheetOpen = false
-        own = newOwnProductEditor(target, plain, name)
+        own = newOwnProductEditor(target, name)
     }
 
     /**
      * Opens a new product editor above the dish that waits with its open search sheet.
      * The name is prefilled with the trimmed query as typed, and the product has no meal target.
      */
-    fun openOwnProductFromDish(plain: Boolean) {
+    fun openOwnProductFromDish() {
         val dish = own ?: return
         if (ownDish != null || dish.kind != OwnKind.DISH || !dish.searchOpen) return
         val name = dish.searchQuery.trim().take(OWN_NAME_MAX)
         ownDish = dish
-        own = newOwnProductEditor(target = null, plain = plain, name = name)
+        own = newOwnProductEditor(target = null, name = name)
     }
 
     /** Opens an existing product for correction from the settings. */

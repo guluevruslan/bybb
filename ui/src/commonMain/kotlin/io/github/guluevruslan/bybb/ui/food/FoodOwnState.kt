@@ -340,12 +340,11 @@ fun ownDishValues(editor: OwnEditor): OwnDishValues {
     )
 }
 
-/** A new product editor; [plain] shows only calories with the link to the full form. */
-fun newOwnProductEditor(target: FoodAddTarget?, plain: Boolean, name: String): OwnEditor =
+/** A new product editor; it always opens on the macros side. */
+fun newOwnProductEditor(target: FoodAddTarget?, name: String): OwnEditor =
     OwnEditor(
         kind = OwnKind.PRODUCT,
         target = target,
-        plain = plain,
         name = name.take(OWN_NAME_MAX),
     )
 

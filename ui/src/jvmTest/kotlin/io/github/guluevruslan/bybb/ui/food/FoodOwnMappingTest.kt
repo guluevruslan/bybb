@@ -66,8 +66,8 @@ class FoodOwnMappingTest {
 
     @Test
     fun productValuesCheckNameLimitsAndCalories() {
-        val plain = newOwnProductEditor(null, plain = true, name = "Кефир")
-            .copy(kcalText = "51")
+        val plain = newOwnProductEditor(null, name = "Кефир")
+            .copy(plain = true, kcalText = "51")
         val plainValues = ownProductValues(plain)
         assertEquals("Кефир", plainValues.name)
         assertEquals(Nutrients(510), plainValues.nutrients)
@@ -78,7 +78,7 @@ class FoodOwnMappingTest {
         assertFalse(ownProductValues(plain.copy(kcalText = "0")).canSave)
         assertFalse(ownProductValues(plain.copy(name = "  ")).canSave)
 
-        val full = newOwnProductEditor(null, plain = false, name = "Творог")
+        val full = newOwnProductEditor(null, name = "Творог")
             .copy(proteinText = "14", fatText = "9", carbsText = "3")
         val fullValues = ownProductValues(full)
         assertEquals(1490, fullValues.nutrients?.kcal)
@@ -179,7 +179,7 @@ class FoodOwnMappingTest {
         assertNull(edited.macros[1].labelHint)
         assertEquals("161\u00A0ккал", edited.kcalValueText)
 
-        val created = ownProductView(newOwnProductEditor(null, plain = false, name = ""), "ru")
+        val created = ownProductView(newOwnProductEditor(null, name = ""), "ru")
         assertNull(created.deleteText)
         assertFalse(created.canSave)
         assertEquals("0\u00A0ккал", created.kcalValueText)
@@ -434,7 +434,7 @@ class FoodOwnMappingTest {
 
     @Test
     fun dirtyChecksEveryEditableField() {
-        val untouchedProduct = newOwnProductEditor(null, plain = true, name = "")
+        val untouchedProduct = newOwnProductEditor(null, name = "").copy(plain = true)
         assertFalse(ownDirty(untouchedProduct))
         assertTrue(ownDirty(untouchedProduct.copy(name = "Кекс")))
         assertTrue(ownDirty(untouchedProduct.copy(kcalText = "10")))
@@ -493,7 +493,7 @@ class FoodOwnMappingTest {
         val editor = ownProductEditor(product(), "ru")
         assertFalse(ownNutrientsChanged(editor, ownProductValues(editor.copy(name = "Другое")).nutrients))
         assertTrue(ownNutrientsChanged(editor, ownProductValues(editor.copy(proteinText = "17")).nutrients))
-        assertFalse(ownNutrientsChanged(newOwnProductEditor(null, true, "Новое"), Nutrients(100)))
+        assertFalse(ownNutrientsChanged(newOwnProductEditor(null, "Новое"), Nutrients(100)))
     }
 
     @Test
@@ -727,7 +727,7 @@ class FoodOwnMappingTest {
 
         // A product above a waiting dish takes the dish name as its back label.
         val dish = newOwnDishEditor(null, "Борщ")
-        val product = newOwnProductEditor(null, true, "томатная паста")
+        val product = newOwnProductEditor(null, "томатная паста")
         assertEquals("Борщ", ownProductView(product, "ru", dish).parentTitle)
         val untitledDish = newOwnDishEditor(null, "  ")
         assertEquals("Блюдо", ownProductView(product, "ru", untitledDish).parentTitle)
@@ -735,15 +735,15 @@ class FoodOwnMappingTest {
         assertEquals("Свои продукты и блюда", ownParentTitle(editor, "ru"))
 
         assertEquals("Продукт: Творог домашний", ownUnsavedSubtitle(ownProductEditor(product(), "ru"), "ru"))
-        assertEquals("Product: Homemade curd", ownUnsavedSubtitle(newOwnProductEditor(null, false, "Homemade curd"), "en"))
-        assertEquals("Продукт: Без названия", ownUnsavedSubtitle(newOwnProductEditor(null, true, "  "), "ru"))
+        assertEquals("Product: Homemade curd", ownUnsavedSubtitle(newOwnProductEditor(null, "Homemade curd"), "en"))
+        assertEquals("Продукт: Без названия", ownUnsavedSubtitle(newOwnProductEditor(null, "  ").copy(plain = true), "ru"))
         assertEquals(
             "Блюдо: Плов",
             ownUnsavedSubtitle(newOwnDishEditor(null, "Плов"), "ru"),
         )
         assertNull(ownSaveBlocker(ownProductEditor(product(), "ru"), "ru"))
-        assertEquals("Укажите название", ownSaveBlocker(newOwnProductEditor(null, false, ""), "ru"))
-        assertEquals("Enter a name", ownSaveBlocker(newOwnProductEditor(null, false, ""), "en"))
+        assertEquals("Укажите название", ownSaveBlocker(newOwnProductEditor(null, ""), "ru"))
+        assertEquals("Enter a name", ownSaveBlocker(newOwnProductEditor(null, ""), "en"))
         assertEquals(
             "Добавьте продукты",
             ownSaveBlocker(newOwnDishEditor(null, "Плов"), "ru"),

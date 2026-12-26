@@ -372,7 +372,7 @@ class AppStateSettingsTest {
         })
         blocked(AppState().apply {
             openFood()
-            food.openOwnProduct(null, plain = true, name = "Свой продукт")
+            food.openOwnProduct(null, name = "Свой продукт")
         })
 
         // The first entry and the plain diary are allowed.

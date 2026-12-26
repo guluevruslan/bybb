@@ -36,7 +36,6 @@ internal fun FoodOwnHost(
     source: FoodSource,
     language: String,
     today: LocalDate,
-    plainByDefault: Boolean,
     products: List<OwnProduct>,
     dishes: List<Dish>,
     productsLoaded: Boolean,
@@ -73,7 +72,7 @@ internal fun FoodOwnHost(
                         ?.let { state.openOwnDishEdit(it, language, dishUnitsByRef) }
                 }
             },
-            onProduct = { state.openOwnProduct(target = null, plain = plainByDefault, name = "") },
+            onProduct = { state.openOwnProduct(target = null, name = "") },
             onDish = { state.openOwnDish(target = null, name = "") },
             modifier = modifier,
         )
@@ -411,7 +410,7 @@ internal fun FoodOwnHost(
                     }
                 },
                 onClose = state::closeOwnPartSearch,
-                onAddOwnProduct = { state.openOwnProductFromDish(plain = plainByDefault) },
+                onAddOwnProduct = { state.openOwnProductFromDish() },
             )
         }
         if (editor.deleteAsk) {

@@ -387,7 +387,7 @@ class FoodOwnAppTest {
     }
 
     @Test
-    fun productOnDayWithoutNormShowsOnlyCaloriesAndSavesKcalOnly(): Unit = withLocale(ru) {
+    fun productOnDayWithoutNormSwitchesToCaloriesAndSavesKcalOnly(): Unit = withLocale(ru) {
         val food = FakeOwn()
         food.modeFlow.value = FoodMode.PLAIN
         food.normsFlow.value = emptyList()
@@ -397,8 +397,11 @@ class FoodOwnAppTest {
             h.waitForDesc("Поиск еды")
             h.clickText("Свой продукт")
             h.waitForDesc("Название продукта")
-            assertFalse(h.hasDesc("Белки, число"))
+            h.waitForDesc("Белки, число")
+            assertFalse(h.hasDesc("Калории, число"))
+            h.clickChip("Калории")
             h.waitForDesc("Калории, число")
+            assertFalse(h.hasDesc("Белки, число"))
             h.setField("Название продукта", "Кефир")
             h.setField("Калории, число", "51")
             h.waitForText("БЖУ")
@@ -430,6 +433,8 @@ class FoodOwnAppTest {
             h.clickText("Свой продукт")
             h.waitForDesc("Название продукта")
             h.setField("Название продукта", "Кефир")
+            h.clickChip("Калории")
+            h.waitForDesc("Калории, число")
             h.setField("Калории, число", "51")
             h.clickChip("БЖУ")
             h.waitForDesc("Белки, число")
@@ -462,6 +467,7 @@ class FoodOwnAppTest {
             h.clickText("Свой продукт")
             h.waitForDesc("Название продукта")
             h.setField("Название продукта", "Кефир")
+            h.clickChip("Калории")
             h.waitForDesc("Калории, число")
 
             h.clickChip("БЖУ")
@@ -537,6 +543,7 @@ class FoodOwnAppTest {
             h.clickText("Own product")
             h.waitForDesc("Product name")
             h.setField("Product name", "Milk")
+            h.clickChip("Calories")
             h.waitForDesc("Calories, number")
 
             h.clickChip("P/F/C")
@@ -596,6 +603,79 @@ class FoodOwnAppTest {
             h.close()
         }
     }
+
+    @Test
+    fun newProductOpensOnMacrosFromMealListAndDishSearchAndPlainExistingKeepsCalories(): Unit =
+        withLocale(ru) {
+            // From a meal of a day without norms.
+            val mealFood = FakeOwn()
+            mealFood.modeFlow.value = FoodMode.PLAIN
+            mealFood.normsFlow.value = emptyList()
+            val mealState = FoodState(screen = FoodScreen.DIARY).apply { openAdd(today, "Завтрак") }
+            val meal = Harness(mealFood, mealState)
+            try {
+                meal.waitForDesc("Поиск еды")
+                meal.clickText("Свой продукт")
+                meal.waitForDesc("Название продукта")
+                meal.waitForDesc("Белки, число")
+                assertFalse(meal.hasDesc("Калории, число"))
+            } finally {
+                meal.close()
+            }
+
+            // From the list of own products without norms.
+            val listFood = FakeOwn()
+            listFood.modeFlow.value = FoodMode.PLAIN
+            listFood.normsFlow.value = emptyList()
+            val list = Harness(listFood, startMine(listFood))
+            try {
+                list.waitForTextContaining("Здесь будут ваши продукты и блюда.")
+                list.clickText("Свой продукт")
+                list.waitForDesc("Название продукта")
+                list.waitForDesc("Белки, число")
+                assertFalse(list.hasDesc("Калории, число"))
+            } finally {
+                list.close()
+            }
+
+            // From the product search of a dish without norms.
+            val dishFood = FakeOwn()
+            dishFood.modeFlow.value = FoodMode.PLAIN
+            dishFood.normsFlow.value = emptyList()
+            val dish = Harness(dishFood, startMine(dishFood))
+            try {
+                dish.waitForTextContaining("Здесь будут ваши продукты и блюда.")
+                dish.clickText("Своё блюдо")
+                dish.waitForDesc("Название блюда")
+                dish.clickText("Продукт")
+                dish.waitForDesc("Поиск продукта")
+                dish.setField("Поиск продукта", "кимчи")
+                dish.waitForText("Добавить свой продукт «кимчи»")
+                dish.clickText("Добавить свой продукт «кимчи»")
+                dish.waitForDesc("Название продукта")
+                dish.waitForDesc("Белки, число")
+                assertFalse(dish.hasDesc("Калории, число"))
+            } finally {
+                dish.close()
+            }
+
+            // An existing product saved with calories only keeps the calories side.
+            val existingFood = FakeOwn()
+            existingFood.modeFlow.value = FoodMode.PLAIN
+            existingFood.normsFlow.value = emptyList()
+            existingFood.productsFlow.value = listOf(
+                OwnProduct(id = "own:2", name = "Кефир", nutrients = Nutrients(510)),
+            )
+            val existing = Harness(existingFood, startMine(existingFood))
+            try {
+                existing.waitForTextContaining("Кефир")
+                existing.clickClickableContaining("Кефир")
+                existing.waitForDesc("Калории, число")
+                assertFalse(existing.hasDesc("Белки, число"))
+            } finally {
+                existing.close()
+            }
+        }
 
     @Test
     fun productCreatedFromSettingsIsOnlySaved(): Unit = withLocale(ru) {
@@ -1381,6 +1461,7 @@ class FoodOwnAppTest {
             assertEquals("кимчи", h.fieldText("Название продукта"))
             // The back label is the name of the dish.
             h.waitForText("Борщ")
+            h.clickChip("Калории")
             h.waitForDesc("Калории, число")
             h.setField("Калории, число", "82")
             h.clickText("Сохранить")
@@ -1451,6 +1532,8 @@ class FoodOwnAppTest {
             h.setField("Поиск продукта", "кимчи")
             h.clickText("Добавить свой продукт «кимчи»")
             h.waitForDesc("Название продукта")
+            h.clickChip("Калории")
+            h.waitForDesc("Калории, число")
             h.setField("Калории, число", "82")
 
             food.failNext = true
@@ -1502,6 +1585,8 @@ class FoodOwnAppTest {
             assertNull(state.ownDish)
 
             h.clickText("Добавить свой продукт «кимчи»")
+            h.waitForDesc("Название продукта")
+            h.clickChip("Калории")
             h.waitForDesc("Калории, число")
             h.setField("Калории, число", "82")
             h.clickText("Борщ")
