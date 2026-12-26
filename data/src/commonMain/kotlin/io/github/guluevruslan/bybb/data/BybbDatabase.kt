@@ -5,6 +5,7 @@ import androidx.room3.ConstructedBy
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
 import androidx.room3.RoomDatabaseConstructor
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 
 @Database(
     entities = [
@@ -60,3 +61,7 @@ abstract class BybbDatabase : RoomDatabase() {
 expect object BybbDatabaseConstructor : RoomDatabaseConstructor<BybbDatabase> {
     override fun initialize(): BybbDatabase
 }
+
+/** Applies the settings shared by every live and backup database builder. */
+fun RoomDatabase.Builder<BybbDatabase>.configured(): RoomDatabase.Builder<BybbDatabase> =
+    setDriver(BundledSQLiteDriver())
