@@ -126,9 +126,6 @@ private val CalendarWithinDark = Color(0xFF1F573B)
 private val CalendarAboveLight = Color(0xFFFFD2B0)
 private val CalendarAboveDark = Color(0xFF73390F)
 
-private fun calendarNormColor(rgb: Int): Color =
-    Color(0xFF000000L or (rgb.toLong() and 0xFFFFFFL))
-
 /**
  * The host of the nutrition calendar month inside the calendar tab: loads the month
  * sums, the norms and the training days and draws the month, the legend, the selected
@@ -439,12 +436,12 @@ private fun CalendarDayCell(
                 }
             }
             Box(
-                modifier = Modifier.height(9.dp),
+                modifier = Modifier.height(12.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 val norm = cell.norm
                 if (norm != null) {
-                    NormDot(color = calendarNormColor(norm.color))
+                    NormDot(color = normRgb(norm.color))
                 }
             }
         }
@@ -453,14 +450,31 @@ private fun CalendarDayCell(
 
 @Composable
 private fun NormDot(color: Color) {
-    val colors = BybbTheme.colors
     Box(
         modifier = Modifier
-            .size(9.dp)
-            .clip(CircleShape)
-            .background(color)
-            .border(1.5.dp, colors.background, CircleShape),
-    )
+            .size(12.dp)
+            .background(Color.White, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(9.dp)
+                .background(color, CircleShape),
+        )
+    }
+}
+
+@Composable
+private fun LegendNormDot(color: Color, dark: Boolean) {
+    if (dark) {
+        NormDot(color = color)
+    } else {
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .background(color, CircleShape),
+        )
+    }
 }
 
 @Composable
@@ -555,7 +569,7 @@ private fun CalendarLegend(dark: Boolean, norms: List<CalendarNorm>) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        NormDot(color = calendarNormColor(norm.color))
+                        LegendNormDot(color = normRgb(norm.color), dark = dark)
                         Text(text = norm.name, style = style, color = colors.text)
                     }
                 }

@@ -103,7 +103,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
-private fun normRgb(rgb: Int): Color =
+internal fun normRgb(rgb: Int): Color =
     Color(0xFF000000L or (rgb.toLong() and 0xFFFFFFL))
 
 /**
