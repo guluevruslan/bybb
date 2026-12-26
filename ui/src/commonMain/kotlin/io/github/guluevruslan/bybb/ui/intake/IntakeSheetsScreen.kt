@@ -248,6 +248,7 @@ internal fun IntakeRepeatSheet(
                                             text = breakUnitLabel(unit),
                                             selected = draft.breakUnit == unit,
                                             onClick = { onBreakUnit(unit) },
+                                            unselectedColor = colors.background,
                                         )
                                     }
                                 }
@@ -482,6 +483,7 @@ internal fun IntakeCourseSheet(
                                                     text = lengthUnitLabel(unit),
                                                     selected = draft.unit == unit,
                                                     onClick = { onUnit(unit) },
+                                                    unselectedColor = colors.background,
                                                 )
                                             }
                                         }
