@@ -109,6 +109,16 @@ class IntakeRemarksTest {
         return result
     }
 
+    private fun ImageComposeScene.unmergedNodes(): List<SemanticsNode> {
+        val result = mutableListOf<SemanticsNode>()
+        fun visit(node: SemanticsNode) {
+            result += node
+            node.children.forEach(::visit)
+        }
+        semanticsOwners.forEach { visit(it.unmergedRootSemanticsNode) }
+        return result
+    }
+
     private fun <T> SemanticsConfiguration.valueOrNull(key: SemanticsPropertyKey<T>): T? =
         if (key in this) this[key] else null
 
@@ -279,8 +289,7 @@ class IntakeRemarksTest {
         try {
             repeat(20) { scene.frame((it + 1) * 16_000_000L) }
             val texts = scene.allTexts()
-            assertTrue(texts.any { it == "Принято" }, "Summary missing on the new today: $texts")
-            assertTrue(texts.any { it == "0 из 2" }, "Count missing: $texts")
+            assertTrue(texts.any { it == "Принято 0 из 2" }, "Summary missing on the new today: $texts")
             val mark = scene.nodes().first { it.description() == "Отметить: Железо" }
             scene.clickNode(mark)
             assertEquals("mark:i1:$tomorrow", fake.writes.single())
@@ -342,7 +351,7 @@ class IntakeRemarksTest {
                 openList()
                 openItem("i1")
             }
-            val scene = testScene(width = 360, height = 800, density = Density(1f)) {
+            val scene = testScene(width = 360, height = 1400, density = Density(1f)) {
                 BybbTheme(dark = false) {
                     IntakeHost(
                         state = state,
@@ -357,7 +366,7 @@ class IntakeRemarksTest {
             }
             try {
                 repeat(20) { scene.frame((it + 1) * 16_000_000L) }
-                val nodes = scene.nodes()
+                val nodes = scene.unmergedNodes()
                 val pause = nodes.first { it.text() == "Поставить на паузу" }
                 val finish = nodes.first { it.text() == "Закончить приём" }
                 val delete = nodes.first { it.text() == "Удалить" }
@@ -379,7 +388,7 @@ class IntakeRemarksTest {
             openList()
             openItem("i1")
         }
-        val scene = testScene(width = 360, height = 800, density = Density(1f)) {
+        val scene = testScene(width = 360, height = 1400, density = Density(1f)) {
             BybbTheme(dark = false) {
                 IntakeHost(
                     state = state,
@@ -394,11 +403,14 @@ class IntakeRemarksTest {
         }
         try {
             repeat(20) { scene.frame((it + 1) * 16_000_000L) }
-            val nodes = scene.nodes()
-            val resume = nodes.first { it.text() == "Продолжить" }
-            val delete = nodes.first { it.text() == "Удалить" }
-            assertNear(resume.boundsInRoot.left, delete.boundsInRoot.left, "Resume text shifted")
-            assertTrue(resume.boundsInRoot.left >= 30f, "Resume has no icon room")
+            val button = scene.nodes().first { it.text() == "Продолжить" }
+            val text = scene.unmergedNodes().first { it.text() == "Продолжить" }
+            val leftFree = text.boundsInRoot.left - 32f - button.boundsInRoot.left
+            val rightFree = button.boundsInRoot.right - text.boundsInRoot.right
+            assertTrue(
+                abs(leftFree - rightFree) <= 2f,
+                "Resume icon and text are not centred: left $leftFree, right $rightFree",
+            )
         } finally {
             scene.closeFrames()
         }
@@ -510,8 +522,10 @@ class IntakeRemarksTest {
         try {
             repeat(6) { scene.frame((it + 1) * 16_000_000L) }
             val texts = scene.allTexts()
-            assertTrue("Единицы веса" in texts, "Row title missing: $texts")
-            assertTrue("Фунты (lb)" in texts, "Row value missing: $texts")
+            assertTrue(
+                "Единицы веса Фунты (lb)" in texts,
+                "Row with full unit missing: $texts",
+            )
         } finally {
             scene.closeFrames()
         }

@@ -568,11 +568,12 @@ internal fun IntakeItemActions(
             )
             ActionDivider()
         } else if (paused) {
-            PrimaryActionRow(
-                icon = BybbIconKind.PLAY,
+            PrimaryButton(
                 text = stringResource(Res.string.intake_item_resume),
-                enabled = !saving,
                 onClick = onResume,
+                enabled = !saving,
+                modifier = Modifier.fillMaxWidth(),
+                icon = BybbIconKind.PLAY,
             )
             ActionDivider()
         } else {
@@ -644,45 +645,6 @@ private fun QuietActionRow(
                 lineHeight = 21.6.sp,
             ),
             color = if (enabled) colors.text else colors.secondaryText,
-            textAlign = TextAlign.Start,
-        )
-    }
-}
-
-@Composable
-private fun PrimaryActionRow(
-    icon: BybbIconKind,
-    text: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 58.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (enabled) colors.primaryFill else colors.field)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        BybbIcon(
-            icon = icon,
-            contentDescription = null,
-            size = 24.dp,
-            color = if (enabled) Color.White else colors.secondaryText,
-        )
-        Text(
-            text = text,
-            modifier = Modifier.weight(1f),
-            style = TextStyle(
-                fontFamily = BybbTheme.typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = if (enabled) Color.White else colors.secondaryText,
             textAlign = TextAlign.Start,
         )
     }

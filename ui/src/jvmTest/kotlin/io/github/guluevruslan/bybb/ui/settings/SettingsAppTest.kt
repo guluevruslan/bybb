@@ -1298,7 +1298,7 @@ class SettingsAppTest {
             assertTrue(h.scene.nodes().any { it.text() == "Пора принять В назначенное время" })
             assertTrue(
                 h.scene.nodes().any {
-                    it.text() == "Начало и конец курса Последний день, конец перерыва"
+                    it.text() == "Начало и конец приёма Последний день, конец перерыва"
                 },
             )
             val once = h.scene.nodes().single {
