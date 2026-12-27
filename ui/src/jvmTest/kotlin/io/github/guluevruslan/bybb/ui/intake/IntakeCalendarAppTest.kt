@@ -1143,4 +1143,52 @@ class IntakeCalendarAppTest {
             h.close()
         }
     }
+
+    @Test
+    fun deletingItemOpenedFromCalendarAfterLeavingFinishesWithoutMoving() = withLocale(ru) {
+        val itemsFlow = MutableStateFlow(listOf(item()))
+        val gate = CompletableDeferred<Unit>()
+        var started = false
+        val intakeSource = IntakeSource(
+            items = itemsFlow,
+            records = { _, _ -> flowOf(emptyList<IntakeRecord>()) },
+            deleteItem = { id ->
+                started = true
+                gate.await()
+                itemsFlow.value = itemsFlow.value.filterNot { it.id == id }
+            },
+        )
+        val kindFlow = MutableStateFlow(CalendarKind.INTAKES)
+        val foodSource = FoodSource(
+            calendarKind = kindFlow,
+            setCalendarKind = { kind -> kindFlow.value = kind },
+        )
+        val state = AppState().apply { openHistory() }
+        val h = AppHarness(state, intakeSource, foodSource)
+        try {
+            h.waitUntil { h.scene.nodeByText("Открыть день") != null }
+            h.clickRowPrefix("08:00 Железо")
+            h.waitUntil { state.intake.page == IntakePage.ITEM("i1") }
+            h.clock.settle(h.scene)
+            h.waitUntil { h.scene.nodeByText("Удалить") != null }
+            h.clickText("Удалить")
+            h.waitUntil { state.intake.itemAsk != null }
+            h.clock.settle(h.scene)
+            h.clickText("Удалить")
+            assertTrue(started, "The delete did not start")
+            assertTrue(itemsFlow.value.isNotEmpty())
+
+            // The person leaves the intakes screen while the delete is in flight.
+            state.goHome()
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.Home, state.screen)
+
+            gate.complete(Unit)
+            h.waitUntil { itemsFlow.value.isEmpty() }
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.Home, state.screen)
+        } finally {
+            h.close()
+        }
+    }
 }

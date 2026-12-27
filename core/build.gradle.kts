@@ -10,8 +10,21 @@ if (hasAndroid) {
     apply(plugin = "com.android.kotlin.multiplatform.library")
 }
 
+// Kotlin/Native cannot run on Linux ARM64. The iOS targets are declared only when
+// the property is set, so the default build on the Pi and in the Android workflow
+// has no iOS target, task or toolchain download.
+val ios: Boolean = providers.gradleProperty("ios")
+    .map { it.toBoolean() }
+    .orElse(false)
+    .get()
+
 kotlin {
     jvm()
+
+    if (ios) {
+        iosArm64()
+        iosSimulatorArm64()
+    }
 
     if (hasAndroid) {
         extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") {

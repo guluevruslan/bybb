@@ -15,6 +15,7 @@ import io.github.guluevruslan.bybb.data.FoodToLog
 import io.github.guluevruslan.bybb.data.OwnProduct
 import io.github.guluevruslan.bybb.data.Recalculate
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
+import io.github.guluevruslan.bybb.ui.common.launchWrite
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
 import io.github.guluevruslan.bybb.ui.components.UnsavedChangesSheet
@@ -22,8 +23,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_confirm
 import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
@@ -146,48 +145,29 @@ internal fun FoodOwnHost(
             val values = ownProductValues(current)
             if (!values.canSave) return
             if (!state.beginWrite()) return
-            scope.launch {
-                try {
-                    val product = ownProductFrom(current, values)
-                    val target = current.target
-                    val brandState = product.brand?.trim()?.takeIf { it.isNotEmpty() }
-                    val displayName = foodDisplayName(product.name, brandState, language)
-                    if (state.own.waitingDish != null) {
-                        val nutrients = requireNotNull(values.nutrients)
-                        val id = current.editId ?: source.saveProduct(product).also { created ->
-                            state.own.productCreated(created, product)
-                        }
-                        state.own.finishDishProduct(id, displayName, nutrients)
-                    } else if (current.editId == null) {
-                        val id = source.saveProduct(product)
-                        state.own.productCreated(id, product)
-                        if (target != null) {
-                            source.addItem(
-                                target.day,
-                                target.meal,
-                                FoodToLog(
-                                    foodRef = id,
-                                    name = product.name,
-                                    state = brandState,
-                                    amount = FoodLimits.DEFAULT_AMOUNT,
-                                    nutrients = product.nutrients,
-                                ),
-                            )
-                            onMessage(addedToMealText(target.meal, displayName, FoodLimits.DEFAULT_AMOUNT, language))
-                            state.changeAddQuery("")
-                        }
-                        state.own.close()
-                        if (target == null) state.mineCreated(OwnKind.PRODUCT)
-                    } else if (target != null) {
-                        if (ownDirty(current)) {
-                            source.updateProduct(product, Recalculate.NOT, today)
-                            state.own.productCreated(product.id, product)
-                        }
+            scope.launchWrite(
+                onFailed = { onMessage(saveFailed) },
+                onEnd = { state.endWrite() },
+            ) {
+                val product = ownProductFrom(current, values)
+                val target = current.target
+                val brandState = product.brand?.trim()?.takeIf { it.isNotEmpty() }
+                val displayName = foodDisplayName(product.name, brandState, language)
+                if (state.own.waitingDish != null) {
+                    val nutrients = requireNotNull(values.nutrients)
+                    val id = current.editId ?: source.saveProduct(product).also { created ->
+                        state.own.productCreated(created, product)
+                    }
+                    state.own.finishDishProduct(id, displayName, nutrients)
+                } else if (current.editId == null) {
+                    val id = source.saveProduct(product)
+                    state.own.productCreated(id, product)
+                    if (target != null) {
                         source.addItem(
                             target.day,
                             target.meal,
                             FoodToLog(
-                                foodRef = current.editId,
+                                foodRef = id,
                                 name = product.name,
                                 state = brandState,
                                 amount = FoodLimits.DEFAULT_AMOUNT,
@@ -196,82 +176,62 @@ internal fun FoodOwnHost(
                         )
                         onMessage(addedToMealText(target.meal, displayName, FoodLimits.DEFAULT_AMOUNT, language))
                         state.changeAddQuery("")
-                        state.own.close()
-                    } else if (!ownNutrientsChanged(current, values.nutrients)) {
+                    }
+                    state.own.close()
+                    if (target == null) state.mineCreated(OwnKind.PRODUCT)
+                } else if (target != null) {
+                    if (ownDirty(current)) {
+                        source.updateProduct(product, Recalculate.NOT, today)
+                        state.own.productCreated(product.id, product)
+                    }
+                    source.addItem(
+                        target.day,
+                        target.meal,
+                        FoodToLog(
+                            foodRef = current.editId,
+                            name = product.name,
+                            state = brandState,
+                            amount = FoodLimits.DEFAULT_AMOUNT,
+                            nutrients = product.nutrients,
+                        ),
+                    )
+                    onMessage(addedToMealText(target.meal, displayName, FoodLimits.DEFAULT_AMOUNT, language))
+                    state.changeAddQuery("")
+                    state.own.close()
+                } else if (!ownNutrientsChanged(current, values.nutrients)) {
+                    source.updateProduct(product, Recalculate.NOT, today)
+                    state.own.close()
+                } else {
+                    val counts = source.countEntries(current.editId, today)
+                    if (counts.allTime <= 0) {
                         source.updateProduct(product, Recalculate.NOT, today)
                         state.own.close()
                     } else {
-                        val counts = source.countEntries(current.editId, today)
-                        if (counts.allTime <= 0) {
-                            source.updateProduct(product, Recalculate.NOT, today)
-                            state.own.close()
-                        } else {
-                            state.own.openRecalc(counts)
-                        }
+                        state.own.openRecalc(counts)
                     }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    onMessage(saveFailed)
-                } finally {
-                    state.endWrite()
                 }
             }
         } else {
             val values = ownDishValues(current)
             if (!values.canSave) return
             if (!state.beginWrite()) return
-            scope.launch {
-                try {
-                    val dish = ownDishFrom(current, values)
-                    val start = dishStartLog(dish)
-                    val target = current.target
-                    if (current.editId == null) {
-                        val id = source.saveDish(dish)
-                        state.own.dishCreated(id, dish)
-                        if (target != null) {
-                            val nutrients = requireNotNull(values.nutrients)
-                            source.addItem(
-                                target.day,
-                                target.meal,
-                                FoodToLog(
-                                    foodRef = id,
-                                    name = dish.name,
-                                    state = null,
-                                    amount = start.amount,
-                                    nutrients = nutrients,
-                                    unit = start.unit,
-                                    unitAmount = start.unitAmount,
-                                    unitWeighted = start.unitWeighted,
-                                ),
-                            )
-                            onMessage(
-                                addedToMealText(
-                                    target.meal,
-                                    dish.name,
-                                    start.amount,
-                                    language,
-                                    start.unit,
-                                    start.units,
-                                    start.unitAmount,
-                                    start.unitWeighted,
-                                ),
-                            )
-                            state.changeAddQuery("")
-                        }
-                        state.own.close()
-                        if (target == null) state.mineCreated(OwnKind.DISH)
-                    } else if (target != null) {
-                        if (ownDirty(current)) {
-                            source.updateDish(dish, Recalculate.NOT, today)
-                            state.own.dishCreated(dish.id, dish)
-                        }
+            scope.launchWrite(
+                onFailed = { onMessage(saveFailed) },
+                onEnd = { state.endWrite() },
+            ) {
+                val dish = ownDishFrom(current, values)
+                val start = dishStartLog(dish)
+                val target = current.target
+                if (current.editId == null) {
+                    val id = source.saveDish(dish)
+                    state.own.dishCreated(id, dish)
+                    if (target != null) {
                         val nutrients = requireNotNull(values.nutrients)
                         source.addItem(
                             target.day,
                             target.meal,
                             FoodToLog(
-                                foodRef = current.editId,
+                                foodRef = id,
                                 name = dish.name,
                                 state = null,
                                 amount = start.amount,
@@ -294,25 +254,54 @@ internal fun FoodOwnHost(
                             ),
                         )
                         state.changeAddQuery("")
-                        state.own.close()
-                    } else if (!ownNutrientsChanged(current, values.nutrients)) {
+                    }
+                    state.own.close()
+                    if (target == null) state.mineCreated(OwnKind.DISH)
+                } else if (target != null) {
+                    if (ownDirty(current)) {
+                        source.updateDish(dish, Recalculate.NOT, today)
+                        state.own.dishCreated(dish.id, dish)
+                    }
+                    val nutrients = requireNotNull(values.nutrients)
+                    source.addItem(
+                        target.day,
+                        target.meal,
+                        FoodToLog(
+                            foodRef = current.editId,
+                            name = dish.name,
+                            state = null,
+                            amount = start.amount,
+                            nutrients = nutrients,
+                            unit = start.unit,
+                            unitAmount = start.unitAmount,
+                            unitWeighted = start.unitWeighted,
+                        ),
+                    )
+                    onMessage(
+                        addedToMealText(
+                            target.meal,
+                            dish.name,
+                            start.amount,
+                            language,
+                            start.unit,
+                            start.units,
+                            start.unitAmount,
+                            start.unitWeighted,
+                        ),
+                    )
+                    state.changeAddQuery("")
+                    state.own.close()
+                } else if (!ownNutrientsChanged(current, values.nutrients)) {
+                    source.updateDish(dish, Recalculate.NOT, today)
+                    state.own.close()
+                } else {
+                    val counts = source.countEntries(current.editId, today)
+                    if (counts.allTime <= 0) {
                         source.updateDish(dish, Recalculate.NOT, today)
                         state.own.close()
                     } else {
-                        val counts = source.countEntries(current.editId, today)
-                        if (counts.allTime <= 0) {
-                            source.updateDish(dish, Recalculate.NOT, today)
-                            state.own.close()
-                        } else {
-                            state.own.openRecalc(counts)
-                        }
+                        state.own.openRecalc(counts)
                     }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    onMessage(saveFailed)
-                } finally {
-                    state.endWrite()
                 }
             }
         }
@@ -323,29 +312,24 @@ internal fun FoodOwnHost(
         val sheet = current.recalc ?: return
         if (!ready) return
         if (!state.beginWrite()) return
-        scope.launch {
-            try {
-                if (current.kind == OwnKind.PRODUCT) {
-                    val values = ownProductValues(current)
-                    if (values.canSave) {
-                        source.updateProduct(ownProductFrom(current, values), sheet.choice, today)
-                        state.own.closeRecalc()
-                        state.own.close()
-                    }
-                } else {
-                    val values = ownDishValues(current)
-                    if (values.canSave) {
-                        source.updateDish(ownDishFrom(current, values), sheet.choice, today)
-                        state.own.closeRecalc()
-                        state.own.close()
-                    }
+        scope.launchWrite(
+            onFailed = { onMessage(saveFailed) },
+            onEnd = { state.endWrite() },
+        ) {
+            if (current.kind == OwnKind.PRODUCT) {
+                val values = ownProductValues(current)
+                if (values.canSave) {
+                    source.updateProduct(ownProductFrom(current, values), sheet.choice, today)
+                    state.own.closeRecalc()
+                    state.own.close()
                 }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                onMessage(saveFailed)
-            } finally {
-                state.endWrite()
+            } else {
+                val values = ownDishValues(current)
+                if (values.canSave) {
+                    source.updateDish(ownDishFrom(current, values), sheet.choice, today)
+                    state.own.closeRecalc()
+                    state.own.close()
+                }
             }
         }
     }
@@ -355,21 +339,16 @@ internal fun FoodOwnHost(
         val id = current.editId ?: return
         if (!ready) return
         if (!state.beginWrite()) return
-        scope.launch {
-            try {
-                when (current.kind) {
-                    OwnKind.PRODUCT -> source.archiveProduct(id)
-                    OwnKind.DISH -> source.archiveDish(id)
-                }
-                state.own.cancelDelete()
-                state.own.close()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                onMessage(saveFailed)
-            } finally {
-                state.endWrite()
+        scope.launchWrite(
+            onFailed = { onMessage(saveFailed) },
+            onEnd = { state.endWrite() },
+        ) {
+            when (current.kind) {
+                OwnKind.PRODUCT -> source.archiveProduct(id)
+                OwnKind.DISH -> source.archiveDish(id)
             }
+            state.own.cancelDelete()
+            state.own.close()
         }
     }
 

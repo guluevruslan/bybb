@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.ui.food
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -215,21 +216,24 @@ class FoodOwnAppTest {
     ) {
         val clock = Clock()
         val messages = mutableListOf<String>()
+        val shown = mutableStateOf(true)
         val scene: ImageComposeScene
 
         init {
             food.config()
             scene = testScene(width = 390, height = 1700, density = Density(1f)) {
-                BybbTheme(dark = false) {
-                    FoodHost(
-                        state = state,
-                        source = food.source,
-                        actions = NoFoodActions,
-                        language = language,
-                        today = today,
-                        onMessage = { messages += it },
-                        onCalendar = {},
-                    )
+                if (shown.value) {
+                    BybbTheme(dark = false) {
+                        FoodHost(
+                            state = state,
+                            source = food.source,
+                            actions = NoFoodActions,
+                            language = language,
+                            today = today,
+                            onMessage = { messages += it },
+                            onCalendar = {},
+                        )
+                    }
                 }
             }
             repeat(3) { clock.render(scene) }
@@ -1928,6 +1932,48 @@ class FoodOwnAppTest {
             h.clickText("Добавить свой продукт «кекс»")
             h.waitForDesc("Название продукта")
             assertEquals("кекс", h.fieldText("Название продукта"))
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun productCreatedFromMealFinishesAndClosesAfterLeaving(): Unit = withLocale(ru) {
+        val food = FakeOwn()
+        food.normsFlow.value = listOf(usualNorm)
+        food.mealListsFlow.value = listOf(usualMealList)
+        val state = FoodState(screen = FoodScreen.DIARY).apply {
+            openAdd(today, "Завтрак")
+            changeAddQuery("Творог домашний")
+        }
+        val h = Harness(food, state)
+        try {
+            h.waitForDesc("Поиск еды")
+            h.waitForText("Ничего не нашлось")
+            h.clickText("Добавить свой продукт «Творог домашний»")
+            h.waitForDesc("Название продукта")
+            h.setField("Белки, число", "14")
+            h.setField("Жиры, число", "9")
+            h.setField("Углеводы, число", "3")
+            food.gate = CompletableDeferred()
+            h.clickText("Сохранить")
+            h.waitUntil { food.calls.isNotEmpty() }
+            // The editor covers the tab bar, so the screen leaves the composition.
+            h.shown.value = false
+            h.clock.settle(h.scene)
+            food.gate?.complete(Unit)
+            h.waitUntil { food.calls.size == 2 }
+            assertEquals(
+                listOf(
+                    "saveProduct:Творог домашний:1490:140:90:30",
+                    "add:Завтрак:own:1:1000:Творог домашний",
+                ),
+                food.calls,
+            )
+            h.waitUntil { state.own.editor == null }
+            h.shown.value = true
+            h.clock.render(h.scene)
+            h.waitForText("Уже записано")
         } finally {
             h.close()
         }

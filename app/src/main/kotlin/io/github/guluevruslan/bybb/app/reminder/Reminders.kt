@@ -2,6 +2,7 @@ package io.github.guluevruslan.bybb.app.reminder
 
 import io.github.guluevruslan.bybb.app.BybbApplication
 import io.github.guluevruslan.bybb.core.retry.RetrySchedule
+import io.github.guluevruslan.bybb.core.schedule.WorkoutSnooze
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.nextReminderAt
 import kotlin.time.Clock
@@ -44,6 +45,33 @@ class Reminders(private val app: BybbApplication) {
                 for (reminder in due) {
                     safely { ReminderNotifications.show(app, reminder) }
                 }
+                val snoozes = app.settings.workoutSnoozes()
+                if (enabled) {
+                    val split = ReminderPlanner.splitSnoozes(
+                        snoozes = snoozes,
+                        programs = programs,
+                        now = now,
+                    )
+                    for (snooze in split.due) {
+                        safely {
+                            ReminderPlanner.snoozed(
+                                programs = programs,
+                                programId = snooze.programId,
+                                day = snooze.day,
+                                now = now,
+                                workoutRunning = workoutRunning,
+                            )?.let { reminder -> ReminderNotifications.show(app, reminder) }
+                        }
+                    }
+                    for (snooze in split.waiting) {
+                        ReminderAlarms.setSnooze(app, snooze.programId, snooze.day, snooze.until)
+                    }
+                    if (split.waiting != snoozes) {
+                        app.settings.setWorkoutSnoozes(split.waiting)
+                    }
+                } else if (snoozes.isNotEmpty()) {
+                    app.settings.setWorkoutSnoozes(emptyList())
+                }
                 app.settings.setRemindersCheckedAt(now)
                 known = programs
                 val next = if (enabled) programs.nextReminderAt(now, zone) else null
@@ -78,7 +106,12 @@ class Reminders(private val app: BybbApplication) {
             try {
                 ReminderNotifications.cancel(app, programId)
                 if (app.settings.notifications.first().workoutRemindersOn) {
-                    ReminderAlarms.setSnooze(app, programId, day, Clock.System.now() + 30.minutes)
+                    val until = Clock.System.now() + 30.minutes
+                    val snoozes = app.settings.workoutSnoozes()
+                    val updated = snoozes.filterNot { it.programId == programId } +
+                        WorkoutSnooze(programId = programId, day = day, until = until)
+                    app.settings.setWorkoutSnoozes(updated)
+                    ReminderAlarms.setSnooze(app, programId, day, until)
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -92,6 +125,10 @@ class Reminders(private val app: BybbApplication) {
         mutex.withLock {
             try {
                 if (!app.settings.notifications.first().workoutRemindersOn) return@withLock
+                val snoozes = app.settings.workoutSnoozes()
+                val snooze = snoozes.firstOrNull { it.programId == programId && it.day == day }
+                    ?: return@withLock
+                app.settings.setWorkoutSnoozes(snoozes - snooze)
                 val programs = app.programs.programs.first()
                 val workoutRunning = app.workouts.running.first() != null
                 val reminder = ReminderPlanner.snoozed(

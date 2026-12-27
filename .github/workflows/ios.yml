@@ -1,0 +1,113 @@
+name: iOS
+
+on:
+  push:
+    branches:
+      - main
+      - "ios/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Cache Kotlin/Native toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            konan-${{ runner.os }}-
+
+      - name: Show Xcode version
+        shell: bash
+        run: |
+          xcodebuild -version
+          ls -d /Applications/Xcode*.app || true
+
+      - name: Compile and test for iOS
+        id: ios
+        shell: bash
+        run: |
+          set -o pipefail
+          env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew -Pios=true "-Dorg.gradle.jvmargs=-Xmx3g" \
+            :core:iosSimulatorArm64Test \
+            :data:iosSimulatorArm64Test \
+            :ui:compileKotlinIosSimulatorArm64 \
+            :core:compileKotlinIosArm64 \
+            :data:compileKotlinIosArm64 \
+            :ui:compileKotlinIosArm64 \
+            --continue 2>&1 | tee ios.log
+
+      - name: Report compiler errors and failed tests
+        if: failure()
+        shell: bash
+        run: |
+          {
+            if [ -f ios.log ]; then
+              grep -E '^(e: |w: .*error)|FAILED|Execution failed|error:|ERROR' ios.log || true
+              grep -F -A 25 '* What went wrong:' ios.log || true
+            fi
+            for xml in core/build/test-results/iosSimulatorArm64Test/TEST-*.xml data/build/test-results/iosSimulatorArm64Test/TEST-*.xml; do
+              if [ -f "$xml" ]; then
+                awk '
+                  /<testcase / { case_line = $0 }
+                  /<failure / {
+                    name = case_line
+                    sub(/^.*name="/, "", name)
+                    sub(/".*$/, "", name)
+                    msg = $0
+                    sub(/^.*message="/, "", msg)
+                    sub(/".*$/, "", msg)
+                    print "FAILED TEST " name ": " msg
+                  }
+                ' "$xml"
+              fi
+            done
+          } | head -n 600 > ios-report.txt
+          if [ ! -s ios-report.txt ] && [ -f ios.log ]; then
+            tail -n 60 ios.log > ios-report.txt
+          fi
+          count=0
+          annotations=0
+          message=""
+          while IFS= read -r line; do
+            line="${line//%/%25}"
+            line="${line//$'\r'/%0D}"
+            line="${line//$'\n'/%0A}"
+            if [ -z "$message" ]; then
+              message="$line"
+            else
+              message="$message%0A$line"
+            fi
+            count=$((count + 1))
+            if [ "$count" -ge 60 ]; then
+              echo "::error title=iOS build::$message"
+              annotations=$((annotations + 1))
+              count=0
+              message=""
+              if [ "$annotations" -ge 10 ]; then
+                break
+              fi
+            fi
+          done < ios-report.txt
+          if [ -n "$message" ] && [ "$annotations" -lt 10 ]; then
+            echo "::error title=iOS build::$message"
+          fi

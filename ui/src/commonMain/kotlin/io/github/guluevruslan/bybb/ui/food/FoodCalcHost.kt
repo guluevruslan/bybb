@@ -40,6 +40,7 @@ import io.github.guluevruslan.bybb.core.food.Activity
 import io.github.guluevruslan.bybb.core.food.Formula
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
+import io.github.guluevruslan.bybb.ui.common.launchWrite
 import io.github.guluevruslan.bybb.ui.components.CheckboxRow
 import io.github.guluevruslan.bybb.ui.components.InfoButton
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
@@ -52,8 +53,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.workout.LocalWeightUnit
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
@@ -98,26 +97,21 @@ internal fun FoodCalcHost(
         val result = view.result ?: return
         if (!ready) return
         if (!state.beginWrite()) return
-        scope.launch {
-            try {
-                if (current.source == CalcSource.HAND && current.updateParams) {
-                    val write = calcBodyWrite(current, params, today, unit, language)
-                    if (write != null) source.saveBody(write)
-                }
-                val firstMealListId = mealLists.firstOrNull()?.id
-                state.applyCalc(
-                    macros = result.macros,
-                    firstMealListId = firstMealListId,
-                    firstNorm = norms.isEmpty(),
-                    usedColors = norms.map { it.color },
-                )
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                onMessage(saveFailed)
-            } finally {
-                state.endWrite()
+        scope.launchWrite(
+            onFailed = { onMessage(saveFailed) },
+            onEnd = { state.endWrite() },
+        ) {
+            if (current.source == CalcSource.HAND && current.updateParams) {
+                val write = calcBodyWrite(current, params, today, unit, language)
+                if (write != null) source.saveBody(write)
             }
+            val firstMealListId = mealLists.firstOrNull()?.id
+            state.applyCalc(
+                macros = result.macros,
+                firstMealListId = firstMealListId,
+                firstNorm = norms.isEmpty(),
+                usedColors = norms.map { it.color },
+            )
         }
     }
 

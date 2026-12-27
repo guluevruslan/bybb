@@ -132,6 +132,7 @@ class ContractListsTest {
             "NOTIFICATIONS_ASKED",
             "REMINDERS_CHECKED_AT",
             "INTAKE_SNOOZES",
+            "WORKOUT_SNOOZES",
             "INTAKE_CHECKED_AT",
             "CALENDAR_KIND",
             "NOTIFICATION_PERMISSION_REQUESTED",

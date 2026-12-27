@@ -32,6 +32,7 @@ import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.common.collectLoaded
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
+import io.github.guluevruslan.bybb.ui.common.launchWrite
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.TextSheet
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -46,7 +47,6 @@ import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
@@ -432,17 +432,11 @@ fun FoodHost(
 
     fun runWrite(block: suspend () -> Unit) {
         if (!state.beginWrite()) return
-        scope.launch {
-            try {
-                block()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                onMessage(saveFailed)
-            } finally {
-                state.endWrite()
-            }
-        }
+        scope.launchWrite(
+            onFailed = { onMessage(saveFailed) },
+            onEnd = { state.endWrite() },
+            block = block,
+        )
     }
 
     fun saveMeals() {

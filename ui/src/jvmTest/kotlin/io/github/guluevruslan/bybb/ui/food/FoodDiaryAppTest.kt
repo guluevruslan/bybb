@@ -466,6 +466,22 @@ class FoodDiaryAppTest {
     }
 
     @Test
+    fun addedFoodAfterMidnightGoesToTheNewDay(): Unit = withLocale(ru) {
+        val nextDay = LocalDate(2026, 12, 25)
+        val h = Harness()
+        try {
+            h.waitForText("Сегодня")
+            h.todayState.value = nextDay
+            h.clock.settle(h.scene)
+            assertEquals(nextDay, h.state.currentDay(nextDay))
+            h.clickDesc("Завтрак: добавить еду")
+            h.waitUntil { h.state.addTarget == FoodAddTarget(nextDay, "Завтрак") }
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
     fun copyShowsUndoAndUndoReturnsTheEmptyMeal(): Unit = withLocale(ru) {
         val food = FakeDiary()
         food.previous[today] = yesterday

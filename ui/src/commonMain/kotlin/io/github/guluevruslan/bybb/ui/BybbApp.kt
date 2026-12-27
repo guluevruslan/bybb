@@ -852,13 +852,14 @@ fun BybbApp(
         val scope = rememberCoroutineScope()
         val backupShowMessage by rememberUpdatedState(showMessage)
         val backupWorkoutRunning by rememberUpdatedState(currentWorkout != null)
-        val backupFlow = remember(state, backupActions, backupMessages, today) {
+        val backupToday by rememberUpdatedState(today)
+        val backupFlow = remember(state, backupActions, backupMessages) {
             BackupFlow(
                 state = state,
                 actions = backupActions,
                 messages = backupMessages,
                 showMessage = { text -> backupShowMessage(text) },
-                today = { today },
+                today = { backupToday },
                 workoutRunning = { backupWorkoutRunning },
             )
         }

@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -40,6 +41,28 @@ internal class WriteRunner(
             } finally {
                 busy?.on = false
             }
+        }
+    }
+}
+
+// Runs a write that its host guards with state.beginWrite() itself. It starts undispatched,
+// so a cancel right after the tap cannot skip the write or leave the guard on, and the
+// block runs non-cancellable, so leaving the screen cannot stop it half done. The state
+// changes after the write still run there; callbacks that navigate are the host's concern.
+internal fun CoroutineScope.launchWrite(
+    onFailed: () -> Unit,
+    onEnd: () -> Unit,
+    block: suspend () -> Unit,
+) {
+    launch(start = CoroutineStart.UNDISPATCHED) {
+        try {
+            withContext(NonCancellable) { block() }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            onFailed()
+        } finally {
+            onEnd()
         }
     }
 }

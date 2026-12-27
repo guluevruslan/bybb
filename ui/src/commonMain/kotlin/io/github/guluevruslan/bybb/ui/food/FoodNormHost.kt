@@ -60,6 +60,7 @@ import io.github.guluevruslan.bybb.core.food.nextTaken
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.data.FoodMode
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
+import io.github.guluevruslan.bybb.ui.common.launchWrite
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
@@ -100,8 +101,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.screen_not_ready
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.workout.LocalWeightUnit
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
@@ -328,17 +327,12 @@ private fun FoodSetPlanHost(
     fun confirm() {
         if (!ready || norms.isEmpty()) return
         if (!state.beginWrite()) return
-        scope.launch {
-            try {
-                source.setMode(FoodMode.NORM)
-                state.finishSetupConfirm()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                onMessage(saveFailed)
-            } finally {
-                state.endWrite()
-            }
+        scope.launchWrite(
+            onFailed = { onMessage(saveFailed) },
+            onEnd = { state.endWrite() },
+        ) {
+            source.setMode(FoodMode.NORM)
+            state.finishSetupConfirm()
         }
     }
     FoodSetPlanScreen(
@@ -643,38 +637,33 @@ private fun NormEditorHost(
         if (normProblem(current, language) != null) return
         val macros = normMacros(current) ?: return
         if (!state.beginWrite()) return
-        scope.launch {
-            try {
-                var mealListId = current.mealListId
-                if (mealListId == null) {
-                    val created = source.saveMealList(
-                        MealList(
-                            id = "",
-                            name = defaultMealListName(language),
-                            meals = defaultMeals(language),
-                        ),
-                    )
-                    mealListId = created
-                    state.norm.selectMealList(created)
-                }
-                val daysGiven = normDaysChanged(current)
-                val id = source.saveNorm(
-                    current.editId,
-                    current.name.trim(),
-                    current.color,
-                    macros,
-                    mealListId,
-                    current.days,
-                    daysGiven,
+        scope.launchWrite(
+            onFailed = { onMessage(saveFailed) },
+            onEnd = { state.endWrite() },
+        ) {
+            var mealListId = current.mealListId
+            if (mealListId == null) {
+                val created = source.saveMealList(
+                    MealList(
+                        id = "",
+                        name = defaultMealListName(language),
+                        meals = defaultMeals(language),
+                    ),
                 )
-                state.finishNormSave(id)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                onMessage(saveFailed)
-            } finally {
-                state.endWrite()
+                mealListId = created
+                state.norm.selectMealList(created)
             }
+            val daysGiven = normDaysChanged(current)
+            val id = source.saveNorm(
+                current.editId,
+                current.name.trim(),
+                current.color,
+                macros,
+                mealListId,
+                current.days,
+                daysGiven,
+            )
+            state.finishNormSave(id)
         }
     }
 
@@ -697,17 +686,12 @@ private fun NormEditorHost(
         val id = current.editId ?: return
         if (!ready) return
         if (!state.beginWrite()) return
-        scope.launch {
-            try {
-                source.deleteNorm(id)
-                state.finishNormDelete()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                onMessage(saveFailed)
-            } finally {
-                state.endWrite()
-            }
+        scope.launchWrite(
+            onFailed = { onMessage(saveFailed) },
+            onEnd = { state.endWrite() },
+        ) {
+            source.deleteNorm(id)
+            state.finishNormDelete()
         }
     }
 
@@ -1655,17 +1639,12 @@ private fun MealListEditorHost(
         if (mealListProblem(current, language) != null) return
         val list = mealListToSave(current) ?: return
         if (!state.beginWrite()) return
-        scope.launch {
-            try {
-                val id = source.saveMealList(list)
-                state.finishMealListSave(id)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                onMessage(saveFailed)
-            } finally {
-                state.endWrite()
-            }
+        scope.launchWrite(
+            onFailed = { onMessage(saveFailed) },
+            onEnd = { state.endWrite() },
+        ) {
+            val id = source.saveMealList(list)
+            state.finishMealListSave(id)
         }
     }
 
@@ -1674,21 +1653,16 @@ private fun MealListEditorHost(
         val id = current.editId ?: return
         if (!ready) return
         if (!state.beginWrite()) return
-        scope.launch {
-            try {
-                val names = source.deleteMealList(id)
-                if (names.isEmpty()) {
-                    state.finishMealListDelete()
-                } else {
-                    state.mealList.cancelDelete()
-                    onMessage(mealListUsedMessage(names, language))
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                onMessage(saveFailed)
-            } finally {
-                state.endWrite()
+        scope.launchWrite(
+            onFailed = { onMessage(saveFailed) },
+            onEnd = { state.endWrite() },
+        ) {
+            val names = source.deleteMealList(id)
+            if (names.isEmpty()) {
+                state.finishMealListDelete()
+            } else {
+                state.mealList.cancelDelete()
+                onMessage(mealListUsedMessage(names, language))
             }
         }
     }

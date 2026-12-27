@@ -4,6 +4,7 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.schedule.Reminder
 import io.github.guluevruslan.bybb.core.schedule.Repeat
 import io.github.guluevruslan.bybb.core.schedule.Schedule
+import io.github.guluevruslan.bybb.core.schedule.WorkoutSnooze
 import io.github.guluevruslan.bybb.core.schedule.timeOn
 import io.github.guluevruslan.bybb.data.Program
 import kotlin.test.Test
@@ -11,6 +12,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -212,6 +215,34 @@ class ReminderPlannerTest {
                 workoutRunning = false,
             ).isEmpty(),
         )
+    }
+
+    @Test
+    fun splitSnoozesKeepsWaitingAndRecentDueOnly() {
+        val day = date(2026, 1, 2)
+        val schedule = daily(LocalTime(20, 0))
+        val programs = listOf(
+            program("waiting", schedule),
+            program("due", schedule),
+            program("edge", schedule),
+            program("now", schedule),
+            program("old", schedule),
+            program("done", schedule, lastWorkout = day),
+        )
+        val now = instant("2026-01-02T20:00:00Z")
+        val snoozes = listOf(
+            WorkoutSnooze("waiting", day, now + 30.minutes),
+            WorkoutSnooze("due", day, now - 1.minutes),
+            WorkoutSnooze("edge", day, now - 3.hours),
+            WorkoutSnooze("now", day, now),
+            WorkoutSnooze("old", day, now - 3.hours - 1.minutes),
+            WorkoutSnooze("missing", day, now - 1.minutes),
+            WorkoutSnooze("done", day, now - 1.minutes),
+        )
+
+        val split = ReminderPlanner.splitSnoozes(snoozes, programs, now)
+        assertEquals(listOf("waiting"), split.waiting.map { it.programId })
+        assertEquals(listOf("due", "edge", "now"), split.due.map { it.programId })
     }
 
     @Test

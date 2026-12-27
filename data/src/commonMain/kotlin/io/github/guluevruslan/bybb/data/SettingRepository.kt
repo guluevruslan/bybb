@@ -5,6 +5,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeReminderSettings
 import io.github.guluevruslan.bybb.core.intake.IntakeSnooze
 import io.github.guluevruslan.bybb.core.intake.IntakeSlot
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
+import io.github.guluevruslan.bybb.core.schedule.WorkoutSnooze
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
@@ -23,6 +24,7 @@ internal object SettingKeys {
     const val INTAKE_COURSE = "intake_course"
     const val INTAKE_EXACT_TIME = "intake_exact_time"
     const val INTAKE_SNOOZES = "intake_snoozes"
+    const val WORKOUT_SNOOZES = "workout_snoozes"
     const val INTAKE_CHECKED_AT = "intake_checked_at"
     const val NOTIFY_WORKOUTS = "notify_workouts"
     const val NOTIFY_WORKOUT_REMINDERS = "notify_workout_reminders"
@@ -209,6 +211,20 @@ class SettingRepository(database: BybbDatabase) {
         )
     }
 
+    suspend fun workoutSnoozes(): List<WorkoutSnooze> {
+        val raw = deviceSettingDao.value(SettingKeys.WORKOUT_SNOOZES) ?: return emptyList()
+        return raw.split('\n').mapNotNull { line -> parseWorkoutSnooze(line) }
+    }
+
+    suspend fun setWorkoutSnoozes(snoozes: List<WorkoutSnooze>) {
+        deviceSettingDao.put(
+            DeviceSettingEntity(
+                key = SettingKeys.WORKOUT_SNOOZES,
+                value = snoozes.joinToString("\n") { formatWorkoutSnooze(it) },
+            ),
+        )
+    }
+
     suspend fun intakeCheckedAt(): Instant? {
         val millis = deviceSettingDao.value(SettingKeys.INTAKE_CHECKED_AT)?.toLongOrNull() ?: return null
         return try {
@@ -291,4 +307,26 @@ class SettingRepository(database: BybbDatabase) {
         val minute = time.minute.toString().padStart(2, '0')
         return "${snooze.slot.day}|$hour:$minute|${snooze.until.toEpochMilliseconds()}"
     }
+
+    private fun parseWorkoutSnooze(line: String): WorkoutSnooze? {
+        val parts = line.split('|', limit = 3)
+        if (parts.size != 3) return null
+        val day = try {
+            LocalDate.parse(parts[0])
+        } catch (_: Exception) {
+            return null
+        }
+        val millis = parts[1].toLongOrNull() ?: return null
+        val until = try {
+            Instant.fromEpochMilliseconds(millis)
+        } catch (_: Exception) {
+            return null
+        }
+        val programId = parts[2]
+        if (programId.isEmpty()) return null
+        return WorkoutSnooze(programId = programId, day = day, until = until)
+    }
+
+    private fun formatWorkoutSnooze(snooze: WorkoutSnooze): String =
+        "${snooze.day}|${snooze.until.toEpochMilliseconds()}|${snooze.programId}"
 }

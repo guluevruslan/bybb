@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.history.monthGrid
 import io.github.guluevruslan.bybb.data.FoodDaySum
+import io.github.guluevruslan.bybb.ui.common.launchWrite
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.MonthArrow
 import io.github.guluevruslan.bybb.ui.components.TextAction
@@ -62,7 +63,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.weekdays_short
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
@@ -104,17 +104,14 @@ fun rememberCalendarKind(
             val previous = kind
             kind = next
             saving = true
-            scope.launch {
-                try {
-                    source.setCalendarKind(next)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
+            scope.launchWrite(
+                onFailed = {
                     kind = previous
                     onMessage(saveFailed)
-                } finally {
-                    saving = false
-                }
+                },
+                onEnd = { saving = false },
+            ) {
+                source.setCalendarKind(next)
             }
         }
     }

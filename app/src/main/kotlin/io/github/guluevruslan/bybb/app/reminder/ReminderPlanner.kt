@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.app.reminder
 
+import io.github.guluevruslan.bybb.core.schedule.WorkoutSnooze
 import io.github.guluevruslan.bybb.core.schedule.timeOn
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.WorkoutReminder
@@ -22,6 +23,9 @@ enum class ReminderTitle {
     TOMORROW,
     NOW,
 }
+
+/** Stored snoozes split by whether their time has come. */
+data class SnoozeSplit(val waiting: List<WorkoutSnooze>, val due: List<WorkoutSnooze>)
 
 /**
  * Decides which reminders are due at a check and how a reminder is titled.
@@ -72,6 +76,31 @@ object ReminderPlanner {
                 if (time == null) ReminderTitle.TOMORROW else ReminderTitle.TOMORROW_AT_TIME
             else -> if (time == null) ReminderTitle.TOMORROW else ReminderTitle.TOMORROW_AT_TIME
         }
+    }
+
+    /**
+     * Splits stored [snoozes] at [now]: [SnoozeSplit.waiting] come later, [SnoozeSplit.due]
+     * have come within the last three hours. Snoozes of programs that are gone, programs
+     * done on their day and snoozes older than three hours are in neither list.
+     */
+    fun splitSnoozes(
+        snoozes: List<WorkoutSnooze>,
+        programs: List<Program>,
+        now: Instant,
+    ): SnoozeSplit {
+        val byId = programs.associateBy { it.id }
+        val waiting = mutableListOf<WorkoutSnooze>()
+        val due = mutableListOf<WorkoutSnooze>()
+        for (snooze in snoozes) {
+            val program = byId[snooze.programId] ?: continue
+            if (program.isDoneOn(snooze.day)) continue
+            if (snooze.until > now) {
+                waiting += snooze
+            } else if (snooze.until >= now - maxWindow) {
+                due += snooze
+            }
+        }
+        return SnoozeSplit(waiting = waiting, due = due)
     }
 
     /**

@@ -671,6 +671,7 @@ class IntakeRepositoryTest {
             repo.saveItem(
                 item(
                     id = "a",
+                    name = "Item 0",
                     plans = listOf(plan(day1, times = listOf(IntakeTime(LocalTime(8, 0), 1000)))),
                 ),
             )
