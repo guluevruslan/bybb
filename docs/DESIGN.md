@@ -29,8 +29,8 @@ Before the first release (set by the user on 25 December 2026):
 
 1. Workouts, body parameters, calendar: built
 2. Nutrition with macros
-3. Supplements and medicines
-4. Backup to a file and the rest that is missing from the base (units, app lock), bugs, a walk through the code, optimisation
+3. Supplements and vitamins: built
+4. Backup to a file (built) and the rest that is missing from the base (units, app lock), bugs, a walk through the code, optimisation
 5. Quality, when the features above are ready (user, 26 December 2026):
    - review of the design of all elements for consistency, and a guideline of UI elements in a Markdown file;
    - an independent review by fresh reviewers who do not know the app: code, architecture, performance, leaks, tests, builds;
@@ -53,16 +53,12 @@ Agreed as plans on 24 December 2026, not designed yet.
   steps, distance, heart rate, sleep and weight; write our workouts there. Every kind of data has its own permission and
   the app works without any of them. Shared logic and screens, only the reading is written per platform. Steps come first.
 - **Flexible notifications.** The user chooses exactly which notifications to get: each kind (rest timer, workout
-  reminders, pills, water and so on) is switched separately, with its own time and sound where that makes sense.
+  reminders, supplements, water and so on) is switched separately, with its own time and sound where that makes sense.
 - **Menstrual cycle, optional.** Off by default, switched on in the settings; while it is off, nothing about it is shown
   anywhere. The app does not ask about sex to decide it: anyone can switch the section on or off at any time. Switching it
   off stops its reminders and hides the section; the records are kept unless the user deletes them.
-  - Contraceptive courses: the user creates a course and gets reminders to take the pill.
-  - Ready schemes for the common regimens and a custom one with the user's own number of days with and without pills.
-  - The cycle calendar takes the course into account.
-  - The text of these reminders is neutral on the lock screen.
-  - To design: a missed pill (the app points to the leaflet and the doctor and gives no medical advice), other forms than
-    pills, a break between courses, time zone changes.
+  - Contraceptive courses were planned here and dropped on 27 December 2026, see "Supplements and vitamins". Before this section
+    is designed, check again how the stores classify it.
 
 - **Add a past workout from the calendar.** Agreed on 25 December 2026, to be done after the other sections. A tap on a day
   in the calendar of the history offers to add a workout for that day, for example when the phone was left at home. The user
@@ -106,16 +102,16 @@ the last choice is remembered. The cycle calendar joins the switch when that sec
   sign. A dot in the color of the norm stands under every day that has one, also under future days, so that the order of the
   norms can be followed; the names of the norms are under the calendar. The totals of the month are one tap away.
 
-## Menu, feedback, supplements and medicines, draft
+## Menu, feedback, supplements and vitamins
 
-Drawn on 26 December 2026; the user approved the mockups the same day.
+Drawn on 26 December 2026; the user approved the mockups the same day. Medicines were removed on 27 December 2026.
 The basic ideas are the user's; points marked (proposal) are ours.
 
 **Menu.** The bottom bar has three places: Menu, Workouts, Nutrition. The menu lists Calendar, Body, Workouts, Nutrition,
-Supplements and medicines, and below them Settings and Feedback.
+Supplements and vitamins, and below them Settings and Feedback.
 - The places after Menu are quick access and will be chosen in the settings later. The setting is not built now, but the bar is
   drawn from a stored list of sections, not from fixed tabs. Menu always stays first.
-- Workouts, Nutrition and Supplements and medicines have a calendar icon in the top right corner; it opens the calendar on that
+- Workouts, Nutrition and Supplements and vitamins have a calendar icon in the top right corner; it opens the calendar on that
   section. The gear leaves the root screens, because the settings are in the menu (proposal: a fourth icon does not fit on Nutrition).
 - My body moves from the settings to the menu.
 
@@ -123,8 +119,12 @@ Supplements and medicines, and below them Settings and Feedback.
 already in the text. GitHub issues are second: they need an account and are public. Records are never attached. The address is a separate
 mailbox made by the user, never a personal one.
 
-**Supplements and medicines.** A diary of what the person takes besides food.
-- Common supplements are offered by name only. Medicines are typed by the person. The app never suggests a medicine or a dose.
+**Supplements and vitamins.** A diary of the supplements the person takes besides food.
+- **No medicines** (user, 27 December 2026). Medicines, contraceptive pills and the pack of pills were built and then removed, because the
+  stores treat medication reminders as a medical feature, which may need an account of an organization. No text of the app, of its
+  notifications or of the store page mentions medicines. The person can give an item any name; a cycle such as 21 days on and 7 days off
+  is an ordinary repeat with breaks.
+- Common supplements are offered by name only, any other name is typed by the person. The app never suggests a supplement or a dose.
 - An item has a unit (capsules, tablets, mg, g, ml, drops, IU), one or more times a day with a dose for each, and optionally "before, with or
   after food".
 - Repeat: every day, by weekdays, every N days, or with breaks (N days, weeks or months on, M off). Course: endless, a length in days,
@@ -135,21 +135,17 @@ mailbox made by the user, never a personal one.
 - My list: now, on a break, finished. The page of an item shows the course and a month.
 - The calendar has a third switch, Intakes. A day shows whether everything was taken, by colour and by a sign.
 
-**Contraceptive pills.** Schemes: 21 + 7 days without pills, 21 + 7 empty, 24 + 4 empty, 28 active, and an own one. The person starts a pack or says which
-pill is today's. The page shows the pack with taken, unmarked, coming and empty pills and the date of the next pack. For an unmarked pill
-the app only asks whether it was taken or skipped and points to the leaflet and the doctor.
-
 **Reminders** (user, 26 December 2026). At the time of an intake a notification comes with "Taken", "In 30 minutes" and "Skip".
 - Mode: once (the default for everything) or repeated until marked, every 30 minutes, every hour or an own interval in steps of 15 minutes,
   at least 15. "Taken", "Skip" or the next intake stops the repeats. Every item can override the mode of the settings.
 - At night, 23:00 to 08:00, repeats are silent unless the person chooses otherwise for the item. The reminder at the planned time itself comes.
 - The lock screen shows "Time to take" without a name by default; an item can be set to show its name.
-- Empty pills are reminded of like ordinary ones. A break without pills is silent; the only notification is at the start of the new pack.
+- A break is silent; a notification comes on the first day after it and on the last day of a course.
 
 **Notification settings** (user, 26 December 2026): the page Settings, App, Notifications groups all notifications, so that a person can switch off
 workouts and keep supplements. The groups are collapsible (user): a heading with a main switch and a state ("1 of 2 on"), inside a switch for each kind.
 A group that is off remembers its kinds.
-- Workouts have only two kinds (user): workout reminders, and during a workout (rest, timer, activity plan). Supplements and medicines: time to take, course and new pack.
+- Workouts have only two kinds (user): workout reminders, and during a workout (rest, timer, activity plan). Supplements and vitamins: time to take, start and end of a course.
 - "Time to take" is on by default. "Repeat until marked" is not a notification of its own but a mode of it (user): once, or repeated with an
   interval. The mode in the settings applies to all items; an item can have its own mode on its reminders page.
 - "During a workout" switched off removes both the countdown notification and the signals; the countdown on the screen stays.
@@ -532,6 +528,3 @@ Agreed on 26 December 2026: one common element for explanations in the whole app
 - Before the health sections: a privacy policy and the health data forms of Google Play and the App Store. Apple does not
   allow personal health information in iCloud, so the iOS backup of such data needs another way (check the current rules).
 - Main navigation once the other sections exist.
-- **Where My body lives** (user, 26 December 2026): it does not feel right inside Settings and may get a place of its
-  own, for example a tab in the bottom bar. To be discussed later, best together with supplements and medicines, which need a
-  place too. Until then it stays in Settings.
