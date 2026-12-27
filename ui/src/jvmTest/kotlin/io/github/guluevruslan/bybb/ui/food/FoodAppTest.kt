@@ -506,7 +506,7 @@ class FoodAppTest {
             plain.waitUntil { plain.scene.nodeByDescription("Название нормы") != null }
             assertTrue(plain.food.calls.isEmpty())
             assertEquals(FoodScreen.NORM, plain.state.food.screen)
-            assertEquals(NormDays.EveryDay, plain.state.food.normUi.editor?.days)
+            assertEquals(NormDays.EveryDay, plain.state.food.norm.editor?.days)
         } finally {
             plain.close()
         }

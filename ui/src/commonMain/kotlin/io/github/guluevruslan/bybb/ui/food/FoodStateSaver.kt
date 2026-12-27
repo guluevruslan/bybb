@@ -51,8 +51,8 @@ internal fun saveFoodState(state: FoodState): HashMap<String, Any> = savedMap(
     "amount" to state.amount?.let(::saveAmount),
     "numbers" to state.numbers?.let(::saveNumbers),
     "own" to state.own.editor?.let(::saveOwn),
-    "normUi" to saveNormUi(state.normUi),
-    "calc" to state.calc?.let(::saveCalcUi),
+    "normUi" to saveNormUi(state),
+    "calc" to state.calc.ui?.let(::saveCalcUi),
     "daySheet" to state.daySheet?.let(::saveDaySheet),
     "stats" to state.stats?.let(::saveStats),
     "diaryBackToTotals" to state.diaryBackToTotals,
@@ -70,6 +70,7 @@ internal fun restoreFoodState(values: Map<*, *>?): FoodState {
     if (values == null || values.isEmpty()) return FoodState()
     val root = SavedValues(values)
     val mine = root.child("mine")
+    val normUi = root.childOrNull("normUi")
     return FoodState(
         screen = root.enumOf<FoodScreen>("screen"),
         mealsOrigin = root.enumOf<FoodScreen>("mealsOrigin") ?: FoodScreen.FIRST,
@@ -97,8 +98,10 @@ internal fun restoreFoodState(values: Map<*, *>?): FoodState {
             editor = root.childOrNull("own")?.let(::restoreOwn),
             waitingDish = root.childOrNull("ownDish")?.let(::restoreOwn),
         ),
-        normUi = root.childOrNull("normUi")?.let(::restoreNormUi) ?: NormUi(),
-        calc = root.childOrNull("calc")?.let(::restoreCalcUi),
+        norm = NormEditing(editor = normUi?.childOrNull("editor")?.let(::restoreNormEditor)),
+        mealList = MealListEditing(editor = normUi?.childOrNull("mealEditor")?.let(::restoreMealEditor)),
+        setupFromSettings = normUi?.boolean("setupFromSettings") ?: false,
+        calc = CalcEditing(ui = root.childOrNull("calc")?.let(::restoreCalcUi)),
         daySheet = root.childOrNull("daySheet")?.let(::restoreDaySheet),
         stats = root.childOrNull("stats")?.let(::restoreStats),
         diaryBackToTotals = root.boolean("diaryBackToTotals") ?: false,
@@ -476,16 +479,10 @@ private fun ownNutrients(kcal: Int, protein: Int, fat: Int, carbs: Int): Nutrien
     }.getOrNull()
 }
 
-private fun saveNormUi(ui: NormUi): HashMap<String, Any> = savedMap(
-    "setupFromSettings" to ui.setupFromSettings,
-    "editor" to ui.editor?.let(::saveNormEditor),
-    "mealEditor" to ui.mealEditor?.let(::saveMealEditor),
-)
-
-private fun restoreNormUi(values: SavedValues): NormUi = NormUi(
-    setupFromSettings = values.boolean("setupFromSettings") ?: false,
-    editor = values.childOrNull("editor")?.let(::restoreNormEditor),
-    mealEditor = values.childOrNull("mealEditor")?.let(::restoreMealEditor),
+private fun saveNormUi(state: FoodState): HashMap<String, Any> = savedMap(
+    "setupFromSettings" to state.setupFromSettings,
+    "editor" to state.norm.editor?.let(::saveNormEditor),
+    "mealEditor" to state.mealList.editor?.let(::saveMealEditor),
 )
 
 private fun saveBaseline(baseline: NormBaseline): HashMap<String, Any> = savedMap(

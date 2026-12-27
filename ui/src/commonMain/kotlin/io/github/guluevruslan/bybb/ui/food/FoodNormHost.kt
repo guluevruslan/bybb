@@ -564,7 +564,7 @@ private fun NormEditorHost(
     val scope = rememberCoroutineScope()
     val saveFailed = stringResource(Res.string.save_changes_failed)
     val unit = LocalWeightUnit.current
-    val editor = state.normUi.editor
+    val editor = state.norm.editor
     if (editor == null) {
         Box(modifier.fillMaxSize().background(colors.background))
         return
@@ -638,7 +638,7 @@ private fun NormEditorHost(
     }
 
     fun performSave() {
-        val current = state.normUi.editor ?: return
+        val current = state.norm.editor ?: return
         if (!ready) return
         if (normProblem(current, language) != null) return
         val macros = normMacros(current) ?: return
@@ -655,7 +655,7 @@ private fun NormEditorHost(
                         ),
                     )
                     mealListId = created
-                    state.selectNormMealList(created)
+                    state.norm.selectMealList(created)
                 }
                 val daysGiven = normDaysChanged(current)
                 val id = source.saveNorm(
@@ -679,13 +679,13 @@ private fun NormEditorHost(
     }
 
     fun saveNorm() {
-        val current = state.normUi.editor ?: return
+        val current = state.norm.editor ?: return
         if (!ready) return
         if (normProblem(current, language) != null) return
         if (normDaysChanged(current)) {
             val candidate = editorNormCandidate(current, norms) ?: return
             if (clashes(norms, candidate, trainingDays, today).isNotEmpty()) {
-                state.openNormClash()
+                state.norm.openClash()
                 return
             }
         }
@@ -693,7 +693,7 @@ private fun NormEditorHost(
     }
 
     fun deleteNorm() {
-        val current = state.normUi.editor ?: return
+        val current = state.norm.editor ?: return
         val id = current.editId ?: return
         if (!ready) return
         if (!state.beginWrite()) return
@@ -724,10 +724,10 @@ private fun NormEditorHost(
             FoodNormEditorScreen(
                 view = view,
                 onBack = { state.back() },
-                onName = state::changeNormName,
-                onColor = state::selectNormColor,
+                onName = state.norm::changeName,
+                onColor = state.norm::selectColor,
                 onCalculate = {
-                    if (ready && bodyLoaded && state.normUi.editor != null) {
+                    if (ready && bodyLoaded && state.norm.editor != null) {
                         state.openCalc(
                             CalcOrigin.NORM,
                             calcSeed(bodyProfile, bodyRecords, today, language, unit),
@@ -736,16 +736,16 @@ private fun NormEditorHost(
                 },
                 onMacroText = { index, text ->
                     when (index) {
-                        0 -> state.changeNormProtein(text)
-                        1 -> state.changeNormFat(text)
-                        2 -> state.changeNormCarbs(text)
+                        0 -> state.norm.changeProtein(text)
+                        1 -> state.norm.changeFat(text)
+                        2 -> state.norm.changeCarbs(text)
                     }
                 },
-                onMacroStep = state::stepNormMacro,
-                onMealChip = state::selectNormMealList,
+                onMacroStep = state.norm::stepMacro,
+                onMealChip = state.norm::selectMealList,
                 onNewMeal = { state.openNewMealList(MealListOrigin.NORM, language) },
-                onSchedule = state::openNormScheduleSheet,
-                onDelete = state::askNormDelete,
+                onSchedule = state.norm::openScheduleSheet,
+                onDelete = state.norm::askDelete,
                 onSave = ::saveNorm,
             )
         }
@@ -770,11 +770,11 @@ private fun NormEditorHost(
                 language = language,
                 enabled = ready && !state.saving,
                 onGive = {
-                    state.closeNormClash()
+                    state.norm.closeClash()
                     performSave()
                 },
-                onOther = state::chooseOtherNormDays,
-                onClose = state::closeNormClash,
+                onOther = state.norm::chooseOtherDays,
+                onClose = state.norm::closeClash,
             )
         }
         if (editor.deleteAsk) {
@@ -789,21 +789,21 @@ private fun NormEditorHost(
                 asking = true,
                 onAsk = {},
                 onConfirm = ::deleteNorm,
-                onClose = state::cancelNormDelete,
+                onClose = state.norm::cancelDelete,
             )
         }
         if (editor.unsavedAsk) {
             UnsavedChangesSheet(
                 subtitle = unsavedSubtitle,
                 onSave = {
-                    state.closeNormUnsaved()
+                    state.norm.closeUnsaved()
                     saveNorm()
                 },
                 onDiscard = {
-                    state.closeNormUnsaved()
+                    state.norm.closeUnsaved()
                     state.normEditorDone()
                 },
-                onStay = state::closeNormUnsaved,
+                onStay = state.norm::closeUnsaved,
                 blocked = blocked,
             )
         }
@@ -850,18 +850,18 @@ private fun NormScheduleSheet(
         val training = cell.training
         val date = cell.date
         when {
-            day != null -> state.toggleScheduleWeekday(day)
+            day != null -> state.norm.toggleScheduleWeekday(day)
             training != null -> if (training) {
-                state.toggleScheduleTraining()
+                state.norm.toggleScheduleTraining()
             } else {
-                state.toggleScheduleRest()
+                state.norm.toggleScheduleRest()
             }
-            date != null -> state.toggleScheduleDate(date, today)
+            date != null -> state.norm.toggleScheduleDate(date, today)
         }
     }
 
     BottomSheet(
-        onClose = state::closeNormScheduleSheet,
+        onClose = state.norm::closeScheduleSheet,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 20.dp),
         spacing = 12.dp,
     ) {
@@ -874,7 +874,7 @@ private fun NormScheduleSheet(
                 SheetOptionCard(
                     title = option.title,
                     selected = option.selected,
-                    onClick = { state.selectScheduleKind(option.kind) },
+                    onClick = { state.norm.selectScheduleKind(option.kind) },
                 ) {
                     when (option.kind) {
                         ScheduleOptionKind.WEEKDAYS -> {
@@ -952,13 +952,13 @@ private fun NormScheduleSheet(
                                         icon = BybbIconKind.BACK,
                                         description = previousDescription,
                                         enabled = shownMonth > YearMonth.of(today),
-                                        onClick = { state.shiftScheduleMonth(-1, today) },
+                                        onClick = { state.norm.shiftScheduleMonth(-1, today) },
                                     )
                                     ScheduleMonthArrow(
                                         icon = BybbIconKind.NEXT,
                                         description = nextDescription,
                                         enabled = true,
-                                        onClick = { state.shiftScheduleMonth(1, today) },
+                                        onClick = { state.norm.shiftScheduleMonth(1, today) },
                                     )
                                 }
                                 Column(
@@ -1000,7 +1000,7 @@ private fun NormScheduleSheet(
         }
         PrimaryButton(
             text = stringResource(Res.string.food_done),
-            onClick = state::finishNormSchedule,
+            onClick = state.norm::finishSchedule,
             enabled = scheduleDraftDays(draft) != null,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -1632,8 +1632,8 @@ private fun MealListEditorHost(
     val colors = BybbTheme.colors
     val scope = rememberCoroutineScope()
     val saveFailed = stringResource(Res.string.save_changes_failed)
-    val editor = state.normUi.mealEditor
-    val normEditor = state.normUi.editor
+    val editor = state.mealList.editor
+    val normEditor = state.norm.editor
     if (editor == null) {
         Box(modifier.fillMaxSize().background(colors.background))
         return
@@ -1650,7 +1650,7 @@ private fun MealListEditorHost(
     val deleteNote = remember(language) { deleteMealListNote(language) }
 
     fun saveMealList() {
-        val current = state.normUi.mealEditor ?: return
+        val current = state.mealList.editor ?: return
         if (!ready) return
         if (mealListProblem(current, language) != null) return
         val list = mealListToSave(current) ?: return
@@ -1670,7 +1670,7 @@ private fun MealListEditorHost(
     }
 
     fun deleteMealList() {
-        val current = state.normUi.mealEditor ?: return
+        val current = state.mealList.editor ?: return
         val id = current.editId ?: return
         if (!ready) return
         if (!state.beginWrite()) return
@@ -1680,7 +1680,7 @@ private fun MealListEditorHost(
                 if (names.isEmpty()) {
                     state.finishMealListDelete()
                 } else {
-                    state.cancelMealListDelete()
+                    state.mealList.cancelDelete()
                     onMessage(mealListUsedMessage(names, language))
                 }
             } catch (error: CancellationException) {
@@ -1706,14 +1706,14 @@ private fun MealListEditorHost(
                 view = view,
                 editor = editor,
                 onBack = { state.back() },
-                onName = state::changeMealListName,
-                onPreset = { count -> state.applyMealListPreset(count, language) },
-                onRename = state::changeMealListRow,
-                onRemove = state::removeMealListRow,
-                onMove = state::moveMealListRow,
-                onMoveItem = state::moveMealListRowById,
-                onAdd = state::addMealListRow,
-                onDelete = state::askMealListDelete,
+                onName = state.mealList::changeName,
+                onPreset = { count -> state.mealList.applyPreset(count, language) },
+                onRename = state.mealList::changeRow,
+                onRemove = state.mealList::removeRow,
+                onMove = state.mealList::moveRow,
+                onMoveItem = state.mealList::moveRowById,
+                onAdd = state.mealList::addRow,
+                onDelete = state.mealList::askDelete,
                 onSave = ::saveMealList,
             )
         }
@@ -1729,21 +1729,21 @@ private fun MealListEditorHost(
                 asking = true,
                 onAsk = {},
                 onConfirm = ::deleteMealList,
-                onClose = state::cancelMealListDelete,
+                onClose = state.mealList::cancelDelete,
             )
         }
         if (editor.unsavedAsk) {
             UnsavedChangesSheet(
                 subtitle = unsavedSubtitle,
                 onSave = {
-                    state.closeMealListUnsaved()
+                    state.mealList.closeUnsaved()
                     saveMealList()
                 },
                 onDiscard = {
-                    state.closeMealListUnsaved()
+                    state.mealList.closeUnsaved()
                     state.mealListEditorDone()
                 },
-                onStay = state::closeMealListUnsaved,
+                onStay = state.mealList::closeUnsaved,
                 blocked = blocked,
             )
         }

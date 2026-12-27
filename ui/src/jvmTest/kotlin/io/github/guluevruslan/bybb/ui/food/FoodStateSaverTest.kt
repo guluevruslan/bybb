@@ -188,8 +188,8 @@ class FoodStateSaverTest {
         amount = amountWithNutrients(),
         numbers = NumbersSheet(day, "Обед", "Омлет", "20", "10,5", "30"),
         own = OwnFoodState(editor = productEditor(), waitingDish = dishEditor()),
-        normUi = NormUi(
-            setupFromSettings = true,
+        setupFromSettings = true,
+        norm = NormEditing(
             editor = normEditor(
                 NormDays.Weekdays(setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY)),
                 ScheduleDraft(
@@ -197,20 +197,22 @@ class FoodStateSaverTest {
                     dates = setOf(LocalDate(2027, 1, 7)),
                 ),
             ),
-            mealEditor = mealEditor(),
         ),
-        calc = CalcUi(
-            origin = CalcOrigin.NORM,
-            source = CalcSource.HAND,
-            sex = Sex.FEMALE,
-            ageText = "31",
-            heightText = "169,5",
-            weightText = "69,2",
-            goalWeightText = "63",
-            updateParams = false,
-            activity = Activity.HIGH,
-            tempo = CalcTempo.FAST,
-            formula = Formula.HARRIS,
+        mealList = MealListEditing(editor = mealEditor()),
+        calc = CalcEditing(
+            ui = CalcUi(
+                origin = CalcOrigin.NORM,
+                source = CalcSource.HAND,
+                sex = Sex.FEMALE,
+                ageText = "31",
+                heightText = "169,5",
+                weightText = "69,2",
+                goalWeightText = "63",
+                updateParams = false,
+                activity = Activity.HIGH,
+                tempo = CalcTempo.FAST,
+                formula = Formula.HARRIS,
+            ),
         ),
         daySheet = DaySheetState(
             day = day,
@@ -255,8 +257,10 @@ class FoodStateSaverTest {
         assertEquals(expected.numbers, actual.numbers)
         assertEquals(expected.own.editor, actual.own.editor)
         assertEquals(expected.own.waitingDish, actual.own.waitingDish)
-        assertEquals(expected.normUi, actual.normUi)
-        assertEquals(expected.calc, actual.calc)
+        assertEquals(expected.norm.editor, actual.norm.editor)
+        assertEquals(expected.mealList.editor, actual.mealList.editor)
+        assertEquals(expected.setupFromSettings, actual.setupFromSettings)
+        assertEquals(expected.calc.ui, actual.calc.ui)
         assertEquals(expected.daySheet, actual.daySheet)
         assertEquals(expected.stats, actual.stats)
         assertEquals(expected.diaryBackToTotals, actual.diaryBackToTotals)
@@ -292,7 +296,7 @@ class FoodStateSaverTest {
         roundTrip(
             FoodState(
                 screen = FoodScreen.NORM,
-                normUi = NormUi(
+                norm = NormEditing(
                     editor = normEditor(
                         NormDays.Dates(setOf(LocalDate(2027, 1, 7))),
                         ScheduleDraft(
@@ -307,8 +311,8 @@ class FoodStateSaverTest {
         roundTrip(
             FoodState(
                 screen = FoodScreen.MEAL_LIST,
-                normUi = NormUi(mealEditor = mealEditor()),
-                calc = CalcUi(origin = CalcOrigin.SETUP),
+                mealList = MealListEditing(editor = mealEditor()),
+                calc = CalcEditing(ui = CalcUi(origin = CalcOrigin.SETUP)),
                 mineQuery = "сыр",
                 mineProductsOpen = true,
                 diaryBackToTotals = true,
@@ -343,7 +347,7 @@ class FoodStateSaverTest {
         for (rule in rules) {
             val state = FoodState(
                 screen = FoodScreen.NORM,
-                normUi = NormUi(editor = normEditor(rule, scheduleDraftOf(rule))),
+                norm = NormEditing(editor = normEditor(rule, scheduleDraftOf(rule))),
             )
             roundTrip(state)
         }
@@ -354,7 +358,7 @@ class FoodStateSaverTest {
         val days = NormDays.Weekdays(setOf(DayOfWeek.FRIDAY))
         val state = FoodState(
             screen = FoodScreen.NORM,
-            normUi = NormUi(
+            norm = NormEditing(
                 editor = normEditor(
                     days,
                     ScheduleDraft(ScheduleOptionKind.WEEKDAYS, weekdays = setOf(DayOfWeek.FRIDAY)),
@@ -367,7 +371,7 @@ class FoodStateSaverTest {
         normUi["editor"] = editor
         val values = HashMap(saved).also { it["normUi"] = normUi }
         val restored = FoodState.restore(values)
-        val restoredEditor = assertNotNull(restored.normUi.editor)
+        val restoredEditor = assertNotNull(restored.norm.editor)
         assertTrue(restoredEditor.scheduleSheet)
         assertEquals(scheduleDraftOf(days), restoredEditor.scheduleDraft)
     }
@@ -406,7 +410,7 @@ class FoodStateSaverTest {
         val mealEditor = HashMap(normUi["mealEditor"] as Map<*, *>).also { it["nextRowId"] = 1 }
         normUi["mealEditor"] = mealEditor
         val withSmallRowId = HashMap(saved).also { it["normUi"] = normUi }
-        val meal = assertNotNull(FoodState.restore(withSmallRowId).normUi.mealEditor)
+        val meal = assertNotNull(FoodState.restore(withSmallRowId).mealList.editor)
         assertEquals(meal.rows.size, meal.nextRowId)
 
         val emptyAmount = mapOf("day" to day.toString(), "meal" to "Завтрак")
