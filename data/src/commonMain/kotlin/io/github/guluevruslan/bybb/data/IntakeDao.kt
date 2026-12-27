@@ -8,25 +8,59 @@ import androidx.room3.Transaction
 import androidx.room3.Update
 import kotlinx.coroutines.flow.Flow
 
+data class IntakeSnapshot(
+    val items: List<IntakeItemEntity>,
+    val plans: List<IntakePlanEntity>,
+    val times: List<IntakeTimeEntity>,
+    val pauses: List<IntakePauseEntity>,
+)
+
 @Dao
 interface IntakeDao {
     @Query("SELECT * FROM intake_item ORDER BY position, id")
     fun items(): Flow<List<IntakeItemEntity>>
 
+    @Query("SELECT * FROM intake_item ORDER BY position, id")
+    suspend fun itemsNow(): List<IntakeItemEntity>
+
     @Query("SELECT * FROM intake_plan ORDER BY item_id, from_day")
     fun plans(): Flow<List<IntakePlanEntity>>
 
-    @Query("SELECT * FROM intake_time ORDER BY item_id, from_day, minutes")
+    @Query("SELECT * FROM intake_plan ORDER BY item_id, from_day")
+    suspend fun plansNow(): List<IntakePlanEntity>
+
+    @Query("SELECT * FROM intake_time ORDER BY item_id, from_day, time_minutes")
     fun times(): Flow<List<IntakeTimeEntity>>
+
+    @Query("SELECT * FROM intake_time ORDER BY item_id, from_day, time_minutes")
+    suspend fun timesNow(): List<IntakeTimeEntity>
 
     @Query("SELECT * FROM intake_pause ORDER BY item_id, from_day")
     fun pauses(): Flow<List<IntakePauseEntity>>
 
+    @Query("SELECT * FROM intake_pause ORDER BY item_id, from_day")
+    suspend fun pausesNow(): List<IntakePauseEntity>
+
+    /** Reads items, plans, times and pauses in one transaction, so no half of an item is seen. */
+    @Transaction
+    suspend fun snapshot(): IntakeSnapshot = IntakeSnapshot(
+        items = itemsNow(),
+        plans = plansNow(),
+        times = timesNow(),
+        pauses = pausesNow(),
+    )
+
     @Query(
         "SELECT * FROM intake_record WHERE day >= :fromDay AND day <= :toDay " +
-            "ORDER BY day, minutes, item_id",
+            "ORDER BY day, time_minutes, item_id",
     )
     fun recordsBetween(fromDay: Int, toDay: Int): Flow<List<IntakeRecordEntity>>
+
+    @Query(
+        "SELECT * FROM intake_record " +
+            "WHERE item_id = :itemId AND day = :day AND time_minutes = :timeMinutes",
+    )
+    suspend fun record(itemId: String, day: Int, timeMinutes: Int): IntakeRecordEntity?
 
     @Query("SELECT * FROM intake_item WHERE id = :id")
     suspend fun itemById(id: String): IntakeItemEntity?
@@ -109,6 +143,9 @@ interface IntakeDao {
         }
     }
 
-    @Query("DELETE FROM intake_record WHERE item_id = :itemId AND day = :day AND minutes = :minutes")
-    suspend fun deleteRecord(itemId: String, day: Int, minutes: Int)
+    @Query(
+        "DELETE FROM intake_record " +
+            "WHERE item_id = :itemId AND day = :day AND time_minutes = :timeMinutes",
+    )
+    suspend fun deleteRecord(itemId: String, day: Int, timeMinutes: Int)
 }

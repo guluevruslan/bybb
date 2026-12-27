@@ -4,35 +4,28 @@ import io.github.guluevruslan.bybb.core.intake.IntakeItem
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
 
 class IntakeRepository(
     database: BybbDatabase,
     private val newId: () -> String = { Uuid.random().toString() },
+    private val zone: TimeZone = TimeZone.currentSystemDefault(),
 ) {
     private val intakeDao = database.intakeDao()
+    private val invalidations = database.invalidationTracker.createFlow(
+        "intake_item",
+        "intake_plan",
+        "intake_time",
+        "intake_pause",
+    )
 
-    val items: Flow<List<IntakeItem>> = combine(
-        intakeDao.items(),
-        intakeDao.plans(),
-        intakeDao.times(),
-        intakeDao.pauses(),
-    ) { itemRows, planRows, timeRows, pauseRows ->
-        val plansByItem = planRows.groupBy { it.itemId }
-        val timesByItem = timeRows.groupBy { it.itemId }
-        val pausesByItem = pauseRows.groupBy { it.itemId }
-        itemRows.mapNotNull { entity ->
-            entity.toIntakeItem(
-                planRows = plansByItem[entity.id].orEmpty(),
-                timeRows = timesByItem[entity.id].orEmpty(),
-                pauseRows = pausesByItem[entity.id].orEmpty(),
-            )
-        }
-    }.distinctUntilChanged()
+    val items: Flow<List<IntakeItem>> = invalidations
+        .map { intakeDao.snapshot().toIntakeItems() }
+        .distinctUntilChanged()
 
     /** Marked intakes of [from]..[to], both days inclusive. */
     fun records(from: LocalDate, to: LocalDate): Flow<List<IntakeRecord>> {
@@ -51,7 +44,7 @@ class IntakeRepository(
             id = id,
             name = cleanName(item.name),
             unit = item.unit.name,
-            finishedOn = item.finishedOn?.toEpochDays()?.toInt(),
+            finishedFromDay = item.finishedOn?.toEpochDays()?.toInt(),
             position = 0,
             remind = reminder.on,
             remindEvery = reminder.repeatEvery(),
@@ -71,15 +64,37 @@ class IntakeRepository(
     }
 
     suspend fun mark(record: IntakeRecord) {
-        intakeDao.mark(record.toEntity())
+        intakeDao.mark(recordEntity(record))
     }
 
     suspend fun markAll(records: List<IntakeRecord>) {
         if (records.isEmpty()) return
-        intakeDao.markAll(records.map { it.toEntity() })
+        intakeDao.markAll(records.map { recordEntity(it) })
     }
 
     suspend fun clearMark(itemId: String, day: LocalDate, time: LocalTime) {
         intakeDao.deleteRecord(itemId, day.toEpochDays().toInt(), minutesOf(time))
+    }
+
+    private suspend fun recordEntity(record: IntakeRecord): IntakeRecordEntity {
+        val existing = intakeDao.record(
+            itemId = record.itemId,
+            day = record.day.toEpochDays().toInt(),
+            timeMinutes = minutesOf(record.time),
+        )
+        return record.toEntity(existing, zone)
+    }
+}
+
+private fun IntakeSnapshot.toIntakeItems(): List<IntakeItem> {
+    val plansByItem = plans.groupBy { it.itemId }
+    val timesByItem = times.groupBy { it.itemId }
+    val pausesByItem = pauses.groupBy { it.itemId }
+    return items.mapNotNull { entity ->
+        entity.toIntakeItem(
+            planRows = plansByItem[entity.id].orEmpty(),
+            timeRows = timesByItem[entity.id].orEmpty(),
+            pauseRows = pausesByItem[entity.id].orEmpty(),
+        )
     }
 }

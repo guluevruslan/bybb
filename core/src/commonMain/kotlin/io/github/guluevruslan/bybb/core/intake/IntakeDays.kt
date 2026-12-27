@@ -80,15 +80,43 @@ fun IntakeItem.timesOn(day: LocalDate): List<IntakeTime> =
 
 /**
  * The first active day on or after [from], or null when there is none. Later plans and
- * pauses are taken into account; the search is limited to 800 days.
+ * pauses are taken into account; the search jumps to the start of the next cycle instead
+ * of stepping day by day, so a break of any allowed length is handled.
  */
 fun IntakeItem.nextIntakeDay(from: LocalDate): LocalDate? {
     var day = from
-    repeat(MAX_SEARCH_DAYS) {
-        if (phaseOn(day) is DayPhase.Active) return day
-        day = day.plus(DatePeriod(days = 1))
+    while (true) {
+        val phase = phaseOn(day)
+        day = when (phase) {
+            DayPhase.Active -> return day
+            is DayPhase.Paused -> {
+                val until = phase.until ?: return null
+                until.plus(DatePeriod(days = 1))
+            }
+            is DayPhase.Before -> {
+                val nextPlan = nextPlanStart(day)
+                val target = if (nextPlan != null && nextPlan < phase.starts) nextPlan else phase.starts
+                if (target > day) target else day.plus(DatePeriod(days = 1))
+            }
+            DayPhase.Off -> {
+                val plan = planOn(day) ?: return null
+                nextActiveAfterDay(plan, day) ?: return null
+            }
+            is DayPhase.Break -> {
+                val resume = phase.resumes
+                val nextPlan = nextPlanStart(day)
+                when {
+                    resume == null -> nextPlan ?: return null
+                    nextPlan != null && nextPlan < resume -> nextPlan
+                    else -> resume
+                }
+            }
+            is DayPhase.Finished -> {
+                if (finishedOn != null && day >= finishedOn) return null
+                nextPlanStart(day) ?: return null
+            }
+        }
     }
-    return null
 }
 
 /** The number of the calendar day of the course and its total length; null outside a course. */
@@ -107,8 +135,6 @@ fun IntakeItem.courseDay(day: LocalDate): CourseProgress? {
 /** The calendar day number of the course and its total calendar days (null for an endless course). */
 data class CourseProgress(val day: Int, val total: Int?)
 
-private const val MAX_SEARCH_DAYS = 800
-
 internal fun daysBetween(from: LocalDate, to: LocalDate): Int =
     (to.toEpochDays() - from.toEpochDays()).toInt()
 
@@ -122,16 +148,59 @@ private fun IntakeItem.effectiveLastDay(plan: IntakePlan): LocalDate? {
     }
 }
 
+/** The first day of the plan after [day], or null when there is no later plan. */
+private fun IntakeItem.nextPlanStart(day: LocalDate): LocalDate? =
+    plans.firstOrNull { it.from > day }?.from
+
+/**
+ * The next day of [plan]'s repeat after [day], bounded by the end of [plan], a later
+ * plan and a finished item. Null when the plan has no more active days.
+ */
+private fun IntakeItem.nextActiveAfterDay(plan: IntakePlan, day: LocalDate): LocalDate? {
+    val candidate = nextActiveInPlan(plan, day)
+    val last = effectiveLastDay(plan)
+    val bounded = if (last != null && candidate > last) null else candidate
+    val nextPlan = nextPlanStart(day)
+    return when {
+        bounded == null -> nextPlan
+        nextPlan != null && nextPlan < bounded -> nextPlan
+        else -> bounded
+    }
+}
+
 /** The first active day of [plan] from the day the plan is used, or null when the course ends first. */
 private fun IntakeItem.firstActiveDay(plan: IntakePlan): LocalDate? {
-    var day = maxOf(plan.from, plan.start)
+    val from = maxOf(plan.from, plan.start)
     val last = effectiveLastDay(plan)
-    repeat(MAX_SEARCH_DAYS) {
-        if (last != null && day > last) return null
-        if (repeatPhase(plan, day) is DayPhase.Active) return day
-        day = day.plus(DatePeriod(days = 1))
+    if (last != null && from > last) return null
+    val candidate = nextActiveInPlan(plan, from)
+    return if (last == null || candidate <= last) candidate else null
+}
+
+/** The next day with an intake by the rule of [plan], on or after [day]. */
+private fun nextActiveInPlan(plan: IntakePlan, day: LocalDate): LocalDate = when (val repeat = plan.repeat) {
+    IntakeRepeat.EveryDay -> day
+
+    is IntakeRepeat.Weekdays -> {
+        var candidate = day
+        while (candidate.dayOfWeek !in repeat.days) {
+            candidate = candidate.plus(DatePeriod(days = 1))
+        }
+        candidate
     }
-    return null
+
+    is IntakeRepeat.EveryDays -> {
+        val offset = daysBetween(plan.start, day)
+        val rest = offset % repeat.n
+        if (rest == 0) day else day.plus(DatePeriod(days = repeat.n - rest))
+    }
+
+    is IntakeRepeat.Breaks -> {
+        val cycle = repeat.on + repeat.off
+        val index = cycleIndex(plan.start, day, cycle, repeat.unit)
+        val onEnd = repeat.unit.add(plan.start, index * cycle + repeat.on)
+        if (day < onEnd) day else repeat.unit.add(plan.start, (index + 1) * cycle)
+    }
 }
 
 private fun IntakeItem.repeatPhase(plan: IntakePlan, day: LocalDate): DayPhase = when (val repeat = plan.repeat) {

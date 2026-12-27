@@ -213,26 +213,27 @@ class BackupRepositoryTest {
                 "INSERT INTO food_norm_date (norm_id, day) VALUES ('norm1', 20500)",
             )
             conn.exec(
-                "INSERT INTO intake_item (id, name, unit, finished_on, position, remind, " +
+                "INSERT INTO intake_item (id, name, unit, finished_from_day, position, remind, " +
                     "remind_every, remind_mode, night_repeats, show_name) " +
                     "VALUES ('in1', 'Backup Supplement', 'TABLET', NULL, 0, 1, " +
                     "480, 'REPEAT', 0, 1)",
             )
             conn.exec(
                 "INSERT INTO intake_plan (item_id, from_day, start_day, repeat_kind, weekdays, " +
-                    "repeat_a, repeat_b, repeat_unit, end_kind, end_count, end_unit, end_day) " +
-                    "VALUES ('in1', 20500, 20500, 'EVERY_DAY', 0, 0, 0, NULL, 'NEVER', NULL, NULL, NULL)",
+                    "every_days, breaks_on, breaks_off, repeat_unit, end_kind, end_count, end_unit, end_day) " +
+                    "VALUES ('in1', 20500, 20500, 'EVERY_DAY', 0, NULL, NULL, NULL, NULL, 'NEVER', NULL, NULL, NULL)",
             )
             conn.exec(
-                "INSERT INTO intake_time (item_id, from_day, minutes, amount, meal) " +
+                "INSERT INTO intake_time (item_id, from_day, time_minutes, amount_milli, meal) " +
                     "VALUES ('in1', 20500, 480, 1000, 'AFTER')",
             )
             conn.exec(
                 "INSERT INTO intake_pause (item_id, from_day, to_day) VALUES ('in1', 20501, NULL)",
             )
             conn.exec(
-                "INSERT INTO intake_record (item_id, day, minutes, status, amount, taken_day, taken_minutes) " +
-                    "VALUES ('in1', 20500, 480, 'TAKEN', 1000, 20501, 30)",
+                "INSERT INTO intake_record (item_id, day, time_minutes, status, amount_milli, " +
+                    "taken_at, taken_offset_seconds) " +
+                    "VALUES ('in1', 20500, 480, 'TAKEN', 1000, 1700000000000, 3600)",
             )
         }
     }

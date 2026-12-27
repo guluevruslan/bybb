@@ -693,8 +693,9 @@ class DatabaseTest {
                         startDay = 100,
                         repeatKind = "EVERY_DAY",
                         weekdays = 0,
-                        repeatA = 0,
-                        repeatB = 0,
+                        everyDays = null,
+                        breaksOn = null,
+                        breaksOff = null,
                         repeatUnit = null,
                         endKind = "NEVER",
                         endCount = null,
@@ -703,15 +704,15 @@ class DatabaseTest {
                     ),
                 ),
             )
-            dao.insertTimes(listOf(IntakeTimeEntity("i1", fromDay = 100, minutes = 480, amount = 1000, meal = "ANY")))
+            dao.insertTimes(listOf(IntakeTimeEntity("i1", fromDay = 100, timeMinutes = 480, amountMilli = 1000, meal = "ANY")))
             dao.insertPauses(listOf(IntakePauseEntity("i1", fromDay = 101, toDay = null)))
             dao.putRecord(
                 IntakeRecordEntity(
                     itemId = "i1",
                     day = 100,
-                    minutes = 480,
+                    timeMinutes = 480,
                     status = "TAKEN",
-                    amount = 1000,
+                    amountMilli = 1000,
                 ),
             )
             assertEquals(1, dao.recordsBetween(100, 100).first().size)

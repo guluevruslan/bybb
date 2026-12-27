@@ -1416,6 +1416,56 @@ class FoodRepositoryTest {
         }
     }
 
+    @Test
+    fun dishesFlowNeverShowsADishWithOldPartsWhileSavedRepeatedly() = runTest {
+        val db = open()
+        try {
+            val repo = repository(db)
+            val nutrients = Nutrients(1000, 100, 50, 200)
+            val id = repo.saveDish(
+                Dish(
+                    name = "Dish v0",
+                    parts = listOf(DishPart("egg", "Part v0", 1000, nutrients)),
+                ),
+            )
+            val collected = collectInBackground(repo.dishes)
+            try {
+                for (version in 1..8) {
+                    repo.updateDish(
+                        Dish(
+                            id = id,
+                            name = "Dish v$version",
+                            parts = listOf(
+                                DishPart("egg", "Part v$version", 1000 + version, nutrients),
+                            ),
+                        ),
+                        Recalculate.NOT,
+                        today,
+                    )
+                }
+                val seen = mutableListOf<List<Dish>>()
+                seen.add(collected.channel.receive())
+                while (true) {
+                    val next = collected.channel.tryReceive().getOrNull() ?: break
+                    seen.add(next)
+                }
+                assertTrue(seen.isNotEmpty())
+                for (emission in seen) {
+                    if (emission.isEmpty()) continue
+                    val dish = emission.single()
+                    val part = dish.parts.single()
+                    assertEquals(dish.name.removePrefix("Dish v"), part.name.removePrefix("Part v"))
+                    val version = dish.name.removePrefix("Dish v").toInt()
+                    assertEquals(1000 + version, part.amount)
+                }
+            } finally {
+                collected.stop()
+            }
+        } finally {
+            db.close()
+        }
+    }
+
     private suspend fun nutrientsOn(repo: FoodRepository, day: LocalDate): Nutrients =
         assertNotNull(repo.day(day).first().entries.single().nutrients)
 }

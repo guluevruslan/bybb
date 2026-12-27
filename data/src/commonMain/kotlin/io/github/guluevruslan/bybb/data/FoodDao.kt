@@ -35,6 +35,16 @@ data class FoodDaySnapshot(
     val skipped: List<FoodDaySkippedMealEntity>,
 )
 
+data class DishesSnapshot(
+    val dishes: List<FoodDishEntity>,
+    val parts: List<FoodDishPartEntity>,
+)
+
+data class FoodRangeSnapshot(
+    val entries: List<FoodEntryEntity>,
+    val days: List<FoodDayEntity>,
+)
+
 @Dao
 interface FoodDao {
     @Query("SELECT * FROM food_product WHERE archived = 0 ORDER BY name COLLATE NOCASE, id")
@@ -55,8 +65,21 @@ interface FoodDao {
     @Query("SELECT * FROM food_dish WHERE archived = 0 ORDER BY name COLLATE NOCASE, id")
     fun dishes(): Flow<List<FoodDishEntity>>
 
+    @Query("SELECT * FROM food_dish WHERE archived = 0 ORDER BY name COLLATE NOCASE, id")
+    suspend fun dishesNow(): List<FoodDishEntity>
+
     @Query("SELECT * FROM food_dish_part ORDER BY dish_id, position")
     fun allParts(): Flow<List<FoodDishPartEntity>>
+
+    @Query("SELECT * FROM food_dish_part ORDER BY dish_id, position")
+    suspend fun allPartsNow(): List<FoodDishPartEntity>
+
+    /** Reads dishes and their parts in one transaction, so a dish is never seen with old parts. */
+    @Transaction
+    suspend fun dishesSnapshot(): DishesSnapshot = DishesSnapshot(
+        dishes = dishesNow(),
+        parts = allPartsNow(),
+    )
 
     @Query("SELECT * FROM food_dish WHERE id = :id")
     suspend fun dishById(id: String): FoodDishEntity?
@@ -212,6 +235,9 @@ interface FoodDao {
     @Query("SELECT * FROM food_entry WHERE day BETWEEN :from AND :to ORDER BY day, meal, position, id")
     fun entriesBetween(from: Int, to: Int): Flow<List<FoodEntryEntity>>
 
+    @Query("SELECT * FROM food_entry WHERE day BETWEEN :from AND :to ORDER BY day, meal, position, id")
+    suspend fun entriesBetweenNow(from: Int, to: Int): List<FoodEntryEntity>
+
     @Query("SELECT COUNT(*) FROM food_entry WHERE food_ref IN (:refs) AND day >= :from AND day <= :to")
     suspend fun countEntriesBetween(refs: List<String>, from: Int, to: Int): Int
 
@@ -244,6 +270,16 @@ interface FoodDao {
 
     @Query("SELECT * FROM food_day WHERE day BETWEEN :from AND :to AND saved = 1 ORDER BY day")
     fun savedDaysBetween(from: Int, to: Int): Flow<List<FoodDayEntity>>
+
+    @Query("SELECT * FROM food_day WHERE day BETWEEN :from AND :to AND saved = 1 ORDER BY day")
+    suspend fun savedDaysBetweenNow(from: Int, to: Int): List<FoodDayEntity>
+
+    /** Reads the entries and saved days of a range in one transaction. */
+    @Transaction
+    suspend fun rangeSnapshot(from: Int, to: Int): FoodRangeSnapshot = FoodRangeSnapshot(
+        entries = entriesBetweenNow(from, to),
+        days = savedDaysBetweenNow(from, to),
+    )
 
     @Query("SELECT * FROM food_day_meal WHERE day = :day ORDER BY position")
     fun dayMealsFlow(day: Int): Flow<List<FoodDayMealEntity>>

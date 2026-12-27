@@ -4,6 +4,7 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -206,11 +207,151 @@ class IntakeDaysTest {
     }
 
     @Test
-    fun nextIntakeDaySearchStopsAt800Days() {
+    fun nextIntakeDayFindsALongBreakAndALaterPlan() {
+        val start = LocalDate(2024, 1, 1)
+        val longBreak = item(
+            listOf(plan(start, repeat = IntakeRepeat.Breaks(1, 365, PeriodUnit.MONTH))),
+        )
+        val resumes = PeriodUnit.MONTH.add(start, 366)
+        assertEquals(resumes, longBreak.nextIntakeDay(LocalDate(2024, 2, 1)))
+        assertEquals(resumes, longBreak.nextIntakeDay(resumes))
+        assertEquals(DayPhase.Active, longBreak.phaseOn(resumes))
+
         val first = plan(LocalDate(2026, 1, 1), end = CourseEnd.Until(LocalDate(2026, 1, 5)))
         val far = plan(LocalDate(2029, 1, 1))
-        val item = item(listOf(first, far))
-        assertNull(item.nextIntakeDay(LocalDate(2026, 1, 6)))
+        val later = item(listOf(first, far))
+        assertEquals(LocalDate(2029, 1, 1), later.nextIntakeDay(LocalDate(2026, 1, 6)))
+    }
+
+    @Test
+    fun nextIntakeDayFindsNextCycleAfterLongBreakInsideCourse() {
+        val start = LocalDate(2024, 1, 1)
+        val item = item(
+            listOf(
+                plan(
+                    start,
+                    repeat = IntakeRepeat.Breaks(1, 365, PeriodUnit.MONTH),
+                    end = CourseEnd.Length(800, PeriodUnit.MONTH),
+                ),
+            ),
+        )
+        assertEquals(PeriodUnit.MONTH.add(start, 366), item.nextIntakeDay(LocalDate(2024, 6, 1)))
+    }
+
+    @Test
+    fun nextIntakeDayStopsAtEndPauseAndFinish() {
+        val start = LocalDate(2026, 1, 1)
+        val paused = item(
+            listOf(plan(start, repeat = IntakeRepeat.Breaks(1, 30, PeriodUnit.DAY))),
+            pauses = listOf(IntakePause(LocalDate(2026, 1, 2), LocalDate(2026, 2, 5))),
+        )
+        assertEquals(LocalDate(2026, 3, 4), paused.nextIntakeDay(LocalDate(2026, 1, 2)))
+
+        val finished = item(
+            listOf(plan(start, repeat = IntakeRepeat.Breaks(1, 30, PeriodUnit.DAY))),
+            finishedOn = LocalDate(2026, 1, 10),
+        )
+        assertNull(finished.nextIntakeDay(LocalDate(2026, 1, 2)))
+    }
+
+    @Test
+    fun computedDaysMatchDayByDaySearchOnRandomPlans() {
+        val random = kotlin.random.Random(20261227)
+        val base = LocalDate(2026, 1, 1)
+        fun date(offset: Int) = base.plus(DatePeriod(days = offset))
+        fun randomRepeat() = when (random.nextInt(4)) {
+            0 -> IntakeRepeat.EveryDay
+            1 -> {
+                val days = DayOfWeek.entries.filter { random.nextBoolean() }.toSet()
+                    .ifEmpty { setOf(DayOfWeek.MONDAY) }
+                IntakeRepeat.Weekdays(days)
+            }
+            2 -> IntakeRepeat.EveryDays(random.nextInt(2, 31))
+            else -> {
+                val unit = if (random.nextBoolean()) PeriodUnit.DAY else PeriodUnit.WEEK
+                val limit = if (unit == PeriodUnit.DAY) 20 else 10
+                IntakeRepeat.Breaks(random.nextInt(1, limit + 1), random.nextInt(1, limit + 1), unit)
+            }
+        }
+        fun randomPlan(): IntakePlan {
+            val from = date(random.nextInt(0, 200))
+            val start = from.plus(DatePeriod(days = random.nextInt(-90, 91)))
+            val end = when (random.nextInt(3)) {
+                0 -> CourseEnd.Never
+                1 -> CourseEnd.Length(random.nextInt(1, 400), PeriodUnit.DAY)
+                else -> CourseEnd.Until(start.plus(DatePeriod(days = random.nextInt(1, 400))))
+            }
+            return plan(from, start, randomRepeat(), end, listOf(morning))
+        }
+        fun reference(item: IntakeItem, from: LocalDate): LocalDate? {
+            var day = from
+            repeat(800) {
+                if (item.phaseOn(day) is DayPhase.Active) return day
+                day = day.plus(DatePeriod(days = 1))
+            }
+            return null
+        }
+        repeat(1000) {
+            val plans = List(random.nextInt(1, 4)) { randomPlan() }
+                .sortedBy { it.from }
+                .fold(mutableListOf<IntakePlan>()) { list, next ->
+                    val adjusted = if (list.isEmpty() || next.from > list.last().from) {
+                        next
+                    } else {
+                        next.copy(from = list.last().from.plus(DatePeriod(days = 1)))
+                    }
+                    list.add(adjusted)
+                    list
+                }
+            val pauses = List(random.nextInt(0, 3)) {
+                val from = date(random.nextInt(0, 300))
+                if (random.nextInt(3) == 0) {
+                    IntakePause(from, null)
+                } else {
+                    IntakePause(from, from.plus(DatePeriod(days = random.nextInt(1, 120))))
+                }
+            }
+            val finishedOn = if (random.nextInt(4) == 0) date(random.nextInt(0, 400)) else null
+            val item = IntakeItem(
+                id = "a",
+                name = "A",
+                unit = DoseUnit.TABLET,
+                plans = plans,
+                pauses = pauses,
+                finishedOn = finishedOn,
+            )
+            repeat(5) {
+                val from = date(random.nextInt(0, 200))
+                assertEquals(
+                    reference(item, from),
+                    item.nextIntakeDay(from),
+                    "next for $item from $from",
+                )
+            }
+        }
+        repeat(500) {
+            val singlePlan = randomPlan()
+            val singleItem = item(listOf(singlePlan))
+            val first = maxOf(singlePlan.from, singlePlan.start)
+            val last = singlePlan.end.lastDay(singlePlan.start)
+            var expected: LocalDate? = null
+            var day = first
+            var steps = 0
+            while (expected == null && steps < 2000 && (last == null || day <= last)) {
+                if (singleItem.phaseOn(day) is DayPhase.Active) {
+                    expected = day
+                } else {
+                    day = day.plus(DatePeriod(days = 1))
+                }
+                steps++
+            }
+            val dayBefore = singlePlan.from.minus(DatePeriod(days = 1))
+            assertEquals(
+                DayPhase.Before(expected ?: first),
+                singleItem.phaseOn(dayBefore),
+                "first for $singlePlan",
+            )
+        }
     }
 
     @Test
