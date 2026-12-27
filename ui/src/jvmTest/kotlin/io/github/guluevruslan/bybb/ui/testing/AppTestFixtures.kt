@@ -10,7 +10,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
+import io.github.guluevruslan.bybb.core.catalog.Equipment
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.model.CatalogSection
+import io.github.guluevruslan.bybb.core.model.MuscleGroup
+import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
@@ -182,6 +186,13 @@ internal fun clickNode(scene: ImageComposeScene, clock: Clock, node: SemanticsNo
     clock.click(scene, center.x, center.y)
 }
 
+internal fun clockClickStartFromHome(
+    scene: ImageComposeScene,
+    clock: Clock,
+) {
+    clickNode(scene, clock, scene.nodeByDescription("Ноги: начать тренировку"))
+}
+
 internal fun waitUntil(clock: Clock, scene: ImageComposeScene, condition: () -> Boolean) {
     repeat(30) {
         if (condition()) return
@@ -346,6 +357,34 @@ internal fun sampledColors(image: Image): Set<Int> =
         }
         colors
     }
+
+internal val screenshotItems = listOf(
+    ProgramItem("i-pullup", "pullup", 120, null, null, null),
+    ProgramItem("i-row", "row", 120, 2500, null, null),
+    ProgramItem("i-plank", "plank", 60, null, 5, null),
+    ProgramItem("i-yoga", "yoga", null, null, null, 30),
+)
+
+internal val TileBlue = 0xFF1F3FD6.toInt()
+
+internal fun ownExercise(
+    id: String = "own:1",
+    name: String = "Своя тяга",
+    section: CatalogSection = CatalogSection.EXERCISE,
+    group: MuscleGroup? = MuscleGroup.BACK,
+    move: String = if (section == CatalogSection.ACTIVITY) "yoga" else "row",
+) = CatalogExercise(
+    id = id,
+    section = section,
+    group = group,
+    kind = if (section == CatalogSection.ACTIVITY) SetKind.TIME else SetKind.WEIGHT_REPS,
+    equipment = Equipment.NONE,
+    move = move,
+    nameEn = name,
+    nameRu = name,
+    synonyms = emptyList(),
+    own = true,
+)
 
 private const val FRAME_NANOS = 16_000_000L
 private val BackgroundColor = LightBybbColors.background.toArgb()
