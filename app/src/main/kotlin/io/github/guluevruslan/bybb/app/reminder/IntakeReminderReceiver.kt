@@ -5,9 +5,6 @@ import android.content.Context
 import android.content.Intent
 import io.github.guluevruslan.bybb.app.BybbApplication
 import io.github.guluevruslan.bybb.core.intake.IntakeSlot
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
@@ -18,36 +15,29 @@ class IntakeReminderReceiver : BroadcastReceiver() {
         if (action !in ACTIONS) return
         val app = context.applicationContext as BybbApplication
         val pending = goAsync()
-        app.scope.launch {
-            try {
-                withTimeoutOrNull(TIMEOUT_MILLIS) {
-                    val reminders = app.intakeReminders
-                    when (action) {
-                        IntakeNotifications.ACTION_CHECK -> reminders.check()
-                        IntakeNotifications.ACTION_TAKEN -> {
-                            val slot = slotOf(intent)
-                            if (slot != null) {
-                                reminders.take(slot, itemIdsOf(intent))
-                            }
-                        }
-                        IntakeNotifications.ACTION_SKIP -> {
-                            val slot = slotOf(intent)
-                            if (slot != null) {
-                                reminders.skip(slot, itemIdsOf(intent))
-                            }
-                        }
-                        IntakeNotifications.ACTION_SNOOZE -> {
-                            val slot = slotOf(intent)
-                            if (slot != null) reminders.snooze(slot)
-                        }
+        app.scope.launchReceiverWork(
+            timeoutMillis = RECEIVER_TIMEOUT_MILLIS,
+            onFinished = { pending.finish() },
+        ) {
+            val reminders = app.intakeReminders
+            when (action) {
+                IntakeNotifications.ACTION_CHECK -> reminders.check()
+                IntakeNotifications.ACTION_TAKEN -> {
+                    val slot = slotOf(intent)
+                    if (slot != null) {
+                        reminders.take(slot, itemIdsOf(intent))
                     }
                 }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                // A broadcast must never crash the process.
-            } finally {
-                pending.finish()
+                IntakeNotifications.ACTION_SKIP -> {
+                    val slot = slotOf(intent)
+                    if (slot != null) {
+                        reminders.skip(slot, itemIdsOf(intent))
+                    }
+                }
+                IntakeNotifications.ACTION_SNOOZE -> {
+                    val slot = slotOf(intent)
+                    if (slot != null) reminders.snooze(slot)
+                }
             }
         }
     }
@@ -66,7 +56,6 @@ class IntakeReminderReceiver : BroadcastReceiver() {
         intent.getStringArrayExtra(IntakeNotifications.EXTRA_ITEM_IDS)?.toSet().orEmpty()
 
     private companion object {
-        const val TIMEOUT_MILLIS = 8_000L
         val ACTIONS = setOf(
             IntakeNotifications.ACTION_CHECK,
             IntakeNotifications.ACTION_TAKEN,

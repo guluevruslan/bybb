@@ -4,10 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.withFrameNanos
 import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.AppState
 import io.github.guluevruslan.bybb.ui.WorkoutActions
+import io.github.guluevruslan.bybb.ui.common.settleWait
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -45,12 +45,7 @@ internal fun LogEffects(
     LaunchedEffect(logToken, session.noteDirty, session.noteText, exerciseId) {
         if (!session.noteDirty) return@LaunchedEffect
         val text = session.noteText
-        var start: Long? = null
-        while (true) {
-            val time = withFrameNanos { it }
-            if (start == null) start = time
-            if (time - start >= NoteSaveNanos) break
-        }
+        settleWait(NoteSaveNanos)
         try {
             writes.withLock {
                 withContext(NonCancellable) {
