@@ -33,37 +33,26 @@ import io.github.guluevruslan.bybb.app.reminder.IntakeNotifications
 import io.github.guluevruslan.bybb.app.reminder.ReminderNotifications
 import io.github.guluevruslan.bybb.app.signal.SignalNotifications
 import io.github.guluevruslan.bybb.app.signal.SignalService
-import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.body.BodyMetric
-import io.github.guluevruslan.bybb.core.body.Sex
-import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.lock.AppLockChoice
-import io.github.guluevruslan.bybb.core.model.SetKind
-import io.github.guluevruslan.bybb.core.model.SetValues
-import io.github.guluevruslan.bybb.core.schedule.Schedule
-import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.LanguageChoice
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.core.settings.duringWorkoutAllowed
-import io.github.guluevruslan.bybb.data.NewProgram
-import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.Workout
-import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.data.signals
 import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.BybbApp
-import io.github.guluevruslan.bybb.ui.ProgramActions
-import io.github.guluevruslan.bybb.ui.SettingActions
-import io.github.guluevruslan.bybb.ui.WorkoutActions
-import io.github.guluevruslan.bybb.ui.body.BodyActions
+import io.github.guluevruslan.bybb.ui.RepositoryBodyActions
+import io.github.guluevruslan.bybb.ui.RepositoryProgramActions
+import io.github.guluevruslan.bybb.ui.RepositorySettingActions
+import io.github.guluevruslan.bybb.ui.RepositoryWorkoutActions
 import io.github.guluevruslan.bybb.ui.food.CalendarKind
 import io.github.guluevruslan.bybb.ui.food.FoodSource
 import io.github.guluevruslan.bybb.ui.food.trainingDaysRule
 import io.github.guluevruslan.bybb.ui.intake.IntakeSource
 import io.github.guluevruslan.bybb.ui.rememberAppState
 import kotlin.time.Clock
-import kotlin.time.Instant
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -140,305 +129,28 @@ class MainActivity : ComponentActivity() {
             }
             val state = rememberAppState()
             val currentSettings = loadedSettings ?: return@setContent
-            val actions = remember {
-                object : ProgramActions {
-                    override suspend fun create(new: NewProgram): String = app.programs.create(new)
-
-                    override suspend fun changeItems(
-                        id: String,
-                        change: (List<ProgramItem>) -> List<ProgramItem>,
-                    ) {
-                        app.programs.changeItems(id, change)
-                    }
-
-                    override suspend fun change(
-                        id: String,
-                        name: String,
-                        color: ProgramColor,
-                        change: (List<ProgramItem>) -> List<ProgramItem>,
-                    ) {
-                        app.programs.change(id, name, color, change)
-                    }
-
-                    override suspend fun setFigure(id: String, figure: String?) {
-                        app.programs.setFigure(id, figure)
-                    }
-
-                    override suspend fun setSchedule(id: String, schedule: Schedule?) {
-                        app.programs.setSchedule(id, schedule)
-                    }
-
-                    override suspend fun setNotifyDuring(id: String, notifyDuring: Boolean?) {
-                        app.programs.setNotifyDuring(id, notifyDuring)
-                    }
-
-                    override suspend fun copy(id: String, name: String): String =
-                        app.programs.copy(id, name)
-
-                    override suspend fun delete(id: String) {
-                        app.programs.delete(id)
-                    }
-
-                    override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) {
-                        app.programs.skipDay(programId, day, today)
-                    }
-
-                    override suspend fun restoreDay(programId: String, day: LocalDate) {
-                        app.programs.restoreDay(programId, day)
-                    }
-                }
-            }
-            val workoutActions = remember {
-                object : WorkoutActions {
-                    override suspend fun start(programId: String): String = app.workouts.start(programId)
-
-                    override suspend fun finish(id: String) {
-                        app.workouts.finish(id)
-                    }
-
-                    override suspend fun cancel(id: String) {
-                        app.workouts.cancel(id)
-                    }
-
-                    override suspend fun logSet(
-                        itemId: String,
-                        kind: SetKind,
-                        values: SetValues,
-                        warmUp: Boolean,
-                    ): String = app.workouts.logSet(itemId, kind, values, warmUp)
-
-                    override suspend fun correctSet(
-                        setId: String,
-                        kind: SetKind,
-                        values: SetValues,
-                        warmUp: Boolean,
-                    ) {
-                        app.workouts.correctSet(setId, kind, values, warmUp)
-                    }
-
-                    override suspend fun deleteSet(setId: String) {
-                        app.workouts.deleteSet(setId)
-                    }
-
-                    override suspend fun setDone(itemId: String, done: Boolean) {
-                        app.workouts.setDone(itemId, done)
-                    }
-
-                    override suspend fun extendRest(workoutId: String) {
-                        app.workouts.extendRest(workoutId)
-                    }
-
-                    override suspend fun skipRest(workoutId: String) {
-                        app.workouts.skipRest(workoutId)
-                    }
-
-                    override suspend fun startTimer(
-                        itemId: String,
-                        goalSeconds: Int,
-                        meters: Int?,
-                        warmUp: Boolean,
-                    ) {
-                        app.workouts.startTimer(itemId, goalSeconds, meters, warmUp)
-                    }
-
-                    override suspend fun skipTimerPrep(itemId: String) {
-                        app.workouts.skipTimerPrep(itemId)
-                    }
-
-                    override suspend fun cancelTimer(itemId: String) {
-                        app.workouts.cancelTimer(itemId)
-                    }
-
-                    override suspend fun stopTimer(itemId: String): WorkoutSet? =
-                        app.workouts.stopTimer(itemId)
-
-                    override suspend fun setPrep(itemId: String, seconds: Int) {
-                        app.workouts.setPrep(itemId, seconds)
-                    }
-
-                    override suspend fun setExerciseNote(exerciseId: String, note: String) {
-                        app.workouts.setExerciseNote(exerciseId, note)
-                    }
-
-                    override suspend fun startActivity(itemId: String) {
-                        app.workouts.startActivity(itemId)
-                    }
-
-                    override suspend fun pauseActivity(itemId: String) {
-                        app.workouts.pauseActivity(itemId)
-                    }
-
-                    override suspend fun addActivityMinutes(itemId: String, minutes: Int) {
-                        app.workouts.addActivityMinutes(itemId, minutes)
-                    }
-
-                    override suspend fun logActivity(itemId: String): WorkoutSet? =
-                        app.workouts.logActivity(itemId)
-
-                    override suspend fun setStart(workoutId: String, at: Instant) {
-                        app.workouts.setStart(workoutId, at)
-                    }
-
-                    override suspend fun addItem(
-                        workoutId: String,
-                        exerciseId: String,
-                        restSeconds: Int?,
-                        weightStepGrams: Int?,
-                        prepSeconds: Int?,
-                        plannedMinutes: Int?,
-                    ): String = app.workouts.addItem(
-                        workoutId,
-                        exerciseId,
-                        restSeconds,
-                        weightStepGrams,
-                        prepSeconds,
-                        plannedMinutes,
-                    )
-
-                    override suspend fun removeItem(itemId: String) {
-                        app.workouts.removeItem(itemId)
-                    }
-
-                    override suspend fun moveItem(itemId: String, toIndex: Int) {
-                        app.workouts.moveItem(itemId, toIndex)
-                    }
-
-                    override suspend fun setNote(workoutId: String, note: String) {
-                        app.workouts.setNote(workoutId, note)
-                    }
-
-                    override suspend fun deleteFinished(id: String) {
-                        app.workouts.deleteFinished(id)
-                    }
-
-                    override suspend fun setFinishedMinutes(workoutId: String, minutes: Int) {
-                        app.workouts.setFinishedMinutes(workoutId, minutes)
-                    }
-
-                    override suspend fun addFinishedItem(
-                        workoutId: String,
-                        exerciseId: String,
-                    ): String = app.workouts.addFinishedItem(workoutId, exerciseId)
-
-                    override suspend fun addFinishedSet(
-                        itemId: String,
-                        kind: SetKind,
-                        values: SetValues,
-                        warmUp: Boolean,
-                    ): String = app.workouts.addFinishedSet(itemId, kind, values, warmUp)
-
-                    override suspend fun correctFinishedSet(
-                        setId: String,
-                        kind: SetKind,
-                        values: SetValues,
-                        warmUp: Boolean,
-                    ) {
-                        app.workouts.correctFinishedSet(setId, kind, values, warmUp)
-                    }
-
-                    override suspend fun setFinishedActivity(itemId: String, seconds: Int) {
-                        app.workouts.setFinishedActivity(itemId, seconds)
-                    }
-
-                    override suspend fun deleteFinishedSet(setId: String): Boolean =
-                        app.workouts.deleteFinishedSet(setId)
-                }
-            }
+            val actions = remember { RepositoryProgramActions(app.programs) }
+            val workoutActions = remember { RepositoryWorkoutActions(app.workouts) }
             val settingActions = remember {
-                object : SettingActions {
-                    override suspend fun setRestSeconds(seconds: Int) {
-                        app.settings.setRestSeconds(seconds)
-                    }
-
-                    override suspend fun setExtendSeconds(seconds: Int) {
-                        app.settings.setExtendSeconds(seconds)
-                    }
-
-                    override suspend fun setWeightStepGrams(grams: Int) {
-                        app.settings.setWeightStepGrams(grams)
-                    }
-
-                    override suspend fun setPrepSeconds(seconds: Int) {
-                        app.settings.setPrepSeconds(seconds)
-                    }
-
-                    override suspend fun setNotifyWorkouts(on: Boolean) {
-                        app.settings.setNotifyWorkouts(on)
-                    }
-
-                    override suspend fun setNotifyWorkoutReminders(on: Boolean) {
-                        app.settings.setNotifyWorkoutReminders(on)
-                    }
-
-                    override suspend fun setNotifyDuringWorkout(on: Boolean) {
-                        app.settings.setNotifyDuringWorkout(on)
-                    }
-
-                    override suspend fun setNotifyIntakes(on: Boolean) {
-                        app.settings.setNotifyIntakes(on)
-                    }
-
-                    override suspend fun setIntakeRemindersOn(on: Boolean) {
-                        app.settings.setIntakeRemindersOn(on)
-                    }
-
-                    override suspend fun setIntakeReminderMode(mode: ReminderMode) {
-                        app.settings.setIntakeReminderMode(mode)
-                    }
-
-                    override suspend fun setCourseNoticesOn(on: Boolean) {
-                        app.settings.setCourseNoticesOn(on)
-                    }
-
-                    override suspend fun setTheme(theme: ThemeChoice) {
-                        app.settings.setTheme(theme)
+                RepositorySettingActions(
+                    settings = app.settings,
+                    onTheme = { theme ->
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                             applyNightMode(theme)
                         }
-                    }
-
-                    override suspend fun setWeightUnit(unit: WeightUnit) {
-                        app.settings.setWeightUnit(unit)
-                    }
-
-                    override suspend fun setLanguage(choice: LanguageChoice) {
-                        if (choice == AppLanguage.choice(this@MainActivity)) return
+                    },
+                    onLanguage = onLanguage@{ choice ->
+                        if (choice == AppLanguage.choice(this@MainActivity)) return@onLanguage
                         language = choice
                         AppLanguage.set(this@MainActivity, choice)
                         SignalNotifications.createChannels(this@MainActivity)
                         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                             recreate()
                         }
-                    }
-                }
+                    },
+                )
             }
-            val bodyActions = remember {
-                object : BodyActions {
-                    override suspend fun save(
-                        day: LocalDate,
-                        values: Map<BodyMetric, Int>,
-                        today: LocalDate,
-                    ) {
-                        app.body.save(day, values, today)
-                    }
-
-                    override suspend fun delete(metric: BodyMetric, day: LocalDate) {
-                        app.body.delete(metric, day)
-                    }
-
-                    override suspend fun setSex(sex: Sex?) {
-                        app.body.setSex(sex)
-                    }
-
-                    override suspend fun setBirthDate(date: LocalDate?) {
-                        app.body.setBirthDate(date)
-                    }
-
-                    override suspend fun setHeight(heightMillimetres: Int?) {
-                        app.body.setHeight(heightMillimetres)
-                    }
-                }
-            }
+            val bodyActions = remember { RepositoryBodyActions(app.body) }
             val foodSource = remember {
                 FoodSource(
                     calendarKind = app.settings.calendarKind.map { CalendarKind.fromStored(it) },
