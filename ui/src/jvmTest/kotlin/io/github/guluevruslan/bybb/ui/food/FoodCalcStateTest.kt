@@ -77,8 +77,8 @@ class FoodCalcStateTest {
         val saved = with(AppState.Saver) {
             with(SaverScope { true }) { save(state) }
         }
-        val values = assertNotNull(saved) as List<*>
-        val foodValues = values[180] as List<*>
+        val values = assertNotNull(saved) as Map<*, *>
+        val foodValues = values["food"] as List<*>
         assertTrue(foodValues.last() is List<*>)
         val restored = assertNotNull(AppState.Saver.restore(saved))
         assertEquals(AppScreen.Food, restored.screen)

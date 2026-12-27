@@ -262,7 +262,7 @@ class AppStateSaverTest {
     }
 
     private fun assertSameFields(expected: AppState, actual: AppState) {
-        assertEquals(expected.screens, actual.screens)
+        assertEquals(expected.screens.toList(), actual.screens.toList())
         assertEquals(expected.draftId, actual.draftId)
         assertEquals(expected.name, actual.name)
         assertEquals(expected.color, actual.color)

@@ -877,7 +877,13 @@ class BodyScreenTest {
         )
 
         // Older saved state without the body fields restores with no sheet.
-        val older = assertNotNull(AppState.Saver.restore((saved as List<*>).take(151)))
+        val older = assertNotNull(
+            AppState.Saver.restore(
+                (saved as Map<*, *>).filterKeys {
+                    it != "bodySheet" && it != "bodyEntry" && it != "bodyMetricPage" && it != "bodyMeasure"
+                },
+            ),
+        )
         assertEquals(AppScreen.BodyBasics, older.screen)
         assertEquals(BodySheet.NONE, older.bodySheet.sheet)
 

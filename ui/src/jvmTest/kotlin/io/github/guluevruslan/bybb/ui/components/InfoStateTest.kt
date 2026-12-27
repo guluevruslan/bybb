@@ -42,7 +42,7 @@ class InfoStateTest {
     }
 
     @Test
-    fun saverKeepsInfoAtTheEndAndRestoresIt() {
+    fun saverKeepsInfoAndRestoresIt() {
         val state = AppState()
         state.openFood()
         state.food = FoodState(screen = FoodScreen.SETUP).apply {
@@ -50,8 +50,8 @@ class InfoStateTest {
         }
         state.openInfo(InfoTopic.FORMULA)
 
-        val saved = assertNotNull(save(state)) as List<*>
-        assertEquals("FORMULA", saved[181])
+        val saved = assertNotNull(save(state)) as Map<*, *>
+        assertEquals("FORMULA", saved["info"])
 
         val restored = assertNotNull(AppState.Saver.restore(saved))
         assertEquals(InfoTopic.FORMULA, restored.info)
@@ -74,8 +74,8 @@ class InfoStateTest {
         }
         state.openInfo(InfoTopic.ACTIVITY)
 
-        val saved = assertNotNull(save(state)) as List<*>
-        val older = assertNotNull(AppState.Saver.restore(saved.take(181)))
+        val saved = assertNotNull(save(state)) as Map<*, *>
+        val older = assertNotNull(AppState.Saver.restore(saved.filterKeys { it != "info" }))
 
         assertNull(older.info)
         assertEquals(AppScreen.Food, older.screen)
