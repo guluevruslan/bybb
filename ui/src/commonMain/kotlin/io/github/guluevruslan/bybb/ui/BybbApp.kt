@@ -200,8 +200,10 @@ import io.github.guluevruslan.bybb.ui.item.without
 import io.github.guluevruslan.bybb.ui.log.LogDraft
 import io.github.guluevruslan.bybb.ui.log.LogHeader
 import io.github.guluevruslan.bybb.ui.log.LogScreen
+import io.github.guluevruslan.bybb.ui.log.LogSession
 import io.github.guluevruslan.bybb.ui.log.LogState
 import io.github.guluevruslan.bybb.ui.log.LoggedSlotItem
+import io.github.guluevruslan.bybb.ui.log.PendingWorkout
 import io.github.guluevruslan.bybb.ui.log.PrepSheet
 import io.github.guluevruslan.bybb.ui.log.buildLogSlots
 import io.github.guluevruslan.bybb.ui.log.effectiveSetsOf
@@ -661,23 +663,18 @@ fun BybbApp(
         }
         val exerciseNotesValue = notesState.value
 
-        // Sets logged or corrected in this session but not delivered by the
-        // workout flow yet: new sets are added, corrected sets override the
-        // delivered ones until the flow carries the same values.
-        val pendingSets = remember { mutableStateMapOf<String, List<WorkoutSet>>() }
-        val hiddenSets = remember { mutableStateMapOf<String, Boolean>() }
+        val pendingWorkout = remember { PendingWorkout() }
         val pendingAdds = remember(currentWorkout?.id) { mutableStateMapOf<String, PendingAdd>() }
         val pendingRemoves = remember(currentWorkout?.id) { mutableStateMapOf<String, Boolean>() }
         LaunchedEffect(currentWorkout) {
             val running = currentWorkout
             if (running == null) {
-                pendingSets.clear()
-                hiddenSets.clear()
+                pendingWorkout.clear()
                 pendingAdds.clear()
                 pendingRemoves.clear()
             } else {
+                pendingWorkout.deliver(running)
                 val itemIds = running.items.map { it.id }.toSet()
-                pendingSets.keys.filterNot { it in itemIds }.forEach(pendingSets::remove)
                 pendingAdds.keys.toList().forEach { exerciseId ->
                     val add = pendingAdds[exerciseId] ?: return@forEach
                     val id = add.itemId
@@ -688,21 +685,6 @@ fun BybbApp(
                 val exerciseIds = running.items.map { it.exerciseId }.toSet()
                 pendingRemoves.keys.toList().forEach { exerciseId ->
                     if (exerciseId !in exerciseIds) pendingRemoves.remove(exerciseId)
-                }
-                val deliveredIds = running.items
-                    .flatMap { item -> item.sets.map { it.id } }
-                    .toSet()
-                hiddenSets.keys.filterNot { it in deliveredIds }.forEach(hiddenSets::remove)
-                val present = running.items.associate { item ->
-                    item.id to item.sets.associateBy { it.id }
-                }
-                pendingSets.keys.toList().forEach { itemId ->
-                    val delivered = present[itemId].orEmpty()
-                    val left = pendingSets[itemId].orEmpty().filterNot { pending ->
-                        val set = delivered[pending.id]
-                        set != null && set.values == pending.values && set.warmUp == pending.warmUp
-                    }
-                    if (left.isEmpty()) pendingSets.remove(itemId) else pendingSets[itemId] = left
                 }
             }
         }
@@ -729,27 +711,24 @@ fun BybbApp(
             }
         }
 
-        var stopDirty by remember(logToken) { mutableStateOf(false) }
-        var stopDraft by remember(logToken) { mutableStateOf<LogDraft?>(null) }
-        var noteText by remember(logToken) {
-            mutableStateOf(logExerciseId?.let { exerciseNotesValue[it] } ?: "")
+        val logSession = remember(logToken) {
+            LogSession(logExerciseId?.let { exerciseNotesValue[it] } ?: "")
         }
-        var noteDirty by remember(logToken) { mutableStateOf(false) }
-        var noteEdited by remember(logToken) { mutableStateOf(false) }
+        val session = logSession
         var lastNoteScreen by remember(logToken) { mutableStateOf(state.screen) }
         LaunchedEffect(state.screen, logToken) {
             if (lastNoteScreen == AppScreen.Card && state.screen == AppScreen.Log) {
                 // Back from the card: drop the draft flags of the set screen so it
                 // shows the note from the card and does not write its old text again.
-                noteEdited = false
-                noteDirty = false
-                noteText = logExerciseId?.let { exerciseNotesValue[it] } ?: ""
+                session.noteEdited = false
+                session.noteDirty = false
+                session.noteText = logExerciseId?.let { exerciseNotesValue[it] } ?: ""
             }
             lastNoteScreen = state.screen
         }
-        LaunchedEffect(logToken, logExerciseId, exerciseNotesValue, noteEdited) {
-            if (!noteEdited && logExerciseId != null) {
-                noteText = exerciseNotesValue[logExerciseId] ?: ""
+        LaunchedEffect(logToken, logExerciseId, exerciseNotesValue, session.noteEdited) {
+            if (!session.noteEdited && logExerciseId != null) {
+                session.noteText = exerciseNotesValue[logExerciseId] ?: ""
             }
         }
 
@@ -1249,7 +1228,7 @@ fun BybbApp(
             val pending = pendingAdds[exerciseId]
             if (item == null && pending == null) return
             if (item != null) {
-                val sets = effectiveSetsOf(item, pendingSets[item.id].orEmpty(), emptySet())
+                val sets = effectiveSetsOf(item, pendingWorkout.sets[item.id].orEmpty(), emptySet())
                 if (sets.isNotEmpty()) {
                     showMessage(exerciseHasSets)
                     return
@@ -1397,14 +1376,10 @@ fun BybbApp(
                             ?.any { item ->
                                 val entry = library?.byId(item.exerciseId) ?: return@any false
                                 if (entry.section != CatalogSection.ACTIVITY) return@any false
-                                val sets = effectiveSetsOf(
-                                    item = item,
-                                    pending = pendingSets[item.id].orEmpty(),
-                                    hidden = hiddenSets.keys,
-                                )
+                                val sets = pendingWorkout.effective(item)
                                 activityUnloggedSeconds(item, sets, now()) >= 1
                             } == true
-                        val pending = pendingSets.values.any { it.isNotEmpty() }
+                        val pending = pendingWorkout.anyPending
                         if (
                             !guardSets ||
                             !(delivered || pending || logBusy.on || activityLogBusy || timerCounted || activityCounted)
@@ -1501,7 +1476,7 @@ fun BybbApp(
                         }
                         logged = set
                         if (set != null) {
-                            pendingSets[itemId] = listOf(set)
+                            pendingWorkout.only(itemId, set)
                         }
                     }
                     if (logged != null) {
@@ -1929,9 +1904,9 @@ fun BybbApp(
                                 localeLanguage = localeLanguage,
                                 weightUnit = weightUnit,
                                 titleWorkouts = titleWorkouts,
-                                pendingSets = pendingSets,
+                                pendingSets = pendingWorkout.sets,
                                 writing = logBusy.on,
-                                hiddenSetIds = hiddenSets.keys,
+                                hiddenSetIds = pendingWorkout.hiddenIds,
                                 now = now,
                                 focusManager = focusManager,
                                 onFinish = ::finishWorkout,
@@ -1948,8 +1923,8 @@ fun BybbApp(
                                 state = state,
                                 library = library,
                                 localeLanguage = localeLanguage,
-                                pendingSets = pendingSets,
-                                hiddenSetIds = hiddenSets.keys,
+                                pendingSets = pendingWorkout.sets,
+                                hiddenSetIds = pendingWorkout.hiddenIds,
                                 zone = zone,
                                 now = now,
                                 saveChangesFailed = saveChangesFailed,
@@ -2035,11 +2010,7 @@ fun BybbApp(
                             val itemId = item.id
                             val exerciseId = item.exerciseId
                             val kind = entry.kind
-                            val effectiveSets = effectiveSetsOf(
-                                item = item,
-                                pending = pendingSets[itemId].orEmpty(),
-                                hidden = hiddenSets.keys,
-                            )
+                            val effectiveSets = pendingWorkout.effective(item)
                             val slots = buildLogSlots(
                                 logged = effectiveSets.map { set ->
                                     LoggedSlotItem(
@@ -2059,7 +2030,7 @@ fun BybbApp(
                                 slots = slots,
                                 draft = draft,
                                 canCorrect = effectiveSets.isNotEmpty(),
-                                note = noteText,
+                                note = session.noteText,
                                 rest = workout.rest,
                                 canFinish = effectiveSets.any { !it.warmUp },
                                 timer = item.timer,
@@ -2070,8 +2041,8 @@ fun BybbApp(
                             val lastSets = item.last?.sets.orEmpty()
                             val stopCorrectionDirty = draft.correction?.afterStop == true && draft.changed
                             SideEffect {
-                                stopDirty = stopCorrectionDirty
-                                stopDraft = if (stopCorrectionDirty) draft else null
+                                session.stopDirty = stopCorrectionDirty
+                                session.stopDraft = if (stopCorrectionDirty) draft else null
                             }
 
                             suspend fun saveStoppedCorrection(target: LogDraft) {
@@ -2091,15 +2062,13 @@ fun BybbApp(
                                             target.warmUp,
                                         )
                                     }
-                                    val others = pendingSets[itemId].orEmpty()
-                                        .filterNot { it.id == correction.setId }
-                                    pendingSets[itemId] = others + corrected
+                                    pendingWorkout.replace(itemId, corrected)
                                 }
                             }
 
-                            LaunchedEffect(logToken, noteDirty, noteText, exerciseId) {
-                                if (!noteDirty) return@LaunchedEffect
-                                val text = noteText
+                            LaunchedEffect(logToken, session.noteDirty, session.noteText, exerciseId) {
+                                if (!session.noteDirty) return@LaunchedEffect
+                                val text = session.noteText
                                 var start: Long? = null
                                 while (true) {
                                     val time = withFrameNanos { it }
@@ -2112,7 +2081,9 @@ fun BybbApp(
                                             workoutActions.setExerciseNote(exerciseId, text)
                                         }
                                     }
-                                    if (state.logId == logToken && noteText == text) noteDirty = false
+                                    if (state.logId == logToken && session.noteText == text) {
+                                        session.noteDirty = false
+                                    }
                                 } catch (error: CancellationException) {
                                     throw error
                                 } catch (_: Exception) {
@@ -2122,9 +2093,9 @@ fun BybbApp(
 
                             DisposableEffect(logToken, exerciseId) {
                                 onDispose {
-                                    if (noteDirty) {
-                                        val text = noteText
-                                        noteDirty = false
+                                    if (session.noteDirty) {
+                                        val text = session.noteText
+                                        session.noteDirty = false
                                         CoroutineScope(scope.coroutineContext + NonCancellable).launch {
                                             try {
                                                 writes.withLock {
@@ -2135,8 +2106,8 @@ fun BybbApp(
                                             } catch (error: CancellationException) {
                                                 throw error
                                             } catch (_: Exception) {
-                                                if (state.logId == logToken && noteText == text) {
-                                                    noteDirty = true
+                                                if (state.logId == logToken && session.noteText == text) {
+                                                    session.noteDirty = true
                                                 }
                                                 showMessage(saveChangesFailed)
                                             }
@@ -2147,13 +2118,13 @@ fun BybbApp(
 
                             DisposableEffect(logToken, exerciseId) {
                                 onDispose {
-                                    val savedDraft = stopDraft
-                                    if (stopDirty && savedDraft != null) {
+                                    val savedDraft = session.stopDraft
+                                    if (session.stopDirty && savedDraft != null) {
                                         val left = state.logId != logToken ||
                                             AppScreen.Log !in state.screens
                                         if (left) {
-                                            stopDirty = false
-                                            stopDraft = null
+                                            session.stopDirty = false
+                                            session.stopDraft = null
                                             CoroutineScope(scope.coroutineContext + NonCancellable).launch {
                                                 try {
                                                     saveStoppedCorrection(savedDraft)
@@ -2217,9 +2188,7 @@ fun BybbApp(
                                                 val correctedNow = knownNow.map { set ->
                                                     if (set.id == correction.setId) corrected else set
                                                 }
-                                                val others = pendingSets[itemId].orEmpty()
-                                                    .filterNot { it.id == correction.setId }
-                                                pendingSets[itemId] = others + corrected
+                                                pendingWorkout.replace(itemId, corrected)
                                                 val current = state.log
                                                 if (
                                                     current != null &&
@@ -2244,8 +2213,7 @@ fun BybbApp(
                                                             values = normalizedSetValues(kind, values),
                                                             warmUp = warmUp,
                                                         )
-                                                        pendingSets[itemId] =
-                                                            pendingSets[itemId].orEmpty() + added
+                                                        pendingWorkout.add(itemId, added)
                                                     }
                                                     id
                                                 }
@@ -2314,9 +2282,9 @@ fun BybbApp(
                                 },
                                 onNote = { text ->
                                     if (state.log?.itemId == itemId) {
-                                        noteText = text
-                                        noteEdited = true
-                                        noteDirty = true
+                                        session.noteText = text
+                                        session.noteEdited = true
+                                        session.noteDirty = true
                                     }
                                 },
                                 onExtend = {
@@ -2361,14 +2329,12 @@ fun BybbApp(
                                                         values = normalizedSetValues(kind, values),
                                                         warmUp = warmUp,
                                                     )
-                                                    val others = pendingSets[itemId].orEmpty()
-                                                        .filterNot { it.id == correction.setId }
-                                                    pendingSets[itemId] = others + corrected
+                                                    pendingWorkout.replace(itemId, corrected)
                                                 }
                                             }
                                             if (state.log?.itemId == itemId) {
-                                                stopDirty = false
-                                                stopDraft = null
+                                                session.stopDirty = false
+                                                session.stopDraft = null
                                                 state.closeLog()
                                             }
                                         } catch (error: CancellationException) {
@@ -2423,10 +2389,8 @@ fun BybbApp(
                                                 }
                                                 if (set != null) {
                                                     stopped = set
-                                                    val others = pendingSets[itemId].orEmpty()
-                                                        .filterNot { it.id == set.id }
                                                     if (knownNow.none { it.id == set.id }) {
-                                                        pendingSets[itemId] = others + set
+                                                        pendingWorkout.replace(itemId, set)
                                                     }
                                                 }
                                             }
@@ -2503,9 +2467,7 @@ fun BybbApp(
                                                     workoutActions.skipRest(workoutId)
                                                 }
                                             }
-                                            hiddenSets[setId] = true
-                                            pendingSets[itemId] = pendingSets[itemId].orEmpty()
-                                                .filterNot { it.id == setId }
+                                            pendingWorkout.hide(itemId, setId)
                                             val remaining = knownNow.filterNot { it.id == setId }
                                             val latest = state.log
                                             if (
