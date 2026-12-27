@@ -10,6 +10,7 @@ import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.ui.body.BodySheet
 import io.github.guluevruslan.bybb.ui.body.BodySheetState
+import io.github.guluevruslan.bybb.ui.body.BodyState
 import io.github.guluevruslan.bybb.ui.body.bodyEntrySaveValues
 import io.github.guluevruslan.bybb.ui.body.bodyMeasureSaveValues
 import io.github.guluevruslan.bybb.ui.body.newBodyEntryDraft
@@ -90,27 +91,27 @@ class AppStateBodyTest {
     @Test
     fun entryOpensFromBodyPencilAndFromItsPartPage() {
         val state = openBody()
-        assertNull(state.bodyEntry)
+        assertNull(state.body.entry)
         state.openBodyEntry(entry(BodyPart.BASIC))
         assertEquals(AppScreen.Body, state.screen)
-        assertNull(state.bodyEntry)
+        assertNull(state.body.entry)
 
         state.openBodyEntry(entry(BodyPart.COMPOSITION))
         assertEquals(AppScreen.BodyEntry, state.screen)
-        assertEquals(BodyPart.COMPOSITION, state.bodyEntry?.part)
+        assertEquals(BodyPart.COMPOSITION, state.body.entry?.part)
         assertEquals(AppScreen.Body, state.bodyOrigin)
         state.closeBodyEntry()
         assertEquals(AppScreen.Body, state.screen)
-        assertNull(state.bodyEntry)
+        assertNull(state.body.entry)
 
         state.openBodyPart(BodyPart.GIRTH)
         state.openBodyEntry(entry(BodyPart.COMPOSITION))
         assertEquals(AppScreen.BodyGirths, state.screen)
-        assertNull(state.bodyEntry)
+        assertNull(state.body.entry)
 
         state.openBodyEntry(entry(BodyPart.GIRTH))
         assertEquals(AppScreen.BodyEntry, state.screen)
-        assertEquals(BodyPart.GIRTH, state.bodyEntry?.part)
+        assertEquals(BodyPart.GIRTH, state.body.entry?.part)
         assertEquals(AppScreen.BodyGirths, state.bodyOrigin)
         assertEquals(
             "Home/Menu/Body/BodyGirths/BodyEntry",
@@ -120,7 +121,7 @@ class AppStateBodyTest {
         assertEquals(1, state.screenPaths.count { it.endsWith("BodyEntry") })
         state.closeBodyEntry()
         assertEquals(AppScreen.BodyGirths, state.screen)
-        assertNull(state.bodyEntry)
+        assertNull(state.body.entry)
     }
 
     @Test
@@ -128,15 +129,15 @@ class AppStateBodyTest {
         val state = openBody()
         state.openBodyMetric(BodyMetric.WEIGHT)
         assertEquals(AppScreen.Body, state.screen)
-        assertNull(state.bodyMetric)
+        assertNull(state.body.metric)
 
         state.openBodyMeasure(newBodyMeasureDraft(BodyMetric.WEIGHT, today, emptyList(), ','))
-        assertNull(state.bodyMeasure)
+        assertNull(state.body.measure)
 
         state.openBodyPart(BodyPart.BASIC)
         state.openBodyMetric(BodyMetric.WEIGHT)
         assertEquals(AppScreen.BodyMetric, state.screen)
-        assertEquals(BodyMetric.WEIGHT, state.bodyMetric)
+        assertEquals(BodyMetric.WEIGHT, state.body.metric)
         assertEquals(AppScreen.BodyBasics, state.bodyOrigin)
         assertEquals(
             "Home/Menu/Body/BodyBasics/BodyMetric:WEIGHT",
@@ -144,7 +145,7 @@ class AppStateBodyTest {
         )
         state.back()
         assertEquals(AppScreen.BodyBasics, state.screen)
-        assertNull(state.bodyMetric)
+        assertNull(state.body.metric)
 
         state.back()
         assertEquals(AppScreen.Body, state.screen)
@@ -158,32 +159,32 @@ class AppStateBodyTest {
 
         val measure = newBodyMeasureDraft(BodyMetric.WEIGHT, today, emptyList(), ',')
         state.openBodyMeasure(measure)
-        assertEquals(measure, state.bodyMeasure)
-        state.closeBodyMeasure()
-        assertNull(state.bodyMeasure)
+        assertEquals(measure, state.body.measure)
+        state.body.closeMeasure()
+        assertNull(state.body.measure)
     }
 
     @Test
     fun sheetsOpenOnlyFromBasicsAndBackClearsThem() {
         val state = openBody()
         state.openBodySheet(BodySheetState.sex(BodyProfile()))
-        assertEquals(BodySheet.NONE, state.bodySheet.sheet)
+        assertEquals(BodySheet.NONE, state.body.sheet.sheet)
 
         state.openBodyPart(BodyPart.BASIC)
         state.openBodySheet(BodySheetState.sex(BodyProfile()))
-        assertEquals(BodySheet.SEX, state.bodySheet.sheet)
+        assertEquals(BodySheet.SEX, state.body.sheet.sheet)
         assertEquals(AppScreen.BodyBasics, state.screen)
 
         state.back()
-        assertEquals(BodySheet.NONE, state.bodySheet.sheet)
+        assertEquals(BodySheet.NONE, state.body.sheet.sheet)
         assertEquals(AppScreen.BodyBasics, state.screen)
 
         state.openBodySheet(BodySheetState.sex(BodyProfile()))
-        assertEquals(BodySheet.SEX, state.bodySheet.sheet)
-        state.closeBodySheet()
+        assertEquals(BodySheet.SEX, state.body.sheet.sheet)
+        state.body.closeSheet()
         state.back()
         assertEquals(AppScreen.Body, state.screen)
-        assertEquals(BodySheet.NONE, state.bodySheet.sheet)
+        assertEquals(BodySheet.NONE, state.body.sheet.sheet)
     }
 
     @Test
@@ -218,7 +219,7 @@ class AppStateBodyTest {
         withEntry.openBodyEntry(entry(BodyPart.COMPOSITION))
         val entryRestored = roundTrip(withEntry)
         assertEquals(AppScreen.BodyEntry, entryRestored.screen)
-        assertEquals(BodyPart.COMPOSITION, entryRestored.bodyEntry?.part)
+        assertEquals(BodyPart.COMPOSITION, entryRestored.body.entry?.part)
         assertEquals(AppScreen.BodyComposition, entryRestored.bodyOrigin)
         assertEquals(
             "Home/Menu/Body/BodyComposition/BodyEntry",
@@ -240,7 +241,7 @@ class AppStateBodyTest {
         withMetric.openBodyMetric(BodyMetric.WEIGHT)
         val metricRestored = roundTrip(withMetric)
         assertEquals(AppScreen.BodyMetric, metricRestored.screen)
-        assertEquals(BodyMetric.WEIGHT, metricRestored.bodyMetric)
+        assertEquals(BodyMetric.WEIGHT, metricRestored.body.metric)
         assertEquals(AppScreen.BodyBasics, metricRestored.bodyOrigin)
         assertEquals(
             "Home/Menu/Body/BodyBasics/BodyMetric:WEIGHT",
@@ -262,10 +263,10 @@ class AppStateBodyTest {
         entryState.openBodyEntry(
             newBodyEntryDraft(BodyPart.COMPOSITION, today, records, ',', WeightUnit.LB),
         )
-        val entryDraft = assertNotNull(entryState.bodyEntry)
+        val entryDraft = assertNotNull(entryState.body.entry)
         assertEquals("176,4", entryDraft.values[BodyMetric.MUSCLE])
         val entryRestored = assertNotNull(AppState.Saver.restore(assertNotNull(save(entryState))))
-        val restoredEntry = assertNotNull(entryRestored.bodyEntry)
+        val restoredEntry = assertNotNull(entryRestored.body.entry)
         assertEquals(entryDraft.values, restoredEntry.values)
         assertEquals(entryDraft.opened, restoredEntry.opened)
         assertEquals(entryDraft.saved, restoredEntry.saved)
@@ -281,10 +282,10 @@ class AppStateBodyTest {
         measureState.openBodyMeasure(
             newBodyMeasureDraft(BodyMetric.WEIGHT, today, records, ',', WeightUnit.LB),
         )
-        val measureDraft = assertNotNull(measureState.bodyMeasure)
+        val measureDraft = assertNotNull(measureState.body.measure)
         assertEquals("149,9", measureDraft.values[BodyMetric.WEIGHT])
         val measureRestored = assertNotNull(AppState.Saver.restore(assertNotNull(save(measureState))))
-        val restoredMeasure = assertNotNull(measureRestored.bodyMeasure)
+        val restoredMeasure = assertNotNull(measureRestored.body.measure)
         assertEquals(measureDraft.opened, restoredMeasure.opened)
         assertEquals(measureDraft.origin, restoredMeasure.origin)
         assertEquals(
@@ -306,7 +307,7 @@ class AppStateBodyTest {
             group = PickerGroup.ALL,
             items = emptyList(),
             sheet = null,
-            bodyMetric = BodyMetric.WEIGHT,
+            body = BodyState(metric = BodyMetric.WEIGHT),
         )
         assertEquals(AppScreen.BodyMetric, metricState.screen)
         assertEquals(AppScreen.Body, metricState.bodyOrigin)
@@ -321,7 +322,7 @@ class AppStateBodyTest {
         )
         val restoredMetric = roundTrip(metricState)
         assertEquals(AppScreen.BodyMetric, restoredMetric.screen)
-        assertEquals(BodyMetric.WEIGHT, restoredMetric.bodyMetric)
+        assertEquals(BodyMetric.WEIGHT, restoredMetric.body.metric)
         restoredMetric.back()
         assertEquals(AppScreen.Body, restoredMetric.screen)
         restoredMetric.back()
@@ -340,13 +341,13 @@ class AppStateBodyTest {
             group = PickerGroup.ALL,
             items = emptyList(),
             sheet = null,
-            bodyEntry = entry(BodyPart.GIRTH),
+            body = BodyState(entry = entry(BodyPart.GIRTH)),
         )
         assertEquals(AppScreen.BodyEntry, entryState.screen)
         assertEquals(AppScreen.Body, entryState.bodyOrigin)
         val restoredEntry = roundTrip(entryState)
         assertEquals(AppScreen.BodyEntry, restoredEntry.screen)
-        assertEquals(BodyPart.GIRTH, restoredEntry.bodyEntry?.part)
+        assertEquals(BodyPart.GIRTH, restoredEntry.body.entry?.part)
         restoredEntry.closeBodyEntry()
         assertEquals(AppScreen.Body, restoredEntry.screen)
 

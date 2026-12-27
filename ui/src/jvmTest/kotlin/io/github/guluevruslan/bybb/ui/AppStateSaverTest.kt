@@ -17,6 +17,7 @@ import io.github.guluevruslan.bybb.ui.body.BodyEntryDraft
 import io.github.guluevruslan.bybb.ui.body.BodyMeasureDraft
 import io.github.guluevruslan.bybb.ui.body.BodySheet
 import io.github.guluevruslan.bybb.ui.body.BodySheetState
+import io.github.guluevruslan.bybb.ui.body.BodyState
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
@@ -222,37 +223,39 @@ class AppStateSaverTest {
             settingsAppSheet = SettingsAppSheet.THEME,
             notificationExpanded = setOf(NotificationGroup.WORKOUTS, NotificationGroup.INTAKES),
             repeatProgramId = "p2",
-            bodySheet = BodySheetState(
-                sheet = BodySheet.HEIGHT,
-                sex = Sex.MALE,
-                input = "176,4",
-                error = true,
-            ),
-            bodyEntry = BodyEntryDraft(
-                part = BodyPart.COMPOSITION,
-                day = LocalDate(2026, 12, 20),
-                values = mapOf(BodyMetric.WEIGHT to "80,5", BodyMetric.FAT to "15,2"),
-                touched = setOf(BodyMetric.WEIGHT, BodyMetric.FAT),
-                saved = mapOf(BodyMetric.WEIGHT to 80500, BodyMetric.FAT to 152),
-                ask = true,
-                calendarOpen = true,
-                calendarMonth = YearMonth(2026, 12),
-                opened = mapOf(BodyMetric.WEIGHT to "80,5", BodyMetric.FAT to "15,2"),
-            ),
-            bodyMetric = BodyMetric.MUSCLE,
-            bodyPeriod = BodyPeriod.YEAR,
-            bodyDay = LocalDate(2026, 12, 1),
-            bodyMeasure = BodyMeasureDraft(
-                metric = BodyMetric.WEIGHT,
-                editing = true,
-                day = LocalDate(2026, 12, 21),
-                values = mapOf(BodyMetric.WEIGHT to "81,0", BodyMetric.FAT to "16,0"),
-                touched = setOf(BodyMetric.WEIGHT),
-                saved = mapOf(BodyMetric.WEIGHT to 81000, BodyMetric.FAT to 160),
-                calendarOpen = true,
-                calendarMonth = YearMonth(2026, 12),
-                opened = mapOf(BodyMetric.WEIGHT to "81,0"),
-                origin = mapOf(BodyMetric.WEIGHT to 81000),
+            body = BodyState(
+                sheet = BodySheetState(
+                    sheet = BodySheet.HEIGHT,
+                    sex = Sex.MALE,
+                    input = "176,4",
+                    error = true,
+                ),
+                entry = BodyEntryDraft(
+                    part = BodyPart.COMPOSITION,
+                    day = LocalDate(2026, 12, 20),
+                    values = mapOf(BodyMetric.WEIGHT to "80,5", BodyMetric.FAT to "15,2"),
+                    touched = setOf(BodyMetric.WEIGHT, BodyMetric.FAT),
+                    saved = mapOf(BodyMetric.WEIGHT to 80500, BodyMetric.FAT to 152),
+                    ask = true,
+                    calendarOpen = true,
+                    calendarMonth = YearMonth(2026, 12),
+                    opened = mapOf(BodyMetric.WEIGHT to "80,5", BodyMetric.FAT to "15,2"),
+                ),
+                metric = BodyMetric.MUSCLE,
+                period = BodyPeriod.YEAR,
+                day = LocalDate(2026, 12, 1),
+                measure = BodyMeasureDraft(
+                    metric = BodyMetric.WEIGHT,
+                    editing = true,
+                    day = LocalDate(2026, 12, 21),
+                    values = mapOf(BodyMetric.WEIGHT to "81,0", BodyMetric.FAT to "16,0"),
+                    touched = setOf(BodyMetric.WEIGHT),
+                    saved = mapOf(BodyMetric.WEIGHT to 81000, BodyMetric.FAT to 160),
+                    calendarOpen = true,
+                    calendarMonth = YearMonth(2026, 12),
+                    opened = mapOf(BodyMetric.WEIGHT to "81,0"),
+                    origin = mapOf(BodyMetric.WEIGHT to 81000),
+                ),
             ),
             info = InfoTopic.entries.first(),
         )
@@ -315,12 +318,12 @@ class AppStateSaverTest {
         assertEquals(expected.settingsAppSheet, actual.settingsAppSheet)
         assertEquals(expected.notificationExpanded, actual.notificationExpanded)
         assertEquals(expected.repeatProgramId, actual.repeatProgramId)
-        assertEquals(expected.bodySheet, actual.bodySheet)
-        assertEquals(expected.bodyEntry, actual.bodyEntry)
-        assertEquals(expected.bodyMetric, actual.bodyMetric)
-        assertEquals(expected.bodyPeriod, actual.bodyPeriod)
-        assertEquals(expected.bodyDay, actual.bodyDay)
-        assertEquals(expected.bodyMeasure, actual.bodyMeasure)
+        assertEquals(expected.body.sheet, actual.body.sheet)
+        assertEquals(expected.body.entry, actual.body.entry)
+        assertEquals(expected.body.metric, actual.body.metric)
+        assertEquals(expected.body.period, actual.body.period)
+        assertEquals(expected.body.day, actual.body.day)
+        assertEquals(expected.body.measure, actual.body.measure)
         assertEquals(expected.food.saveValues(), actual.food.saveValues())
         assertEquals(expected.info, actual.info)
         assertEquals(expected.intake.saveValues(), actual.intake.saveValues())

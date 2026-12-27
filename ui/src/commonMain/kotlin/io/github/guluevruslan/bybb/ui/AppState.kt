@@ -25,6 +25,7 @@ import io.github.guluevruslan.bybb.ui.body.BodyEntryDraft
 import io.github.guluevruslan.bybb.ui.body.BodyMeasureDraft
 import io.github.guluevruslan.bybb.ui.body.BodySheet
 import io.github.guluevruslan.bybb.ui.body.BodySheetState
+import io.github.guluevruslan.bybb.ui.body.BodyState
 import io.github.guluevruslan.bybb.ui.body.bodyEntryDirty
 import io.github.guluevruslan.bybb.ui.body.bodyPageTargetMetric
 import io.github.guluevruslan.bybb.ui.backup.BackupBusy
@@ -162,12 +163,7 @@ class AppState internal constructor(
     settingsAppSheet: SettingsAppSheet = SettingsAppSheet.NONE,
     notificationExpanded: Set<NotificationGroup> = emptySet(),
     repeatProgramId: String? = null,
-    bodySheet: BodySheetState = BodySheetState(),
-    bodyEntry: BodyEntryDraft? = null,
-    bodyMetric: BodyMetric? = null,
-    bodyPeriod: BodyPeriod = BodyPeriod.THREE_MONTHS,
-    bodyDay: LocalDate? = null,
-    bodyMeasure: BodyMeasureDraft? = null,
+    body: BodyState = BodyState(),
     food: FoodState = FoodState(),
     info: InfoTopic? = null,
     intake: IntakeState = IntakeState(),
@@ -194,7 +190,7 @@ class AppState internal constructor(
             backup.busy != BackupBusy.NONE ||
             info != null || stack.size > 1 || notificationsSheet ||
             repeatProgramId != null ||
-            bodySheet.sheet != BodySheet.NONE || bodyMeasure != null ||
+            body.overlayOpen ||
             (screen == AppScreen.Food && food.canGoBack()) ||
             (screen == AppScreen.Intakes && intake.canGoBack())
 
@@ -332,23 +328,7 @@ class AppState internal constructor(
     var repeatProgramId: String? by mutableStateOf(repeatProgramId)
         private set
 
-    var bodySheet: BodySheetState by mutableStateOf(bodySheet)
-        private set
-
-    var bodyEntry: BodyEntryDraft? by mutableStateOf(bodyEntry)
-        private set
-
-    var bodyMetric: BodyMetric? by mutableStateOf(bodyMetric)
-        private set
-
-    var bodyPeriod: BodyPeriod by mutableStateOf(bodyPeriod)
-        private set
-
-    var bodyDay: LocalDate? by mutableStateOf(bodyDay)
-        private set
-
-    var bodyMeasure: BodyMeasureDraft? by mutableStateOf(bodyMeasure)
-        private set
+    val body: BodyState = body
 
     var food: FoodState by mutableStateOf(food)
 
@@ -477,7 +457,7 @@ class AppState internal constructor(
                     AppScreen.BodyComposition -> "BodyComposition"
                     AppScreen.BodyGirths -> "BodyGirths"
                     AppScreen.BodyEntry -> "BodyEntry"
-                    AppScreen.BodyMetric -> "BodyMetric:${bodyMetric?.name.orEmpty()}"
+                    AppScreen.BodyMetric -> "BodyMetric:${body.metric?.name.orEmpty()}"
                     AppScreen.Food -> "Food"
                     AppScreen.Intakes -> "Intakes"
                     AppScreen.SettingsBackup -> "SettingsBackup"
@@ -879,12 +859,7 @@ class AppState internal constructor(
         settingsDraft = SettingsDraft()
         settingsAppSheet = SettingsAppSheet.NONE
         notificationExpanded = emptySet()
-        bodySheet = BodySheetState()
-        bodyEntry = null
-        bodyMetric = null
-        bodyPeriod = BodyPeriod.THREE_MONTHS
-        bodyDay = null
-        bodyMeasure = null
+        body.reset()
         notificationExpanded = emptySet()
         repeatProgramId = null
         resetSummary()
@@ -1078,25 +1053,20 @@ class AppState internal constructor(
     /** Opens My body from the menu; a double tap keeps one screen. */
     fun openBody() {
         if (screen != AppScreen.Menu) return
-        bodySheet = BodySheetState()
-        bodyEntry = null
-        bodyMetric = null
-        bodyPeriod = BodyPeriod.THREE_MONTHS
-        bodyDay = null
-        bodyMeasure = null
+        body.reset()
         stack.add(AppScreen.Body)
     }
 
     /** Opens the page of one part from My body; a double tap keeps one screen. */
     fun openBodyPart(part: BodyPart) {
-        if (screen != AppScreen.Body || bodySheet.sheet != BodySheet.NONE) return
-        if (bodyMeasure != null) return
+        if (screen != AppScreen.Body || body.sheet.sheet != BodySheet.NONE) return
+        if (body.measure != null) return
         stack.add(bodyPartScreen(part))
     }
 
     /** Opens the entry screen of a part from My body (the pencil) or from its part page. */
     fun openBodyEntry(draft: BodyEntryDraft) {
-        if (bodyEntry != null) return
+        if (body.entry != null) return
         val allowed = when (draft.part) {
             BodyPart.COMPOSITION ->
                 screen == AppScreen.Body || screen == AppScreen.BodyComposition
@@ -1105,31 +1075,23 @@ class AppState internal constructor(
             BodyPart.BASIC -> false
         }
         if (!allowed) return
-        bodyEntry = draft
+        body.openEntry(draft)
         stack.add(AppScreen.BodyEntry)
-    }
-
-    fun changeBodyEntry(draft: BodyEntryDraft) {
-        if (bodyEntry == null) return
-        bodyEntry = draft
     }
 
     fun closeBodyEntry() {
         if (screen == AppScreen.BodyEntry) stack.removeAt(stack.lastIndex)
-        bodyEntry = null
+        body.closeEntry()
     }
 
     /** Opens the page of one metric or pair from a part page of My body. */
     fun openBodyMetric(metric: BodyMetric) {
-        if (bodyMeasure != null || bodySheet.sheet != BodySheet.NONE) return
+        if (body.measure != null || body.sheet.sheet != BodySheet.NONE) return
         val allowed = screen == AppScreen.BodyBasics ||
             screen == AppScreen.BodyComposition ||
             screen == AppScreen.BodyGirths
         if (!allowed) return
-        val target = bodyPageTargetMetric(metric)
-        bodyMetric = target
-        bodyPeriod = BodyPeriod.THREE_MONTHS
-        bodyDay = null
+        body.openMetric(bodyPageTargetMetric(metric))
         stack.add(AppScreen.BodyMetric)
     }
 
@@ -1138,54 +1100,33 @@ class AppState internal constructor(
         if (index >= 0) {
             while (stack.size > index) stack.removeAt(stack.lastIndex)
         }
-        bodyMetric = null
-        bodyPeriod = BodyPeriod.THREE_MONTHS
-        bodyDay = null
+        body.closeMetric()
     }
 
     fun chooseBodyPeriod(period: BodyPeriod) {
         if (screen != AppScreen.BodyMetric) return
-        bodyPeriod = period
-        bodyDay = null
+        body.choosePeriod(period)
     }
 
     fun selectBodyDay(day: LocalDate) {
         if (screen != AppScreen.BodyMetric) return
-        bodyDay = day
+        body.selectDay(day)
     }
 
     /** Opens the measurement or correction sheet over a part page or a metric page. */
     fun openBodyMeasure(draft: BodyMeasureDraft) {
-        if (bodyMeasure != null) return
+        if (body.measure != null) return
         val allowed = screen == AppScreen.BodyBasics ||
             screen == AppScreen.BodyComposition ||
             screen == AppScreen.BodyGirths ||
             screen == AppScreen.BodyMetric
         if (!allowed) return
-        bodyMeasure = draft
-    }
-
-    fun changeBodyMeasure(draft: BodyMeasureDraft) {
-        if (bodyMeasure == null) return
-        bodyMeasure = draft
-    }
-
-    fun closeBodyMeasure() {
-        bodyMeasure = null
+        body.openMeasure(draft)
     }
 
     fun openBodySheet(sheet: BodySheetState) {
-        if (screen != AppScreen.BodyBasics || bodySheet.sheet != BodySheet.NONE) return
-        bodySheet = sheet
-    }
-
-    fun changeBodySheet(sheet: BodySheetState) {
-        if (bodySheet.sheet == BodySheet.NONE) return
-        bodySheet = sheet
-    }
-
-    fun closeBodySheet() {
-        bodySheet = BodySheetState()
+        if (screen != AppScreen.BodyBasics || body.sheet.sheet != BodySheet.NONE) return
+        body.openSheet(sheet)
     }
 
     fun openSettingsAppSheet(sheet: SettingsAppSheet) {
@@ -1493,16 +1434,11 @@ class AppState internal constructor(
             repeatProgramId != null -> repeatProgramId = null
             screen == AppScreen.Food && food.back() -> Unit
             screen == AppScreen.Intakes && intake.back() -> Unit
-            bodyMeasure?.calendarOpen == true ->
-                bodyMeasure = bodyMeasure?.copy(calendarOpen = false)
-            bodyMeasure != null -> bodyMeasure = null
-            bodySheet.sheet != BodySheet.NONE -> bodySheet = BodySheetState()
-            bodyEntry?.ask == true -> bodyEntry = bodyEntry?.copy(ask = false)
-            bodyEntry?.calendarOpen == true -> bodyEntry = bodyEntry?.copy(calendarOpen = false)
+            body.backOverlay() -> Unit
             screen == AppScreen.BodyEntry -> {
-                val draft = bodyEntry
+                val draft = body.entry
                 if (draft != null && bodyEntryDirty(draft)) {
-                    bodyEntry = draft.copy(ask = true)
+                    body.changeEntry(draft.copy(ask = true))
                 } else {
                     closeBodyEntry()
                 }
@@ -1617,13 +1553,11 @@ class AppState internal constructor(
                 } else if (leaving == AppScreen.SettingsBackup) {
                     backup.reset()
                 } else if (leaving == AppScreen.BodyBasics) {
-                    bodySheet = BodySheetState()
+                    body.closeSheet()
                 } else if (leaving == AppScreen.BodyEntry) {
-                    bodyEntry = null
+                    body.closeEntry()
                 } else if (leaving == AppScreen.BodyMetric) {
-                    bodyMetric = null
-                    bodyPeriod = BodyPeriod.THREE_MONTHS
-                    bodyDay = null
+                    body.closeMetric()
                 } else if (leaving == AppScreen.Food) {
                     food.leaveFood()
                 } else if (leaving == AppScreen.Intakes) {

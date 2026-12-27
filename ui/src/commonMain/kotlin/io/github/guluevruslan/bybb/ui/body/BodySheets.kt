@@ -36,7 +36,7 @@ internal fun BodySheets(
     writeSetting: (suspend () -> Unit, () -> Unit) -> Unit,
     settingsBusy: () -> Boolean,
 ) {
-    val bodySheetDraft = state.bodySheet
+    val bodySheetDraft = state.body.sheet
     if (
         state.screen == AppScreen.BodyBasics &&
         bodySheetDraft.sheet != BodySheet.NONE
@@ -47,11 +47,11 @@ internal fun BodySheets(
                     draft = bodySheetDraft,
                     onSelect = { chosen ->
                         if (chosen == bodySheetDraft.sex) {
-                            if (!settingsBusy()) state.closeBodySheet()
+                            if (!settingsBusy()) state.body.closeSheet()
                         } else {
                             writeSetting(
                                 { actions.setSex(chosen) },
-                                state::closeBodySheet,
+                                state.body::closeSheet,
                             )
                         }
                     },
@@ -74,7 +74,7 @@ internal fun BodySheets(
                     keyboardType = KeyboardType.Decimal,
                     clean = ::cleanHeightText,
                     onText = { raw ->
-                        state.changeBodySheet(
+                        state.body.changeSheet(
                             bodySheetDraft.copy(
                                 input = raw,
                                 error = false,
@@ -89,11 +89,11 @@ internal fun BodySheets(
                                 ?.takeIf(::isValidHeight)
                         }
                         if (bodySheetDraft.input.isNotEmpty() && value == null) {
-                            state.changeBodySheet(bodySheetDraft.copy(error = true))
+                            state.body.changeSheet(bodySheetDraft.copy(error = true))
                         } else {
                             writeSetting(
                                 { actions.setHeight(value) },
-                                state::closeBodySheet,
+                                state.body::closeSheet,
                             )
                         }
                     },
@@ -117,7 +117,7 @@ internal fun BodySheets(
                     keyboardType = KeyboardType.Number,
                     clean = ::cleanBirthDate,
                     onText = { raw ->
-                        state.changeBodySheet(
+                        state.body.changeSheet(
                             bodySheetDraft.copy(
                                 input = raw,
                                 error = false,
@@ -131,11 +131,11 @@ internal fun BodySheets(
                             parseBirthDate(bodySheetDraft.input, currentToday())
                         }
                         if (bodySheetDraft.input.isNotEmpty() && value == null) {
-                            state.changeBodySheet(bodySheetDraft.copy(error = true))
+                            state.body.changeSheet(bodySheetDraft.copy(error = true))
                         } else {
                             writeSetting(
                                 { actions.setBirthDate(value) },
-                                state::closeBodySheet,
+                                state.body::closeSheet,
                             )
                         }
                     },
@@ -147,7 +147,7 @@ internal fun BodySheets(
         }
     }
 
-    val bodyMeasureDraft = state.bodyMeasure
+    val bodyMeasureDraft = state.body.measure
     if (
         bodyMeasureDraft != null &&
         (
@@ -163,10 +163,10 @@ internal fun BodySheets(
             records = currentRecords,
             today = today,
             decimalSeparator = separator,
-            onDraft = state::changeBodyMeasure,
+            onDraft = state.body::changeMeasure,
             onOpenDate = {
-                state.bodyMeasure?.let { current ->
-                    state.changeBodyMeasure(
+                state.body.measure?.let { current ->
+                    state.body.changeMeasure(
                         current.copy(
                             calendarOpen = true,
                             calendarMonth = YearMonth.of(current.day),
@@ -190,26 +190,26 @@ internal fun BodySheets(
             marked = bodyMeasureMarkedDays(currentRecords, bodyMeasureDraft),
             month = bodyMeasureDraft.calendarMonth ?: YearMonth.of(bodyMeasureDraft.day),
             onMonth = { target ->
-                state.bodyMeasure?.let { current ->
-                    state.changeBodyMeasure(current.copy(calendarMonth = target))
+                state.body.measure?.let { current ->
+                    state.body.changeMeasure(current.copy(calendarMonth = target))
                 }
             },
             onSelect = { day ->
-                state.bodyMeasure?.let { current ->
-                    state.changeBodyMeasure(
+                state.body.measure?.let { current ->
+                    state.body.changeMeasure(
                         changeBodyMeasureDay(current, day, currentRecords, separator, weightUnit),
                     )
                 }
             },
             onClose = {
-                state.bodyMeasure?.let { current ->
-                    state.changeBodyMeasure(current.copy(calendarOpen = false))
+                state.body.measure?.let { current ->
+                    state.body.changeMeasure(current.copy(calendarOpen = false))
                 }
             },
         )
     }
 
-    val bodyEntryDraft = state.bodyEntry
+    val bodyEntryDraft = state.body.entry
     if (
         state.screen == AppScreen.BodyEntry &&
         bodyEntryDraft != null &&
@@ -222,20 +222,20 @@ internal fun BodySheets(
             marked = bodyMarkedDays(currentRecords, bodyEntryDraft.part),
             month = bodyEntryDraft.calendarMonth ?: YearMonth.of(bodyEntryDraft.day),
             onMonth = { target ->
-                state.bodyEntry?.let { current ->
-                    state.changeBodyEntry(current.copy(calendarMonth = target))
+                state.body.entry?.let { current ->
+                    state.body.changeEntry(current.copy(calendarMonth = target))
                 }
             },
             onSelect = { day ->
-                state.bodyEntry?.let { current ->
-                    state.changeBodyEntry(
+                state.body.entry?.let { current ->
+                    state.body.changeEntry(
                         changeBodyEntryDay(current, day, currentRecords, separator, weightUnit),
                     )
                 }
             },
             onClose = {
-                state.bodyEntry?.let { current ->
-                    state.changeBodyEntry(current.copy(calendarOpen = false))
+                state.body.entry?.let { current ->
+                    state.body.changeEntry(current.copy(calendarOpen = false))
                 }
             },
         )
@@ -248,9 +248,9 @@ internal fun BodySheets(
     ) {
         BodyEntryAskSheet(
             onSave = {
-                val current = state.bodyEntry
+                val current = state.body.entry
                 if (current != null) {
-                    state.changeBodyEntry(current.copy(ask = false))
+                    state.body.changeEntry(current.copy(ask = false))
                     controller.saveEntry(current)
                 }
             },

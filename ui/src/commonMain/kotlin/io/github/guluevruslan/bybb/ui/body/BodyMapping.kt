@@ -93,7 +93,7 @@ data class BodyRow(
     val link: Boolean,
 )
 
-data class BodyState(
+data class BodyPartState(
     val sex: BodyRow,
     val birthDate: BodyRow,
     val height: BodyRow,
@@ -195,7 +195,7 @@ fun bodyState(
     today: LocalDate,
     decimalSeparator: Char,
     unit: WeightUnit = WeightUnit.KG,
-): BodyState {
+): BodyPartState {
     val setText = stringResource(Res.string.body_set)
     val sexRow = BodyRow(
         kind = BodyRowKind.SEX,
@@ -225,7 +225,7 @@ fun bodyState(
     val girth = GirthSingles.mapNotNull { metricRow(it, records, today, decimalSeparator, unit) } +
         BodyPair.entries.mapNotNull { pairRow(it, records, today, decimalSeparator, unit) }
     val girthRecords = records.any { it.metric.part == BodyPart.GIRTH }
-    return BodyState(
+    return BodyPartState(
         sex = sexRow,
         birthDate = birthRow,
         height = heightRow,

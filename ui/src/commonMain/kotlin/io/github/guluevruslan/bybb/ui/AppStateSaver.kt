@@ -18,6 +18,7 @@ import io.github.guluevruslan.bybb.ui.body.BodyEntryDraft
 import io.github.guluevruslan.bybb.ui.body.BodyMeasureDraft
 import io.github.guluevruslan.bybb.ui.body.BodySheet
 import io.github.guluevruslan.bybb.ui.body.BodySheetState
+import io.github.guluevruslan.bybb.ui.body.BodyState
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.common.SavedValues
 import io.github.guluevruslan.bybb.ui.common.savedMap
@@ -80,9 +81,9 @@ private fun saveAppState(state: AppState): HashMap<String, Any> = savedMap(
     "settings" to saveSettings(state),
     "notifications" to saveNotifications(state),
     "bodySheet" to saveBodySheet(state),
-    "bodyEntry" to state.bodyEntry?.let(::saveBodyEntry),
+    "bodyEntry" to state.body.entry?.let(::saveBodyEntry),
     "bodyMetricPage" to saveBodyMetricPage(state),
-    "bodyMeasure" to state.bodyMeasure?.let(::saveBodyMeasure),
+    "bodyMeasure" to state.body.measure?.let(::saveBodyMeasure),
     "food" to state.food.saveValues(),
     "intake" to state.intake.saveValues(),
     "info" to state.info?.name,
@@ -269,10 +270,10 @@ private fun saveNotifications(state: AppState): HashMap<String, Any> = savedMap(
 )
 
 private fun saveBodySheet(state: AppState): HashMap<String, Any> = savedMap(
-    "sheet" to state.bodySheet.sheet.name,
-    "sex" to state.bodySheet.sex?.name,
-    "input" to state.bodySheet.input,
-    "error" to state.bodySheet.error,
+    "sheet" to state.body.sheet.sheet.name,
+    "sex" to state.body.sheet.sex?.name,
+    "input" to state.body.sheet.input,
+    "error" to state.body.sheet.error,
 )
 
 private fun saveBodyEntry(draft: BodyEntryDraft): HashMap<String, Any> = savedMap(
@@ -288,9 +289,9 @@ private fun saveBodyEntry(draft: BodyEntryDraft): HashMap<String, Any> = savedMa
 )
 
 private fun saveBodyMetricPage(state: AppState): HashMap<String, Any> = savedMap(
-    "metric" to state.bodyMetric?.name,
-    "period" to state.bodyPeriod.name,
-    "day" to state.bodyDay?.toString(),
+    "metric" to state.body.metric?.name,
+    "period" to state.body.period.name,
+    "day" to state.body.day?.toString(),
 )
 
 private fun saveBodyMeasure(draft: BodyMeasureDraft): HashMap<String, Any> = savedMap(
@@ -407,12 +408,14 @@ private fun restoreAppState(root: SavedValues): AppState {
             ?.toSet()
             .orEmpty(),
         repeatProgramId = workout.string("repeatProgramId")?.ifEmpty { null },
-        bodySheet = restoreBodySheet(bodySheet),
-        bodyEntry = bodyEntry,
-        bodyMetric = bodyMetric,
-        bodyPeriod = bodyMetricPage.enumOf<BodyPeriod>("period") ?: BodyPeriod.THREE_MONTHS,
-        bodyDay = bodyMetricPage.date("day"),
-        bodyMeasure = bodyMeasure,
+        body = BodyState(
+            sheet = restoreBodySheet(bodySheet),
+            entry = bodyEntry,
+            metric = bodyMetric,
+            period = bodyMetricPage.enumOf<BodyPeriod>("period") ?: BodyPeriod.THREE_MONTHS,
+            day = bodyMetricPage.date("day"),
+            measure = bodyMeasure,
+        ),
         food = FoodState.restore(root.map("food")),
         info = root.enumOf<InfoTopic>("info"),
         intake = IntakeState.restore(root.map("intake")),

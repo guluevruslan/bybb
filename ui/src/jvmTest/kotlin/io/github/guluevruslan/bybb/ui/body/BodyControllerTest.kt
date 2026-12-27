@@ -107,7 +107,7 @@ class BodyControllerTest {
             advanceUntilIdle()
             assertEquals(listOf(messages.checkMarked), shown)
             assertTrue(actions.saves.isEmpty())
-            assertNotNull(state.bodyEntry)
+            assertNotNull(state.body.entry)
         }
     }
 
@@ -134,7 +134,7 @@ class BodyControllerTest {
             advanceUntilIdle()
             assertEquals(listOf(messages.enterNumber), shown)
             assertTrue(actions.saves.isEmpty())
-            assertNotNull(state.bodyEntry)
+            assertNotNull(state.body.entry)
         }
     }
 
@@ -162,9 +162,9 @@ class BodyControllerTest {
             advanceUntilIdle()
             assertEquals(listOf(messages.measureNumberNeeded), shown)
             assertTrue(actions.saves.isEmpty())
-            assertNotNull(state.bodyMeasure)
+            assertNotNull(state.body.measure)
 
-            state.closeBodyMeasure()
+            state.body.closeMeasure()
             val wrong = measureDraft(BodyMetric.FAT to "999")
             state.openBodyMeasure(wrong)
             controller.saveMeasure(wrong)
@@ -174,7 +174,7 @@ class BodyControllerTest {
                 shown,
             )
             assertTrue(actions.saves.isEmpty())
-            assertNotNull(state.bodyMeasure)
+            assertNotNull(state.body.measure)
         }
     }
 
@@ -199,7 +199,7 @@ class BodyControllerTest {
             )
             controller.saveEntry(draft)
             advanceUntilIdle()
-            assertNull(state.bodyEntry)
+            assertNull(state.body.entry)
             assertEquals(AppScreen.Body, state.screen)
             assertEquals(listOf(messages.saved), shown)
             assertEquals(
@@ -233,9 +233,9 @@ class BodyControllerTest {
             secondState.openBodyMeasure(otherSheet)
             gate.complete(Unit)
             advanceUntilIdle()
-            assertNull(secondState.bodyEntry)
+            assertNull(secondState.body.entry)
             assertEquals(AppScreen.BodyComposition, secondState.screen)
-            assertSame(otherSheet, secondState.bodyMeasure)
+            assertSame(otherSheet, secondState.body.measure)
             assertEquals(listOf(messages.saved), secondShown)
         }
     }
@@ -274,10 +274,10 @@ class BodyControllerTest {
                 controller.saveMeasure(draft)
                 runCurrent()
                 assertEquals(1, actions.saves.size)
-                state.changeBodyMeasure(replacement)
+                state.body.changeMeasure(replacement)
                 gate.complete(Unit)
                 advanceUntilIdle()
-                assertSame(replacement, state.bodyMeasure)
+                assertSame(replacement, state.body.measure)
                 assertEquals(listOf(messages.saved), shown)
             }
         }
@@ -316,14 +316,14 @@ class BodyControllerTest {
                 controller.deleteMeasure(draft)
                 advanceUntilIdle()
                 assertEquals(listOf(BodyMetric.WEIGHT to day), actions.deletes)
-                assertNull(state.bodyMeasure)
+                assertNull(state.body.measure)
                 assertEquals(listOf(messages.deleted), shown)
                 if (expectPageClosed) {
                     assertEquals(AppScreen.BodyBasics, state.screen)
-                    assertNull(state.bodyMetric)
+                    assertNull(state.body.metric)
                 } else {
                     assertEquals(AppScreen.BodyMetric, state.screen)
-                    assertEquals(BodyMetric.WEIGHT, state.bodyMetric)
+                    assertEquals(BodyMetric.WEIGHT, state.body.metric)
                 }
             }
         }
@@ -360,12 +360,12 @@ class BodyControllerTest {
             advanceUntilIdle()
             assertTrue(actions.deletes.isEmpty())
             assertEquals(1, actions.saves.size)
-            assertSame(draft, state.bodyMeasure)
+            assertSame(draft, state.body.measure)
             assertTrue(shown.isEmpty())
             gate.complete(Unit)
             advanceUntilIdle()
             assertTrue(actions.deletes.isEmpty())
-            assertNull(state.bodyMeasure)
+            assertNull(state.body.measure)
             assertEquals(listOf(messages.saved), shown)
         }
     }
@@ -396,7 +396,7 @@ class BodyControllerTest {
             assertEquals(1, actions.saves.size)
             assertTrue(shown.isEmpty())
             assertEquals(AppScreen.BodyEntry, state.screen)
-            assertSame(draft, state.bodyEntry)
+            assertSame(draft, state.body.entry)
 
             actions.fail = false
             controller.saveEntry(draft)
@@ -405,7 +405,7 @@ class BodyControllerTest {
             assertEquals(2, actions.saves.size)
             assertEquals(listOf(messages.saved), shown)
             assertEquals(AppScreen.Body, state.screen)
-            assertNull(state.bodyEntry)
+            assertNull(state.body.entry)
         }
     }
 }

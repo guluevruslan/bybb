@@ -378,7 +378,7 @@ class BodyMetricScreenTest {
         h.clickRow("Вес")
         h.settle()
         assertEquals(AppScreen.BodyMetric, h.state.screen)
-        assertEquals(BodyMetric.WEIGHT, h.state.bodyMetric)
+        assertEquals(BodyMetric.WEIGHT, h.state.body.metric)
     }
 
     private fun saveState(state: AppState): Any? =
@@ -421,13 +421,13 @@ class BodyMetricScreenTest {
             openWeightPage(h)
             h.clickText("Год")
             h.settle()
-            assertEquals(BodyPeriod.YEAR, h.state.bodyPeriod)
+            assertEquals(BodyPeriod.YEAR, h.state.body.period)
             assertTrue(h.texts().any { it == "19 декабря, \u22124 кг за год" })
             assertTrue(h.chartNode().description().contains("72 кг"))
 
             h.clickText("Всё")
             h.settle()
-            assertEquals(BodyPeriod.ALL, h.state.bodyPeriod)
+            assertEquals(BodyPeriod.ALL, h.state.body.period)
             assertTrue(h.texts().any { it == "19 декабря, \u22127 кг за всё время" })
             assertTrue(h.chartNode().description().contains("75 кг"))
         } finally {
@@ -443,16 +443,16 @@ class BodyMetricScreenTest {
             assertTrue(h.texts().any { it == "19 декабря: 68 кг" })
 
             h.clickChart(0f)
-            assertEquals(border3m, h.state.bodyDay)
+            assertEquals(border3m, h.state.body.day)
             assertTrue(h.texts().any { it == "22 сентября: 71,4 кг" })
 
             val fraction = chartDayFraction(day18, border3m, day19)
             h.clickChart(fraction)
-            assertEquals(day18, h.state.bodyDay)
+            assertEquals(day18, h.state.body.day)
             assertTrue(h.texts().any { it == "18 декабря: 68,4 кг" })
 
             h.clickChart(1f)
-            assertEquals(day19, h.state.bodyDay)
+            assertEquals(day19, h.state.body.day)
             assertTrue(h.texts().any { it == "19 декабря: 68 кг" })
         } finally {
             h.scene.closeFrames()
@@ -466,7 +466,7 @@ class BodyMetricScreenTest {
             openWeightPage(h)
             h.clickText("Записать замер")
             h.settle()
-            assertNotNull(h.state.bodyMeasure)
+            assertNotNull(h.state.body.measure)
             assertTrue(h.texts().any { it == "Вес" })
             assertTrue(h.hasDescription("Дата: Сегодня"))
             assertEquals("68", h.scene.textFieldText("Вес"))
@@ -476,31 +476,31 @@ class BodyMetricScreenTest {
             h.clickNode(h.scene.nodeByDescription("Вес"))
             h.settle()
             h.insertTextAtCursor("Вес", "70")
-            assertEquals("70", h.state.bodyMeasure?.values?.get(BodyMetric.WEIGHT))
+            assertEquals("70", h.state.body.measure?.values?.get(BodyMetric.WEIGHT))
 
             // Minus and plus use the step of the metric.
             h.clickDescription("Вес: больше")
             h.settle()
-            assertEquals("70,1", h.state.bodyMeasure?.values?.get(BodyMetric.WEIGHT))
+            assertEquals("70,1", h.state.body.measure?.values?.get(BodyMetric.WEIGHT))
             h.clickDescription("Вес: меньше")
             h.settle()
             h.clickDescription("Вес: меньше")
             h.settle()
-            assertEquals("69,9", h.state.bodyMeasure?.values?.get(BodyMetric.WEIGHT))
+            assertEquals("69,9", h.state.body.measure?.values?.get(BodyMetric.WEIGHT))
 
             // The range borders hold.
             h.setTextFieldText("Вес", "400")
             h.clickDescription("Вес: больше")
             h.settle()
-            assertEquals("400", h.state.bodyMeasure?.values?.get(BodyMetric.WEIGHT))
+            assertEquals("400", h.state.body.measure?.values?.get(BodyMetric.WEIGHT))
             h.setTextFieldText("Вес", "20")
             h.clickDescription("Вес: меньше")
             h.settle()
-            assertEquals("20", h.state.bodyMeasure?.values?.get(BodyMetric.WEIGHT))
+            assertEquals("20", h.state.body.measure?.values?.get(BodyMetric.WEIGHT))
 
             h.setTextFieldText("Вес", "69,2")
             h.clickText("Сохранить")
-            h.waitUntil { h.actions.saved.isNotEmpty() && h.state.bodyMeasure == null }
+            h.waitUntil { h.actions.saved.isNotEmpty() && h.state.body.measure == null }
             h.settle()
             assertEquals(today, h.actions.saved.single().first)
             assertEquals(mapOf(BodyMetric.WEIGHT to 69_200), h.actions.saved.single().second)
@@ -522,7 +522,7 @@ class BodyMetricScreenTest {
             h.setTextFieldText("Вес", "")
             h.clickText("Сохранить")
             h.settle()
-            assertNotNull(h.state.bodyMeasure)
+            assertNotNull(h.state.body.measure)
             assertTrue(h.texts().any { it == "Введите число" })
             assertTrue(h.actions.saved.isEmpty())
 
@@ -530,7 +530,7 @@ class BodyMetricScreenTest {
             assertTrue(h.texts().any { it == "проверьте число" })
             h.clickText("Сохранить")
             h.settle()
-            assertNotNull(h.state.bodyMeasure)
+            assertNotNull(h.state.body.measure)
             assertTrue(h.texts().any { it == "Проверьте число" })
             assertTrue(h.actions.saved.isEmpty())
         } finally {
@@ -582,7 +582,7 @@ class BodyMetricScreenTest {
             assertEquals(TextRange(0, 2), h.selection("Вес"))
 
             h.insertTextAtCursor("Вес", "70")
-            assertEquals("70", h.state.bodyMeasure?.values?.get(BodyMetric.WEIGHT))
+            assertEquals("70", h.state.body.measure?.values?.get(BodyMetric.WEIGHT))
             assertEquals("70", h.scene.textFieldText("Вес"))
         } finally {
             h.scene.closeFrames()
@@ -598,14 +598,14 @@ class BodyMetricScreenTest {
             h.settle()
             h.clickDescription("Дата: Сегодня")
             h.settle()
-            assertTrue(h.state.bodyMeasure?.calendarOpen == true)
+            assertTrue(h.state.body.measure?.calendarOpen == true)
             assertTrue(h.texts().any { it == "Декабрь 2026" })
             assertTrue(h.hasDescription("19 декабря, есть замер"))
 
             h.clickDescription("19 декабря, есть замер")
             h.settle()
-            assertEquals(false, h.state.bodyMeasure?.calendarOpen)
-            assertEquals(day19, h.state.bodyMeasure?.day)
+            assertEquals(false, h.state.body.measure?.calendarOpen)
+            assertEquals(day19, h.state.body.measure?.day)
             assertTrue(h.hasDescription("Дата: 19 декабря"))
             assertEquals("68", h.scene.textFieldText("Вес"))
             assertTrue(h.texts().any { it == "18 декабря: 68,4" })
@@ -613,16 +613,16 @@ class BodyMetricScreenTest {
             // Back closes the date sheet first, then the sheet, then the page.
             h.clickDescription("Дата: 19 декабря")
             h.settle()
-            assertTrue(h.state.bodyMeasure?.calendarOpen == true)
+            assertTrue(h.state.body.measure?.calendarOpen == true)
             h.state.back()
             h.settle()
-            assertEquals(false, h.state.bodyMeasure?.calendarOpen)
-            assertNotNull(h.state.bodyMeasure)
+            assertEquals(false, h.state.body.measure?.calendarOpen)
+            assertNotNull(h.state.body.measure)
             assertEquals(AppScreen.BodyMetric, h.state.screen)
 
             h.state.back()
             h.settle()
-            assertNull(h.state.bodyMeasure)
+            assertNull(h.state.body.measure)
             assertEquals(AppScreen.BodyMetric, h.state.screen)
 
             h.state.back()
@@ -642,7 +642,7 @@ class BodyMetricScreenTest {
             h.clickRow("Вес")
             h.settle()
             assertEquals(AppScreen.BodyBasics, h.state.screen)
-            assertNotNull(h.state.bodyMeasure)
+            assertNotNull(h.state.body.measure)
             assertFalse(h.texts().any { it == "Записать замер" })
             assertEquals("", h.scene.textFieldText("Вес"))
 
@@ -652,7 +652,7 @@ class BodyMetricScreenTest {
 
             h.setTextFieldText("Вес", "70")
             h.clickText("Сохранить")
-            h.waitUntil { h.actions.saved.isNotEmpty() && h.state.bodyMeasure == null }
+            h.waitUntil { h.actions.saved.isNotEmpty() && h.state.body.measure == null }
             h.settle()
             assertEquals(today, h.actions.saved.single().first)
             assertEquals(mapOf(BodyMetric.WEIGHT to 70_000), h.actions.saved.single().second)
@@ -681,7 +681,7 @@ class BodyMetricScreenTest {
 
             h.setTextFieldText("Вес", "67,5")
             h.clickText("Сохранить")
-            h.waitUntil { h.actions.saved.isNotEmpty() && h.state.bodyMeasure == null }
+            h.waitUntil { h.actions.saved.isNotEmpty() && h.state.body.measure == null }
             h.settle()
             assertEquals(mapOf(BodyMetric.WEIGHT to 67_500), h.actions.saved.single().second)
             assertTrue(h.texts().any { it == "67,5" })
@@ -691,7 +691,7 @@ class BodyMetricScreenTest {
             h.clickRow("19 декабря")
             h.settle()
             h.clickText("Удалить замер")
-            h.waitUntil { h.actions.deleted.size == 1 && h.state.bodyMeasure == null }
+            h.waitUntil { h.actions.deleted.size == 1 && h.state.body.measure == null }
             h.settle()
             assertEquals(AppScreen.BodyMetric, h.state.screen)
             assertTrue(h.texts().any { it == "68,4" })
@@ -719,7 +719,7 @@ class BodyMetricScreenTest {
             h.clickRow("Бицепс")
             h.settle()
             assertEquals(AppScreen.BodyMetric, h.state.screen)
-            assertEquals(BodyMetric.BICEPS_RIGHT, h.state.bodyMetric)
+            assertEquals(BodyMetric.BICEPS_RIGHT, h.state.body.metric)
             assertTrue(h.texts().any { it == "Обхваты" })
             assertTrue(h.texts().any { it == "Бицепс" })
             assertTrue(h.texts().any { it == "29,5 / 29" })
@@ -740,7 +740,7 @@ class BodyMetricScreenTest {
             assertEquals("30", h.scene.textFieldText("Бицепс, правый"))
             h.setTextFieldText("Бицепс, левый", "28,5")
             h.clickText("Сохранить")
-            h.waitUntil { h.actions.saved.isNotEmpty() && h.state.bodyMeasure == null }
+            h.waitUntil { h.actions.saved.isNotEmpty() && h.state.body.measure == null }
             h.settle()
             assertEquals(
                 mapOf(BodyMetric.BICEPS_RIGHT to 300, BodyMetric.BICEPS_LEFT to 285),
@@ -772,7 +772,7 @@ class BodyMetricScreenTest {
             h.settle()
             assertTrue(h.texts().any { it == "Бицепс, 19 декабря" })
             h.clickText("Удалить замер")
-            h.waitUntil { h.actions.deleted.size == 1 && h.state.bodyMeasure == null }
+            h.waitUntil { h.actions.deleted.size == 1 && h.state.body.measure == null }
             h.settle()
             assertEquals(AppScreen.BodyMetric, h.state.screen)
             assertEquals(BodyMetric.BICEPS_RIGHT, h.actions.deleted.single().first)
@@ -804,7 +804,7 @@ class BodyMetricScreenTest {
             val yearChart = h.chartNode()
             assertTrue(yearChart.description().contains("72 кг"))
             h.clickChart(chartDayFraction(day18, yearDay, day19))
-            assertEquals(day18, h.state.bodyDay)
+            assertEquals(day18, h.state.body.day)
 
             h.clickText("Записать замер")
             h.settle()
@@ -815,7 +815,7 @@ class BodyMetricScreenTest {
             assertTrue(h.texts().any { it == "Ноябрь 2026" })
             h.clickDescription("15 ноября")
             h.settle()
-            assertEquals(LocalDate(2026, 11, 15), h.state.bodyMeasure?.day)
+            assertEquals(LocalDate(2026, 11, 15), h.state.body.measure?.day)
             assertEquals("71,4", h.scene.textFieldText("Вес"))
             h.setTextFieldText("Вес", "70")
             saved = assertNotNull(saveState(h.state))
@@ -825,10 +825,10 @@ class BodyMetricScreenTest {
 
         val restored = assertNotNull(AppState.Saver.restore(saved))
         assertEquals(AppScreen.BodyMetric, restored.screen)
-        assertEquals(BodyMetric.WEIGHT, restored.bodyMetric)
-        assertEquals(BodyPeriod.YEAR, restored.bodyPeriod)
-        assertEquals(day18, restored.bodyDay)
-        val draft = assertNotNull(restored.bodyMeasure)
+        assertEquals(BodyMetric.WEIGHT, restored.body.metric)
+        assertEquals(BodyPeriod.YEAR, restored.body.period)
+        assertEquals(day18, restored.body.day)
+        val draft = assertNotNull(restored.body.measure)
         assertEquals(LocalDate(2026, 11, 15), draft.day)
         assertEquals("70", draft.values[BodyMetric.WEIGHT])
         assertEquals("Home/Menu/Body/BodyBasics/BodyMetric:WEIGHT", restored.screenPaths.last())
@@ -840,7 +840,7 @@ class BodyMetricScreenTest {
             assertTrue(h2.hasDescription("Дата: 15 ноября"))
             h2.state.back()
             h2.settle()
-            assertNull(h2.state.bodyMeasure)
+            assertNull(h2.state.body.measure)
             assertTrue(h2.texts().any { it == "18 декабря: 68,4 кг" })
         } finally {
             h2.scene.closeFrames()
@@ -853,10 +853,10 @@ class BodyMetricScreenTest {
             ),
         )
         assertEquals(AppScreen.BodyBasics, older.screen)
-        assertNull(older.bodyMetric)
-        assertNull(older.bodyMeasure)
-        assertNull(older.bodyDay)
-        assertEquals(BodyPeriod.THREE_MONTHS, older.bodyPeriod)
+        assertNull(older.body.metric)
+        assertNull(older.body.measure)
+        assertNull(older.body.day)
+        assertEquals(BodyPeriod.THREE_MONTHS, older.body.period)
     }
 
     @Test
@@ -960,12 +960,12 @@ class BodyMetricScreenTest {
             h.clock.render(h.scene)
             h.clickText("Сохранить")
             h.clock.render(h.scene)
-            assertNotNull(h.state.bodyMeasure)
+            assertNotNull(h.state.body.measure)
             assertEquals(1, h.actions.calls.size)
             assertTrue(h.actions.saved.isEmpty())
 
             gate.complete(Unit)
-            h.waitUntil { h.actions.saved.size == 1 && h.state.bodyMeasure == null }
+            h.waitUntil { h.actions.saved.size == 1 && h.state.body.measure == null }
             h.settle()
             assertEquals(1, h.actions.calls.size)
             assertEquals(mapOf(BodyMetric.WEIGHT to 68_000), h.actions.saved.single().second)
@@ -987,14 +987,14 @@ class BodyMetricScreenTest {
             h.clickText("Сохранить")
             h.waitUntil { h.actions.calls.size == 1 }
             h.settle()
-            assertNotNull(h.state.bodyMeasure)
-            assertEquals("69,2", h.state.bodyMeasure?.values?.get(BodyMetric.WEIGHT))
+            assertNotNull(h.state.body.measure)
+            assertEquals("69,2", h.state.body.measure?.values?.get(BodyMetric.WEIGHT))
             assertEquals("69,2", h.scene.textFieldText("Вес"))
             assertTrue(h.texts().any { it == "Не удалось сохранить изменения" })
             assertTrue(h.actions.saved.isEmpty())
 
             h.clickText("Сохранить")
-            h.waitUntil { h.actions.saved.size == 1 && h.state.bodyMeasure == null }
+            h.waitUntil { h.actions.saved.size == 1 && h.state.body.measure == null }
             h.settle()
             assertEquals(2, h.actions.calls.size)
             assertEquals(mapOf(BodyMetric.WEIGHT to 69_200), h.actions.saved.single().second)
