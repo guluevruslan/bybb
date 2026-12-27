@@ -415,7 +415,7 @@ private fun restoreAppState(root: SavedValues): AppState {
         bodyMeasure = bodyMeasure,
         food = FoodState.restore(root.map("food")),
         info = root.enumOf<InfoTopic>("info"),
-        intake = IntakeState.restore(root.list("intake") ?: emptyList<Any?>()),
+        intake = IntakeState.restore(root.map("intake")),
         figure = form.string("figure")?.ifEmpty { null },
         pictureOpen = form.boolean("pictureOpen") ?: false,
     )

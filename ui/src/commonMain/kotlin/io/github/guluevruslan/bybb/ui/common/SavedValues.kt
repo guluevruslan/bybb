@@ -42,7 +42,7 @@ internal class SavedValues(private val map: Map<*, *>?) {
         if (parts.size != 2) return null
         val year = parts[0].toIntOrNull() ?: return null
         val month = parts[1].toIntOrNull() ?: return null
-        if (month !in 1..12) return null
+        if (year !in 1..9999 || month !in 1..12) return null
         return YearMonth(year, month)
     }
 

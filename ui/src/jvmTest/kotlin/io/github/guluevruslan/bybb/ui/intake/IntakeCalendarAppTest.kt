@@ -567,8 +567,9 @@ class IntakeCalendarAppTest {
         state.openIntakesDay(LocalDate(2026, 11, 18), today)
 
         val values = state.intake.saveValues()
-        assertEquals("2026-11", values[16])
-        assertEquals("2026-11-18", values[17])
+        val calendar = values["calendar"] as Map<*, *>
+        assertEquals("2026-11", calendar["month"])
+        assertEquals("2026-11-18", calendar["day"])
 
         val restored = roundTrip(state)
         assertEquals(AppScreen.Intakes, restored.screen)
@@ -587,7 +588,7 @@ class IntakeCalendarAppTest {
         assertNull(restored.intake.calendarMonth)
         assertNull(restored.intake.calendarDay)
 
-        val old = IntakeState.restore(IntakeState().saveValues().take(16))
+        val old = IntakeState.restore(IntakeState().saveValues() - "calendar")
         assertNull(old.calendarMonth)
         assertNull(old.calendarDay)
     }
@@ -996,12 +997,12 @@ class IntakeCalendarAppTest {
 
         state.openItemFromCalendar("i1")
         val values = state.saveValues()
-        assertEquals(true, values[23])
+        assertEquals(true, values["itemFromCalendar"])
         val restored = IntakeState.restore(values)
         assertTrue(restored.itemFromCalendar)
         assertFalse(restored.back())
 
-        val old = IntakeState.restore(values.dropLast(1))
+        val old = IntakeState.restore(values - "itemFromCalendar")
         assertFalse(old.itemFromCalendar)
         assertTrue(old.back())
         assertEquals(listOf(IntakePage.DAY), old.pages)

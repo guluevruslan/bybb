@@ -41,11 +41,12 @@ class IntakeListItemStateTest {
         ),
     )
 
-    private fun savedValues(state: IntakeState): List<*> {
+    private fun savedValues(state: IntakeState): Map<String, Any> {
         val saved = with(IntakeState.Saver) {
             with(SaverScope { true }) { save(state) }
         }
-        return assertNotNull(saved) as List<*>
+        @Suppress("UNCHECKED_CAST")
+        return assertNotNull(saved) as Map<String, Any>
     }
 
     @Test
@@ -230,13 +231,13 @@ class IntakeListItemStateTest {
     }
 
     @Test
-    fun oldSavedStateWithoutItemValuesStillOpens() {
+    fun missingItemKeysStillOpen() {
         val state = IntakeState()
         state.openList()
         state.openItem("i1")
         state.askDelete()
-        val values = savedValues(state)
-        val older = assertNotNull(IntakeState.Saver.restore(values.take(12)))
+        val values = savedValues(state).filterKeys { it != "itemMonth" && it != "itemAsk" }
+        val older = assertNotNull(IntakeState.Saver.restore(values))
         assertEquals(IntakePage.ITEM("i1"), older.page)
         assertEquals(
             listOf(IntakePage.DAY, IntakePage.LIST, IntakePage.ITEM("i1")),
@@ -245,7 +246,7 @@ class IntakeListItemStateTest {
         assertNull(older.itemMonth)
         assertNull(older.itemAsk)
 
-        val oldest = IntakeState.restore(listOf("2026-12-24", emptyList<Any>()))
+        val oldest = IntakeState.restore(mapOf("selectedDay" to "2026-12-24"))
         assertEquals(IntakePage.DAY, oldest.page)
         assertNull(oldest.itemMonth)
         assertNull(oldest.itemAsk)

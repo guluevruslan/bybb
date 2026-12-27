@@ -470,8 +470,12 @@ class IntakeSheetsTest {
         assertEquals("4", sheet.breakOn)
         assertEquals("6", sheet.breakOff)
         assertEquals(PeriodUnit.MONTH, sheet.breakUnit)
-        // An old list without the sheet values opens with closed sheets.
-        val old = assertNotNull(IntakeState.Saver.restore(state.saveValues().take(10)))
+        // A saved state without the sheet values opens with closed sheets.
+        val old = assertNotNull(
+            IntakeState.Saver.restore(
+                state.saveValues().filterKeys { it != "repeatSheet" && it != "courseSheet" },
+            ),
+        )
         assertNull(old.repeatSheet)
         assertNull(old.courseSheet)
 
@@ -498,8 +502,8 @@ class IntakeSheetsTest {
         assertEquals(today, course.start)
 
         // A corrupt sheet value restores as closed.
-        val values = restoredCourse.saveValues().toMutableList()
-        values[11] = arrayListOf<Any>("NOPE")
+        val values = HashMap(restoredCourse.saveValues())
+        values["courseSheet"] = arrayListOf<Any>("NOPE")
         val fallback = assertNotNull(IntakeState.Saver.restore(values))
         assertNull(fallback.courseSheet)
     }

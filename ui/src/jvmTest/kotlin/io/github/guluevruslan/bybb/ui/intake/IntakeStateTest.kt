@@ -230,11 +230,12 @@ class IntakeStateTest {
         ),
     )
 
-    private fun savedValues(state: IntakeState): List<*> {
+    private fun savedValues(state: IntakeState): Map<String, Any> {
         val saved = with(IntakeState.Saver) {
             with(SaverScope { true }) { save(state) }
         }
-        return assertNotNull(saved) as List<*>
+        @Suppress("UNCHECKED_CAST")
+        return assertNotNull(saved) as Map<String, Any>
     }
 
     @Test
@@ -408,18 +409,29 @@ class IntakeStateTest {
         assertNull(restored.editorMealId)
         restored.closeEditorTime()
 
-        // The old saved shape had one meal name instead of a list and no open meal sheet.
-        val saved = savedValues(state).toMutableList()
-        val oldDraft = (saved[5] as List<*>).toMutableList().also { it[3] = "AFTER" }
-        val oldInitial = (saved[6] as List<*>).toMutableList().also { it[3] = "BEFORE" }
-        saved[5] = oldDraft
-        saved[6] = oldInitial
-        val fallback = IntakeState.Saver.restore(saved.take(22))
+        // A missing or broken meal of a time reads as ANY.
+        val saved = savedValues(restored)
+        val editor = HashMap(saved["editor"] as Map<*, *>)
+        val times = (editor["times"] as List<*>).toMutableList()
+        val missingMeal = HashMap(times[0] as Map<*, *>).also { it.remove("meal") }
+        val unknownMeal = HashMap(times[1] as Map<*, *>).also { it["meal"] = "NOPE" }
+        times[0] = missingMeal
+        times[1] = unknownMeal
+        editor["times"] = times
+        val fallback = IntakeState.Saver.restore(HashMap(saved).also { it["editor"] = editor })
         assertNotNull(fallback)
-        assertNull(fallback.editorMealId)
         assertEquals(
             listOf(MealRelation.ANY, MealRelation.ANY),
             fallback.editor?.times?.map { it.meal },
+        )
+
+        val wrongType = HashMap(times[1] as Map<*, *>).also { it["meal"] = 42 }
+        times[1] = wrongType
+        editor["times"] = times
+        val withWrongType = IntakeState.Saver.restore(HashMap(saved).also { it["editor"] = editor })
+        assertEquals(
+            listOf(MealRelation.ANY, MealRelation.ANY),
+            assertNotNull(withWrongType).editor?.times?.map { it.meal },
         )
     }
 
@@ -490,8 +502,8 @@ class IntakeStateTest {
     }
 
     @Test
-    fun oldIntakeStateListOpensOnTheDay() {
-        val old = IntakeState.restore(listOf("2026-12-24", arrayListOf<Any>()))
+    fun missingKeysOpenOnTheDay() {
+        val old = IntakeState.restore(mapOf("selectedDay" to "2026-12-24"))
         assertEquals(IntakePage.DAY, old.page)
         assertEquals(listOf(IntakePage.DAY), old.pages)
         assertEquals("", old.addQuery)
@@ -504,7 +516,8 @@ class IntakeStateTest {
         state.openAdd()
         state.changeAddQuery("вит")
         state.openEditor(newIntakeDraft("Витамин D3", today))
-        val oldIntake = state.saveValues().take(2)
+        val oldIntake = state.saveValues()
+            .filterKeys { it == "selectedDay" || it == "sheet" }
         val restored = IntakeState.restore(oldIntake)
         assertEquals(IntakePage.DAY, restored.page)
         assertNull(restored.editor)
@@ -518,7 +531,9 @@ class IntakeStateTest {
             with(SaverScope { true }) { save(app) }
         }
         val savedMap = assertNotNull(saved) as Map<String, Any>
-        val olderMap = savedMap + ("intake" to app.intake.saveValues().take(2))
+        val olderIntake = app.intake.saveValues()
+            .filterKeys { it == "selectedDay" || it == "sheet" }
+        val olderMap = savedMap + ("intake" to olderIntake)
         val older = assertNotNull(AppState.Saver.restore(olderMap))
         assertEquals(AppScreen.Intakes, older.screen)
         assertEquals(IntakePage.DAY, older.intake.page)
