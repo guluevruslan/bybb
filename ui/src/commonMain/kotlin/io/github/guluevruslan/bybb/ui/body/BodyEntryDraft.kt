@@ -101,15 +101,15 @@ fun changeBodyEntryDay(
     val nextValues = mutableMapOf<BodyMetric, String>()
     val nextOpened = mutableMapOf<BodyMetric, String>()
     bodyPartMetrics(draft.part).forEach { metric ->
+        saved[metric]?.let { value ->
+            nextOpened[metric] = fieldText(value, metric, decimalSeparator, unit)
+        }
         if (metric in draft.touched) {
             val typed = draft.values[metric].orEmpty()
             if (typed.isNotEmpty()) nextValues[metric] = typed
-            draft.opened[metric]?.let { nextOpened[metric] = it }
         } else {
             saved[metric]?.let { value ->
-                val text = fieldText(value, metric, decimalSeparator, unit)
-                nextValues[metric] = text
-                nextOpened[metric] = text
+                nextValues[metric] = fieldText(value, metric, decimalSeparator, unit)
             }
         }
     }

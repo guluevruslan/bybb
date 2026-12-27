@@ -248,6 +248,76 @@ class BodyEntryDraftTest {
     }
 
     @Test
+    fun typedKilogramsBackToOldTextSurviveAChangeToAnotherDay(): Unit {
+        val dayRecords = listOf(
+            BodyRecord(BodyMetric.WEIGHT, earlier, 80_000),
+            BodyRecord(BodyMetric.WEIGHT, older, 82_000),
+        )
+        var draft = newBodyEntryDraft(BodyPart.BASIC, earlier, dayRecords, ',')
+        assertEquals("80", draft.values[BodyMetric.WEIGHT])
+        draft = bodyEntrySetText(draft, BodyMetric.WEIGHT, "81")
+        draft = bodyEntrySetText(draft, BodyMetric.WEIGHT, "80")
+
+        val moved = changeBodyEntryDay(draft, older, dayRecords, ',')
+        assertEquals("80", moved.values[BodyMetric.WEIGHT])
+        assertEquals("82", moved.opened[BodyMetric.WEIGHT])
+        assertTrue(bodyEntryDirty(moved))
+        assertEquals(80_000, bodyEntrySaveValues(moved)[BodyMetric.WEIGHT])
+    }
+
+    @Test
+    fun typedPoundsBackToOldTextKeepTheTypedGramsOnAnotherDay(): Unit {
+        val dayRecords = listOf(
+            BodyRecord(BodyMetric.WEIGHT, earlier, 80_000),
+            BodyRecord(BodyMetric.WEIGHT, older, 82_000),
+        )
+        var draft = newBodyEntryDraft(BodyPart.BASIC, earlier, dayRecords, ',', WeightUnit.LB)
+        assertEquals("176,4", draft.values[BodyMetric.WEIGHT])
+        draft = bodyEntrySetText(draft, BodyMetric.WEIGHT, "176,5")
+        draft = bodyEntrySetText(draft, BodyMetric.WEIGHT, "176,4")
+
+        val moved = changeBodyEntryDay(draft, older, dayRecords, ',', WeightUnit.LB)
+        assertEquals("176,4", moved.values[BodyMetric.WEIGHT])
+        assertEquals("180,8", moved.opened[BodyMetric.WEIGHT])
+        assertTrue(bodyEntryDirty(moved))
+        assertEquals(80_014, bodyEntrySaveValues(moved, WeightUnit.LB)[BodyMetric.WEIGHT])
+    }
+
+    @Test
+    fun typedValueSurvivesAChangeToADayWithoutRecord(): Unit {
+        val dayRecords = listOf(
+            BodyRecord(BodyMetric.WEIGHT, earlier, 80_000),
+            BodyRecord(BodyMetric.WEIGHT, older, 82_000),
+        )
+        var draft = newBodyEntryDraft(BodyPart.BASIC, earlier, dayRecords, ',')
+        draft = bodyEntrySetText(draft, BodyMetric.WEIGHT, "80")
+
+        val emptyDay = LocalDate(2026, 12, 17)
+        val moved = changeBodyEntryDay(draft, emptyDay, dayRecords, ',')
+        assertEquals("80", moved.values[BodyMetric.WEIGHT])
+        assertNull(moved.opened[BodyMetric.WEIGHT])
+        assertNull(moved.saved[BodyMetric.WEIGHT])
+        assertTrue(bodyEntryDirty(moved))
+        assertEquals(80_000, bodyEntrySaveValues(moved)[BodyMetric.WEIGHT])
+    }
+
+    @Test
+    fun touchedTextEqualToTheNewDaysTextKeepsItsStoredGrams(): Unit {
+        val dayRecords = listOf(
+            BodyRecord(BodyMetric.WEIGHT, earlier, 80_000),
+            BodyRecord(BodyMetric.WEIGHT, older, 82_000),
+        )
+        var draft = newBodyEntryDraft(BodyPart.BASIC, earlier, dayRecords, ',')
+        draft = bodyEntrySetText(draft, BodyMetric.WEIGHT, "82")
+
+        val moved = changeBodyEntryDay(draft, older, dayRecords, ',')
+        assertEquals("82", moved.values[BodyMetric.WEIGHT])
+        assertEquals("82", moved.opened[BodyMetric.WEIGHT])
+        assertFalse(bodyEntryDirty(moved))
+        assertEquals(82_000, bodyEntrySaveValues(moved)[BodyMetric.WEIGHT])
+    }
+
+    @Test
     fun markedDaysAndPreviousValuesUseOnlyThePart(): Unit {
         assertEquals(setOf(earlier, older), bodyMarkedDays(records, BodyPart.GIRTH))
         assertEquals(
