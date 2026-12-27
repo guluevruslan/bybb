@@ -148,7 +148,7 @@ mailbox made by the user, never a personal one.
 **Notification settings** (user, 26 December 2026): the page Settings, App, Notifications groups all notifications, so that a person can switch off
 workouts and keep supplements. The groups are collapsible (user): a heading with a main switch and a state ("1 of 2 on"), inside a switch for each kind.
 A group that is off remembers its kinds.
-- Workouts have only two kinds (user): workout reminders, and during a workout (rest, timer, activity plan). Supplements and vitamins: time to take, start and end of a course.
+- Workouts have only two kinds (user): workout reminders, and during a workout (rest, timer, activity plan). Supplements and vitamins: time to take, first and last day of intake (the word "course" is not used in the interface: it sounds medical, user 27 December 2026).
 - "Time to take" is on by default. "Repeat until marked" is not a notification of its own but a mode of it (user): once, or repeated with an
   interval. The mode in the settings applies to all items; an item can have its own mode on its reminders page.
 - "During a workout" switched off removes both the countdown notification and the signals; the countdown on the screen stays.
