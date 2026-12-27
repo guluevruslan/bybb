@@ -15,7 +15,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
-import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 
@@ -226,11 +225,6 @@ class WorkoutSignalsTest {
             .setDriver(BundledSQLiteDriver())
             .build()
 
-    private fun openFile(path: String): BybbDatabase =
-        Room.databaseBuilder<BybbDatabase>(name = path)
-            .setDriver(BundledSQLiteDriver())
-            .build()
-
     @Test
     fun lastLoggedItemTracksGreatestLoggedAtAndTieByPosition() = runTest {
         val db = openDb()
@@ -323,28 +317,6 @@ class WorkoutSignalsTest {
             assertEquals(exercise.id, repo.running.first()?.lastLoggedItemId)
         } finally {
             db.close()
-        }
-    }
-
-    @Test
-    fun notificationsAskedSurvivesReopenedDatabase() = runTest {
-        val path = "/tmp/bybb-t49-${Uuid.random()}.db"
-        var first = openFile(path)
-        try {
-            val repo = SettingRepository(first)
-            assertEquals(false, repo.notificationsAsked.first())
-            repo.setNotificationsAsked()
-            assertEquals(true, repo.notificationsAsked.first())
-            assertEquals("1", first.deviceSettingDao().value("notifications_asked"))
-        } finally {
-            first.close()
-        }
-        val second = openFile(path)
-        try {
-            assertEquals(true, SettingRepository(second).notificationsAsked.first())
-        } finally {
-            second.close()
-            java.io.File(path).delete()
         }
     }
 }

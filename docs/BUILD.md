@@ -2,6 +2,18 @@
 
 CI builds every push and produces `app-debug.apk` as an artifact.
 
+## iOS check
+
+The workflow `iOS` runs separately from the Android build, on a macOS runner. It
+compiles `core`, `data` and `ui` for `iosArm64` and `iosSimulatorArm64` and runs
+the common tests of `core` and `data` on the iOS simulator. It needs no signing,
+no Apple account and no app shell yet.
+
+The iOS targets exist only when Gradle gets `-Pios=true`; the workflow sets it
+and caches `~/.konan`. Without the property the default build has no iOS target,
+task or Kotlin/Native download, so builds on Linux work as before. Kotlin/Native
+cannot run on Linux ARM64, so the iOS check never runs on the development machine.
+
 ## Test signing key
 
 Without a test key every run signs the debug APK with a new debug key, so a new

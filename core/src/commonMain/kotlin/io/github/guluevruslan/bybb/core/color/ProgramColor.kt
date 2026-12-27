@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.core.color
 
+import kotlin.jvm.JvmInline
 import kotlin.math.pow
 
 /**
