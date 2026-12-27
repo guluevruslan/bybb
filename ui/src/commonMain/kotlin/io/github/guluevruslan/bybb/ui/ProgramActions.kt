@@ -15,7 +15,7 @@ interface ProgramActions {
         color: ProgramColor,
         change: (List<ProgramItem>) -> List<ProgramItem>,
     )
-    suspend fun setFigure(id: String, figure: String?) {}
+    suspend fun setFigure(id: String, figure: String?)
     suspend fun setSchedule(id: String, schedule: Schedule?)
     suspend fun setNotifyDuring(id: String, notifyDuring: Boolean?)
     suspend fun copy(id: String, name: String): String

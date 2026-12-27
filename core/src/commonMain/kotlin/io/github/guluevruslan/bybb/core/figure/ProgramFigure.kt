@@ -8,13 +8,19 @@ import io.github.guluevruslan.bybb.core.model.MuscleGroup
 
 /**
  * The figure of a program: a known chosen key wins, an unknown or missing key
- * falls back to the first exercise that has a figure.
+ * falls back to the first exercise that has a figure. With no exercises at all
+ * the automatic figure is [whenEmpty]; an empty list of moves means no exercises.
  */
-fun programFigure(choice: String?, moves: List<FigureMove?>): FigureMove {
+fun programFigure(
+    choice: String?,
+    moves: List<FigureMove?>,
+    whenEmpty: FigureMove = FigureMove.NONE,
+): FigureMove {
     if (choice != null) {
         val chosen = FigureMove.byKey(choice)
         if (chosen != FigureMove.NONE) return chosen
     }
+    if (moves.isEmpty()) return whenEmpty
     return firstFigureMove(moves)
 }
 

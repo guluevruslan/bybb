@@ -51,6 +51,31 @@ class ProgramFigureTest {
     }
 
     @Test
+    fun formEmptyFigureIsUsedOnlyWithNoExercisesAtAll() {
+        assertEquals(
+            FigureMove.PRESS,
+            programFigure(null, emptyList(), whenEmpty = FigureMove.PRESS),
+        )
+        assertEquals(
+            FigureMove.CURL,
+            programFigure("curl", emptyList(), whenEmpty = FigureMove.PRESS),
+        )
+        assertEquals(
+            FigureMove.PRESS,
+            programFigure("unknown", emptyList(), whenEmpty = FigureMove.PRESS),
+        )
+        assertEquals(
+            FigureMove.NONE,
+            programFigure(null, listOf(FigureMove.NONE), whenEmpty = FigureMove.PRESS),
+        )
+        assertEquals(
+            FigureMove.NONE,
+            programFigure(null, listOf(null), whenEmpty = FigureMove.PRESS),
+        )
+        assertEquals(FigureMove.NONE, programFigure(null, emptyList()))
+    }
+
+    @Test
     fun groupsListEveryCatalogueFigureOnceInPickerOrder() {
         val groups = programFigureGroups()
         val keys = groups.map { it.key }

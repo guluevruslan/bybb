@@ -38,7 +38,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.new_program
 import io.github.guluevruslan.bybb.ui.generated.resources.reorder_tap_hint
 import io.github.guluevruslan.bybb.ui.generated.resources.schedule_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
-import io.github.guluevruslan.bybb.core.figure.firstFigureMove
 import io.github.guluevruslan.bybb.core.figure.programFigure
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.compose.resources.stringResource
@@ -66,7 +65,8 @@ fun NewProgramScreen(
 ) {
     val scrollState = rememberScrollState()
     var viewport by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val automatic = firstFigureMove(state.items.map { it.move })
+    val moves = state.items.map { it.move }
+    val automatic = programFigure(null, moves, whenEmpty = FigureMove.PRESS)
     ProgramFormScaffold(
         headerTitle = stringResource(Res.string.title_workouts),
         onBack = onBack,
@@ -108,7 +108,7 @@ fun NewProgramScreen(
                 name = state.name,
                 onName = onName,
                 color = state.color,
-                move = programFigure(state.figure, state.items.map { it.move }),
+                move = programFigure(state.figure, moves, whenEmpty = FigureMove.PRESS),
                 onPicture = { onPictureOpen(true) },
             )
             ProgramColorBlock(

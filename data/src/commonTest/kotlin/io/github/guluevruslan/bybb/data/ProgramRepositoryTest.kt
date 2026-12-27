@@ -1131,13 +1131,9 @@ class ProgramRepositoryTest {
 
             // An unknown key from a newer version reads as automatic and stays
             // until another picture is chosen.
-            repository.edit(
-                chosenId,
-                "Chosen",
-                color,
-                repository.program(chosenId).first()!!.items,
-                figure = "future_move",
-            )
+            repository.setFigure(chosenId, "future_move")
+            assertEquals("future_move", repository.program(chosenId).first()?.figure)
+            repository.edit(chosenId, "Chosen", color, repository.program(chosenId).first()!!.items)
             assertEquals("future_move", repository.program(chosenId).first()?.figure)
             repository.rename(chosenId, "Renamed", color)
             assertEquals("future_move", repository.program(chosenId).first()?.figure)
@@ -1147,6 +1143,33 @@ class ProgramRepositoryTest {
             assertEquals("future_move", repository.program(chosenId).first()?.figure)
             repository.setFigure(chosenId, "squat")
             assertEquals("squat", repository.program(chosenId).first()?.figure)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun editAndChangeKeepTheChosenFigure() = runTest {
+        val db = open()
+        try {
+            val repository = ProgramRepository(db)
+            val color = ProgramColor(0x1F3FD6)
+            val id = repository.create(
+                NewProgram(
+                    name = "Legs",
+                    color = color,
+                    schedule = null,
+                    items = listOf(item(exerciseId = "squat")),
+                    figure = "curl",
+                ),
+            )
+            val items = repository.program(id).first()!!.items
+            repository.edit(id, "Legs edited", color, items)
+            assertEquals("curl", repository.program(id).first()?.figure)
+            repository.change(id, "Legs changed", color) { it }
+            assertEquals("curl", repository.program(id).first()?.figure)
+            repository.changeItems(id) { it }
+            assertEquals("curl", repository.program(id).first()?.figure)
         } finally {
             db.close()
         }

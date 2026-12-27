@@ -259,7 +259,6 @@ import io.github.guluevruslan.bybb.ui.food.foodActionsFor
 import io.github.guluevruslan.bybb.ui.food.rememberCalendarKind
 import io.github.guluevruslan.bybb.ui.home.HomeScreen
 import io.github.guluevruslan.bybb.ui.home.figureMove
-import io.github.guluevruslan.bybb.ui.home.firstFigureMove
 import io.github.guluevruslan.bybb.core.figure.programFigure
 import io.github.guluevruslan.bybb.ui.home.formatDate
 import io.github.guluevruslan.bybb.ui.home.homeState
@@ -2442,7 +2441,7 @@ fun BybbApp(
                             notificationsEnabled = notificationsEnabled,
                             onNotifyDuring = ::changeNotifyDuring,
                             onOpenNotificationSettings = state::openSettingsNotifications,
-                            modifier = if (state.sheet != null || state.notificationsSheet || state.pictureOpen) {
+                            modifier = if (state.sheet != null || state.notificationsSheet) {
                                 Modifier.clearAndSetSemantics {}
                             } else {
                                 Modifier
@@ -2455,10 +2454,12 @@ fun BybbApp(
                             val editState = EditProgramState(
                                 name = state.name,
                                 color = state.color,
-                                move = firstFigureMove(
+                                move = programFigure(
+                                    null,
                                     state.items.map { draft ->
                                         library.byId(draft.exerciseId)?.let { figureMove(it.move) }
                                     },
+                                    whenEmpty = FigureMove.PRESS,
                                 ),
                                 items = state.items.mapNotNull { draft ->
                                     val entry = library.byId(draft.exerciseId) ?: return@mapNotNull null
@@ -2523,7 +2524,7 @@ fun BybbApp(
                                 notificationsEnabled = notificationsEnabled,
                                 onNotifyDuring = ::changeNotifyDuring,
                                 onOpenNotificationSettings = state::openSettingsNotifications,
-                                modifier = if (state.sheet != null || state.notificationsSheet || state.pictureOpen) {
+                                modifier = if (state.sheet != null || state.notificationsSheet) {
                                     Modifier.clearAndSetSemantics {}
                                 } else {
                                     Modifier

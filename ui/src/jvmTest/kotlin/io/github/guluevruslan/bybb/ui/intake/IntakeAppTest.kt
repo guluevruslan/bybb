@@ -187,6 +187,7 @@ class IntakeAppTest {
             color: ProgramColor,
             change: (List<ProgramItem>) -> List<ProgramItem>,
         ) = error("Not used")
+        override suspend fun setFigure(id: String, figure: String?) = Unit
         override suspend fun setNotifyDuring(id: String, notifyDuring: Boolean?) = Unit
         override suspend fun setSchedule(id: String, schedule: Schedule?) = error("Not used")
         override suspend fun copy(id: String, name: String): String = error("Not used")

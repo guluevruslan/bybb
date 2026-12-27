@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -76,6 +77,7 @@ import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.floor
 
 private fun ProgramColor.toSheetColor(): Color = Color(0xFF000000L or rgb.toLong())
 
@@ -92,7 +94,6 @@ internal fun ProgramPictureSheet(
     val dark = colors == DarkBybbColors
     val language = Locale.current.language
     val bigFont = LocalDensity.current.fontScale > 1.1f
-    val columns = if (bigFont) 2 else 3
     val groups = remember { programFigureGroups() }
     val palette = coreFigureColors(color)
     val figureColors = FigureColors(
@@ -123,43 +124,50 @@ internal fun ProgramPictureSheet(
                 title = stringResource(Res.string.picture_title),
                 onBack = onBack,
             )
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item(key = "auto", span = { GridItemSpan(maxLineSpan) }) {
-                    AutomaticTile(
-                        move = automatic,
-                        selected = automaticSelected,
-                        tileColor = tileColor,
-                        figureColors = figureColors,
-                        onClick = { onSelect(null) },
-                    )
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val columns = if (bigFont) {
+                    maxOf(2, floor(maxWidth.value / 170f).toInt())
+                } else {
+                    maxOf(3, floor(maxWidth.value / 130f).toInt())
                 }
-                groups.forEach { group ->
-                    item(
-                        key = "heading-${group.key}",
-                        span = { GridItemSpan(maxLineSpan) },
-                    ) {
-                        GroupHeading(group.key)
-                    }
-                    items(
-                        items = group.options,
-                        key = { option -> "figure-${option.move.key}" },
-                    ) { option ->
-                        FigureTile(
-                            option = option,
-                            name = option.exercise.name(language),
-                            selected = selectedMove == option.move,
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(columns),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item(key = "auto", span = { GridItemSpan(maxLineSpan) }) {
+                        AutomaticTile(
+                            move = automatic,
+                            selected = automaticSelected,
                             tileColor = tileColor,
                             figureColors = figureColors,
-                            onClick = { onSelect(option.move.key) },
+                            onClick = { onSelect(null) },
                         )
+                    }
+                    groups.forEach { group ->
+                        item(
+                            key = "heading-${group.key}",
+                            span = { GridItemSpan(maxLineSpan) },
+                        ) {
+                            GroupHeading(group.key)
+                        }
+                        items(
+                            items = group.options,
+                            key = { option -> "figure-${option.move.key}" },
+                        ) { option ->
+                            FigureTile(
+                                option = option,
+                                name = option.exercise.name(language),
+                                selected = selectedMove == option.move,
+                                tileColor = tileColor,
+                                figureColors = figureColors,
+                                onClick = { onSelect(option.move.key) },
+                            )
+                        }
                     }
                 }
             }

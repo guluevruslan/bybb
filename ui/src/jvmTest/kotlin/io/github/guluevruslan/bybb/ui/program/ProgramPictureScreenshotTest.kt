@@ -91,6 +91,7 @@ class ProgramPictureScreenshotTest {
             TestScreen.NARROW,
             TestScreen.BIG_FONT,
             TestScreen.NORMAL_DARK,
+            TestScreen.LANDSCAPE,
         ),
     ) {
         Form(state(figure = "row", pictureOpen = true))

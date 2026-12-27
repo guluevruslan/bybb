@@ -105,11 +105,10 @@ class ProgramRepository(
         name: String,
         color: ProgramColor,
         items: List<ProgramItem>,
-        figure: String? = null,
     ) {
         val cleaned = cleanName(name)
         val entities = items.map { it.toEntity(id) }
-        programDao.edit(id, cleaned, color.rgb, entities, figure) { newId() }
+        programDao.edit(id, cleaned, color.rgb, entities) { newId() }
     }
 
     suspend fun changeItems(id: String, change: (List<ProgramItem>) -> List<ProgramItem>) {
