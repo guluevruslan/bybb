@@ -197,6 +197,7 @@ import io.github.guluevruslan.bybb.ui.item.toProgramItem
 import io.github.guluevruslan.bybb.ui.item.withDraft
 import io.github.guluevruslan.bybb.ui.item.withDrafts
 import io.github.guluevruslan.bybb.ui.item.without
+import io.github.guluevruslan.bybb.ui.log.LogController
 import io.github.guluevruslan.bybb.ui.log.LogPage
 import io.github.guluevruslan.bybb.ui.log.LogSession
 import io.github.guluevruslan.bybb.ui.log.PendingWorkout
@@ -938,6 +939,16 @@ fun BybbApp(
                 lastEntryMessage = { currentPastLastEntry },
                 showMessage = { text -> currentPastShowMessage(text) },
                 unit = { currentPastUnit },
+            )
+        }
+        val currentLogActions by rememberUpdatedState(workoutActions)
+        val logController = remember(state, pendingWorkout, writeRunner) {
+            LogController(
+                state = state,
+                pending = pendingWorkout,
+                actions = { currentLogActions },
+                writer = writeRunner,
+                busy = logBusy,
             )
         }
 
@@ -2007,12 +2018,12 @@ fun BybbApp(
                                 localeLanguage = localeLanguage,
                                 today = today,
                                 extendSeconds = appSettings.extendSeconds,
-                                logBusy = logBusy,
                                 restBusy = restBusy,
                                 scope = scope,
                                 writes = writes,
                                 writeRunner = writeRunner,
                                 workoutActions = workoutActions,
+                                controller = logController,
                                 saveChangesFailed = saveChangesFailed,
                                 showMessage = showMessage,
                                 now = now,
