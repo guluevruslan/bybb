@@ -22,6 +22,7 @@ import io.github.guluevruslan.bybb.data.backup.JcaBackupFiles
 import io.github.guluevruslan.bybb.data.openDatabase
 import io.github.guluevruslan.bybb.data.openDatabaseFile
 import io.github.guluevruslan.bybb.data.retry.retryOnFailure
+import io.github.guluevruslan.bybb.ui.backup.BackupOrphan
 import io.github.guluevruslan.bybb.ui.food.trainingDaysRule
 import java.io.File
 import kotlin.time.Clock
@@ -29,6 +30,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -107,6 +109,12 @@ class BybbApplication : Application() {
      */
     @Volatile
     var pendingBackupSave: ByteArray? = null
+
+    /**
+     * Results of restores that ended while no screen was waiting for them, so
+     * that the new activity after a recreation still shows the end message.
+     */
+    val restoreOrphans = Channel<BackupOrphan>(Channel.UNLIMITED)
 
     val reminders: Reminders by lazy { Reminders(this) }
 

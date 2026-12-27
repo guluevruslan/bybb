@@ -18,11 +18,13 @@ import io.github.guluevruslan.bybb.ui.backup.BackupOrphan
 import io.github.guluevruslan.bybb.ui.backup.BackupPickResult
 import io.github.guluevruslan.bybb.ui.backup.BackupSaveResult
 import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,7 +43,10 @@ class AndroidBackupActions(
 
     private val orphanChannel = Channel<BackupOrphan>(Channel.UNLIMITED)
 
-    override val orphans: Flow<BackupOrphan> = orphanChannel.receiveAsFlow()
+    override val orphans: Flow<BackupOrphan> = merge(
+        orphanChannel.receiveAsFlow(),
+        app.restoreOrphans.receiveAsFlow(),
+    )
 
     private val createDocument = activity.registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -104,11 +109,59 @@ class AndroidBackupActions(
         app.backups.open(bytes, password)
 
     override suspend fun restore(handle: BackupHandle) {
-        app.scope.async {
-            app.backups.restore(handle)
-            app.reminders.check()
-            app.intakeReminders.check()
-        }.await()
+        val handover = RestoreHandover()
+        val outcome = CompletableDeferred<Boolean>()
+        app.scope.launch {
+            val restored = try {
+                app.backups.restore(handle)
+                true
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                false
+            }
+            if (restored) {
+                try {
+                    app.backups.discard(handle)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // The snapshot folder is cleaned up on the next start.
+                }
+                try {
+                    app.reminders.check()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // A failing reminder check does not undo a finished restore.
+                }
+                try {
+                    app.intakeReminders.check()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // A failing reminder check does not undo a finished restore.
+                }
+            }
+            val orphan = if (restored) BackupOrphan.Restored else BackupOrphan.RestoreFailed
+            if (handover.finishForCaller()) {
+                outcome.complete(restored)
+            } else {
+                app.restoreOrphans.send(orphan)
+            }
+        }
+        val restored = try {
+            outcome.await()
+        } catch (error: CancellationException) {
+            if (!handover.cancelCaller()) {
+                val finished = withContext(NonCancellable) { outcome.await() }
+                app.restoreOrphans.send(
+                    if (finished) BackupOrphan.Restored else BackupOrphan.RestoreFailed,
+                )
+            }
+            throw error
+        }
+        if (!restored) error("The backup could not be restored")
     }
 
     override suspend fun discard(handle: BackupHandle) {

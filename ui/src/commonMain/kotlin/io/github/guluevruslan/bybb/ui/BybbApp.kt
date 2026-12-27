@@ -869,6 +869,8 @@ fun BybbApp(
                     BackupOrphan.Saved -> backupFlow.resumeSave(saved = true)
                     BackupOrphan.SaveFailed -> backupFlow.resumeSave(saved = false)
                     is BackupOrphan.PickResult -> backupFlow.resumePick(orphan.result)
+                    BackupOrphan.Restored -> backupFlow.resumeRestore(restored = true)
+                    BackupOrphan.RestoreFailed -> backupFlow.resumeRestore(restored = false)
                 }
             }
         }
