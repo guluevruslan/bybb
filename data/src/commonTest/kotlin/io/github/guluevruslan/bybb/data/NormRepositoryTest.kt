@@ -57,6 +57,11 @@ class NormRepositoryTest {
             val lists = repo.mealLists.first()
             assertEquals(listOf("Main 2", "Light"), lists.map { it.name })
             assertEquals(listOf("Breakfast", "Dinner"), lists.first().meals)
+            val items = db.normDao().allMealItems().first().filter { it.mealListId == first }
+            assertEquals(listOf("BREAKFAST", "DINNER"), items.map { it.kind })
+            val typed = repo.saveMealList(MealList(id = "", name = "Typed", meals = listOf("Brunch")))
+            val typedItems = db.normDao().allMealItems().first().filter { it.mealListId == typed }
+            assertEquals(listOf<String?>(null), typedItems.map { it.kind })
             assertFailsWith<IllegalArgumentException> {
                 repo.saveMealList(MealList(id = "", name = "Bad", meals = listOf("A", "a")))
             }
@@ -81,6 +86,10 @@ class NormRepositoryTest {
             assertNull(repo.mode.first())
 
             repo.setPlainMeals(listOf(" Breakfast ", "Lunch", "", "Lunch"))
+            assertEquals(listOf("Breakfast", "Lunch"), repo.plainMeals.first())
+            // The plain meal list is hidden from the meal lists and cannot be deleted.
+            assertTrue(repo.mealLists.first().isEmpty())
+            assertFailsWith<IllegalArgumentException> { repo.deleteMealList("plain") }
             assertEquals(listOf("Breakfast", "Lunch"), repo.plainMeals.first())
             repo.setPlainMeals(emptyList())
             assertTrue(repo.plainMeals.first().isEmpty())
@@ -242,6 +251,7 @@ class NormRepositoryTest {
 
             assertTrue(repo.deleteMealList(other).isEmpty())
             assertEquals(listOf("Main"), repo.mealLists.first().map { it.name })
+            assertTrue(db.normDao().allMealItems().first().none { it.mealListId == other })
         } finally {
             db.close()
         }
@@ -263,7 +273,13 @@ class NormRepositoryTest {
             )
             food.setChoice(yesterday, DayChoice.Norm(id))
             food.setChoice(today, DayChoice.Norm(id))
-            db.foodDao().putDayRow(FoodDayEntity(day = tomorrow.toEpochDays().toInt(), choice = id))
+            db.foodDao().putDayRow(
+                FoodDayEntity(
+                    day = tomorrow.toEpochDays().toInt(),
+                    choice = "NORM",
+                    normId = id,
+                ),
+            )
 
             repo.deleteNorm(id)
 
@@ -469,7 +485,13 @@ class NormRepositoryTest {
                 days = NormDays.None,
             )
             food.add(yesterday, "Breakfast", entry)
-            db.foodDao().putDayRow(FoodDayEntity(day = yesterday.toEpochDays().toInt(), choice = other))
+            db.foodDao().putDayRow(
+                FoodDayEntity(
+                    day = yesterday.toEpochDays().toInt(),
+                    choice = "NORM",
+                    normId = other,
+                ),
+            )
 
             repo.freezePastDays()
 

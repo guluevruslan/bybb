@@ -29,6 +29,11 @@ internal enum class NormRule {
     NONE,
 }
 
+/** The id of the meal list that holds the plain mode meals; it is hidden from the list of meal lists. */
+internal const val PLAIN_MEAL_LIST_ID = "plain"
+
+internal const val PLAIN_MEAL_LIST_NAME = "Plain meals"
+
 @Entity(
     tableName = "food_norm",
     foreignKeys = [
@@ -46,15 +51,15 @@ data class FoodNormEntity(
     @PrimaryKey val id: String,
     val name: String,
     val color: Int,
-    val protein: Int,
-    val fat: Int,
-    val carbs: Int,
+    @ColumnInfo(name = "protein_g") val proteinG: Int,
+    @ColumnInfo(name = "fat_g") val fatG: Int,
+    @ColumnInfo(name = "carbs_g") val carbsG: Int,
     @ColumnInfo(name = "meal_list_id") val mealListId: String,
     val rule: String,
     val weekdays: Int = 0,
     val training: Boolean = false,
     val rest: Boolean = false,
-    val taken: Long,
+    val priority: Long,
     val position: Int,
 )
 
@@ -79,7 +84,6 @@ data class FoodNormDateEntity(
 data class MealListEntity(
     @PrimaryKey val id: String,
     val name: String,
-    val meals: String,
     val position: Int,
 )
 
@@ -127,7 +131,7 @@ internal fun FoodNormEntity.toDays(dates: List<LocalDate>): NormDays? = when (ru
 /** The stored norm, or null when the row is broken. */
 internal fun FoodNormEntity.toNorm(dates: List<LocalDate>): Norm? {
     val days = toDays(dates) ?: return null
-    val macros = runCatching { Macros(protein, fat, carbs) }.getOrNull() ?: return null
+    val macros = runCatching { Macros(proteinG, fatG, carbsG) }.getOrNull() ?: return null
     return Norm(
         id = id,
         name = name,
@@ -135,32 +139,37 @@ internal fun FoodNormEntity.toNorm(dates: List<LocalDate>): Norm? {
         macros = macros,
         mealListId = mealListId,
         days = days,
-        taken = taken,
+        taken = priority,
     )
 }
 
 internal fun FoodNormDateEntity.toLocalDate(): LocalDate = LocalDate.fromEpochDays(day)
 
 internal fun FoodNormEntity.toSavedNormOrNull(): SavedNorm? {
-    val macros = runCatching { Macros(protein, fat, carbs) }.getOrNull() ?: return null
+    val macros = runCatching { Macros(proteinG, fatG, carbsG) }.getOrNull() ?: return null
     return SavedNorm(name = name, color = color, macros = macros)
 }
 
 internal const val CHOICE_NONE = "NONE"
+internal const val CHOICE_NORM = "NORM"
 
-internal fun choiceFromStored(raw: String?): DayChoice? = when (raw) {
+/** The stored choice of a day: the flag column decides, the norm id is in its own column. */
+internal fun choiceFromRow(choice: String?, normId: String?): DayChoice? = when (choice) {
     null -> null
     CHOICE_NONE -> DayChoice.WithoutNorm
-    else -> DayChoice.Norm(raw)
+    CHOICE_NORM -> normId?.let { DayChoice.Norm(it) }
+    else -> null
 }
 
-internal fun choiceToStored(choice: DayChoice?): String? = when (choice) {
-    null -> null
-    DayChoice.WithoutNorm -> CHOICE_NONE
-    is DayChoice.Norm -> choice.id
+/** The values of the choice columns for [choice]. */
+internal fun choiceColumns(choice: DayChoice?): Pair<String?, String?> = when (choice) {
+    null -> null to null
+    DayChoice.WithoutNorm -> CHOICE_NONE to null
+    is DayChoice.Norm -> CHOICE_NORM to choice.id
 }
 
-internal fun MealListEntity.toMealList(): MealList? {
-    val names = linesToList(meals) ?: return null
+internal fun MealListEntity.toMealList(items: List<MealListItemEntity>): MealList? {
+    if (items.isEmpty()) return null
+    val names = items.map { it.name }
     return runCatching { MealList(id = id, name = name, meals = names) }.getOrNull()
 }

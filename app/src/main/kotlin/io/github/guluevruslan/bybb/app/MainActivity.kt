@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
     private var startProgramId by mutableStateOf<String?>(null)
     private var openIntakesDay by mutableStateOf<LocalDate?>(null)
     private var signalJob: Job? = null
+    private var notificationRequestJob: Job? = null
     private val backupActions: AndroidBackupActions by lazy {
         AndroidBackupActions(this, application as BybbApplication)
     }
@@ -716,12 +717,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestNotificationPermission() {
+        if (notificationRequestJob?.isActive == true) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val enabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
             if (hasNotificationsPermission() && enabled) return
             if (!hasNotificationsPermission()) {
                 val app = application as BybbApplication
-                lifecycleScope.launch {
+                notificationRequestJob = lifecycleScope.launch {
                     val requested = app.settings.notificationPermissionRequested()
                     val canAsk = !requested ||
                         shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)

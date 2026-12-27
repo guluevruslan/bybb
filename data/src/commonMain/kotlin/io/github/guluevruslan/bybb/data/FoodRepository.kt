@@ -7,6 +7,7 @@ import io.github.guluevruslan.bybb.core.food.FoodLimits
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.FoodTotals
 import io.github.guluevruslan.bybb.core.food.Macros
+import io.github.guluevruslan.bybb.core.food.MealKind
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.core.food.SavedDay
@@ -82,6 +83,7 @@ data class FoodToLog(
  * entry typed as numbers; exactly one of [nutrients] and [totals] is set.
  * [unitAmount] is the weight of one unit at logging time for a dish part or the whole dish.
  * [unitWeighted] is false when the unit's grams are not real (no cooked weight was given).
+ * [mealKind] is the stored kind of the meal when the entry was written, null when not stored.
  */
 data class FoodLogEntry(
     val id: String,
@@ -98,6 +100,7 @@ data class FoodLogEntry(
     val unit: FoodUnitKind? = null,
     val unitAmount: Int? = null,
     val unitWeighted: Boolean = true,
+    val mealKind: MealKind? = null,
 ) {
     init {
         require((nutrients == null) != (totals == null)) {
@@ -175,13 +178,14 @@ class FoodRepository(
                 rows.map { row ->
                     UsedFood(
                         ref = row.ref,
-                        mealKind = row.mealKind,
+                        mealKind = row.mealName,
                         day = LocalDate.fromEpochDays(row.day),
-                        amount = row.amount,
+                        amount = row.amountDg,
                         unit = unitFromStored(row.unit),
-                        unitAmount = row.unitAmount?.takeIf {
+                        unitAmount = row.unitAmountDg?.takeIf {
                             it in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT
                         },
+                        kind = storedMealKind(row.mealKind),
                     )
                 }
             }
@@ -189,13 +193,18 @@ class FoodRepository(
 
     fun day(day: LocalDate): Flow<FoodDay> {
         val epochDay = day.toEpochDays().toInt()
-        return combine(foodDao.entriesOnDay(epochDay), foodDao.dayRowFlow(epochDay)) { entries, row ->
+        return combine(
+            foodDao.entriesOnDay(epochDay),
+            foodDao.dayRowFlow(epochDay),
+            foodDao.dayMealsFlow(epochDay),
+            foodDao.skippedMealsFlow(epochDay),
+        ) { entries, row, meals, skipped ->
             FoodDay(
                 day = day,
                 entries = entries.mapNotNull { it.toLogEntryOrNull() },
-                choice = choiceFromStored(row?.choice),
-                meals = linesToList(row?.meals),
-                skippedMeals = linesToList(row?.skippedMeals) ?: emptyList(),
+                choice = choiceFromRow(row?.choice, row?.normId),
+                meals = if (row?.ownMeals == true) meals.map { it.name } else null,
+                skippedMeals = skipped.map { it.name },
                 saved = row?.toSavedDay(),
             )
         }.distinctUntilChanged()
@@ -230,6 +239,8 @@ class FoodRepository(
         requireNotFuture(day)
         require(items.isNotEmpty()) { "At least one food entry is required" }
         val mealName = cleanName(meal)
+        val dayEpoch = day.toEpochDays().toInt()
+        val mealKind = mealKindFor(dayEpoch, mealName)
         val created = now()
         val entities = items.map { item ->
             requireFoodAmount(item.amount)
@@ -240,20 +251,20 @@ class FoodRepository(
                 position = 0,
                 foodRef = item.foodRef,
                 name = cleanName(item.name),
-                state = item.state?.trim()?.takeIf { it.isNotEmpty() },
-                amount = item.amount,
-                kcal = item.nutrients.kcal,
-                protein = item.nutrients.protein,
-                fat = item.nutrients.fat,
-                carbs = item.nutrients.carbs,
-                total = false,
                 createdAt = created,
+                state = item.state?.trim()?.takeIf { it.isNotEmpty() },
+                amountDg = item.amount,
+                kcalTenths = item.nutrients.kcal,
+                proteinDg = item.nutrients.protein,
+                fatDg = item.nutrients.fat,
+                carbsDg = item.nutrients.carbs,
+                mealKind = mealKind,
                 unit = unitToStored(item.unit),
-                unitAmount = cleanUnitAmount(item.unit, item.unitAmount),
+                unitAmountDg = cleanUnitAmount(item.unit, item.unitAmount),
                 unitWeighted = item.unitWeighted,
             )
         }
-        return foodDao.addEntries(day.toEpochDays().toInt(), mealName, entities).map { it.id }
+        return foodDao.addEntries(dayEpoch, mealName, entities).map { it.id }
     }
 
     suspend fun add(day: LocalDate, meal: String, item: FoodToLog): String =
@@ -267,6 +278,7 @@ class FoodRepository(
     ): String {
         requireNotFuture(day)
         val mealName = cleanName(meal)
+        val dayEpoch = day.toEpochDays().toInt()
         val entity = FoodEntryEntity(
             id = newId(),
             day = 0,
@@ -274,31 +286,30 @@ class FoodRepository(
             position = 0,
             foodRef = null,
             name = name.trim(),
-            state = null,
-            amount = null,
-            kcal = totals.kcal,
-            protein = totals.protein,
-            fat = totals.fat,
-            carbs = totals.carbs,
-            total = true,
             createdAt = now(),
+            state = null,
+            totalKcalTenths = totals.kcal,
+            totalProteinDg = totals.protein,
+            totalFatDg = totals.fat,
+            totalCarbsDg = totals.carbs,
+            mealKind = mealKindFor(dayEpoch, mealName),
         )
-        return foodDao.addEntries(day.toEpochDays().toInt(), mealName, listOf(entity)).single().id
+        return foodDao.addEntries(dayEpoch, mealName, listOf(entity)).single().id
     }
 
     suspend fun updateAmount(id: String, amount: Int, unit: FoodUnitKind? = null): FoodLogEntry {
         requireFoodAmount(amount)
         val entry = foodDao.entryById(id) ?: throw IllegalArgumentException("Entry $id does not exist")
-        require(!entry.total) { "A numbers entry has no amount" }
+        require(entry.kcalTenths != null) { "A numbers entry has no amount" }
         requireNotFuture(LocalDate.fromEpochDays(entry.day))
         val oldUnit = unitFromStored(entry.unit)
         val dishUnit = unit == FoodUnitKind.PART || unit == FoodUnitKind.WHOLE
-        val keep = dishUnit && oldUnit == unit && entry.unitAmount != null &&
-            entry.unitAmount in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT
+        val keep = dishUnit && oldUnit == unit && entry.unitAmountDg != null &&
+            entry.unitAmountDg in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT
         val unitAmount: Int?
         val unitWeighted: Boolean
         if (keep) {
-            unitAmount = entry.unitAmount
+            unitAmount = entry.unitAmountDg
             unitWeighted = entry.unitWeighted
         } else if (dishUnit) {
             val computed = dishUnitFor(entry.foodRef, unit)
@@ -309,9 +320,9 @@ class FoodRepository(
             unitWeighted = true
         }
         val updated = entry.copy(
-            amount = amount,
+            amountDg = amount,
             unit = unitToStored(unit),
-            unitAmount = cleanUnitAmount(unit, unitAmount),
+            unitAmountDg = cleanUnitAmount(unit, unitAmount),
             unitWeighted = unitWeighted,
         )
         foodDao.insertEntries(listOf(updated))
@@ -327,13 +338,13 @@ class FoodRepository(
         val dish = foodDao.dishById(dishId) ?: return null
         val rows = foodDao.partsOfDishNow(dishId)
         if (rows.isEmpty()) return null
-        val partsSum = rows.sumOf { it.amount.toLong() }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val partsSum = rows.sumOf { it.amountDg.toLong() }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         val servings = dish.servings?.takeIf {
             it in FoodLimits.MIN_SERVINGS..FoodLimits.MAX_SERVINGS
         }
-        val foodUnit = dishUnits(dish.totalWeight, partsSum, servings).firstOrNull { it.kind == unit }
+        val foodUnit = dishUnits(dish.totalWeightDg, partsSum, servings).firstOrNull { it.kind == unit }
             ?: return null
-        val weighted = if (unit == FoodUnitKind.PART) dish.totalWeight != null else true
+        val weighted = if (unit == FoodUnitKind.PART) dish.totalWeightDg != null else true
         return foodUnit.amount to weighted
     }
 
@@ -358,22 +369,18 @@ class FoodRepository(
         val fromName = cleanName(fromMeal)
         val toName = cleanName(toMeal)
         val source = foodDao.entriesInMeal(fromDay.toEpochDays().toInt(), fromName)
+        val toDayEpoch = toDay.toEpochDays().toInt()
+        val targetKind = mealKindFor(toDayEpoch, toName)
         val created = now()
-        val copies = source.filter { row ->
-            if (row.total) {
-                row.amount == null &&
-                    totalsOrNull(row.kcal, row.protein, row.fat, row.carbs) != null
-            } else {
-                row.amount != null && row.amount in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT &&
-                    nutrientsOrNull(row.kcal, row.protein, row.fat, row.carbs) != null
-            }
-        }.map { row ->
+        val copies = source.mapNotNull { row ->
+            if (row.toLogEntryOrNull() == null) return@mapNotNull null
             row.copy(
                 id = newId(),
                 day = 0,
                 meal = "",
                 position = 0,
                 createdAt = created,
+                mealKind = targetKind,
             )
         }
         if (copies.isEmpty()) return emptyList()
@@ -385,7 +392,7 @@ class FoodRepository(
         require(day <= todayDate) { "Day $day must not be after $todayDate" }
         foodDao.setChoiceWithSnapshot(
             dayEpoch = day.toEpochDays().toInt(),
-            choice = choiceToStored(choice),
+            choice = choice,
             todayEpoch = todayDate.toEpochDays().toInt(),
             isTraining = trainingDays(),
         )
@@ -393,7 +400,7 @@ class FoodRepository(
 
     suspend fun setDayMeals(day: LocalDate, meals: List<String>?) {
         requireNotFuture(day)
-        val text = if (meals == null) {
+        val cleaned = if (meals == null) {
             null
         } else {
             val trimmed = meals.map { it.trim() }.filter { it.isNotEmpty() }
@@ -401,15 +408,15 @@ class FoodRepository(
                 null
             } else {
                 MealList(id = "day", name = "day", meals = trimmed)
-                listToLines(trimmed)
+                trimmed
             }
         }
-        foodDao.setDayMeals(day.toEpochDays().toInt(), text)
+        foodDao.setDayMeals(day.toEpochDays().toInt(), cleaned)
     }
 
     suspend fun setSkipped(day: LocalDate, meals: Collection<String>) {
         requireNotFuture(day)
-        foodDao.setSkippedMeals(day.toEpochDays().toInt(), listToLines(cleanLines(meals)))
+        foodDao.setSkippedMeals(day.toEpochDays().toInt(), cleanLines(meals))
     }
 
     suspend fun saveProduct(product: OwnProduct): String {
@@ -484,10 +491,30 @@ class FoodRepository(
         val refs = foodDao.affectedRefs(ref)
         val todayEpoch = today.toEpochDays().toInt()
         return EntryCounts(
-            sevenDays = foodDao.countEntriesBetween(refs, todayEpoch - 7, todayEpoch),
-            thirtyDays = foodDao.countEntriesBetween(refs, todayEpoch - 30, todayEpoch),
+            sevenDays = foodDao.countEntriesBetween(refs, todayEpoch - (DAYS_7 - 1), todayEpoch),
+            thirtyDays = foodDao.countEntriesBetween(
+                refs,
+                todayEpoch - (DAYS_30 - 1),
+                todayEpoch,
+            ),
             allTime = foodDao.countEntriesAll(refs),
         )
+    }
+
+    /** The kind stored with the meal [mealName] in the lists of the day or in any meal list. */
+    private suspend fun mealKindFor(dayEpoch: Int, mealName: String): String? {
+        val key = mealName.trim()
+        val own: List<FoodDayMealEntity> = if (foodDao.dayRowNow(dayEpoch)?.ownMeals == true) {
+            foodDao.dayMealsNow(dayEpoch)
+        } else {
+            emptyList()
+        }
+        val ownMatch = own.firstOrNull { it.name.trim().equals(key, ignoreCase = true) }
+        if (ownMatch != null) return ownMatch.kind
+        val listMatch = foodDao.allMealItemsNow().firstOrNull {
+            it.name.trim().equals(key, ignoreCase = true)
+        }
+        return listMatch?.kind
     }
 
     private fun requireNotFuture(day: LocalDate): Int {
@@ -500,7 +527,7 @@ class FoodRepository(
 }
 
 private fun FoodProductEntity.toOwnProductOrNull(): OwnProduct? {
-    val nutrients = nutrientsOrNull(kcal, protein, fat, carbs) ?: return null
+    val nutrients = nutrientsOrNull(kcalTenths, proteinDg, fatDg, carbsDg) ?: return null
     return OwnProduct(
         id = id,
         name = name,
@@ -511,15 +538,17 @@ private fun FoodProductEntity.toOwnProductOrNull(): OwnProduct? {
 }
 
 private fun FoodDishEntity.toDishOrNull(parts: List<FoodDishPartEntity>): Dish? {
-    if (totalWeight != null && totalWeight !in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) return null
+    if (totalWeightDg != null && totalWeightDg !in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) {
+        return null
+    }
     val mapped = parts.sortedBy { it.position }.mapNotNull { part ->
-        val nutrients = nutrientsOrNull(part.kcal, part.protein, part.fat, part.carbs)
+        val nutrients = nutrientsOrNull(part.kcalTenths, part.proteinDg, part.fatDg, part.carbsDg)
             ?: return@mapNotNull null
-        if (part.amount !in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) return@mapNotNull null
+        if (part.amountDg !in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) return@mapNotNull null
         DishPart(
             foodRef = part.foodRef,
             name = part.name,
-            amount = part.amount,
+            amount = part.amountDg,
             nutrients = nutrients,
             unit = unitFromStored(part.unit),
         )
@@ -528,7 +557,7 @@ private fun FoodDishEntity.toDishOrNull(parts: List<FoodDishPartEntity>): Dish? 
     return Dish(
         id = id,
         name = name,
-        totalWeight = totalWeight,
+        totalWeight = totalWeightDg,
         parts = mapped,
         archived = archived,
         servings = cleanServings(servings),
@@ -536,9 +565,14 @@ private fun FoodDishEntity.toDishOrNull(parts: List<FoodDishPartEntity>): Dish? 
 }
 
 private fun FoodEntryEntity.toLogEntryOrNull(): FoodLogEntry? {
-    if (total) {
-        if (amount != null) return null
-        val totals = totalsOrNull(kcal, protein, fat, carbs) ?: return null
+    if (kcalTenths != null && totalKcalTenths != null) return null
+    val storedKind = storedMealKind(mealKind)
+    if (kcalTenths != null) {
+        val grams = amountDg ?: return null
+        if (grams !in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) return null
+        val nutrients = nutrientsOrNull(kcalTenths, proteinDg, fatDg, carbsDg) ?: return null
+        val storedUnit = unitFromStored(unit)
+        val storedUnitAmount = cleanUnitAmount(storedUnit, unitAmountDg)
         return FoodLogEntry(
             id = id,
             day = LocalDate.fromEpochDays(day),
@@ -547,17 +581,18 @@ private fun FoodEntryEntity.toLogEntryOrNull(): FoodLogEntry? {
             foodRef = foodRef,
             name = name,
             state = state,
-            amount = null,
-            nutrients = null,
-            totals = totals,
+            amount = grams,
+            nutrients = nutrients,
+            totals = null,
             createdAt = createdAt,
+            unit = storedUnit,
+            unitAmount = storedUnitAmount,
+            unitWeighted = if (storedUnitAmount != null) unitWeighted else true,
+            mealKind = storedKind,
         )
     }
-    val nutrients = nutrientsOrNull(kcal, protein, fat, carbs) ?: return null
-    val grams = amount ?: return null
-    if (grams !in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) return null
-    val storedUnit = unitFromStored(unit)
-    val storedUnitAmount = cleanUnitAmount(storedUnit, unitAmount)
+    val totalKcal = totalKcalTenths ?: return null
+    val totals = totalsOrNull(totalKcal, totalProteinDg, totalFatDg, totalCarbsDg) ?: return null
     return FoodLogEntry(
         id = id,
         day = LocalDate.fromEpochDays(day),
@@ -566,19 +601,18 @@ private fun FoodEntryEntity.toLogEntryOrNull(): FoodLogEntry? {
         foodRef = foodRef,
         name = name,
         state = state,
-        amount = grams,
-        nutrients = nutrients,
-        totals = null,
+        amount = null,
+        nutrients = null,
+        totals = totals,
         createdAt = createdAt,
-        unit = storedUnit,
-        unitAmount = storedUnitAmount,
-        unitWeighted = if (storedUnitAmount != null) unitWeighted else true,
+        mealKind = storedKind,
     )
 }
 
 private fun FoodLogEntry.toEntity(): FoodEntryEntity {
     val totals = totals
     return if (totals != null) {
+        require(amount == null) { "A numbers entry has no amount" }
         FoodEntryEntity(
             id = id,
             day = day.toEpochDays().toInt(),
@@ -586,17 +620,18 @@ private fun FoodLogEntry.toEntity(): FoodEntryEntity {
             position = position,
             foodRef = foodRef,
             name = name,
-            state = state,
-            amount = null,
-            kcal = totals.kcal,
-            protein = totals.protein,
-            fat = totals.fat,
-            carbs = totals.carbs,
-            total = true,
             createdAt = createdAt,
+            state = state,
+            totalKcalTenths = totals.kcal,
+            totalProteinDg = totals.protein,
+            totalFatDg = totals.fat,
+            totalCarbsDg = totals.carbs,
+            mealKind = mealKind?.name,
         )
     } else {
-        val nutrients = nutrients!!
+        val nutrients = requireNotNull(nutrients) { "A food entry needs nutrients or totals" }
+        val grams = requireNotNull(amount) { "A food entry with nutrients needs an amount" }
+        val cleanUnit = cleanUnitAmount(unit, unitAmount)
         FoodEntryEntity(
             id = id,
             day = day.toEpochDays().toInt(),
@@ -604,17 +639,17 @@ private fun FoodLogEntry.toEntity(): FoodEntryEntity {
             position = position,
             foodRef = foodRef,
             name = name,
-            state = state,
-            amount = amount,
-            kcal = nutrients.kcal,
-            protein = nutrients.protein,
-            fat = nutrients.fat,
-            carbs = nutrients.carbs,
-            total = false,
             createdAt = createdAt,
+            state = state,
+            amountDg = grams,
+            kcalTenths = nutrients.kcal,
+            proteinDg = nutrients.protein,
+            fatDg = nutrients.fat,
+            carbsDg = nutrients.carbs,
+            mealKind = mealKind?.name,
             unit = unitToStored(unit),
-            unitAmount = cleanUnitAmount(unit, unitAmount),
-            unitWeighted = if (cleanUnitAmount(unit, unitAmount) != null) unitWeighted else true,
+            unitAmountDg = cleanUnit,
+            unitWeighted = if (cleanUnit != null) unitWeighted else true,
         )
     }
 }
@@ -641,9 +676,9 @@ private fun FoodDayEntity.toSavedDay(): SavedDay? {
     if (!saved) return null
     val name = savedName ?: return SavedDay.NoNorm
     val color = savedColor ?: return SavedDay.NoNorm
-    val protein = savedProtein ?: return SavedDay.NoNorm
-    val fat = savedFat ?: return SavedDay.NoNorm
-    val carbs = savedCarbs ?: return SavedDay.NoNorm
+    val protein = savedProteinG ?: return SavedDay.NoNorm
+    val fat = savedFatG ?: return SavedDay.NoNorm
+    val carbs = savedCarbsG ?: return SavedDay.NoNorm
     val macros = runCatching { Macros(protein, fat, carbs) }.getOrNull() ?: return SavedDay.NoNorm
     return SavedDay.WithNorm(SavedNorm(name = name, color = color, macros = macros))
 }
@@ -652,10 +687,10 @@ private fun OwnProduct.toProductEntity(id: String): FoodProductEntity {
     return FoodProductEntity(
         id = id,
         name = cleanName(name),
-        kcal = nutrients.kcal,
-        protein = nutrients.protein,
-        fat = nutrients.fat,
-        carbs = nutrients.carbs,
+        kcalTenths = nutrients.kcal,
+        proteinDg = nutrients.protein,
+        fatDg = nutrients.fat,
+        carbsDg = nutrients.carbs,
         archived = archived,
         brand = cleanBrand(brand),
     )
@@ -685,18 +720,18 @@ private fun Dish.toEntities(id: String): Pair<FoodDishEntity, List<FoodDishPartE
             position = index,
             foodRef = part.foodRef,
             name = cleanName(part.name),
-            amount = part.amount,
-            kcal = part.nutrients.kcal,
-            protein = part.nutrients.protein,
-            fat = part.nutrients.fat,
-            carbs = part.nutrients.carbs,
+            amountDg = part.amount,
+            kcalTenths = part.nutrients.kcal,
+            proteinDg = part.nutrients.protein,
+            fatDg = part.nutrients.fat,
+            carbsDg = part.nutrients.carbs,
             unit = unitToStored(part.unit),
         )
     }
     val entity = FoodDishEntity(
         id = id,
         name = cleanName(name),
-        totalWeight = totalWeight,
+        totalWeightDg = totalWeight,
         servings = cleanServings(servings),
         archived = archived,
     )
@@ -708,6 +743,6 @@ private const val DAYS_30 = 30
 
 private fun periodFrom(recalculate: Recalculate, todayEpoch: Int): Int? = when (recalculate) {
     Recalculate.NOT, Recalculate.ALL -> null
-    Recalculate.DAYS7 -> todayEpoch - DAYS_7
-    Recalculate.DAYS30 -> todayEpoch - DAYS_30
+    Recalculate.DAYS7 -> todayEpoch - (DAYS_7 - 1)
+    Recalculate.DAYS30 -> todayEpoch - (DAYS_30 - 1)
 }

@@ -13,8 +13,10 @@ enum class MealKind {
  *
  * "Второй завтрак" and "Завтрак" are breakfast, "Второй обед" lunch, "Полдник" and
  * "Перекус 2" snack. An unknown name is snack.
+ * When [stored] is given, it wins and the name is not guessed.
  */
-fun mealKind(name: String): MealKind {
+fun mealKind(name: String, stored: MealKind? = null): MealKind {
+    if (stored != null) return stored
     for (word in foodWords(name)) {
         for ((kind, roots) in MEAL_ROOTS) {
             if (roots.any { word.startsWith(it) }) return kind
