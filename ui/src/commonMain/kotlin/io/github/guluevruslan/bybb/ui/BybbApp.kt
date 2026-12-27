@@ -249,6 +249,7 @@ import io.github.guluevruslan.bybb.ui.home.formatDate
 import io.github.guluevruslan.bybb.ui.home.homeState
 import io.github.guluevruslan.bybb.ui.history.HistoryScreen
 import io.github.guluevruslan.bybb.ui.history.historyState
+import io.github.guluevruslan.bybb.ui.intake.IntakeCalendarHost
 import io.github.guluevruslan.bybb.ui.intake.IntakeHost
 import io.github.guluevruslan.bybb.ui.intake.IntakePage
 import io.github.guluevruslan.bybb.ui.intake.IntakeSource
@@ -2111,6 +2112,16 @@ fun BybbApp(
                                     },
                                 )
                             },
+                            intakes = {
+                                IntakeCalendarHost(
+                                    state = state.intake,
+                                    source = intakeSource,
+                                    language = localeLanguage,
+                                    today = today,
+                                    onMessage = showMessage,
+                                    onOpenDay = { day -> state.openIntakesDay(day, today) },
+                                )
+                            },
                         )
                     }
 
@@ -2145,7 +2156,10 @@ fun BybbApp(
                                 LocalTime(time.hour, time.minute)
                             },
                             onMessage = showMessage,
-                            onCalendar = state::openHistory,
+                            onCalendar = {
+                                calendarKindController.select(CalendarKind.INTAKES)
+                                state.openHistory()
+                            },
                             notifications = shownNotifications,
                             onOpenNotificationSettings = state::openSettingsNotifications,
                         )

@@ -16,10 +16,11 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 
-/** The choice of the calendar tab: workouts or nutrition. */
+/** The choice of the calendar tab: workouts, nutrition or intakes. */
 enum class CalendarKind {
     WORKOUTS,
-    NUTRITION;
+    NUTRITION,
+    INTAKES;
 
     companion object {
         /** Parses a stored value; a missing or unknown one gives [WORKOUTS]. */

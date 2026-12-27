@@ -27,8 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -65,12 +67,13 @@ import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 
 private val TakenGreen = Color(0xFF0B7A53)
-private val MonthGreenLight = Color(0xFFC0E5CF)
-private val MonthGreenDark = Color(0xFF1D4A37)
-private val MonthOrangeLight = Color(0xFFFFD2B0)
-private val MonthOrangeDark = Color(0xFF5E3A1E)
+internal val MonthGreenLight = Color(0xFFC0E5CF)
+internal val MonthGreenDark = Color(0xFF1D4A37)
+internal val MonthOrangeLight = Color(0xFFFFD2B0)
+internal val MonthOrangeDark = Color(0xFF5E3A1E)
 private val DisabledArrowLight = Color(0xFFB4B5B8)
 private val DisabledArrowDark = Color(0xFF74767C)
+internal val MonthCellMinHeight = 48.dp
 
 @Composable
 internal fun IntakeItemScreen(
@@ -362,7 +365,7 @@ private fun MonthCard(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 48.dp),
+                                .heightIn(min = MonthCellMinHeight),
                         )
                     }
                 }
@@ -408,13 +411,14 @@ private fun MonthArrow(
 }
 
 @Composable
-private fun MonthCell(
+internal fun MonthCell(
     cell: IntakeMonthCellView,
     dark: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
+    val secondaryHeight = with(LocalDensity.current) { (11.sp * 1.2f).toDp() }
     val shape = RoundedCornerShape(12.dp)
     val background = when (cell.tone) {
         IntakeMonthTone.TAKEN -> if (dark) MonthGreenDark else MonthGreenLight
@@ -426,18 +430,20 @@ private fun MonthCell(
     } else {
         Modifier
     }
+    val bordered = cell.selected || cell.isToday
     Box(
         modifier = modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = MonthCellMinHeight)
             .clip(shape)
             .background(background)
             .border(
-                width = if (cell.isToday) 2.dp else 0.dp,
-                color = if (cell.isToday) colors.text else Color.Transparent,
+                width = if (bordered) 2.dp else 0.dp,
+                color = if (bordered) colors.text else Color.Transparent,
                 shape = shape,
             )
             .semantics(mergeDescendants = true) {
                 contentDescription = cell.description
+                selected = cell.selected
             }
             .then(clickable)
             .padding(2.dp),
@@ -457,32 +463,37 @@ private fun MonthCell(
                 ),
                 color = if (cell.future) colors.secondaryText else colors.text,
             )
-            when (cell.tone) {
-                IntakeMonthTone.TAKEN -> BybbIcon(
-                    icon = BybbIconKind.CHECK,
-                    contentDescription = null,
-                    size = 12.dp,
-                    color = if (dark) Color.White else TakenGreen,
-                    strokeWidth = 3f,
-                )
-                IntakeMonthTone.MISSED -> Text(
-                    text = cell.label,
-                    style = TextStyle(
-                        fontFamily = BybbTheme.typography.bodyFont,
-                        fontWeight = FontWeight.W600,
-                        fontSize = 11.sp,
-                        lineHeight = 13.sp,
-                    ),
-                    color = colors.text,
-                )
-                IntakeMonthTone.NONE -> Box(modifier = Modifier.height(12.dp))
+            Box(
+                modifier = Modifier.height(secondaryHeight),
+                contentAlignment = Alignment.Center,
+            ) {
+                when (cell.tone) {
+                    IntakeMonthTone.TAKEN -> BybbIcon(
+                        icon = BybbIconKind.CHECK,
+                        contentDescription = null,
+                        size = 12.dp,
+                        color = if (dark) Color.White else TakenGreen,
+                        strokeWidth = 3f,
+                    )
+                    IntakeMonthTone.MISSED -> Text(
+                        text = cell.label,
+                        style = TextStyle(
+                            fontFamily = BybbTheme.typography.bodyFont,
+                            fontWeight = FontWeight.W600,
+                            fontSize = 11.sp,
+                            lineHeight = 13.sp,
+                        ),
+                        color = colors.text,
+                    )
+                    IntakeMonthTone.NONE -> Unit
+                }
             }
         }
     }
 }
 
 @Composable
-private fun LegendItem(
+internal fun LegendItem(
     color: Color,
     text: String,
 ) {
