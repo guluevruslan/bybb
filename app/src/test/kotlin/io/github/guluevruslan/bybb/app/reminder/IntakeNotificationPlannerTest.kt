@@ -52,7 +52,7 @@ class IntakeNotificationPlannerTest {
         unit: DoseUnit = DoseUnit.CAPSULE,
         plans: List<IntakePlan> = listOf(plan()),
         pauses: List<IntakePause> = emptyList(),
-        reminder: IntakeReminder = IntakeReminder(),
+        reminder: IntakeReminder = IntakeReminder(on = true),
     ) = IntakeItem(
         id = id,
         name = name,
@@ -141,19 +141,19 @@ class IntakeNotificationPlannerTest {
     fun dueCountsOnlyLinesWhosePlansPausesAndReminderDidNotChange() {
         val now = instant("2026-01-10T08:05:00Z")
         val checkedAt = instant("2026-01-10T07:00:00Z")
-        val newItem = item(reminder = IntakeReminder(mode = ReminderMode.Once))
+        val newItem = item(reminder = IntakeReminder(on = true, mode = ReminderMode.Once))
         val changedPlan = item(
             plans = listOf(plan(times = listOf(IntakeTime(LocalTime(8, 0), 1000)))),
-            reminder = IntakeReminder(mode = ReminderMode.Once),
+            reminder = IntakeReminder(on = true, mode = ReminderMode.Once),
         )
         val changedPause = item(
             pauses = listOf(IntakePause(from = day.minusDays(1))),
-            reminder = IntakeReminder(mode = ReminderMode.Once),
+            reminder = IntakeReminder(on = true, mode = ReminderMode.Once),
         )
         val changedReminder = item(
             reminder = IntakeReminder(on = true, mode = ReminderMode.Once, showName = true),
         )
-        val unchanged = item(reminder = IntakeReminder(mode = ReminderMode.Once))
+        val unchanged = item(reminder = IntakeReminder(on = true, mode = ReminderMode.Once))
 
         fun dueWith(known: List<IntakeItem>?) = IntakeNotificationPlanner.due(
             items = listOf(newItem),
@@ -243,7 +243,7 @@ class IntakeNotificationPlannerTest {
             ).single().title,
         )
 
-        val second = item(id = "b", name = "Магний", reminder = IntakeReminder(showName = true))
+        val second = item(id = "b", name = "Магний", reminder = IntakeReminder(on = true, showName = true))
         val several = planned.copy(
             lines = planned.lines + IntakeLine(
                 item = second,
@@ -382,19 +382,19 @@ class IntakeNotificationPlannerTest {
     fun dueShowsEveryUnmarkedEnabledLineOfTheSlot() {
         val now = instant("2026-01-10T08:30:00Z")
         val repeatPlan = listOf(plan(times = listOf(IntakeTime(LocalTime(8, 0), 500))))
-        val once = item(id = "a", reminder = IntakeReminder(mode = ReminderMode.Once))
+        val once = item(id = "a", reminder = IntakeReminder(on = true, mode = ReminderMode.Once))
         val repeat = item(
             id = "b",
             name = "Магний",
             plans = repeatPlan,
-            reminder = IntakeReminder(mode = ReminderMode.Repeat(30)),
+            reminder = IntakeReminder(on = true, mode = ReminderMode.Repeat(30)),
         )
         val off = item(id = "off", name = "Скрытый", reminder = IntakeReminder(on = false))
         val changed = item(
             id = "changed",
             name = "Новый",
             plans = repeatPlan,
-            reminder = IntakeReminder(mode = ReminderMode.Repeat(30)),
+            reminder = IntakeReminder(on = true, mode = ReminderMode.Repeat(30)),
         )
         val known = listOf(
             once,
