@@ -84,7 +84,7 @@ class BestSetsTest {
         val running = assertNotNull(repository.running.first())
         val used = mutableMapOf<String, Int>()
         for ((exerciseId, kindAndValues, warmUp) in sets) {
-            val index = used.getOrDefault(exerciseId, 0)
+            val index = used[exerciseId] ?: 0
             val items = running.items.filter { it.exerciseId == exerciseId }
             val item = items[index.coerceAtMost(items.lastIndex)]
             used[exerciseId] = index + 1
