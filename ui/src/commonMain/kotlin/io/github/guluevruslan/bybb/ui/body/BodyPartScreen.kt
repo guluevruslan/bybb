@@ -44,6 +44,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.body_girth
 import io.github.guluevruslan.bybb.ui.generated.resources.body_record
 import io.github.guluevruslan.bybb.ui.generated.resources.body_record_description
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import io.github.guluevruslan.bybb.ui.workout.weightUnitDescription
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -134,7 +135,12 @@ fun BodyPartScreen(
 
                         BodyPart.COMPOSITION -> Column(modifier = Modifier.fillMaxWidth()) {
                             if (state.compositionEmpty) {
-                                EmptyPartText(stringResource(Res.string.body_empty_composition))
+                                EmptyPartText(
+                                    stringResource(
+                                        Res.string.body_empty_composition,
+                                        weightUnitDescription(),
+                                    ),
+                                )
                             } else {
                                 state.composition.forEach { row ->
                                     BodyValueRow(

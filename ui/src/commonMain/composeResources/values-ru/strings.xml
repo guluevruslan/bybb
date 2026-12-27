@@ -537,7 +537,7 @@
     <string name="body_girth">Обхваты</string>
     <string name="body_record">Записать</string>
     <string name="body_record_description">Записать: %1$s</string>
-    <string name="body_empty_composition">По желанию: процент жира и воды, мышцы в килограммах.</string>
+    <string name="body_empty_composition">По желанию: процент жира и воды, мышцы в %1$s.</string>
     <string name="body_empty_girth">По желанию: шея, плечи, грудь, талия, бёдра, руки и ноги.</string>
     <string name="body_metric_weight">Вес</string>
     <string name="body_metric_fat">Жир</string>
@@ -767,6 +767,9 @@
     <string name="info_pace_normal_text">0,5&#160;кг в неделю, около 550&#160;ккал в день.</string>
     <string name="info_pace_fast_title">Быстрый</string>
     <string name="info_pace_fast_text">0,75&#160;кг в неделю, около 825&#160;ккал в день. Такой темп труднее выдержать.</string>
+    <string name="info_pace_slow_text_lb">0,55&#160;lb в неделю, около 275&#160;ккал в день.</string>
+    <string name="info_pace_normal_text_lb">1,1&#160;lb в неделю, около 550&#160;ккал в день.</string>
+    <string name="info_pace_fast_text_lb">1,65&#160;lb в неделю, около 825&#160;ккал в день. Такой темп труднее выдержать.</string>
     <string name="info_pace_closing">Если желаемый вес равен текущему, темп ни на что не влияет. Ниже расхода в покое норма не опускается, тогда вес будет меняться медленнее.</string>
     <string name="info_dish_yield_title">Сколько получилось</string>
     <string name="info_dish_yield_intro">При готовке меняется в основном вода: мясо её теряет, крупа набирает. В воде нет калорий, поэтому во всём блюде их почти столько же, сколько в сырых продуктах.</string>

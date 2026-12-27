@@ -46,6 +46,7 @@ import io.github.guluevruslan.bybb.core.body.ChartScale
 import io.github.guluevruslan.bybb.core.body.chartScale
 import io.github.guluevruslan.bybb.core.body.pairOf
 import io.github.guluevruslan.bybb.core.body.within
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.body_chart_description
 import io.github.guluevruslan.bybb.ui.generated.resources.body_chart_selected
@@ -115,6 +116,7 @@ internal fun bodyChartData(
     metric: BodyMetric,
     period: BodyPeriod,
     today: LocalDate,
+    unit: WeightUnit = WeightUnit.KG,
 ): BodyChartData? {
     val pair = pairOf(metric)
     val rightMetric = pair?.right ?: metric
@@ -124,7 +126,11 @@ internal fun bodyChartData(
     if (days.size < 2) return null
     val first = days.first()
     val last = days.last()
-    val scale = chartScale(rightRecords.map { it.value } + leftRecords.map { it.value }, rightMetric)
+    val scale = chartScale(
+        rightRecords.map { it.value } + leftRecords.map { it.value },
+        rightMetric,
+        unit,
+    )
     fun point(record: BodyRecord) = ChartPoint(
         day = record.day,
         x = chartDayFraction(record.day, first, last),
@@ -164,6 +170,7 @@ private fun BodyChartPlot(
     selected: LocalDate?,
     today: LocalDate,
     decimalSeparator: Char,
+    unit: WeightUnit,
     onSelect: (LocalDate) -> Unit,
 ) {
     val colors = BybbTheme.colors
@@ -171,7 +178,7 @@ private fun BodyChartPlot(
     val dark = colors.background.luminance() < 0.5f
     val rightColor = if (dark) Color(0xFF4A66F0) else Color(0xFF1F3FD6)
     val leftColor = Color(0xFFE0651A)
-    val unit = unitText(metric.unit)
+    val unitLabel = unitText(metric.unit, unit)
     val firstDay = data.days.first()
     val lastDay = data.days.last()
     val selectedDay = selected?.takeIf { it in data.days } ?: lastDay
@@ -182,10 +189,10 @@ private fun BodyChartPlot(
         val right = data.right.firstOrNull { it.day == day }?.value
         val left = data.left.firstOrNull { it.day == day }?.value
         return if (pair != null) {
-            "${pairValueText(right, left, pair, decimalSeparator)} $unit"
+            "${pairValueText(right, left, pair, decimalSeparator, unit)} $unitLabel"
         } else {
             val value = right ?: left ?: return ""
-            "${BodyInput.format(value, metric, decimalSeparator)} $unit"
+            "${BodyInput.format(value, metric, unit, decimalSeparator)} $unitLabel"
         }
     }
 
@@ -281,7 +288,7 @@ private fun BodyChartPlot(
                 val fraction = chartValueFraction(value, data.scale)
                 val offsetY = 8.dp + 164.dp * (1f - fraction) - 7.5.dp
                 Text(
-                    text = BodyInput.format(value, metric, decimalSeparator),
+                    text = BodyInput.format(value, metric, unit, decimalSeparator),
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .offset(y = offsetY)
@@ -397,6 +404,7 @@ internal fun BodyChart(
     decimalSeparator: Char,
     onSelect: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
+    unit: WeightUnit = WeightUnit.KG,
 ) {
     Box(modifier = modifier) {
         BodyChartPlot(
@@ -405,6 +413,7 @@ internal fun BodyChart(
             selected = selected,
             today = today,
             decimalSeparator = decimalSeparator,
+            unit = unit,
             onSelect = onSelect,
         )
     }

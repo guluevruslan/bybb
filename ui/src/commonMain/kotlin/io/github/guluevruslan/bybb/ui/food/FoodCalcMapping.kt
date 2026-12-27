@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.ui.food
 
+import io.github.guluevruslan.bybb.core.body.BodyInput
 import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.BodyProfile
 import io.github.guluevruslan.bybb.core.body.BodyRecord
@@ -13,6 +14,7 @@ import io.github.guluevruslan.bybb.core.food.Calculator
 import io.github.guluevruslan.bybb.core.food.CalculatorInput
 import io.github.guluevruslan.bybb.core.food.Formula
 import io.github.guluevruslan.bybb.core.food.Macros
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import kotlinx.datetime.LocalDate
 
 /** The body values the calculator reads from My body. */
@@ -24,6 +26,7 @@ data class CalcParams(
     val bodyFatTenthsPercent: Int? = null,
     val weightDay: LocalDate? = null,
     val bodyFatDay: LocalDate? = null,
+    val weightGrams: Int? = null,
 )
 
 /** Reads the latest valid profile and body records for the calculator. */
@@ -53,7 +56,65 @@ fun calcParams(
         bodyFatTenthsPercent = fatTenths,
         weightDay = if (weightTenths != null) weightRecord?.day else null,
         bodyFatDay = if (fatTenths != null) fatRecord?.day else null,
+        weightGrams = if (weightTenths != null) weightRecord?.value else null,
     )
+}
+
+private fun decimalSeparator(language: String): Char = if (isRussian(language)) ',' else '.'
+
+private fun weightUnitLabel(unit: WeightUnit, language: String): String = when (unit) {
+    WeightUnit.KG -> if (isRussian(language)) "кг" else "kg"
+    WeightUnit.LB -> "lb"
+}
+
+private fun weightTenthsInUnit(grams: Int, unit: WeightUnit): Int =
+    when (unit) {
+        WeightUnit.KG -> (grams + 50) / 100
+        WeightUnit.LB -> ((unit.gramsToHundredths(grams.toLong()) + 5L) / 10L).toInt()
+    }
+
+private fun formatWeightGrams(grams: Int, unit: WeightUnit, language: String): String =
+    BodyInput.format(grams, BodyMetric.WEIGHT, unit, decimalSeparator(language))
+
+private fun tenthsKgAt(tenths: Int, unit: WeightUnit): Int {
+    val grams = when (unit) {
+        WeightUnit.KG -> tenths * 100L
+        WeightUnit.LB -> unit.hundredthsToGrams(tenths * 10L)
+    }
+    return ((grams + 50L) / 100L).toInt()
+}
+
+internal fun calcWeightTenthsRange(unit: WeightUnit): IntRange {
+    if (unit == WeightUnit.KG) {
+        return CalculatorInput.MIN_WEIGHT_TENTHS..CalculatorInput.MAX_WEIGHT_TENTHS
+    }
+    var minTenths = (unit.gramsToHundredths(CalculatorInput.MIN_WEIGHT_TENTHS * 100L) / 10L).toInt()
+    while (tenthsKgAt(minTenths, unit) < CalculatorInput.MIN_WEIGHT_TENTHS) minTenths += 1
+    while (
+        minTenths > 0 &&
+        tenthsKgAt(minTenths - 1, unit) >= CalculatorInput.MIN_WEIGHT_TENTHS
+    ) {
+        minTenths -= 1
+    }
+    var maxTenths = (unit.gramsToHundredths(CalculatorInput.MAX_WEIGHT_TENTHS * 100L) / 10L).toInt()
+    while (tenthsKgAt(maxTenths, unit) > CalculatorInput.MAX_WEIGHT_TENTHS) maxTenths -= 1
+    while (tenthsKgAt(maxTenths + 1, unit) <= CalculatorInput.MAX_WEIGHT_TENTHS) maxTenths += 1
+    return minTenths..maxTenths
+}
+
+internal fun defaultCalcWeightTenths(unit: WeightUnit): Int =
+    weightTenthsInUnit(DEFAULT_CALC_WEIGHT_TENTHS * 100, unit)
+
+/** Parses weight text in [unit] into grams; null when broken or outside the calculator limits. */
+internal fun parseCalcWeightGrams(text: String, unit: WeightUnit = WeightUnit.KG): Int? {
+    val trimmed = text.trim()
+    if (trimmed.isEmpty()) return null
+    val grams = BodyInput.parse(trimmed, BodyMetric.WEIGHT, unit) ?: return null
+    val tenthsKg = (grams + 50) / 100
+    if (tenthsKg !in CalculatorInput.MIN_WEIGHT_TENTHS..CalculatorInput.MAX_WEIGHT_TENTHS) {
+        return null
+    }
+    return grams
 }
 
 /** Copies the parameters into the manual form fields. */
@@ -62,13 +123,16 @@ fun calcSeed(
     records: List<BodyRecord>,
     today: LocalDate,
     language: String,
+    unit: WeightUnit = WeightUnit.KG,
 ): CalcSeed {
     val params = calcParams(profile, records, today)
     return CalcSeed(
         sex = params.sex,
         ageText = params.age?.toString() ?: "",
         heightText = params.heightMillimetres?.let { formatTenths(it, language) } ?: "",
-        weightText = params.weightTenthsKg?.let { formatTenths(it, language) } ?: "",
+        weightText = params.weightGrams
+            ?.let { formatWeightGrams(it, unit, language) }
+            ?: "",
     )
 }
 
@@ -82,15 +146,27 @@ private data class CalcValues(
     val weightDay: LocalDate?,
     val bodyFatDay: LocalDate?,
     val goalInvalid: Boolean,
+    val weightGrams: Int? = null,
+    val goalGrams: Int? = null,
 )
 
-private fun calcValues(calc: CalcUi, params: CalcParams): CalcValues {
+private fun calcValues(
+    calc: CalcUi,
+    params: CalcParams,
+    unit: WeightUnit,
+): CalcValues {
     if (calc.source == CalcSource.HAND) {
         val age = parseCalcAge(calc.ageText)
         val height = parseCalcHeightMm(calc.heightText)
-        val weight = parseCalcWeightTenths(calc.weightText)
+        val weightGrams = parseCalcWeightGrams(calc.weightText, unit)
+        val weight = weightGrams?.let { (it + 50) / 100 }
         val goalText = calc.goalWeightText.trim()
-        val goal = if (goalText.isEmpty()) weight else parseCalcWeightTenths(goalText)
+        val goalGrams = if (goalText.isEmpty()) {
+            weightGrams
+        } else {
+            parseCalcWeightGrams(goalText, unit)
+        }
+        val goal = goalGrams?.let { (it + 50) / 100 }
         return CalcValues(
             sex = calc.sex,
             age = age,
@@ -100,14 +176,23 @@ private fun calcValues(calc: CalcUi, params: CalcParams): CalcValues {
             goalTenthsKg = goal,
             weightDay = null,
             bodyFatDay = null,
-            goalInvalid = goalText.isNotEmpty() && goal == null,
+            goalInvalid = goalText.isNotEmpty() && goalGrams == null,
+            weightGrams = weightGrams,
+            goalGrams = goalGrams,
         )
     }
+    val weightGrams = params.weightGrams
+        ?: params.weightTenthsKg?.let { it * 100 }
     val goalText = calc.goalWeightText.trim()
-    val goal = if (goalText.isEmpty()) {
+    val goalGrams = if (goalText.isEmpty()) {
+        weightGrams
+    } else {
+        parseCalcWeightGrams(goalText, unit)
+    }
+    val goalTenths = if (goalText.isEmpty()) {
         params.weightTenthsKg
     } else {
-        parseCalcWeightTenths(goalText)
+        goalGrams?.let { (it + 50) / 100 }
     }
     return CalcValues(
         sex = params.sex,
@@ -115,31 +200,48 @@ private fun calcValues(calc: CalcUi, params: CalcParams): CalcValues {
         heightMillimetres = params.heightMillimetres,
         weightTenthsKg = params.weightTenthsKg,
         bodyFatTenthsPercent = params.bodyFatTenthsPercent,
-        goalTenthsKg = goal,
+        goalTenthsKg = goalTenths,
         weightDay = params.weightDay,
         bodyFatDay = params.bodyFatDay,
-        goalInvalid = goalText.isNotEmpty() && goal == null,
+        goalInvalid = goalText.isNotEmpty() && goalGrams == null,
+        weightGrams = weightGrams,
+        goalGrams = goalGrams,
     )
 }
 
 /**
  * The body values written when a manual result is applied: only the values that differ
- * from [params], or null outside manual mode or when nothing changed.
+ * from [params], or null outside manual mode or when nothing changed. The weight is
+ * written as the exact value typed in [unit], and an untouched seed is not written.
  */
-fun calcBodyWrite(calc: CalcUi, params: CalcParams, today: LocalDate): BodyWrite? {
+fun calcBodyWrite(
+    calc: CalcUi,
+    params: CalcParams,
+    today: LocalDate,
+    unit: WeightUnit = WeightUnit.KG,
+    language: String = "ru",
+): BodyWrite? {
     if (calc.source != CalcSource.HAND) return null
     val sex = calc.sex?.takeIf { it != params.sex }
     val age = parseCalcAge(calc.ageText)
     val birthDate = if (age != null && age != params.age) birthDateForAge(age, today) else null
     val height = parseCalcHeightMm(calc.heightText)
         ?.takeIf { it != params.heightMillimetres }
-    val weight = parseCalcWeightTenths(calc.weightText)
-        ?.takeIf { it != params.weightTenthsKg }
+    val weightText = calc.weightText.trim()
+    val typedGrams = parseCalcWeightGrams(weightText, unit)
+    val shownText = params.weightGrams?.let { formatWeightGrams(it, unit, language) }
+    val untouched = weightText.isEmpty() ||
+        (shownText != null && weightText.replace(',', '.') == shownText.replace(',', '.'))
+    val weight = if (untouched || typedGrams == params.weightGrams) {
+        null
+    } else {
+        typedGrams
+    }
     val write = BodyWrite(
         sex = sex,
         birthDate = birthDate,
         heightMillimetres = height,
-        weightGrams = weight?.let { it * 100 },
+        weightGrams = weight,
         weightDay = if (weight != null) today else null,
     )
     if (
@@ -279,7 +381,11 @@ private fun dayMonthText(day: LocalDate, today: LocalDate, language: String): St
     }
 }
 
-private fun calcSummaryText(values: CalcValues, language: String): String {
+private fun calcSummaryText(
+    values: CalcValues,
+    language: String,
+    unit: WeightUnit,
+): String {
     val ru = isRussian(language)
     val parts = mutableListOf<String>()
     values.sex?.let { parts += if (ru) (if (it == Sex.FEMALE) "Женщина" else "Мужчина") else (if (it == Sex.FEMALE) "Female" else "Male") }
@@ -287,8 +393,8 @@ private fun calcSummaryText(values: CalcValues, language: String): String {
     values.heightMillimetres?.let {
         parts += "${formatTenths(it, language)} ${if (ru) "см" else "cm"}"
     }
-    values.weightTenthsKg?.let {
-        parts += "${formatTenths(it, language)} ${if (ru) "кг" else "kg"}"
+    values.weightGrams?.let {
+        parts += "${formatWeightGrams(it, unit, language)} ${weightUnitLabel(unit, language)}"
     }
     if (parts.isEmpty()) return if (ru) "Нет данных" else "No data"
     return parts.joinToString(", ")
@@ -341,8 +447,14 @@ private fun calcMacrosText(macros: Macros, language: String): String {
         "${names.third}\u00A0${macros.carbs}"
 }
 
-private fun calcGoalText(goalTenthsKg: Int, weeks: Int?, language: String): String {
-    val goal = "${formatTenths(goalTenthsKg, language)} ${if (isRussian(language)) "кг" else "kg"}"
+private fun calcGoalText(
+    goalGrams: Int,
+    weeks: Int?,
+    language: String,
+    unit: WeightUnit,
+): String {
+    val goal = "${formatWeightGrams(goalGrams, unit, language)} " +
+        weightUnitLabel(unit, language)
     if (weeks == null) {
         return if (isRussian(language)) "Цель $goal" else "Goal $goal"
     }
@@ -367,10 +479,11 @@ fun calcView(
     params: CalcParams,
     today: LocalDate,
     language: String,
+    unit: WeightUnit = WeightUnit.KG,
 ): CalcView {
     val ru = isRussian(language)
     val hand = calc.source == CalcSource.HAND
-    val values = calcValues(calc, params)
+    val values = calcValues(calc, params, unit)
     val katchEnabled = values.bodyFatTenthsPercent != null
     val formula = if (calc.formula == Formula.KATCH && !katchEnabled) {
         Formula.MIFFLIN
@@ -429,13 +542,13 @@ fun calcView(
         null
     }
     val result = input?.let { runCatching { Calculator.calculate(it) }.getOrNull() }
-    val goalTenths = values.goalTenthsKg
-    val resultView = if (result != null && goalTenths != null) {
+    val goalGrams = values.goalGrams
+    val resultView = if (result != null && goalGrams != null) {
         CalcResultView(
             macros = result.macros,
             targetText = kcalText(result.targetKcal, language),
             macrosText = calcMacrosText(result.macros, language),
-            goalText = calcGoalText(goalTenths, result.weeks, language),
+            goalText = calcGoalText(goalGrams, result.weeks, language, unit),
             restingText = calcRestingText(result.restingKcal, result.maintainKcal, language),
             limitedText = if (result.limited) {
                 if (ru) "Ниже покоя норма не опускается" else "The norm does not go below resting"
@@ -447,16 +560,19 @@ fun calcView(
         null
     }
 
-    val goalPlaceholder = values.weightTenthsKg?.let { formatTenths(it, language) } ?: "0"
+    val unitLabel = weightUnitLabel(unit, language)
+    val goalPlaceholder = values.weightGrams
+        ?.let { formatWeightGrams(it, unit, language) }
+        ?: "0"
     val goalField = calcStepField(
         label = if (ru) "Желаемый вес" else "Goal weight",
         value = calc.goalWeightText,
         placeholder = goalPlaceholder,
-        suffix = if (ru) "кг" else "kg",
+        suffix = unitLabel,
         language = language,
     )
 
-    val paramsCardTitle = if (hand) null else calcSummaryText(values, language)
+    val paramsCardTitle = if (hand) null else calcSummaryText(values, language, unit)
     val paramsCardSubtitle = if (hand) null else calcDatesText(values, today, language)
 
     return CalcView(
@@ -512,7 +628,7 @@ fun calcView(
                 label = if (ru) "Вес" else "Weight",
                 value = calc.weightText,
                 placeholder = "0",
-                suffix = if (ru) "кг" else "kg",
+                suffix = unitLabel,
                 language = language,
             )
         } else {

@@ -3,6 +3,7 @@ package io.github.guluevruslan.bybb.ui.body
 import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.BodyPart
 import io.github.guluevruslan.bybb.core.body.BodyRecord
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -207,6 +208,43 @@ class BodyEntryDraftTest {
         val changed = bodyEntrySetText(draft, BodyMetric.CHEST, "91,5")
         assertEquals(915, bodyEntrySaveValues(changed)[BodyMetric.CHEST])
         assertTrue(bodyEntryDirty(changed))
+    }
+
+    @Test
+    fun entryInPoundsKeepsTheStoredGramsWhenUntouched(): Unit {
+        val poundRecords = listOf(
+            BodyRecord(BodyMetric.MUSCLE, earlier, 70_000),
+            BodyRecord(BodyMetric.MUSCLE, today, 80_000),
+            BodyRecord(BodyMetric.FAT, today, 250),
+        )
+        val draft = newBodyEntryDraft(
+            BodyPart.COMPOSITION,
+            today,
+            poundRecords,
+            ',',
+            WeightUnit.LB,
+        )
+        // 80 kg is shown as 176,4 lb; without a change the stored grams stay.
+        assertEquals("176,4", draft.values[BodyMetric.MUSCLE])
+        assertEquals(80_000, draft.saved[BodyMetric.MUSCLE])
+        assertFalse(bodyEntryDirty(draft))
+        assertEquals(
+            mapOf(BodyMetric.MUSCLE to 80_000, BodyMetric.FAT to 250),
+            bodyEntrySaveValues(draft, WeightUnit.LB),
+        )
+        // Parsing the shown text alone would store slightly other grams.
+        assertEquals(80_014, bodyEntryParsed("176,4", BodyMetric.MUSCLE, WeightUnit.LB))
+
+        // A typed value saves the exact grams of the pounds text.
+        val typed = bodyEntrySetText(draft, BodyMetric.MUSCLE, "176,5")
+        assertTrue(bodyEntryDirty(typed))
+        assertEquals(80_059, bodyEntrySaveValues(typed, WeightUnit.LB)[BodyMetric.MUSCLE])
+        assertEquals(250, bodyEntrySaveValues(typed, WeightUnit.LB)[BodyMetric.FAT])
+
+        // Typing the shown text back is not a change: the stored grams win again.
+        val back = bodyEntrySetText(typed, BodyMetric.MUSCLE, "176,4")
+        assertFalse(bodyEntryDirty(back))
+        assertEquals(80_000, bodyEntrySaveValues(back, WeightUnit.LB)[BodyMetric.MUSCLE])
     }
 
     @Test

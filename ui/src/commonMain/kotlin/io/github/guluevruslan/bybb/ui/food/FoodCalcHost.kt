@@ -51,6 +51,7 @@ import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import io.github.guluevruslan.bybb.ui.workout.LocalWeightUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -84,11 +85,12 @@ internal fun FoodCalcHost(
     }
     val scope = rememberCoroutineScope()
     val saveFailed = stringResource(Res.string.save_changes_failed)
+    val unit = LocalWeightUnit.current
     val params = remember(profile, records, today) {
         calcParams(profile, records, today)
     }
-    val view = remember(calc, params, today, language) {
-        calcView(calc, params, today, language)
+    val view = remember(calc, params, today, language, unit) {
+        calcView(calc, params, today, language, unit)
     }
 
     fun takeNorm() {
@@ -99,7 +101,7 @@ internal fun FoodCalcHost(
         scope.launch {
             try {
                 if (current.source == CalcSource.HAND && current.updateParams) {
-                    val write = calcBodyWrite(current, params, today)
+                    val write = calcBodyWrite(current, params, today, unit, language)
                     if (write != null) source.saveBody(write)
                 }
                 val firstMealListId = mealLists.firstOrNull()?.id
@@ -130,9 +132,11 @@ internal fun FoodCalcHost(
         onHeightText = state::changeCalcHeight,
         onHeightStep = { direction -> state.stepCalcHeight(direction, language) },
         onWeightText = state::changeCalcWeight,
-        onWeightStep = { direction -> state.stepCalcWeight(direction, language) },
+        onWeightStep = { direction -> state.stepCalcWeight(direction, language, unit) },
         onGoalText = state::changeCalcGoal,
-        onGoalStep = { direction -> state.stepCalcGoal(direction, language, view.goal.placeholder) },
+        onGoalStep = { direction ->
+            state.stepCalcGoal(direction, language, view.goal.placeholder, unit)
+        },
         onUpdateParams = state::setCalcUpdateParams,
         onActivity = state::selectCalcActivity,
         onTempo = state::selectCalcTempo,

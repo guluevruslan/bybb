@@ -99,6 +99,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.month_previous
 import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.screen_not_ready
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import io.github.guluevruslan.bybb.ui.workout.LocalWeightUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -129,6 +130,7 @@ internal fun FoodNormHost(
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
+    val unit = LocalWeightUnit.current
     when (state.screen) {
         FoodScreen.SETUP -> FoodSetNormScreen(
             onBack = { state.back() },
@@ -136,7 +138,7 @@ internal fun FoodNormHost(
                 if (ready && bodyLoaded) {
                     state.openCalc(
                         CalcOrigin.SETUP,
-                        calcSeed(bodyProfile, bodyRecords, today, language),
+                        calcSeed(bodyProfile, bodyRecords, today, language, unit),
                     )
                 }
             },
@@ -561,6 +563,7 @@ private fun NormEditorHost(
     val colors = BybbTheme.colors
     val scope = rememberCoroutineScope()
     val saveFailed = stringResource(Res.string.save_changes_failed)
+    val unit = LocalWeightUnit.current
     val editor = state.normUi.editor
     if (editor == null) {
         Box(modifier.fillMaxSize().background(colors.background))
@@ -731,7 +734,7 @@ private fun NormEditorHost(
                     if (ready && bodyLoaded && state.normUi.editor != null) {
                         state.openCalc(
                             CalcOrigin.NORM,
-                            calcSeed(bodyProfile, bodyRecords, today, language),
+                            calcSeed(bodyProfile, bodyRecords, today, language, unit),
                         )
                     }
                 },

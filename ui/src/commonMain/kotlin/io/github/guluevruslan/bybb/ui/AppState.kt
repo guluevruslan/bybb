@@ -1625,6 +1625,12 @@ class AppState internal constructor(
                 val measureValueKeys = measureValues.keys.toList()
                 val measureSaved = measure?.saved.orEmpty()
                 val measureSavedKeys = measureSaved.keys.toList()
+                val entryOpened = entry?.opened.orEmpty()
+                val entryOpenedKeys = entryOpened.keys.toList()
+                val measureOpened = measure?.opened.orEmpty()
+                val measureOpenedKeys = measureOpened.keys.toList()
+                val measureOrigin = measure?.origin.orEmpty()
+                val measureOriginKeys = measureOrigin.keys.toList()
                 listOf(
                     state.screens.joinToString(",") { it.name },
                     state.name,
@@ -1753,6 +1759,12 @@ class AppState internal constructor(
                         ArrayList(items.map { it.storedStepGrams ?: -1 }),
                         sheet?.storedStepGrams ?: -1,
                         state.settingsDraft.storedStepGrams ?: -1,
+                        entryOpenedKeys.map { it.name },
+                        entryOpenedKeys.map { entryOpened.getValue(it) },
+                        measureOpenedKeys.map { it.name },
+                        measureOpenedKeys.map { measureOpened.getValue(it) },
+                        measureOriginKeys.map { it.name },
+                        measureOriginKeys.map { measureOrigin.getValue(it) },
                     )
             },
             restore = { values ->
@@ -1887,6 +1899,10 @@ class AppState internal constructor(
                             ask = values.getOrNull(163) as? Boolean ?: false,
                             calendarOpen = values.getOrNull(164) as? Boolean ?: false,
                             calendarMonth = yearMonthOf(values.getOrNull(165) as? String),
+                            opened = restoredTextMap(
+                                values.getOrNull(192) as? List<*>,
+                                values.getOrNull(193) as? List<*>,
+                            ),
                         )
                     } else {
                         null
@@ -1938,6 +1954,14 @@ class AppState internal constructor(
                             saved = measureSaved,
                             calendarOpen = values.getOrNull(178) as? Boolean ?: false,
                             calendarMonth = yearMonthOf(values.getOrNull(179) as? String),
+                            opened = restoredTextMap(
+                                values.getOrNull(194) as? List<*>,
+                                values.getOrNull(195) as? List<*>,
+                            ),
+                            origin = restoredIntMap(
+                                values.getOrNull(196) as? List<*>,
+                                values.getOrNull(197) as? List<*>,
+                            ),
                         )
                     } else {
                         null
@@ -2113,6 +2137,27 @@ class AppState internal constructor(
 
         private fun weightUnitOf(name: String?): WeightUnit =
             WeightUnit.entries.firstOrNull { it.name == name } ?: WeightUnit.KG
+
+        private fun restoredTextMap(names: List<*>?, texts: List<*>?): Map<BodyMetric, String> {
+            if (names == null || texts == null) return emptyMap()
+            return names.indices.mapNotNull { index ->
+                val metric = BodyMetric.entries.firstOrNull {
+                    it.name == names[index] as? String
+                } ?: return@mapNotNull null
+                metric to (texts.getOrNull(index) as? String ?: "")
+            }.toMap()
+        }
+
+        private fun restoredIntMap(names: List<*>?, numbers: List<*>?): Map<BodyMetric, Int> {
+            if (names == null || numbers == null) return emptyMap()
+            return names.indices.mapNotNull { index ->
+                val metric = BodyMetric.entries.firstOrNull {
+                    it.name == names[index] as? String
+                } ?: return@mapNotNull null
+                val number = numbers.getOrNull(index) as? Int ?: return@mapNotNull null
+                metric to number
+            }.toMap()
+        }
 
         private fun yearMonthOf(value: String?): YearMonth? {
             val parts = value?.split("-", limit = 2) ?: return null

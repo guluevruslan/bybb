@@ -1206,11 +1206,11 @@ fun BybbApp(
 
         fun saveBodyEntry(draft: BodyEntryDraft) {
             if (bodyBusy) return
-            if (bodyEntryHasErrors(draft)) {
+            if (bodyEntryHasErrors(draft, weightUnit)) {
                 showMessage(checkMarked)
                 return
             }
-            val values = bodyEntrySaveValues(draft)
+            val values = bodyEntrySaveValues(draft, weightUnit)
             if (values.isEmpty()) {
                 showMessage(enterNumber)
                 return
@@ -1243,11 +1243,11 @@ fun BybbApp(
                 showMessage(measureNumberNeeded)
                 return
             }
-            if (bodyMeasureHasErrors(draft)) {
+            if (bodyMeasureHasErrors(draft, weightUnit)) {
                 showMessage(measureNumberInvalid)
                 return
             }
-            val values = bodyMeasureSaveValues(draft)
+            val values = bodyMeasureSaveValues(draft, weightUnit)
             if (values.isEmpty()) {
                 showMessage(measureNumberInvalid)
                 return
@@ -1825,7 +1825,7 @@ fun BybbApp(
                             onPart = state::openBodyPart,
                             onRecord = { part ->
                                 state.openBodyEntry(
-                                    newBodyEntryDraft(part, today, records, separator),
+                                    newBodyEntryDraft(part, today, records, separator, weightUnit),
                                 )
                             },
                         )
@@ -1839,7 +1839,7 @@ fun BybbApp(
                         val records = bodyRecordsState.value
                         BodyPartScreen(
                             part = part,
-                            state = bodyState(profile, records, today, separator),
+                            state = bodyState(profile, records, today, separator, weightUnit),
                             backTitle = stringResource(Res.string.body_title),
                             onBack = state::back,
                             onSex = {
@@ -1856,7 +1856,7 @@ fun BybbApp(
                                     state.openBodyMetric(metric)
                                 } else {
                                     state.openBodyMeasure(
-                                        newBodyMeasureDraft(metric, today, records, separator),
+                                        newBodyMeasureDraft(metric, today, records, separator, weightUnit),
                                     )
                                 }
                             },
@@ -1865,7 +1865,7 @@ fun BybbApp(
                             } else {
                                 {
                                     state.openBodyEntry(
-                                        newBodyEntryDraft(part, today, records, separator),
+                                        newBodyEntryDraft(part, today, records, separator, weightUnit),
                                     )
                                 }
                             },
@@ -1916,6 +1916,7 @@ fun BybbApp(
                                 } else {
                                     Modifier
                                 },
+                                unit = weightUnit,
                             )
                         }
                     }
@@ -1937,12 +1938,12 @@ fun BybbApp(
                                 onSelectDay = state::selectBodyDay,
                                 onAdd = {
                                     state.openBodyMeasure(
-                                        newBodyMeasureDraft(metric, today, records, separator),
+                                        newBodyMeasureDraft(metric, today, records, separator, weightUnit),
                                     )
                                 },
                                 onEdit = { rowMetric, day ->
                                     state.openBodyMeasure(
-                                        newBodyMeasureEdit(rowMetric, day, records, separator),
+                                        newBodyMeasureEdit(rowMetric, day, records, separator, weightUnit),
                                     )
                                 },
                                 modifier = if (
@@ -1953,6 +1954,7 @@ fun BybbApp(
                                 } else {
                                     Modifier
                                 },
+                                unit = weightUnit,
                             )
                         }
                     }
@@ -4601,6 +4603,7 @@ fun BybbApp(
                     } else {
                         Modifier
                     },
+                    unit = weightUnit,
                 )
             }
 
@@ -4619,7 +4622,7 @@ fun BybbApp(
                     onSelect = { day ->
                         state.bodyMeasure?.let { current ->
                             state.changeBodyMeasure(
-                                changeBodyMeasureDay(current, day, records, separator),
+                                changeBodyMeasureDay(current, day, records, separator, weightUnit),
                             )
                         }
                     },
@@ -4651,7 +4654,7 @@ fun BybbApp(
                     onSelect = { day ->
                         state.bodyEntry?.let { current ->
                             state.changeBodyEntry(
-                                changeBodyEntryDay(current, day, records, separator),
+                                changeBodyEntryDay(current, day, records, separator, weightUnit),
                             )
                         }
                     },

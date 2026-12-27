@@ -4,10 +4,14 @@ import androidx.compose.runtime.saveable.SaverScope
 import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.BodyPart
 import io.github.guluevruslan.bybb.core.body.BodyProfile
+import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.ui.body.BodySheet
 import io.github.guluevruslan.bybb.ui.body.BodySheetState
+import io.github.guluevruslan.bybb.ui.body.bodyEntrySaveValues
+import io.github.guluevruslan.bybb.ui.body.bodyMeasureSaveValues
 import io.github.guluevruslan.bybb.ui.body.newBodyEntryDraft
 import io.github.guluevruslan.bybb.ui.body.newBodyMeasureDraft
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
@@ -244,6 +248,49 @@ class AppStateBodyTest {
         )
         metricRestored.back()
         assertEquals(AppScreen.BodyBasics, metricRestored.screen)
+    }
+
+    @Test
+    fun saverKeepsTheShownTextsAndTheStoredGrams(): Unit {
+        val records = listOf(
+            BodyRecord(BodyMetric.MUSCLE, today, 80_000),
+            BodyRecord(BodyMetric.WEIGHT, today, 68_000),
+        )
+
+        val entryState = openBody()
+        entryState.openBodyPart(BodyPart.COMPOSITION)
+        entryState.openBodyEntry(
+            newBodyEntryDraft(BodyPart.COMPOSITION, today, records, ',', WeightUnit.LB),
+        )
+        val entryDraft = assertNotNull(entryState.bodyEntry)
+        assertEquals("176,4", entryDraft.values[BodyMetric.MUSCLE])
+        val entryRestored = assertNotNull(AppState.Saver.restore(assertNotNull(save(entryState))))
+        val restoredEntry = assertNotNull(entryRestored.bodyEntry)
+        assertEquals(entryDraft.values, restoredEntry.values)
+        assertEquals(entryDraft.opened, restoredEntry.opened)
+        assertEquals(entryDraft.saved, restoredEntry.saved)
+        // The untouched field still saves the stored grams after the restore.
+        assertEquals(
+            80_000,
+            bodyEntrySaveValues(restoredEntry, WeightUnit.LB)[BodyMetric.MUSCLE],
+        )
+
+        val measureState = openBody()
+        measureState.openBodyPart(BodyPart.BASIC)
+        measureState.openBodyMetric(BodyMetric.WEIGHT)
+        measureState.openBodyMeasure(
+            newBodyMeasureDraft(BodyMetric.WEIGHT, today, records, ',', WeightUnit.LB),
+        )
+        val measureDraft = assertNotNull(measureState.bodyMeasure)
+        assertEquals("149,9", measureDraft.values[BodyMetric.WEIGHT])
+        val measureRestored = assertNotNull(AppState.Saver.restore(assertNotNull(save(measureState))))
+        val restoredMeasure = assertNotNull(measureRestored.bodyMeasure)
+        assertEquals(measureDraft.opened, restoredMeasure.opened)
+        assertEquals(measureDraft.origin, restoredMeasure.origin)
+        assertEquals(
+            68_000,
+            bodyMeasureSaveValues(restoredMeasure, WeightUnit.LB)[BodyMetric.WEIGHT],
+        )
     }
 
     @Test

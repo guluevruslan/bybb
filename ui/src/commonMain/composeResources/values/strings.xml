@@ -513,7 +513,7 @@
     <string name="body_girth">Girths</string>
     <string name="body_record">Record</string>
     <string name="body_record_description">Record: %1$s</string>
-    <string name="body_empty_composition">Optional: fat and water percent, muscle in kilograms.</string>
+    <string name="body_empty_composition">Optional: fat and water percent, muscle in %1$s.</string>
     <string name="body_empty_girth">Optional: neck, shoulders, chest, waist, hips, arms and legs.</string>
     <string name="body_metric_weight">Weight</string>
     <string name="body_metric_fat">Fat</string>
@@ -741,6 +741,9 @@
     <string name="info_pace_normal_text">0.5&#160;kg per week, about 550&#160;kcal per day.</string>
     <string name="info_pace_fast_title">Fast</string>
     <string name="info_pace_fast_text">0.75&#160;kg per week, about 825&#160;kcal per day. This pace is harder to keep.</string>
+    <string name="info_pace_slow_text_lb">0.55&#160;lb per week, about 275&#160;kcal per day.</string>
+    <string name="info_pace_normal_text_lb">1.1&#160;lb per week, about 550&#160;kcal per day.</string>
+    <string name="info_pace_fast_text_lb">1.65&#160;lb per week, about 825&#160;kcal per day. This pace is harder to keep.</string>
     <string name="info_pace_closing">If your goal weight equals your current weight, the pace changes nothing. The norm never goes below resting burn; then the weight will change more slowly.</string>
     <string name="info_dish_yield_title">How much came out</string>
     <string name="info_dish_yield_intro">Cooking mostly changes water: meat loses it, grains absorb it. Water has no calories, so the whole dish has almost as many as the raw products.</string>

@@ -7,6 +7,7 @@ import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.food.Activity
 import io.github.guluevruslan.bybb.core.food.Formula
 import io.github.guluevruslan.bybb.core.food.Macros
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -396,5 +397,111 @@ class FoodCalcMappingTest {
         )
         assertNull(calcBodyWrite(paramsCalc(source = CalcSource.PARAMS), params, today))
         assertNull(calcBodyWrite(hand.copy(sex = null), params, today))
+    }
+
+    @Test
+    fun poundsCalculationGivesTheSameCaloriesAsKilograms() {
+        // 149,9 lb and 136,7 lb are the same tenths of a kilogram as 68 and 62.
+        val kilograms = calcView(paramsCalc(source = CalcSource.HAND), CalcParams(), today, "ru")
+        val pounds = calcView(
+            paramsCalc(source = CalcSource.HAND).copy(weightText = "149,9", goalWeightText = "136,7"),
+            CalcParams(),
+            today,
+            "ru",
+            WeightUnit.LB,
+        )
+        val kgResult = assertNotNull(kilograms.result)
+        val lbResult = assertNotNull(pounds.result)
+        assertEquals(kgResult.targetText, lbResult.targetText)
+        assertEquals(kgResult.macros, lbResult.macros)
+        assertEquals(kgResult.macrosText, lbResult.macrosText)
+        assertEquals(kgResult.restingText, lbResult.restingText)
+        assertEquals("1 419 ккал", lbResult.targetText)
+        // The goal date text names the weight in pounds.
+        assertEquals("Цель 136,7 lb примерно через 13 недель", lbResult.goalText)
+        // A weight that rounds to the same tenths gives the same calories.
+        val rounded = calcView(
+            paramsCalc(source = CalcSource.HAND).copy(weightText = "150", goalWeightText = "136,7"),
+            CalcParams(),
+            today,
+            "ru",
+            WeightUnit.LB,
+        )
+        assertEquals(lbResult.targetText, assertNotNull(rounded.result).targetText)
+
+        // The fields and the card show pounds.
+        assertEquals("lb", pounds.weight?.suffix)
+        assertEquals("lb", pounds.goal.suffix)
+        assertEquals("149,9", pounds.goal.placeholder)
+        val params = calcParams(profile, records, today)
+        val paramsInPounds = calcView(paramsCalc(), params, today, "ru", WeightUnit.LB)
+        assertEquals("Женщина, 30 лет, 168 см, 149,9 lb", paramsInPounds.paramsCardTitle)
+        assertEquals(
+            "Female, 30 years, 168 cm, 149.9 lb",
+            calcView(paramsCalc(), params, today, "en", WeightUnit.LB).paramsCardTitle,
+        )
+        val en = calcView(
+            paramsCalc(source = CalcSource.HAND).copy(weightText = "149,9", goalWeightText = "136,7"),
+            CalcParams(),
+            today,
+            "en",
+            WeightUnit.LB,
+        )
+        assertEquals("Goal 136.7 lb in about 13 weeks", assertNotNull(en.result).goalText)
+        assertEquals("lb", en.weight?.suffix)
+
+        // The seed copies the stored weight as pounds.
+        assertEquals("149,9", calcSeed(profile, records, today, "ru", WeightUnit.LB).weightText)
+        assertEquals("68", calcSeed(profile, records, today, "ru", WeightUnit.KG).weightText)
+    }
+
+    @Test
+    fun poundsStepsAndRangesStayInsideTheCalculatorLimits() {
+        // The step is one pound; the empty field starts from 70 kg in pounds.
+        assertEquals("150,9", stepCalcWeightTenths("149,9", 1, "ru", WeightUnit.LB))
+        assertEquals("148,9", stepCalcWeightTenths("149,9", -1, "ru", WeightUnit.LB))
+        assertEquals("154,3", stepCalcWeightTenths("", 1, "ru", WeightUnit.LB))
+        assertEquals("66,1", stepCalcWeightTenths("66,1", -1, "ru", WeightUnit.LB))
+        assertEquals("661,4", stepCalcWeightTenths("661,4", 1, "ru", WeightUnit.LB))
+        assertEquals(661..6614, calcWeightTenthsRange(WeightUnit.LB))
+        assertEquals(300..3000, calcWeightTenthsRange(WeightUnit.KG))
+        assertEquals(1543, defaultCalcWeightTenths(WeightUnit.LB))
+        assertEquals(700, defaultCalcWeightTenths(WeightUnit.KG))
+
+        // The goal steps from its placeholder in pounds.
+        assertEquals("150,9", stepCalcGoalTenths("", "149,9", 1, "ru", WeightUnit.LB))
+        assertEquals("148,9", stepCalcGoalTenths("", "149,9", -1, "ru", WeightUnit.LB))
+        // Parsing accepts both separators and keeps the calculator limits.
+        assertEquals(67_993, parseCalcWeightGrams("149,9", WeightUnit.LB))
+        assertEquals(68_039, parseCalcWeightGrams("150", WeightUnit.LB))
+        assertNull(parseCalcWeightGrams("66", WeightUnit.LB))
+        assertNull(parseCalcWeightGrams("662", WeightUnit.LB))
+        assertNull(parseCalcWeightGrams("abc", WeightUnit.LB))
+    }
+
+    @Test
+    fun poundsBodyWriteKeepsTheExactTypedGrams() {
+        val params = calcParams(profile, records, today)
+        val hand = paramsCalc(source = CalcSource.HAND)
+        // The untouched seed is not written again.
+        assertNull(
+            calcBodyWrite(hand.copy(weightText = "149,9"), params, today, WeightUnit.LB, "ru"),
+        )
+        // The exact value typed in pounds, not the tenths of a kilogram behind it.
+        assertEquals(
+            BodyWrite(weightGrams = 68_084, weightDay = today),
+            calcBodyWrite(hand.copy(weightText = "150,1"), params, today, WeightUnit.LB, "ru"),
+        )
+        // Changed age and height are still written with the unit-independent values.
+        assertEquals(
+            BodyWrite(birthDate = LocalDate(1995, 12, 24)),
+            calcBodyWrite(
+                hand.copy(weightText = "149,9", ageText = "31"),
+                params,
+                today,
+                WeightUnit.LB,
+                "ru",
+            ),
+        )
     }
 }

@@ -5,7 +5,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import io.github.guluevruslan.bybb.core.body.BodyMetric
+import io.github.guluevruslan.bybb.core.body.BodyPart
+import io.github.guluevruslan.bybb.core.body.BodyPeriod
+import io.github.guluevruslan.bybb.core.body.BodyProfile
+import io.github.guluevruslan.bybb.core.body.BodyRecord
+import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.figure.FigureMove
@@ -20,9 +27,19 @@ import io.github.guluevruslan.bybb.data.BestSet
 import io.github.guluevruslan.bybb.data.FinishedWorkout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
+import io.github.guluevruslan.bybb.ui.body.BodyEntryScreen
+import io.github.guluevruslan.bybb.ui.body.BodyMetricScreen
+import io.github.guluevruslan.bybb.ui.body.newBodyEntryDraft
 import io.github.guluevruslan.bybb.ui.card.CardAction
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardScreen
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
+import io.github.guluevruslan.bybb.ui.food.CalcOrigin
+import io.github.guluevruslan.bybb.ui.food.CalcSeed
+import io.github.guluevruslan.bybb.ui.food.CalcSource
+import io.github.guluevruslan.bybb.ui.food.FoodCalcHost
+import io.github.guluevruslan.bybb.ui.food.FoodScreen
+import io.github.guluevruslan.bybb.ui.food.FoodSource
+import io.github.guluevruslan.bybb.ui.food.FoodState
 import io.github.guluevruslan.bybb.ui.log.LogDraft
 import io.github.guluevruslan.bybb.ui.log.LogHeader
 import io.github.guluevruslan.bybb.ui.log.LogScreen
@@ -256,5 +273,115 @@ class PoundsScreenshotTest {
                 )
             }
         }
+    }
+
+    private val bodyRecords = listOf(
+        BodyRecord(BodyMetric.WEIGHT, LocalDate(2026, 12, 15), 68_000),
+        BodyRecord(BodyMetric.WEIGHT, LocalDate(2026, 12, 10), 68_400),
+        BodyRecord(BodyMetric.WEIGHT, LocalDate(2026, 11, 20), 71_400),
+        BodyRecord(BodyMetric.FAT, today, 250),
+        BodyRecord(BodyMetric.WATER, today, 520),
+        BodyRecord(BodyMetric.MUSCLE, today, 27_400),
+    )
+
+    private val sampleProfile = BodyProfile(
+        sex = Sex.FEMALE,
+        birthDate = LocalDate(1996, 1, 19),
+        heightMillimetres = 1680,
+    )
+
+    @Test
+    fun bodyWeightPounds() = screenshots(
+        name = "body-weight-pounds-ru",
+        screens = screenList,
+    ) {
+        WithPounds {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(BybbTheme.colors.background),
+            ) {
+                BodyMetricScreen(
+                    metric = BodyMetric.WEIGHT,
+                    records = bodyRecords,
+                    today = today,
+                    period = BodyPeriod.THREE_MONTHS,
+                    selectedDay = null,
+                    decimalSeparator = ',',
+                    backTitle = "Основное",
+                    onBack = {},
+                    onPeriod = {},
+                    onSelectDay = {},
+                    onAdd = {},
+                    onEdit = { _, _ -> },
+                    unit = WeightUnit.LB,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun bodyEntryPounds() = screenshots(
+        name = "body-entry-pounds-ru",
+        screens = screenList,
+    ) {
+        WithPounds {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(BybbTheme.colors.background),
+            ) {
+                BodyEntryScreen(
+                    draft = newBodyEntryDraft(
+                        BodyPart.COMPOSITION,
+                        today,
+                        bodyRecords,
+                        ',',
+                        WeightUnit.LB,
+                    ),
+                    records = bodyRecords,
+                    today = today,
+                    decimalSeparator = ',',
+                    backTitle = "Состояние тела",
+                    onBack = {},
+                    onOpenDate = {},
+                    onField = { _, _ -> },
+                    onSave = {},
+                    unit = WeightUnit.LB,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun foodCalcPounds() = screenshots(
+        name = "food-calc-pounds-ru",
+        screens = screenList,
+    ) {
+        WithPounds { CalcPounds() }
+    }
+
+    @Composable
+    private fun CalcPounds() {
+        val state = remember {
+            FoodState(screen = FoodScreen.SETUP).apply {
+                openCalc(CalcOrigin.SETUP, CalcSeed(Sex.FEMALE, "30", "168", "149,9"))
+                selectCalcSource(CalcSource.HAND)
+                changeCalcGoal("136,7")
+            }
+        }
+        FoodCalcHost(
+            state = state,
+            source = FoodSource(),
+            language = "ru",
+            today = today,
+            profile = sampleProfile,
+            records = bodyRecords.filter { it.metric == BodyMetric.WEIGHT },
+            loaded = true,
+            norms = emptyList(),
+            mealLists = emptyList(),
+            ready = true,
+            onMessage = {},
+        )
     }
 }

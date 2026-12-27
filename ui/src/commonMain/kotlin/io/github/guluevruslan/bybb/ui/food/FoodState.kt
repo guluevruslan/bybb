@@ -23,6 +23,7 @@ import io.github.guluevruslan.bybb.core.food.NormDays
 import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.core.food.PeriodKind
 import io.github.guluevruslan.bybb.core.food.period
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.EntryCounts
@@ -1665,11 +1666,24 @@ class FoodState(
         updateCalc { it.copy(heightText = stepCalcHeightMm(it.heightText, direction, language)) }
     }
 
-    fun stepCalcWeight(direction: Int, language: String) {
-        updateCalc { it.copy(weightText = stepCalcWeightTenths(it.weightText, direction, language)) }
+    fun stepCalcWeight(
+        direction: Int,
+        language: String,
+        unit: WeightUnit = WeightUnit.KG,
+    ) {
+        updateCalc {
+            it.copy(
+                weightText = stepCalcWeightTenths(it.weightText, direction, language, unit),
+            )
+        }
     }
 
-    fun stepCalcGoal(direction: Int, language: String, placeholder: String = "") {
+    fun stepCalcGoal(
+        direction: Int,
+        language: String,
+        placeholder: String = "",
+        unit: WeightUnit = WeightUnit.KG,
+    ) {
         updateCalc {
             it.copy(
                 goalWeightText = stepCalcGoalTenths(
@@ -1677,6 +1691,7 @@ class FoodState(
                     placeholder,
                     direction,
                     language,
+                    unit,
                 ),
             )
         }

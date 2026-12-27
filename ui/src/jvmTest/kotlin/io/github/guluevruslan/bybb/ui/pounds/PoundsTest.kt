@@ -119,7 +119,8 @@ class PoundsTest {
         val sheet = SettingsDraft.forStep(settings, '.', WeightUnit.LB)
         assertEquals(2268, sheet.stepGrams)
         assertNull(sheet.ownStep)
-        assertEquals(2268, sheet.stepValue)
+        // An untouched sheet keeps the stored step in grams.
+        assertEquals(2500, sheet.stepValue)
         assertTrue(sheet.stepValid)
         assertEquals(4536, sheet.withStepPreset(4536).stepValue)
         assertEquals(49_895, sheet.withOwnStep("110").stepValue)

@@ -5,6 +5,7 @@ import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.BodyPart
 import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.body.before
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import kotlinx.datetime.LocalDate
 
@@ -34,8 +35,9 @@ fun bodyPreviousValue(
 
 /**
  * The draft of the entry screen of one part: the chosen day, the texts of the
- * fields, the fields the user has changed, the records stored on the day, and
- * the state of the date sheet and the save question.
+ * fields, the texts shown when the screen was opened, the fields the user has
+ * changed, the records stored on the day, and the state of the date sheet and
+ * the save question.
  */
 data class BodyEntryDraft(
     val part: BodyPart,
@@ -46,18 +48,24 @@ data class BodyEntryDraft(
     val ask: Boolean = false,
     val calendarOpen: Boolean = false,
     val calendarMonth: YearMonth? = null,
+    val opened: Map<BodyMetric, String> = emptyMap(),
 )
 
-private fun fieldText(value: Int, metric: BodyMetric, decimalSeparator: Char): String =
-    BodyInput.format(value, metric, decimalSeparator)
+private fun fieldText(
+    value: Int,
+    metric: BodyMetric,
+    decimalSeparator: Char,
+    unit: WeightUnit,
+): String = BodyInput.format(value, metric, unit, decimalSeparator)
 
 private fun valuesOfDay(
     records: List<BodyRecord>,
     part: BodyPart,
     day: LocalDate,
     decimalSeparator: Char,
+    unit: WeightUnit,
 ): Map<BodyMetric, String> = bodyPartRecords(records, part, day)
-    .mapValues { (metric, value) -> fieldText(value, metric, decimalSeparator) }
+    .mapValues { (metric, value) -> fieldText(value, metric, decimalSeparator, unit) }
 
 /** Starts with [today]; records of the day, if any, are already filled in. */
 fun newBodyEntryDraft(
@@ -65,13 +73,16 @@ fun newBodyEntryDraft(
     today: LocalDate,
     records: List<BodyRecord>,
     decimalSeparator: Char,
+    unit: WeightUnit = WeightUnit.KG,
 ): BodyEntryDraft {
     val saved = bodyPartRecords(records, part, today)
+    val values = valuesOfDay(records, part, today, decimalSeparator, unit)
     return BodyEntryDraft(
         part = part,
         day = today,
-        values = valuesOfDay(records, part, today, decimalSeparator),
+        values = values,
         saved = saved,
+        opened = values,
     )
 }
 
@@ -84,16 +95,21 @@ fun changeBodyEntryDay(
     day: LocalDate,
     records: List<BodyRecord>,
     decimalSeparator: Char,
+    unit: WeightUnit = WeightUnit.KG,
 ): BodyEntryDraft {
     val saved = bodyPartRecords(records, draft.part, day)
     val nextValues = mutableMapOf<BodyMetric, String>()
+    val nextOpened = mutableMapOf<BodyMetric, String>()
     bodyPartMetrics(draft.part).forEach { metric ->
         if (metric in draft.touched) {
             val typed = draft.values[metric].orEmpty()
             if (typed.isNotEmpty()) nextValues[metric] = typed
+            draft.opened[metric]?.let { nextOpened[metric] = it }
         } else {
             saved[metric]?.let { value ->
-                nextValues[metric] = fieldText(value, metric, decimalSeparator)
+                val text = fieldText(value, metric, decimalSeparator, unit)
+                nextValues[metric] = text
+                nextOpened[metric] = text
             }
         }
     }
@@ -101,6 +117,7 @@ fun changeBodyEntryDay(
         day = day,
         values = nextValues,
         saved = saved,
+        opened = nextOpened,
         calendarOpen = false,
     )
 }
@@ -121,12 +138,20 @@ fun bodyEntrySetText(
 }
 
 /** Value of the text of [metric], or null when the text is not a number. */
-fun bodyEntryParsed(text: String, metric: BodyMetric): Int? = BodyInput.parse(text, metric)
+fun bodyEntryParsed(
+    text: String,
+    metric: BodyMetric,
+    unit: WeightUnit = WeightUnit.KG,
+): Int? = BodyInput.parse(text, metric, unit)
 
 /** Whether a non-empty text is not a valid value inside the range of [metric]. */
-fun bodyEntryFieldError(text: String, metric: BodyMetric): Boolean {
+fun bodyEntryFieldError(
+    text: String,
+    metric: BodyMetric,
+    unit: WeightUnit = WeightUnit.KG,
+): Boolean {
     if (text.isEmpty()) return false
-    val value = BodyInput.parse(text, metric) ?: return true
+    val value = BodyInput.parse(text, metric, unit) ?: return true
     return !BodyInput.inRange(metric, value)
 }
 
@@ -136,18 +161,30 @@ fun bodyEntryFilledMetrics(draft: BodyEntryDraft): List<BodyMetric> =
 
 fun bodyEntryFilledCount(draft: BodyEntryDraft): Int = bodyEntryFilledMetrics(draft).size
 
-fun bodyEntryHasErrors(draft: BodyEntryDraft): Boolean =
+fun bodyEntryHasErrors(draft: BodyEntryDraft, unit: WeightUnit = WeightUnit.KG): Boolean =
     bodyEntryFilledMetrics(draft).any { metric ->
-        bodyEntryFieldError(draft.values[metric].orEmpty(), metric)
+        bodyEntryFieldError(draft.values[metric].orEmpty(), metric, unit)
     }
 
-/** Only the filled fields, parsed into the smallest unit of each metric. */
-fun bodyEntrySaveValues(draft: BodyEntryDraft): Map<BodyMetric, Int> =
+/**
+ * Only the filled fields, in the smallest unit of each metric. A field whose text
+ * is still what was shown at the opening keeps its stored grams.
+ */
+fun bodyEntrySaveValues(
+    draft: BodyEntryDraft,
+    unit: WeightUnit = WeightUnit.KG,
+): Map<BodyMetric, Int> =
     bodyEntryFilledMetrics(draft).mapNotNull { metric ->
-        bodyEntryParsed(draft.values[metric].orEmpty(), metric)?.let { metric to it }
+        val text = draft.values[metric].orEmpty()
+        val stored = draft.saved[metric]
+        if (stored != null && draft.opened[metric] == text) {
+            metric to stored
+        } else {
+            bodyEntryParsed(text, metric, unit)?.let { metric to it }
+        }
     }.toMap()
 
-/** Typed non-empty values that differ from the records stored on the chosen day. */
+/** Typed non-empty values that differ from the texts shown on the chosen day. */
 fun bodyEntryDirty(draft: BodyEntryDraft): Boolean =
     draft.touched.any { metric ->
         val text = draft.values[metric].orEmpty()
@@ -155,6 +192,6 @@ fun bodyEntryDirty(draft: BodyEntryDraft): Boolean =
             false
         } else {
             val stored = draft.saved[metric]
-            stored == null || bodyEntryParsed(text, metric) != stored
+            stored == null || draft.opened[metric] != text
         }
     }
