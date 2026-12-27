@@ -65,9 +65,9 @@ import io.github.guluevruslan.bybb.ui.rememberAppState
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -439,16 +439,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val foodSource = remember {
-                val prefs = getSharedPreferences("bybb", MODE_PRIVATE)
-                val calendarKindFlow = MutableStateFlow(
-                    CalendarKind.fromStored(prefs.getString("calendar_kind", null)),
-                )
                 FoodSource(
-                    calendarKind = calendarKindFlow,
-                    setCalendarKind = { kind ->
-                        prefs.edit().putString("calendar_kind", kind.name).apply()
-                        calendarKindFlow.value = kind
-                    },
+                    calendarKind = app.settings.calendarKind.map { CalendarKind.fromStored(it) },
+                    setCalendarKind = { kind -> app.settings.setCalendarKind(kind.name) },
                     products = app.food.products,
                     dishes = app.food.dishes,
                     history = app.food::history,
@@ -727,16 +720,20 @@ class MainActivity : ComponentActivity() {
             val enabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
             if (hasNotificationsPermission() && enabled) return
             if (!hasNotificationsPermission()) {
-                val prefs = getSharedPreferences("bybb", MODE_PRIVATE)
-                val requested = prefs.getBoolean(PERMISSION_REQUESTED_KEY, false)
-                val canAsk = !requested ||
-                    shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
-                if (canAsk) {
-                    prefs.edit().putBoolean(PERMISSION_REQUESTED_KEY, true).apply()
-                    lockController.markOwnWindow()
-                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    return
+                val app = application as BybbApplication
+                lifecycleScope.launch {
+                    val requested = app.settings.notificationPermissionRequested()
+                    val canAsk = !requested ||
+                        shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+                    if (canAsk) {
+                        app.settings.setNotificationPermissionRequested()
+                        lockController.markOwnWindow()
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        openSystemNotificationSettings()
+                    }
                 }
+                return
             }
             openSystemNotificationSettings()
         } else if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
@@ -771,10 +768,6 @@ class MainActivity : ComponentActivity() {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
-
-    private companion object {
-        const val PERMISSION_REQUESTED_KEY = "notification_permission_requested"
-    }
 }
 
 private fun currentDate(): LocalDate =

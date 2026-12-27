@@ -38,7 +38,7 @@ class SettingRepositoryTest {
             assertEquals(at, settings.remindersCheckedAt())
             assertEquals(
                 at.toEpochMilliseconds().toString(),
-                db.settingDao().value("reminders_checked_at"),
+                db.deviceSettingDao().value("reminders_checked_at"),
             )
 
             val later = Instant.parse("2026-12-26T00:00:00Z")
@@ -54,10 +54,10 @@ class SettingRepositoryTest {
         val db = open()
         try {
             val settings = SettingRepository(db)
-            db.settingDao().put(SettingEntity("reminders_checked_at", "not a number"))
+            db.deviceSettingDao().put(DeviceSettingEntity("reminders_checked_at", "not a number"))
             assertNull(settings.remindersCheckedAt())
 
-            db.settingDao().put(SettingEntity("reminders_checked_at", ""))
+            db.deviceSettingDao().put(DeviceSettingEntity("reminders_checked_at", ""))
             assertNull(settings.remindersCheckedAt())
         } finally {
             db.close()
@@ -299,7 +299,7 @@ class SettingRepositoryTest {
             assertEquals(
                 "2026-01-02|08:30|${first.until.toEpochMilliseconds()}\n" +
                     "2026-01-03|23:05|${second.until.toEpochMilliseconds()}",
-                db.settingDao().value("intake_snoozes"),
+                db.deviceSettingDao().value("intake_snoozes"),
             )
             assertEquals(listOf(first, second), repository.intakeSnoozes())
 
@@ -325,7 +325,7 @@ class SettingRepositoryTest {
                 "2026-01-04|07:05|0",
                 "",
             ).joinToString("\n")
-            db.settingDao().put(SettingEntity("intake_snoozes", raw))
+            db.deviceSettingDao().put(DeviceSettingEntity("intake_snoozes", raw))
             val expected = IntakeSnooze(
                 slot = IntakeSlot(LocalDate(2026, 1, 4), LocalTime(7, 5)),
                 until = Instant.fromEpochMilliseconds(0),
@@ -348,12 +348,12 @@ class SettingRepositoryTest {
             assertEquals(at, repository.intakeCheckedAt())
             assertEquals(
                 at.toEpochMilliseconds().toString(),
-                db.settingDao().value("intake_checked_at"),
+                db.deviceSettingDao().value("intake_checked_at"),
             )
 
-            db.settingDao().put(SettingEntity("intake_checked_at", "not a number"))
+            db.deviceSettingDao().put(DeviceSettingEntity("intake_checked_at", "not a number"))
             assertNull(repository.intakeCheckedAt())
-            db.settingDao().put(SettingEntity("intake_checked_at", ""))
+            db.deviceSettingDao().put(DeviceSettingEntity("intake_checked_at", ""))
             assertNull(repository.intakeCheckedAt())
         } finally {
             db.close()
@@ -425,17 +425,27 @@ class SettingRepositoryTest {
                 repository.notifications.first(),
             )
             assertEquals(IntakeReminderSettings(), repository.intakeReminders.first())
-            for (key in SettingKeys.DEVICE_KEYS) {
-                assertEquals(
-                    false,
-                    key.startsWith("notify_") || key in setOf(
-                        "intake_reminders",
-                        "intake_reminder_mode",
-                        "intake_course",
-                    ),
-                    "Notification key $key must travel with a backup",
-                )
-            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun deviceSettingsLiveInDeviceTable() = runTest {
+        val db = open()
+        try {
+            val repository = SettingRepository(db)
+            repository.setNotificationsAsked()
+            repository.setCalendarKind("INTAKES")
+            repository.setNotificationPermissionRequested()
+            assertEquals("1", db.deviceSettingDao().value("notifications_asked"))
+            assertEquals("INTAKES", db.deviceSettingDao().value("calendar_kind"))
+            assertEquals("1", db.deviceSettingDao().value("notification_permission_requested"))
+            assertNull(db.settingDao().value("notifications_asked"))
+            assertNull(db.settingDao().value("calendar_kind"))
+            assertNull(db.settingDao().value("notification_permission_requested"))
+            assertEquals("INTAKES", repository.calendarKind.first())
+            assertEquals(true, repository.notificationPermissionRequested())
         } finally {
             db.close()
         }

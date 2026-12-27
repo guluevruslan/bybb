@@ -39,11 +39,12 @@ data class RunningWorkoutRow(
     @ColumnInfo(name = "weight_step_grams") val weightStepGrams: Int?,
     @ColumnInfo(name = "prep_seconds") val prepSeconds: Int?,
     @ColumnInfo(name = "planned_minutes") val plannedMinutes: Int?,
-    @ColumnInfo(name = "timer_seconds") val timerSeconds: Int,
-    @ColumnInfo(name = "timer_running_since") val timerRunningSince: Long?,
-    @ColumnInfo(name = "timer_goal_seconds") val timerGoalSeconds: Int?,
-    @ColumnInfo(name = "timer_meters") val timerMeters: Int?,
-    @ColumnInfo(name = "timer_warm_up") val timerWarmUp: Boolean?,
+    @ColumnInfo(name = "activity_seconds") val activitySeconds: Int,
+    @ColumnInfo(name = "activity_running_since") val activityRunningSince: Long?,
+    @ColumnInfo(name = "set_timer_started_at") val setTimerStartedAt: Long?,
+    @ColumnInfo(name = "set_timer_goal_seconds") val setTimerGoalSeconds: Int?,
+    @ColumnInfo(name = "set_timer_meters") val setTimerMeters: Int?,
+    @ColumnInfo(name = "set_timer_warm_up") val setTimerWarmUp: Boolean?,
     @ColumnInfo(name = "done") val done: Boolean?,
     @ColumnInfo(name = "set_id") val setId: String?,
     @ColumnInfo(name = "set_position") val setPosition: Int?,
@@ -132,9 +133,12 @@ interface WorkoutDao {
             "wi.id AS item_id, wi.exercise_id AS exercise_id, wi.position AS item_position, " +
             "wi.rest_seconds AS rest_seconds, wi.weight_step_grams AS weight_step_grams, " +
             "wi.prep_seconds AS prep_seconds, wi.planned_minutes AS planned_minutes, " +
-            "wi.timer_seconds AS timer_seconds, " +
-            "wi.timer_running_since AS timer_running_since, wi.timer_goal_seconds AS timer_goal_seconds, " +
-            "wi.timer_meters AS timer_meters, wi.timer_warm_up AS timer_warm_up, wi.done AS done, " +
+            "wi.activity_seconds AS activity_seconds, " +
+            "wi.activity_running_since AS activity_running_since, " +
+            "wi.set_timer_started_at AS set_timer_started_at, " +
+            "wi.set_timer_goal_seconds AS set_timer_goal_seconds, " +
+            "wi.set_timer_meters AS set_timer_meters, wi.set_timer_warm_up AS set_timer_warm_up, " +
+            "wi.done AS done, " +
             "ws.id AS set_id, ws.position AS set_position, ws.warm_up AS warm_up, " +
             "ws.weight_grams AS weight_grams, ws.reps AS reps, ws.seconds AS seconds, " +
             "ws.meters AS meters, ws.logged_at AS logged_at " +
@@ -336,8 +340,9 @@ interface WorkoutDao {
     suspend fun setItemDone(id: String, done: Boolean)
 
     @Query(
-        "UPDATE workout_item SET timer_goal_seconds = :goalSeconds, timer_meters = :meters, " +
-            "timer_warm_up = :warmUp, timer_running_since = :runningSince WHERE id = :id",
+        "UPDATE workout_item SET set_timer_goal_seconds = :goalSeconds, " +
+            "set_timer_meters = :meters, set_timer_warm_up = :warmUp, " +
+            "set_timer_started_at = :runningSince WHERE id = :id",
     )
     suspend fun setItemTimerColumns(
         id: String,
@@ -347,18 +352,18 @@ interface WorkoutDao {
         runningSince: Long,
     )
 
-    @Query("UPDATE workout_item SET timer_running_since = :runningSince WHERE id = :id")
+    @Query("UPDATE workout_item SET set_timer_started_at = :runningSince WHERE id = :id")
     suspend fun setItemTimerRunningSince(id: String, runningSince: Long)
 
     @Query(
-        "UPDATE workout_item SET timer_seconds = :seconds, timer_running_since = :runningSince " +
-            "WHERE id = :id",
+        "UPDATE workout_item SET activity_seconds = :seconds, " +
+            "activity_running_since = :runningSince WHERE id = :id",
     )
     suspend fun setItemActivityTimer(id: String, seconds: Int, runningSince: Long?)
 
     @Query(
-        "UPDATE workout_item SET timer_goal_seconds = NULL, timer_meters = NULL, " +
-            "timer_warm_up = 0, timer_running_since = NULL WHERE id = :id",
+        "UPDATE workout_item SET set_timer_goal_seconds = NULL, set_timer_meters = NULL, " +
+            "set_timer_warm_up = 0, set_timer_started_at = NULL WHERE id = :id",
     )
     suspend fun clearItemTimerColumns(id: String)
 
@@ -523,7 +528,7 @@ interface WorkoutDao {
             ?: throw IllegalArgumentException("Workout item $itemId does not exist")
         val workout = runningWorkout(item.workoutId)
             ?: throw IllegalArgumentException("Workout item $itemId does not belong to a running workout")
-        if (item.timerGoalSeconds != null) {
+        if (item.setTimerGoalSeconds != null) {
             throw IllegalArgumentException("Workout item $itemId has a set timer")
         }
         val timer = item.toActivityTimer()
@@ -544,7 +549,7 @@ interface WorkoutDao {
             ?: throw IllegalArgumentException("Workout item $itemId does not exist")
         runningWorkout(item.workoutId)
             ?: throw IllegalArgumentException("Workout item $itemId does not belong to a running workout")
-        if (item.timerGoalSeconds != null) {
+        if (item.setTimerGoalSeconds != null) {
             throw IllegalArgumentException("Workout item $itemId has a set timer")
         }
         val paused = item.toActivityTimer().pause(Instant.fromEpochMilliseconds(nowMillis))
@@ -561,7 +566,7 @@ interface WorkoutDao {
             ?: throw IllegalArgumentException("Workout item $itemId does not exist")
         runningWorkout(item.workoutId)
             ?: throw IllegalArgumentException("Workout item $itemId does not belong to a running workout")
-        if (item.timerGoalSeconds != null) {
+        if (item.setTimerGoalSeconds != null) {
             throw IllegalArgumentException("Workout item $itemId has a set timer")
         }
         val added = item.toActivityTimer().addMinutes(minutes, Instant.fromEpochMilliseconds(nowMillis))
@@ -582,7 +587,7 @@ interface WorkoutDao {
             ?: throw IllegalArgumentException("Workout item $itemId does not exist")
         runningWorkout(item.workoutId)
             ?: throw IllegalArgumentException("Workout item $itemId does not belong to a running workout")
-        if (item.timerGoalSeconds != null) {
+        if (item.setTimerGoalSeconds != null) {
             throw IllegalArgumentException("Workout item $itemId has a set timer")
         }
         val now = Instant.fromEpochMilliseconds(nowMillis)
@@ -726,11 +731,12 @@ interface WorkoutDao {
                         weightStepGrams = item.weightStepGrams,
                         prepSeconds = item.prepSeconds,
                         plannedMinutes = item.plannedMinutes,
-                        timerSeconds = if (keepsTimer) existing.timerSeconds else 0,
-                        timerGoalSeconds = if (keepsTimer) existing.timerGoalSeconds else null,
-                        timerMeters = if (keepsTimer) existing.timerMeters else null,
-                        timerWarmUp = if (keepsTimer) existing.timerWarmUp else false,
-                        timerRunningSince = if (keepsTimer) existing.timerRunningSince else null,
+                        activitySeconds = if (keepsTimer) existing.activitySeconds else 0,
+                        activityRunningSince = if (keepsTimer) existing.activityRunningSince else null,
+                        setTimerStartedAt = if (keepsTimer) existing.setTimerStartedAt else null,
+                        setTimerGoalSeconds = if (keepsTimer) existing.setTimerGoalSeconds else null,
+                        setTimerMeters = if (keepsTimer) existing.setTimerMeters else null,
+                        setTimerWarmUp = if (keepsTimer) existing.setTimerWarmUp else false,
                     ),
                 )
             } else {
@@ -1052,12 +1058,12 @@ private suspend fun WorkoutDao.deleteItemAndRenumber(item: WorkoutItemEntity) {
 }
 
 internal fun WorkoutItemEntity.toSetTimer(): SetTimer? {
-    val goal = timerGoalSeconds ?: return null
-    val since = timerRunningSince ?: return null
+    val goal = setTimerGoalSeconds ?: return null
+    val since = setTimerStartedAt ?: return null
     return SetTimer(
         goalSeconds = goal,
-        meters = timerMeters,
-        warmUp = timerWarmUp,
+        meters = setTimerMeters,
+        warmUp = setTimerWarmUp,
         countsFrom = Instant.fromEpochMilliseconds(since),
     )
 }
@@ -1095,32 +1101,32 @@ private suspend fun WorkoutDao.storeActivitySet(
 }
 
 internal fun WorkoutItemEntity.toActivityTimer(): ActivityTimer =
-    if (timerGoalSeconds != null) {
+    if (setTimerGoalSeconds != null) {
         ActivityTimer()
     } else {
         ActivityTimer(
-            accumulatedSeconds = timerSeconds,
-            runningSince = timerRunningSince?.let(Instant::fromEpochMilliseconds),
+            accumulatedSeconds = activitySeconds,
+            runningSince = activityRunningSince?.let(Instant::fromEpochMilliseconds),
         )
     }
 
 internal fun RunningWorkoutRow.toActivityTimer(): ActivityTimer =
-    if (timerGoalSeconds != null) {
+    if (setTimerGoalSeconds != null) {
         ActivityTimer()
     } else {
         ActivityTimer(
-            accumulatedSeconds = timerSeconds,
-            runningSince = timerRunningSince?.let(Instant::fromEpochMilliseconds),
+            accumulatedSeconds = activitySeconds,
+            runningSince = activityRunningSince?.let(Instant::fromEpochMilliseconds),
         )
     }
 
 internal fun RunningWorkoutRow.toSetTimer(): SetTimer? {
-    val goal = timerGoalSeconds ?: return null
-    val since = timerRunningSince ?: return null
+    val goal = setTimerGoalSeconds ?: return null
+    val since = setTimerStartedAt ?: return null
     return SetTimer(
         goalSeconds = goal,
-        meters = timerMeters,
-        warmUp = timerWarmUp ?: false,
+        meters = setTimerMeters,
+        warmUp = setTimerWarmUp ?: false,
         countsFrom = Instant.fromEpochMilliseconds(since),
     )
 }

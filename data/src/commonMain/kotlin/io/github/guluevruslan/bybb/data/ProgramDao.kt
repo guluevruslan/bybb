@@ -11,7 +11,8 @@ import kotlinx.coroutines.flow.Flow
 
 data class ProgramSnapshot(
     val programs: List<ProgramEntity>,
-    val days: List<ProgramDayEntity>,
+    val weekdays: List<ProgramWeekdayEntity>,
+    val monthDays: List<ProgramMonthDayEntity>,
     val skips: List<ProgramSkipEntity>,
     val items: List<ProgramItemEntity>,
     val lastWorkouts: List<LastWorkoutRow>,
@@ -32,11 +33,19 @@ interface ProgramDao {
     suspend fun deleteById(id: String)
 
     @Transaction
-    suspend fun create(program: ProgramEntity, days: List<ProgramDayEntity>, items: List<ProgramItemEntity>) {
+    suspend fun create(
+        program: ProgramEntity,
+        weekdays: List<ProgramWeekdayEntity>,
+        monthDays: List<ProgramMonthDayEntity>,
+        items: List<ProgramItemEntity>,
+    ) {
         val position = (minPosition() ?: 1) - 1
         insert(program.copy(position = position))
-        if (days.isNotEmpty()) {
-            insertDays(days)
+        if (weekdays.isNotEmpty()) {
+            insertWeekdays(weekdays)
+        }
+        if (monthDays.isNotEmpty()) {
+            insertMonthDays(monthDays)
         }
         if (items.isNotEmpty()) {
             insertItems(items)
@@ -117,32 +126,42 @@ interface ProgramDao {
         id: String,
         repeatKind: RepeatKind?,
         everyDays: Int?,
-        timeMinutes: Int?,
+        startMinutes: Int?,
         reminderKind: ReminderKind?,
-        reminderMinutes: Int?,
-        days: List<ProgramDayEntity>,
+        reminderBeforeMinutes: Int?,
+        reminderAtMinutes: Int?,
+        weekdays: List<ProgramWeekdayEntity>,
+        monthDays: List<ProgramMonthDayEntity>,
     ) {
         val existing = byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
-        val oldDays = daysNow(id).map { it.day }.toSet()
-        val newDays = days.map { it.day }.toSet()
+        val oldWeekdays = weekdaysNow(id).map { it.weekday }.toSet()
+        val newWeekdays = weekdays.map { it.weekday }.toSet()
+        val oldMonthDays = monthDaysNow(id).map { it.monthDay }.toSet()
+        val newMonthDays = monthDays.map { it.monthDay }.toSet()
         val samePlannedDays = existing.repeatKind == repeatKind &&
             existing.everyDays == everyDays &&
-            oldDays == newDays
+            oldWeekdays == newWeekdays &&
+            oldMonthDays == newMonthDays
         update(
             existing.copy(
                 repeatKind = repeatKind,
                 everyDays = everyDays,
-                timeMinutes = timeMinutes,
+                startMinutes = startMinutes,
                 reminderKind = reminderKind,
-                reminderMinutes = reminderMinutes,
+                reminderBeforeMinutes = reminderBeforeMinutes,
+                reminderAtMinutes = reminderAtMinutes,
             ),
         )
         if (!samePlannedDays) {
             deleteSkips(id)
         }
-        deleteDays(id)
-        if (days.isNotEmpty()) {
-            insertDays(days)
+        deleteWeekdays(id)
+        deleteMonthDays(id)
+        if (weekdays.isNotEmpty()) {
+            insertWeekdays(weekdays)
+        }
+        if (monthDays.isNotEmpty()) {
+            insertMonthDays(monthDays)
         }
     }
 
@@ -159,9 +178,13 @@ interface ProgramDao {
                 },
             )
         }
-        val days = daysNow(id)
-        if (days.isNotEmpty()) {
-            insertDays(days.map { it.copy(programId = newId) })
+        val weekdays = weekdaysNow(id)
+        if (weekdays.isNotEmpty()) {
+            insertWeekdays(weekdays.map { it.copy(programId = newId) })
+        }
+        val monthDays = monthDaysNow(id)
+        if (monthDays.isNotEmpty()) {
+            insertMonthDays(monthDays.map { it.copy(programId = newId) })
         }
         return newId
     }
@@ -181,29 +204,47 @@ interface ProgramDao {
     @Query("SELECT * FROM program ORDER BY position")
     suspend fun allNow(): List<ProgramEntity>
 
-    @Query("SELECT * FROM program_day WHERE program_id = :programId ORDER BY day")
-    fun days(programId: String): Flow<List<ProgramDayEntity>>
+    @Query("SELECT * FROM program_weekday WHERE program_id = :programId ORDER BY weekday")
+    fun weekdays(programId: String): Flow<List<ProgramWeekdayEntity>>
 
-    @Query("SELECT * FROM program_day ORDER BY program_id, day")
-    fun allDays(): Flow<List<ProgramDayEntity>>
+    @Query("SELECT * FROM program_weekday ORDER BY program_id, weekday")
+    fun allWeekdays(): Flow<List<ProgramWeekdayEntity>>
 
-    @Query("SELECT * FROM program_day ORDER BY program_id, day")
-    suspend fun allDaysNow(): List<ProgramDayEntity>
+    @Query("SELECT * FROM program_weekday ORDER BY program_id, weekday")
+    suspend fun allWeekdaysNow(): List<ProgramWeekdayEntity>
 
-    @Query("SELECT * FROM program_day WHERE program_id = :programId ORDER BY day")
-    suspend fun daysNow(programId: String): List<ProgramDayEntity>
+    @Query("SELECT * FROM program_weekday WHERE program_id = :programId ORDER BY weekday")
+    suspend fun weekdaysNow(programId: String): List<ProgramWeekdayEntity>
+
+    @Insert
+    suspend fun insertWeekdays(weekdays: List<ProgramWeekdayEntity>)
+
+    @Query("DELETE FROM program_weekday WHERE program_id = :programId")
+    suspend fun deleteWeekdays(programId: String)
+
+    @Query("SELECT * FROM program_month_day WHERE program_id = :programId ORDER BY month_day")
+    fun monthDays(programId: String): Flow<List<ProgramMonthDayEntity>>
+
+    @Query("SELECT * FROM program_month_day ORDER BY program_id, month_day")
+    fun allMonthDays(): Flow<List<ProgramMonthDayEntity>>
+
+    @Query("SELECT * FROM program_month_day ORDER BY program_id, month_day")
+    suspend fun allMonthDaysNow(): List<ProgramMonthDayEntity>
+
+    @Query("SELECT * FROM program_month_day WHERE program_id = :programId ORDER BY month_day")
+    suspend fun monthDaysNow(programId: String): List<ProgramMonthDayEntity>
+
+    @Insert
+    suspend fun insertMonthDays(monthDays: List<ProgramMonthDayEntity>)
+
+    @Query("DELETE FROM program_month_day WHERE program_id = :programId")
+    suspend fun deleteMonthDays(programId: String)
 
     @Query("SELECT MAX(position) FROM program")
     suspend fun maxPosition(): Int?
 
     @Query("SELECT MIN(position) FROM program")
     suspend fun minPosition(): Int?
-
-    @Insert
-    suspend fun insertDays(days: List<ProgramDayEntity>)
-
-    @Query("DELETE FROM program_day WHERE program_id = :programId")
-    suspend fun deleteDays(programId: String)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertSkip(skip: ProgramSkipEntity)
@@ -224,10 +265,20 @@ interface ProgramDao {
     }
 
     @Transaction
-    suspend fun replaceSchedule(program: ProgramEntity, days: List<ProgramDayEntity>) {
+    suspend fun replaceSchedule(
+        program: ProgramEntity,
+        weekdays: List<ProgramWeekdayEntity>,
+        monthDays: List<ProgramMonthDayEntity>,
+    ) {
         update(program)
-        deleteDays(program.id)
-        insertDays(days)
+        deleteWeekdays(program.id)
+        deleteMonthDays(program.id)
+        if (weekdays.isNotEmpty()) {
+            insertWeekdays(weekdays)
+        }
+        if (monthDays.isNotEmpty()) {
+            insertMonthDays(monthDays)
+        }
     }
 
     @Insert
@@ -267,7 +318,8 @@ interface ProgramDao {
     @Transaction
     suspend fun snapshot(): ProgramSnapshot = ProgramSnapshot(
         programs = allNow(),
-        days = allDaysNow(),
+        weekdays = allWeekdaysNow(),
+        monthDays = allMonthDaysNow(),
         skips = allSkipsNow(),
         items = allItemsNow(),
         lastWorkouts = lastFinishedByProgramNow(),

@@ -12,13 +12,15 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
         ExerciseEntity::class,
         ExerciseNoteEntity::class,
         ProgramEntity::class,
-        ProgramDayEntity::class,
+        ProgramWeekdayEntity::class,
+        ProgramMonthDayEntity::class,
         ProgramSkipEntity::class,
         ProgramItemEntity::class,
         WorkoutEntity::class,
         WorkoutItemEntity::class,
         WorkoutSetEntity::class,
         SettingEntity::class,
+        DeviceSettingEntity::class,
         BodyRecordEntity::class,
         FoodProductEntity::class,
         FoodDishEntity::class,
@@ -47,6 +49,8 @@ abstract class BybbDatabase : RoomDatabase() {
     abstract fun workoutDao(): WorkoutDao
 
     abstract fun settingDao(): SettingDao
+
+    abstract fun deviceSettingDao(): DeviceSettingDao
 
     abstract fun bodyDao(): BodyDao
 

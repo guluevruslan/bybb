@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "5b1a63c1929fb1cb9c3d530905f38ad9",
+    "identityHash": "fed7c88867ebbec6b2fe93b7df948f28",
     "entities": [
       {
         "tableName": "exercise",
@@ -86,7 +86,7 @@
       },
       {
         "tableName": "program",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `color` INTEGER NOT NULL, `position` INTEGER NOT NULL, `repeat_kind` TEXT, `every_days` INTEGER, `time_minutes` INTEGER, `reminder_kind` TEXT, `reminder_minutes` INTEGER, `notify_during` INTEGER, `figure` TEXT, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `color` INTEGER NOT NULL, `position` INTEGER NOT NULL, `repeat_kind` TEXT, `every_days` INTEGER, `start_minutes` INTEGER, `reminder_kind` TEXT, `reminder_before_minutes` INTEGER, `reminder_at_minutes` INTEGER, `notify_during` INTEGER, `figure` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -123,8 +123,8 @@
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "timeMinutes",
-            "columnName": "time_minutes",
+            "fieldPath": "startMinutes",
+            "columnName": "start_minutes",
             "affinity": "INTEGER"
           },
           {
@@ -133,8 +133,13 @@
             "affinity": "TEXT"
           },
           {
-            "fieldPath": "reminderMinutes",
-            "columnName": "reminder_minutes",
+            "fieldPath": "reminderBeforeMinutes",
+            "columnName": "reminder_before_minutes",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "reminderAtMinutes",
+            "columnName": "reminder_at_minutes",
             "affinity": "INTEGER"
           },
           {
@@ -156,8 +161,8 @@
         }
       },
       {
-        "tableName": "program_day",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`program_id` TEXT NOT NULL, `day` INTEGER NOT NULL, `time_minutes` INTEGER, PRIMARY KEY(`program_id`, `day`), FOREIGN KEY(`program_id`) REFERENCES `program`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "tableName": "program_weekday",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`program_id` TEXT NOT NULL, `weekday` INTEGER NOT NULL, `start_minutes` INTEGER, PRIMARY KEY(`program_id`, `weekday`), FOREIGN KEY(`program_id`) REFERENCES `program`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "programId",
@@ -166,14 +171,14 @@
             "notNull": true
           },
           {
-            "fieldPath": "day",
-            "columnName": "day",
+            "fieldPath": "weekday",
+            "columnName": "weekday",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "timeMinutes",
-            "columnName": "time_minutes",
+            "fieldPath": "startMinutes",
+            "columnName": "start_minutes",
             "affinity": "INTEGER"
           }
         ],
@@ -181,7 +186,45 @@
           "autoGenerate": false,
           "columnNames": [
             "program_id",
-            "day"
+            "weekday"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "program",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "program_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "program_month_day",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`program_id` TEXT NOT NULL, `month_day` INTEGER NOT NULL, PRIMARY KEY(`program_id`, `month_day`), FOREIGN KEY(`program_id`) REFERENCES `program`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "programId",
+            "columnName": "program_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "monthDay",
+            "columnName": "month_day",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "program_id",
+            "month_day"
           ]
         },
         "foreignKeys": [
@@ -428,7 +471,7 @@
       },
       {
         "tableName": "workout_item",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `workout_id` TEXT NOT NULL, `exercise_id` TEXT NOT NULL, `position` INTEGER NOT NULL, `rest_seconds` INTEGER, `weight_step_grams` INTEGER, `prep_seconds` INTEGER, `planned_minutes` INTEGER, `timer_seconds` INTEGER NOT NULL, `timer_running_since` INTEGER, `timer_goal_seconds` INTEGER, `timer_meters` INTEGER, `timer_warm_up` INTEGER NOT NULL, `done` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`workout_id`) REFERENCES `workout`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `workout_id` TEXT NOT NULL, `exercise_id` TEXT NOT NULL, `position` INTEGER NOT NULL, `rest_seconds` INTEGER, `weight_step_grams` INTEGER, `prep_seconds` INTEGER, `planned_minutes` INTEGER, `activity_seconds` INTEGER NOT NULL, `activity_running_since` INTEGER, `set_timer_started_at` INTEGER, `set_timer_goal_seconds` INTEGER, `set_timer_meters` INTEGER, `set_timer_warm_up` INTEGER NOT NULL, `done` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`workout_id`) REFERENCES `workout`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -475,29 +518,34 @@
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "timerSeconds",
-            "columnName": "timer_seconds",
+            "fieldPath": "activitySeconds",
+            "columnName": "activity_seconds",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "timerRunningSince",
-            "columnName": "timer_running_since",
+            "fieldPath": "activityRunningSince",
+            "columnName": "activity_running_since",
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "timerGoalSeconds",
-            "columnName": "timer_goal_seconds",
+            "fieldPath": "setTimerStartedAt",
+            "columnName": "set_timer_started_at",
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "timerMeters",
-            "columnName": "timer_meters",
+            "fieldPath": "setTimerGoalSeconds",
+            "columnName": "set_timer_goal_seconds",
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "timerWarmUp",
-            "columnName": "timer_warm_up",
+            "fieldPath": "setTimerMeters",
+            "columnName": "set_timer_meters",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "setTimerWarmUp",
+            "columnName": "set_timer_warm_up",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -611,13 +659,14 @@
         },
         "indices": [
           {
-            "name": "index_workout_set_workout_item_id",
+            "name": "index_workout_set_workout_item_id_position",
             "unique": false,
             "columnNames": [
-              "workout_item_id"
+              "workout_item_id",
+              "position"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_workout_set_workout_item_id` ON `${TABLE_NAME}` (`workout_item_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_workout_set_workout_item_id_position` ON `${TABLE_NAME}` (`workout_item_id`, `position`)"
           }
         ],
         "foreignKeys": [
@@ -636,6 +685,30 @@
       },
       {
         "tableName": "setting",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `value` TEXT NOT NULL, PRIMARY KEY(`key`))",
+        "fields": [
+          {
+            "fieldPath": "key",
+            "columnName": "key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value",
+            "columnName": "value",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "key"
+          ]
+        }
+      },
+      {
+        "tableName": "device_setting",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `value` TEXT NOT NULL, PRIMARY KEY(`key`))",
         "fields": [
           {
@@ -1603,7 +1676,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5b1a63c1929fb1cb9c3d530905f38ad9')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'fed7c88867ebbec6b2fe93b7df948f28')"
     ]
   }
 }

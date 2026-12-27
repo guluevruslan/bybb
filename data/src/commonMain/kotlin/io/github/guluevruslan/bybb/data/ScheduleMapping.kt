@@ -10,9 +10,10 @@ import kotlinx.datetime.isoDayNumber
 internal data class ScheduleColumns(
     val repeatKind: RepeatKind?,
     val everyDays: Int?,
-    val timeMinutes: Int?,
+    val startMinutes: Int?,
     val reminderKind: ReminderKind?,
-    val reminderMinutes: Int?,
+    val reminderBeforeMinutes: Int?,
+    val reminderAtMinutes: Int?,
 )
 
 internal fun scheduleColumns(schedule: Schedule?): ScheduleColumns {
@@ -20,9 +21,10 @@ internal fun scheduleColumns(schedule: Schedule?): ScheduleColumns {
         return ScheduleColumns(
             repeatKind = null,
             everyDays = null,
-            timeMinutes = null,
+            startMinutes = null,
             reminderKind = null,
-            reminderMinutes = null,
+            reminderBeforeMinutes = null,
+            reminderAtMinutes = null,
         )
     }
     val repeat = schedule.repeat
@@ -32,7 +34,7 @@ internal fun scheduleColumns(schedule: Schedule?): ScheduleColumns {
         is Repeat.Monthly -> RepeatKind.MONTHLY
     }
     val everyDays = (repeat as? Repeat.EveryDays)?.n
-    val timeMinutes = when (repeat) {
+    val startMinutes = when (repeat) {
         is Repeat.Weekly -> null
         is Repeat.EveryDays -> repeat.time?.minutesOfDay()
         is Repeat.Monthly -> repeat.time?.minutesOfDay()
@@ -43,69 +45,81 @@ internal fun scheduleColumns(schedule: Schedule?): ScheduleColumns {
         is Reminder.Before -> ReminderKind.BEFORE
         is Reminder.At -> ReminderKind.AT
     }
-    val reminderMinutes = when (reminder) {
-        Reminder.None -> null
-        is Reminder.Before -> reminder.minutes
-        is Reminder.At -> reminder.time.minutesOfDay()
-    }
+    val reminderBeforeMinutes = (reminder as? Reminder.Before)?.minutes
+    val reminderAtMinutes = (reminder as? Reminder.At)?.time?.minutesOfDay()
     return ScheduleColumns(
         repeatKind = repeatKind,
         everyDays = everyDays,
-        timeMinutes = timeMinutes,
+        startMinutes = startMinutes,
         reminderKind = reminderKind,
-        reminderMinutes = reminderMinutes,
+        reminderBeforeMinutes = reminderBeforeMinutes,
+        reminderAtMinutes = reminderAtMinutes,
     )
 }
 
-internal fun scheduleDays(programId: String, schedule: Schedule?): List<ProgramDayEntity> =
+internal data class ScheduleRows(
+    val weekdays: List<ProgramWeekdayEntity>,
+    val monthDays: List<ProgramMonthDayEntity>,
+)
+
+internal fun scheduleRows(programId: String, schedule: Schedule?): ScheduleRows =
     when (val repeat = schedule?.repeat) {
-        null -> emptyList()
-        is Repeat.EveryDays -> emptyList()
-        is Repeat.Weekly -> repeat.days.entries
-            .sortedBy { it.key.isoDayNumber }
-            .map { (day, time) ->
-                ProgramDayEntity(
-                    programId = programId,
-                    day = day.isoDayNumber,
-                    timeMinutes = time?.minutesOfDay(),
-                )
-            }
-        is Repeat.Monthly -> repeat.dates.sorted().map { date ->
-            ProgramDayEntity(programId = programId, day = date, timeMinutes = null)
-        }
+        null, is Repeat.EveryDays -> ScheduleRows(emptyList(), emptyList())
+        is Repeat.Weekly -> ScheduleRows(
+            weekdays = repeat.days.entries
+                .sortedBy { it.key.isoDayNumber }
+                .map { (day, time) ->
+                    ProgramWeekdayEntity(
+                        programId = programId,
+                        weekday = day.isoDayNumber,
+                        startMinutes = time?.minutesOfDay(),
+                    )
+                },
+            monthDays = emptyList(),
+        )
+        is Repeat.Monthly -> ScheduleRows(
+            weekdays = emptyList(),
+            monthDays = repeat.dates.sorted().map { date ->
+                ProgramMonthDayEntity(programId = programId, monthDay = date)
+            },
+        )
     }
 
-internal fun scheduleFrom(program: ProgramEntity, days: List<ProgramDayEntity>): Schedule? {
+internal fun scheduleFrom(
+    program: ProgramEntity,
+    weekdays: List<ProgramWeekdayEntity>,
+    monthDays: List<ProgramMonthDayEntity>,
+): Schedule? {
     val kind = program.repeatKind ?: return null
     return try {
         val repeat = when (kind) {
             RepeatKind.WEEKLY -> {
-                val map = days.associate { row ->
-                    val weekday = DayOfWeek.entries.firstOrNull { it.isoDayNumber == row.day }
-                        ?: throw IllegalArgumentException("Unknown weekday ${row.day}")
-                    weekday to row.timeMinutes?.let(::localTime)
+                val map = weekdays.associate { row ->
+                    val weekday = DayOfWeek.entries.firstOrNull { it.isoDayNumber == row.weekday }
+                        ?: throw IllegalArgumentException("Unknown weekday ${row.weekday}")
+                    weekday to row.startMinutes?.let(::localTime)
                 }
                 Repeat.Weekly(map)
             }
             RepeatKind.EVERY_DAYS -> {
                 val n = program.everyDays
                     ?: throw IllegalArgumentException("Every-days repeat without a day count")
-                Repeat.EveryDays(n, program.timeMinutes?.let(::localTime))
+                Repeat.EveryDays(n, program.startMinutes?.let(::localTime))
             }
             RepeatKind.MONTHLY -> {
-                val dates = days.map { it.day }.toSet()
-                Repeat.Monthly(dates, program.timeMinutes?.let(::localTime))
+                val dates = monthDays.map { it.monthDay }.toSet()
+                Repeat.Monthly(dates, program.startMinutes?.let(::localTime))
             }
         }
         val reminder = when (program.reminderKind) {
             null -> Reminder.None
             ReminderKind.BEFORE -> {
-                val minutes = program.reminderMinutes
+                val minutes = program.reminderBeforeMinutes
                     ?: throw IllegalArgumentException("Before reminder without minutes")
                 Reminder.Before(minutes)
             }
             ReminderKind.AT -> {
-                val minutes = program.reminderMinutes
+                val minutes = program.reminderAtMinutes
                     ?: throw IllegalArgumentException("At reminder without a time")
                 Reminder.At(localTime(minutes))
             }

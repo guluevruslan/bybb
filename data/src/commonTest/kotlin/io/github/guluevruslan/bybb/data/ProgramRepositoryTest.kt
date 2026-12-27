@@ -139,50 +139,60 @@ class ProgramRepositoryTest {
                     null -> {
                         assertEquals(null, entity.repeatKind)
                         assertEquals(null, entity.everyDays)
-                        assertEquals(null, entity.timeMinutes)
+                        assertEquals(null, entity.startMinutes)
                         assertEquals(null, entity.reminderKind)
-                        assertEquals(null, entity.reminderMinutes)
-                        assertTrue(dao.days(id).first().isEmpty())
+                        assertEquals(null, entity.reminderBeforeMinutes)
+                        assertEquals(null, entity.reminderAtMinutes)
+                        assertTrue(dao.weekdays(id).first().isEmpty())
+                        assertTrue(dao.monthDays(id).first().isEmpty())
                     }
                     is Repeat.Weekly -> {
                         assertEquals(RepeatKind.WEEKLY, entity.repeatKind)
                         assertEquals(null, entity.everyDays)
-                        assertEquals(null, entity.timeMinutes)
-                        val rows = dao.days(id).first()
+                        assertEquals(null, entity.startMinutes)
+                        val rows = dao.weekdays(id).first()
                         assertEquals(
                             repeat.days.entries.sortedBy { it.key.isoDayNumber }.map { entry ->
                                 entry.key.isoDayNumber to entry.value?.let { it.hour * 60 + it.minute }
                             },
-                            rows.map { it.day to it.timeMinutes },
+                            rows.map { it.weekday to it.startMinutes },
                         )
+                        assertTrue(dao.monthDays(id).first().isEmpty())
                     }
                     is Repeat.EveryDays -> {
                         assertEquals(RepeatKind.EVERY_DAYS, entity.repeatKind)
                         assertEquals(repeat.n, entity.everyDays)
-                        assertEquals(repeat.time?.let { it.hour * 60 + it.minute }, entity.timeMinutes)
-                        assertTrue(dao.days(id).first().isEmpty())
+                        assertEquals(repeat.time?.let { it.hour * 60 + it.minute }, entity.startMinutes)
+                        assertTrue(dao.weekdays(id).first().isEmpty())
+                        assertTrue(dao.monthDays(id).first().isEmpty())
                     }
                     is Repeat.Monthly -> {
                         assertEquals(RepeatKind.MONTHLY, entity.repeatKind)
                         assertEquals(null, entity.everyDays)
-                        assertEquals(repeat.time?.let { it.hour * 60 + it.minute }, entity.timeMinutes)
-                        val rows = dao.days(id).first()
-                        assertEquals(repeat.dates.sorted(), rows.map { it.day })
-                        assertTrue(rows.all { it.timeMinutes == null })
+                        assertEquals(repeat.time?.let { it.hour * 60 + it.minute }, entity.startMinutes)
+                        assertTrue(dao.weekdays(id).first().isEmpty())
+                        val rows = dao.monthDays(id).first()
+                        assertEquals(repeat.dates.sorted(), rows.map { it.monthDay })
                     }
                 }
                 when (val reminder = schedule?.reminder) {
                     null, Reminder.None -> {
                         assertEquals(null, entity.reminderKind)
-                        assertEquals(null, entity.reminderMinutes)
+                        assertEquals(null, entity.reminderBeforeMinutes)
+                        assertEquals(null, entity.reminderAtMinutes)
                     }
                     is Reminder.Before -> {
                         assertEquals(ReminderKind.BEFORE, entity.reminderKind)
-                        assertEquals(reminder.minutes, entity.reminderMinutes)
+                        assertEquals(reminder.minutes, entity.reminderBeforeMinutes)
+                        assertEquals(null, entity.reminderAtMinutes)
                     }
                     is Reminder.At -> {
                         assertEquals(ReminderKind.AT, entity.reminderKind)
-                        assertEquals(reminder.time.hour * 60 + reminder.time.minute, entity.reminderMinutes)
+                        assertEquals(
+                            reminder.time.hour * 60 + reminder.time.minute,
+                            entity.reminderAtMinutes,
+                        )
+                        assertEquals(null, entity.reminderBeforeMinutes)
                     }
                 }
             }
@@ -224,29 +234,34 @@ class ProgramRepositoryTest {
             assertEquals(positionBefore, entity.position)
             assertEquals(RepeatKind.EVERY_DAYS, entity.repeatKind)
             assertEquals(4, entity.everyDays)
-            assertNull(entity.timeMinutes)
+            assertNull(entity.startMinutes)
             assertEquals(ReminderKind.AT, entity.reminderKind)
-            assertEquals(540, entity.reminderMinutes)
-            assertTrue(dao.days(id).first().isEmpty())
+            assertEquals(540, entity.reminderAtMinutes)
+            assertNull(entity.reminderBeforeMinutes)
+            assertTrue(dao.weekdays(id).first().isEmpty())
+            assertTrue(dao.monthDays(id).first().isEmpty())
 
             repository.setSchedule(id, Schedule(Repeat.Monthly(setOf(10, 20))))
             entity = assertNotNull(dao.byId(id))
             assertEquals(RepeatKind.MONTHLY, entity.repeatKind)
             assertNull(entity.everyDays)
-            assertNull(entity.timeMinutes)
+            assertNull(entity.startMinutes)
             assertNull(entity.reminderKind)
-            assertNull(entity.reminderMinutes)
-            assertEquals(listOf(10, 20), dao.days(id).first().map { it.day })
-            assertTrue(dao.days(id).first().all { it.timeMinutes == null })
+            assertNull(entity.reminderBeforeMinutes)
+            assertNull(entity.reminderAtMinutes)
+            assertEquals(listOf(10, 20), dao.monthDays(id).first().map { it.monthDay })
+            assertTrue(dao.weekdays(id).first().isEmpty())
 
             repository.setSchedule(id, null)
             entity = assertNotNull(dao.byId(id))
             assertNull(entity.repeatKind)
             assertNull(entity.everyDays)
-            assertNull(entity.timeMinutes)
+            assertNull(entity.startMinutes)
             assertNull(entity.reminderKind)
-            assertNull(entity.reminderMinutes)
-            assertTrue(dao.days(id).first().isEmpty())
+            assertNull(entity.reminderBeforeMinutes)
+            assertNull(entity.reminderAtMinutes)
+            assertTrue(dao.weekdays(id).first().isEmpty())
+            assertTrue(dao.monthDays(id).first().isEmpty())
             assertNull(repository.program(id).first()?.schedule)
         } finally {
             db.close()
@@ -277,7 +292,7 @@ class ProgramRepositoryTest {
                     position = 4,
                     repeatKind = RepeatKind.MONTHLY,
                     reminderKind = ReminderKind.BEFORE,
-                    reminderMinutes = 30,
+                    reminderBeforeMinutes = 30,
                 ),
                 ProgramEntity(
                     id = "at-without-time",
@@ -290,12 +305,14 @@ class ProgramRepositoryTest {
                 ),
             )
             broken.forEach { dao.insert(it) }
-            dao.insertDays(
+            dao.insertWeekdays(
                 listOf(
-                    ProgramDayEntity("weekly-mixed-time", day = 1, timeMinutes = 480),
-                    ProgramDayEntity("weekly-mixed-time", day = 2, timeMinutes = null),
-                    ProgramDayEntity("before-day-only", day = 5, timeMinutes = null),
+                    ProgramWeekdayEntity("weekly-mixed-time", weekday = 1, startMinutes = 480),
+                    ProgramWeekdayEntity("weekly-mixed-time", weekday = 2, startMinutes = null),
                 ),
+            )
+            dao.insertMonthDays(
+                listOf(ProgramMonthDayEntity("before-day-only", monthDay = 5)),
             )
 
             val programs = repository.programs.first()
