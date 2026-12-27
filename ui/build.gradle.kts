@@ -48,6 +48,7 @@ kotlin {
         }
         jvmTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
             implementation(compose.desktop.currentOs)
             implementation(libs.androidx.sqlite.bundled)
         }

@@ -135,6 +135,8 @@ import io.github.guluevruslan.bybb.ui.body.newBodyEntryDraft
 import io.github.guluevruslan.bybb.ui.body.newBodyMeasureDraft
 import io.github.guluevruslan.bybb.ui.body.newBodyMeasureEdit
 import io.github.guluevruslan.bybb.ui.body.parseHeightMillimetres
+import io.github.guluevruslan.bybb.ui.common.BusyFlag
+import io.github.guluevruslan.bybb.ui.common.WriteRunner
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.DateSheet
 import io.github.guluevruslan.bybb.ui.components.InfoSheet
@@ -1043,16 +1045,25 @@ fun BybbApp(
         var savingEdit by remember { mutableStateOf(false) }
         var savingSchedule by remember { mutableStateOf(false) }
         var startingWorkout by remember { mutableStateOf(false) }
-        var logBusy by remember { mutableStateOf(false) }
+        val logBusy = remember { BusyFlag() }
         var activityLogBusy by remember { mutableStateOf(false) }
-        var restBusy by remember { mutableStateOf(false) }
+        val restBusy = remember { BusyFlag() }
         var deletingSummary by remember { mutableStateOf(false) }
-        var settingsBusy by remember { mutableStateOf(false) }
+        val settingsBusy = remember { BusyFlag() }
         var notificationsBusy by remember { mutableStateOf(false) }
         var intervalPending by remember { mutableStateOf<Int?>(null) }
         var intervalRunning by remember { mutableStateOf(false) }
         var bodyBusy by remember { mutableStateOf(false) }
         val writes = remember { Mutex() }
+        val currentShowMessage by rememberUpdatedState(showMessage)
+        val currentSaveChangesFailed by rememberUpdatedState(saveChangesFailed)
+        val writeRunner = remember(scope, writes) {
+            WriteRunner(
+                scope = scope,
+                writes = writes,
+                onFailed = { currentShowMessage(currentSaveChangesFailed) },
+            )
+        }
 
         // The draft and the exercise id survive the card itself: when the card
         // disappears with its note sheet open, the draft is still saved once.
@@ -1075,47 +1086,18 @@ fun BybbApp(
                 cardNoteSaveId = null
                 cardNoteSaveText = ""
                 if (id != null && draft != exerciseNotesValue[id].orEmpty()) {
-                    scope.launch {
-                        try {
-                            writes.withLock {
-                                withContext(NonCancellable) {
-                                    workoutActions.setExerciseNote(id, draft)
-                                }
-                            }
-                        } catch (error: CancellationException) {
-                            throw error
-                        } catch (_: Exception) {
-                            showMessage(saveChangesFailed)
-                        }
-                    }
+                    writeRunner.launch(write = { workoutActions.setExerciseNote(id, draft) })
                 }
             }
         }
 
         fun writeSetting(write: suspend () -> Unit, close: () -> Unit) {
-            if (settingsBusy) return
-            settingsBusy = true
-            scope.launch {
-                try {
-                    writes.withLock {
-                        withContext(NonCancellable) {
-                            write()
-                        }
-                    }
-                    close()
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    showMessage(saveChangesFailed)
-                } finally {
-                    settingsBusy = false
-                }
-            }
+            writeRunner.launch(settingsBusy, write = write, after = { close() })
         }
 
         fun changeLock(next: AppLockChoice) {
-            if (settingsBusy) return
-            settingsBusy = true
+            if (settingsBusy.on) return
+            settingsBusy.on = true
             scope.launch {
                 try {
                     val changed = lock.change(next)
@@ -1125,7 +1107,7 @@ fun BybbApp(
                 } catch (_: Exception) {
                     showMessage(saveChangesFailed)
                 } finally {
-                    settingsBusy = false
+                    settingsBusy.on = false
                 }
             }
         }
@@ -1634,7 +1616,7 @@ fun BybbApp(
                         val pending = pendingSets.values.any { it.isNotEmpty() }
                         if (
                             !guardSets ||
-                            !(delivered || pending || logBusy || activityLogBusy || timerCounted || activityCounted)
+                            !(delivered || pending || logBusy.on || activityLogBusy || timerCounted || activityCounted)
                         ) {
                             workoutActions.cancel(id)
                             cancelled = true
@@ -1685,51 +1667,15 @@ fun BybbApp(
         }
 
         fun startActivity(itemId: String) {
-            scope.launch {
-                try {
-                    writes.withLock {
-                        withContext(NonCancellable) {
-                            workoutActions.startActivity(itemId)
-                        }
-                    }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    showMessage(saveChangesFailed)
-                }
-            }
+            writeRunner.launch(write = { workoutActions.startActivity(itemId) })
         }
 
         fun pauseActivity(itemId: String) {
-            scope.launch {
-                try {
-                    writes.withLock {
-                        withContext(NonCancellable) {
-                            workoutActions.pauseActivity(itemId)
-                        }
-                    }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    showMessage(saveChangesFailed)
-                }
-            }
+            writeRunner.launch(write = { workoutActions.pauseActivity(itemId) })
         }
 
         fun addActivityMinutes(itemId: String, minutes: Int) {
-            scope.launch {
-                try {
-                    writes.withLock {
-                        withContext(NonCancellable) {
-                            workoutActions.addActivityMinutes(itemId, minutes)
-                        }
-                    }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    showMessage(saveChangesFailed)
-                }
-            }
+            writeRunner.launch(write = { workoutActions.addActivityMinutes(itemId, minutes) })
         }
 
         fun logActivity(itemId: String) {
@@ -2547,7 +2493,7 @@ fun BybbApp(
                                 library = library,
                                 language = localeLanguage,
                                 pendingSets = pendingSets,
-                                writing = logBusy,
+                                writing = logBusy.on,
                                 hiddenSetIds = hiddenSets.keys,
                                 now = now,
                             )
@@ -2676,19 +2622,7 @@ fun BybbApp(
                                     val draft = state.editNoteDraft.trim()
                                     if (draft != workout.note) {
                                         val workoutId = workout.id
-                                        scope.launch {
-                                            try {
-                                                writes.withLock {
-                                                    withContext(NonCancellable) {
-                                                        workoutActions.setNote(workoutId, draft)
-                                                    }
-                                                }
-                                            } catch (error: CancellationException) {
-                                                throw error
-                                            } catch (_: Exception) {
-                                                showMessage(saveChangesFailed)
-                                            }
-                                        }
+                                        writeRunner.launch(write = { workoutActions.setNote(workoutId, draft) })
                                     }
                                 }
                             }
@@ -2707,19 +2641,7 @@ fun BybbApp(
                                         startError = false
                                         state.closeEditStart()
                                         val workoutId = workout.id
-                                        scope.launch {
-                                            try {
-                                                writes.withLock {
-                                                    withContext(NonCancellable) {
-                                                        workoutActions.setStart(workoutId, at)
-                                                    }
-                                                }
-                                            } catch (error: CancellationException) {
-                                                throw error
-                                            } catch (_: Exception) {
-                                                showMessage(saveChangesFailed)
-                                            }
-                                        }
+                                        writeRunner.launch(write = { workoutActions.setStart(workoutId, at) })
                                     }
                                 },
                                 onStartCancel = state::closeEditStart,
@@ -2805,19 +2727,7 @@ fun BybbApp(
                                     val draft = state.summaryNoteDraft.trim()
                                     if (draft != finished.note) {
                                         val workoutId = finished.id
-                                        scope.launch {
-                                            try {
-                                                writes.withLock {
-                                                    withContext(NonCancellable) {
-                                                        workoutActions.setNote(workoutId, draft)
-                                                    }
-                                                }
-                                            } catch (error: CancellationException) {
-                                                throw error
-                                            } catch (_: Exception) {
-                                                showMessage(saveChangesFailed)
-                                            }
-                                        }
+                                        writeRunner.launch(write = { workoutActions.setNote(workoutId, draft) })
                                     }
                                 }
                             }
@@ -3365,7 +3275,7 @@ fun BybbApp(
                                 },
                                 onLog = logClick@{
                                     val latest = state.log ?: return@logClick
-                                    if (logBusy || latest.itemId != itemId || latest.problem != null) {
+                                    if (logBusy.on || latest.itemId != itemId || latest.problem != null) {
                                         return@logClick
                                     }
                                     val correction = latest.correction
@@ -3383,7 +3293,7 @@ fun BybbApp(
                                         }
                                         return@logClick
                                     }
-                                    logBusy = true
+                                    logBusy.on = true
                                     scope.launch {
                                         try {
                                             if (correction != null) {
@@ -3461,14 +3371,14 @@ fun BybbApp(
                                         } catch (_: Exception) {
                                             showMessage(saveChangesFailed)
                                         } finally {
-                                            logBusy = false
+                                            logBusy.on = false
                                         }
                                     }
                                 },
                                 onCorrect = correctClick@{
                                     val current = state.log ?: return@correctClick
                                     if (
-                                        logBusy ||
+                                        logBusy.on ||
                                         current.itemId != itemId ||
                                         current.correction != null
                                     ) {
@@ -3480,7 +3390,7 @@ fun BybbApp(
                                 onCorrectSet = correctSetClick@{ setId ->
                                     val current = state.log ?: return@correctSetClick
                                     if (
-                                        logBusy ||
+                                        logBusy.on ||
                                         current.itemId != itemId ||
                                         current.correction?.afterStop == true ||
                                         item.timer != null
@@ -3508,51 +3418,23 @@ fun BybbApp(
                                     }
                                 },
                                 onExtend = {
-                                    if (!restBusy) {
-                                        restBusy = true
-                                        val workoutId = workout.id
-                                        scope.launch {
-                                            try {
-                                                writes.withLock {
-                                                    withContext(NonCancellable) {
-                                                        workoutActions.extendRest(workoutId)
-                                                    }
-                                                }
-                                            } catch (error: CancellationException) {
-                                                throw error
-                                            } catch (_: Exception) {
-                                                showMessage(saveChangesFailed)
-                                            } finally {
-                                                restBusy = false
-                                            }
-                                        }
-                                    }
+                                    val workoutId = workout.id
+                                    writeRunner.launch(
+                                        restBusy,
+                                        write = { workoutActions.extendRest(workoutId) },
+                                    )
                                 },
                                 onSkip = {
-                                    if (!restBusy) {
-                                        restBusy = true
-                                        val workoutId = workout.id
-                                        scope.launch {
-                                            try {
-                                                writes.withLock {
-                                                    withContext(NonCancellable) {
-                                                        workoutActions.skipRest(workoutId)
-                                                    }
-                                                }
-                                            } catch (error: CancellationException) {
-                                                throw error
-                                            } catch (_: Exception) {
-                                                showMessage(saveChangesFailed)
-                                            } finally {
-                                                restBusy = false
-                                            }
-                                        }
-                                    }
+                                    val workoutId = workout.id
+                                    writeRunner.launch(
+                                        restBusy,
+                                        write = { workoutActions.skipRest(workoutId) },
+                                    )
                                 },
                                 onFinish = finishClick@{
                                     val current = state.log ?: return@finishClick
-                                    if (logBusy || current.itemId != itemId) return@finishClick
-                                    logBusy = true
+                                    if (logBusy.on || current.itemId != itemId) return@finishClick
+                                    logBusy.on = true
                                     val correction = current.correction
                                         ?.takeIf { it.afterStop && current.changed }
                                     val values = current.values
@@ -3592,14 +3474,14 @@ fun BybbApp(
                                         } catch (_: Exception) {
                                             showMessage(saveChangesFailed)
                                         } finally {
-                                            logBusy = false
+                                            logBusy.on = false
                                         }
                                     }
                                 },
                                 onStartTimer = startTimerClick@{
                                     val latest = state.log ?: return@startTimerClick
                                     if (
-                                        logBusy ||
+                                        logBusy.on ||
                                         latest.itemId != itemId ||
                                         latest.problem != null ||
                                         latest.correction != null
@@ -3613,32 +3495,22 @@ fun BybbApp(
                                         null
                                     }
                                     val warmUp = latest.warmUp
-                                    logBusy = true
-                                    scope.launch {
-                                        try {
-                                            writes.withLock {
-                                                withContext(NonCancellable) {
-                                                    workoutActions.startTimer(
-                                                        itemId,
-                                                        goal,
-                                                        meters,
-                                                        warmUp,
-                                                    )
-                                                }
-                                            }
-                                        } catch (error: CancellationException) {
-                                            throw error
-                                        } catch (_: Exception) {
-                                            showMessage(saveChangesFailed)
-                                        } finally {
-                                            logBusy = false
-                                        }
-                                    }
+                                    writeRunner.launch(
+                                        logBusy,
+                                        write = {
+                                            workoutActions.startTimer(
+                                                itemId,
+                                                goal,
+                                                meters,
+                                                warmUp,
+                                            )
+                                        },
+                                    )
                                 },
                                 onStopTimer = stopTimerClick@{
                                     val latest = state.log ?: return@stopTimerClick
-                                    if (logBusy || latest.itemId != itemId) return@stopTimerClick
-                                    logBusy = true
+                                    if (logBusy.on || latest.itemId != itemId) return@stopTimerClick
+                                    logBusy.on = true
                                     val knownNow = effectiveSets
                                     scope.launch {
                                         try {
@@ -3677,53 +3549,32 @@ fun BybbApp(
                                         } catch (_: Exception) {
                                             showMessage(saveChangesFailed)
                                         } finally {
-                                            logBusy = false
+                                            logBusy.on = false
                                         }
                                     }
                                 },
                                 onSkipPrep = skipPrepClick@{
                                     val latest = state.log ?: return@skipPrepClick
-                                    if (logBusy || latest.itemId != itemId) return@skipPrepClick
-                                    logBusy = true
-                                    scope.launch {
-                                        try {
-                                            writes.withLock {
-                                                withContext(NonCancellable) {
-                                                    workoutActions.skipTimerPrep(itemId)
-                                                }
-                                            }
-                                        } catch (error: CancellationException) {
-                                            throw error
-                                        } catch (_: Exception) {
-                                            showMessage(saveChangesFailed)
-                                        } finally {
-                                            logBusy = false
-                                        }
-                                    }
+                                    if (logBusy.on || latest.itemId != itemId) return@skipPrepClick
+                                    writeRunner.launch(
+                                        logBusy,
+                                        write = { workoutActions.skipTimerPrep(itemId) },
+                                    )
                                 },
                                 onCancelTimer = cancelTimerClick@{
                                     val latest = state.log ?: return@cancelTimerClick
-                                    if (logBusy || latest.itemId != itemId) return@cancelTimerClick
-                                    logBusy = true
-                                    scope.launch {
-                                        try {
-                                            writes.withLock {
-                                                withContext(NonCancellable) {
-                                                    workoutActions.cancelTimer(itemId)
-                                                }
-                                            }
-                                        } catch (error: CancellationException) {
-                                            throw error
-                                        } catch (_: Exception) {
-                                            showMessage(saveChangesFailed)
-                                        } finally {
-                                            logBusy = false
-                                        }
-                                    }
+                                    if (logBusy.on || latest.itemId != itemId) return@cancelTimerClick
+                                    writeRunner.launch(
+                                        logBusy,
+                                        write = { workoutActions.cancelTimer(itemId) },
+                                    )
                                 },
                                 onPrep = prepClick@{
                                     val latest = state.log ?: return@prepClick
-                                    if (logBusy || latest.itemId != itemId || state.prepDraft != null) {
+                                    if (
+                                        logBusy.on || latest.itemId != itemId ||
+                                        state.prepDraft != null
+                                    ) {
                                         return@prepClick
                                     }
                                     state.prepDraft = item.prepSeconds ?: SetTimer.DEFAULT_PREP_SECONDS
@@ -3732,13 +3583,13 @@ fun BybbApp(
                                     val current = state.log ?: return@deleteClick
                                     val correction = current.correction ?: return@deleteClick
                                     if (
-                                        logBusy ||
+                                        logBusy.on ||
                                         current.itemId != itemId ||
                                         !correction.afterStop
                                     ) {
                                         return@deleteClick
                                     }
-                                    logBusy = true
+                                    logBusy.on = true
                                     val setId = correction.setId
                                     val workoutId = workout.id
                                     val knownNow = effectiveSets
@@ -3772,7 +3623,7 @@ fun BybbApp(
                                         } catch (_: Exception) {
                                             showMessage(saveChangesFailed)
                                         } finally {
-                                            logBusy = false
+                                            logBusy.on = false
                                         }
                                     }
                                 },
@@ -3791,29 +3642,19 @@ fun BybbApp(
                                     },
                                     onDone = doneClick@{
                                         val seconds = state.prepDraft ?: return@doneClick
-                                        if (logBusy) return@doneClick
-                                        logBusy = true
-                                        scope.launch {
-                                            try {
-                                                writes.withLock {
-                                                    withContext(NonCancellable) {
-                                                        workoutActions.setPrep(itemId, seconds)
-                                                    }
-                                                }
+                                        if (logBusy.on) return@doneClick
+                                        writeRunner.launch(
+                                            logBusy,
+                                            write = { workoutActions.setPrep(itemId, seconds) },
+                                            after = {
                                                 if (
                                                     state.log?.itemId == itemId &&
                                                     state.prepDraft == seconds
                                                 ) {
                                                     state.prepDraft = null
                                                 }
-                                            } catch (error: CancellationException) {
-                                                throw error
-                                            } catch (_: Exception) {
-                                                showMessage(saveChangesFailed)
-                                            } finally {
-                                                logBusy = false
-                                            }
-                                        }
+                                            },
+                                        )
                                     },
                                     onClose = state::back,
                                 )
@@ -4608,7 +4449,7 @@ fun BybbApp(
                             draft = bodySheetDraft,
                             onSelect = { chosen ->
                                 if (chosen == bodySheetDraft.sex) {
-                                    if (!settingsBusy) state.closeBodySheet()
+                                    if (!settingsBusy.on) state.closeBodySheet()
                                 } else {
                                     writeSetting(
                                         write = { bodyActions.setSex(chosen) },
