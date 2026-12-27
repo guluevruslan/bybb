@@ -28,6 +28,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import io.github.guluevruslan.bybb.app.backup.AndroidBackupActions
+import io.github.guluevruslan.bybb.app.lock.AndroidLock
 import io.github.guluevruslan.bybb.app.reminder.IntakeNotifications
 import io.github.guluevruslan.bybb.app.reminder.ReminderNotifications
 import io.github.guluevruslan.bybb.app.signal.SignalNotifications
@@ -36,6 +37,7 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.format.WeightUnit
+import io.github.guluevruslan.bybb.core.lock.AppLockChoice
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Schedule
@@ -86,6 +88,9 @@ class MainActivity : ComponentActivity() {
     private val feedbackActions: AndroidFeedback by lazy {
         AndroidFeedback(this)
     }
+    private val lockController: AndroidLock by lazy {
+        AndroidLock(this, (application as BybbApplication).lock)
+    }
 
     private val notificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -117,6 +122,7 @@ class MainActivity : ComponentActivity() {
         notificationsEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
         SignalNotifications.createChannels(this)
         enableEdgeToEdge()
+        applyRecentsProtection(lockController.choice != AppLockChoice.OFF)
         setContent {
             val app = application as BybbApplication
             var loadedSettings by remember { mutableStateOf<AppSettings?>(null) }
@@ -515,7 +521,17 @@ class MainActivity : ComponentActivity() {
                     deleteItem = app.intakes::deleteItem,
                 )
             }
-            BackHandler(enabled = state.canGoBack) { state.back() }
+            BackHandler(enabled = lockController.locked || state.canGoBack) {
+                if (lockController.locked) {
+                    moveTaskToBack(true)
+                } else {
+                    state.back()
+                }
+            }
+            val lockChoice = lockController.choice
+            SideEffect {
+                applyRecentsProtection(lockChoice != AppLockChoice.OFF)
+            }
             val dark = when (currentSettings.theme) {
                 ThemeChoice.SYSTEM -> isSystemInDarkTheme()
                 ThemeChoice.LIGHT -> false
@@ -570,6 +586,7 @@ class MainActivity : ComponentActivity() {
                         app.settings.setNotificationsAsked()
                     }
                     if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        lockController.markOwnWindow()
                         notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 },
@@ -598,6 +615,7 @@ class MainActivity : ComponentActivity() {
                 intakeSource = intakeSource,
                 backupActions = backupBridge,
                 feedbackActions = feedbackActions,
+                lock = lockController,
             )
         }
     }
@@ -655,6 +673,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        lockController.onStop()
         signalJob?.cancel()
         signalJob = null
         (application as BybbApplication).onActivityStopped()
@@ -662,9 +681,26 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onResume() {
+        lockController.onResume()
         super.onResume()
         today = currentDate()
         notificationsEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
+    }
+
+    override fun onDestroy() {
+        lockController.onDestroy()
+        super.onDestroy()
+    }
+
+    private fun applyRecentsProtection(on: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(!on)
+        }
+        if (on && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 
     private fun openNotificationSettings() {
@@ -678,6 +714,7 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch {
                 app.settings.setNotificationsAsked()
             }
+            lockController.markOwnWindow()
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             return
         }
@@ -687,7 +724,12 @@ class MainActivity : ComponentActivity() {
     private fun openSystemNotificationSettings() {
         val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-        startActivity(intent)
+        lockController.markOwnWindow()
+        try {
+            startActivity(intent)
+        } catch (_: Exception) {
+            lockController.clearOwnWindow()
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.S)

@@ -62,9 +62,11 @@ class AndroidBackupActions(
             putExtra(Intent.EXTRA_TITLE, name)
         }
         withContext(Dispatchers.Main) {
+            app.lock.markOwnWindow()
             try {
                 createDocument.launch(intent)
             } catch (_: Exception) {
+                app.lock.clearOwnWindow()
                 if (pendingSave === deferred) {
                     pendingSave = null
                     pendingSaveBytes = null
@@ -84,9 +86,11 @@ class AndroidBackupActions(
             type = "*/*"
         }
         withContext(Dispatchers.Main) {
+            app.lock.markOwnWindow()
             try {
                 openDocument.launch(intent)
             } catch (_: Exception) {
+                app.lock.clearOwnWindow()
                 if (pendingPick === deferred) pendingPick = null
                 deferred.complete(BackupPickResult.FAILED)
             }

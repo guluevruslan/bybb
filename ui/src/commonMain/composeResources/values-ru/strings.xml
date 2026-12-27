@@ -963,4 +963,12 @@
     <string name="feedback_copied">Адрес скопирован</string>
     <string name="feedback_no_mail">Почта не найдена. Адрес можно скопировать ниже.</string>
     <string name="feedback_link_failed">Не получилось открыть ссылку</string>
+    <string name="settings_lock">Блокировка</string>
+    <string name="settings_lock_off">Выключена</string>
+    <string name="settings_lock_every">При каждом входе</string>
+    <string name="settings_lock_after_5">Через 5 минут после выхода</string>
+    <string name="settings_lock_note">Откроется отпечатком, лицом или кодом телефона.</string>
+    <string name="settings_lock_no_screen_lock">Сначала включите блокировку экрана в настройках телефона</string>
+    <string name="lock_message">Дневник закрыт. Откройте его отпечатком, лицом или кодом телефона.</string>
+    <string name="lock_open">Открыть</string>
 </resources>

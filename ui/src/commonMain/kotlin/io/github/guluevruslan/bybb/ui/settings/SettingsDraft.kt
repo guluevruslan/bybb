@@ -18,6 +18,7 @@ enum class SettingsSheet {
 /** The open sheet of the App settings screen. */
 enum class SettingsAppSheet {
     NONE,
+    LOCK,
     LANGUAGE,
     WEIGHT_UNIT,
     THEME,

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import io.github.guluevruslan.bybb.core.format.Format
 import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.format.stepIn
+import io.github.guluevruslan.bybb.core.lock.AppLockChoice
 import io.github.guluevruslan.bybb.core.settings.LanguageChoice
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -12,6 +13,9 @@ import io.github.guluevruslan.bybb.ui.generated.resources.log_prep_none
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_language_en
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_language_ru
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_language_system
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_lock_after_5
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_lock_every
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_lock_off
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_step_value
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_theme_dark
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_theme_light
@@ -50,6 +54,13 @@ fun prepSettingsText(seconds: Int): String = if (seconds > 0) {
     secondsText(seconds)
 } else {
     stringResource(Res.string.log_prep_none)
+}
+
+@Composable
+fun lockChoiceText(choice: AppLockChoice): String = when (choice) {
+    AppLockChoice.OFF -> stringResource(Res.string.settings_lock_off)
+    AppLockChoice.EVERY -> stringResource(Res.string.settings_lock_every)
+    AppLockChoice.AFTER_5 -> stringResource(Res.string.settings_lock_after_5)
 }
 
 @Composable

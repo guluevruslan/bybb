@@ -16,6 +16,7 @@ import androidx.core.app.NotificationManagerCompat
 import io.github.guluevruslan.bybb.app.AppLanguage
 import io.github.guluevruslan.bybb.app.MainActivity
 import io.github.guluevruslan.bybb.app.R
+import io.github.guluevruslan.bybb.app.lock.LockSettings
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.format.Format
@@ -158,14 +159,28 @@ object SignalNotifications {
     /** Simple notification shown until the service works out the next signal. */
     fun placeholder(context: Context): Notification {
         val localized = AppLanguage.localized(context)
-        return NotificationCompat.Builder(localized, CHANNEL_PROGRESS)
+        val title = localized.getString(R.string.notification_workout_in_progress)
+        val builder = NotificationCompat.Builder(localized, CHANNEL_PROGRESS)
             .setSmallIcon(R.drawable.ic_signal)
-            .setContentTitle(localized.getString(R.string.notification_workout_in_progress))
+            .setContentTitle(title)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openApp(localized, REQUEST_OPEN_PROGRESS))
-            .build()
+        if (LockSettings.enabled(localized)) {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(
+                    publicNotification(
+                        context = localized,
+                        channel = CHANNEL_PROGRESS,
+                        title = title,
+                        text = null,
+                        contentIntent = openApp(localized, REQUEST_OPEN_PROGRESS),
+                        ongoing = true,
+                    ),
+                )
+        }
+        return builder.build()
     }
 
     /** Ongoing countdown to the next signal. */
@@ -189,11 +204,14 @@ object SignalNotifications {
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openApp(localized, REQUEST_OPEN_PROGRESS))
+        var publicTitle: String? = null
+        var publicText: String? = null
         when (signal.kind) {
             SignalKind.REST_END -> {
                 builder.setContentTitle(localized.getString(R.string.notification_rest_title))
                 val text = restProgressText(localized, library, workout, item)
                 if (text != null) builder.setContentText(text)
+                publicTitle = localized.getString(R.string.notification_rest_title)
                 builder.addAction(
                     R.drawable.ic_signal,
                     localized.getString(R.string.notification_extend, extendSeconds),
@@ -211,13 +229,14 @@ object SignalNotifications {
                     entry?.name(language(localized))
                         ?: localized.getString(R.string.notification_timer_goal_title),
                 )
+                publicTitle = localized.getString(R.string.notification_timer_goal_title)
                 item?.timer?.goalSeconds?.let { goal ->
-                    builder.setContentText(
-                        localized.getString(
-                            R.string.notification_timer_progress,
-                            Format.duration(goal),
-                        ),
+                    val text = localized.getString(
+                        R.string.notification_timer_progress,
+                        Format.duration(goal),
                     )
+                    builder.setContentText(text)
+                    publicText = text
                 }
             }
             SignalKind.ACTIVITY_PLAN -> {
@@ -226,15 +245,29 @@ object SignalNotifications {
                     entry?.name(language(localized))
                         ?: localized.getString(R.string.notification_activity_plan_title),
                 )
+                publicTitle = localized.getString(R.string.notification_activity_plan_title)
                 item?.plannedMinutes?.let { minutes ->
-                    builder.setContentText(
-                        localized.getString(
-                            R.string.notification_activity_progress,
-                            plural(localized, R.plurals.notification_minutes, minutes),
-                        ),
+                    val text = localized.getString(
+                        R.string.notification_activity_progress,
+                        plural(localized, R.plurals.notification_minutes, minutes),
                     )
+                    builder.setContentText(text)
+                    publicText = text
                 }
             }
+        }
+        if (LockSettings.enabled(localized) && publicTitle != null) {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(
+                    publicNotification(
+                        context = localized,
+                        channel = CHANNEL_PROGRESS,
+                        title = publicTitle,
+                        text = publicText,
+                        contentIntent = openApp(localized, REQUEST_OPEN_PROGRESS),
+                        ongoing = true,
+                    ),
+                )
         }
         return builder.build()
     }
@@ -255,6 +288,8 @@ object SignalNotifications {
             .setTimeoutAfter(ALERT_TIMEOUT_MILLIS)
             .setContentIntent(openApp(localized, REQUEST_OPEN_ALERT))
         val entry = entryOf(library, item)
+        var publicTitle: String? = null
+        var publicText: String? = null
         when (signal.kind) {
             SignalKind.REST_END -> {
                 val next = if (item != null && !item.done && entry != null) {
@@ -272,19 +307,21 @@ object SignalNotifications {
                 } else {
                     builder.setContentTitle(localized.getString(R.string.notification_rest_over))
                 }
+                publicTitle = localized.getString(R.string.notification_rest_over)
             }
             SignalKind.TIMER_GOAL -> {
                 builder.setContentTitle(
                     entry?.name(language(localized))
                         ?: localized.getString(R.string.notification_timer_goal_title),
                 )
+                publicTitle = localized.getString(R.string.notification_timer_goal_title)
                 item?.timer?.goalSeconds?.let { goal ->
-                    builder.setContentText(
-                        localized.getString(
-                            R.string.notification_timer_goal_reached,
-                            Format.duration(goal),
-                        ),
+                    val text = localized.getString(
+                        R.string.notification_timer_goal_reached,
+                        Format.duration(goal),
                     )
+                    builder.setContentText(text)
+                    publicText = text
                 }
             }
             SignalKind.ACTIVITY_PLAN -> {
@@ -292,16 +329,56 @@ object SignalNotifications {
                     entry?.name(language(localized))
                         ?: localized.getString(R.string.notification_activity_plan_title),
                 )
+                publicTitle = localized.getString(R.string.notification_activity_plan_title)
                 item?.plannedMinutes?.let { minutes ->
-                    builder.setContentText(
-                        localized.getString(
-                            R.string.notification_activity_plan_done,
-                            plural(localized, R.plurals.notification_minutes, minutes),
-                        ),
+                    val text = localized.getString(
+                        R.string.notification_activity_plan_done,
+                        plural(localized, R.plurals.notification_minutes, minutes),
                     )
+                    builder.setContentText(text)
+                    publicText = text
                 }
             }
         }
+        if (LockSettings.enabled(localized) && publicTitle != null) {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(
+                    publicNotification(
+                        context = localized,
+                        channel = channelOf(signal.kind),
+                        title = publicTitle,
+                        text = publicText,
+                        contentIntent = openApp(localized, REQUEST_OPEN_ALERT),
+                        autoCancel = true,
+                        timeoutAfter = ALERT_TIMEOUT_MILLIS,
+                        category = NotificationCompat.CATEGORY_REMINDER,
+                    ),
+                )
+        }
+        return builder.build()
+    }
+
+    private fun publicNotification(
+        context: Context,
+        channel: String,
+        title: String,
+        text: String?,
+        contentIntent: PendingIntent,
+        ongoing: Boolean = false,
+        autoCancel: Boolean = false,
+        timeoutAfter: Long? = null,
+        category: String? = null,
+    ): Notification {
+        val builder = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_signal)
+            .setContentTitle(title)
+            .setContentIntent(contentIntent)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        if (text != null) builder.setContentText(text)
+        if (ongoing) builder.setOngoing(true)
+        if (autoCancel) builder.setAutoCancel(true)
+        if (timeoutAfter != null) builder.setTimeoutAfter(timeoutAfter)
+        if (category != null) builder.setCategory(category)
         return builder.build()
     }
 

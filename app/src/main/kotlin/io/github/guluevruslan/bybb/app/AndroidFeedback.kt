@@ -49,10 +49,15 @@ class AndroidFeedback(
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
     }
 
-    private fun launch(intent: Intent): Boolean = try {
-        activity.startActivity(intent)
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
+    private fun launch(intent: Intent): Boolean {
+        val lock = (activity.application as? BybbApplication)?.lock
+        lock?.markOwnWindow()
+        return try {
+            activity.startActivity(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            lock?.clearOwnWindow()
+            false
+        }
     }
 }

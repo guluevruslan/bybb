@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.format.Format
+import io.github.guluevruslan.bybb.core.lock.AppLockChoice
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
@@ -54,6 +55,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.settings_default_title
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_extend_note
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_extend_own_description
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_extend_own_hint
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_lock
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_lock_note
 import io.github.guluevruslan.bybb.ui.generated.resources.step_own
 import io.github.guluevruslan.bybb.ui.generated.resources.weight_step_label
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -175,6 +178,45 @@ fun SettingsExtendSheet(
             text = stringResource(Res.string.save),
             enabled = draft.extendValid,
             onClick = onSave,
+        )
+    }
+}
+
+@Composable
+fun SettingsLockSheet(
+    choice: AppLockChoice,
+    onSelect: (AppLockChoice) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    BottomSheet(
+        onClose = onClose,
+        modifier = modifier,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 20.dp),
+        spacing = 18.dp,
+    ) {
+        SettingsSheetTitle(stringResource(Res.string.settings_lock))
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AppLockChoice.entries.forEach { option ->
+                SettingsChoiceRow(
+                    label = lockChoiceText(option),
+                    selected = option == choice,
+                    onClick = { onSelect(option) },
+                )
+            }
+        }
+        Text(
+            text = stringResource(Res.string.settings_lock_note),
+            modifier = Modifier.fillMaxWidth(),
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W400,
+                fontSize = 14.sp,
+                lineHeight = 19.sp,
+            ),
+            color = colors.secondaryText,
         )
     }
 }

@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.app
 
 import android.app.Application
+import io.github.guluevruslan.bybb.app.lock.LockState
 import io.github.guluevruslan.bybb.app.reminder.IntakeReminders
 import io.github.guluevruslan.bybb.app.reminder.ReminderNotifications
 import io.github.guluevruslan.bybb.app.reminder.Reminders
@@ -48,6 +49,9 @@ class BybbApplication : Application() {
     val workouts: WorkoutRepository by lazy { WorkoutRepository(database) }
 
     val settings: SettingRepository by lazy { SettingRepository(database) }
+
+    /** The app lock state of the whole process, not in the saved instance state. */
+    val lock: LockState by lazy { LockState(this) }
 
     val body: BodyRepository by lazy {
         BodyRepository(database) {

@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import io.github.guluevruslan.bybb.app.AppLanguage
 import io.github.guluevruslan.bybb.app.MainActivity
 import io.github.guluevruslan.bybb.app.R
+import io.github.guluevruslan.bybb.app.lock.LockSettings
 import io.github.guluevruslan.bybb.app.signal.SignalNotifications
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.WorkoutReminder
@@ -95,6 +96,23 @@ object ReminderNotifications {
             context.getString(R.string.notification_reminder_snooze),
             snoozeAction(context, reminder.program.id, reminder.day),
         )
+        if (LockSettings.enabled(context)) {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(
+                    NotificationCompat.Builder(
+                        context,
+                        SignalNotifications.CHANNEL_WORKOUT_REMINDER,
+                    )
+                        .setSmallIcon(R.drawable.ic_signal)
+                        .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                        .setAutoCancel(true)
+                        .setContentIntent(openApp(context))
+                        .setContentTitle(titleText(context, title, reminder.time))
+                        .setContentText(context.getString(R.string.notification_reminder_now))
+                        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                        .build(),
+                )
+        }
         return builder.build()
     }
 

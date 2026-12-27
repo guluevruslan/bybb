@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">bybb</string>
+    <string name="lock_prompt_title">Блокировка</string>
     <string name="decimal_separator">,</string>
     <string name="channel_group_workouts">Тренировки</string>
     <string name="channel_group_intakes">БАДы и витамины</string>

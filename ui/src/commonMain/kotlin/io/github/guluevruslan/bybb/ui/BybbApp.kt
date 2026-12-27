@@ -59,6 +59,7 @@ import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Reminder
 import io.github.guluevruslan.bybb.core.food.PeriodKind
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
+import io.github.guluevruslan.bybb.core.lock.AppLockChoice
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.LanguageChoice
 import io.github.guluevruslan.bybb.core.settings.NotificationGroup
@@ -229,6 +230,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.settings_app
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_backup
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_data
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_language
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_lock_no_screen_lock
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_theme
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_weight_unit
 import io.github.guluevruslan.bybb.ui.generated.resources.start_workout_failed
@@ -286,6 +288,9 @@ import io.github.guluevruslan.bybb.ui.log.PrepSheet
 import io.github.guluevruslan.bybb.ui.log.buildLogSlots
 import io.github.guluevruslan.bybb.ui.log.effectiveSetsOf
 import io.github.guluevruslan.bybb.ui.log.logLastText
+import io.github.guluevruslan.bybb.ui.lock.LockActions
+import io.github.guluevruslan.bybb.ui.lock.LockScreen
+import io.github.guluevruslan.bybb.ui.lock.NoLockActions
 import io.github.guluevruslan.bybb.ui.log.nextWorkingSetNumber
 import io.github.guluevruslan.bybb.ui.log.showWarmUpButton
 import io.github.guluevruslan.bybb.ui.past.EditPastScreen
@@ -319,6 +324,7 @@ import io.github.guluevruslan.bybb.ui.settings.SettingsDataScreen
 import io.github.guluevruslan.bybb.ui.settings.SettingsDraft
 import io.github.guluevruslan.bybb.ui.settings.SettingsExercisesScreen
 import io.github.guluevruslan.bybb.ui.settings.SettingsExtendSheet
+import io.github.guluevruslan.bybb.ui.settings.SettingsLockSheet
 import io.github.guluevruslan.bybb.ui.settings.SettingsNotificationsScreen
 import io.github.guluevruslan.bybb.ui.settings.SettingsPrepSheet
 import io.github.guluevruslan.bybb.ui.settings.SettingsRestSheet
@@ -410,6 +416,7 @@ fun BybbApp(
     intakeSource: IntakeSource = IntakeSource(),
     backupActions: BackupActions = NoBackupActions,
     feedbackActions: FeedbackActions = NoFeedbackActions,
+    lock: LockActions = NoLockActions,
 ) {
     var message by remember { mutableStateOf<String?>(null) }
     var messageToken by remember { mutableStateOf(0) }
@@ -454,6 +461,7 @@ fun BybbApp(
         settings.collect { settingsState.value = it }
     }
     val appSettings = settingsState.value
+    val locked = lock.locked
 
     BybbTheme(dark = dark) {
         CompositionLocalProvider(
@@ -490,6 +498,7 @@ fun BybbApp(
         val feedbackNoMail = stringResource(Res.string.feedback_no_mail)
         val feedbackLinkFailed = stringResource(Res.string.feedback_link_failed)
         val feedbackCopied = stringResource(Res.string.feedback_copied)
+        val lockNoScreenLock = stringResource(Res.string.settings_lock_no_screen_lock)
         val localeLanguage = Locale.current.language
         val separator = stringResource(Res.string.decimal_separator).first()
         val backupMessages = BackupMessages(
@@ -733,7 +742,8 @@ fun BybbApp(
             }
         }
         val currentOnOpenIntakesHandled by rememberUpdatedState(onOpenIntakesHandled)
-        LaunchedEffect(openIntakesDay) {
+        LaunchedEffect(openIntakesDay, locked) {
+            if (locked) return@LaunchedEffect
             val day = openIntakesDay ?: return@LaunchedEffect
             state.openIntakes(day)
             currentOnOpenIntakesHandled()
@@ -1110,6 +1120,27 @@ fun BybbApp(
             }
         }
 
+        fun changeLock(next: AppLockChoice) {
+            if (settingsBusy) return
+            settingsBusy = true
+            scope.launch {
+                try {
+                    val changed = writes.withLock {
+                        withContext(NonCancellable) {
+                            lock.change(next)
+                        }
+                    }
+                    if (changed) state.closeSettingsAppSheet()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    showMessage(saveChangesFailed)
+                } finally {
+                    settingsBusy = false
+                }
+            }
+        }
+
         fun writeNotification(next: NotificationSettings, write: suspend () -> Unit) {
             if (notificationsBusy) return
             notificationsBusy = true
@@ -1457,7 +1488,8 @@ fun BybbApp(
         }
 
         val currentOnStartProgramHandled by rememberUpdatedState(onStartProgramHandled)
-        LaunchedEffect(startProgramId, workoutReady) {
+        LaunchedEffect(startProgramId, workoutReady, locked) {
+            if (locked) return@LaunchedEffect
             if (startProgramId == null) {
                 if (state.handledStartId != null) state.clearStartHandled()
                 return@LaunchedEffect
@@ -1713,6 +1745,12 @@ fun BybbApp(
             !state.restSheet &&
             !(state.screen == AppScreen.Card && state.cardFromSheet)
 
+        if (locked) {
+            LockScreen(
+                onOpen = lock::open,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -2030,6 +2068,10 @@ fun BybbApp(
                                 state.openSettingsAppSheet(SettingsAppSheet.THEME)
                             },
                             weightUnit = appSettings.weightUnit,
+                            lockChoice = lock.choice,
+                            onLock = {
+                                state.openSettingsAppSheet(SettingsAppSheet.LOCK)
+                            },
                             modifier = if (state.settingsAppSheet != SettingsAppSheet.NONE) {
                                 Modifier.clearAndSetSemantics {}
                             } else {
@@ -4402,6 +4444,21 @@ fun BybbApp(
 
             if (state.screen == AppScreen.SettingsApp) {
                 when (state.settingsAppSheet) {
+                    SettingsAppSheet.LOCK -> {
+                        SettingsLockSheet(
+                            choice = lock.choice,
+                            onSelect = { next ->
+                                when {
+                                    next == lock.choice -> state.closeSettingsAppSheet()
+                                    next != AppLockChoice.OFF && !lock.deviceSecure ->
+                                        showMessage(lockNoScreenLock)
+                                    else -> changeLock(next)
+                                }
+                            },
+                            onClose = state::back,
+                        )
+                    }
+
                     SettingsAppSheet.LANGUAGE -> {
                         val choices = LanguageChoice.entries
                         SettingsChoiceSheet(
@@ -4800,6 +4857,7 @@ fun BybbApp(
                     )
                 }
             }
+        }
         }
         }
     }

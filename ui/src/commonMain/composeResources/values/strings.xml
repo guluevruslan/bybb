@@ -933,4 +933,12 @@
     <string name="feedback_copied">Address copied</string>
     <string name="feedback_no_mail">No mail app found. You can copy the address below.</string>
     <string name="feedback_link_failed">Could not open the link</string>
+    <string name="settings_lock">App lock</string>
+    <string name="settings_lock_off">Off</string>
+    <string name="settings_lock_every">At every entry</string>
+    <string name="settings_lock_after_5">5 minutes after leaving</string>
+    <string name="settings_lock_note">Opens with a fingerprint, face or the phone code.</string>
+    <string name="settings_lock_no_screen_lock">First set a screen lock in the phone settings</string>
+    <string name="lock_message">The diary is locked. Open it with a fingerprint, face or the phone code.</string>
+    <string name="lock_open">Open</string>
 </resources>
