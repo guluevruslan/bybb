@@ -12,6 +12,11 @@ val keystoreFile = providers.environmentVariable("KEYSTORE_FILE")
 val keystorePassword = providers.environmentVariable("KEYSTORE_PASSWORD")
 val keystoreKeyAlias = providers.environmentVariable("KEY_ALIAS")
 val keystoreKeyPassword = providers.environmentVariable("KEY_PASSWORD")
+val testKeystoreFile = providers.environmentVariable("TEST_KEYSTORE_FILE")
+    .map { it.trim() }
+    .orNull
+    ?.takeIf { it.isNotEmpty() }
+val testKeystorePassword = providers.environmentVariable("TEST_KEYSTORE_PASSWORD")
 
 android {
     namespace = "io.github.guluevruslan.bybb.app"
@@ -39,6 +44,15 @@ android {
     }
 
     signingConfigs {
+        if (testKeystoreFile != null) {
+            create("test") {
+                storeFile = file(testKeystoreFile)
+                storePassword = testKeystorePassword.orNull
+                keyAlias = "bybb-test"
+                keyPassword = testKeystorePassword.orNull
+                storeType = "PKCS12"
+            }
+        }
         if (keystoreFile.isPresent) {
             create("release") {
                 storeFile = file(keystoreFile.get())
@@ -50,6 +64,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (testKeystoreFile != null) {
+                signingConfig = signingConfigs.getByName("test")
+            }
+            versionNameSuffix = "-test.${versionCodeFromEnv.get()}"
+        }
         release {
             if (keystoreFile.isPresent) {
                 signingConfig = signingConfigs.getByName("release")

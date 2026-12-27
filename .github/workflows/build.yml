@@ -24,12 +24,40 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      - name: Prepare test signing key
+        shell: bash
+        env:
+          TEST_KEYSTORE_BASE64: ${{ secrets.TEST_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TEST_KEYSTORE_BASE64:-}" ]; then
+            echo "::notice title=Signing::No TEST_KEYSTORE_BASE64 secret, using the debug key of this run"
+            exit 0
+          fi
+          key="$RUNNER_TEMP/test.p12"
+          umask 077
+          printf '%s' "$TEST_KEYSTORE_BASE64" | base64 --decode > "$key"
+          echo "TEST_KEYSTORE_FILE=$key" >> "$GITHUB_ENV"
+
       - name: Build and test
         id: build
         shell: bash
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          TEST_KEYSTORE_PASSWORD: ${{ secrets.TEST_KEYSTORE_PASSWORD }}
         run: |
           set -o pipefail
           ./gradlew build :app:testDebugUnitTest :app:lintDebug :app:assembleDebug 2>&1 | tee build.log
+
+      - name: Verify test signing certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${TEST_KEYSTORE_FILE:-}" ]; then
+            exit 0
+          fi
+          build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$build_tools/apksigner" verify app/build/outputs/apk/debug/app-debug.apk
 
       - name: Check released database schema
         if: always()
@@ -87,3 +115,9 @@ jobs:
           name: app-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
+
+      - name: Remove test signing key
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/test.p12"
