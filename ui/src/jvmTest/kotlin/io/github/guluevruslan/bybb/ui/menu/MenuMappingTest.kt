@@ -238,11 +238,11 @@ class MenuMappingTest {
         val empty = day()
         assertNull(nutritionMenuSubtitle(empty, emptyList(), noTraining, today, "ru"))
         assertEquals(
-            "Осталось 2110\u00A0ккал",
+            "Осталось 2\u00A0110\u00A0ккал",
             nutritionMenuSubtitle(empty, listOf(usualNorm), noTraining, today, "ru"),
         )
         assertEquals(
-            "2110\u00A0kcal left",
+            "2,110\u00A0kcal left",
             nutritionMenuSubtitle(empty, listOf(usualNorm), noTraining, today, "en"),
         )
     }
@@ -283,7 +283,7 @@ class MenuMappingTest {
             nutritionMenuSubtitle(training, restNorms, { true }, today, "ru"),
         )
         assertEquals(
-            "Осталось 1570\u00A0ккал",
+            "Осталось 1\u00A0570\u00A0ккал",
             nutritionMenuSubtitle(training, restNorms, { false }, today, "ru"),
         )
     }

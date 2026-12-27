@@ -820,7 +820,7 @@ class IntakeCalendarAppTest {
         val state = AppState().apply { openMenu() }
         val h = AppHarness(state, intakeSource, foodSource)
         try {
-            h.clickRowPrefix("БАДы и витамины Список")
+            h.clickRowPrefix("БАДы и витамины")
             h.waitUntil { state.screen == AppScreen.Intakes }
             h.waitUntil {
                 h.scene.dnodes().any {

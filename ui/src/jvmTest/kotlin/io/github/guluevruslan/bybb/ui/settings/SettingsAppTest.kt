@@ -1783,7 +1783,7 @@ class SettingsAppTest {
             assertEquals(AppScreen.Settings, food.screen)
             h.clickText("Меню")
             h.settle()
-            h.clickRow("Питание Дневник")
+            h.clickRow("Питание ")
             h.settle()
             assertEquals(AppScreen.Food, food.screen)
             h.waitUntil { h.scene.hasText("Вчера") }
