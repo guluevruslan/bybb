@@ -783,7 +783,13 @@ class BodyEntryScreenTest {
         }
 
         // Older saved state without the entry fields restores without the draft.
-        val older = assertNotNull(AppState.Saver.restore((saved as List<*>).take(155)))
+        val older = assertNotNull(
+            AppState.Saver.restore(
+                (saved as Map<*, *>).filterKeys {
+                    it != "bodyEntry" && it != "bodyMetricPage" && it != "bodyMeasure"
+                },
+            ),
+        )
         assertNull(older.bodyEntry)
     }
 

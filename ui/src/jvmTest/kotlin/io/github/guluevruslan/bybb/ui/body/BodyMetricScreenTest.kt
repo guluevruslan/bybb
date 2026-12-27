@@ -847,7 +847,11 @@ class BodyMetricScreenTest {
         }
 
         // Older saved state without the metric page restores to the Basics part page.
-        val older = assertNotNull(AppState.Saver.restore((saved as List<*>).take(166)))
+        val older = assertNotNull(
+            AppState.Saver.restore(
+                (saved as Map<*, *>).filterKeys { it != "bodyMetricPage" && it != "bodyMeasure" },
+            ),
+        )
         assertEquals(AppScreen.BodyBasics, older.screen)
         assertNull(older.bodyMetric)
         assertNull(older.bodyMeasure)

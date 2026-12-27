@@ -665,8 +665,7 @@ class EditWorkoutTest {
                     with(SaverScope { true }) { save(controller.state) }
                 },
             )
-            @Suppress("UNCHECKED_CAST")
-            val restored = AppState.Saver.restore(saved as List<Any?>)!!
+            val restored = AppState.Saver.restore(saved)!!
             assertEquals(AppScreen.EditWorkout, restored.screen)
             assertTrue(restored.editNoteOpen)
             assertEquals("Черновик", restored.editNoteDraft)

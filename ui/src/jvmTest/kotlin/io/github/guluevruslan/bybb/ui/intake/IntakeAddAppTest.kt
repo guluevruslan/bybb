@@ -887,7 +887,7 @@ class IntakeAddAppTest {
             val saved = with(AppState.Saver) {
                 with(SaverScope { true }) { save(h.state) }
             }
-            val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved) as List<*>))
+            val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved) as Map<*, *>))
             assertEquals(AppScreen.Intakes, restored.screen)
             assertEquals(IntakePage.EDITOR, restored.intake.page)
             assertEquals(
@@ -1106,7 +1106,7 @@ class IntakeAddAppTest {
                 with(SaverScope { true }) { save(h.state) }
             }
             val restored = assertNotNull(
-                AppState.Saver.restore(assertNotNull(savedValues) as List<*>),
+                AppState.Saver.restore(assertNotNull(savedValues) as Map<*, *>),
             )
             assertEquals(IntakePage.EDITOR, restored.intake.page)
             val restoredSheet = assertNotNull(restored.intake.repeatSheet)

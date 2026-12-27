@@ -143,8 +143,11 @@ class AppStateSettingsTest {
         assertEquals(SettingsAppSheet.NONE, restored.settingsAppSheet)
         assertEquals(AppScreen.SettingsApp, restored.screen)
 
+        // An older state without the settings key gives the default settings sheet.
         val older = assertNotNull(
-            AppState.Saver.restore((assertNotNull(save(state)) as List<*>).take(148)),
+            AppState.Saver.restore(
+                (assertNotNull(save(state)) as Map<String, Any>) - "settings",
+            ),
         )
         assertEquals(AppScreen.SettingsApp, older.screen)
         assertEquals(SettingsAppSheet.NONE, older.settingsAppSheet)
@@ -220,7 +223,7 @@ class AppStateSettingsTest {
         state.openSettingsSheet(SettingsDraft.forExtend(settings))
         state.changeSettingsDraft(state.settingsDraft.withExtendOwn("7"))
 
-        val saved = assertNotNull(save(state)) as List<*>
+        val saved = assertNotNull(save(state)) as Map<*, *>
         val restored = assertNotNull(AppState.Saver.restore(saved))
         assertEquals(AppScreen.SettingsExercises, restored.screen)
         assertEquals(
@@ -300,8 +303,9 @@ class AppStateSettingsTest {
         state.openSettings()
         state.openSettingsExercises()
         state.openSettingsSheet(SettingsDraft.forRest(settings))
-        val saved = assertNotNull(save(state)) as List<*>
-        val older = assertNotNull(AppState.Saver.restore(saved.take(138)))
+        val saved = assertNotNull(save(state)) as Map<String, Any>
+        // An older state without the settings key gives the default settings draft.
+        val older = assertNotNull(AppState.Saver.restore(saved - "settings"))
         assertEquals(AppScreen.SettingsExercises, older.screen)
         assertEquals(SettingsDraft(), older.settingsDraft)
         older.back()
@@ -529,12 +533,10 @@ class AppStateSettingsTest {
 
     @Test
     fun oldSavedStacksRestoreAndGoBack() {
-        val base = assertNotNull(save(AppState())) as List<*>
+        val base = assertNotNull(save(AppState())) as Map<String, Any>
         fun withScreens(vararg screens: String): AppState =
             assertNotNull(
-                AppState.Saver.restore(
-                    base.toMutableList().also { it[0] = screens.joinToString(",") },
-                ),
+                AppState.Saver.restore(base + ("screens" to screens.joinToString(","))),
             )
 
         val history = withScreens("Home", "History")
