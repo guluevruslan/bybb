@@ -116,8 +116,8 @@ class IntakeReminders(private val app: BybbApplication) {
         val zone = TimeZone.currentSystemDefault()
         val today = now.toLocalDateTime(zone).date
         val items = app.intakes.items.first()
-        val notifications = app.settings.notifications.first()
-        val settings = notifications.intakeReminders
+        val notificationSettings = app.settings.notifications.first()
+        val settings = notificationSettings.intakeReminders
         val snoozes = app.settings.intakeSnoozes()
         val checkedAt = app.settings.intakeCheckedAt()
         val language = AppLanguage.localized(app).resources.configuration.locales[0].language
@@ -186,7 +186,7 @@ class IntakeReminders(private val app: BybbApplication) {
         ).minOrNull()
         if (next != null) {
             val exact = intakeAlarmExact(
-                exactTime = notifications.exactTime,
+                exactTime = notificationSettings.exactTime,
                 sdkInt = Build.VERSION.SDK_INT,
                 permission = ExactAlarms.allowed(app),
             )
