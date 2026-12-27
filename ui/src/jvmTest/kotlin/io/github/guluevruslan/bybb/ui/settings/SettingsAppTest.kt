@@ -1162,7 +1162,7 @@ class SettingsAppTest {
             assertTrue(h.scene.nodes().any { it.text() == "Уведомления Выключены" })
             assertTrue(h.scene.nodes().any { it.text() == "Язык English" })
             assertTrue(h.scene.nodes().any { it.text() == "Тема Тёмная" })
-            assertTrue(h.scene.nodes().none { it.text().contains("Блокировка") })
+            assertTrue(h.scene.nodes().any { it.text() == "Блокировка Выключена" })
 
             h.clock.render(h.scene)
             h.clickRow("Уведомления")
