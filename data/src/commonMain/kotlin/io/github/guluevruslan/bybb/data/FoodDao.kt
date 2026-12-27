@@ -12,6 +12,7 @@ import io.github.guluevruslan.bybb.core.food.DishPart as CoreDishPart
 import io.github.guluevruslan.bybb.core.food.FoodLimits
 import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.core.food.SavedNorm
+import io.github.guluevruslan.bybb.core.food.defaultMealKind
 import io.github.guluevruslan.bybb.core.food.dishNutrients
 import io.github.guluevruslan.bybb.core.food.ownerOf
 import kotlinx.coroutines.flow.Flow
@@ -19,11 +20,19 @@ import kotlinx.datetime.LocalDate
 
 data class UsedFoodRow(
     val ref: String,
-    @ColumnInfo(name = "meal_kind") val mealKind: String,
+    @ColumnInfo(name = "meal_name") val mealName: String,
+    @ColumnInfo(name = "meal_kind") val mealKind: String? = null,
     val day: Int,
-    val amount: Int,
+    @ColumnInfo(name = "amount_dg") val amountDg: Int,
     val unit: String? = null,
-    @ColumnInfo(name = "unit_amount") val unitAmount: Int? = null,
+    @ColumnInfo(name = "unit_amount_dg") val unitAmountDg: Int? = null,
+)
+
+data class FoodDaySnapshot(
+    val entries: List<FoodEntryEntity>,
+    val day: FoodDayEntity?,
+    val meals: List<FoodDayMealEntity>,
+    val skipped: List<FoodDaySkippedMealEntity>,
 )
 
 @Dao
@@ -81,41 +90,43 @@ interface FoodDao {
     }
 
     @Query(
-        "UPDATE food_dish_part SET kcal = :kcal, protein = :protein, fat = :fat, carbs = :carbs " +
-            "WHERE food_ref = :foodRef",
+        "UPDATE food_dish_part SET kcal_tenths = :kcalTenths, protein_dg = :proteinDg, " +
+            "fat_dg = :fatDg, carbs_dg = :carbsDg WHERE food_ref = :foodRef",
     )
     suspend fun updatePartsNutrients(
         foodRef: String,
-        kcal: Int,
-        protein: Int?,
-        fat: Int?,
-        carbs: Int?,
+        kcalTenths: Int,
+        proteinDg: Int?,
+        fatDg: Int?,
+        carbsDg: Int?,
     )
 
     @Query(
-        "UPDATE food_entry SET kcal = :kcal, protein = :protein, fat = :fat, carbs = :carbs " +
-            "WHERE food_ref = :ref AND day >= :from AND day <= :to",
+        "UPDATE food_entry SET kcal_tenths = :kcalTenths, protein_dg = :proteinDg, " +
+            "fat_dg = :fatDg, carbs_dg = :carbsDg " +
+            "WHERE food_ref = :ref AND kcal_tenths IS NOT NULL AND day >= :from AND day <= :to",
     )
     suspend fun updateEntriesNutrientsBetween(
         ref: String,
-        kcal: Int,
-        protein: Int?,
-        fat: Int?,
-        carbs: Int?,
+        kcalTenths: Int,
+        proteinDg: Int?,
+        fatDg: Int?,
+        carbsDg: Int?,
         from: Int,
         to: Int,
     )
 
     @Query(
-        "UPDATE food_entry SET kcal = :kcal, protein = :protein, fat = :fat, carbs = :carbs " +
-            "WHERE food_ref = :ref",
+        "UPDATE food_entry SET kcal_tenths = :kcalTenths, protein_dg = :proteinDg, " +
+            "fat_dg = :fatDg, carbs_dg = :carbsDg " +
+            "WHERE food_ref = :ref AND kcal_tenths IS NOT NULL",
     )
     suspend fun updateEntriesNutrientsAll(
         ref: String,
-        kcal: Int,
-        protein: Int?,
-        fat: Int?,
-        carbs: Int?,
+        kcalTenths: Int,
+        proteinDg: Int?,
+        fatDg: Int?,
+        carbsDg: Int?,
     )
 
     @Transaction
@@ -130,7 +141,12 @@ interface FoodDao {
         propagateNutrients(
             dao = this,
             rootRef = product.id,
-            rootNutrients = nutrientsOrNull(product.kcal, product.protein, product.fat, product.carbs),
+            rootNutrients = nutrientsOrNull(
+                product.kcalTenths,
+                product.proteinDg,
+                product.fatDg,
+                product.carbsDg,
+            ),
             recalculate = recalculate,
             periodFrom = periodFrom,
             todayEpoch = todayEpoch,
@@ -164,6 +180,9 @@ interface FoodDao {
     @Query("SELECT * FROM food_entry WHERE day = :day ORDER BY meal, position, id")
     fun entriesOnDay(day: Int): Flow<List<FoodEntryEntity>>
 
+    @Query("SELECT * FROM food_entry WHERE day = :day ORDER BY meal, position, id")
+    suspend fun entriesOnDayNow(day: Int): List<FoodEntryEntity>
+
     @Query("SELECT * FROM food_entry WHERE id = :id")
     suspend fun entryById(id: String): FoodEntryEntity?
 
@@ -183,8 +202,9 @@ interface FoodDao {
     suspend fun previousEntryDay(day: Int): Int?
 
     @Query(
-        "SELECT food_ref AS ref, meal AS meal_kind, day, amount, unit, unit_amount FROM food_entry " +
-            "WHERE food_ref IS NOT NULL AND amount IS NOT NULL AND day >= :since " +
+        "SELECT food_ref AS ref, meal AS meal_name, meal_kind, day, amount_dg, unit, " +
+            "unit_amount_dg FROM food_entry " +
+            "WHERE food_ref IS NOT NULL AND amount_dg IS NOT NULL AND day >= :since " +
             "ORDER BY day DESC, position",
     )
     fun historyRows(since: Int): Flow<List<UsedFoodRow>>
@@ -225,19 +245,76 @@ interface FoodDao {
     @Query("SELECT * FROM food_day WHERE day BETWEEN :from AND :to AND saved = 1 ORDER BY day")
     fun savedDaysBetween(from: Int, to: Int): Flow<List<FoodDayEntity>>
 
+    @Query("SELECT * FROM food_day_meal WHERE day = :day ORDER BY position")
+    fun dayMealsFlow(day: Int): Flow<List<FoodDayMealEntity>>
+
+    @Query("SELECT * FROM food_day_meal WHERE day = :day ORDER BY position")
+    suspend fun dayMealsNow(day: Int): List<FoodDayMealEntity>
+
+    @Query("DELETE FROM food_day_meal WHERE day = :day")
+    suspend fun deleteDayMeals(day: Int)
+
+    @Insert
+    suspend fun insertDayMeals(meals: List<FoodDayMealEntity>)
+
+    @Query("SELECT * FROM food_day_skipped_meal WHERE day = :day ORDER BY rowid")
+    fun skippedMealsFlow(day: Int): Flow<List<FoodDaySkippedMealEntity>>
+
+    @Query("SELECT * FROM food_day_skipped_meal WHERE day = :day ORDER BY rowid")
+    suspend fun skippedMealsNow(day: Int): List<FoodDaySkippedMealEntity>
+
+    @Transaction
+    suspend fun daySnapshot(day: Int): FoodDaySnapshot = FoodDaySnapshot(
+        entries = entriesOnDayNow(day),
+        day = dayRowNow(day),
+        meals = dayMealsNow(day),
+        skipped = skippedMealsNow(day),
+    )
+
+    @Query("DELETE FROM food_day_skipped_meal WHERE day = :day")
+    suspend fun deleteSkippedMeals(day: Int)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSkippedMeals(meals: List<FoodDaySkippedMealEntity>)
+
+    @Query("SELECT * FROM meal_list_item")
+    suspend fun allMealItemsNow(): List<MealListItemEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putDayRow(row: FoodDayEntity)
 
+    @Update
+    suspend fun updateDayRow(row: FoodDayEntity)
+
     @Transaction
-    suspend fun setDayMeals(day: Int, meals: String?) {
-        val row = dayRowNow(day) ?: FoodDayEntity(day = day)
-        putDayRow(row.copy(meals = meals))
+    suspend fun setDayMeals(day: Int, meals: List<String>?) {
+        val existing = dayRowNow(day)
+        val updated = (existing ?: FoodDayEntity(day = day)).copy(
+            ownMeals = !meals.isNullOrEmpty(),
+        )
+        if (existing == null) putDayRow(updated) else updateDayRow(updated)
+        deleteDayMeals(day)
+        if (!meals.isNullOrEmpty()) {
+            insertDayMeals(
+                meals.mapIndexed { index, name ->
+                    FoodDayMealEntity(
+                        day = day,
+                        position = index,
+                        name = name,
+                        kind = defaultMealKind(name)?.name,
+                    )
+                },
+            )
+        }
     }
 
     @Transaction
-    suspend fun setSkippedMeals(day: Int, skipped: String) {
-        val row = dayRowNow(day) ?: FoodDayEntity(day = day)
-        putDayRow(row.copy(skippedMeals = skipped))
+    suspend fun setSkippedMeals(day: Int, skipped: List<String>) {
+        if (dayRowNow(day) == null) putDayRow(FoodDayEntity(day = day))
+        deleteSkippedMeals(day)
+        if (skipped.isNotEmpty()) {
+            insertSkippedMeals(skipped.map { name -> FoodDaySkippedMealEntity(day = day, name = name) })
+        }
     }
 
     @Query("SELECT * FROM food_norm")
@@ -257,35 +334,40 @@ interface FoodDao {
     @Transaction
     suspend fun setChoiceWithSnapshot(
         dayEpoch: Int,
-        choice: String?,
+        choice: DayChoice?,
         todayEpoch: Int,
         isTraining: (LocalDate) -> Boolean,
     ) {
-        val row = dayRowNow(dayEpoch) ?: FoodDayEntity(day = dayEpoch)
+        val existing = dayRowNow(dayEpoch)
+        val row = existing ?: FoodDayEntity(day = dayEpoch)
+        val (choiceFlag, normId) = choiceColumns(choice)
         val updated = if (dayEpoch < todayEpoch) {
-            val snapshot: SavedNorm? = when (val parsed = choiceFromStored(choice)) {
-                is DayChoice.Norm -> choiceNormById(parsed.id)?.toSavedNormOrNull()
+            val snapshot: SavedNorm? = when (choice) {
+                is DayChoice.Norm -> choiceNormById(choice.id)?.toSavedNormOrNull()
                 DayChoice.WithoutNorm -> null
                 null -> {
                     val dates = choiceDates().groupBy({ it.normId }, { it.toLocalDate() })
-                    val norms = choiceNorms().mapNotNull { entity -> entity.toNorm(dates[entity.id].orEmpty()) }
+                    val norms = choiceNorms().mapNotNull { entity ->
+                        entity.toNorm(dates[entity.id].orEmpty())
+                    }
                     val day = LocalDate.fromEpochDays(dayEpoch)
                     ownerOf(norms, day, isTraining)?.let { SavedNorm(it.name, it.color, it.macros) }
                 }
             }
             row.copy(
-                choice = choice,
+                choice = choiceFlag,
+                normId = normId,
                 saved = true,
                 savedName = snapshot?.name,
                 savedColor = snapshot?.color,
-                savedProtein = snapshot?.macros?.protein,
-                savedFat = snapshot?.macros?.fat,
-                savedCarbs = snapshot?.macros?.carbs,
+                savedProteinG = snapshot?.macros?.protein,
+                savedFatG = snapshot?.macros?.fat,
+                savedCarbsG = snapshot?.macros?.carbs,
             )
         } else {
-            row.copy(choice = choice)
+            row.copy(choice = choiceFlag, normId = normId)
         }
-        putDayRow(updated)
+        if (existing == null) putDayRow(updated) else updateDayRow(updated)
     }
 }
 
@@ -306,27 +388,27 @@ private suspend fun propagateNutrients(
         }
         dao.updatePartsNutrients(
             foodRef = ref,
-            kcal = nutrients.kcal,
-            protein = nutrients.protein,
-            fat = nutrients.fat,
-            carbs = nutrients.carbs,
+            kcalTenths = nutrients.kcal,
+            proteinDg = nutrients.protein,
+            fatDg = nutrients.fat,
+            carbsDg = nutrients.carbs,
         )
         if (!recalculate) continue
         if (periodFrom == null) {
             dao.updateEntriesNutrientsAll(
                 ref = ref,
-                kcal = nutrients.kcal,
-                protein = nutrients.protein,
-                fat = nutrients.fat,
-                carbs = nutrients.carbs,
+                kcalTenths = nutrients.kcal,
+                proteinDg = nutrients.protein,
+                fatDg = nutrients.fat,
+                carbsDg = nutrients.carbs,
             )
         } else {
             dao.updateEntriesNutrientsBetween(
                 ref = ref,
-                kcal = nutrients.kcal,
-                protein = nutrients.protein,
-                fat = nutrients.fat,
-                carbs = nutrients.carbs,
+                kcalTenths = nutrients.kcal,
+                proteinDg = nutrients.protein,
+                fatDg = nutrients.fat,
+                carbsDg = nutrients.carbs,
                 from = periodFrom,
                 to = todayEpoch,
             )
@@ -340,9 +422,10 @@ private suspend fun dishNutrientsOrNull(dao: FoodDao, dishId: String): Nutrients
     if (rows.isEmpty()) return null
     val parts = mutableListOf<CoreDishPart>()
     for (part in rows) {
-        val nutrients = nutrientsOrNull(part.kcal, part.protein, part.fat, part.carbs) ?: return null
-        if (part.amount !in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) return null
-        parts.add(CoreDishPart(nutrients, part.amount))
+        val nutrients = nutrientsOrNull(part.kcalTenths, part.proteinDg, part.fatDg, part.carbsDg)
+            ?: return null
+        if (part.amountDg !in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) return null
+        parts.add(CoreDishPart(nutrients, part.amountDg))
     }
-    return runCatching { dishNutrients(parts, dish.totalWeight) }.getOrNull()
+    return runCatching { dishNutrients(parts, dish.totalWeightDg) }.getOrNull()
 }

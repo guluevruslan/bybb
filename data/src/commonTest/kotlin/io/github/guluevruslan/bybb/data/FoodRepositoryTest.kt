@@ -7,7 +7,9 @@ import io.github.guluevruslan.bybb.core.food.Eaten
 import io.github.guluevruslan.bybb.core.food.FoodTotals
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.Macros
+import io.github.guluevruslan.bybb.core.food.MealKind
 import io.github.guluevruslan.bybb.core.food.MealList
+import io.github.guluevruslan.bybb.core.food.mealKind
 import io.github.guluevruslan.bybb.core.food.NormDays
 import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.core.food.SavedDay
@@ -24,7 +26,10 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -216,11 +221,11 @@ class FoodRepositoryTest {
                         position = 0,
                         foodRef = "egg",
                         name = "Egg",
-                        amount = 1000,
-                        kcal = egg.kcal,
-                        protein = egg.protein,
-                        fat = egg.fat,
-                        carbs = egg.carbs,
+                        amountDg = 1000,
+                        kcalTenths = egg.kcal,
+                        proteinDg = egg.protein,
+                        fatDg = egg.fat,
+                        carbsDg = egg.carbs,
                         createdAt = 1_000L,
                         unit = "PORTION",
                     ),
@@ -231,11 +236,11 @@ class FoodRepositoryTest {
                         position = 1,
                         foodRef = "egg",
                         name = "Egg 2",
-                        amount = 1000,
-                        kcal = egg.kcal,
-                        protein = egg.protein,
-                        fat = egg.fat,
-                        carbs = egg.carbs,
+                        amountDg = 1000,
+                        kcalTenths = egg.kcal,
+                        proteinDg = egg.protein,
+                        fatDg = egg.fat,
+                        carbsDg = egg.carbs,
                         createdAt = 1_000L,
                         unit = "GRAM",
                     ),
@@ -278,11 +283,11 @@ class FoodRepositoryTest {
                         position = 0,
                         foodRef = "egg",
                         name = "Unknown",
-                        amount = 500,
-                        kcal = egg.kcal,
-                        protein = egg.protein,
-                        fat = egg.fat,
-                        carbs = egg.carbs,
+                        amountDg = 500,
+                        kcalTenths = egg.kcal,
+                        proteinDg = egg.protein,
+                        fatDg = egg.fat,
+                        carbsDg = egg.carbs,
                         unit = "PORTION",
                     ),
                     FoodDishPartEntity(
@@ -290,11 +295,11 @@ class FoodRepositoryTest {
                         position = 1,
                         foodRef = "egg",
                         name = "Grams name",
-                        amount = 500,
-                        kcal = egg.kcal,
-                        protein = egg.protein,
-                        fat = egg.fat,
-                        carbs = egg.carbs,
+                        amountDg = 500,
+                        kcalTenths = egg.kcal,
+                        proteinDg = egg.protein,
+                        fatDg = egg.fat,
+                        carbsDg = egg.carbs,
                         unit = "GRAM",
                     ),
                     FoodDishPartEntity(
@@ -302,11 +307,11 @@ class FoodRepositoryTest {
                         position = 2,
                         foodRef = "egg",
                         name = "Piece name",
-                        amount = 500,
-                        kcal = egg.kcal,
-                        protein = egg.protein,
-                        fat = egg.fat,
-                        carbs = egg.carbs,
+                        amountDg = 500,
+                        kcalTenths = egg.kcal,
+                        proteinDg = egg.protein,
+                        fatDg = egg.fat,
+                        carbsDg = egg.carbs,
                         unit = "PIECE",
                     ),
                 ),
@@ -387,6 +392,33 @@ class FoodRepositoryTest {
             assertEquals(lunch, restored.totals)
             assertEquals(1200, restored.eaten.kcalRounded())
             assertEquals(150, restored.eaten.carbsGrams())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun entryCopiesMealKindFromTheMealList() = runTest {
+        val db = open()
+        try {
+            val norms = NormRepository(db, today = { today })
+            val food = repository(db)
+            norms.saveMealList(MealList(id = "", name = "Main", meals = listOf("Breakfast", "Brunch")))
+            food.add(today, "Breakfast", eggItem)
+            food.add(today, "brunch", eggItem)
+
+            val entries = food.day(today).first().entries
+            assertEquals(MealKind.BREAKFAST, entries.first { it.meal == "Breakfast" }.mealKind)
+            assertNull(entries.first { it.meal == "brunch" }.mealKind)
+
+            val history = food.history(today).first()
+            val breakfast = history.first { it.mealKind == "Breakfast" }
+            val brunch = history.first { it.mealKind == "brunch" }
+            assertEquals(MealKind.BREAKFAST, breakfast.kind)
+            assertNull(brunch.kind)
+            assertEquals(MealKind.BREAKFAST, mealKind(breakfast.mealKind, breakfast.kind))
+            assertEquals(MealKind.SNACK, mealKind(brunch.mealKind, brunch.kind))
+            assertEquals(MealKind.DINNER, mealKind("Breakfast", MealKind.DINNER))
         } finally {
             db.close()
         }
@@ -475,6 +507,53 @@ class FoodRepositoryTest {
                 repo.setDayMeals(today, listOf("Brunch", "brunch"))
             }
         } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun dayEmissionsAreCompleteSnapshots() = runTest {
+        val db = open()
+        val repo = repository(db)
+        val seen = mutableListOf<FoodDay>()
+        val tick = Channel<Unit>(Channel.UNLIMITED)
+        val collector = backgroundScope.launch {
+            repo.day(today).collect { day ->
+                seen += day
+                tick.send(Unit)
+            }
+        }
+        try {
+            val validMeals = mutableSetOf<List<String>>()
+            val validSkipped = mutableSetOf<List<String>>()
+            tick.receive()
+            for (round in 1..20) {
+                val meals = listOf("M$round-a", "M$round-b")
+                val skipped = listOf("S$round-a", "S$round-b")
+                validMeals += meals
+                validSkipped += skipped
+                repo.setDayMeals(today, meals)
+                repo.setSkipped(today, skipped)
+                while (true) {
+                    val last = seen.lastOrNull()
+                    if (last?.meals == meals && last.skippedMeals == skipped) break
+                    tick.receive()
+                }
+            }
+            assertTrue(seen.size > 1)
+            seen.forEach { day ->
+                val meals = day.meals
+                if (meals != null) {
+                    assertTrue(meals.isNotEmpty(), "own meals must not be empty")
+                    assertTrue(meals in validMeals, "unexpected own meals $meals")
+                }
+                assertTrue(
+                    day.skippedMeals.isEmpty() || day.skippedMeals in validSkipped,
+                    "unexpected skipped meals ${day.skippedMeals}",
+                )
+            }
+        } finally {
+            collector.cancelAndJoin()
             db.close()
         }
     }
@@ -694,13 +773,13 @@ class FoodRepositoryTest {
             val repo = repository(db)
             val old = Nutrients(1000, 100, 100, 100)
             val productId = repo.saveProduct(OwnProduct(name = "P", nutrients = old))
-            val refs = listOf(today, daysAgo(7), daysAgo(8), daysAgo(30), daysAgo(31))
+            val refs = listOf(today, daysAgo(6), daysAgo(7), daysAgo(29), daysAgo(30), daysAgo(31))
             for (day in refs) {
                 repo.add(day, "Breakfast", FoodToLog(productId, "P", amount = 1000, nutrients = old))
             }
 
             val counts = repo.countEntries(productId, today)
-            assertEquals(EntryCounts(sevenDays = 2, thirtyDays = 4, allTime = 5), counts)
+            assertEquals(EntryCounts(sevenDays = 2, thirtyDays = 4, allTime = 6), counts)
 
             val seven = Nutrients(2000, 200, 50, 50)
             repo.updateProduct(
@@ -709,8 +788,9 @@ class FoodRepositoryTest {
                 today,
             )
             assertEquals(seven, nutrientsOn(repo, today))
-            assertEquals(seven, nutrientsOn(repo, daysAgo(7)))
-            assertEquals(old, nutrientsOn(repo, daysAgo(8)))
+            assertEquals(seven, nutrientsOn(repo, daysAgo(6)))
+            assertEquals(old, nutrientsOn(repo, daysAgo(7)))
+            assertEquals(old, nutrientsOn(repo, daysAgo(29)))
             assertEquals(old, nutrientsOn(repo, daysAgo(30)))
             assertEquals(old, nutrientsOn(repo, daysAgo(31)))
             assertEquals("P", repo.day(today).first().entries.single().name)
@@ -722,8 +802,10 @@ class FoodRepositoryTest {
                 today,
             )
             assertEquals(thirty, nutrientsOn(repo, today))
-            assertEquals(thirty, nutrientsOn(repo, daysAgo(8)))
-            assertEquals(thirty, nutrientsOn(repo, daysAgo(30)))
+            assertEquals(thirty, nutrientsOn(repo, daysAgo(6)))
+            assertEquals(thirty, nutrientsOn(repo, daysAgo(7)))
+            assertEquals(thirty, nutrientsOn(repo, daysAgo(29)))
+            assertEquals(old, nutrientsOn(repo, daysAgo(30)))
             assertEquals(old, nutrientsOn(repo, daysAgo(31)))
 
             val all = Nutrients(4000, 400, 70, 70)
@@ -869,7 +951,7 @@ class FoodRepositoryTest {
             )
             val dao = db.foodDao()
             dao.insertProduct(
-                FoodProductEntity(id = "own:bad", name = "Bad", kcal = 99_999),
+                FoodProductEntity(id = "own:bad", name = "Bad", kcalTenths = 99_999),
             )
             val goodId = repo.add(today, "Breakfast", eggItem)
             dao.insertEntries(
@@ -880,8 +962,8 @@ class FoodRepositoryTest {
                         meal = "Breakfast",
                         position = 1,
                         name = "Broken",
-                        kcal = -5,
-                        amount = 1000,
+                        kcalTenths = -5,
+                        amountDg = 1000,
                         createdAt = 1_000L,
                     ),
                     FoodEntryEntity(
@@ -890,9 +972,9 @@ class FoodRepositoryTest {
                         meal = "Breakfast",
                         position = 2,
                         name = "Partial",
-                        kcal = 500,
-                        protein = 10,
-                        amount = 1000,
+                        kcalTenths = 500,
+                        proteinDg = 10,
+                        amountDg = 1000,
                         createdAt = 1_000L,
                     ),
                     FoodEntryEntity(
@@ -901,8 +983,7 @@ class FoodRepositoryTest {
                         meal = "Breakfast",
                         position = 3,
                         name = "Broken numbers",
-                        kcal = 100_000,
-                        total = true,
+                        totalKcalTenths = 100_000,
                         createdAt = 1_100L,
                     ),
                     FoodEntryEntity(
@@ -911,10 +992,28 @@ class FoodRepositoryTest {
                         meal = "Breakfast",
                         position = 4,
                         name = "Partial numbers",
-                        kcal = 500,
-                        protein = 10,
-                        total = true,
+                        totalKcalTenths = 500,
+                        totalProteinDg = 10,
                         createdAt = 1_200L,
+                    ),
+                    FoodEntryEntity(
+                        id = "both-groups",
+                        day = today.toEpochDays().toInt(),
+                        meal = "Breakfast",
+                        position = 5,
+                        name = "Both",
+                        amountDg = 1000,
+                        kcalTenths = 500,
+                        totalKcalTenths = 500,
+                        createdAt = 1_300L,
+                    ),
+                    FoodEntryEntity(
+                        id = "no-group",
+                        day = today.toEpochDays().toInt(),
+                        meal = "Breakfast",
+                        position = 6,
+                        name = "None",
+                        createdAt = 1_400L,
                     ),
                 ),
             )
@@ -923,7 +1022,8 @@ class FoodRepositoryTest {
                     day = today.toEpochDays().toInt(),
                     saved = true,
                     savedName = "Partial snapshot",
-                    choice = "missing-norm",
+                    choice = "NORM",
+                    normId = "missing-norm",
                 ),
             )
 
@@ -1065,11 +1165,11 @@ class FoodRepositoryTest {
                             position = 0,
                             foodRef = "egg",
                             name = "Egg",
-                            amount = 1000,
-                            kcal = egg.kcal,
-                            protein = egg.protein,
-                            fat = egg.fat,
-                            carbs = egg.carbs,
+                            amountDg = 1000,
+                            kcalTenths = egg.kcal,
+                            proteinDg = egg.protein,
+                            fatDg = egg.fat,
+                            carbsDg = egg.carbs,
                         ),
                     ),
                 )
@@ -1216,14 +1316,14 @@ class FoodRepositoryTest {
                         position = 0,
                         foodRef = "dish:x",
                         name = "Range",
-                        amount = 1000,
-                        kcal = egg.kcal,
-                        protein = egg.protein,
-                        fat = egg.fat,
-                        carbs = egg.carbs,
+                        amountDg = 1000,
+                        kcalTenths = egg.kcal,
+                        proteinDg = egg.protein,
+                        fatDg = egg.fat,
+                        carbsDg = egg.carbs,
                         createdAt = 1L,
                         unit = "PART",
-                        unitAmount = 100_000,
+                        unitAmountDg = 100_000,
                     ),
                     FoodEntryEntity(
                         id = "bad-kind",
@@ -1232,14 +1332,14 @@ class FoodRepositoryTest {
                         position = 1,
                         foodRef = "egg",
                         name = "Kind",
-                        amount = 1000,
-                        kcal = egg.kcal,
-                        protein = egg.protein,
-                        fat = egg.fat,
-                        carbs = egg.carbs,
+                        amountDg = 1000,
+                        kcalTenths = egg.kcal,
+                        proteinDg = egg.protein,
+                        fatDg = egg.fat,
+                        carbsDg = egg.carbs,
                         createdAt = 1L,
                         unit = "PIECE",
-                        unitAmount = 750,
+                        unitAmountDg = 750,
                     ),
                 ),
             )
@@ -1303,10 +1403,10 @@ class FoodRepositoryTest {
                 FoodProductEntity(
                     id = "own:blank",
                     name = "Соус",
-                    kcal = nutrients.kcal,
-                    protein = nutrients.protein,
-                    fat = nutrients.fat,
-                    carbs = nutrients.carbs,
+                    kcalTenths = nutrients.kcal,
+                    proteinDg = nutrients.protein,
+                    fatDg = nutrients.fat,
+                    carbsDg = nutrients.carbs,
                     brand = "  ",
                 ),
             )

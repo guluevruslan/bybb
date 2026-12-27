@@ -17,6 +17,7 @@ import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.data.BodyRepository
 import io.github.guluevruslan.bybb.data.BybbDatabase
 import io.github.guluevruslan.bybb.data.CollectedFlow
+import io.github.guluevruslan.bybb.data.DeviceSettingEntity
 import io.github.guluevruslan.bybb.data.ExerciseRepository
 import io.github.guluevruslan.bybb.data.FoodRepository
 import io.github.guluevruslan.bybb.data.IntakeRepository
@@ -152,36 +153,59 @@ class BackupRepositoryTest {
                 "INSERT INTO body_record (metric, day, value) VALUES ('WEIGHT', 20500, 75500)",
             )
             conn.exec(
-                "INSERT INTO food_product (id, name, kcal, protein, fat, carbs, archived, brand) " +
+                "INSERT INTO food_product (id, name, kcal_tenths, protein_dg, fat_dg, carbs_dg, " +
+                    "archived, brand) " +
                     "VALUES ('own:prod1', 'Backup Product', 150, 100, 50, 200, 0, 'Brand')",
             )
             conn.exec(
-                "INSERT INTO food_dish (id, name, total_weight, servings, archived) " +
+                "INSERT INTO food_dish (id, name, total_weight_dg, servings, archived) " +
                     "VALUES ('dish1', 'Backup Dish', NULL, 1, 0)",
             )
             conn.exec(
-                "INSERT INTO food_dish_part (dish_id, position, food_ref, name, amount, kcal, " +
-                    "protein, fat, carbs, unit) " +
+                "INSERT INTO food_dish_part (dish_id, position, food_ref, name, amount_dg, " +
+                    "kcal_tenths, protein_dg, fat_dg, carbs_dg, unit) " +
                     "VALUES ('dish1', 0, 'own:prod1', 'Backup Product', 100, 150, 100, 50, 200, NULL)",
             )
             conn.exec(
-                "INSERT INTO food_entry (id, day, meal, position, food_ref, name, state, amount, " +
-                    "kcal, protein, fat, carbs, total, created_at, unit, unit_amount, unit_weighted) " +
-                    "VALUES ('fe1', 20500, 'BREAKFAST', 0, 'own:prod1', 'Backup Product', NULL, 100, " +
-                    "150, 100, 50, 200, 0, 1700000000000, NULL, NULL, 1)",
+                "INSERT INTO food_entry (id, day, meal, position, food_ref, name, state, amount_dg, " +
+                    "kcal_tenths, protein_dg, fat_dg, carbs_dg, total_kcal_tenths, " +
+                    "total_protein_dg, total_fat_dg, total_carbs_dg, meal_kind, created_at, unit, " +
+                    "unit_amount_dg, unit_weighted) " +
+                    "VALUES ('fe1', 20500, 'Breakfast', 0, 'own:prod1', 'Backup Product', NULL, 100, " +
+                    "150, 100, 50, 200, NULL, NULL, NULL, NULL, 'BREAKFAST', 1700000000000, " +
+                    "NULL, NULL, 1)",
             )
             conn.exec(
-                "INSERT INTO food_day (day, choice, meals, skipped_meals, saved_name, saved_color, " +
-                    "saved_protein, saved_fat, saved_carbs, saved) " +
-                    "VALUES (20500, NULL, 'Breakfast\nLunch', 'Snack', NULL, NULL, NULL, NULL, NULL, 0)",
+                "INSERT INTO food_day (day, choice, norm_id, own_meals, saved_name, saved_color, " +
+                    "saved_protein_g, saved_fat_g, saved_carbs_g, saved) " +
+                    "VALUES (20500, NULL, NULL, 1, NULL, NULL, NULL, NULL, NULL, 0)",
             )
             conn.exec(
-                "INSERT INTO meal_list (id, name, meals, position) " +
-                    "VALUES ('ml1', 'Backup Meals', 'Breakfast\nLunch', 0)",
+                "INSERT INTO food_day_meal (day, position, name, kind) " +
+                    "VALUES (20500, 0, 'Breakfast', 'BREAKFAST')",
             )
             conn.exec(
-                "INSERT INTO food_norm (id, name, color, protein, fat, carbs, meal_list_id, rule, " +
-                    "weekdays, training, rest, taken, position) " +
+                "INSERT INTO food_day_meal (day, position, name, kind) " +
+                    "VALUES (20500, 1, 'Brunch', NULL)",
+            )
+            conn.exec(
+                "INSERT INTO food_day_skipped_meal (day, name) VALUES (20500, 'Snack')",
+            )
+            conn.exec(
+                "INSERT INTO meal_list (id, name, position) " +
+                    "VALUES ('ml1', 'Backup Meals', 0)",
+            )
+            conn.exec(
+                "INSERT INTO meal_list_item (meal_list_id, position, name, kind) " +
+                    "VALUES ('ml1', 0, 'Breakfast', 'BREAKFAST')",
+            )
+            conn.exec(
+                "INSERT INTO meal_list_item (meal_list_id, position, name, kind) " +
+                    "VALUES ('ml1', 1, 'Brunch', NULL)",
+            )
+            conn.exec(
+                "INSERT INTO food_norm (id, name, color, protein_g, fat_g, carbs_g, meal_list_id, " +
+                    "rule, weekdays, training, rest, priority, position) " +
                     "VALUES ('norm1', 'Backup Norm', 2047958, 100, 50, 200, 'ml1', 'EVERY_DAY', " +
                     "0, 0, 0, 1700000000000, 0)",
             )
@@ -426,6 +450,28 @@ class BackupRepositoryTest {
             assertEquals("NUTRITION", db.deviceSettingDao().value("calendar_kind"))
             assertNull(db.deviceSettingDao().value("intake_snoozes"))
             assertEquals("90", db.settingDao().value("rest_seconds"))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun clearedDeviceSettingsLeaveNoBytesInTheSnapshot() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val db = openDatabase()
+        try {
+            seedAllTables(db)
+            val marker = "device-only-marker-9f3a7c2e"
+            db.deviceSettingDao().put(DeviceSettingEntity("marker", marker))
+            val repo = repository(db, dispatcher)
+            val bytes = repo.create(null)
+
+            val decoded = assertIs<BackupFormat.DecodeResult.Decoded>(
+                BackupFormat.decode(bytes, null, crypto),
+            )
+            val text = decoded.payload.toString(Charsets.ISO_8859_1)
+            assertFalse(text.contains(marker))
+            assertEquals(marker, db.deviceSettingDao().value("marker"))
         } finally {
             db.close()
         }
@@ -783,9 +829,12 @@ class BackupRepositoryTest {
             "food_dish_part",
             "food_entry",
             "food_day",
+            "food_day_meal",
+            "food_day_skipped_meal",
             "food_norm",
             "food_norm_date",
             "meal_list",
+            "meal_list_item",
             "intake_item",
             "intake_plan",
             "intake_time",

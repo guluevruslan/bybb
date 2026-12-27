@@ -14,7 +14,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -57,10 +60,60 @@ class NormRepositoryTest {
             val lists = repo.mealLists.first()
             assertEquals(listOf("Main 2", "Light"), lists.map { it.name })
             assertEquals(listOf("Breakfast", "Dinner"), lists.first().meals)
+            val items = db.normDao().allMealItems().first().filter { it.mealListId == first }
+            assertEquals(listOf("BREAKFAST", "DINNER"), items.map { it.kind })
+            val typed = repo.saveMealList(MealList(id = "", name = "Typed", meals = listOf("Brunch")))
+            val typedItems = db.normDao().allMealItems().first().filter { it.mealListId == typed }
+            assertEquals(listOf<String?>(null), typedItems.map { it.kind })
             assertFailsWith<IllegalArgumentException> {
                 repo.saveMealList(MealList(id = "", name = "Bad", meals = listOf("A", "a")))
             }
         } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun mealListEmissionsAreCompleteSnapshots() = runTest {
+        val db = open()
+        val repo = NormRepository(db, today = { today })
+        val seen = mutableListOf<List<MealList>>()
+        val tick = Channel<Unit>(Channel.UNLIMITED)
+        val collector = backgroundScope.launch {
+            repo.mealLists.collect { lists ->
+                seen += lists
+                tick.send(Unit)
+            }
+        }
+        try {
+            val valid = mutableSetOf<Pair<String, List<String>>>()
+            tick.receive()
+            var id = ""
+            for (round in 1..20) {
+                val name = "L$round"
+                val meals = listOf("M$round-a", "M$round-b", "M$round-c")
+                id = repo.saveMealList(MealList(id = id, name = name, meals = meals))
+                valid += name to meals
+                while (true) {
+                    val single = seen.lastOrNull()?.singleOrNull()
+                    if (single?.name == name && single.meals == meals) break
+                    tick.receive()
+                }
+            }
+            assertTrue(seen.size > 1)
+            val firstNonEmpty = seen.indexOfFirst { it.isNotEmpty() }
+            assertTrue(firstNonEmpty >= 0)
+            seen.drop(firstNonEmpty).forEach { lists ->
+                assertEquals(1, lists.size, "the new list must not be missing")
+                val list = lists.single()
+                assertTrue(list.meals.isNotEmpty())
+                assertTrue(
+                    (list.name to list.meals) in valid,
+                    "mixed meal list ${list.name} ${list.meals}",
+                )
+            }
+        } finally {
+            collector.cancelAndJoin()
             db.close()
         }
     }
@@ -81,6 +134,10 @@ class NormRepositoryTest {
             assertNull(repo.mode.first())
 
             repo.setPlainMeals(listOf(" Breakfast ", "Lunch", "", "Lunch"))
+            assertEquals(listOf("Breakfast", "Lunch"), repo.plainMeals.first())
+            // The plain meal list is hidden from the meal lists and cannot be deleted.
+            assertTrue(repo.mealLists.first().isEmpty())
+            assertFailsWith<IllegalArgumentException> { repo.deleteMealList("plain") }
             assertEquals(listOf("Breakfast", "Lunch"), repo.plainMeals.first())
             repo.setPlainMeals(emptyList())
             assertTrue(repo.plainMeals.first().isEmpty())
@@ -242,6 +299,7 @@ class NormRepositoryTest {
 
             assertTrue(repo.deleteMealList(other).isEmpty())
             assertEquals(listOf("Main"), repo.mealLists.first().map { it.name })
+            assertTrue(db.normDao().allMealItems().first().none { it.mealListId == other })
         } finally {
             db.close()
         }
@@ -263,7 +321,13 @@ class NormRepositoryTest {
             )
             food.setChoice(yesterday, DayChoice.Norm(id))
             food.setChoice(today, DayChoice.Norm(id))
-            db.foodDao().putDayRow(FoodDayEntity(day = tomorrow.toEpochDays().toInt(), choice = id))
+            db.foodDao().putDayRow(
+                FoodDayEntity(
+                    day = tomorrow.toEpochDays().toInt(),
+                    choice = "NORM",
+                    normId = id,
+                ),
+            )
 
             repo.deleteNorm(id)
 
@@ -469,7 +533,13 @@ class NormRepositoryTest {
                 days = NormDays.None,
             )
             food.add(yesterday, "Breakfast", entry)
-            db.foodDao().putDayRow(FoodDayEntity(day = yesterday.toEpochDays().toInt(), choice = other))
+            db.foodDao().putDayRow(
+                FoodDayEntity(
+                    day = yesterday.toEpochDays().toInt(),
+                    choice = "NORM",
+                    normId = other,
+                ),
+            )
 
             repo.freezePastDays()
 

@@ -291,7 +291,7 @@ fun lastUsedStart(
         if (item.ref != ref) continue
         if (item.amount !in FoodLimits.MIN_AMOUNT..FoodLimits.MAX_AMOUNT) continue
         if (anyMeal == null || item.day > anyMeal.day) anyMeal = item
-        if (mealKind(item.mealKind) != kind) continue
+        if (mealKind(item.mealKind, item.kind) != kind) continue
         if (sameMeal == null || item.day > sameMeal.day) sameMeal = item
     }
     val last = sameMeal ?: anyMeal

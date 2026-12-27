@@ -3,6 +3,8 @@ package io.github.guluevruslan.bybb.core.food
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class MealKindTest {
     @Test
@@ -57,5 +59,17 @@ class MealKindTest {
         assertEquals(mealChecklist("en"), defaultMeals("en", 6))
         assertEquals(6, mealChecklist("en").distinct().size)
         assertFailsWith<IllegalArgumentException> { defaultMeals("ru", 5) }
+    }
+
+    @Test
+    fun everyDefaultMealHasItsGuessAsKind() {
+        for (language in listOf("ru", "en")) {
+            for (name in mealChecklist(language)) {
+                val kind = defaultMealKind(name)
+                assertNotNull(kind, "no kind for $name")
+                assertEquals(mealKind(name), kind, name)
+            }
+        }
+        assertNull(defaultMealKind("Brunch"))
     }
 }

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "fed7c88867ebbec6b2fe93b7df948f28",
+    "identityHash": "2b89a3ae858406c54e0adee188a364af",
     "entities": [
       {
         "tableName": "exercise",
@@ -764,7 +764,7 @@
       },
       {
         "tableName": "food_product",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `kcal` INTEGER NOT NULL, `protein` INTEGER, `fat` INTEGER, `carbs` INTEGER, `archived` INTEGER NOT NULL, `brand` TEXT, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `kcal_tenths` INTEGER NOT NULL, `protein_dg` INTEGER, `fat_dg` INTEGER, `carbs_dg` INTEGER, `archived` INTEGER NOT NULL, `brand` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -779,24 +779,24 @@
             "notNull": true
           },
           {
-            "fieldPath": "kcal",
-            "columnName": "kcal",
+            "fieldPath": "kcalTenths",
+            "columnName": "kcal_tenths",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "protein",
-            "columnName": "protein",
+            "fieldPath": "proteinDg",
+            "columnName": "protein_dg",
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "fat",
-            "columnName": "fat",
+            "fieldPath": "fatDg",
+            "columnName": "fat_dg",
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "carbs",
-            "columnName": "carbs",
+            "fieldPath": "carbsDg",
+            "columnName": "carbs_dg",
             "affinity": "INTEGER"
           },
           {
@@ -820,7 +820,7 @@
       },
       {
         "tableName": "food_dish",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `total_weight` INTEGER, `servings` INTEGER, `archived` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `total_weight_dg` INTEGER, `servings` INTEGER, `archived` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -835,8 +835,8 @@
             "notNull": true
           },
           {
-            "fieldPath": "totalWeight",
-            "columnName": "total_weight",
+            "fieldPath": "totalWeightDg",
+            "columnName": "total_weight_dg",
             "affinity": "INTEGER"
           },
           {
@@ -860,7 +860,7 @@
       },
       {
         "tableName": "food_dish_part",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`dish_id` TEXT NOT NULL, `position` INTEGER NOT NULL, `food_ref` TEXT NOT NULL, `name` TEXT NOT NULL, `amount` INTEGER NOT NULL, `kcal` INTEGER NOT NULL, `protein` INTEGER, `fat` INTEGER, `carbs` INTEGER, `unit` TEXT, PRIMARY KEY(`dish_id`, `position`), FOREIGN KEY(`dish_id`) REFERENCES `food_dish`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`dish_id` TEXT NOT NULL, `position` INTEGER NOT NULL, `food_ref` TEXT NOT NULL, `name` TEXT NOT NULL, `amount_dg` INTEGER NOT NULL, `kcal_tenths` INTEGER NOT NULL, `protein_dg` INTEGER, `fat_dg` INTEGER, `carbs_dg` INTEGER, `unit` TEXT, PRIMARY KEY(`dish_id`, `position`), FOREIGN KEY(`dish_id`) REFERENCES `food_dish`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "dishId",
@@ -887,30 +887,30 @@
             "notNull": true
           },
           {
-            "fieldPath": "amount",
-            "columnName": "amount",
+            "fieldPath": "amountDg",
+            "columnName": "amount_dg",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "kcal",
-            "columnName": "kcal",
+            "fieldPath": "kcalTenths",
+            "columnName": "kcal_tenths",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "protein",
-            "columnName": "protein",
+            "fieldPath": "proteinDg",
+            "columnName": "protein_dg",
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "fat",
-            "columnName": "fat",
+            "fieldPath": "fatDg",
+            "columnName": "fat_dg",
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "carbs",
-            "columnName": "carbs",
+            "fieldPath": "carbsDg",
+            "columnName": "carbs_dg",
             "affinity": "INTEGER"
           },
           {
@@ -953,7 +953,7 @@
       },
       {
         "tableName": "food_entry",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `day` INTEGER NOT NULL, `meal` TEXT NOT NULL, `position` INTEGER NOT NULL, `food_ref` TEXT, `name` TEXT NOT NULL, `state` TEXT, `amount` INTEGER, `kcal` INTEGER NOT NULL, `protein` INTEGER, `fat` INTEGER, `carbs` INTEGER, `total` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, `unit` TEXT, `unit_amount` INTEGER, `unit_weighted` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `day` INTEGER NOT NULL, `meal` TEXT NOT NULL, `position` INTEGER NOT NULL, `food_ref` TEXT, `name` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `state` TEXT, `amount_dg` INTEGER, `kcal_tenths` INTEGER, `protein_dg` INTEGER, `fat_dg` INTEGER, `carbs_dg` INTEGER, `total_kcal_tenths` INTEGER, `total_protein_dg` INTEGER, `total_fat_dg` INTEGER, `total_carbs_dg` INTEGER, `meal_kind` TEXT, `unit` TEXT, `unit_amount_dg` INTEGER, `unit_weighted` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -991,47 +991,65 @@
             "notNull": true
           },
           {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
             "fieldPath": "state",
             "columnName": "state",
             "affinity": "TEXT"
           },
           {
-            "fieldPath": "amount",
-            "columnName": "amount",
+            "fieldPath": "amountDg",
+            "columnName": "amount_dg",
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "kcal",
-            "columnName": "kcal",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "protein",
-            "columnName": "protein",
+            "fieldPath": "kcalTenths",
+            "columnName": "kcal_tenths",
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "fat",
-            "columnName": "fat",
+            "fieldPath": "proteinDg",
+            "columnName": "protein_dg",
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "carbs",
-            "columnName": "carbs",
+            "fieldPath": "fatDg",
+            "columnName": "fat_dg",
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "total",
-            "columnName": "total",
-            "affinity": "INTEGER",
-            "notNull": true
+            "fieldPath": "carbsDg",
+            "columnName": "carbs_dg",
+            "affinity": "INTEGER"
           },
           {
-            "fieldPath": "createdAt",
-            "columnName": "created_at",
-            "affinity": "INTEGER",
-            "notNull": true
+            "fieldPath": "totalKcalTenths",
+            "columnName": "total_kcal_tenths",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "totalProteinDg",
+            "columnName": "total_protein_dg",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "totalFatDg",
+            "columnName": "total_fat_dg",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "totalCarbsDg",
+            "columnName": "total_carbs_dg",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "mealKind",
+            "columnName": "meal_kind",
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "unit",
@@ -1039,8 +1057,8 @@
             "affinity": "TEXT"
           },
           {
-            "fieldPath": "unitAmount",
-            "columnName": "unit_amount",
+            "fieldPath": "unitAmountDg",
+            "columnName": "unit_amount_dg",
             "affinity": "INTEGER"
           },
           {
@@ -1067,19 +1085,20 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_food_entry_day` ON `${TABLE_NAME}` (`day`)"
           },
           {
-            "name": "index_food_entry_food_ref",
+            "name": "index_food_entry_food_ref_day",
             "unique": false,
             "columnNames": [
-              "food_ref"
+              "food_ref",
+              "day"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_food_entry_food_ref` ON `${TABLE_NAME}` (`food_ref`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_food_entry_food_ref_day` ON `${TABLE_NAME}` (`food_ref`, `day`)"
           }
         ]
       },
       {
         "tableName": "food_day",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`day` INTEGER NOT NULL, `choice` TEXT, `meals` TEXT, `skipped_meals` TEXT NOT NULL, `saved_name` TEXT, `saved_color` INTEGER, `saved_protein` INTEGER, `saved_fat` INTEGER, `saved_carbs` INTEGER, `saved` INTEGER NOT NULL, PRIMARY KEY(`day`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`day` INTEGER NOT NULL, `choice` TEXT, `norm_id` TEXT, `own_meals` INTEGER NOT NULL, `saved_name` TEXT, `saved_color` INTEGER, `saved_protein_g` INTEGER, `saved_fat_g` INTEGER, `saved_carbs_g` INTEGER, `saved` INTEGER NOT NULL, PRIMARY KEY(`day`))",
         "fields": [
           {
             "fieldPath": "day",
@@ -1093,14 +1112,14 @@
             "affinity": "TEXT"
           },
           {
-            "fieldPath": "meals",
-            "columnName": "meals",
+            "fieldPath": "normId",
+            "columnName": "norm_id",
             "affinity": "TEXT"
           },
           {
-            "fieldPath": "skippedMeals",
-            "columnName": "skipped_meals",
-            "affinity": "TEXT",
+            "fieldPath": "ownMeals",
+            "columnName": "own_meals",
+            "affinity": "INTEGER",
             "notNull": true
           },
           {
@@ -1114,18 +1133,18 @@
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "savedProtein",
-            "columnName": "saved_protein",
+            "fieldPath": "savedProteinG",
+            "columnName": "saved_protein_g",
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "savedFat",
-            "columnName": "saved_fat",
+            "fieldPath": "savedFatG",
+            "columnName": "saved_fat_g",
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "savedCarbs",
-            "columnName": "saved_carbs",
+            "fieldPath": "savedCarbsG",
+            "columnName": "saved_carbs_g",
             "affinity": "INTEGER"
           },
           {
@@ -1143,8 +1162,95 @@
         }
       },
       {
+        "tableName": "food_day_meal",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`day` INTEGER NOT NULL, `position` INTEGER NOT NULL, `name` TEXT NOT NULL, `kind` TEXT, PRIMARY KEY(`day`, `position`), FOREIGN KEY(`day`) REFERENCES `food_day`(`day`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "day",
+            "columnName": "day",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "day",
+            "position"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "food_day",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "day"
+            ],
+            "referencedColumns": [
+              "day"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "food_day_skipped_meal",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`day` INTEGER NOT NULL, `name` TEXT NOT NULL, PRIMARY KEY(`day`, `name`), FOREIGN KEY(`day`) REFERENCES `food_day`(`day`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "day",
+            "columnName": "day",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "day",
+            "name"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "food_day",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "day"
+            ],
+            "referencedColumns": [
+              "day"
+            ]
+          }
+        ]
+      },
+      {
         "tableName": "food_norm",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `color` INTEGER NOT NULL, `protein` INTEGER NOT NULL, `fat` INTEGER NOT NULL, `carbs` INTEGER NOT NULL, `meal_list_id` TEXT NOT NULL, `rule` TEXT NOT NULL, `weekdays` INTEGER NOT NULL, `training` INTEGER NOT NULL, `rest` INTEGER NOT NULL, `taken` INTEGER NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`meal_list_id`) REFERENCES `meal_list`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `color` INTEGER NOT NULL, `protein_g` INTEGER NOT NULL, `fat_g` INTEGER NOT NULL, `carbs_g` INTEGER NOT NULL, `meal_list_id` TEXT NOT NULL, `rule` TEXT NOT NULL, `weekdays` INTEGER NOT NULL, `training` INTEGER NOT NULL, `rest` INTEGER NOT NULL, `priority` INTEGER NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`meal_list_id`) REFERENCES `meal_list`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED)",
         "fields": [
           {
             "fieldPath": "id",
@@ -1165,20 +1271,20 @@
             "notNull": true
           },
           {
-            "fieldPath": "protein",
-            "columnName": "protein",
+            "fieldPath": "proteinG",
+            "columnName": "protein_g",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "fat",
-            "columnName": "fat",
+            "fieldPath": "fatG",
+            "columnName": "fat_g",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "carbs",
-            "columnName": "carbs",
+            "fieldPath": "carbsG",
+            "columnName": "carbs_g",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -1213,8 +1319,8 @@
             "notNull": true
           },
           {
-            "fieldPath": "taken",
-            "columnName": "taken",
+            "fieldPath": "priority",
+            "columnName": "priority",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -1296,7 +1402,7 @@
       },
       {
         "tableName": "meal_list",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `meals` TEXT NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -1307,12 +1413,6 @@
           {
             "fieldPath": "name",
             "columnName": "name",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "meals",
-            "columnName": "meals",
             "affinity": "TEXT",
             "notNull": true
           },
@@ -1329,6 +1429,55 @@
             "id"
           ]
         }
+      },
+      {
+        "tableName": "meal_list_item",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`meal_list_id` TEXT NOT NULL, `position` INTEGER NOT NULL, `name` TEXT NOT NULL, `kind` TEXT, PRIMARY KEY(`meal_list_id`, `position`), FOREIGN KEY(`meal_list_id`) REFERENCES `meal_list`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "mealListId",
+            "columnName": "meal_list_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "meal_list_id",
+            "position"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "meal_list",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "meal_list_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
       },
       {
         "tableName": "intake_item",
@@ -1676,7 +1825,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'fed7c88867ebbec6b2fe93b7df948f28')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2b89a3ae858406c54e0adee188a364af')"
     ]
   }
 }

@@ -227,6 +227,14 @@ class BackupRepository(
     private fun clearDeviceSettings(path: String) {
         val connection = BundledSQLiteDriver().open(path)
         try {
+            // Wipe the deleted bytes from the snapshot file so that no device setting
+            // value stays readable in a backup.
+            val pragma = connection.prepare("PRAGMA secure_delete = ON")
+            try {
+                pragma.step()
+            } finally {
+                pragma.close()
+            }
             val statement = connection.prepare("DELETE FROM ${quoteIdentifier(DEVICE_SETTINGS_TABLE)}")
             try {
                 statement.step()

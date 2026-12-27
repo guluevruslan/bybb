@@ -5,7 +5,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 
 /**
- * One logged food entry, as far as the frequent food list needs it. [mealKind] is the meal name.
+ * One logged food entry, as far as the frequent food list needs it. [mealKind] is the meal name;
+ * [kind] is the kind stored with the meal when it was written, null when it was not stored.
  * [unit] is the unit the entry was logged in, null for grams. [unitAmount] is the weight
  * of one unit at that moment for a dish part or the whole dish, null otherwise.
  */
@@ -16,6 +17,7 @@ data class UsedFood(
     val amount: Int,
     val unit: FoodUnitKind? = null,
     val unitAmount: Int? = null,
+    val kind: MealKind? = null,
 )
 
 /** A food that is eaten often, with the last amount and unit used in this kind of meal. */
@@ -51,7 +53,7 @@ fun frequentFood(
 
     val stats = LinkedHashMap<String, Stat>()
     for (item in history) {
-        if (mealKind(item.mealKind) != kind) continue
+        if (mealKind(item.mealKind, item.kind) != kind) continue
         if (item.day < from || item.day > today) continue
         val stat = stats.getOrPut(item.ref) { Stat(item.ref) }
         stat.count++

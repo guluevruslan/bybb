@@ -4,10 +4,10 @@ import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.NormDays
+import io.github.guluevruslan.bybb.core.food.defaultMealKind
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
@@ -16,7 +16,6 @@ import kotlinx.datetime.toLocalDateTime
 
 internal object FoodSettingKeys {
     const val MODE = "food_mode"
-    const val PLAIN_MEALS = "food_plain_meals"
 }
 
 class NormRepository(
@@ -29,14 +28,29 @@ class NormRepository(
 ) {
     private val normDao = database.normDao()
     private val settingDao = database.settingDao()
+    private val normInvalidations = database.invalidationTracker.createFlow(
+        "food_norm",
+        "food_norm_date",
+    )
+    private val mealListInvalidations = database.invalidationTracker.createFlow(
+        "meal_list",
+        "meal_list_item",
+    )
 
-    val norms: Flow<List<Norm>> = combine(normDao.allNorms(), normDao.allDates()) { rows, dates ->
-        val byNorm = dates.groupBy({ it.normId }, { it.toLocalDate() })
-        rows.mapNotNull { entity -> entity.toNorm(byNorm[entity.id].orEmpty()) }
-    }.distinctUntilChanged()
+    val norms: Flow<List<Norm>> = normInvalidations
+        .map {
+            val snapshot = normDao.normsSnapshot()
+            val byNorm = snapshot.dates.groupBy({ it.normId }, { it.toLocalDate() })
+            snapshot.norms.mapNotNull { entity -> entity.toNorm(byNorm[entity.id].orEmpty()) }
+        }
+        .distinctUntilChanged()
 
-    val mealLists: Flow<List<MealList>> = normDao.allMealLists()
-        .map { rows -> rows.mapNotNull { it.toMealList() } }
+    val mealLists: Flow<List<MealList>> = mealListInvalidations
+        .map {
+            val snapshot = normDao.mealListSnapshot()
+            val byList = snapshot.items.groupBy { it.mealListId }
+            snapshot.lists.mapNotNull { entity -> entity.toMealList(byList[entity.id].orEmpty()) }
+        }
         .distinctUntilChanged()
 
     /** Null until the first setup chooses how to keep the diary; afterwards only the mark. */
@@ -47,10 +61,8 @@ class NormRepository(
         }
         .distinctUntilChanged()
 
-    val plainMeals: Flow<List<String>> = settingDao.all()
-        .map { rows ->
-            linesToList(rows.firstOrNull { it.key == FoodSettingKeys.PLAIN_MEALS }?.value) ?: emptyList()
-        }
+    val plainMeals: Flow<List<String>> = normDao.mealItemsFlow(PLAIN_MEAL_LIST_ID)
+        .map { items -> items.map { it.name } }
         .distinctUntilChanged()
 
     /**
@@ -73,15 +85,15 @@ class NormRepository(
             id = normId,
             name = cleaned,
             color = color,
-            protein = macros.protein,
-            fat = macros.fat,
-            carbs = macros.carbs,
+            proteinG = macros.protein,
+            fatG = macros.fat,
+            carbsG = macros.carbs,
             mealListId = mealListId,
             rule = days.ruleName(),
             weekdays = days.weekdayMaskValue(),
             training = days.isTrainingFlag(),
             rest = days.isRestFlag(),
-            taken = 0,
+            priority = 0,
             position = 0,
         )
         val dates = when (days) {
@@ -113,10 +125,17 @@ class NormRepository(
         val entity = MealListEntity(
             id = id,
             name = cleanName(list.name),
-            meals = listToLines(list.meals),
             position = 0,
         )
-        return normDao.saveMealList(entity)
+        val items = list.meals.mapIndexed { index, name ->
+            MealListItemEntity(
+                mealListId = id,
+                position = index,
+                name = name.trim(),
+                kind = defaultMealKind(name)?.name,
+            )
+        }
+        return normDao.saveMealList(entity, items)
     }
 
     /**
@@ -134,7 +153,7 @@ class NormRepository(
     }
 
     suspend fun setPlainMeals(meals: List<String>) {
-        settingDao.put(SettingEntity(FoodSettingKeys.PLAIN_MEALS, listToLines(cleanLines(meals))))
+        normDao.savePlainMeals(cleanLines(meals))
     }
 
     /**
