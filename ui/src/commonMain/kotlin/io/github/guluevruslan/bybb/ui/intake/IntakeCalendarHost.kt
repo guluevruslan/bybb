@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,9 +24,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -387,82 +392,121 @@ private fun IntakeCalendarRow(
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 58.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(
-            text = row.time,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W600,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = colors.text,
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+    val dark = colors.background == DarkBybbColors.background
+    val checkColor = if (dark) CalendarCheckGreenDark else IntakeTakenGreen
+    val timeStyle = TextStyle(
+        fontFamily = typography.bodyFont,
+        fontWeight = FontWeight.W600,
+        fontSize = 16.sp,
+        lineHeight = 21.6.sp,
+    )
+    val stateStyle = TextStyle(
+        fontFamily = typography.bodyFont,
+        fontWeight = FontWeight.W400,
+        fontSize = 14.sp,
+        lineHeight = 19.sp,
+    )
+    val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
+    val timeWidth = remember(row.time, timeStyle, density, textMeasurer) {
+        with(density) {
+            textMeasurer.measure(
+                text = AnnotatedString(row.time),
+                style = timeStyle,
+                maxLines = 1,
+                softWrap = false,
+            ).size.width.toDp()
+        }
+    }
+    val stateText = row.stateText
+    val stateWidth = remember(stateText, stateStyle, density, textMeasurer) {
+        if (stateText == null) {
+            0.dp
+        } else {
+            with(density) {
+                textMeasurer.measure(
+                    text = AnnotatedString(stateText),
+                    style = stateStyle,
+                    maxLines = 1,
+                    softWrap = false,
+                ).size.width.toDp()
+            }
+        }
+    }
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val stackedText = row.mark != IntakeMark.TAKEN &&
+            stateText != null &&
+            maxWidth < timeWidth + stateWidth + 20.dp + 140.dp
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 58.dp)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = row.name,
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W600,
-                    fontSize = 16.sp,
-                    lineHeight = 21.6.sp,
-                ),
+                text = row.time,
+                style = timeStyle,
                 color = colors.text,
             )
-            Text(
-                text = row.subtitle,
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W400,
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
-                ),
-                color = colors.secondaryText,
-            )
-        }
-        when (row.mark) {
-            IntakeMark.TAKEN -> Box(
-                modifier = Modifier.size(24.dp),
-                contentAlignment = Alignment.Center,
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                BybbIcon(
-                    icon = BybbIconKind.CHECK,
-                    contentDescription = row.stateText,
-                    size = 20.dp,
-                    color = IntakeTakenGreen,
+                Text(
+                    text = row.name,
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W600,
+                        fontSize = 16.sp,
+                        lineHeight = 21.6.sp,
+                    ),
+                    color = colors.text,
                 )
-            }
-            IntakeMark.SKIPPED, IntakeMark.UNMARKED -> {
-                val text = row.stateText
-                if (text != null) {
+                Text(
+                    text = row.subtitle,
+                    style = stateStyle,
+                    color = colors.secondaryText,
+                )
+                if (stackedText && stateText != null) {
                     Text(
-                        text = text,
-                        style = TextStyle(
-                            fontFamily = typography.bodyFont,
-                            fontWeight = FontWeight.W400,
-                            fontSize = 14.sp,
-                            lineHeight = 19.sp,
-                        ),
+                        text = stateText,
+                        style = stateStyle,
                         color = colors.secondaryText,
-                        textAlign = TextAlign.End,
                     )
                 }
             }
-            IntakeMark.WAITING -> Unit
+            when (row.mark) {
+                IntakeMark.TAKEN -> Box(
+                    modifier = Modifier.size(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BybbIcon(
+                        icon = BybbIconKind.CHECK,
+                        contentDescription = row.stateText,
+                        size = 20.dp,
+                        color = checkColor,
+                    )
+                }
+                IntakeMark.SKIPPED, IntakeMark.UNMARKED -> {
+                    if (!stackedText && stateText != null) {
+                        Text(
+                            text = stateText,
+                            style = stateStyle,
+                            color = colors.secondaryText,
+                            textAlign = TextAlign.End,
+                        )
+                    }
+                }
+                IntakeMark.WAITING -> Unit
+            }
         }
     }
 }
+
+private val CalendarCheckGreenDark = Color(0xFF4CC38A)
 
 private fun loadingCalendarCells(month: YearMonth): List<IntakeMonthCellView> {
     val grid = monthGrid(month)

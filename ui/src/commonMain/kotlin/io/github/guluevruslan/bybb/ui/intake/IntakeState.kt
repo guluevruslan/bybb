@@ -88,6 +88,7 @@ class IntakeState(
     returnSelectedDay: LocalDate? = null,
     returnPages: List<IntakePage> = listOf(IntakePage.DAY),
     returnRootDay: LocalDate? = null,
+    itemFromCalendar: Boolean = false,
 ) {
     /** The opened day; null means today, so that midnight moves it. */
     var selectedDay: LocalDate? by mutableStateOf(selectedDay)
@@ -171,6 +172,10 @@ class IntakeState(
     private var returnPages: List<IntakePage> = returnPages
 
     private var returnRootDay: LocalDate? = returnRootDay
+
+    /** True when the item page on top of the day was opened from the calendar. */
+    internal var itemFromCalendar: Boolean by mutableStateOf(itemFromCalendar)
+        private set
 
     /** True while a write is in flight; a second tap must not write again. */
     var saving: Boolean by mutableStateOf(false)
@@ -260,6 +265,7 @@ class IntakeState(
         pages = listOf(IntakePage.DAY, IntakePage.ITEM(itemId))
         itemMonth = null
         itemAsk = null
+        itemFromCalendar = true
     }
 
     /** Opens the list from the day. */
@@ -649,6 +655,7 @@ class IntakeState(
         if (page != IntakePage.ITEM(itemId)) return
         itemAsk = null
         itemMonth = null
+        itemFromCalendar = false
         if (pages.size > 1) pages = pages.dropLast(1)
     }
 
@@ -793,7 +800,10 @@ class IntakeState(
                 return true
             }
             is IntakePage.ITEM -> {
-                if (hasCalendarReturn && pages.size == 2) return false
+                if (itemFromCalendar && pages.size == 2) {
+                    itemFromCalendar = false
+                    return false
+                }
                 if (pages.size > 1) pages = pages.dropLast(1)
                 itemMonth = null
                 itemAsk = null
@@ -849,6 +859,7 @@ class IntakeState(
         sheet = null
         selectedDay = null
         pages = listOf(IntakePage.DAY)
+        itemFromCalendar = false
         addQuery = ""
         editor = null
         editorTimeId = null
@@ -909,6 +920,7 @@ class IntakeState(
         ArrayList(returnPages.map { page -> encodeIntakePage(page) }),
         returnRootDay?.toString() ?: "",
         editorMealId ?: -1,
+        itemFromCalendar,
     )
 
     companion object {
@@ -1031,6 +1043,7 @@ class IntakeState(
                 .ifEmpty { listOf(IntakePage.DAY) }
             val savedReturnRootDay = parseLocalDate(values.getOrNull(21))
             val savedMealId = (values.getOrNull(22) as? Int)?.takeIf { it >= 0 }
+            val savedItemFromCalendar = values.getOrNull(23) as? Boolean ?: false
             val mealId = if (
                 page == IntakePage.EDITOR &&
                 restoredEditor != null &&
@@ -1065,6 +1078,9 @@ class IntakeState(
                 returnSelectedDay = savedReturnDay,
                 returnPages = savedReturnPages,
                 returnRootDay = savedReturnRootDay,
+                itemFromCalendar = savedItemFromCalendar &&
+                    restoredPages.size >= 2 &&
+                    restoredPages[1] is IntakePage.ITEM,
             )
         }
 

@@ -2278,6 +2278,7 @@ fun BybbApp(
                                 calendarKindController.select(CalendarKind.INTAKES)
                                 state.openHistory()
                             },
+                            onBackToCalendar = state::back,
                             notifications = shownNotifications,
                             onOpenNotificationSettings = state::openSettingsNotifications,
                         )
