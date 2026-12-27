@@ -12,7 +12,6 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
-import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.BybbDatabase
 import io.github.guluevruslan.bybb.data.ExerciseRepository
 import io.github.guluevruslan.bybb.data.NewProgram
@@ -70,203 +69,6 @@ class WorkoutIntegrationTest {
         Room.databaseBuilder<BybbDatabase>(name = path)
             .setDriver(BundledSQLiteDriver())
             .build()
-
-    private fun programActions(repository: ProgramRepository): ProgramActions =
-        object : ProgramActions {
-            override suspend fun create(new: NewProgram): String = repository.create(new)
-
-            override suspend fun changeItems(
-                id: String,
-                change: (List<ProgramItem>) -> List<ProgramItem>,
-            ) {
-                repository.changeItems(id, change)
-            }
-
-            override suspend fun change(
-                id: String,
-                name: String,
-                color: ProgramColor,
-                change: (List<ProgramItem>) -> List<ProgramItem>,
-            ) {
-                repository.change(id, name, color, change)
-            }
-
-            override suspend fun setFigure(id: String, figure: String?) = Unit
-            override suspend fun setNotifyDuring(id: String, notifyDuring: Boolean?) = Unit
-            override suspend fun setSchedule(id: String, schedule: Schedule?) {
-                repository.setSchedule(id, schedule)
-            }
-
-            override suspend fun copy(id: String, name: String): String = repository.copy(id, name)
-
-            override suspend fun delete(id: String) {
-                repository.delete(id)
-            }
-
-            override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) {
-                repository.skipDay(programId, day, today)
-            }
-
-            override suspend fun restoreDay(programId: String, day: LocalDate) {
-                repository.restoreDay(programId, day)
-            }
-        }
-
-    private fun workoutActions(repository: WorkoutRepository): WorkoutActions =
-        object : WorkoutActions {
-            override suspend fun start(programId: String): String = repository.start(programId)
-
-            override suspend fun finish(id: String) {
-                repository.finish(id)
-            }
-
-            override suspend fun cancel(id: String) {
-                repository.cancel(id)
-            }
-
-            override suspend fun logSet(
-                itemId: String,
-                kind: SetKind,
-                values: SetValues,
-                warmUp: Boolean,
-            ): String = repository.logSet(itemId, kind, values, warmUp)
-
-            override suspend fun correctSet(
-                setId: String,
-                kind: SetKind,
-                values: SetValues,
-                warmUp: Boolean,
-            ) {
-                repository.correctSet(setId, kind, values, warmUp)
-            }
-
-            override suspend fun deleteSet(setId: String) {
-                repository.deleteSet(setId)
-            }
-
-            override suspend fun setDone(itemId: String, done: Boolean) {
-                repository.setDone(itemId, done)
-            }
-
-            override suspend fun extendRest(workoutId: String) {
-                repository.extendRest(workoutId)
-            }
-
-            override suspend fun skipRest(workoutId: String) {
-                repository.skipRest(workoutId)
-            }
-
-            override suspend fun startTimer(
-                itemId: String,
-                goalSeconds: Int,
-                meters: Int?,
-                warmUp: Boolean,
-            ) {
-                repository.startTimer(itemId, goalSeconds, meters, warmUp)
-            }
-
-            override suspend fun skipTimerPrep(itemId: String) {
-                repository.skipTimerPrep(itemId)
-            }
-
-            override suspend fun cancelTimer(itemId: String) {
-                repository.cancelTimer(itemId)
-            }
-
-            override suspend fun stopTimer(itemId: String): io.github.guluevruslan.bybb.data.WorkoutSet? =
-                repository.stopTimer(itemId)
-
-            override suspend fun setPrep(itemId: String, seconds: Int) {
-                repository.setPrep(itemId, seconds)
-            }
-
-            override suspend fun setExerciseNote(exerciseId: String, note: String) {
-                repository.setExerciseNote(exerciseId, note)
-            }
-
-            override suspend fun startActivity(itemId: String) {
-                repository.startActivity(itemId)
-            }
-
-            override suspend fun pauseActivity(itemId: String) {
-                repository.pauseActivity(itemId)
-            }
-
-            override suspend fun addActivityMinutes(itemId: String, minutes: Int) {
-                repository.addActivityMinutes(itemId, minutes)
-            }
-
-            override suspend fun logActivity(itemId: String): io.github.guluevruslan.bybb.data.WorkoutSet? =
-                repository.logActivity(itemId)
-
-            override suspend fun setStart(workoutId: String, at: Instant) {
-                repository.setStart(workoutId, at)
-            }
-
-            override suspend fun addItem(
-                workoutId: String,
-                exerciseId: String,
-                restSeconds: Int?,
-                weightStepGrams: Int?,
-                prepSeconds: Int?,
-                plannedMinutes: Int?,
-            ): String = repository.addItem(
-                workoutId,
-                exerciseId,
-                restSeconds,
-                weightStepGrams,
-                prepSeconds,
-                plannedMinutes,
-            )
-
-            override suspend fun removeItem(itemId: String) {
-                repository.removeItem(itemId)
-            }
-
-            override suspend fun moveItem(itemId: String, toIndex: Int) {
-                repository.moveItem(itemId, toIndex)
-            }
-
-            override suspend fun setNote(workoutId: String, note: String) {
-                repository.setNote(workoutId, note)
-            }
-
-            override suspend fun deleteFinished(id: String) {
-                repository.deleteFinished(id)
-            }
-
-            override suspend fun setFinishedMinutes(workoutId: String, minutes: Int) {
-                repository.setFinishedMinutes(workoutId, minutes)
-            }
-
-            override suspend fun addFinishedItem(
-                workoutId: String,
-                exerciseId: String,
-            ): String = repository.addFinishedItem(workoutId, exerciseId)
-
-            override suspend fun addFinishedSet(
-                itemId: String,
-                kind: SetKind,
-                values: SetValues,
-                warmUp: Boolean,
-            ): String = repository.addFinishedSet(itemId, kind, values, warmUp)
-
-            override suspend fun correctFinishedSet(
-                setId: String,
-                kind: SetKind,
-                values: SetValues,
-                warmUp: Boolean,
-            ) {
-                repository.correctFinishedSet(setId, kind, values, warmUp)
-            }
-
-            override suspend fun setFinishedActivity(itemId: String, seconds: Int) {
-                repository.setFinishedActivity(itemId, seconds)
-            }
-
-            override suspend fun deleteFinishedSet(setId: String): Boolean =
-                repository.deleteFinishedSet(setId)
-        }
 
     // Tracks the LaunchedEffect collectors inside BybbApp as they start: the
     // four always-on flows and the two summary flows while a summary is open.
@@ -328,8 +130,8 @@ class WorkoutIntegrationTest {
             now = now,
             offset = { offset },
         )
-        val actions = programActions(programs)
-        val workoutActions = workoutActions(workouts)
+        val actions = RepositoryProgramActions(programs)
+        val workoutActions = RepositoryWorkoutActions(workouts)
         StringPreload.ensure()
         return ImageComposeScene(
             width = 390,
