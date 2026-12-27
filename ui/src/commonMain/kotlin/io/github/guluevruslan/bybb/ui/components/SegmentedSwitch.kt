@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -95,11 +93,16 @@ internal fun SegmentedSwitch(
         val total = widths.fold(0.dp) { acc, width -> acc + width }
         val scrollable = total > viewport
         val scroll = rememberScrollState()
-        val requesters = remember(count) { List(count) { BringIntoViewRequester() } }
-        LaunchedEffect(selectedIndex, scrollable, total, viewport) {
-            if (scrollable) {
-                requesters.getOrNull(selectedIndex)?.bringIntoView()
-            }
+        val widthsPx = widths.map { width -> with(density) { width.toPx() } }
+        LaunchedEffect(selectedIndex, widthsPx, scroll.maxValue, viewport, density) {
+            val maxValue = scroll.maxValue
+            if (maxValue <= 0 || maxValue == Int.MAX_VALUE) return@LaunchedEffect
+            val before = widthsPx.take(selectedIndex).sum()
+            val viewportPx = with(density) { viewport.toPx() }
+            val target = (before + widthsPx[selectedIndex] / 2f - viewportPx / 2f)
+                .toInt()
+                .coerceIn(0, maxValue)
+            scroll.scrollTo(target)
         }
         Row(
             modifier = Modifier
@@ -116,7 +119,6 @@ internal fun SegmentedSwitch(
                     modifier = Modifier
                         .width(widths[index])
                         .heightIn(min = 48.dp)
-                        .bringIntoViewRequester(requesters[index])
                         .selectable(
                             selected = selected,
                             role = Role.Tab,

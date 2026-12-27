@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -108,7 +109,7 @@ internal fun IntakeMarkSheet(
                 ) {
                     Text(
                         text = view.name,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).padding(top = 10.dp),
                         style = TextStyle(
                             fontFamily = typography.bodyFont,
                             fontWeight = FontWeight.W700,
@@ -124,13 +125,11 @@ internal fun IntakeMarkSheet(
                             onClick = onEditItem,
                         )
                     }
-                    if (view.canOpen) {
-                        SheetIconButton(
-                            icon = BybbIconKind.NEXT,
-                            description = stringResource(Res.string.intake_open_item, view.name),
-                            onClick = onOpenItem,
-                        )
-                    }
+                    SheetIconButton(
+                        icon = BybbIconKind.NEXT,
+                        description = stringResource(Res.string.intake_open_item, view.name),
+                        onClick = onOpenItem,
+                    )
                 }
                 Text(
                     text = view.whenText,

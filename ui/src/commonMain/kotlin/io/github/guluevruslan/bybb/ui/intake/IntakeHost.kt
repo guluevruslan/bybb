@@ -550,7 +550,6 @@ fun IntakeHost(
                         previous is IntakePage.ITEM -> {
                             items.firstOrNull { it.id == draft.itemId }?.name ?: draft.name
                         }
-                        previous == IntakePage.DAY -> menuTitle
                         else -> menuTitle
                     }
                     if (state.editorReminders) {

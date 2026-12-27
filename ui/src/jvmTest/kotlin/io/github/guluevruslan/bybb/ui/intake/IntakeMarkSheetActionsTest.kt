@@ -287,8 +287,16 @@ class IntakeMarkSheetActionsTest {
             val pencil = scene.nodes().first { it.description() == "Изменить: $longName" }
             val open = scene.nodes().first { it.description() == "Открыть $longName" }
             assertTrue(title.boundsInRoot.height > 40f, "The long name did not wrap: ${title.boundsInRoot}")
-            assertNear(title.boundsInRoot.top, pencil.boundsInRoot.top, "Pencil is not at the top")
-            assertNear(title.boundsInRoot.top, open.boundsInRoot.top, "Chevron is not at the top")
+            assertNear(
+                title.boundsInRoot.top + 13.5f,
+                pencil.boundsInRoot.center.y,
+                "Pencil is not at the top",
+            )
+            assertNear(
+                title.boundsInRoot.top + 13.5f,
+                open.boundsInRoot.center.y,
+                "Chevron is not at the top",
+            )
             assertTrue(
                 title.boundsInRoot.right <= pencil.boundsInRoot.left + 1f,
                 "Title overlaps the buttons: ${title.boundsInRoot} and ${pencil.boundsInRoot}",

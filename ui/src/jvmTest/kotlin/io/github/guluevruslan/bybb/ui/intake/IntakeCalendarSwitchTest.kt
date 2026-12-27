@@ -66,7 +66,7 @@ class IntakeCalendarSwitchTest {
     }
 
     private fun calendarScene(
-        calendarKind: CalendarKind,
+        calendarKind: () -> CalendarKind,
         onCalendarKind: (CalendarKind) -> Unit = {},
     ): ImageComposeScene = testScene(width = 360, height = 800, density = Density(1f)) {
         BybbTheme(dark = false) {
@@ -81,7 +81,7 @@ class IntakeCalendarSwitchTest {
                 onPrevious = {},
                 onNext = {},
                 onWorkout = {},
-                calendarKind = calendarKind,
+                calendarKind = calendarKind(),
                 onCalendarKind = onCalendarKind,
                 nutrition = {},
                 intakes = {},
@@ -90,7 +90,7 @@ class IntakeCalendarSwitchTest {
     }
 
     private fun checkEqualSegmentsAt360(locale: Locale, labels: List<String>) = withLocale(locale) {
-        val scene = calendarScene(CalendarKind.WORKOUTS)
+        val scene = calendarScene({ CalendarKind.WORKOUTS })
         try {
             repeat(6) { scene.frame((it + 1) * 16_000_000L) }
             val segments = labels.map { scene.segment(it) }
@@ -130,7 +130,7 @@ class IntakeCalendarSwitchTest {
     fun switchingKeepsTheSwitchPositionOnAllThreeCalendars() = withLocale(ru) {
         val kind = mutableStateOf(CalendarKind.WORKOUTS)
         val scene = calendarScene(
-            calendarKind = kind.value,
+            calendarKind = { kind.value },
             onCalendarKind = { kind.value = it },
         )
         try {
@@ -188,20 +188,23 @@ class IntakeCalendarSwitchTest {
             repeat(40) { scene.frame((it + 1) * 16_000_000L) }
             val segments = ruLabels.map { scene.segment(it) }
             val bounds = segments.map { it.boundsInRoot }
+            val widths = segments.map { it.size.width.toFloat() }
             bounds.forEach { assertNear(bounds[0].top, it.top, "Segments wrapped") }
             bounds.forEach { assertTrue(it.height < 100f, "Segment wrapped: $it") }
             assertTrue(
-                bounds.first().left < 16f - 0.5f,
-                "The row did not scroll: ${bounds.first()}",
+                bounds.first().width < widths.first() - 0.5f,
+                "The first segment is not clipped by the scroll: ${bounds.first()} vs ${widths.first()}",
             )
             val selected = bounds.last()
             assertTrue(
                 selected.left >= 0f && selected.right <= 320f,
                 "The selected segment is not in view: $selected",
             )
+            assertNear(320f - 16f, selected.right, "The selected segment is not at the right edge")
+            assertNear(widths.last(), selected.width, "The selected segment is clipped")
             assertTrue(
-                bounds.map { it.width }.distinct().size > 1,
-                "Widths are still equal at big font: $bounds",
+                widths.distinct().size > 1,
+                "Widths are still equal at big font: $widths",
             )
         } finally {
             scene.closeFrames()
