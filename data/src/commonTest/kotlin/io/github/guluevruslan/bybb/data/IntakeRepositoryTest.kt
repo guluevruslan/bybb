@@ -720,7 +720,7 @@ class IntakeRepositoryTest {
         finishedFromDay = null,
         position = position,
         remind = true,
-        remindEvery = null,
+        remindEveryMinutes = null,
         remindMode = null,
         nightRepeats = false,
         showName = false,

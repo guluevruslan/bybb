@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "02ddae37184201ca62a3d5a3a5c53f7e",
+    "identityHash": "7f089b9b92b89e3545bfcecd1db7ac45",
     "entities": [
       {
         "tableName": "exercise",
@@ -21,18 +21,18 @@
             "notNull": true
           },
           {
-            "fieldPath": "section",
+            "fieldPath": "sectionText",
             "columnName": "section",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "muscleGroup",
+            "fieldPath": "muscleGroupText",
             "columnName": "muscle_group",
             "affinity": "TEXT"
           },
           {
-            "fieldPath": "kind",
+            "fieldPath": "kindText",
             "columnName": "kind",
             "affinity": "TEXT"
           },
@@ -113,7 +113,7 @@
             "notNull": true
           },
           {
-            "fieldPath": "repeatKind",
+            "fieldPath": "repeatKindText",
             "columnName": "repeat_kind",
             "affinity": "TEXT"
           },
@@ -128,7 +128,7 @@
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "reminderKind",
+            "fieldPath": "reminderKindText",
             "columnName": "reminder_kind",
             "affinity": "TEXT"
           },
@@ -1481,7 +1481,7 @@
       },
       {
         "tableName": "intake_item",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `unit` TEXT NOT NULL, `finished_from_day` INTEGER, `position` INTEGER NOT NULL, `remind` INTEGER NOT NULL, `remind_every` INTEGER, `remind_mode` TEXT, `night_repeats` INTEGER NOT NULL, `show_name` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `unit` TEXT NOT NULL, `finished_from_day` INTEGER, `position` INTEGER NOT NULL, `remind` INTEGER NOT NULL, `remind_every_minutes` INTEGER, `remind_mode` TEXT, `night_repeats` INTEGER NOT NULL, `show_name` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -1519,8 +1519,8 @@
             "notNull": true
           },
           {
-            "fieldPath": "remindEvery",
-            "columnName": "remind_every",
+            "fieldPath": "remindEveryMinutes",
+            "columnName": "remind_every_minutes",
             "affinity": "INTEGER"
           },
           {
@@ -1828,7 +1828,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '02ddae37184201ca62a3d5a3a5c53f7e')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7f089b9b92b89e3545bfcecd1db7ac45')"
     ]
   }
 }

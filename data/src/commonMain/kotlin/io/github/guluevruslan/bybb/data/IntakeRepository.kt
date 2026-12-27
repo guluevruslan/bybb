@@ -47,7 +47,7 @@ class IntakeRepository(
             finishedFromDay = item.finishedOn?.toEpochDays()?.toInt(),
             position = 0,
             remind = reminder.on,
-            remindEvery = reminder.repeatEvery(),
+            remindEveryMinutes = reminder.repeatEvery(),
             remindMode = reminder.modeName(),
             nightRepeats = reminder.nightRepeats,
             showName = reminder.showName,
