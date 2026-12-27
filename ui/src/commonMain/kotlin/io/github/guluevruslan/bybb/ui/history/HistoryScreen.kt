@@ -144,9 +144,15 @@ fun HistoryScreen(
                             modifier = Modifier
                                 .widthIn(max = 600.dp)
                                 .fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, top = 4.dp),
+                                .padding(top = 4.dp),
                         ) {
-                            HistoryTitle()
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp),
+                            ) {
+                                HistoryTitle()
+                            }
                             HistoryContent(
                                 state,
                                 dark,

@@ -361,20 +361,20 @@ class IntakeCalendarAppTest {
             h.waitForText("Декабрь 2026")
             h.waitForText("принято")
             h.waitForText("не всё")
-            h.waitForDesc("Пн, 21 декабря, принято 2 из 2")
-            h.waitForDesc("Вт, 22 декабря, принято 1 из 2")
-            h.waitForDesc("Ср, 23 декабря, принято 0 из 2")
+            h.waitForDesc("21 декабря, принято 2 из 2")
+            h.waitForDesc("22 декабря, принято 1 из 2")
+            h.waitForDesc("23 декабря, принято 0 из 2")
             h.waitForDesc("24 декабря, принято 1 из 2")
-            h.waitForDesc("Пт, 25 декабря, принято 0 из 2")
+            h.waitForDesc("25 декабря, принято 0 из 2")
             assertFalse(h.scene.hasText("Открыть день"))
 
             // Future and before-plan days are not clickable.
-            h.clickDesc("Пт, 25 декабря, принято 0 из 2")
+            h.clickDesc("25 декабря, принято 0 из 2")
             assertNull(state.calendarDay)
-            h.clickDesc("Ср, 9 декабря")
+            h.clickDesc("9 декабря")
             assertNull(state.calendarDay)
 
-            h.clickDesc("Вт, 22 декабря, принято 1 из 2")
+            h.clickDesc("22 декабря, принято 1 из 2")
             assertEquals(LocalDate(2026, 12, 22), state.calendarDay)
             h.waitForText("22 декабря")
             h.waitForText("Принято 1 из 2, пропущено 1")
@@ -382,7 +382,7 @@ class IntakeCalendarAppTest {
             assertEquals(listOf(LocalDate(2026, 12, 22)), h.openedDays)
 
             // A second tap clears the selection and the card.
-            h.clickDesc("Вт, 22 декабря, принято 1 из 2")
+            h.clickDesc("22 декабря, принято 1 из 2")
             assertNull(state.calendarDay)
             h.clock.settle(h.scene)
             assertFalse(h.scene.hasText("Открыть день"))
@@ -414,7 +414,7 @@ class IntakeCalendarAppTest {
         val h = HostHarness(fake, state)
         try {
             h.waitForText("Декабрь 2026")
-            h.waitForDesc("Пн, 21 декабря, принято 1 из 2")
+            h.waitForDesc("21 декабря, принято 1 из 2")
             h.waitForText("21 декабря")
             h.waitForText("Открыть день")
 
@@ -441,9 +441,9 @@ class IntakeCalendarAppTest {
             assertNull(state.calendarDay)
 
             gate.complete(Unit)
-            h.waitForDesc("Ср, 18 ноября, принято 1 из 2")
+            h.waitForDesc("18 ноября, принято 1 из 2")
             assertFalse(h.scene.hasText("21 декабря"))
-            h.clickDesc("Ср, 18 ноября, принято 1 из 2")
+            h.clickDesc("18 ноября, принято 1 из 2")
             assertEquals(LocalDate(2026, 11, 18), state.calendarDay)
             h.waitForText("18 ноября")
             h.waitForText("Принято 1 из 2")
@@ -560,6 +560,43 @@ class IntakeCalendarAppTest {
         val old = IntakeState.restore(IntakeState().saveValues().take(19))
         assertNull(old.calendarMonth)
         assertNull(old.calendarDay)
+    }
+
+    @Test
+    fun leavingThroughHomeOrMenuDoesNotRestoreTheDayUnderCalendar(): Unit = withLocale(ru) {
+        val home = AppState()
+        home.openIntakes()
+        home.intake.openDay(LocalDate(2026, 12, 20))
+        home.openHistory()
+        home.intake.selectCalendarDay(LocalDate(2026, 12, 10))
+        home.openIntakesDay(LocalDate(2026, 12, 10), today)
+        assertEquals(AppScreen.Intakes, home.screen)
+        assertEquals(LocalDate(2026, 12, 10), home.intake.day(today))
+
+        home.goHome()
+        home.openIntakes()
+        assertEquals(today, home.intake.day(today))
+        assertEquals(listOf(IntakePage.DAY), home.intake.pages)
+        assertFalse(home.intake.canGoBack())
+        home.back()
+        assertEquals(AppScreen.Home, home.screen)
+        assertEquals(today, home.intake.day(today))
+
+        val menu = AppState()
+        menu.openIntakes()
+        menu.intake.openDay(LocalDate(2026, 12, 20))
+        menu.openHistory()
+        menu.intake.selectCalendarDay(LocalDate(2026, 12, 10))
+        menu.openIntakesDay(LocalDate(2026, 12, 10), today)
+        menu.openMenu()
+        assertEquals(AppScreen.Menu, menu.screen)
+        menu.openIntakes()
+        assertEquals(today, menu.intake.day(today))
+        assertEquals(listOf(IntakePage.DAY), menu.intake.pages)
+        assertFalse(menu.intake.canGoBack())
+        menu.back()
+        assertEquals(AppScreen.Menu, menu.screen)
+        assertEquals(today, menu.intake.day(today))
     }
 
     private object NoProgramActions : ProgramActions {
@@ -807,9 +844,9 @@ class IntakeCalendarAppTest {
             assertEquals(CalendarKind.INTAKES, kindFlow.value)
             h.waitUntil { h.scene.nodeByText("Декабрь 2026") != null }
             h.waitUntil {
-                h.scene.nodeByDescription("Вт, 22 декабря, принято 1 из 2") != null
+                h.scene.nodeByDescription("22 декабря, принято 1 из 2") != null
             }
-            h.clickDesc("Вт, 22 декабря, принято 1 из 2")
+            h.clickDesc("22 декабря, принято 1 из 2")
             h.waitUntil { h.scene.nodeByText("Открыть день") != null }
             h.clock.settle(h.scene)
             h.clickText("Открыть день")

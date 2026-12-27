@@ -907,8 +907,17 @@ class IntakeState(
     /** Whether the person can leave by the bar: the day is open and no sheet is open. */
     fun canLeaveByBar(): Boolean = sheet == null && page == IntakePage.DAY
 
-    /** Resets the screen when it is left: the day is today, pages and drafts are dropped. */
+    /** Resets the screen completely when it is left for Home, the menu or another tab. */
     fun leave() {
+        clearCalendarReturn()
+        clearCurrent()
+    }
+
+    /**
+     * Leaves the day opened from the calendar on Back: restores the day, the pages and
+     * the root day that were under the calendar.
+     */
+    fun leaveToCalendar() {
         val restore = hasCalendarReturn
         val savedDay = returnSelectedDay
         val savedPages = returnPages

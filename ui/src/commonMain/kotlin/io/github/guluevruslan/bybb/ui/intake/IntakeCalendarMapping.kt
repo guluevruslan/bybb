@@ -107,7 +107,7 @@ fun intakeCalendarView(
             label = label,
             description = cellDescription(date, taken, total, language),
             future = date > today,
-            isToday = date == today,
+            isToday = date == today && selected == null,
             enabled = date <= today && total > 0,
             selected = date == selected,
         )

@@ -1574,7 +1574,7 @@ class AppState internal constructor(
                 } else if (leaving == AppScreen.Food) {
                     food.leaveFood()
                 } else if (leaving == AppScreen.Intakes) {
-                    intake.leave()
+                    intake.leaveToCalendar()
                 }
             }
         }

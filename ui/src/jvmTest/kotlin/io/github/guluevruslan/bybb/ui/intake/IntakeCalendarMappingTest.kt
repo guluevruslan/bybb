@@ -87,7 +87,7 @@ class IntakeCalendarMappingTest {
         val cell = result.cells[20]
         assertEquals(IntakeMonthTone.TAKEN, cell.tone)
         assertEquals("", cell.label)
-        assertEquals("Пн, 21 декабря, принято 2 из 2", cell.description)
+        assertEquals("21 декабря, принято 2 из 2", cell.description)
         assertTrue(cell.enabled)
         assertTrue(cell.selected)
         assertFalse(cell.future)
@@ -108,7 +108,7 @@ class IntakeCalendarMappingTest {
         val cell = result.cells[21]
         assertEquals(IntakeMonthTone.MISSED, cell.tone)
         assertEquals("1/2", cell.label)
-        assertEquals("Вт, 22 декабря, принято 1 из 2", cell.description)
+        assertEquals("22 декабря, принято 1 из 2", cell.description)
         assertEquals("22 декабря", result.card?.title)
         assertEquals("Принято 1 из 2, пропущено 1", result.card?.subtitle)
     }
@@ -123,7 +123,7 @@ class IntakeCalendarMappingTest {
         val cell = result.cells[22]
         assertEquals(IntakeMonthTone.MISSED, cell.tone)
         assertEquals("×", cell.label)
-        assertEquals("Ср, 23 декабря, принято 0 из 2", cell.description)
+        assertEquals("23 декабря, принято 0 из 2", cell.description)
         assertTrue(cell.enabled)
         assertEquals("Принято 0 из 2", result.card?.subtitle)
     }
@@ -140,7 +140,8 @@ class IntakeCalendarMappingTest {
         assertEquals("", cell.label)
         assertEquals("24 декабря, принято 1 из 2", cell.description)
         assertTrue(cell.enabled)
-        assertTrue(cell.isToday)
+        assertFalse(cell.isToday)
+        assertTrue(cell.selected)
         assertEquals("Сегодня, 24 декабря", result.card?.title)
         assertEquals("Принято 1 из 2", result.card?.subtitle)
 
@@ -182,7 +183,7 @@ class IntakeCalendarMappingTest {
         assertTrue(cell.future)
         assertFalse(cell.enabled)
         assertNull(result.card)
-        assertEquals("Пт, 25 декабря, принято 0 из 1", cell.description)
+        assertEquals("25 декабря, принято 0 из 1", cell.description)
     }
 
     @Test
@@ -195,7 +196,7 @@ class IntakeCalendarMappingTest {
         val cell = result.cells[8]
         assertEquals(IntakeMonthTone.NONE, cell.tone)
         assertEquals("", cell.label)
-        assertEquals("Ср, 9 декабря", cell.description)
+        assertEquals("9 декабря", cell.description)
         assertFalse(cell.enabled)
         assertFalse(cell.isToday)
         assertNull(result.card)
@@ -216,7 +217,7 @@ class IntakeCalendarMappingTest {
         val cell = result.cells[20]
         assertEquals(IntakeMonthTone.MISSED, cell.tone)
         assertEquals("2/3", cell.label)
-        assertEquals("Пн, 21 декабря, принято 2 из 3", cell.description)
+        assertEquals("21 декабря, принято 2 из 3", cell.description)
         assertEquals("Принято 2 из 3, пропущено 1", result.card?.subtitle)
     }
 
@@ -272,6 +273,26 @@ class IntakeCalendarMappingTest {
         assertFalse(result.canNext)
         assertNull(result.card)
         assertEquals("Январь 2025", result.title)
+    }
+
+    @Test
+    fun todayHasFrameOnlyWhileNoDaySelected() {
+        val noSelection = view(
+            items = listOf(item()),
+            records = listOf(record(24)),
+            selected = null,
+        )
+        assertTrue(noSelection.cells[23].isToday)
+        assertFalse(noSelection.cells[23].selected)
+
+        val otherSelected = view(
+            items = listOf(item()),
+            records = listOf(record(24)),
+            selected = LocalDate(2026, 12, 22),
+        )
+        assertFalse(otherSelected.cells[23].isToday)
+        assertFalse(otherSelected.cells[23].selected)
+        assertTrue(otherSelected.cells[21].selected)
     }
 
     @Test
