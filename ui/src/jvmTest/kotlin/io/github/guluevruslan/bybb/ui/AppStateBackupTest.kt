@@ -79,7 +79,7 @@ class AppStateBackupTest {
         assertEquals(AppScreen.Home, programState.screen)
         assertEquals(listOf("Home"), programState.screenPaths)
         assertNull(programState.programId)
-        assertNull(programState.cardId)
+        assertNull(programState.card.id)
         assertFalse(programState.canGoBack)
 
         val foodState = AppState().apply {

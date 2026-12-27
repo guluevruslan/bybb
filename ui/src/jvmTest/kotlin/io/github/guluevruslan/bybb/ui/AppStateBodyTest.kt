@@ -5,7 +5,6 @@ import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.BodyPart
 import io.github.guluevruslan.bybb.core.body.BodyProfile
 import io.github.guluevruslan.bybb.core.body.BodyRecord
-import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.ui.body.BodySheet
@@ -298,15 +297,10 @@ class AppStateBodyTest {
     fun oldStackWithoutPartPagesOpensAndGoesBackToBody() {
         val metricState = AppState(
             screens = listOf(AppScreen.Home, AppScreen.Settings, AppScreen.Body, AppScreen.BodyMetric),
-            name = "",
-            color = ProgramColor.MAIN.first(),
             colorSheet = false,
-            draftId = 0,
             query = "",
             section = CatalogSection.EXERCISE,
             group = PickerGroup.ALL,
-            items = emptyList(),
-            sheet = null,
             body = BodyState(metric = BodyMetric.WEIGHT),
         )
         assertEquals(AppScreen.BodyMetric, metricState.screen)
@@ -332,15 +326,10 @@ class AppStateBodyTest {
 
         val entryState = AppState(
             screens = listOf(AppScreen.Home, AppScreen.Settings, AppScreen.Body, AppScreen.BodyEntry),
-            name = "",
-            color = ProgramColor.MAIN.first(),
             colorSheet = false,
-            draftId = 0,
             query = "",
             section = CatalogSection.EXERCISE,
             group = PickerGroup.ALL,
-            items = emptyList(),
-            sheet = null,
             body = BodyState(entry = entry(BodyPart.GIRTH)),
         )
         assertEquals(AppScreen.BodyEntry, entryState.screen)
@@ -353,15 +342,10 @@ class AppStateBodyTest {
 
         val bodyOnly = AppState(
             screens = listOf(AppScreen.Home, AppScreen.Settings, AppScreen.Body),
-            name = "",
-            color = ProgramColor.MAIN.first(),
             colorSheet = false,
-            draftId = 0,
             query = "",
             section = CatalogSection.EXERCISE,
             group = PickerGroup.ALL,
-            items = emptyList(),
-            sheet = null,
         )
         val restoredBody = roundTrip(bodyOnly)
         assertEquals(AppScreen.Body, restoredBody.screen)

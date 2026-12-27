@@ -434,12 +434,12 @@ fun BybbApp(
             state.screen,
             state.programId,
             state.menu,
-            state.sheet?.exerciseId,
-            state.restSheet,
+            state.itemSheet.draft?.exerciseId,
+            state.itemSheet.restOpen,
             state.colorSheet,
-            state.pictureOpen,
-            state.scheduleSheet,
-            state.cardId,
+            state.program.pictureOpen,
+            state.scheduleEdit.sheet,
+            state.card.id,
             state.ownId,
             state.log?.itemId,
             state.activityItemId,
@@ -447,7 +447,7 @@ fun BybbApp(
             state.notificationsSheet,
             state.summaryNoteOpen,
             state.pastEdit?.target,
-            state.cardNoteOpen,
+            state.card.noteOpen,
             state.settingsDraft.sheet,
             state.settingsDraft.wheel,
             state.settingsAppSheet,
@@ -957,16 +957,16 @@ fun BybbApp(
         var cardNoteWasOpen by remember { mutableStateOf(false) }
         var cardNoteSaveId by remember { mutableStateOf<String?>(null) }
         var cardNoteSaveText by remember { mutableStateOf("") }
-        LaunchedEffect(state.cardNoteOpen, state.cardNoteDraft, state.cardNoteExerciseId) {
-            if (state.cardNoteOpen) {
-                val id = state.cardNoteExerciseId ?: return@LaunchedEffect
+        LaunchedEffect(state.card.noteOpen, state.card.noteDraft, state.card.noteExerciseId) {
+            if (state.card.noteOpen) {
+                val id = state.card.noteExerciseId ?: return@LaunchedEffect
                 cardNoteWasOpen = true
                 cardNoteSaveId = id
-                cardNoteSaveText = state.cardNoteDraft
+                cardNoteSaveText = state.card.noteDraft
             }
         }
-        LaunchedEffect(state.cardNoteOpen) {
-            if (!state.cardNoteOpen && cardNoteWasOpen) {
+        LaunchedEffect(state.card.noteOpen) {
+            if (!state.card.noteOpen && cardNoteWasOpen) {
                 cardNoteWasOpen = false
                 val id = cardNoteSaveId
                 val draft = cardNoteSaveText.trim()
@@ -1118,15 +1118,15 @@ fun BybbApp(
         }
 
         fun changeNotifyDuring(value: Boolean) {
-            state.notifyDuring = value
+            state.program.notifyDuring = value
             if (value && (!shownNotifications.duringWorkoutOn || !notificationsEnabled)) {
                 state.showNotifications(NotificationAsk.DURING_WORKOUT)
             }
         }
 
         fun changeScheduleDraft(next: ScheduleDraft) {
-            val before = state.scheduleEdit.reminder
-            state.scheduleEdit = next
+            val before = state.scheduleEdit.draft.reminder
+            state.scheduleEdit.draft = next
             if (before == ReminderChoice.OFF && next.reminder != ReminderChoice.OFF) {
                 askForScheduleNotifications()
             }
@@ -1493,10 +1493,10 @@ fun BybbApp(
             }
         }
 
-        val sheetDraft = state.sheet
+        val sheetDraft = state.itemSheet.draft
         val sheetShown = sheetDraft != null &&
-            !state.restSheet &&
-            !(state.screen == AppScreen.Card && state.cardFromSheet)
+            !state.itemSheet.restOpen &&
+            !(state.screen == AppScreen.Card && state.card.fromSheet)
 
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
@@ -1523,14 +1523,14 @@ fun BybbApp(
                 fun createProgram() {
                     if (!creating) {
                         creating = true
-                        val draftId = state.draftId
+                        val draftId = state.program.id
                         val draft = NewProgram(
-                            name = state.name.trim(),
-                            color = state.color,
-                            schedule = state.schedule.toSchedule(),
-                            items = state.items.map { it.toProgramItem() },
-                            notifyDuring = state.notifyDuring,
-                            figure = state.figure,
+                            name = state.program.name.trim(),
+                            color = state.program.color,
+                            schedule = state.program.schedule.toSchedule(),
+                            items = state.program.items.map { it.toProgramItem() },
+                            notifyDuring = state.program.notifyDuring,
+                            figure = state.program.figure,
                         )
                         scope.launch {
                             try {
@@ -1551,13 +1551,13 @@ fun BybbApp(
                 fun saveProgram(program: Program) {
                     if (!savingEdit) {
                         savingEdit = true
-                        val draftId = state.draftId
+                        val draftId = state.program.id
                         val id = program.id
-                        val name = state.name.trim()
-                        val color = state.color
-                        val drafts = state.items
-                        val notifyDuring = state.notifyDuring
-                        val figure = state.figure
+                        val name = state.program.name.trim()
+                        val color = state.program.color
+                        val drafts = state.program.items
+                        val notifyDuring = state.program.notifyDuring
+                        val figure = state.program.figure
                         scope.launch {
                             try {
                                 writes.withLock {
@@ -1580,9 +1580,9 @@ fun BybbApp(
                 fun saveSchedule(program: Program) {
                     if (!savingSchedule) {
                         savingSchedule = true
-                        val token = state.scheduleId
+                        val token = state.scheduleEdit.id
                         val id = program.id
-                        val schedule = state.scheduleEdit.toSchedule()
+                        val schedule = state.scheduleEdit.draft.toSchedule()
                         scope.launch {
                             try {
                                 writes.withLock {
@@ -2034,7 +2034,7 @@ fun BybbApp(
                     }
 
                     AppScreen.Card -> {
-                        val entry = state.cardId?.let { library.byId(it) }
+                        val entry = state.card.id?.let { library.byId(it) }
                         val workout = currentWorkout?.takeIf { it.id == state.workoutId }
                         val finished = summaryValue.value?.takeIf { it.id == summaryId }
                         if (
@@ -2056,7 +2056,7 @@ fun BybbApp(
                             var action: CardAction = CardAction.None
                             var onAdd: () -> Unit = {}
                             var onEdit: () -> Unit = {}
-                            if (!state.cardFromSheet) {
+                            if (!state.card.fromSheet) {
                                 if (state.pickerForProgram) {
                                     val item = program?.items?.firstOrNull { it.exerciseId == entry.id }
                                     val draft = item?.toDraft(library, separator, weightUnit)
@@ -2064,7 +2064,7 @@ fun BybbApp(
                                         action = CardAction.Added(itemDetails(draft))
                                         onEdit = {
                                             focusManager.clearFocus()
-                                            state.openSheet(draft, isNew = false)
+                                            state.itemSheet.open(draft, isNew = false)
                                         }
                                     } else {
                                         action = CardAction.Add(stringResource(Res.string.add_to_program))
@@ -2076,7 +2076,7 @@ fun BybbApp(
                                         )
                                         onAdd = {
                                             focusManager.clearFocus()
-                                            state.openSheet(
+                                            state.itemSheet.open(
                                                 draft = pendingDrafts[entry.id] ?: fresh,
                                                 isNew = true,
                                             )
@@ -2103,7 +2103,7 @@ fun BybbApp(
                                         )
                                         onAdd = {
                                             focusManager.clearFocus()
-                                            state.openSheet(fresh, isNew = true)
+                                            state.itemSheet.open(fresh, isNew = true)
                                         }
                                     }
                                 } else if (state.pickerForPast) {
@@ -2117,7 +2117,7 @@ fun BybbApp(
                                         }
                                     }
                                 } else {
-                                    val saved = state.items.firstOrNull { it.exerciseId == entry.id }
+                                    val saved = state.program.items.firstOrNull { it.exerciseId == entry.id }
                                     if (saved != null) {
                                         action = CardAction.Added(itemDetails(saved))
                                         onEdit = {
@@ -2173,7 +2173,7 @@ fun BybbApp(
                                 onEdit = onEdit,
                                 onDone = state::back,
                                 today = today,
-                                modifier = Modifier.hiddenWhen(sheetShown || state.cardNoteOpen),
+                                modifier = Modifier.hiddenWhen(sheetShown || state.card.noteOpen),
                                 onNote = {
                                     cardNoteWasOpen = true
                                     cardNoteSaveId = entry.id
@@ -2182,17 +2182,17 @@ fun BybbApp(
                                 },
                             )
                         }
-                        if (state.cardNoteOpen) {
+                        if (state.card.noteOpen) {
                             TextSheet(
                                 title = stringResource(Res.string.log_note),
                                 placeholder = stringResource(Res.string.card_note_placeholder),
-                                text = state.cardNoteDraft,
+                                text = state.card.noteDraft,
                                 limit = 0,
                                 onText = { next ->
-                                    state.cardNoteDraft = next
-                                    if (state.cardNoteExerciseId != null) {
+                                    state.card.changeNote(next)
+                                    if (state.card.noteExerciseId != null) {
                                         cardNoteWasOpen = true
-                                        cardNoteSaveId = state.cardNoteExerciseId
+                                        cardNoteSaveId = state.card.noteExerciseId
                                         cardNoteSaveText = next
                                     }
                                 },
@@ -2263,7 +2263,7 @@ fun BybbApp(
                                             } else {
                                                 val entry = library.byId(exerciseId)
                                                 if (entry != null) {
-                                                    state.openSheet(
+                                                    state.itemSheet.open(
                                                         draft = newItemDraft(
                                                             exerciseId = exerciseId,
                                                             kind = itemKind(entry.section, entry.kind),
@@ -2275,7 +2275,7 @@ fun BybbApp(
                                                 }
                                             }
                                         },
-                                        covered = state.sheet != null,
+                                        covered = state.itemSheet.draft != null,
                                     )
                                 }
                             }
@@ -2311,7 +2311,7 @@ fun BybbApp(
                                             } else {
                                                 val entry = library.byId(exerciseId)
                                                 if (entry != null) {
-                                                    state.openSheet(
+                                                    state.itemSheet.open(
                                                         draft = newItemDraft(
                                                             exerciseId = exerciseId,
                                                             kind = itemKind(entry.section, entry.kind),
@@ -2323,7 +2323,7 @@ fun BybbApp(
                                                 }
                                             }
                                         },
-                                        covered = state.sheet != null,
+                                        covered = state.itemSheet.draft != null,
                                     )
                                 }
                             }
@@ -2331,11 +2331,11 @@ fun BybbApp(
                                 val editing = state.screens.dropLast(1).lastOrNull() ==
                                     AppScreen.EditProgram
                                 val savedName = program?.name ?: ""
-                                val draftName = state.name.ifBlank { savedName }
+                                val draftName = state.program.name.ifBlank { savedName }
                                 PickerHost(
                                     owner = PickerOwner.DraftProgram(
                                         name = draftName,
-                                        chosen = state.items.map { it.exerciseId },
+                                        chosen = state.program.items.map { it.exerciseId },
                                         editing = editing,
                                     ),
                                     state = state,
@@ -2346,7 +2346,7 @@ fun BybbApp(
                                             state.toggle(it, appSettings, separator)
                                         }
                                     },
-                                    covered = state.sheet != null,
+                                    covered = state.itemSheet.draft != null,
                                 )
                             }
                         }
@@ -2397,8 +2397,8 @@ fun BybbApp(
                         draft = sheetDraft,
                         saveText = stringResource(
                             when {
-                                sheetInWorkout && state.sheetIsNew -> Res.string.add_to_workout
-                                state.sheetIsNew -> Res.string.add_to_program
+                                sheetInWorkout && state.itemSheet.isNew -> Res.string.add_to_workout
+                                state.itemSheet.isNew -> Res.string.add_to_program
                                 else -> Res.string.save
                             },
                         ),
@@ -2411,16 +2411,16 @@ fun BybbApp(
                         } else {
                             null
                         },
-                        onDraft = state::changeSheet,
-                        onRest = { state.restSheet = true },
+                        onDraft = state.itemSheet::change,
+                        onRest = state.itemSheet::openRest,
                         defaultRestSeconds = appSettings.restSeconds,
                         onSave = {
                             if (sheetInWorkout) {
-                                val draft = state.takeSheet()
+                                val draft = state.itemSheet.take()
                                 if (draft != null) addWorkoutItem(draft)
                             } else if (sheetInProgram) {
-                                val wasNew = state.sheetIsNew
-                                val draft = state.takeSheet()
+                                val wasNew = state.itemSheet.isNew
+                                val draft = state.itemSheet.take()
                                 if (draft != null) {
                                     if (wasNew && state.programId != null) {
                                         pendingDrafts[draft.exerciseId] = draft
@@ -2432,14 +2432,14 @@ fun BybbApp(
                             }
                         },
                         onClose = state::back,
-                        removeText = if (state.sheetIsNew || sheetInWorkout) {
+                        removeText = if (state.itemSheet.isNew || sheetInWorkout) {
                             null
                         } else {
                             stringResource(Res.string.remove_from_program)
                         },
                         onRemove = {
                             if (sheetInProgram) {
-                                val exerciseId = state.sheet?.exerciseId
+                                val exerciseId = state.itemSheet.draft?.exerciseId
                                 state.back()
                                 if (exerciseId != null) removeItem(exerciseId)
                             } else {
@@ -2450,7 +2450,7 @@ fun BybbApp(
                 }
             }
 
-            if (state.restSheet && sheetDraft != null) {
+            if (state.itemSheet.restOpen && sheetDraft != null) {
                 TimeSheet(
                     title = stringResource(Res.string.rest_between_sets),
                     first = sheetDraft.restSeconds / 60,
@@ -2458,8 +2458,8 @@ fun BybbApp(
                     kind = TimeSheetKind.MINUTES,
                     onCancel = state::back,
                     onDone = { first, second ->
-                        state.changeSheet(sheetDraft.withRest(first * 60 + second))
-                        state.restSheet = false
+                        state.itemSheet.change(sheetDraft.withRest(first * 60 + second))
+                        state.itemSheet.closeRest()
                     },
                 )
             }

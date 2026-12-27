@@ -188,7 +188,7 @@ class CardBestSetTest {
             clock.waitFor(scene) { scene.nodes().any { it.text() == "Подтягивания" } }
             clock.renderFrames(scene)
             assertEquals(AppScreen.Card, state.screen)
-            assertEquals("pullup", state.cardId)
+            assertEquals("pullup", state.card.id)
             assertFalse(
                 scene.nodes().any { it.text().contains("60 кг × 8") },
                 "The values of the previous exercise must not stay while loading",
@@ -223,7 +223,7 @@ class CardBestSetTest {
             state.back()
             clock.renderFrames(scene)
             state.openCard("run")
-            clock.waitFor(scene) { state.cardId == "run" }
+            clock.waitFor(scene) { state.card.id == "run" }
             clock.renderFrames(scene)
             assertFalse(scene.nodes().any { it.text().contains("Лучший подход") })
             assertFalse(scene.nodes().any { it.description().startsWith("Лучший подход") })
