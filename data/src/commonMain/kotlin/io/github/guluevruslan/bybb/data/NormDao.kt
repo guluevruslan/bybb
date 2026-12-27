@@ -6,9 +6,20 @@ import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Update
+import io.github.guluevruslan.bybb.core.food.defaultMealKind
 import io.github.guluevruslan.bybb.core.food.resolveDay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
+
+data class NormSnapshot(
+    val norms: List<FoodNormEntity>,
+    val dates: List<FoodNormDateEntity>,
+)
+
+data class MealListSnapshot(
+    val lists: List<MealListEntity>,
+    val items: List<MealListItemEntity>,
+)
 
 @Dao
 interface NormDao {
@@ -29,6 +40,12 @@ interface NormDao {
 
     @Query("SELECT * FROM food_norm_date WHERE norm_id = :normId ORDER BY day")
     suspend fun datesNow(normId: String): List<FoodNormDateEntity>
+
+    @Transaction
+    suspend fun normsSnapshot(): NormSnapshot = NormSnapshot(
+        norms = allNormsNow(),
+        dates = allDatesNow(),
+    )
 
     @Query("SELECT COALESCE(MAX(position), -1) FROM food_norm")
     suspend fun maxNormPosition(): Int
@@ -105,8 +122,20 @@ interface NormDao {
     @Query("SELECT * FROM meal_list WHERE id != 'plain' ORDER BY position, id")
     fun allMealLists(): Flow<List<MealListEntity>>
 
+    @Query("SELECT * FROM meal_list WHERE id != 'plain' ORDER BY position, id")
+    suspend fun allMealListsNow(): List<MealListEntity>
+
     @Query("SELECT * FROM meal_list_item ORDER BY meal_list_id, position")
     fun allMealItems(): Flow<List<MealListItemEntity>>
+
+    @Query("SELECT * FROM meal_list_item ORDER BY meal_list_id, position")
+    suspend fun allMealItemsNow(): List<MealListItemEntity>
+
+    @Transaction
+    suspend fun mealListSnapshot(): MealListSnapshot = MealListSnapshot(
+        lists = allMealListsNow(),
+        items = allMealItemsNow(),
+    )
 
     @Query("SELECT * FROM meal_list_item WHERE meal_list_id = :listId ORDER BY position")
     fun mealItemsFlow(listId: String): Flow<List<MealListItemEntity>>

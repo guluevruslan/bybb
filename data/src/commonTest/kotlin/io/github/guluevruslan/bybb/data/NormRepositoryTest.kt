@@ -14,7 +14,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -66,6 +69,51 @@ class NormRepositoryTest {
                 repo.saveMealList(MealList(id = "", name = "Bad", meals = listOf("A", "a")))
             }
         } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun mealListEmissionsAreCompleteSnapshots() = runTest {
+        val db = open()
+        val repo = NormRepository(db, today = { today })
+        val seen = mutableListOf<List<MealList>>()
+        val tick = Channel<Unit>(Channel.UNLIMITED)
+        val collector = backgroundScope.launch {
+            repo.mealLists.collect { lists ->
+                seen += lists
+                tick.send(Unit)
+            }
+        }
+        try {
+            val valid = mutableSetOf<Pair<String, List<String>>>()
+            tick.receive()
+            var id = ""
+            for (round in 1..20) {
+                val name = "L$round"
+                val meals = listOf("M$round-a", "M$round-b", "M$round-c")
+                id = repo.saveMealList(MealList(id = id, name = name, meals = meals))
+                valid += name to meals
+                while (true) {
+                    val single = seen.lastOrNull()?.singleOrNull()
+                    if (single?.name == name && single.meals == meals) break
+                    tick.receive()
+                }
+            }
+            assertTrue(seen.size > 1)
+            val firstNonEmpty = seen.indexOfFirst { it.isNotEmpty() }
+            assertTrue(firstNonEmpty >= 0)
+            seen.drop(firstNonEmpty).forEach { lists ->
+                assertEquals(1, lists.size, "the new list must not be missing")
+                val list = lists.single()
+                assertTrue(list.meals.isNotEmpty())
+                assertTrue(
+                    (list.name to list.meals) in valid,
+                    "mixed meal list ${list.name} ${list.meals}",
+                )
+            }
+        } finally {
+            collector.cancelAndJoin()
             db.close()
         }
     }

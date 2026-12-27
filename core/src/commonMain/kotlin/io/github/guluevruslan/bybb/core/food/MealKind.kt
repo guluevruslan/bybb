@@ -32,9 +32,29 @@ private val MEAL_ROOTS: List<Pair<MealKind, List<String>>> = listOf(
     MealKind.SNACK to listOf("полдник", "перекус", "snack"),
 )
 
-private val RU_MEALS = listOf("Завтрак", "Второй завтрак", "Обед", "Полдник", "Ужин", "Перекус")
+/** The usual meals the app itself offers for both languages with their kinds, Russian then English. */
+private val DEFAULT_MEALS: List<Pair<String, MealKind>> = listOf(
+    "Завтрак" to MealKind.BREAKFAST,
+    "Второй завтрак" to MealKind.BREAKFAST,
+    "Обед" to MealKind.LUNCH,
+    "Полдник" to MealKind.SNACK,
+    "Ужин" to MealKind.DINNER,
+    "Перекус" to MealKind.SNACK,
+    "Breakfast" to MealKind.BREAKFAST,
+    "Second breakfast" to MealKind.BREAKFAST,
+    "Lunch" to MealKind.LUNCH,
+    "Afternoon snack" to MealKind.SNACK,
+    "Dinner" to MealKind.DINNER,
+    "Snack" to MealKind.SNACK,
+)
 
-private val EN_MEALS = listOf("Breakfast", "Second breakfast", "Lunch", "Afternoon snack", "Dinner", "Snack")
+private val RU_MEALS = DEFAULT_MEALS.take(6).map { it.first }
+
+private val EN_MEALS = DEFAULT_MEALS.drop(6).map { it.first }
+
+/** The kind of a default meal name the app creates itself, null for a name typed by the person. */
+fun defaultMealKind(name: String): MealKind? =
+    DEFAULT_MEALS.firstOrNull { it.first == name.trim() }?.second
 
 /** The checklist of 6 usual meals in [language] ("ru" or "en"). */
 fun mealChecklist(language: String): List<String> =

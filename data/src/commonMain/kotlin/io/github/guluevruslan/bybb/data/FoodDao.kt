@@ -12,6 +12,7 @@ import io.github.guluevruslan.bybb.core.food.DishPart as CoreDishPart
 import io.github.guluevruslan.bybb.core.food.FoodLimits
 import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.core.food.SavedNorm
+import io.github.guluevruslan.bybb.core.food.defaultMealKind
 import io.github.guluevruslan.bybb.core.food.dishNutrients
 import io.github.guluevruslan.bybb.core.food.ownerOf
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +26,13 @@ data class UsedFoodRow(
     @ColumnInfo(name = "amount_dg") val amountDg: Int,
     val unit: String? = null,
     @ColumnInfo(name = "unit_amount_dg") val unitAmountDg: Int? = null,
+)
+
+data class FoodDaySnapshot(
+    val entries: List<FoodEntryEntity>,
+    val day: FoodDayEntity?,
+    val meals: List<FoodDayMealEntity>,
+    val skipped: List<FoodDaySkippedMealEntity>,
 )
 
 @Dao
@@ -172,6 +180,9 @@ interface FoodDao {
     @Query("SELECT * FROM food_entry WHERE day = :day ORDER BY meal, position, id")
     fun entriesOnDay(day: Int): Flow<List<FoodEntryEntity>>
 
+    @Query("SELECT * FROM food_entry WHERE day = :day ORDER BY meal, position, id")
+    suspend fun entriesOnDayNow(day: Int): List<FoodEntryEntity>
+
     @Query("SELECT * FROM food_entry WHERE id = :id")
     suspend fun entryById(id: String): FoodEntryEntity?
 
@@ -248,6 +259,17 @@ interface FoodDao {
 
     @Query("SELECT * FROM food_day_skipped_meal WHERE day = :day ORDER BY rowid")
     fun skippedMealsFlow(day: Int): Flow<List<FoodDaySkippedMealEntity>>
+
+    @Query("SELECT * FROM food_day_skipped_meal WHERE day = :day ORDER BY rowid")
+    suspend fun skippedMealsNow(day: Int): List<FoodDaySkippedMealEntity>
+
+    @Transaction
+    suspend fun daySnapshot(day: Int): FoodDaySnapshot = FoodDaySnapshot(
+        entries = entriesOnDayNow(day),
+        day = dayRowNow(day),
+        meals = dayMealsNow(day),
+        skipped = skippedMealsNow(day),
+    )
 
     @Query("DELETE FROM food_day_skipped_meal WHERE day = :day")
     suspend fun deleteSkippedMeals(day: Int)

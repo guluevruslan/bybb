@@ -4,10 +4,10 @@ import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.NormDays
+import io.github.guluevruslan.bybb.core.food.defaultMealKind
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
@@ -28,19 +28,30 @@ class NormRepository(
 ) {
     private val normDao = database.normDao()
     private val settingDao = database.settingDao()
+    private val normInvalidations = database.invalidationTracker.createFlow(
+        "food_norm",
+        "food_norm_date",
+    )
+    private val mealListInvalidations = database.invalidationTracker.createFlow(
+        "meal_list",
+        "meal_list_item",
+    )
 
-    val norms: Flow<List<Norm>> = combine(normDao.allNorms(), normDao.allDates()) { rows, dates ->
-        val byNorm = dates.groupBy({ it.normId }, { it.toLocalDate() })
-        rows.mapNotNull { entity -> entity.toNorm(byNorm[entity.id].orEmpty()) }
-    }.distinctUntilChanged()
+    val norms: Flow<List<Norm>> = normInvalidations
+        .map {
+            val snapshot = normDao.normsSnapshot()
+            val byNorm = snapshot.dates.groupBy({ it.normId }, { it.toLocalDate() })
+            snapshot.norms.mapNotNull { entity -> entity.toNorm(byNorm[entity.id].orEmpty()) }
+        }
+        .distinctUntilChanged()
 
-    val mealLists: Flow<List<MealList>> = combine(
-        normDao.allMealLists(),
-        normDao.allMealItems(),
-    ) { rows, items ->
-        val byList = items.groupBy { it.mealListId }
-        rows.mapNotNull { entity -> entity.toMealList(byList[entity.id].orEmpty()) }
-    }.distinctUntilChanged()
+    val mealLists: Flow<List<MealList>> = mealListInvalidations
+        .map {
+            val snapshot = normDao.mealListSnapshot()
+            val byList = snapshot.items.groupBy { it.mealListId }
+            snapshot.lists.mapNotNull { entity -> entity.toMealList(byList[entity.id].orEmpty()) }
+        }
+        .distinctUntilChanged()
 
     /** Null until the first setup chooses how to keep the diary; afterwards only the mark. */
     val mode: Flow<FoodMode?> = settingDao.all()

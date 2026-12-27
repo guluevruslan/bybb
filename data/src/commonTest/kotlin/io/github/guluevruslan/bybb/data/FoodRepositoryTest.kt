@@ -26,7 +26,10 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -504,6 +507,53 @@ class FoodRepositoryTest {
                 repo.setDayMeals(today, listOf("Brunch", "brunch"))
             }
         } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun dayEmissionsAreCompleteSnapshots() = runTest {
+        val db = open()
+        val repo = repository(db)
+        val seen = mutableListOf<FoodDay>()
+        val tick = Channel<Unit>(Channel.UNLIMITED)
+        val collector = backgroundScope.launch {
+            repo.day(today).collect { day ->
+                seen += day
+                tick.send(Unit)
+            }
+        }
+        try {
+            val validMeals = mutableSetOf<List<String>>()
+            val validSkipped = mutableSetOf<List<String>>()
+            tick.receive()
+            for (round in 1..20) {
+                val meals = listOf("M$round-a", "M$round-b")
+                val skipped = listOf("S$round-a", "S$round-b")
+                validMeals += meals
+                validSkipped += skipped
+                repo.setDayMeals(today, meals)
+                repo.setSkipped(today, skipped)
+                while (true) {
+                    val last = seen.lastOrNull()
+                    if (last?.meals == meals && last.skippedMeals == skipped) break
+                    tick.receive()
+                }
+            }
+            assertTrue(seen.size > 1)
+            seen.forEach { day ->
+                val meals = day.meals
+                if (meals != null) {
+                    assertTrue(meals.isNotEmpty(), "own meals must not be empty")
+                    assertTrue(meals in validMeals, "unexpected own meals $meals")
+                }
+                assertTrue(
+                    day.skippedMeals.isEmpty() || day.skippedMeals in validSkipped,
+                    "unexpected skipped meals ${day.skippedMeals}",
+                )
+            }
+        } finally {
+            collector.cancelAndJoin()
             db.close()
         }
     }

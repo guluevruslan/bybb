@@ -194,25 +194,6 @@ internal fun cleanLines(list: Collection<String>): List<String> {
     return result
 }
 
-/** The names of the usual meals the app itself offers, with their kinds. */
-private val DEFAULT_MEAL_KINDS: Map<String, MealKind> = mapOf(
-    "Завтрак" to MealKind.BREAKFAST,
-    "Второй завтрак" to MealKind.BREAKFAST,
-    "Обед" to MealKind.LUNCH,
-    "Полдник" to MealKind.SNACK,
-    "Ужин" to MealKind.DINNER,
-    "Перекус" to MealKind.SNACK,
-    "Breakfast" to MealKind.BREAKFAST,
-    "Second breakfast" to MealKind.BREAKFAST,
-    "Lunch" to MealKind.LUNCH,
-    "Afternoon snack" to MealKind.SNACK,
-    "Dinner" to MealKind.DINNER,
-    "Snack" to MealKind.SNACK,
-)
-
-/** The kind of a default meal name the app creates itself, null for a name typed by the person. */
-internal fun defaultMealKind(name: String): MealKind? = DEFAULT_MEAL_KINDS[name.trim()]
-
 internal fun storedMealKind(raw: String?): MealKind? =
     raw?.let { text -> MealKind.entries.firstOrNull { it.name == text } }
 

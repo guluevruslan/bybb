@@ -161,6 +161,12 @@ class FoodRepository(
     private val trainingDays: suspend () -> (LocalDate) -> Boolean = { { false } },
 ) {
     private val foodDao = database.foodDao()
+    private val dayInvalidations = database.invalidationTracker.createFlow(
+        "food_entry",
+        "food_day",
+        "food_day_meal",
+        "food_day_skipped_meal",
+    )
 
     val products: Flow<List<OwnProduct>> = foodDao.products()
         .map { rows -> rows.mapNotNull { it.toOwnProductOrNull() } }
@@ -193,21 +199,23 @@ class FoodRepository(
 
     fun day(day: LocalDate): Flow<FoodDay> {
         val epochDay = day.toEpochDays().toInt()
-        return combine(
-            foodDao.entriesOnDay(epochDay),
-            foodDao.dayRowFlow(epochDay),
-            foodDao.dayMealsFlow(epochDay),
-            foodDao.skippedMealsFlow(epochDay),
-        ) { entries, row, meals, skipped ->
-            FoodDay(
-                day = day,
-                entries = entries.mapNotNull { it.toLogEntryOrNull() },
-                choice = choiceFromRow(row?.choice, row?.normId),
-                meals = if (row?.ownMeals == true) meals.map { it.name } else null,
-                skippedMeals = skipped.map { it.name },
-                saved = row?.toSavedDay(),
-            )
-        }.distinctUntilChanged()
+        return dayInvalidations
+            .map {
+                val snapshot = foodDao.daySnapshot(epochDay)
+                FoodDay(
+                    day = day,
+                    entries = snapshot.entries.mapNotNull { it.toLogEntryOrNull() },
+                    choice = choiceFromRow(snapshot.day?.choice, snapshot.day?.normId),
+                    meals = if (snapshot.day?.ownMeals == true) {
+                        snapshot.meals.map { it.name }
+                    } else {
+                        null
+                    },
+                    skippedMeals = snapshot.skipped.map { it.name },
+                    saved = snapshot.day?.toSavedDay(),
+                )
+            }
+            .distinctUntilChanged()
     }
 
     /** Per-day sums of the days in [from]..[to] that have entries or a saved snapshot. */
