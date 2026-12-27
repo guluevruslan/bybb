@@ -24,9 +24,11 @@ import io.github.guluevruslan.bybb.ui.generated.resources.summary_record
 import io.github.guluevruslan.bybb.ui.generated.resources.summary_record_weight
 import io.github.guluevruslan.bybb.ui.generated.resources.summary_sets
 import io.github.guluevruslan.bybb.ui.generated.resources.thousands_separator
+import io.github.guluevruslan.bybb.ui.generated.resources.unknown_exercise
 import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.home.firstFigureMove
 import io.github.guluevruslan.bybb.ui.home.formatDate
+import io.github.guluevruslan.bybb.ui.item.display
 import io.github.guluevruslan.bybb.ui.workout.LocalWeightUnit
 import io.github.guluevruslan.bybb.ui.workout.resultText
 import io.github.guluevruslan.bybb.ui.workout.weightUnitLabel
@@ -69,11 +71,11 @@ fun summaryState(
     val separator = stringResource(Res.string.decimal_separator).first()
     val thousands = stringResource(Res.string.thousands_separator)
     val unit = LocalWeightUnit.current
-    val known = workout.items.mapNotNull { item ->
-        val entry = library.byId(item.exerciseId) ?: return@mapNotNull null
-        entry to item
+    val unknownName = stringResource(Res.string.unknown_exercise)
+    val entries = workout.items.map { item ->
+        library.display(item.exerciseId, language, unknownName) to item
     }
-    val results = known.map { (entry, item) ->
+    val results = entries.map { (entry, item) ->
         ExerciseResult(
             exerciseId = item.exerciseId,
             kind = entry.kind,
@@ -96,20 +98,20 @@ fun summaryState(
     } else {
         null
     }
-    val figureEntries = known.filter { (_, item) -> item.sets.isNotEmpty() }
-    val rows = known.mapNotNull { (entry, item) ->
+    val figureEntries = entries.filter { (_, item) -> item.sets.isNotEmpty() }
+    val rows = entries.mapNotNull { (entry, item) ->
         if (item.sets.isEmpty()) return@mapNotNull null
         val activity = entry.section == CatalogSection.ACTIVITY
         val result = resultText(entry.kind, item.sets, activity)
             .ifEmpty { stringResource(Res.string.log_warm_up) }
         SummaryRow(
             id = item.id,
-            name = entry.name(language),
+            name = entry.name,
             result = result,
         )
     }
-    val recordLines = bestRecords.mapNotNull { record ->
-        val name = library.byId(record.exerciseId)?.name(language) ?: return@mapNotNull null
+    val recordLines = bestRecords.map { record ->
+        val name = library.byId(record.exerciseId)?.name(language) ?: unknownName
         val current = recordValue(record, record.value, withUnit = true, separator, unit)
         val previous = recordValue(record, record.previous, withUnit = false, separator, unit)
         stringResource(Res.string.summary_record, name, current, previous)

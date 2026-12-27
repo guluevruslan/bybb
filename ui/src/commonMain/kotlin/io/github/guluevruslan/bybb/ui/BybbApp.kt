@@ -238,6 +238,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.settings_weight_unit
 import io.github.guluevruslan.bybb.ui.generated.resources.start_workout_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.summary_note_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
+import io.github.guluevruslan.bybb.ui.generated.resources.unknown_exercise
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_cancelled
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_note_title
 import io.github.guluevruslan.bybb.ui.components.AppSection
@@ -272,11 +273,13 @@ import io.github.guluevruslan.bybb.ui.menu.MenuHost
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemSheet
 import io.github.guluevruslan.bybb.ui.item.catalogDetails
+import io.github.guluevruslan.bybb.ui.item.display
 import io.github.guluevruslan.bybb.ui.item.itemDetails
 import io.github.guluevruslan.bybb.ui.item.itemKind
 import io.github.guluevruslan.bybb.ui.item.muscleGroupLabel
 import io.github.guluevruslan.bybb.ui.item.newItemDraft
 import io.github.guluevruslan.bybb.ui.item.toDraft
+import io.github.guluevruslan.bybb.ui.item.toDraftOrUnknown
 import io.github.guluevruslan.bybb.ui.item.toProgramItem
 import io.github.guluevruslan.bybb.ui.item.withDraft
 import io.github.guluevruslan.bybb.ui.item.withDrafts
@@ -2364,15 +2367,16 @@ fun BybbApp(
 
                     AppScreen.NewProgram -> {
                         val chosenSchedule = state.schedule.toSchedule()
+                        val unknownName = stringResource(Res.string.unknown_exercise)
                         val formState = NewProgramState(
                             name = state.name,
                             color = state.color,
                             scheduleText = if (chosenSchedule != null) scheduleText(chosenSchedule) else null,
-                            items = state.items.mapNotNull { draft ->
-                                val entry = library.byId(draft.exerciseId) ?: return@mapNotNull null
+                            items = state.items.map { draft ->
+                                val entry = library.display(draft.exerciseId, localeLanguage, unknownName)
                                 NewProgramItem(
                                     id = draft.exerciseId,
-                                    name = entry.name(localeLanguage),
+                                    name = entry.name,
                                     details = itemDetails(draft),
                                     move = figureMove(entry.move),
                                 )
@@ -2451,19 +2455,25 @@ fun BybbApp(
 
                     AppScreen.EditProgram -> {
                         if (program != null) {
+                            val unknownName = stringResource(Res.string.unknown_exercise)
                             val editState = EditProgramState(
                                 name = state.name,
                                 color = state.color,
                                 move = programFigure(
                                     null,
                                     state.items.map { draft ->
-                                        library.byId(draft.exerciseId)?.let { figureMove(it.move) }
+                                        library.display(draft.exerciseId, localeLanguage, unknownName)
+                                            .let { figureMove(it.move) }
                                     },
                                     whenEmpty = FigureMove.PRESS,
                                 ),
-                                items = state.items.mapNotNull { draft ->
-                                    val entry = library.byId(draft.exerciseId) ?: return@mapNotNull null
-                                    ReorderItem(id = draft.exerciseId, name = entry.name(localeLanguage))
+                                items = state.items.map { draft ->
+                                    val entry = library.display(draft.exerciseId, localeLanguage, unknownName)
+                                    ReorderItem(
+                                        id = draft.exerciseId,
+                                        name = entry.name,
+                                        removable = entry.known,
+                                    )
                                 },
                                 colorSheet = state.colorSheet,
                                 notifyDuring = state.notifyDuring,
@@ -2548,8 +2558,8 @@ fun BybbApp(
                                     state.openEditProgram(
                                         name = program.name,
                                         color = program.color,
-                                        items = program.items.mapNotNull {
-                                            it.toDraft(library, separator, weightUnit)
+                                        items = program.items.map {
+                                            it.toDraftOrUnknown(library, separator, weightUnit)
                                         },
                                         notifyDuring = program.notifyDuring,
                                         figure = program.figure,
@@ -5165,17 +5175,17 @@ private fun AppProgram(
     var busy by remember { mutableStateOf(false) }
     val separator = stringResource(Res.string.decimal_separator).first()
     val weightUnit = LocalWeightUnit.current
-    val known = program.items.mapNotNull { item ->
-        val entry = library.byId(item.exerciseId) ?: return@mapNotNull null
-        entry to item
+    val unknownName = stringResource(Res.string.unknown_exercise)
+    val known = program.items.map { item ->
+        library.display(item.exerciseId, localeLanguage, unknownName) to item
     }
     val exercises = known.count { it.first.section == CatalogSection.EXERCISE }
     val activities = known.count { it.first.section == CatalogSection.ACTIVITY }
-    val screenItems = known.mapNotNull { (entry, item) ->
-        val draft = item.toDraft(library, separator, weightUnit) ?: return@mapNotNull null
+    val screenItems = known.map { (entry, item) ->
+        val draft = item.toDraftOrUnknown(library, separator, weightUnit)
         NewProgramItem(
             id = item.exerciseId,
-            name = entry.name(localeLanguage),
+            name = entry.name,
             details = itemDetails(draft),
             move = figureMove(entry.move),
         )

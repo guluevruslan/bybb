@@ -55,9 +55,9 @@ class BestSetsTest {
             ExerciseEntity(
                 id = id,
                 name = id,
-                section = section,
-                muscleGroup = if (section == CatalogSection.ACTIVITY) null else MuscleGroup.LEGS,
-                kind = kind,
+                sectionText = section.name,
+                muscleGroupText = if (section == CatalogSection.ACTIVITY) null else MuscleGroup.LEGS.name,
+                kindText = kind.name,
             ),
         )
     }

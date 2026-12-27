@@ -122,16 +122,17 @@ class WorkoutMappingTest {
         assertEquals("Спина и ноги", state.name)
         assertEquals(startedAt, state.startedAt)
         assertEquals(1, state.done)
-        assertEquals(6, state.total)
+        assertEquals(7, state.total)
         assertTrue(state.canFinish)
         assertEquals(
-            listOf("done", "current", "started", "pending-last", "pending-new", "activity"),
+            listOf("done", "current", "started", "pending-last", "pending-new", "activity", "unknown"),
             state.rows.map { it.id },
         )
         assertEquals(
             listOf(
                 WorkoutRowStatus.DONE,
                 WorkoutRowStatus.CURRENT,
+                WorkoutRowStatus.PENDING,
                 WorkoutRowStatus.PENDING,
                 WorkoutRowStatus.PENDING,
                 WorkoutRowStatus.PENDING,
@@ -147,11 +148,20 @@ class WorkoutMappingTest {
                 "Прошлый раз 60×8",
                 "Ещё не было",
                 "План: 30 минут",
+                "10×1, идёт подход 2",
             ),
             state.rows.map { it.details },
         )
         assertEquals(
-            listOf("Тяга штанги в наклоне", "Приседание со штангой", "Жим лёжа", "Жим лёжа", "Сгибание рук с гантелями", "Йога"),
+            listOf(
+                "Тяга штанги в наклоне",
+                "Приседание со штангой",
+                "Жим лёжа",
+                "Жим лёжа",
+                "Сгибание рук с гантелями",
+                "Йога",
+                "Неизвестное упражнение",
+            ),
             state.rows.map { it.name },
         )
     }
@@ -305,7 +315,7 @@ class WorkoutMappingTest {
     }
 
     @Test
-    fun unknownOnlyWorkoutHasNothingToFinish() {
+    fun unknownExerciseIsShownWithItsSetsAndCanFinish() {
         val state = map(
             workout(
                 listOf(
@@ -314,10 +324,12 @@ class WorkoutMappingTest {
             ),
             ru,
         )
-        assertEquals(0, state.total)
+        assertEquals(1, state.total)
         assertEquals(0, state.done)
-        assertTrue(state.rows.isEmpty())
-        assertFalse(state.canFinish)
+        assertEquals(listOf("unknown"), state.rows.map { it.id })
+        assertEquals(listOf("Неизвестное упражнение"), state.rows.map { it.name })
+        assertEquals(listOf("60×8, идёт подход 2"), state.rows.map { it.details })
+        assertTrue(state.canFinish)
     }
 
     @Test

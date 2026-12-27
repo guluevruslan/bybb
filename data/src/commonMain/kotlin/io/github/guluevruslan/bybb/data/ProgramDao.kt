@@ -138,16 +138,16 @@ interface ProgramDao {
         val newWeekdays = weekdays.map { it.weekday }.toSet()
         val oldMonthDays = monthDaysNow(id).map { it.monthDay }.toSet()
         val newMonthDays = monthDays.map { it.monthDay }.toSet()
-        val samePlannedDays = existing.repeatKind == repeatKind &&
+        val samePlannedDays = existing.repeatKindText == repeatKind?.name &&
             existing.everyDays == everyDays &&
             oldWeekdays == newWeekdays &&
             oldMonthDays == newMonthDays
         update(
             existing.copy(
-                repeatKind = repeatKind,
+                repeatKindText = repeatKind?.name,
                 everyDays = everyDays,
                 startMinutes = startMinutes,
-                reminderKind = reminderKind,
+                reminderKindText = reminderKind?.name,
                 reminderBeforeMinutes = reminderBeforeMinutes,
                 reminderAtMinutes = reminderAtMinutes,
             ),

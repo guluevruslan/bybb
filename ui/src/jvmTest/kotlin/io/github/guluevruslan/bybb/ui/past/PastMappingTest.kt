@@ -121,7 +121,7 @@ class PastMappingTest {
         assertEquals("Длительность", state.durationTitle)
         assertEquals("61 минута", state.durationText)
         assertEquals(
-            listOf("i-row", "i-pullup", "i-yoga", "i-stretch"),
+            listOf("i-row", "i-pullup", "i-yoga", "i-stretch", "i-missing"),
             state.items.map { it.itemId },
         )
         val row = state.items[0]
@@ -169,6 +169,19 @@ class PastMappingTest {
         assertTrue(stretch.addSet)
         assertEquals("Время", stretch.addText)
         assertEquals("Растяжка: добавить время", stretch.addDescription)
+
+        val unknown = state.items[4]
+        assertEquals("Неизвестное упражнение", unknown.name)
+        assertEquals("missing", unknown.exerciseId)
+        assertFalse(unknown.activity)
+        assertTrue(unknown.addSet)
+        assertEquals("Подход", unknown.addText)
+        assertEquals("Неизвестное упражнение: добавить подход", unknown.addDescription)
+        assertEquals(listOf("10×5"), unknown.sets.map { it.text })
+        assertEquals(
+            listOf("Неизвестное упражнение, подход 1: исправить"),
+            unknown.sets.map { it.description },
+        )
     }
 
     @Test

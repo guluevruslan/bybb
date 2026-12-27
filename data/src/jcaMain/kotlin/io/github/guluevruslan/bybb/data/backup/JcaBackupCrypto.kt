@@ -2,6 +2,7 @@ package io.github.guluevruslan.bybb.data.backup
 
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
+import java.text.Normalizer
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
@@ -16,7 +17,8 @@ class JcaBackupCrypto : BackupCrypto {
         ByteArray(size).also { random.nextBytes(it) }
 
     override fun deriveKey(password: String, salt: ByteArray, iterations: Int): ByteArray {
-        val spec = PBEKeySpec(password.toCharArray(), salt, iterations, KEY_BITS)
+        val normalized = Normalizer.normalize(password, Normalizer.Form.NFC)
+        val spec = PBEKeySpec(normalized.toCharArray(), salt, iterations, KEY_BITS)
         try {
             return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
                 .generateSecret(spec)

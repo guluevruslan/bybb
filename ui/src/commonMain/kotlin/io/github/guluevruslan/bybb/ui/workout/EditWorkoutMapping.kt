@@ -10,11 +10,14 @@ import io.github.guluevruslan.bybb.ui.components.ReorderItem
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.minutes_count
 import io.github.guluevruslan.bybb.ui.generated.resources.sets_count
+import io.github.guluevruslan.bybb.ui.generated.resources.unknown_exercise
 import io.github.guluevruslan.bybb.ui.home.figureMove
+import io.github.guluevruslan.bybb.ui.item.display
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 data class EditWorkoutState(
     val name: String,
@@ -38,6 +41,7 @@ fun editWorkoutState(
     zone: TimeZone = TimeZone.currentSystemDefault(),
 ): EditWorkoutState {
     val stored = workout.items
+    val unknownName = stringResource(Res.string.unknown_exercise)
     val ordered = if (order == null) {
         stored
     } else {
@@ -45,8 +49,8 @@ fun editWorkoutState(
         val knownIds = known.map { it.id }.toSet()
         known + stored.filter { it.id !in knownIds }
     }
-    val items = ordered.mapNotNull { item ->
-        val entry = library.byId(item.exerciseId) ?: return@mapNotNull null
+    val items = ordered.map { item ->
+        val entry = library.display(item.exerciseId, language, unknownName)
         val sets = effectiveEditSets(item, pendingSets[item.id].orEmpty(), hiddenSetIds)
         val activity = entry.section == CatalogSection.ACTIVITY
         val details = when {
@@ -60,7 +64,7 @@ fun editWorkoutState(
         }
         ReorderItem(
             id = item.id,
-            name = entry.name(language),
+            name = entry.name,
             details = details,
             move = figureMove(entry.move),
             removable = sets.isEmpty(),

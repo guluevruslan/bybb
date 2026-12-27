@@ -1,6 +1,5 @@
 package io.github.guluevruslan.bybb.data
 
-import androidx.room3.ColumnTypeConverters
 import androidx.room3.ConstructedBy
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
@@ -42,7 +41,6 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
     version = 1,
     exportSchema = true,
 )
-@ColumnTypeConverters(Converters::class)
 @ConstructedBy(BybbDatabaseConstructor::class)
 abstract class BybbDatabase : RoomDatabase() {
     abstract fun exerciseDao(): ExerciseDao

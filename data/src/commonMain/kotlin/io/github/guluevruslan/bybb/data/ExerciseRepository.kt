@@ -43,9 +43,9 @@ class ExerciseRepository(
             ExerciseEntity(
                 id = id,
                 name = name,
-                section = new.section,
-                muscleGroup = group,
-                kind = if (activity) SetKind.TIME else new.kind,
+                sectionText = new.section.name,
+                muscleGroupText = group?.name,
+                kindText = (if (activity) SetKind.TIME else new.kind).name,
                 figure = new.move,
                 color = new.color?.rgb,
             ),

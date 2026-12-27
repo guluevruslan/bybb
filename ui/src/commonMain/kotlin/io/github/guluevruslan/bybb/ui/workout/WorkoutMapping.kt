@@ -24,6 +24,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.minutes_count
 import io.github.guluevruslan.bybb.ui.generated.resources.plan_minutes
 import io.github.guluevruslan.bybb.ui.generated.resources.set_in_progress
 import io.github.guluevruslan.bybb.ui.generated.resources.status_never
+import io.github.guluevruslan.bybb.ui.generated.resources.unknown_exercise
 import io.github.guluevruslan.bybb.ui.generated.resources.warmup_in_progress
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_paused
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_timer_running
@@ -32,6 +33,7 @@ import io.github.guluevruslan.bybb.ui.activity.activityLogged
 import io.github.guluevruslan.bybb.ui.activity.activityUnloggedSeconds
 import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
+import io.github.guluevruslan.bybb.ui.item.display
 import io.github.guluevruslan.bybb.ui.item.itemKind
 import io.github.guluevruslan.bybb.ui.item.stepFields
 import kotlin.time.Clock
@@ -72,8 +74,9 @@ fun workoutState(
     now: () -> Instant = { Clock.System.now() },
 ): WorkoutState {
     val nowTime = now()
-    val known = workout.items.mapNotNull { item ->
-        val entry = library.byId(item.exerciseId) ?: return@mapNotNull null
+    val unknownName = stringResource(Res.string.unknown_exercise)
+    val known = workout.items.map { item ->
+        val entry = library.display(item.exerciseId, language, unknownName)
         Triple(entry, item, effectiveSets(item, pendingSets[item.id].orEmpty(), hiddenSetIds))
     }
     val timers = workout.items.mapNotNull { item -> item.timer?.let { item.id to it } }
@@ -104,7 +107,7 @@ fun workoutState(
         }
         WorkoutRow(
             id = item.id,
-            name = entry.name(language),
+            name = entry.name,
             details = rowDetails(item, sets, entry.kind, activity, nowTime),
             move = figureMove(entry.move),
             status = status,

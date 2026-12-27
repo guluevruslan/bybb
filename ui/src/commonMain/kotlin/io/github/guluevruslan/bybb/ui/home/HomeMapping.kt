@@ -1,6 +1,5 @@
 package io.github.guluevruslan.bybb.ui.home
 
-import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.schedule.nextDay
 import io.github.guluevruslan.bybb.core.schedule.timeOn
@@ -10,6 +9,8 @@ import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.core.figure.firstFigureMove as coreFirstFigureMove
 import io.github.guluevruslan.bybb.core.figure.programFigure
+import io.github.guluevruslan.bybb.ui.item.ExerciseDisplay
+import io.github.guluevruslan.bybb.ui.item.display
 import kotlinx.datetime.LocalDate
 
 fun figureMove(key: String?): FigureMove = FigureMove.byKey(key)
@@ -17,8 +18,8 @@ fun figureMove(key: String?): FigureMove = FigureMove.byKey(key)
 fun firstFigureMove(moves: List<FigureMove?>): FigureMove = coreFirstFigureMove(moves)
 
 private fun orderedRunningEntries(
-    known: List<Pair<CatalogExercise, WorkoutItem>>,
-): List<Pair<CatalogExercise, WorkoutItem>> =
+    known: List<Pair<ExerciseDisplay, WorkoutItem>>,
+): List<Pair<ExerciseDisplay, WorkoutItem>> =
     listOfNotNull(known.firstOrNull { (_, item) -> !item.done && item.sets.isNotEmpty() }) +
         known.filter { (_, item) -> !item.done } +
         known
@@ -32,9 +33,8 @@ fun homeState(
 ): HomeState = HomeState(
     today = today,
     running = running?.let { workout ->
-        val known = workout.items.mapNotNull { item ->
-            val entry = library.byId(item.exerciseId) ?: return@mapNotNull null
-            entry to item
+        val known = workout.items.map { item ->
+            library.display(item.exerciseId, "", "") to item
         }
         RunningWorkout(
             name = workout.name,
@@ -67,7 +67,7 @@ fun homeState(
             move = programFigure(
                 program.figure,
                 program.items.map { item ->
-                    library.byId(item.exerciseId)?.let { figureMove(it.move) }
+                    figureMove(library.display(item.exerciseId, "", "").move)
                 },
             ),
             status = status,

@@ -114,7 +114,7 @@ object BackupFormat {
         if (version > VERSION) return DecodeResult.TooNew
         if (version != VERSION) return DecodeResult.Damaged
         val flags = bytes[5].toInt() and 0xFF
-        if ((flags and FLAG_ENCRYPTED.inv()) != 0) return DecodeResult.Damaged
+        if ((flags and FLAG_ENCRYPTED.inv()) != 0) return DecodeResult.TooNew
         val encrypted = (flags and FLAG_ENCRYPTED) != 0
         val createdAt = bytes.getLong(6)
         val payloadLength = bytes.getLong(14)

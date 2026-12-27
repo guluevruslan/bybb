@@ -400,11 +400,15 @@ fun decodeRepeat(text: String): IntakeRepeat {
                 if (days.isEmpty()) IntakeRepeat.EveryDay else IntakeRepeat.Weekdays(days)
             }
             "EVERY_DAYS" -> IntakeRepeat.EveryDays(parts[1].toInt())
-            "BREAKS" -> IntakeRepeat.Breaks(
-                on = parts[1].toInt(),
-                off = parts[2].toInt(),
-                unit = PeriodUnit.valueOf(parts[3]),
-            )
+            "BREAKS" -> {
+                val unit = PeriodUnit.entries.firstOrNull { it.name == parts[3] }
+                    ?: return@runCatching IntakeRepeat.EveryDay
+                IntakeRepeat.Breaks(
+                    on = parts[1].toInt(),
+                    off = parts[2].toInt(),
+                    unit = unit,
+                )
+            }
             else -> IntakeRepeat.EveryDay
         }
     }.getOrDefault(IntakeRepeat.EveryDay)
@@ -423,7 +427,11 @@ fun decodeCourseEnd(text: String): CourseEnd? {
     return runCatching {
         when (parts[0]) {
             "NEVER" -> CourseEnd.Never
-            "LENGTH" -> CourseEnd.Length(parts[1].toInt(), PeriodUnit.valueOf(parts[2]))
+            "LENGTH" -> {
+                val unit = PeriodUnit.entries.firstOrNull { it.name == parts[2] }
+                    ?: return@runCatching null
+                CourseEnd.Length(parts[1].toInt(), unit)
+            }
             "UNTIL" -> CourseEnd.Until(LocalDate.parse(parts[1]))
             else -> null
         }

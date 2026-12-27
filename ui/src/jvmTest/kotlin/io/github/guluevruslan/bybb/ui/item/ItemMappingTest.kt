@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ItemMappingTest {
     private val library = ExerciseLibrary()
@@ -340,6 +341,20 @@ class ItemMappingTest {
         assertEquals(listOf(items[1]), items.without("row"))
         assertEquals(items, items.without("missing"))
         assertEquals(emptyList<ProgramItem>(), items.without("row").without("squat"))
+    }
+
+    @Test
+    fun unknownDraftRoundTripsAndKeepsStoredSettings() {
+        val stored = ProgramItem("id-ghost", "missing-a", 30, 1234, 15, 20)
+        val draft = stored.toDraftOrUnknown(library, ',')
+        assertEquals("missing-a", draft.exerciseId)
+        assertEquals(ItemKind.WEIGHT, draft.kind)
+        assertTrue(draft.preserveStored)
+        assertEquals(listOf(stored), listOf(stored).withDrafts(listOf(draft), library))
+        assertEquals(
+            listOf(stored),
+            listOf(stored).withDrafts(listOf(draft.copy(restSeconds = 999)), library),
+        )
     }
 
     private val own = CatalogExercise(

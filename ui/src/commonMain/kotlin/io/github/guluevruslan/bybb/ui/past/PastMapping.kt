@@ -27,7 +27,9 @@ import io.github.guluevruslan.bybb.ui.generated.resources.past_set_edit_descript
 import io.github.guluevruslan.bybb.ui.generated.resources.past_warm_up_edit_description
 import io.github.guluevruslan.bybb.ui.generated.resources.past_workout_duration
 import io.github.guluevruslan.bybb.ui.generated.resources.save
+import io.github.guluevruslan.bybb.ui.generated.resources.unknown_exercise
 import io.github.guluevruslan.bybb.ui.home.formatDate
+import io.github.guluevruslan.bybb.ui.item.display
 import io.github.guluevruslan.bybb.ui.log.LogDraft
 import io.github.guluevruslan.bybb.ui.workout.setText
 import kotlinx.datetime.LocalDate
@@ -114,10 +116,11 @@ fun editPastState(
     language: String,
     today: LocalDate,
 ): EditPastState {
-    val items = workout.items.mapNotNull { item ->
-        val entry = library.byId(item.exerciseId) ?: return@mapNotNull null
+    val unknownName = stringResource(Res.string.unknown_exercise)
+    val items = workout.items.map { item ->
+        val entry = library.display(item.exerciseId, language, unknownName)
         val activity = entry.section == CatalogSection.ACTIVITY
-        val name = entry.name(language)
+        val name = entry.name
         var working = 0
         val sets = item.sets.map { set ->
             val description = if (set.warmUp) {

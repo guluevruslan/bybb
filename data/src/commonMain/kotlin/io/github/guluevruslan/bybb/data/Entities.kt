@@ -1,7 +1,6 @@
 package io.github.guluevruslan.bybb.data
 
 import androidx.room3.ColumnInfo
-import androidx.room3.ColumnTypeConverter
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.Index
@@ -21,49 +20,38 @@ enum class ReminderKind {
     AT,
 }
 
-object Converters {
-    @ColumnTypeConverter
-    fun catalogSectionToString(value: CatalogSection): String = value.name
+/** Fallback muscle group for an unknown stored value: the picker can show every group. */
+internal val MUSCLE_GROUP_FALLBACK: MuscleGroup = MuscleGroup.BACK
 
-    @ColumnTypeConverter
-    fun stringToCatalogSection(value: String): CatalogSection = CatalogSection.valueOf(value)
+internal inline fun <reified T : Enum<T>> enumOrNull(name: String): T? =
+    enumValues<T>().firstOrNull { it.name == name }
 
-    @ColumnTypeConverter
-    fun muscleGroupToString(value: MuscleGroup): String = value.name
-
-    @ColumnTypeConverter
-    fun stringToMuscleGroup(value: String): MuscleGroup = MuscleGroup.valueOf(value)
-
-    @ColumnTypeConverter
-    fun setKindToString(value: SetKind): String = value.name
-
-    @ColumnTypeConverter
-    fun stringToSetKind(value: String): SetKind = SetKind.valueOf(value)
-
-    @ColumnTypeConverter
-    fun repeatKindToString(value: RepeatKind): String = value.name
-
-    @ColumnTypeConverter
-    fun stringToRepeatKind(value: String): RepeatKind = RepeatKind.valueOf(value)
-
-    @ColumnTypeConverter
-    fun reminderKindToString(value: ReminderKind): String = value.name
-
-    @ColumnTypeConverter
-    fun stringToReminderKind(value: String): ReminderKind = ReminderKind.valueOf(value)
-}
-
+/**
+ * Stored text of the exercise columns is kept as is. An unknown stored value reads as
+ * a safe fallback in the computed properties and is never overwritten by reading.
+ */
 @Entity(tableName = "exercise")
 data class ExerciseEntity(
     @PrimaryKey val id: String,
     val name: String,
-    val section: CatalogSection,
-    @ColumnInfo(name = "muscle_group") val muscleGroup: MuscleGroup? = null,
-    val kind: SetKind? = null,
+    @ColumnInfo(name = "section") val sectionText: String,
+    @ColumnInfo(name = "muscle_group") val muscleGroupText: String? = null,
+    @ColumnInfo(name = "kind") val kindText: String? = null,
     val figure: String? = null,
     val color: Int? = null,
     val archived: Boolean = false,
-)
+) {
+    val section: CatalogSection
+        get() = enumOrNull<CatalogSection>(sectionText) ?: CatalogSection.EXERCISE
+
+    /** An unknown stored group reads as a group the picker can show. */
+    val muscleGroup: MuscleGroup?
+        get() = muscleGroupText?.let { enumOrNull<MuscleGroup>(it) ?: MUSCLE_GROUP_FALLBACK }
+
+    /** An unknown stored kind reads as weight and reps. */
+    val kind: SetKind?
+        get() = kindText?.let { enumOrNull<SetKind>(it) ?: SetKind.WEIGHT_REPS }
+}
 
 @Entity(tableName = "exercise_note")
 data class ExerciseNoteEntity(
@@ -77,15 +65,23 @@ data class ProgramEntity(
     val name: String,
     val color: Int,
     val position: Int,
-    @ColumnInfo(name = "repeat_kind") val repeatKind: RepeatKind? = null,
+    @ColumnInfo(name = "repeat_kind") val repeatKindText: String? = null,
     @ColumnInfo(name = "every_days") val everyDays: Int? = null,
     @ColumnInfo(name = "start_minutes") val startMinutes: Int? = null,
-    @ColumnInfo(name = "reminder_kind") val reminderKind: ReminderKind? = null,
+    @ColumnInfo(name = "reminder_kind") val reminderKindText: String? = null,
     @ColumnInfo(name = "reminder_before_minutes") val reminderBeforeMinutes: Int? = null,
     @ColumnInfo(name = "reminder_at_minutes") val reminderAtMinutes: Int? = null,
     @ColumnInfo(name = "notify_during") val notifyDuring: Boolean? = null,
     val figure: String? = null,
-)
+) {
+    /** An unknown stored repeat kind reads as no repeat, so the program has no schedule. */
+    val repeatKind: RepeatKind?
+        get() = repeatKindText?.let { enumOrNull<RepeatKind>(it) }
+
+    /** An unknown stored reminder kind reads as no reminder. */
+    val reminderKind: ReminderKind?
+        get() = reminderKindText?.let { enumOrNull<ReminderKind>(it) }
+}
 
 @Entity(
     tableName = "program_weekday",

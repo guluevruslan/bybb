@@ -1500,6 +1500,8 @@ class PastEditAppTest {
         h.openEdit()
         assertTrue(h.scene.nodes().any { it.text() == "Тяга штанги в наклоне" })
         h.nodeByDescription("Тяга штанги в наклоне, подход 1: исправить")
+        assertTrue(h.scene.nodes().any { it.text() == "Неизвестное упражнение" })
+        h.nodeByDescription("Неизвестное упражнение, подход 1: исправить")
         assertTrue(h.scene.nodes().none { it.text() == "missing" })
         assertEquals("61 минута", h.nodeContaining("Длительность").text().substringAfter("Длительность "))
     }
