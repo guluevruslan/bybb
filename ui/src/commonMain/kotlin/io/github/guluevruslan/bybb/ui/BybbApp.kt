@@ -26,7 +26,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -104,11 +103,9 @@ import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.InfoSheet
 import io.github.guluevruslan.bybb.ui.components.MenuAction
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
-import io.github.guluevruslan.bybb.ui.components.ReorderItem
 import io.github.guluevruslan.bybb.ui.components.TextSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheetKind
-import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_program
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_workout
@@ -131,13 +128,9 @@ import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout_questio
 import io.github.guluevruslan.bybb.ui.generated.resources.card_activities
 import io.github.guluevruslan.bybb.ui.generated.resources.card_exercises
 import io.github.guluevruslan.bybb.ui.generated.resources.card_note_placeholder
-import io.github.guluevruslan.bybb.ui.generated.resources.copy_name
 import io.github.guluevruslan.bybb.ui.generated.resources.daily_workout_limit
 import io.github.guluevruslan.bybb.ui.generated.resources.decimal_separator
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_confirm
-import io.github.guluevruslan.bybb.ui.generated.resources.delete_program
-import io.github.guluevruslan.bybb.ui.generated.resources.delete_program_note
-import io.github.guluevruslan.bybb.ui.generated.resources.delete_program_question
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_workout_note
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_workout_question
@@ -157,9 +150,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.feedback_no_mail
 import io.github.guluevruslan.bybb.ui.generated.resources.food_title
 import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.generated.resources.log_note
-import io.github.guluevruslan.bybb.ui.generated.resources.make_copy
 import io.github.guluevruslan.bybb.ui.generated.resources.menu
-import io.github.guluevruslan.bybb.ui.generated.resources.menu_program_title
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_supplements
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_finished_workout_title
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_workout_title
@@ -180,7 +171,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.settings_lock_no_scree
 import io.github.guluevruslan.bybb.ui.generated.resources.start_workout_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.summary_note_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
-import io.github.guluevruslan.bybb.ui.generated.resources.unknown_exercise
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_cancelled
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_note_title
 import io.github.guluevruslan.bybb.ui.components.AppSection
@@ -215,13 +205,11 @@ import io.github.guluevruslan.bybb.ui.menu.MenuHost
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemSheet
 import io.github.guluevruslan.bybb.ui.item.catalogDetails
-import io.github.guluevruslan.bybb.ui.item.display
 import io.github.guluevruslan.bybb.ui.item.itemDetails
 import io.github.guluevruslan.bybb.ui.item.itemKind
 import io.github.guluevruslan.bybb.ui.item.muscleGroupLabel
 import io.github.guluevruslan.bybb.ui.item.newItemDraft
 import io.github.guluevruslan.bybb.ui.item.toDraft
-import io.github.guluevruslan.bybb.ui.item.toDraftOrUnknown
 import io.github.guluevruslan.bybb.ui.item.toProgramItem
 import io.github.guluevruslan.bybb.ui.item.withDraft
 import io.github.guluevruslan.bybb.ui.item.withDrafts
@@ -246,20 +234,9 @@ import io.github.guluevruslan.bybb.ui.past.normalizedSetValues
 import io.github.guluevruslan.bybb.ui.picker.PickerHost
 import io.github.guluevruslan.bybb.ui.picker.PickerOwner
 import io.github.guluevruslan.bybb.ui.own.OwnExerciseScreen
-import io.github.guluevruslan.bybb.ui.program.EditProgramScreen
-import io.github.guluevruslan.bybb.ui.program.EditProgramState
-import io.github.guluevruslan.bybb.ui.program.NewProgramItem
-import io.github.guluevruslan.bybb.ui.program.NewProgramScreen
-import io.github.guluevruslan.bybb.ui.program.NewProgramState
-import io.github.guluevruslan.bybb.ui.program.ProgramScreen
-import io.github.guluevruslan.bybb.ui.program.ProgramStart
-import io.github.guluevruslan.bybb.ui.program.ProgramState
-import io.github.guluevruslan.bybb.ui.program.countText
-import io.github.guluevruslan.bybb.ui.program.scheduleText
+import io.github.guluevruslan.bybb.ui.program.ProgramPages
 import io.github.guluevruslan.bybb.ui.schedule.ReminderChoice
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
-import io.github.guluevruslan.bybb.ui.schedule.ScheduleScreen
-import io.github.guluevruslan.bybb.ui.schedule.toDraft
 import io.github.guluevruslan.bybb.ui.settings.SettingsPages
 import io.github.guluevruslan.bybb.ui.settings.SettingsSheetsHost
 import io.github.guluevruslan.bybb.ui.summary.SummaryScreen
@@ -1569,6 +1546,86 @@ fun BybbApp(
                     ),
             ) {
             if (programList != null && library != null && workoutReady) {
+                fun createProgram() {
+                    if (!creating) {
+                        creating = true
+                        val draftId = state.draftId
+                        val draft = NewProgram(
+                            name = state.name.trim(),
+                            color = state.color,
+                            schedule = state.schedule.toSchedule(),
+                            items = state.items.map { it.toProgramItem() },
+                            notifyDuring = state.notifyDuring,
+                            figure = state.figure,
+                        )
+                        scope.launch {
+                            try {
+                                val newId = actions.create(draft)
+                                state.finishNewProgram(draftId, newId)
+                                if (state.programId == newId) markPending(newId)
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (_: Exception) {
+                                showMessage(saveFailed)
+                            } finally {
+                                creating = false
+                            }
+                        }
+                    }
+                }
+
+                fun saveProgram(program: Program) {
+                    if (!savingEdit) {
+                        savingEdit = true
+                        val draftId = state.draftId
+                        val id = program.id
+                        val name = state.name.trim()
+                        val color = state.color
+                        val drafts = state.items
+                        val notifyDuring = state.notifyDuring
+                        val figure = state.figure
+                        scope.launch {
+                            try {
+                                writes.withLock {
+                                    actions.change(id, name, color) { it.withDrafts(drafts, library) }
+                                    actions.setFigure(id, figure)
+                                    actions.setNotifyDuring(id, notifyDuring)
+                                }
+                                state.finishEditProgram(draftId)
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (_: Exception) {
+                                showMessage(saveChangesFailed)
+                            } finally {
+                                savingEdit = false
+                            }
+                        }
+                    }
+                }
+
+                fun saveSchedule(program: Program) {
+                    if (!savingSchedule) {
+                        savingSchedule = true
+                        val token = state.scheduleId
+                        val id = program.id
+                        val schedule = state.scheduleEdit.toSchedule()
+                        scope.launch {
+                            try {
+                                writes.withLock {
+                                    actions.setSchedule(id, schedule)
+                                }
+                                state.finishSchedule(token)
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (_: Exception) {
+                                showMessage(saveChangesFailed)
+                            } finally {
+                                savingSchedule = false
+                            }
+                        }
+                    }
+                }
+
                 Box(
                     modifier = Modifier.fillMaxSize().hiddenWhen(state.info != null),
                 ) {
@@ -1830,211 +1887,33 @@ fun BybbApp(
                         )
                     }
 
-                    AppScreen.NewProgram -> {
-                        val chosenSchedule = state.schedule.toSchedule()
-                        val unknownName = stringResource(Res.string.unknown_exercise)
-                        val formState = NewProgramState(
-                            name = state.name,
-                            color = state.color,
-                            scheduleText = if (chosenSchedule != null) scheduleText(chosenSchedule) else null,
-                            items = state.items.map { draft ->
-                                val entry = library.display(draft.exerciseId, localeLanguage, unknownName)
-                                NewProgramItem(
-                                    id = draft.exerciseId,
-                                    name = entry.name,
-                                    details = itemDetails(draft),
-                                    move = figureMove(entry.move),
-                                )
-                            },
-                            colorSheet = state.colorSheet,
-                            figure = state.figure,
-                            pictureOpen = state.pictureOpen,
-                        )
-                        NewProgramScreen(
-                            state = formState,
-                            onBack = state::back,
-                            onName = { state.name = it },
-                            onColor = { state.color = it },
-                            onColorSheet = { open ->
-                                if (open) focusManager.clearFocus()
-                                state.colorSheet = open
-                            },
-                            onPictureOpen = { open ->
-                                if (open) focusManager.clearFocus()
-                                state.pictureOpen = open
-                            },
-                            onFigure = { state.figure = it },
-                            onSchedule = {
-                                focusManager.clearFocus()
-                                state.openSchedule(state.schedule)
-                            },
-                            onMove = state::moveItem,
-                            onAddItem = {
-                                focusManager.clearFocus()
-                                state.openPicker()
-                            },
-                            onItem = { exerciseId ->
-                                focusManager.clearFocus()
-                                state.openItem(exerciseId)
-                            },
-                            onCreate = {
-                                focusManager.clearFocus()
-                                if (!creating) {
-                                    creating = true
-                                    val draftId = state.draftId
-                                    val draft = NewProgram(
-                                        name = state.name.trim(),
-                                        color = state.color,
-                                        schedule = state.schedule.toSchedule(),
-                                        items = state.items.map { it.toProgramItem() },
-                                        notifyDuring = state.notifyDuring,
-                                        figure = state.figure,
-                                    )
-                                    scope.launch {
-                                        try {
-                                            val newId = actions.create(draft)
-                                            state.finishNewProgram(draftId, newId)
-                                            if (state.programId == newId) markPending(newId)
-                                        } catch (error: CancellationException) {
-                                            throw error
-                                        } catch (_: Exception) {
-                                            showMessage(saveFailed)
-                                        } finally {
-                                            creating = false
-                                        }
-                                    }
-                                }
-                            },
-                            notifyDuring = state.notifyDuring,
-                            notifications = shownNotifications,
+                    AppScreen.NewProgram,
+                    AppScreen.EditProgram,
+                    AppScreen.Program,
+                    AppScreen.Schedule -> {
+                        ProgramPages(
+                            state = state,
+                            program = program,
+                            actions = actions,
+                            library = library,
+                            localeLanguage = localeLanguage,
+                            weightUnit = weightUnit,
+                            workout = currentWorkout,
+                            saveChangesFailed = saveChangesFailed,
+                            shownNotifications = shownNotifications,
                             notificationsEnabled = notificationsEnabled,
+                            focusManager = focusManager,
+                            scope = scope,
+                            onPending = markPending,
+                            onCreate = ::createProgram,
+                            onSave = ::saveProgram,
+                            onSaveSchedule = ::saveSchedule,
                             onNotifyDuring = ::changeNotifyDuring,
-                            onOpenNotificationSettings = state::openSettingsNotifications,
-                            modifier = Modifier.hiddenWhen(state.sheet != null || state.notificationsSheet),
+                            onChangeScheduleDraft = ::changeScheduleDraft,
+                            onStart = ::startWorkout,
+                            onRemoveItem = ::removeItem,
+                            onMessage = showMessage,
                         )
-                    }
-
-                    AppScreen.EditProgram -> {
-                        if (program != null) {
-                            val unknownName = stringResource(Res.string.unknown_exercise)
-                            val editState = EditProgramState(
-                                name = state.name,
-                                color = state.color,
-                                move = programFigure(
-                                    null,
-                                    state.items.map { draft ->
-                                        library.display(draft.exerciseId, localeLanguage, unknownName)
-                                            .let { figureMove(it.move) }
-                                    },
-                                    whenEmpty = FigureMove.PRESS,
-                                ),
-                                items = state.items.map { draft ->
-                                    val entry = library.display(draft.exerciseId, localeLanguage, unknownName)
-                                    ReorderItem(
-                                        id = draft.exerciseId,
-                                        name = entry.name,
-                                        removable = entry.known,
-                                    )
-                                },
-                                colorSheet = state.colorSheet,
-                                notifyDuring = state.notifyDuring,
-                                figure = state.figure,
-                                pictureOpen = state.pictureOpen,
-                            )
-                            EditProgramScreen(
-                                state = editState,
-                                backTitle = program.name,
-                                onBack = state::back,
-                                onName = { state.name = it },
-                                onColor = { state.color = it },
-                                onColorSheet = { open ->
-                                    if (open) focusManager.clearFocus()
-                                    state.colorSheet = open
-                                },
-                                onPictureOpen = { open ->
-                                    if (open) focusManager.clearFocus()
-                                    state.pictureOpen = open
-                                },
-                                onFigure = { state.figure = it },
-                                onMove = state::moveItem,
-                                onRemove = state::removeItem,
-                                onAddItem = {
-                                    focusManager.clearFocus()
-                                    state.openPicker()
-                                },
-                                onSave = {
-                                    focusManager.clearFocus()
-                                    if (!savingEdit) {
-                                        savingEdit = true
-                                        val draftId = state.draftId
-                                        val id = program.id
-                                        val name = state.name.trim()
-                                        val color = state.color
-                                        val drafts = state.items
-                                        val notifyDuring = state.notifyDuring
-                                        val figure = state.figure
-                                        scope.launch {
-                                            try {
-                                                writes.withLock {
-                                                    actions.change(id, name, color) { it.withDrafts(drafts, library) }
-                                                    actions.setFigure(id, figure)
-                                                    actions.setNotifyDuring(id, notifyDuring)
-                                                }
-                                                state.finishEditProgram(draftId)
-                                            } catch (error: CancellationException) {
-                                                throw error
-                                            } catch (_: Exception) {
-                                                showMessage(saveChangesFailed)
-                                            } finally {
-                                                savingEdit = false
-                                            }
-                                        }
-                                    }
-                                },
-                                notifications = shownNotifications,
-                                notificationsEnabled = notificationsEnabled,
-                                onNotifyDuring = ::changeNotifyDuring,
-                                onOpenNotificationSettings = state::openSettingsNotifications,
-                                modifier = Modifier.hiddenWhen(state.sheet != null || state.notificationsSheet),
-                            )
-                        }
-                    }
-
-                    AppScreen.Program -> {
-                        if (program != null) {
-                            val separator = stringResource(Res.string.decimal_separator).first()
-                            AppProgram(
-                                state = state,
-                                program = program,
-                                actions = actions,
-                                library = library,
-                                localeLanguage = localeLanguage,
-                                saveChangesFailed = saveChangesFailed,
-                                onPending = markPending,
-                                onEdit = {
-                                    state.openEditProgram(
-                                        name = program.name,
-                                        color = program.color,
-                                        items = program.items.map {
-                                            it.toDraftOrUnknown(library, separator, weightUnit)
-                                        },
-                                        notifyDuring = program.notifyDuring,
-                                        figure = program.figure,
-                                    )
-                                },
-                                onSchedule = { state.openSchedule(program.schedule.toDraft()) },
-                                onStart = { startWorkout(program.id) },
-                                onResume = {
-                                    val running = currentWorkout
-                                    if (running != null) state.openWorkout(running.id)
-                                },
-                                onRemoveItem = ::removeItem,
-                                onMessage = showMessage,
-                                focusManager = focusManager,
-                                scope = scope,
-                                workout = currentWorkout,
-                            )
-                        }
                     }
 
                     AppScreen.Workout -> {
@@ -2935,67 +2814,6 @@ fun BybbApp(
                         }
                     }
 
-                    AppScreen.Schedule -> {
-                        if (state.scheduleForProgram) {
-                            if (program != null) {
-                                ScheduleScreen(
-                                    draft = state.scheduleEdit,
-                                    sheet = state.scheduleSheet,
-                                    backTitle = program.name,
-                                    programName = program.name,
-                                    onBack = state::back,
-                                    onDraft = ::changeScheduleDraft,
-                                    onSheet = { state.scheduleSheet = it },
-                                    showNotificationsNote =
-                                        !shownNotifications.workoutRemindersOn ||
-                                            !notificationsEnabled,
-                                    onOpenNotificationSettings =
-                                        state::openSettingsNotifications,
-                                    modifier = Modifier.hiddenWhen(state.notificationsSheet),
-                                    onSave = {
-                                        focusManager.clearFocus()
-                                        if (!savingSchedule) {
-                                            savingSchedule = true
-                                            val token = state.scheduleId
-                                            val id = program.id
-                                            val schedule = state.scheduleEdit.toSchedule()
-                                            scope.launch {
-                                                try {
-                                                    writes.withLock {
-                                                        actions.setSchedule(id, schedule)
-                                                    }
-                                                    state.finishSchedule(token)
-                                                } catch (error: CancellationException) {
-                                                    throw error
-                                                } catch (_: Exception) {
-                                                    showMessage(saveChangesFailed)
-                                                } finally {
-                                                    savingSchedule = false
-                                                }
-                                            }
-                                        }
-                                    },
-                                )
-                            }
-                        } else {
-                            ScheduleScreen(
-                                draft = state.scheduleEdit,
-                                sheet = state.scheduleSheet,
-                                backTitle = stringResource(Res.string.new_program),
-                                programName = state.name,
-                                onBack = state::back,
-                                onDraft = ::changeScheduleDraft,
-                                onSheet = { state.scheduleSheet = it },
-                                showNotificationsNote =
-                                    !shownNotifications.workoutRemindersOn ||
-                                        !notificationsEnabled,
-                                onOpenNotificationSettings = state::openSettingsNotifications,
-                                modifier = Modifier.hiddenWhen(state.notificationsSheet),
-                                onSave = state::saveSchedule,
-                            )
-                        }
-                    }
-
                     AppScreen.Card -> {
                         val entry = state.cardId?.let { library.byId(it) }
                         val workout = currentWorkout?.takeIf { it.id == state.workoutId }
@@ -3622,139 +3440,4 @@ private fun equipmentLabel(equipment: Equipment): String? = when (equipment) {
     Equipment.PULLUP_BAR -> stringResource(Res.string.equipment_pullup_bar)
     Equipment.AB_WHEEL -> stringResource(Res.string.equipment_ab_wheel)
     Equipment.NONE -> null
-}
-
-@Composable
-private fun AppProgram(
-    state: AppState,
-    program: Program,
-    actions: ProgramActions,
-    library: ExerciseLibrary,
-    localeLanguage: String,
-    saveChangesFailed: String,
-    onPending: (String) -> Unit,
-    onEdit: () -> Unit,
-    onSchedule: () -> Unit,
-    onStart: () -> Unit,
-    onResume: () -> Unit,
-    onRemoveItem: (String) -> Unit,
-    onMessage: (String) -> Unit,
-    focusManager: FocusManager,
-    scope: CoroutineScope,
-    workout: Workout?,
-) {
-    var busy by remember { mutableStateOf(false) }
-    val separator = stringResource(Res.string.decimal_separator).first()
-    val weightUnit = LocalWeightUnit.current
-    val unknownName = stringResource(Res.string.unknown_exercise)
-    val known = program.items.map { item ->
-        library.display(item.exerciseId, localeLanguage, unknownName) to item
-    }
-    val exercises = known.count { it.first.section == CatalogSection.EXERCISE }
-    val activities = known.count { it.first.section == CatalogSection.ACTIVITY }
-    val screenItems = known.map { (entry, item) ->
-        val draft = item.toDraftOrUnknown(library, separator, weightUnit)
-        NewProgramItem(
-            id = item.exerciseId,
-            name = entry.name,
-            details = itemDetails(draft),
-            move = figureMove(entry.move),
-        )
-    }
-    val start = when {
-        workout == null -> if (screenItems.isEmpty()) ProgramStart.EMPTY else ProgramStart.READY
-        workout.programId == program.id -> ProgramStart.RUNNING_THIS
-        else -> ProgramStart.RUNNING_OTHER
-    }
-    val programState = ProgramState(
-        name = program.name,
-        color = program.color,
-        countText = countText(exercises, activities),
-        scheduleText = scheduleText(program.schedule),
-        items = screenItems,
-        start = start,
-        runningName = workout?.name ?: "",
-    )
-    Box(modifier = Modifier.fillMaxSize()) {
-        ProgramScreen(
-            state = programState,
-            onBack = state::back,
-            onMenu = state::openProgramMenu,
-            onEdit = onEdit,
-            onSchedule = onSchedule,
-            onItem = { exerciseId ->
-                val item = program.items.firstOrNull { it.exerciseId == exerciseId }
-                val draft = item?.toDraft(library, separator, weightUnit)
-                if (draft != null) state.openSheet(draft, isNew = false)
-            },
-            onAddItem = {
-                focusManager.clearFocus()
-                state.openPicker()
-            },
-            onStart = onStart,
-            onResume = onResume,
-            modifier = Modifier.hiddenWhen(
-                state.sheet != null || state.menu != ProgramMenu.NONE ||
-                    state.notificationsSheet || state.repeatProgramId != null,
-            ),
-        )
-        if (state.menu != ProgramMenu.NONE) {
-            val menuTitle = stringResource(Res.string.menu_program_title, program.name)
-            val copyText = stringResource(Res.string.make_copy)
-            val copyName = stringResource(Res.string.copy_name, program.name)
-            val dangerText = stringResource(Res.string.delete_program)
-            val question = stringResource(Res.string.delete_program_question, program.name)
-            val note = stringResource(Res.string.delete_program_note)
-            val confirm = stringResource(Res.string.delete_confirm)
-            MenuSheet(
-                title = menuTitle,
-                actions = listOf(
-                    MenuAction(copyText) {
-                        if (!busy) {
-                            busy = true
-                            val id = program.id
-                            scope.launch {
-                                try {
-                                    val newId = actions.copy(id, copyName)
-                                    state.showCopy(id, newId)
-                                    if (state.programId == newId) onPending(newId)
-                                } catch (error: CancellationException) {
-                                    throw error
-                                } catch (_: Exception) {
-                                    onMessage(saveChangesFailed)
-                                } finally {
-                                    busy = false
-                                }
-                            }
-                        }
-                    },
-                ),
-                danger = dangerText,
-                question = question,
-                note = note,
-                confirm = confirm,
-                asking = state.menu == ProgramMenu.ASK_DELETE,
-                onAsk = state::askDelete,
-                onConfirm = {
-                    if (!busy) {
-                        busy = true
-                        val id = program.id
-                        scope.launch {
-                            try {
-                                actions.delete(id)
-                                state.leaveProgram(id)
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (_: Exception) {
-                                onMessage(saveChangesFailed)
-                            } finally {
-                                busy = false
-                            }
-                        }
-                    }
-                },
-                onClose = state::closeMenu,
-            )
-        }
-    }
 }
