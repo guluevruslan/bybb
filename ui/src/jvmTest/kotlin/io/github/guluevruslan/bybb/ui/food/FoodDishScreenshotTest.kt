@@ -119,26 +119,26 @@ class FoodDishScreenshotTest {
         EditorContent {
             FoodState().apply {
                 openOwnDish(null, "Жаркое")
-                showOwnPartSearch()
-                addOwnPart(
+                own.showPartSearch()
+                own.addPart(
                     ref = "beef-lean-raw",
                     title = "Говядина, сырая",
                     nutrients = Nutrients(1300, 208, 45, 0),
                     units = listOf(FoodUnit.GRAM),
                     language = "ru",
                 )
-                changeOwnPartAmount(0, "500")
-                showOwnPartSearch()
-                addOwnPart(
+                own.changePartAmount(0, "500")
+                own.showPartSearch()
+                own.addPart(
                     ref = "potato-raw",
                     title = "Картофель, сырой",
                     nutrients = Nutrients(770, 20, 1, 175),
                     units = listOf(FoodUnit.GRAM),
                     language = "ru",
                 )
-                changeOwnPartAmount(1, "400")
-                changeOwnWeight("3000")
-                changeOwnServings("8")
+                own.changePartAmount(1, "400")
+                own.changeWeight("3000")
+                own.changeServings("8")
             }
         }
     }

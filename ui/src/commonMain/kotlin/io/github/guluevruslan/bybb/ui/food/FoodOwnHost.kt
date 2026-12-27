@@ -50,7 +50,7 @@ internal fun FoodOwnHost(
     val scope = rememberCoroutineScope()
     val saveFailed = stringResource(Res.string.save_changes_failed)
     val sectionsLoaded = productsLoaded && dishesLoaded
-    val editor = state.own
+    val editor = state.own.editor
     val productBrands = remember(products) {
         products.mapNotNull { product ->
             product.brand?.trim()?.takeIf { it.isNotEmpty() }?.let { product.id to it }
@@ -94,9 +94,9 @@ internal fun FoodOwnHost(
             onRow = { row ->
                 when (row.kind) {
                     OwnKind.PRODUCT -> products.firstOrNull { it.id == row.id }
-                        ?.let { state.openOwnProductEdit(it, language) }
+                        ?.let { state.own.openProductEdit(it, language) }
                     OwnKind.DISH -> dishes.firstOrNull { it.id == row.id }
-                        ?.let { state.openOwnDishEdit(it, language, dishUnitsByRef) }
+                        ?.let { state.own.openDishEdit(it, language, dishUnitsByRef) }
                 }
             },
             onProduct = { name -> state.openOwnProduct(target = null, name = name) },
@@ -122,7 +122,7 @@ internal fun FoodOwnHost(
         ownSearchView(editor = editor, results = searchResults, language = language, resultsReady = true)
     }
     val productView = if (editor.kind == OwnKind.PRODUCT) {
-        val waitingDish = state.ownDish
+        val waitingDish = state.own.waitingDish
         remember(editor, language, waitingDish) { ownProductView(editor, language, waitingDish) }
     } else {
         null
@@ -140,7 +140,7 @@ internal fun FoodOwnHost(
     }
 
     fun saveOwn() {
-        val current = state.own ?: return
+        val current = state.own.editor ?: return
         if (!ready) return
         if (current.kind == OwnKind.PRODUCT) {
             val values = ownProductValues(current)
@@ -152,15 +152,15 @@ internal fun FoodOwnHost(
                     val target = current.target
                     val brandState = product.brand?.trim()?.takeIf { it.isNotEmpty() }
                     val displayName = foodDisplayName(product.name, brandState, language)
-                    if (state.ownDish != null) {
+                    if (state.own.waitingDish != null) {
                         val nutrients = requireNotNull(values.nutrients)
                         val id = current.editId ?: source.saveProduct(product).also { created ->
-                            state.ownProductCreated(created, product)
+                            state.own.productCreated(created, product)
                         }
-                        state.finishDishProduct(id, displayName, nutrients)
+                        state.own.finishDishProduct(id, displayName, nutrients)
                     } else if (current.editId == null) {
                         val id = source.saveProduct(product)
-                        state.ownProductCreated(id, product)
+                        state.own.productCreated(id, product)
                         if (target != null) {
                             source.addItem(
                                 target.day,
@@ -176,12 +176,12 @@ internal fun FoodOwnHost(
                             onMessage(addedToMealText(target.meal, displayName, FoodLimits.DEFAULT_AMOUNT, language))
                             state.changeAddQuery("")
                         }
-                        state.closeOwn()
+                        state.own.close()
                         if (target == null) state.mineCreated(OwnKind.PRODUCT)
                     } else if (target != null) {
                         if (ownDirty(current)) {
                             source.updateProduct(product, Recalculate.NOT, today)
-                            state.ownProductCreated(product.id, product)
+                            state.own.productCreated(product.id, product)
                         }
                         source.addItem(
                             target.day,
@@ -196,17 +196,17 @@ internal fun FoodOwnHost(
                         )
                         onMessage(addedToMealText(target.meal, displayName, FoodLimits.DEFAULT_AMOUNT, language))
                         state.changeAddQuery("")
-                        state.closeOwn()
+                        state.own.close()
                     } else if (!ownNutrientsChanged(current, values.nutrients)) {
                         source.updateProduct(product, Recalculate.NOT, today)
-                        state.closeOwn()
+                        state.own.close()
                     } else {
                         val counts = source.countEntries(current.editId, today)
                         if (counts.allTime <= 0) {
                             source.updateProduct(product, Recalculate.NOT, today)
-                            state.closeOwn()
+                            state.own.close()
                         } else {
-                            state.openRecalc(counts)
+                            state.own.openRecalc(counts)
                         }
                     }
                 } catch (error: CancellationException) {
@@ -228,7 +228,7 @@ internal fun FoodOwnHost(
                     val target = current.target
                     if (current.editId == null) {
                         val id = source.saveDish(dish)
-                        state.ownDishCreated(id, dish)
+                        state.own.dishCreated(id, dish)
                         if (target != null) {
                             val nutrients = requireNotNull(values.nutrients)
                             source.addItem(
@@ -259,12 +259,12 @@ internal fun FoodOwnHost(
                             )
                             state.changeAddQuery("")
                         }
-                        state.closeOwn()
+                        state.own.close()
                         if (target == null) state.mineCreated(OwnKind.DISH)
                     } else if (target != null) {
                         if (ownDirty(current)) {
                             source.updateDish(dish, Recalculate.NOT, today)
-                            state.ownDishCreated(dish.id, dish)
+                            state.own.dishCreated(dish.id, dish)
                         }
                         val nutrients = requireNotNull(values.nutrients)
                         source.addItem(
@@ -294,17 +294,17 @@ internal fun FoodOwnHost(
                             ),
                         )
                         state.changeAddQuery("")
-                        state.closeOwn()
+                        state.own.close()
                     } else if (!ownNutrientsChanged(current, values.nutrients)) {
                         source.updateDish(dish, Recalculate.NOT, today)
-                        state.closeOwn()
+                        state.own.close()
                     } else {
                         val counts = source.countEntries(current.editId, today)
                         if (counts.allTime <= 0) {
                             source.updateDish(dish, Recalculate.NOT, today)
-                            state.closeOwn()
+                            state.own.close()
                         } else {
-                            state.openRecalc(counts)
+                            state.own.openRecalc(counts)
                         }
                     }
                 } catch (error: CancellationException) {
@@ -319,7 +319,7 @@ internal fun FoodOwnHost(
     }
 
     fun confirmRecalc() {
-        val current = state.own ?: return
+        val current = state.own.editor ?: return
         val sheet = current.recalc ?: return
         if (!ready) return
         if (!state.beginWrite()) return
@@ -329,15 +329,15 @@ internal fun FoodOwnHost(
                     val values = ownProductValues(current)
                     if (values.canSave) {
                         source.updateProduct(ownProductFrom(current, values), sheet.choice, today)
-                        state.closeRecalc()
-                        state.closeOwn()
+                        state.own.closeRecalc()
+                        state.own.close()
                     }
                 } else {
                     val values = ownDishValues(current)
                     if (values.canSave) {
                         source.updateDish(ownDishFrom(current, values), sheet.choice, today)
-                        state.closeRecalc()
-                        state.closeOwn()
+                        state.own.closeRecalc()
+                        state.own.close()
                     }
                 }
             } catch (error: CancellationException) {
@@ -351,7 +351,7 @@ internal fun FoodOwnHost(
     }
 
     fun confirmDelete() {
-        val current = state.own ?: return
+        val current = state.own.editor ?: return
         val id = current.editId ?: return
         if (!ready) return
         if (!state.beginWrite()) return
@@ -361,8 +361,8 @@ internal fun FoodOwnHost(
                     OwnKind.PRODUCT -> source.archiveProduct(id)
                     OwnKind.DISH -> source.archiveDish(id)
                 }
-                state.cancelOwnDelete()
-                state.closeOwn()
+                state.own.cancelDelete()
+                state.own.close()
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -386,39 +386,39 @@ internal fun FoodOwnHost(
                 FoodProductScreen(
                     view = productView,
                     onBack = { state.back() },
-                    onName = state::changeOwnName,
-                    onBrand = state::changeOwnBrand,
-                    onKcal = state::changeOwnKcal,
-                    onKcalStep = { direction -> state.stepOwnKcal(direction, language) },
-                    onProtein = state::changeOwnProtein,
-                    onProteinStep = { direction -> state.stepOwnProtein(direction, language) },
-                    onFat = state::changeOwnFat,
-                    onFatStep = { direction -> state.stepOwnFat(direction, language) },
-                    onCarbs = state::changeOwnCarbs,
-                    onCarbsStep = { direction -> state.stepOwnCarbs(direction, language) },
+                    onName = state.own::changeName,
+                    onBrand = state.own::changeBrand,
+                    onKcal = state.own::changeKcal,
+                    onKcalStep = { direction -> state.own.stepKcal(direction, language) },
+                    onProtein = state.own::changeProtein,
+                    onProteinStep = { direction -> state.own.stepProtein(direction, language) },
+                    onFat = state.own::changeFat,
+                    onFatStep = { direction -> state.own.stepFat(direction, language) },
+                    onCarbs = state.own::changeCarbs,
+                    onCarbsStep = { direction -> state.own.stepCarbs(direction, language) },
                     onSide = { calories ->
-                        if (calories) state.showOwnCalories() else state.showOwnMacros()
+                        if (calories) state.own.showCalories() else state.own.showMacros()
                     },
-                    onDelete = state::askOwnDelete,
+                    onDelete = state.own::askDelete,
                     onSave = ::saveOwn,
                 )
             } else if (dishView != null) {
                 FoodDishScreen(
                     view = dishView,
                     onBack = { state.back() },
-                    onName = state::changeOwnName,
-                    onPartAmount = state::changeOwnPartAmount,
-                    onPartStep = { index, direction -> state.stepOwnPartAmount(index, direction, language) },
-                    onPartUnit = { index, kind -> state.selectOwnPartUnit(index, kind, language) },
-                    onPartFocused = state::clearOwnPartFocus,
-                    onPartRemove = state::removeOwnPart,
-                    onAddProduct = state::showOwnPartSearch,
-                    onWeight = state::changeOwnWeight,
-                    onWeightStep = { direction -> state.stepOwnWeight(direction, language) },
-                    onServings = state::changeOwnServings,
-                    onServingsStep = state::stepOwnServings,
+                    onName = state.own::changeName,
+                    onPartAmount = state.own::changePartAmount,
+                    onPartStep = { index, direction -> state.own.stepPartAmount(index, direction, language) },
+                    onPartUnit = { index, kind -> state.own.selectPartUnit(index, kind, language) },
+                    onPartFocused = state.own::clearPartFocus,
+                    onPartRemove = state.own::removePart,
+                    onAddProduct = state.own::showPartSearch,
+                    onWeight = state.own::changeWeight,
+                    onWeightStep = { direction -> state.own.stepWeight(direction, language) },
+                    onServings = state.own::changeServings,
+                    onServingsStep = state.own::stepServings,
                     onInfo = onInfo,
-                    onDelete = state::askOwnDelete,
+                    onDelete = state.own::askDelete,
                     onSave = ::saveOwn,
                 )
             }
@@ -427,15 +427,15 @@ internal fun FoodOwnHost(
             OwnPartSearchSheet(
                 view = searchView,
                 query = editor.searchQuery,
-                onQuery = state::changeOwnPartQuery,
+                onQuery = state.own::changePartQuery,
                 onPick = { row ->
                     val entry = searchResults.firstOrNull { it.ref == row.ref }
                     if (entry != null) {
-                        state.addOwnPart(entry.ref, row.title, entry.nutrients, entry.units, language)
+                        state.own.addPart(entry.ref, row.title, entry.nutrients, entry.units, language)
                     }
                 },
-                onClose = state::closeOwnPartSearch,
-                onAddOwnProduct = { state.openOwnProductFromDish() },
+                onClose = state.own::closePartSearch,
+                onAddOwnProduct = { state.own.openProductFromDish() },
             )
         }
         if (editor.deleteAsk) {
@@ -450,29 +450,29 @@ internal fun FoodOwnHost(
                 asking = true,
                 onAsk = {},
                 onConfirm = ::confirmDelete,
-                onClose = state::cancelOwnDelete,
+                onClose = state.own::cancelDelete,
             )
         }
         if (recalc != null && recalcViewData != null) {
             RecalcSheetView(
                 view = recalcViewData,
-                onSelect = state::selectRecalc,
+                onSelect = state.own::selectRecalc,
                 onConfirm = ::confirmRecalc,
-                onClose = state::closeRecalc,
+                onClose = state.own::closeRecalc,
             )
         }
         if (editor.unsavedAsk) {
             UnsavedChangesSheet(
                 subtitle = ownUnsavedSubtitle(editor, language),
                 onSave = {
-                    state.closeOwnUnsaved()
+                    state.own.closeUnsaved()
                     saveOwn()
                 },
                 onDiscard = {
-                    state.closeOwnUnsaved()
-                    state.closeOwn()
+                    state.own.closeUnsaved()
+                    state.own.close()
                 },
-                onStay = state::closeOwnUnsaved,
+                onStay = state.own::closeUnsaved,
                 blocked = ownSaveBlocker(editor, language),
             )
         }

@@ -752,10 +752,10 @@ fun FoodHost(
         val sheet = state.amount ?: return
         val ref = sheet.ref ?: return
         val dish = dishes.firstOrNull { it.id == ref } ?: return
-        if (state.own != null) return
+        if (state.own.editor != null) return
         val unitsByRef = allFoodEntries.associate { it.ref to it.units }
         state.closeAmount()
-        state.openOwnDishEdit(dish, language, unitsByRef)
+        state.own.openDishEdit(dish, language, unitsByRef)
     }
 
     fun removeAmount() {
@@ -806,7 +806,7 @@ fun FoodHost(
                     onBack = { if (!state.back()) onExit() },
                     modifier = Modifier.fillMaxSize(),
                 )
-            } else if (state.own != null || screen == FoodScreen.MINE) {
+            } else if (state.own.editor != null || screen == FoodScreen.MINE) {
                 FoodOwnHost(
                     state = state,
                     source = source,

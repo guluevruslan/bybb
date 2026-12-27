@@ -382,7 +382,7 @@ class FoodOwnAppTest {
             )
             h.waitUntil { h.messages.isNotEmpty() }
             assertEquals("Добавлено в Завтрак: Творог домашний, 100\u00A0г", h.messages.last())
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             h.waitForText("Уже записано")
         } finally {
             h.close()
@@ -496,7 +496,7 @@ class FoodOwnAppTest {
                 food.calls,
             )
             assertEquals(Nutrients(600), food.productsFlow.value.single().nutrients)
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
         } finally {
             h.close()
         }
@@ -528,7 +528,7 @@ class FoodOwnAppTest {
                 food.calls,
             )
             assertEquals(Nutrients(1500), food.productsFlow.value.single().nutrients)
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
         } finally {
             h.close()
         }
@@ -572,7 +572,7 @@ class FoodOwnAppTest {
                 food.calls,
             )
             assertEquals(Nutrients(600), food.productsFlow.value.single().nutrients)
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
         } finally {
             h.close()
         }
@@ -603,7 +603,7 @@ class FoodOwnAppTest {
                 food.calls,
             )
             assertEquals(Nutrients(1500), food.productsFlow.value.single().nutrients)
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
         } finally {
             h.close()
         }
@@ -701,7 +701,7 @@ class FoodOwnAppTest {
             h.waitUntil { food.calls.isNotEmpty() }
             assertEquals(listOf("saveProduct:Творог:1490:140:90:30"), food.calls)
             assertTrue(h.messages.isEmpty())
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             assertTrue(state.mineProductsOpen)
             assertFalse(state.mineDishesOpen)
             // The created product opens the products block and shows its row there.
@@ -796,7 +796,7 @@ class FoodOwnAppTest {
                 val confirm = if (expected == Recalculate.NOT) "Сохранить" else "Пересчитать"
                 h.waitForText(confirm)
                 h.clickText(confirm)
-                h.waitUntil { state.own == null }
+                h.waitUntil { state.own.editor == null }
                 assertEquals(
                     listOf(
                         "count:own:1",
@@ -832,7 +832,7 @@ class FoodOwnAppTest {
             // The first period with entries is chosen by default.
             h.waitForText("Пересчитать")
             h.clickText("Пересчитать")
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             assertEquals(
                 listOf("count:own:1", "updateProduct:own:1:DAYS30:Творог домашний:1610"),
                 food.calls,
@@ -856,7 +856,7 @@ class FoodOwnAppTest {
             h.waitForDesc("Название продукта")
             h.setField("Название продукта", "Творог зернистый")
             h.clickText("Сохранить")
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             assertEquals(
                 listOf("updateProduct:own:1:NOT:Творог зернистый:1490"),
                 food.calls,
@@ -877,7 +877,7 @@ class FoodOwnAppTest {
             h2.clickClickableContaining("Творог домашний")
             h2.setField("Белки, число", "17")
             h2.clickText("Сохранить")
-            h2.waitUntil { emptyState.own == null }
+            h2.waitUntil { emptyState.own.editor == null }
             assertEquals(
                 listOf("count:own:1", "updateProduct:own:1:NOT:Творог домашний:1610"),
                 emptyFood.calls,
@@ -906,12 +906,12 @@ class FoodOwnAppTest {
             h.clickText("Оставить")
             h.waitForNoText("Удалить продукт?")
             h.waitForDesc("Белки, число")
-            assertNotNull(state.own)
+            assertNotNull(state.own.editor)
 
             h.clickText("Удалить продукт")
             h.waitForText("Удалить продукт?")
             h.clickText("Удалить")
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             assertEquals(listOf("archiveProduct:own:1"), food.calls)
             h.waitForTextContaining("Здесь будут ваши продукты и блюда.")
         } finally {
@@ -937,13 +937,13 @@ class FoodOwnAppTest {
             h.waitForText("Сохранить изменения?")
             h.waitForText("Продукт: Творог домашний")
             h.waitForText("Не сохранять")
-            assertTrue(assertNotNull(state.own).unsavedAsk)
+            assertTrue(assertNotNull(state.own.editor).unsavedAsk)
 
             // Back stays on the screen with the input kept.
             assertTrue(state.back())
             h.clock.settle(h.scene)
-            assertNotNull(state.own)
-            assertFalse(assertNotNull(state.own).unsavedAsk)
+            assertNotNull(state.own.editor)
+            assertFalse(assertNotNull(state.own.editor).unsavedAsk)
             assertEquals("17", h.fieldText("Белки, число"))
             assertTrue(food.calls.isEmpty())
 
@@ -951,7 +951,7 @@ class FoodOwnAppTest {
             assertTrue(state.back())
             h.waitForText("Сохранить изменения?")
             h.clickText("Не сохранять")
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             h.waitForTextContaining("Творог домашний")
             assertTrue(food.calls.isEmpty())
 
@@ -962,7 +962,7 @@ class FoodOwnAppTest {
             assertTrue(state.back())
             h.waitForText("Сохранить изменения?")
             h.clickText("Сохранить")
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             assertEquals(
                 listOf("count:own:1", "updateProduct:own:1:NOT:Творог домашний:1610"),
                 food.calls,
@@ -988,7 +988,7 @@ class FoodOwnAppTest {
             h.waitForText("Сохранить изменения?")
             h.waitForText("Блюдо: Салат")
             h.clickText("Не сохранять")
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             assertNotNull(state.addTarget)
             h.waitForDesc("Поиск еды")
             assertTrue(food.calls.isEmpty())
@@ -1044,7 +1044,7 @@ class FoodOwnAppTest {
             h.waitForText("60")
             h.waitForText("11,3")
             h.clickText("Сохранить блюдо")
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             assertEquals(
                 listOf("saveDish:Плов:2000:chicken-breast-raw:1000"),
                 food.calls,
@@ -1087,7 +1087,7 @@ class FoodOwnAppTest {
             )
             h.waitUntil { h.messages.isNotEmpty() }
             assertEquals("Добавлено в Обед: Салат, 100\u00A0г", h.messages.last())
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             h.waitForText("Уже записано")
         } finally {
             h.close()
@@ -1120,9 +1120,9 @@ class FoodOwnAppTest {
             h.waitUntil { h.messages.isNotEmpty() }
             assertEquals("Не удалось сохранить изменения", h.messages.last())
             h.waitUntil { food.calls.size == 2 }
-            assertEquals("dish:1", state.own?.editId)
+            assertEquals("dish:1", state.own.editor?.editId)
             h.clickText("Сохранить блюдо")
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             assertEquals(
                 listOf(
                     "saveDish:Суп:3000:egg-boiled:500",
@@ -1163,7 +1163,7 @@ class FoodOwnAppTest {
             h.setField("Яйцо варёное, число", "400")
             h.setField("На сколько частей, число", "8")
             h.clickText("Сохранить блюдо")
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             assertEquals(
                 listOf(
                     "saveDish:Суп:null:egg-boiled:4000",
@@ -1203,7 +1203,7 @@ class FoodOwnAppTest {
             h.setField("Говядина постная сырая, число", "500")
             h.waitForText("650\u00A0ккал")
             assertEquals("500", h.fieldText("Говядина постная сырая, число"))
-            h.waitUntil { state.own?.focusPart == null }
+            h.waitUntil { state.own.editor?.focusPart == null }
 
             h.clickText("Продукт")
             h.waitForDesc("Поиск продукта")
@@ -1219,7 +1219,7 @@ class FoodOwnAppTest {
             assertFalse(h.isFocused("Яйцо куриное, число"))
 
             h.clickText("Сохранить блюдо")
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             assertEquals(
                 listOf("saveDish:Салат:null:beef-lean-raw:5000+egg:550"),
                 food.calls,
@@ -1263,7 +1263,7 @@ class FoodOwnAppTest {
             h.clickChip("ст. л., 16\u00A0г")
             assertEquals("1", h.fieldText("Томатная паста, число"))
             h.waitForText("16\u00A0г, 13\u00A0ккал")
-            assertEquals(FoodUnitKind.TABLESPOON, state.own?.parts?.single()?.unit)
+            assertEquals(FoodUnitKind.TABLESPOON, state.own.editor?.parts?.single()?.unit)
 
             // Grams show the weight, and back to a teaspoon gives one again.
             h.clickChip("г")
@@ -1272,7 +1272,7 @@ class FoodOwnAppTest {
             h.clickChip("ч. л., 5\u00A0г")
             assertEquals("1", h.fieldText("Томатная паста, число"))
             h.waitForText("5\u00A0г, 4\u00A0ккал")
-            assertEquals(FoodUnitKind.TEASPOON, state.own?.parts?.single()?.unit)
+            assertEquals(FoodUnitKind.TEASPOON, state.own.editor?.parts?.single()?.unit)
         } finally {
             h.close()
         }
@@ -1296,7 +1296,7 @@ class FoodOwnAppTest {
             h.waitForTextContaining("За 7 дней")
             h.waitForTextContaining("1 запись")
             h.clickText("Пересчитать")
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             assertEquals(
                 listOf("count:dish:1", "updateDish:dish:1:DAYS7:Яйца:1000"),
                 food.calls,
@@ -1317,7 +1317,7 @@ class FoodOwnAppTest {
             h2.waitForDesc("Название блюда")
             h2.setField("Название блюда", "Яйца варёные")
             h2.clickText("Сохранить блюдо")
-            h2.waitUntil { nameState.own == null }
+            h2.waitUntil { nameState.own.editor == null }
             assertEquals(
                 listOf("updateDish:dish:1:NOT:Яйца варёные:null"),
                 nameFood.calls,
@@ -1345,7 +1345,7 @@ class FoodOwnAppTest {
             h.clickText("Сохранить")
             h.waitUntil { h.messages.isNotEmpty() }
             assertEquals("Не удалось сохранить изменения", h.messages.last())
-            assertNotNull(state.own)
+            assertNotNull(state.own.editor)
             assertEquals("17", h.fieldText("Белки, число"))
         } finally {
             h.close()
@@ -1369,7 +1369,7 @@ class FoodOwnAppTest {
             h.clickText("Сохранить")
             assertEquals(1, food.calls.size)
             food.gate?.complete(Unit)
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             assertEquals(1, food.calls.size)
             assertEquals("saveProduct:Кекс:400:100:0:0", food.calls[0])
         } finally {
@@ -1395,11 +1395,11 @@ class FoodOwnAppTest {
             h.waitUntil { h.messages.isNotEmpty() }
             assertEquals("Не удалось сохранить изменения", h.messages.last())
             h.waitUntil { food.calls.size == 2 }
-            assertEquals("own:1", state.own?.editId)
+            assertEquals("own:1", state.own.editor?.editId)
             assertEquals(1, food.productsFlow.value.size)
 
             h.clickText("Сохранить")
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             assertEquals(
                 listOf(
                     "saveProduct:Кекс:400:100:0:0",
@@ -1473,7 +1473,7 @@ class FoodOwnAppTest {
             assertFalse(h.hasText("Сохранить"))
             h.clickText("Вернуться")
             h.waitForNoText("Сохранить изменения?")
-            assertNotNull(state.own)
+            assertNotNull(state.own.editor)
             assertEquals("80", h.fieldText("Белки, число"))
 
             // A missing name blocks saving too.
@@ -1482,7 +1482,7 @@ class FoodOwnAppTest {
             h.waitForText("Укажите название")
             assertFalse(h.hasText("Сохранить"))
             h.clickText("Не сохранять")
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             assertTrue(food.calls.isEmpty())
         } finally {
             h.close()
@@ -1557,7 +1557,7 @@ class FoodOwnAppTest {
                 ),
                 food.calls,
             )
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
 
             // The new product is found in the diary search at once.
             assertTrue(state.back())
@@ -1599,17 +1599,17 @@ class FoodOwnAppTest {
             h.clickText("Сохранить")
             h.waitUntil { h.messages.isNotEmpty() }
             assertEquals("Не удалось сохранить изменения", h.messages.last())
-            assertEquals(OwnKind.PRODUCT, state.own?.kind)
-            assertNotNull(state.ownDish)
+            assertEquals(OwnKind.PRODUCT, state.own.editor?.kind)
+            assertNotNull(state.own.waitingDish)
             assertEquals("кимчи", h.fieldText("Название продукта"))
             assertEquals("82", h.fieldText("Калории, число"))
             assertTrue(food.productsFlow.value.isEmpty())
 
             h.clickText("Сохранить")
-            h.waitUntil { state.own?.kind == OwnKind.DISH }
+            h.waitUntil { state.own.editor?.kind == OwnKind.DISH }
             assertEquals(2, food.calls.count { it.startsWith("saveProduct:") })
             assertEquals(1, food.productsFlow.value.size)
-            assertEquals("own:1", state.own?.parts?.last()?.ref)
+            assertEquals("own:1", state.own.editor?.parts?.last()?.ref)
             h.waitForDesc("кимчи, число")
             h.waitForDesc("Название блюда")
             assertEquals(listOf("Не удалось сохранить изменения"), h.messages)
@@ -1641,7 +1641,7 @@ class FoodOwnAppTest {
             h.waitForDesc("Поиск продукта")
             assertEquals("кимчи", h.fieldText("Поиск продукта"))
             h.waitForText("Ничего не нашлось")
-            assertNull(state.ownDish)
+            assertNull(state.own.waitingDish)
 
             h.clickText("Добавить свой продукт «кимчи»")
             h.waitForDesc("Название продукта")
@@ -1654,8 +1654,8 @@ class FoodOwnAppTest {
             h.clickText("Не сохранять")
             h.waitForDesc("Поиск продукта")
             assertEquals("кимчи", h.fieldText("Поиск продукта"))
-            assertNull(state.ownDish)
-            assertEquals(OwnKind.DISH, state.own?.kind)
+            assertNull(state.own.waitingDish)
+            assertEquals(OwnKind.DISH, state.own.editor?.kind)
             assertTrue(food.calls.isEmpty())
         } finally {
             h.close()
@@ -1694,7 +1694,7 @@ class FoodOwnAppTest {
             assertEquals("Heinz", food.flowFor(today).value.entries.single().state)
             h.waitUntil { h.messages.isNotEmpty() }
             assertEquals("Добавлено в Завтрак: Кетчуп Heinz, 100\u00A0г", h.messages.last())
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
 
             // "Already recorded" shows the brand and the own mark.
             h.waitForText("Уже записано")
@@ -1755,7 +1755,7 @@ class FoodOwnAppTest {
             h.waitUntil {
                 h.scene.dnodes().any { it.ddesc() == "свой продукт" && visible(it) }
             }
-            assertEquals("Кетчуп Heinz", state.own?.parts?.single()?.title)
+            assertEquals("Кетчуп Heinz", state.own.editor?.parts?.single()?.title)
         } finally {
             h.close()
         }
@@ -1811,7 +1811,7 @@ class FoodOwnAppTest {
             assertFalse(state.mineDishesOpen)
             assertTrue(state.back())
             h.clock.settle(h.scene)
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             assertTrue(state.mineProductsOpen)
             h.waitForTextContaining("Творог домашний")
         } finally {
@@ -1829,24 +1829,24 @@ class FoodOwnAppTest {
             h.waitForDesc("Добавить продукт")
             h.clickDesc("Добавить продукт")
             h.waitForDesc("Название продукта")
-            assertEquals(OwnKind.PRODUCT, state.own?.kind)
-            assertEquals("", state.own?.name)
+            assertEquals(OwnKind.PRODUCT, state.own.editor?.kind)
+            assertEquals("", state.own.editor?.name)
             assertFalse(state.mineProductsOpen)
             assertFalse(state.mineDishesOpen)
             // Closing the untouched editor leaves the block closed.
             assertTrue(state.back())
             h.clock.settle(h.scene)
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             assertFalse(state.mineProductsOpen)
             assertFalse(h.hasTextContaining("Творог домашний"))
 
             h.clickDesc("Добавить блюдо")
             h.waitForDesc("Название блюда")
-            assertEquals(OwnKind.DISH, state.own?.kind)
+            assertEquals(OwnKind.DISH, state.own.editor?.kind)
             assertFalse(state.mineDishesOpen)
             assertTrue(state.back())
             h.clock.settle(h.scene)
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             h.waitForText("Продукты 1")
             h.waitForText("Блюда 0")
         } finally {
@@ -1918,7 +1918,7 @@ class FoodOwnAppTest {
             assertTrue(state.back())
             h.waitForText("Сохранить изменения?")
             h.clickText("Не сохранять")
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
 
             h.clickText("Добавить свой продукт «кекс»")
             h.waitForDesc("Название продукта")
