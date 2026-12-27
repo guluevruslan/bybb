@@ -23,9 +23,6 @@ class IntakeStateTest {
     private val today = LocalDate(2026, 12, 24)
     private val yesterday = LocalDate(2026, 12, 23)
 
-    /** The position of the intake value in the saved AppState list. */
-    private val intakeSavedIndex = 182
-
     @Test
     fun dayFollowsTodayAndMovesByDays() {
         val state = IntakeState()
@@ -165,14 +162,15 @@ class IntakeStateTest {
         val saved = with(AppState.Saver) {
             with(SaverScope { true }) { save(state) }
         }
-        val savedList = assertNotNull(saved) as List<*>
-        val restored = assertNotNull(AppState.Saver.restore(savedList))
+        val savedMap = assertNotNull(saved) as Map<String, Any>
+        val restored = assertNotNull(AppState.Saver.restore(savedMap))
         assertEquals(AppScreen.Intakes, restored.screen)
         assertEquals(yesterday, restored.intake.day(today))
         assertEquals("i1", restored.intake.sheet?.itemId)
         assertEquals(true, restored.intake.sheet?.timeOpen)
 
-        val older = assertNotNull(AppState.Saver.restore(savedList.take(intakeSavedIndex)))
+        // An older state without the intake key gives a new intake state.
+        val older = assertNotNull(AppState.Saver.restore(savedMap - "intake"))
         assertEquals(AppScreen.Intakes, older.screen)
         assertNull(older.intake.selectedDay)
         assertNull(older.intake.sheet)
@@ -519,11 +517,9 @@ class IntakeStateTest {
         val saved = with(AppState.Saver) {
             with(SaverScope { true }) { save(app) }
         }
-        val savedList = assertNotNull(saved) as List<*>
-        val olderList = savedList.toMutableList().also { values ->
-            values[intakeSavedIndex] = app.intake.saveValues().take(2)
-        }
-        val older = assertNotNull(AppState.Saver.restore(olderList))
+        val savedMap = assertNotNull(saved) as Map<String, Any>
+        val olderMap = savedMap + ("intake" to app.intake.saveValues().take(2))
+        val older = assertNotNull(AppState.Saver.restore(olderMap))
         assertEquals(AppScreen.Intakes, older.screen)
         assertEquals(IntakePage.DAY, older.intake.page)
         assertNull(older.intake.editor)

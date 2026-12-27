@@ -2317,7 +2317,7 @@ class AppStateTest {
         assertEquals("Old", state.cardNoteDraft)
         assertEquals("row", state.cardNoteExerciseId)
         state.cardNoteDraft = "Draft"
-        val saved = assertNotNull(save(state)) as List<*>
+        val saved = assertNotNull(save(state)) as Map<String, Any>
         val restored = assertNotNull(AppState.Saver.restore(saved))
         assertEquals(AppScreen.Card, restored.screen)
         assertEquals("row", restored.cardId)
@@ -2325,8 +2325,15 @@ class AppStateTest {
         assertEquals("Draft", restored.cardNoteDraft)
         assertEquals("row", restored.cardNoteExerciseId)
 
-        // An older, shorter saved list restores without the card note fields.
-        val older = assertNotNull(AppState.Saver.restore(saved.take(135)))
+        // An older state without the card note keys restores without them.
+        val card = assertNotNull(saved["card"] as? Map<*, *>)
+        val older = assertNotNull(
+            AppState.Saver.restore(
+                saved + (
+                    "card" to (card - setOf("noteOpen", "noteDraft", "noteExerciseId"))
+                    ),
+            ),
+        )
         assertEquals(AppScreen.Card, older.screen)
         assertEquals("row", older.cardId)
         assertFalse(older.cardNoteOpen)
