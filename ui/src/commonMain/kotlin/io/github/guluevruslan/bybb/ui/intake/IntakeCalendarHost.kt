@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +33,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.history.YearMonth
@@ -294,6 +296,26 @@ private fun IntakeCalendarDaySection(
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
+    val timeStyle = TextStyle(
+        fontFamily = typography.bodyFont,
+        fontWeight = FontWeight.W600,
+        fontSize = 16.sp,
+        lineHeight = 21.6.sp,
+    )
+    val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
+    val timeWidth = remember(day.rows, timeStyle, density, textMeasurer) {
+        with(density) {
+            day.rows.maxOfOrNull { row ->
+                textMeasurer.measure(
+                    text = AnnotatedString(row.time),
+                    style = timeStyle,
+                    maxLines = 1,
+                    softWrap = false,
+                ).size.width.toDp()
+            } ?: 0.dp
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -378,7 +400,11 @@ private fun IntakeCalendarDaySection(
                                 .background(colors.line),
                         )
                     }
-                    IntakeCalendarRow(row = row, onClick = { onOpenItem(row.itemId) })
+                    IntakeCalendarRow(
+                        row = row,
+                        timeWidth = timeWidth,
+                        onClick = { onOpenItem(row.itemId) },
+                    )
                 }
             }
         }
@@ -388,6 +414,7 @@ private fun IntakeCalendarDaySection(
 @Composable
 private fun IntakeCalendarRow(
     row: IntakeCalendarRowView,
+    timeWidth: Dp,
     onClick: () -> Unit,
 ) {
     val colors = BybbTheme.colors
@@ -408,16 +435,6 @@ private fun IntakeCalendarRow(
     )
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
-    val timeWidth = remember(row.time, timeStyle, density, textMeasurer) {
-        with(density) {
-            textMeasurer.measure(
-                text = AnnotatedString(row.time),
-                style = timeStyle,
-                maxLines = 1,
-                softWrap = false,
-            ).size.width.toDp()
-        }
-    }
     val stateText = row.stateText
     val stateWidth = remember(stateText, stateStyle, density, textMeasurer) {
         if (stateText == null) {
@@ -448,6 +465,7 @@ private fun IntakeCalendarRow(
         ) {
             Text(
                 text = row.time,
+                modifier = Modifier.width(timeWidth),
                 style = timeStyle,
                 color = colors.text,
             )

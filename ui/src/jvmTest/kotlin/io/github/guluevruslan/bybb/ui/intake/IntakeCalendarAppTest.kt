@@ -1011,8 +1011,10 @@ class IntakeCalendarAppTest {
         val state = AppState().apply { openHistory() }
         val h = AppHarness(state, intakeSource, foodSource, height = 500)
         try {
-            h.waitUntil { h.scene.nodeByText("Сегодня, 24 декабря") != null }
+            h.waitUntil { h.scene.nodeByText("Декабрь 2026") != null }
+            h.clock.settle(h.scene)
             h.scrollDown(times = 80)
+            h.waitUntil { h.scene.nodeByTextContaining("Витамин 10 ") != null }
             val beforeTop = h.topOfText("Витамин 10 ")
             assertTrue(beforeTop in 1f..500f, "The row is not in view: $beforeTop")
 
@@ -1025,7 +1027,7 @@ class IntakeCalendarAppTest {
             assertEquals(AppScreen.History, state.screen)
             assertNull(state.intake.calendarMonth)
             assertNull(state.intake.calendarDay)
-            h.waitUntil { h.scene.nodeByText("Сегодня, 24 декабря") != null }
+            h.waitUntil { h.scene.nodeByTextContaining("Витамин 10 ") != null }
             val afterTop = h.topOfText("Витамин 10 ")
             assertTrue(
                 kotlin.math.abs(beforeTop - afterTop) <= 1f,
