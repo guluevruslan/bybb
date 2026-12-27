@@ -2,7 +2,6 @@ package io.github.guluevruslan.bybb.ui.intake
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
@@ -46,7 +45,7 @@ class IntakeSheetsScreenshotTest {
         name: String = "Омега-3",
         configure: IntakeState.() -> Unit,
     ): IntakeState {
-        val draft = newIntakeDraft(IntakeKind.SUPPLEMENT, name, today)
+        val draft = newIntakeDraft(name, today)
         return IntakeState().apply {
             openAdd()
             openEditor(draft)

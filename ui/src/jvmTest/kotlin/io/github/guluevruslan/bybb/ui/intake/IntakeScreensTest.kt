@@ -5,13 +5,13 @@ import androidx.compose.runtime.remember
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
-import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.IntakePlan
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
 import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
 import io.github.guluevruslan.bybb.core.intake.IntakeStatus
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
+import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import java.util.Locale
@@ -48,7 +48,6 @@ class IntakeScreensTest {
     ) = IntakeItem(
         id = id,
         name = name,
-        kind = IntakeKind.SUPPLEMENT,
         unit = unit,
         meal = meal,
         plans = plans,
@@ -85,14 +84,14 @@ class IntakeScreensTest {
         ),
         item(
             id = "i5",
-            name = if (english) "Pills" else "Таблетки",
+            name = if (english) "Curcumin" else "Куркумин",
             unit = DoseUnit.TABLET,
             meal = MealRelation.ANY,
             plans = listOf(
                 plan(
                     from = starter,
                     start = LocalDate(2026, 12, 13),
-                    repeat = IntakeRepeat.Pack(21, 7, 0),
+                    repeat = IntakeRepeat.Breaks(21, 7, PeriodUnit.DAY),
                     time = LocalTime(21, 0),
                     amountMilli = 1000,
                 ),
@@ -235,7 +234,7 @@ class IntakeScreensTest {
         name: String = "Омега-3",
         secondAmount: String = "2,5",
     ): IntakeState {
-        val draft = newIntakeDraft(IntakeKind.SUPPLEMENT, name, today)
+        val draft = newIntakeDraft(name, today)
         val twoTimes = addDraftTime(draft)!!
         val edited = changeDraftAmount(twoTimes, twoTimes.times.last().id, secondAmount)
         return IntakeState().apply {

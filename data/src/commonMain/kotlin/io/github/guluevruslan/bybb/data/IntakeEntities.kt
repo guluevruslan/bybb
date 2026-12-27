@@ -8,7 +8,6 @@ import androidx.room3.PrimaryKey
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
-import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.IntakePause
 import io.github.guluevruslan.bybb.core.intake.IntakePlan
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
@@ -29,18 +28,16 @@ internal const val REPEAT_EVERY_DAY = "EVERY_DAY"
 internal const val REPEAT_WEEKDAYS = "WEEKDAYS"
 internal const val REPEAT_EVERY_DAYS = "EVERY_DAYS"
 internal const val REPEAT_BREAKS = "BREAKS"
-internal const val REPEAT_PACK = "PACK"
 
 internal const val END_NEVER = "NEVER"
 internal const val END_LENGTH = "LENGTH"
 internal const val END_UNTIL = "UNTIL"
 
-/** A supplement, medicine or contraceptive pill. Days are epoch days, times are minutes of the day. */
+/** A supplement or vitamin. Days are epoch days, times are minutes of the day. */
 @Entity(tableName = "intake_item")
 data class IntakeItemEntity(
     @PrimaryKey val id: String,
     val name: String,
-    val kind: String,
     val unit: String,
     val meal: String,
     @ColumnInfo(name = "finished_on") val finishedOn: Int? = null,
@@ -74,7 +71,6 @@ data class IntakePlanEntity(
     val weekdays: Int,
     @ColumnInfo(name = "repeat_a") val repeatA: Int,
     @ColumnInfo(name = "repeat_b") val repeatB: Int,
-    @ColumnInfo(name = "repeat_c") val repeatC: Int,
     @ColumnInfo(name = "repeat_unit") val repeatUnit: String?,
     @ColumnInfo(name = "end_kind") val endKind: String,
     @ColumnInfo(name = "end_count") val endCount: Int?,
@@ -158,7 +154,6 @@ internal fun IntakePlan.toEntity(itemId: String): IntakePlanEntity {
     var weekdays = 0
     var repeatA = 0
     var repeatB = 0
-    var repeatC = 0
     var repeatUnit: String? = null
     when (val value = repeat) {
         IntakeRepeat.EveryDay -> repeatKind = REPEAT_EVERY_DAY
@@ -175,12 +170,6 @@ internal fun IntakePlan.toEntity(itemId: String): IntakePlanEntity {
             repeatA = value.on
             repeatB = value.off
             repeatUnit = value.unit.name
-        }
-        is IntakeRepeat.Pack -> {
-            repeatKind = REPEAT_PACK
-            repeatA = value.active
-            repeatB = value.empty
-            repeatC = value.off
         }
     }
     var endKind = END_NEVER
@@ -207,7 +196,6 @@ internal fun IntakePlan.toEntity(itemId: String): IntakePlanEntity {
         weekdays = weekdays,
         repeatA = repeatA,
         repeatB = repeatB,
-        repeatC = repeatC,
         repeatUnit = repeatUnit,
         endKind = endKind,
         endCount = endCount,
@@ -303,7 +291,6 @@ private fun IntakePlanEntity.toRepeat(): IntakeRepeat? = runCatching {
                 ?: throw IllegalArgumentException("Unknown repeat unit $repeatUnit")
             IntakeRepeat.Breaks(repeatA, repeatB, unit)
         }
-        REPEAT_PACK -> IntakeRepeat.Pack(repeatA, repeatB, repeatC)
         else -> throw IllegalArgumentException("Unknown repeat kind $repeatKind")
     }
 }.getOrNull()
@@ -342,7 +329,6 @@ internal fun IntakeItemEntity.toIntakeItem(
     timeRows: List<IntakeTimeEntity>,
     pauseRows: List<IntakePauseEntity>,
 ): IntakeItem? {
-    val kindValue = IntakeKind.entries.firstOrNull { it.name == kind } ?: return null
     val unitValue = DoseUnit.entries.firstOrNull { it.name == unit } ?: return null
     val mealValue = MealRelation.entries.firstOrNull { it.name == meal } ?: return null
     val reminder = toReminder() ?: return null
@@ -362,7 +348,6 @@ internal fun IntakeItemEntity.toIntakeItem(
         IntakeItem(
             id = id,
             name = name,
-            kind = kindValue,
             unit = unitValue,
             meal = mealValue,
             plans = plans.sortedBy { it.from },

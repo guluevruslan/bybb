@@ -49,7 +49,6 @@ fun newRepeatSheetDraft(repeat: IntakeRepeat): RepeatSheetDraft {
             breakOff = repeat.off.toString(),
             breakUnit = repeat.unit,
         )
-        is IntakeRepeat.Pack -> base
     }
 }
 

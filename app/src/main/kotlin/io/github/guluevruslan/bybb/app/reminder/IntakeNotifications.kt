@@ -84,8 +84,8 @@ object IntakeNotifications {
         val title = when (notice.kind) {
             IntakeCourseTitle.LAST_DAY ->
                 localized.getString(R.string.notification_intake_course_last)
-            IntakeCourseTitle.PACK_STARTS ->
-                localized.getString(R.string.notification_intake_course_pack)
+            IntakeCourseTitle.RESUMES ->
+                localized.getString(R.string.notification_intake_course_resumes)
         }
         val builder = NotificationCompat.Builder(localized, SignalNotifications.CHANNEL_INTAKE_COURSE)
             .setSmallIcon(R.drawable.ic_signal)
@@ -161,7 +161,6 @@ object IntakeNotifications {
         val dose = doseText(context, line)
         val parts = mutableListOf(line.name, dose)
         mealText(context, line.meal)?.let { meal -> parts.add(meal) }
-        if (line.emptyPill) parts.add(context.getString(R.string.notification_intake_empty_pill))
         return parts.joinToString(", ")
     }
 

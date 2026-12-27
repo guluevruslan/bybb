@@ -239,7 +239,7 @@ class MenuAppTest {
             h.settle()
             h.clickText("Меню")
             h.settle()
-            h.clickRow("БАДы и препараты Список")
+            h.clickRow("БАДы и витамины Список")
             h.waitUntil { h.state.screen == AppScreen.Intakes }
             h.settle()
             assertEquals(AppScreen.Intakes, h.state.screen)
@@ -291,7 +291,7 @@ class MenuAppTest {
                 "Состояние тела",
                 "Тренировки",
                 "Питание",
-                "БАДы и препараты",
+                "БАДы и витамины",
                 "Настройки",
                 "Обратная связь",
             )
@@ -428,7 +428,7 @@ class MenuAppTest {
                     "Состояние тела",
                     "Тренировки",
                     "Питание",
-                    "БАДы и препараты",
+                    "БАДы и витамины",
                 ),
                 tabs.map { it.text() },
             )

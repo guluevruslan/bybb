@@ -3,7 +3,6 @@ package io.github.guluevruslan.bybb.ui.intake
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
-import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.IntakePause
 import io.github.guluevruslan.bybb.core.intake.IntakePlan
 import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
@@ -36,7 +35,6 @@ class IntakeDraftTest {
     private fun item(
         id: String = "i1",
         name: String = "Железо",
-        kind: IntakeKind = IntakeKind.SUPPLEMENT,
         unit: DoseUnit = DoseUnit.TABLET,
         meal: MealRelation = MealRelation.ANY,
         plans: List<IntakePlan> = listOf(plan()),
@@ -45,7 +43,6 @@ class IntakeDraftTest {
     ) = IntakeItem(
         id = id,
         name = name,
-        kind = kind,
         unit = unit,
         meal = meal,
         plans = plans,
@@ -54,26 +51,25 @@ class IntakeDraftTest {
     )
 
     @Test
-    fun newDraftDefaultsForKindsAndUnits() {
-        val medicine = newIntakeDraft(IntakeKind.MEDICINE, "", today)
-        assertNull(medicine.itemId)
-        assertEquals(IntakeKind.MEDICINE, medicine.kind)
-        assertEquals(DoseUnit.TABLET, medicine.unit)
-        assertEquals("", medicine.name)
-        val time = medicine.times.single()
+    fun newDraftDefaultsAndUnits() {
+        val own = newIntakeDraft("", today)
+        assertNull(own.itemId)
+        assertEquals(DoseUnit.CAPSULE, own.unit)
+        assertEquals("", own.name)
+        val time = own.times.single()
         assertEquals(LocalTime(8, 0), time.time)
         assertEquals("1", time.amount)
-        assertEquals(MealRelation.ANY, medicine.meal)
-        assertEquals(IntakeRepeat.EveryDay, medicine.repeat)
-        assertEquals(today, medicine.start)
-        assertEquals(CourseEnd.Never, medicine.end)
-        assertNotNull(medicine.initial)
-        assertFalse(medicine.changed)
-        assertFalse(medicine.canSave)
-        assertTrue(medicine.nameBlank)
-        assertFalse(medicine.doseInvalid)
+        assertEquals(MealRelation.ANY, own.meal)
+        assertEquals(IntakeRepeat.EveryDay, own.repeat)
+        assertEquals(today, own.start)
+        assertEquals(CourseEnd.Never, own.end)
+        assertNotNull(own.initial)
+        assertFalse(own.changed)
+        assertFalse(own.canSave)
+        assertTrue(own.nameBlank)
+        assertFalse(own.doseInvalid)
 
-        val supplement = newIntakeDraft(IntakeKind.SUPPLEMENT, "Омега-3", today)
+        val supplement = newIntakeDraft("Омега-3", today)
         assertEquals(DoseUnit.CAPSULE, supplement.unit)
         assertEquals("1", supplement.times.single().amount)
         assertTrue(supplement.canSave)
@@ -89,18 +85,18 @@ class IntakeDraftTest {
             DoseUnit.G to "5",
         )
         for ((unit, expected) in doses) {
-            val draft = newIntakeDraft(IntakeKind.SUPPLEMENT, "Тест", today, unit = unit)
+            val draft = newIntakeDraft("Тест", today, unit = unit)
             assertEquals(unit, draft.unit)
             assertEquals(expected, draft.times.single().amount)
         }
 
         val longName = "а".repeat(50)
-        assertEquals(40, newIntakeDraft(IntakeKind.SUPPLEMENT, longName, today).name.length)
+        assertEquals(40, newIntakeDraft(longName, today).name.length)
     }
 
     @Test
     fun changingUnitUpdatesOnlyUneditedTimes() {
-        val base = newIntakeDraft(IntakeKind.SUPPLEMENT, "Тест", today)
+        val base = newIntakeDraft("Тест", today)
         val twoTimes = assertNotNull(addDraftTime(base))
         val firstId = twoTimes.times.first().id
         val secondId = twoTimes.times.last().id
@@ -159,7 +155,7 @@ class IntakeDraftTest {
 
     @Test
     fun timesAddSortCheckDuplicatesAndRemove() {
-        val start = newIntakeDraft(IntakeKind.SUPPLEMENT, "Тест", today)
+        val start = newIntakeDraft("Тест", today)
         assertEquals(listOf(LocalTime(8, 0)), start.times.map { it.time })
 
         val second = assertNotNull(addDraftTime(start))
@@ -217,12 +213,11 @@ class IntakeDraftTest {
 
     @Test
     fun toItemBuildsNewItemFromDraft() {
-        val base = newIntakeDraft(IntakeKind.MEDICINE, "  Аспирин  ", today)
+        val base = newIntakeDraft("  Аспирин  ", today)
         val saved = toItem(base, null, today)
         assertEquals("", saved.id)
         assertEquals("Аспирин", saved.name)
-        assertEquals(IntakeKind.MEDICINE, saved.kind)
-        assertEquals(DoseUnit.TABLET, saved.unit)
+        assertEquals(DoseUnit.CAPSULE, saved.unit)
         assertEquals(MealRelation.ANY, saved.meal)
         val plan = saved.plans.single()
         assertEquals(today, plan.from)
@@ -282,7 +277,6 @@ class IntakeDraftTest {
         assertEquals(stored.pauses, saved.pauses)
         assertEquals(stored.finishedOn, saved.finishedOn)
         assertEquals(stored.unit, saved.unit)
-        assertEquals(stored.kind, saved.kind)
     }
 
     @Test
@@ -493,20 +487,18 @@ class IntakeDraftTest {
 
     @Test
     fun usedItemsMatchQueryAndIncludeFinished() {
-        val omega = item(id = "o", name = "Омега-3", kind = IntakeKind.SUPPLEMENT)
-        val aspirin = item(id = "a", name = "Аспирин", kind = IntakeKind.MEDICINE)
-        val pills = item(id = "p", name = "Таблетки", kind = IntakeKind.CONTRACEPTIVE)
+        val omega = item(id = "o", name = "Омега-3")
+        val zinc = item(id = "a", name = "Цинк")
         val vitamin = item(
             id = "v",
             name = "Витамин D3",
-            kind = IntakeKind.SUPPLEMENT,
             finishedOn = LocalDate(2026, 12, 1),
         )
-        val items = listOf(omega, aspirin, pills, vitamin)
+        val items = listOf(omega, zinc, vitamin)
         assertEquals(listOf(vitamin), usedIntakeItems(items, "вит"))
         assertEquals(listOf(omega), usedIntakeItems(items, "оме"))
         assertEquals(listOf(vitamin), usedIntakeItems(items, "  витамин  d3 "))
-        assertEquals(listOf(aspirin), usedIntakeItems(items, "асп"))
+        assertEquals(listOf(zinc), usedIntakeItems(items, "цин"))
         assertTrue(usedIntakeItems(items, "таблет").isEmpty())
         assertTrue(usedIntakeItems(items, "   ").isEmpty())
         assertTrue(usedIntakeItems(items, "нетакого").isEmpty())
@@ -521,8 +513,6 @@ class IntakeDraftTest {
             IntakeRepeat.Breaks(10, 5, PeriodUnit.DAY),
             IntakeRepeat.Breaks(3, 1, PeriodUnit.WEEK),
             IntakeRepeat.Breaks(2, 1, PeriodUnit.MONTH),
-            IntakeRepeat.Pack(21, 7, 0),
-            IntakeRepeat.Pack.P28,
         )
         for (repeat in repeats) {
             assertEquals(repeat, decodeRepeat(encodeRepeat(repeat)), "repeat $repeat")
@@ -543,7 +533,7 @@ class IntakeDraftTest {
 
     @Test
     fun canSaveChecksNameAndDoses() {
-        val base = newIntakeDraft(IntakeKind.SUPPLEMENT, "  ", today)
+        val base = newIntakeDraft("  ", today)
         assertFalse(base.canSave)
         val named = base.copy(name = "А")
         assertTrue(named.canSave)

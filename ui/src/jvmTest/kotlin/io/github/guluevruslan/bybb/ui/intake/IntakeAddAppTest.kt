@@ -16,7 +16,6 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
-import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.IntakePlan
 import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
@@ -79,14 +78,12 @@ class IntakeAddAppTest {
     private fun item(
         id: String = "i1",
         name: String = "Железо",
-        kind: IntakeKind = IntakeKind.SUPPLEMENT,
         unit: DoseUnit = DoseUnit.TABLET,
         meal: MealRelation = MealRelation.ANY,
         plans: List<IntakePlan> = listOf(plan()),
     ) = IntakeItem(
         id = id,
         name = name,
-        kind = kind,
         unit = unit,
         meal = meal,
         plans = plans,
@@ -306,9 +303,9 @@ class IntakeAddAppTest {
             waitForContent()
             clock.settle(scene)
             clickTab("Меню")
-            waitUntil { scene.hasClickableTextPrefix("БАДы и препараты") }
+            waitUntil { scene.hasClickableTextPrefix("БАДы и витамины") }
             clock.settle(scene)
-            clickRowPrefix("БАДы и препараты Список")
+            clickRowPrefix("БАДы и витамины Список")
             waitUntil { state.screen == AppScreen.Intakes }
             waitUntil { scene.nodes().any { it.role() == Role.Tab && it.text() == "Меню" } }
             clock.settle(scene)
@@ -450,8 +447,9 @@ class IntakeAddAppTest {
             h.settle()
             assertTrue(h.scene.hasText("Что добавить"))
             assertTrue(h.scene.hasText("Частые БАДы"))
-            assertTrue(h.scene.hasText("Лекарство Впишите название сами"))
-            assertTrue(h.scene.hasText("Противозачаточные Готовые схемы или свои"))
+            assertTrue(h.scene.hasText("Своё название Впишите название сами"))
+            assertFalse(h.scene.hasText("Лекарство"))
+            assertFalse(h.scene.hasText("Противозачаточные"))
             assertFalse(h.scene.nodes().any { it.role() == Role.Tab })
 
             h.clickRowPrefix("Омега-3")
@@ -478,7 +476,6 @@ class IntakeAddAppTest {
 
             val saved = h.intake.itemsFlow.value.single()
             assertEquals("Омега-3", saved.name)
-            assertEquals(IntakeKind.SUPPLEMENT, saved.kind)
             assertEquals(DoseUnit.CAPSULE, saved.unit)
             assertEquals(MealRelation.ANY, saved.meal)
             val savedPlan = saved.plans.single()
@@ -494,8 +491,8 @@ class IntakeAddAppTest {
     }
 
     @Test
-    fun typedSupplementAndMedicine(): Unit = withLocale(ru) {
-        val existing = item(id = "old", name = "Аспирин", kind = IntakeKind.MEDICINE)
+    fun typedOwnNameAndSupplementSearch(): Unit = withLocale(ru) {
+        val existing = item(id = "old", name = "Аспирин")
         val h = Harness(intake = FakeIntake(initialItems = listOf(existing)))
         try {
             h.openFromMenu()
@@ -506,8 +503,8 @@ class IntakeAddAppTest {
             h.waitUntil { h.state.intake.page == IntakePage.ADD }
             h.settle()
 
-            // The medicine row opens the editor with an empty name and the tablet unit.
-            h.clickRowPrefix("Лекарство Впишите")
+            // The own name row opens the editor with an empty name and the capsule unit.
+            h.clickRowPrefix("Своё название Впишите")
             h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
             h.settle()
             assertEquals(
@@ -515,39 +512,26 @@ class IntakeAddAppTest {
                 h.scene.nodeByDescription("Название")
                     .config[SemanticsProperties.EditableText].text,
             )
-            assertEquals(IntakeKind.MEDICINE, h.state.intake.editor?.kind)
-            assertEquals(DoseUnit.TABLET, h.state.intake.editor?.unit)
+            assertEquals(DoseUnit.CAPSULE, h.state.intake.editor?.unit)
             assertTrue(h.scene.hasText("Введите название"))
             h.clickText("Что добавить")
             h.waitUntil { h.state.intake.page == IntakePage.ADD }
             h.settle()
 
-            // Birth control opens the scheme page.
-            h.clickRowPrefix("Противозачаточные Готовые")
-            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
-            h.settle()
-            assertEquals(IntakeKind.CONTRACEPTIVE, h.state.intake.editor?.kind)
-            assertTrue(h.scene.hasText("Схема"))
-            assertTrue(h.scene.hasTextPrefix("21 + 7 дней перерыва"))
-            h.clickText("Что добавить")
-            h.waitUntil { h.state.intake.page == IntakePage.ADD }
-            h.settle()
-
-            // Search offers supplement and medicine with the trimmed typed name.
+            // Search offers one add row with the trimmed typed name.
             h.setText("Название", "  Аспирин  ")
             h.waitUntil { h.state.intake.addQuery == "  Аспирин  " }
             h.settle()
             assertTrue(h.scene.hasText("Уже в вашем списке"))
             assertTrue(h.scene.hasText("Аспирин"))
             assertTrue(h.scene.hasText("Среди готовых ничего нет"))
-            assertTrue(h.scene.hasText("Добавить БАД «Аспирин»"))
-            assertTrue(h.scene.hasText("Добавить лекарство «Аспирин»"))
+            assertTrue(h.scene.hasText("Добавить «Аспирин»"))
+            assertFalse(h.scene.hasText("Добавить лекарство «Аспирин»"))
 
-            h.clickText("Добавить БАД «Аспирин»")
+            h.clickText("Добавить «Аспирин»")
             h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
             h.settle()
             assertEquals("Аспирин", h.state.intake.editor?.name)
-            assertEquals(IntakeKind.SUPPLEMENT, h.state.intake.editor?.kind)
             assertEquals(DoseUnit.CAPSULE, h.state.intake.editor?.unit)
             assertEquals("1", h.state.intake.editor?.times?.single()?.amount)
             h.clickText("Сохранить")
@@ -555,32 +539,11 @@ class IntakeAddAppTest {
             h.waitUntil { h.state.intake.page == IntakePage.DAY }
             h.settle()
 
-            h.clickText("Добавить")
-            h.waitUntil { h.state.intake.page == IntakePage.ADD }
-            h.settle()
-            assertTrue(h.scene.hasText("Частые БАДы"))
-            h.setText("Название", "  Аспирин  ")
-            h.waitUntil { h.state.intake.addQuery == "  Аспирин  " }
-            h.settle()
-            h.clickText("Добавить лекарство «Аспирин»")
-            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
-            h.settle()
-            assertEquals("Аспирин", h.state.intake.editor?.name)
-            assertEquals(IntakeKind.MEDICINE, h.state.intake.editor?.kind)
-            assertEquals(DoseUnit.TABLET, h.state.intake.editor?.unit)
-            h.clickText("Сохранить")
-            h.waitUntil { h.intake.calls.size == 2 }
-            h.waitUntil { h.state.intake.page == IntakePage.DAY }
-            h.settle()
-
             val saved = h.intake.itemsFlow.value
-            assertEquals(3, saved.size)
-            val supplement = saved.first { it.kind == IntakeKind.SUPPLEMENT }
-            assertEquals("Аспирин", supplement.name)
-            assertEquals(DoseUnit.CAPSULE, supplement.unit)
-            val medicine = saved.first { it.id != "old" && it.kind == IntakeKind.MEDICINE }
-            assertEquals("Аспирин", medicine.name)
-            assertEquals(DoseUnit.TABLET, medicine.unit)
+            assertEquals(2, saved.size)
+            val created = saved.first { it.id != "old" }
+            assertEquals("Аспирин", created.name)
+            assertEquals(DoseUnit.CAPSULE, created.unit)
         } finally {
             h.close()
         }
@@ -599,15 +562,13 @@ class IntakeAddAppTest {
             h.waitUntil { h.state.intake.addQuery == "Омега-3" }
             h.settle()
             assertTrue(h.scene.hasText("Омега-3"))
-            assertFalse(h.scene.hasText("Добавить БАД «Омега-3»"))
-            assertFalse(h.scene.hasText("Добавить лекарство «Омега-3»"))
+            assertFalse(h.scene.hasText("Добавить «Омега-3»"))
 
             h.setText("Название", "омега")
             h.waitUntil { h.state.intake.addQuery == "омега" }
             h.settle()
             assertTrue(h.scene.hasText("Омега-3"))
-            assertTrue(h.scene.hasText("Добавить БАД «омега»"))
-            assertTrue(h.scene.hasText("Добавить лекарство «омега»"))
+            assertTrue(h.scene.hasText("Добавить «омега»"))
         } finally {
             h.close()
         }
@@ -616,8 +577,8 @@ class IntakeAddAppTest {
     @Test
     fun readySearchLeavesOutItemsAlreadyInTheList(): Unit = withLocale(ru) {
         val stored = listOf(
-            item(id = "i1", name = "Железо", kind = IntakeKind.SUPPLEMENT),
-            item(id = "i2", name = "iron", kind = IntakeKind.SUPPLEMENT),
+            item(id = "i1", name = "Железо"),
+            item(id = "i2", name = "iron"),
         )
         val h = Harness(intake = FakeIntake(initialItems = stored))
         try {
@@ -804,7 +765,6 @@ class IntakeAddAppTest {
         val stored = item(
             id = "i1",
             name = "Железо",
-            kind = IntakeKind.SUPPLEMENT,
             unit = DoseUnit.TABLET,
             plans = listOf(plan(from = LocalDate(2026, 12, 1), start = LocalDate(2026, 12, 1))),
         )
@@ -837,7 +797,7 @@ class IntakeAddAppTest {
             )
             assertTrue(
                 h.scene.hasText(
-                    "Единицу нельзя сменить: на ней держится история. Добавьте препарат заново.",
+                    "Единицу нельзя сменить: на ней держится история. Добавьте БАД заново.",
                 ),
             )
             val tablets = h.scene.nodeByText("Таблетки")
@@ -965,7 +925,6 @@ class IntakeAddAppTest {
             assertEquals("вит", restored.intake.addQuery)
             val draft = assertNotNull(restored.intake.editor)
             assertEquals("Витамин D3 новая", draft.name)
-            assertEquals(IntakeKind.SUPPLEMENT, draft.kind)
             assertEquals(
                 listOf(LocalTime(8, 0), LocalTime(14, 0)),
                 draft.times.map { it.time },

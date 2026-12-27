@@ -4,7 +4,6 @@ import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
-import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.IntakePause
 import io.github.guluevruslan.bybb.core.intake.IntakePlan
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
@@ -42,7 +41,6 @@ class IntakeItemMappingTest {
     ) = IntakeItem(
         id = id,
         name = name,
-        kind = IntakeKind.SUPPLEMENT,
         unit = unit,
         meal = MealRelation.ANY,
         plans = plans,
@@ -225,6 +223,31 @@ class IntakeItemMappingTest {
         assertFalse(novemberView.canPrevious)
         assertTrue(novemberView.canNext)
         assertEquals("November 2026", novemberView.title)
+    }
+
+    @Test
+    fun breaks21With7WithStartInPastOnItemPage() {
+        val breaks = item(
+            plans = listOf(
+                plan(
+                    from = LocalDate(2026, 11, 26),
+                    start = LocalDate(2026, 11, 26),
+                    repeat = IntakeRepeat.Breaks(21, 7, PeriodUnit.DAY),
+                ),
+            ),
+        )
+        val activeCard = intakeItemCardView(breaks, emptyList(), today, "ru")
+        assertEquals("Принимаете", activeCard.heading)
+        assertEquals("с 26 ноября", activeCard.big)
+        assertEquals(listOf("1\u00A0таблетка в 08:00, 21 день через 7"), activeCard.lines)
+
+        val breakDay = LocalDate(2026, 12, 18)
+        val breakCard = intakeItemCardView(breaks, emptyList(), breakDay, "ru")
+        assertEquals("", breakCard.heading)
+        assertEquals(listOf("Снова с 24 декабря"), breakCard.lines)
+
+        val resumeCard = intakeItemCardView(breaks, emptyList(), LocalDate(2026, 12, 24), "ru")
+        assertEquals("Принимаете", resumeCard.heading)
     }
 
     @Test

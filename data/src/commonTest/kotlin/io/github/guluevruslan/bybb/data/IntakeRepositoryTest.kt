@@ -5,7 +5,6 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
-import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.IntakePause
 import io.github.guluevruslan.bybb.core.intake.IntakePlan
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
@@ -49,14 +48,13 @@ class IntakeRepositoryTest {
     private fun item(
         id: String = "",
         name: String = "Item",
-        kind: IntakeKind = IntakeKind.SUPPLEMENT,
         unit: DoseUnit = DoseUnit.TABLET,
         meal: MealRelation = MealRelation.ANY,
         plans: List<IntakePlan>,
         pauses: List<IntakePause> = emptyList(),
         finishedOn: LocalDate? = null,
         reminder: IntakeReminder = IntakeReminder(),
-    ) = IntakeItem(id, name, kind, unit, meal, plans, pauses, finishedOn, reminder)
+    ) = IntakeItem(id, name, unit, meal, plans, pauses, finishedOn, reminder)
 
     private fun record(
         itemId: String,
@@ -75,7 +73,6 @@ class IntakeRepositoryTest {
             val first = item(
                 id = "a",
                 name = "Magnesium",
-                kind = IntakeKind.MEDICINE,
                 unit = DoseUnit.ML,
                 meal = MealRelation.AFTER,
                 plans = listOf(
@@ -121,7 +118,7 @@ class IntakeRepositoryTest {
                     ),
                     plan(
                         from = LocalDate(2026, 5, 1),
-                        repeat = IntakeRepeat.Pack.P24_4_EMPTY,
+                        repeat = IntakeRepeat.Breaks(21, 7, PeriodUnit.DAY),
                         end = CourseEnd.Never,
                         times = listOf(IntakeTime(LocalTime(21, 0), 100000000)),
                     ),
@@ -140,8 +137,7 @@ class IntakeRepositoryTest {
             )
             val second = item(
                 id = "b",
-                name = "Water",
-                kind = IntakeKind.CONTRACEPTIVE,
+                name = "Zinc",
                 unit = DoseUnit.TABLET,
                 meal = MealRelation.BEFORE,
                 plans = listOf(plan(LocalDate(2026, 1, 1))),
@@ -372,8 +368,6 @@ class IntakeRepositoryTest {
                     IntakePauseEntity("ok", fromDay = day5.toEpochDays().toInt(), toDay = day3.toEpochDays().toInt()),
                 ),
             )
-            dao.insertItem(validItemRow("bad-kind", fromDay, position = 1).copy(kind = "NOPE"))
-            dao.insertPlans(listOf(validPlanRow("bad-kind", fromDay)))
             dao.insertItem(validItemRow("bad-unit", fromDay, position = 2).copy(unit = "NOPE"))
             dao.insertPlans(listOf(validPlanRow("bad-unit", fromDay)))
             dao.insertItem(validItemRow("bad-meal", fromDay, position = 3).copy(meal = "NOPE"))
@@ -453,7 +447,6 @@ class IntakeRepositoryTest {
     private fun validItemRow(id: String, fromDay: Int, position: Int) = IntakeItemEntity(
         id = id,
         name = "Ok",
-        kind = IntakeKind.SUPPLEMENT.name,
         unit = DoseUnit.TABLET.name,
         meal = MealRelation.ANY.name,
         finishedOn = null,
@@ -473,7 +466,6 @@ class IntakeRepositoryTest {
         weekdays = 0,
         repeatA = 0,
         repeatB = 0,
-        repeatC = 0,
         repeatUnit = null,
         endKind = END_NEVER,
         endCount = null,

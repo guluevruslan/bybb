@@ -4,7 +4,6 @@ import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DayPhase
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
-import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.IntakePause
 import io.github.guluevruslan.bybb.core.intake.IntakePlan
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
@@ -13,7 +12,6 @@ import io.github.guluevruslan.bybb.core.intake.IntakeStatus
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
-import io.github.guluevruslan.bybb.core.intake.PillOfPack
 import io.github.guluevruslan.bybb.core.intake.phaseOn
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -44,7 +42,6 @@ class IntakeListMappingTest {
     ) = IntakeItem(
         id = id,
         name = name,
-        kind = IntakeKind.SUPPLEMENT,
         unit = unit,
         meal = MealRelation.ANY,
         plans = plans,
@@ -92,7 +89,7 @@ class IntakeListMappingTest {
                 ),
             ),
         )
-        assertEquals(DayPhase.Active(), weekdays.phaseOn(today))
+        assertEquals(DayPhase.Active, weekdays.phaseOn(today))
         assertEquals(
             "1\u00A0капсула в 08:00, по вт, чт, сб",
             intakeListActiveSubtitle(weekdays, weekdays.phaseOn(today), today, "ru"),
@@ -128,7 +125,7 @@ class IntakeListMappingTest {
     }
 
     @Test
-    fun courseBeforeAndPackSubtitles() {
+    fun courseAndBeforeSubtitles() {
         val course = item(
             plans = listOf(
                 plan(
@@ -137,7 +134,7 @@ class IntakeListMappingTest {
                 ),
             ),
         )
-        assertEquals(DayPhase.Active(), course.phaseOn(today))
+        assertEquals(DayPhase.Active, course.phaseOn(today))
         assertEquals(
             "1\u00A0капсула в 08:00. День 12 из 30",
             intakeListActiveSubtitle(course, course.phaseOn(today), today, "ru"),
@@ -160,28 +157,6 @@ class IntakeListMappingTest {
         assertEquals(
             "From December 28",
             intakeListActiveSubtitle(before, before.phaseOn(today), today, "en"),
-        )
-
-        val pack = item(
-            unit = DoseUnit.TABLET,
-            plans = listOf(
-                plan(
-                    start = LocalDate(2026, 12, 13),
-                    repeat = IntakeRepeat.Pack(21, 7, 0),
-                ),
-            ),
-        )
-        assertEquals(
-            DayPhase.Active(pill = PillOfPack(12, 28, false)),
-            pack.phaseOn(today),
-        )
-        assertEquals(
-            "21 + 7 пустых. Таблетка 12 из 28",
-            intakeListActiveSubtitle(pack, pack.phaseOn(today), today, "ru"),
-        )
-        assertEquals(
-            "21 + 7 empty. Pill 12 of 28",
-            intakeListActiveSubtitle(pack, pack.phaseOn(today), today, "en"),
         )
     }
 

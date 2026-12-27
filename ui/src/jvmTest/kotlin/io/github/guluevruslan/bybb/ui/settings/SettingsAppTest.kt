@@ -1204,7 +1204,7 @@ class SettingsAppTest {
         try {
             openNotifications(h)
             assertTrue(h.scene.nodes().any { it.text() == "Тренировки Включены все" })
-            assertTrue(h.scene.nodes().any { it.text() == "БАДы и препараты Включены все" })
+            assertTrue(h.scene.nodes().any { it.text() == "БАДы и витамины Включены все" })
             assertTrue(h.scene.nodes().none { it.text().startsWith("Напоминания о тренировках") })
 
             h.clickRow("Тренировки")
@@ -1289,12 +1289,12 @@ class SettingsAppTest {
         val h = openHarness(notificationsFlow = notificationsFlow)
         try {
             openNotifications(h)
-            h.clickRow("БАДы и препараты")
+            h.clickRow("БАДы и витамины")
             h.settle()
             assertTrue(h.scene.nodes().any { it.text() == "Пора принять В назначенное время" })
             assertTrue(
                 h.scene.nodes().any {
-                    it.text() == "Курс и новая пачка Конец курса, конец перерыва"
+                    it.text() == "Начало и конец курса Последний день, конец перерыва"
                 },
             )
             val once = h.scene.nodes().single {

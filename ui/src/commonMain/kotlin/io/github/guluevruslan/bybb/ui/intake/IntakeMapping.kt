@@ -1,16 +1,13 @@
 package io.github.guluevruslan.bybb.ui.intake
 
-import io.github.guluevruslan.bybb.core.intake.DayPhase
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
 import io.github.guluevruslan.bybb.core.intake.IntakeLine
 import io.github.guluevruslan.bybb.core.intake.IntakeMark
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
 import io.github.guluevruslan.bybb.core.intake.MealRelation
-import io.github.guluevruslan.bybb.core.intake.PillOfPack
 import io.github.guluevruslan.bybb.core.intake.intakeDay
 import io.github.guluevruslan.bybb.core.intake.nextIntakeDay
-import io.github.guluevruslan.bybb.core.intake.phaseOn
 import io.github.guluevruslan.bybb.ui.food.dayTitle
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -168,21 +165,6 @@ fun doseWord(unit: DoseUnit, amountMilli: Int, language: String): String {
 fun doseText(unit: DoseUnit, amountMilli: Int, language: String): String =
     "${formatIntakeAmount(amountMilli, language)}\u00A0${doseWord(unit, amountMilli, language)}"
 
-/** The pill of a pack as a dose line: "Таблетка 12 из 28", "Таблетка 24 из 28, пустая". */
-fun pillText(pill: PillOfPack, language: String): String {
-    val ru = language == "ru"
-    val base = if (ru) {
-        "Таблетка ${pill.number} из ${pill.total}"
-    } else {
-        "Pill ${pill.number} of ${pill.total}"
-    }
-    return if (pill.empty) {
-        if (ru) "$base, пустая" else "$base, empty"
-    } else {
-        base
-    }
-}
-
 /** The relation to food, or null when it is not shown. */
 fun mealRelationText(relation: MealRelation, language: String): String? {
     val ru = language == "ru"
@@ -194,16 +176,11 @@ fun mealRelationText(relation: MealRelation, language: String): String? {
     }
 }
 
-/** The second line of an intake row: dose or pill, relation to food and the mark. */
+/** The second line of an intake row: dose, relation to food and the mark. */
 fun intakeLineSubtitle(line: IntakeLine, language: String): String {
     val ru = language == "ru"
     val parts = mutableListOf<String>()
-    val pill = line.pill
-    if (pill != null) {
-        parts += pillText(pill, language)
-    } else {
-        parts += doseText(line.item.unit, line.amountMilli, language)
-    }
+    parts += doseText(line.item.unit, line.amountMilli, language)
     val marked = line.mark == IntakeMark.TAKEN || line.mark == IntakeMark.SKIPPED
     if (!marked) {
         mealRelationText(line.item.meal, language)?.let { parts += it }
@@ -283,15 +260,12 @@ data class IntakeSheetView(
     val itemId: String,
     val name: String,
     val whenText: String,
-    val showDose: Boolean,
     val unit: DoseUnit,
     val amountValid: Boolean,
     val timeText: String,
     val showTime: Boolean,
     val hasMark: Boolean,
     val skipAmountMilli: Int,
-    val pill: PillOfPack?,
-    val missedCard: Boolean = false,
 )
 
 internal fun formatLongDate(day: LocalDate, language: String): String =
@@ -419,8 +393,6 @@ fun intakeSheetView(
     val item = items.firstOrNull { it.id == draft.itemId } ?: return null
     val lines = intakeDay(items, records, draft.day, today)
     val line = lines.firstOrNull { it.item.id == draft.itemId && it.time == draft.time }
-    val pill = line?.pill ?: (item.phaseOn(draft.day) as? DayPhase.Active)?.pill
-    val showDose = pill == null
     val parsed = parseIntakeAmount(draft.amount)
     val hasMark = line?.mark == IntakeMark.TAKEN || line?.mark == IntakeMark.SKIPPED
     val skipAmount = line?.amountMilli ?: parsed ?: 1
@@ -430,14 +402,11 @@ fun intakeSheetView(
         itemId = item.id,
         name = item.name,
         whenText = whenText,
-        showDose = showDose,
         unit = item.unit,
-        amountValid = if (showDose) parsed != null else true,
+        amountValid = parsed != null,
         timeText = timeText,
         showTime = draft.day <= today,
         hasMark = hasMark,
         skipAmountMilli = skipAmount,
-        pill = pill,
-        missedCard = pill != null && line?.mark == IntakeMark.SKIPPED,
     )
 }

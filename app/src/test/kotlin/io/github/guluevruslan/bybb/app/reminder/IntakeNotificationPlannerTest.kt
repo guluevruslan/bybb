@@ -3,7 +3,6 @@ package io.github.guluevruslan.bybb.app.reminder
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
-import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.IntakeLine
 import io.github.guluevruslan.bybb.core.intake.IntakeMark
 import io.github.guluevruslan.bybb.core.intake.IntakePause
@@ -17,7 +16,6 @@ import io.github.guluevruslan.bybb.core.intake.IntakeSnooze
 import io.github.guluevruslan.bybb.core.intake.IntakeStatus
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
-import io.github.guluevruslan.bybb.core.intake.PillOfPack
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.intake.SlotReminder
 import kotlin.test.Test
@@ -58,7 +56,6 @@ class IntakeNotificationPlannerTest {
     ) = IntakeItem(
         id = id,
         name = name,
-        kind = IntakeKind.SUPPLEMENT,
         unit = unit,
         meal = meal,
         plans = plans,
@@ -196,7 +193,6 @@ class IntakeNotificationPlannerTest {
                     amountMilli = 2000,
                     mark = IntakeMark.WAITING,
                     takenAt = null,
-                    pill = null,
                 ),
             ),
             at = instant("2026-01-10T08:00:00Z"),
@@ -218,7 +214,6 @@ class IntakeNotificationPlannerTest {
         assertEquals(DoseUnit.CAPSULE, line.unit)
         assertEquals(2, line.quantity)
         assertEquals(MealRelation.WITH, line.meal)
-        assertFalse(line.emptyPill)
 
         // The title becomes late only from 15 minutes after the planned time.
         assertEquals(
@@ -256,7 +251,6 @@ class IntakeNotificationPlannerTest {
                 amountMilli = 500,
                 mark = IntakeMark.WAITING,
                 takenAt = null,
-                pill = null,
             ),
         )
         val two = IntakeNotificationPlanner.slotNotification(
@@ -289,19 +283,17 @@ class IntakeNotificationPlannerTest {
     }
 
     @Test
-    fun lineTextShowsFractionEmptyPillAndRussianSeparator() {
+    fun lineTextShowsFractionAndRussianSeparator() {
         val line = IntakeLine(
             item = item(meal = MealRelation.WITH),
             time = LocalTime(8, 0),
             amountMilli = 1500,
             mark = IntakeMark.WAITING,
             takenAt = null,
-            pill = PillOfPack(number = 24, total = 28, empty = true),
         )
         val ru = IntakeNotificationPlanner.lineText(line, "ru")
         assertEquals("1,5", ru.amountText)
         assertEquals(2, ru.quantity)
-        assertTrue(ru.emptyPill)
         assertEquals(MealRelation.WITH, ru.meal)
 
         val en = IntakeNotificationPlanner.lineText(line.copy(amountMilli = 1000), "en")
@@ -572,21 +564,21 @@ class IntakeNotificationPlannerTest {
     }
 
     @Test
-    fun courseDueShowsLastDayAndPackStartOnce() {
+    fun courseDueShowsLastDayAndResumeOnce() {
         val lastDayItem = item(
             id = "course",
             name = "Железо",
             plans = listOf(plan(from = day.minusDays(5), end = CourseEnd.Until(day))),
         )
-        val packItem = item(
-            id = "pack",
-            name = "Противозачаточные",
-            unit = DoseUnit.TABLET,
+        val breaksItem = item(
+            id = "breaks",
+            name = "Магний",
+            unit = DoseUnit.CAPSULE,
             plans = listOf(
                 plan(
                     from = LocalDate(2025, 12, 13),
                     start = LocalDate(2025, 12, 13),
-                    repeat = IntakeRepeat.Pack(21, 0, 7),
+                    repeat = IntakeRepeat.Breaks(21, 7, io.github.guluevruslan.bybb.core.intake.PeriodUnit.DAY),
                 ),
             ),
         )
@@ -594,7 +586,7 @@ class IntakeNotificationPlannerTest {
         val now = instant("2026-01-10T08:05:00Z")
 
         val due = IntakeNotificationPlanner.courseDue(
-            items = listOf(lastDayItem, packItem),
+            items = listOf(lastDayItem, breaksItem),
             known = null,
             settings = IntakeReminderSettings(),
             checkedAt = checkedAt,
@@ -606,13 +598,13 @@ class IntakeNotificationPlannerTest {
         assertEquals(IntakeCourseTitle.LAST_DAY, last.kind)
         assertEquals("Железо", last.itemName)
         assertEquals(day, last.day)
-        val pack = due.first { it.itemId == "pack" }
-        assertEquals(IntakeCourseTitle.PACK_STARTS, pack.kind)
-        assertEquals(day, pack.day)
+        val resumes = due.first { it.itemId == "breaks" }
+        assertEquals(IntakeCourseTitle.RESUMES, resumes.kind)
+        assertEquals(day, resumes.day)
 
         assertTrue(
             IntakeNotificationPlanner.courseDue(
-                items = listOf(lastDayItem, packItem),
+                items = listOf(lastDayItem, breaksItem),
                 known = null,
                 settings = IntakeReminderSettings(course = false),
                 checkedAt = checkedAt,
@@ -622,16 +614,16 @@ class IntakeNotificationPlannerTest {
         )
         assertTrue(
             IntakeNotificationPlanner.courseDue(
-                items = listOf(lastDayItem, packItem),
+                items = listOf(lastDayItem, breaksItem),
                 known = listOf(
                     lastDayItem.copy(pauses = listOf(IntakePause(from = day.minusDays(1)))),
-                    packItem,
+                    breaksItem,
                 ),
                 settings = IntakeReminderSettings(),
                 checkedAt = checkedAt,
                 now = now,
                 zone = utc,
-            ).map { it.itemId } == listOf("pack"),
+            ).map { it.itemId } == listOf("breaks"),
         )
     }
 
@@ -667,7 +659,7 @@ class IntakeNotificationPlannerTest {
         assertEquals(listOf(slot), refresh.cancel)
         assertTrue(refresh.update.isEmpty())
 
-        // "Course and new pack" off: no course notifications due.
+        // "Start and end of a course" off: no course notifications due.
         assertTrue(
             IntakeNotificationPlanner.courseDue(
                 items = listOf(

@@ -106,19 +106,17 @@ internal fun IntakeMarkSheet(
                     ),
                     color = colors.secondaryText,
                 )
-                if (view.showDose) {
-                    NumberStepper(
-                        value = draft.amount,
-                        onValueChange = onAmount,
-                        lessDescription = lessLabel,
-                        moreDescription = moreLabel,
-                        inputDescription = doseLabel,
-                        onLess = { onStep(-1) },
-                        onMore = { onStep(1) },
-                        label = doseLabel,
-                        suffix = doseUnitSuffix(view.unit),
-                    )
-                }
+                NumberStepper(
+                    value = draft.amount,
+                    onValueChange = onAmount,
+                    lessDescription = lessLabel,
+                    moreDescription = moreLabel,
+                    inputDescription = doseLabel,
+                    onLess = { onStep(-1) },
+                    onMore = { onStep(1) },
+                    label = doseLabel,
+                    suffix = doseUnitSuffix(view.unit),
+                )
                 if (view.showTime) {
                     Row(
                         modifier = Modifier
@@ -180,9 +178,6 @@ internal fun IntakeMarkSheet(
                         icon = BybbIconKind.ERASE,
                         onClick = onUnmark,
                     )
-                }
-                if (view.missedCard) {
-                    MissedPillCard()
                 }
             }
         }

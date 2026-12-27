@@ -517,7 +517,7 @@ class BackupAppTest {
             assertTrue(h.scene.nodes().any { it.text() == "Сейчас на телефоне" })
             assertTrue(h.scene.nodes().any { it.text() == "2 программы, 3 тренировки" })
             assertTrue(h.scene.nodes().any { it.text() == "дней питания: 1" })
-            assertTrue(h.scene.nodes().any { it.text() == "препаратов: 2" })
+            assertTrue(h.scene.nodes().any { it.text() == "БАДов: 2" })
             assertTrue(h.scene.nodes().any { it.text() == "1 программа, 0 тренировок" })
             assertTrue(
                 h.scene.nodes().any {

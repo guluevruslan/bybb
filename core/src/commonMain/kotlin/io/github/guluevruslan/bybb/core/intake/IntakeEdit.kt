@@ -13,26 +13,6 @@ fun IntakeItem.withPlan(plan: IntakePlan): IntakeItem =
     copy(plans = plans.filter { it.from < plan.from } + plan)
 
 /**
- * Starts a new pack on [day] for a pack plan: a plan with [IntakePlan.from] and
- * [IntakePlan.start] equal to [day] and the same repeat, end and times. Returns the item
- * unchanged when the current plan is not a pack.
- */
-fun IntakeItem.startNewPack(day: LocalDate): IntakeItem {
-    val current = planOn(day) ?: return this
-    if (current.repeat !is IntakeRepeat.Pack) return this
-    val oldEnd = current.end
-    val end = if (oldEnd is CourseEnd.Until && oldEnd.day < day) CourseEnd.Never else oldEnd
-    val pack = IntakePlan(
-        from = day,
-        start = day,
-        repeat = current.repeat,
-        end = end,
-        times = current.times,
-    )
-    return restart(pack)
-}
-
-/**
  * Starts the item again with [plan] from [IntakePlan.from].
  *
  * A finished item gets a closed pause from [finishedOn] to the day before the new start,
@@ -113,12 +93,6 @@ fun IntakeItem.resumeOn(day: LocalDate): IntakeItem {
 
 /** Finishes the item: [day] is the first day without intakes. */
 fun IntakeItem.finishOn(day: LocalDate): IntakeItem = copy(finishedOn = day)
-
-/** Day 1 of the pack when [pillNumber] is today's pill. */
-fun packStart(today: LocalDate, pillNumber: Int): LocalDate {
-    require(pillNumber >= 1) { "pillNumber must be positive, was $pillNumber" }
-    return today.minus(DatePeriod(days = pillNumber - 1))
-}
 
 private fun IntakeItem.isPausedOn(day: LocalDate): Boolean =
     pauses.any { day >= it.from && (it.to == null || day <= it.to) }

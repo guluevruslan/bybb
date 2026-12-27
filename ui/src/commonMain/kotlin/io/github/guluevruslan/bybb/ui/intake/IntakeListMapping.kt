@@ -93,25 +93,6 @@ fun intakeListRepeatText(repeat: IntakeRepeat, language: String): String {
         } else {
             "${enPeriod(repeat.on, repeat.unit)} on, ${repeat.off} off"
         }
-        is IntakeRepeat.Pack -> intakePackSummary(repeat, language)
-    }
-}
-
-/** The pack as the list shows it: "21 + 7 пустых". */
-fun intakePackSummary(pack: IntakeRepeat.Pack, language: String): String {
-    val ru = language == "ru"
-    return when {
-        pack.empty > 0 -> if (ru) {
-            "${pack.active} + ${pack.empty} пустых"
-        } else {
-            "${pack.active} + ${pack.empty} empty"
-        }
-        pack.off > 0 -> if (ru) {
-            "${pack.active} + ${pack.off} перерыв"
-        } else {
-            "${pack.active} + ${pack.off} break"
-        }
-        else -> pack.active.toString()
     }
 }
 
@@ -140,11 +121,6 @@ fun intakeListActiveSubtitle(
     }
     val plan = item.planOn(today) ?: item.plans.first()
     val repeat = plan.repeat
-    if (repeat is IntakeRepeat.Pack) {
-        val packText = intakePackSummary(repeat, language)
-        val pill = (phase as? DayPhase.Active)?.pill
-        return if (pill != null) "$packText. ${pillText(pill, language)}" else packText
-    }
     val times = plan.times
     val timePart = if (times.size == 1) {
         doseAtTime(item.unit, times[0].amountMilli, times[0].time, language)
