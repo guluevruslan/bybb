@@ -120,7 +120,10 @@ class AppState internal constructor(
     name: String,
     color: ProgramColor,
     colorSheet: Boolean,
+    figure: String? = null,
+    pictureOpen: Boolean = false,
     draftId: Int,
+    notifyDuring: Boolean? = null,
     query: String,
     section: CatalogSection,
     group: PickerGroup,
@@ -145,6 +148,7 @@ class AppState internal constructor(
     activityItemId: String? = null,
     activityId: Int = 0,
     notificationsSheet: Boolean = false,
+    notificationsReason: NotificationAsk? = null,
     notificationsAnswered: Boolean = false,
     notificationsAnswer: Boolean? = null,
     handledStartId: String? = null,
@@ -209,6 +213,12 @@ class AppState internal constructor(
     var color by mutableStateOf(color)
 
     var colorSheet by mutableStateOf(colorSheet)
+
+    var figure by mutableStateOf(figure)
+
+    var pictureOpen by mutableStateOf(pictureOpen)
+
+    var notifyDuring: Boolean? by mutableStateOf(notifyDuring)
 
     var query by mutableStateOf(query)
 
@@ -277,6 +287,9 @@ class AppState internal constructor(
         private set
 
     var notificationsSheet: Boolean by mutableStateOf(notificationsSheet)
+        private set
+
+    var notificationsReason: NotificationAsk? by mutableStateOf(notificationsReason)
         private set
 
     var notificationsAnswered: Boolean by mutableStateOf(notificationsAnswered)
@@ -492,6 +505,9 @@ class AppState internal constructor(
         name = ""
         color = ProgramColor.MAIN.first()
         colorSheet = false
+        figure = null
+        pictureOpen = false
+        notifyDuring = null
         query = ""
         section = CatalogSection.EXERCISE
         group = PickerGroup.ALL
@@ -518,12 +534,21 @@ class AppState internal constructor(
         stack.add(AppScreen.Program)
     }
 
-    fun openEditProgram(name: String, color: ProgramColor, items: List<ItemDraft>) {
+    fun openEditProgram(
+        name: String,
+        color: ProgramColor,
+        items: List<ItemDraft>,
+        notifyDuring: Boolean? = null,
+        figure: String? = null,
+    ) {
         if (screen != AppScreen.Program || menu != ProgramMenu.NONE || sheet != null) return
         draftId += 1
         this.name = name
         this.color = color
         colorSheet = false
+        this.figure = figure
+        pictureOpen = false
+        this.notifyDuring = notifyDuring
         query = ""
         section = CatalogSection.EXERCISE
         group = PickerGroup.ALL
@@ -571,11 +596,14 @@ class AppState internal constructor(
     fun finishEditProgram(draftId: Int) {
         if (screen != AppScreen.EditProgram || this.draftId != draftId) return
         colorSheet = false
+        figure = null
+        pictureOpen = false
         sheet = null
         sheetIsNew = false
         restSheet = false
         menu = ProgramMenu.NONE
         items = emptyList()
+        notifyDuring = null
         resetCard()
         stack.removeAt(stack.lastIndex)
     }
@@ -600,17 +628,18 @@ class AppState internal constructor(
         menu = ProgramMenu.NONE
     }
 
-    fun showNotifications() {
-        if (notificationsAnswered || notificationsSheet) return
-        val allowed = when (screen) {
-            AppScreen.Workout -> menu == ProgramMenu.NONE
-            AppScreen.Home, AppScreen.Program ->
-                menu == ProgramMenu.NONE && sheet == null && !restSheet && !colorSheet &&
-                    repeatProgramId == null
-            AppScreen.Intakes -> intake.page == IntakePage.DAY && intake.sheet == null
-            else -> false
+    fun showNotifications(reason: NotificationAsk = NotificationAsk.WORKOUT) {
+        if (notificationsSheet) return
+        if (reason == NotificationAsk.WORKOUT && notificationsAnswered) return
+        val allowed = when (reason) {
+            NotificationAsk.WORKOUT -> screen == AppScreen.Workout && menu == ProgramMenu.NONE
+            NotificationAsk.INTAKE -> screen == AppScreen.Intakes
+            NotificationAsk.PROGRAM -> screen == AppScreen.Schedule
+            NotificationAsk.DURING_WORKOUT ->
+                screen == AppScreen.NewProgram || screen == AppScreen.EditProgram
         }
         if (!allowed) return
+        notificationsReason = reason
         notificationsSheet = true
     }
 
@@ -633,17 +662,20 @@ class AppState internal constructor(
 
     fun hideNotifications() {
         notificationsSheet = false
+        notificationsReason = null
     }
 
     fun answerNotifications(enable: Boolean) {
         if (!notificationsSheet) return
+        val reason = notificationsReason
         notificationsSheet = false
-        notificationsAnswered = true
+        if (reason == NotificationAsk.WORKOUT) notificationsAnswered = true
         notificationsAnswer = enable
     }
 
     fun consumeNotificationsAnswer() {
         notificationsAnswer = null
+        notificationsReason = null
     }
 
     fun openPicker() {
@@ -1034,10 +1066,10 @@ class AppState internal constructor(
         stack.add(AppScreen.SettingsApp)
     }
 
-    /** Opens the notifications page from the App settings or from the note in an item.
+    /** Opens the notifications page from the App settings or from a reminder note.
      * A double tap keeps one page. */
     fun openSettingsNotifications() {
-        if (screen != AppScreen.SettingsApp && screen != AppScreen.Intakes) return
+        if (screen == AppScreen.SettingsNotifications) return
         notificationExpanded = emptySet()
         stack.add(AppScreen.SettingsNotifications)
     }
@@ -1436,6 +1468,8 @@ class AppState internal constructor(
         sheetIsNew = false
         restSheet = false
         colorSheet = false
+        figure = null
+        pictureOpen = false
         resetCard()
         own = OwnDraft()
         name = ""
@@ -1448,6 +1482,7 @@ class AppState internal constructor(
         section = CatalogSection.EXERCISE
         group = PickerGroup.ALL
         notificationsSheet = false
+        notificationsReason = null
         editStartSheet = false
         editNoteOpen = false
         editNoteDraft = ""
@@ -1495,6 +1530,7 @@ class AppState internal constructor(
                 sheet = null
                 sheetIsNew = false
             }
+            pictureOpen -> pictureOpen = false
             colorSheet -> colorSheet = false
             menu != ProgramMenu.NONE -> menu = ProgramMenu.NONE
             prepDraft != null -> prepDraft = null
@@ -1544,10 +1580,13 @@ class AppState internal constructor(
                     sheetIsNew = false
                     restSheet = false
                     resetCard()
-                } else if (leaving == AppScreen.EditProgram) {
+                } else if (leaving == AppScreen.EditProgram || leaving == AppScreen.NewProgram) {
                     name = ""
                     color = ProgramColor.MAIN.first()
                     colorSheet = false
+                    figure = null
+                    pictureOpen = false
+                    notifyDuring = null
                     items = emptyList()
                     sheet = null
                     sheetIsNew = false
@@ -1605,11 +1644,14 @@ class AppState internal constructor(
     fun finishNewProgram(draftId: Int, programId: String) {
         if (screen != AppScreen.NewProgram || this.draftId != draftId) return
         colorSheet = false
+        figure = null
+        pictureOpen = false
         sheet = null
         sheetIsNew = false
         restSheet = false
         menu = ProgramMenu.NONE
         items = emptyList()
+        notifyDuring = null
         schedule = ScheduleDraft()
         scheduleEdit = ScheduleDraft()
         scheduleSheet = ScheduleSheetState.None
@@ -1773,6 +1815,10 @@ class AppState internal constructor(
                         measureOpenedKeys.map { measureOpened.getValue(it) },
                         measureOriginKeys.map { it.name },
                         measureOriginKeys.map { measureOrigin.getValue(it) },
+                        state.notificationsReason?.name ?: "",
+                        state.notifyDuring?.let { if (it) 1 else 0 } ?: -1,
+                        state.figure ?: "",
+                        state.pictureOpen,
                     )
             },
             restore = { values ->
@@ -1990,6 +2036,13 @@ class AppState internal constructor(
                     color = ProgramColor(values[2] as Int),
                     colorSheet = values[3] as Boolean,
                     draftId = values[4] as Int,
+                    notifyDuring = (values.getOrNull(199) as? Int)?.let { value ->
+                        when (value) {
+                            1 -> true
+                            0 -> false
+                            else -> null
+                        }
+                    },
                     query = values[5] as String,
                     section = CatalogSection.valueOf(values[6] as String),
                     group = PickerGroup.valueOf(values[7] as String),
@@ -2111,6 +2164,12 @@ class AppState internal constructor(
                         }
                         ?.toSet()
                         .orEmpty(),
+                    notificationsReason = (values.getOrNull(198) as? String)
+                        ?.let { name ->
+                            NotificationAsk.entries.firstOrNull { it.name == name }
+                        },
+                    figure = (values.getOrNull(200) as? String)?.ifEmpty { null },
+                    pictureOpen = values.getOrNull(201) as? Boolean ?: false,
                 )
             },
         )

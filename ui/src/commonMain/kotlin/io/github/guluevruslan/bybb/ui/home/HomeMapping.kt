@@ -8,12 +8,13 @@ import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.core.figure.FigureMove
+import io.github.guluevruslan.bybb.core.figure.firstFigureMove as coreFirstFigureMove
+import io.github.guluevruslan.bybb.core.figure.programFigure
 import kotlinx.datetime.LocalDate
 
 fun figureMove(key: String?): FigureMove = FigureMove.byKey(key)
 
-fun firstFigureMove(moves: List<FigureMove?>): FigureMove =
-    moves.firstOrNull { it != null && it != FigureMove.NONE } ?: FigureMove.NONE
+fun firstFigureMove(moves: List<FigureMove?>): FigureMove = coreFirstFigureMove(moves)
 
 private fun orderedRunningEntries(
     known: List<Pair<CatalogExercise, WorkoutItem>>,
@@ -63,7 +64,8 @@ fun homeState(
             id = program.id,
             name = program.name,
             color = program.color,
-            move = firstFigureMove(
+            move = programFigure(
+                program.figure,
                 program.items.map { item ->
                     library.byId(item.exerciseId)?.let { figureMove(it.move) }
                 },

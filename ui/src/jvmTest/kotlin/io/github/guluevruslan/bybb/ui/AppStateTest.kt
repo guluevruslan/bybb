@@ -186,6 +186,61 @@ class AppStateTest {
     }
 
     @Test
+    fun saverKeepsFigureAndOpenPictureSheet() {
+        val state = AppState()
+        state.openNewProgram()
+        state.name = "Ноги"
+        state.figure = "curl"
+        state.pictureOpen = true
+
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+
+        assertEquals(AppScreen.NewProgram, restored.screen)
+        assertEquals("curl", restored.figure)
+        assertTrue(restored.pictureOpen)
+
+        restored.back()
+        assertEquals(AppScreen.NewProgram, restored.screen)
+        assertFalse(restored.pictureOpen)
+        assertEquals("curl", restored.figure)
+
+        restored.back()
+        assertEquals(AppScreen.Home, restored.screen)
+        assertNull(restored.figure)
+        assertFalse(restored.pictureOpen)
+    }
+
+    @Test
+    fun figureChoiceBelongsToTheDraftAndUnknownKeyIsKept() {
+        val state = AppState()
+        state.openNewProgram()
+        state.figure = "curl"
+        state.back()
+        state.openNewProgram()
+        assertNull(state.figure)
+
+        state.back()
+        state.openProgram("p1")
+        state.openEditProgram(
+            name = "Ноги",
+            color = ProgramColor.MAIN.first(),
+            items = emptyList(),
+            figure = "future_move",
+        )
+        assertEquals(AppScreen.EditProgram, state.screen)
+        assertEquals("future_move", state.figure)
+        assertFalse(state.pictureOpen)
+        state.pictureOpen = true
+        state.back()
+        assertEquals(AppScreen.EditProgram, state.screen)
+        assertFalse(state.pictureOpen)
+        assertEquals("future_move", state.figure)
+        state.back()
+        assertEquals(AppScreen.Program, state.screen)
+        assertNull(state.figure)
+    }
+
+    @Test
     fun saverKeepsHomeScreen() {
         val state = AppState()
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))

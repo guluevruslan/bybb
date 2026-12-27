@@ -17,7 +17,7 @@ sealed interface ReminderMode {
  * [nightRepeats] allows repeats at night, [showName] shows the name on the lock screen.
  */
 data class IntakeReminder(
-    val on: Boolean = true,
+    val on: Boolean = false,
     val mode: ReminderMode? = null,
     val nightRepeats: Boolean = false,
     val showName: Boolean = false,

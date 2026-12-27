@@ -82,6 +82,8 @@ data class ProgramEntity(
     @ColumnInfo(name = "time_minutes") val timeMinutes: Int? = null,
     @ColumnInfo(name = "reminder_kind") val reminderKind: ReminderKind? = null,
     @ColumnInfo(name = "reminder_minutes") val reminderMinutes: Int? = null,
+    @ColumnInfo(name = "notify_during") val notifyDuring: Boolean? = null,
+    val figure: String? = null,
 )
 
 @Entity(
@@ -168,6 +170,7 @@ data class WorkoutEntity(
     @ColumnInfo(name = "finished_at") val finishedAt: Long? = null,
     @ColumnInfo(name = "rest_ends_at") val restEndsAt: Long? = null,
     val note: String = "",
+    @ColumnInfo(name = "notify_during") val notifyDuring: Boolean? = null,
 )
 
 @Entity(

@@ -375,7 +375,7 @@ private fun NotificationSwitch(
 }
 
 @Composable
-private fun SwitchGraphic(checked: Boolean) {
+internal fun SwitchGraphic(checked: Boolean) {
     val colors = BybbTheme.colors
     Box(
         modifier = Modifier

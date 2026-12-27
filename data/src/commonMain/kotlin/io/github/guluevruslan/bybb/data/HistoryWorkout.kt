@@ -13,4 +13,5 @@ data class HistoryWorkout(
     override val startedAt: Instant,
     override val finishedAt: Instant,
     override val offset: UtcOffset,
+    val notifyDuring: Boolean? = null,
 ) : WorkoutTiming

@@ -92,7 +92,7 @@ interface ProgramDao {
         newItemId: () -> String,
         change: (List<ProgramItemEntity>) -> List<ProgramItemEntity>,
     ) {
-        byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
+        val existing = byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
         edit(id, name, color, change(itemsNow(id)), newItemId)
     }
 
@@ -165,6 +165,12 @@ interface ProgramDao {
         }
         return newId
     }
+
+    @Query("UPDATE program SET notify_during = :notifyDuring WHERE id = :id")
+    suspend fun setNotifyDuring(id: String, notifyDuring: Boolean?)
+
+    @Query("UPDATE program SET figure = :figure WHERE id = :id")
+    suspend fun setFigure(id: String, figure: String?)
 
     @Query("SELECT * FROM program WHERE id = :id")
     suspend fun byId(id: String): ProgramEntity?

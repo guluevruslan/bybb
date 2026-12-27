@@ -19,24 +19,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.ui.NotificationAsk
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.notifications_body
+import io.github.guluevruslan.bybb.ui.generated.resources.notifications_body_schedule
+import io.github.guluevruslan.bybb.ui.generated.resources.notifications_body_take
 import io.github.guluevruslan.bybb.ui.generated.resources.notifications_enable
 import io.github.guluevruslan.bybb.ui.generated.resources.notifications_later
 import io.github.guluevruslan.bybb.ui.generated.resources.notifications_question
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun AskNotificationsSheet(
+    reason: NotificationAsk,
     onEnable: () -> Unit,
     onLater: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
+    val body: StringResource = when (reason) {
+        NotificationAsk.INTAKE -> Res.string.notifications_body_take
+        NotificationAsk.PROGRAM -> Res.string.notifications_body_schedule
+        NotificationAsk.WORKOUT, NotificationAsk.DURING_WORKOUT -> Res.string.notifications_body
+    }
     BottomSheet(
         onClose = onLater,
         modifier = modifier,
@@ -54,7 +64,7 @@ fun AskNotificationsSheet(
             color = colors.text,
         )
         Text(
-            text = stringResource(Res.string.notifications_body),
+            text = stringResource(body),
             style = TextStyle(
                 fontFamily = typography.bodyFont,
                 fontWeight = FontWeight.W400,

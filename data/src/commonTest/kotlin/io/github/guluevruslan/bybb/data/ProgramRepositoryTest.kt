@@ -65,6 +65,43 @@ class ProgramRepositoryTest {
     )
 
     @Test
+    fun notifyDuringChoiceRoundTripsCopiesAndClears() = runTest {
+        val db = open()
+        try {
+            val repository = ProgramRepository(db)
+            val color = ProgramColor(0x1F3FD6)
+            val plainId = repository.create(
+                NewProgram(name = "Plain", color = color, schedule = null, items = emptyList()),
+            )
+            assertNull(repository.program(plainId).first()?.notifyDuring)
+
+            val onId = repository.create(
+                NewProgram(
+                    name = "On",
+                    color = color,
+                    schedule = null,
+                    items = emptyList(),
+                    notifyDuring = true,
+                ),
+            )
+            assertEquals(true, repository.program(onId).first()?.notifyDuring)
+
+            repository.setNotifyDuring(onId, false)
+            assertEquals(false, repository.program(onId).first()?.notifyDuring)
+
+            repository.setNotifyDuring(onId, true)
+            val copyId = repository.copy(onId, "Copy")
+            assertEquals(true, repository.program(copyId).first()?.notifyDuring)
+
+            repository.setNotifyDuring(onId, null)
+            assertNull(repository.program(onId).first()?.notifyDuring)
+            assertEquals(true, repository.program(copyId).first()?.notifyDuring)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun schedulesRoundTripForEveryKindAndReminder() = runTest {
         val db = open()
         try {
@@ -1053,6 +1090,87 @@ class ProgramRepositoryTest {
             }
         } finally {
             collector.cancelAndJoin()
+            db.close()
+        }
+    }
+
+    @Test
+    fun figureRoundTripsCopiesAndKeepsUnknownKey() = runTest {
+        val db = open()
+        try {
+            val repository = ProgramRepository(db)
+            val color = ProgramColor(0x1F3FD6)
+            val plainId = repository.create(
+                NewProgram(name = "Plain", color = color, schedule = null, items = emptyList()),
+            )
+            assertNull(repository.program(plainId).first()?.figure)
+
+            val chosenId = repository.create(
+                NewProgram(
+                    name = "Chosen",
+                    color = color,
+                    schedule = null,
+                    items = listOf(item(exerciseId = "squat")),
+                    figure = "curl",
+                ),
+            )
+            assertEquals("curl", repository.program(chosenId).first()?.figure)
+
+            val copyId = repository.copy(chosenId, "Copy")
+            assertEquals("curl", repository.program(copyId).first()?.figure)
+
+            repository.setFigure(chosenId, "row")
+            assertEquals("row", repository.program(chosenId).first()?.figure)
+            repository.change(chosenId, "Chosen", color) { it }
+            assertEquals("row", repository.program(chosenId).first()?.figure)
+            repository.changeItems(chosenId) { it }
+            assertEquals("row", repository.program(chosenId).first()?.figure)
+
+            repository.setFigure(chosenId, null)
+            assertNull(repository.program(chosenId).first()?.figure)
+
+            // An unknown key from a newer version reads as automatic and stays
+            // until another picture is chosen.
+            repository.setFigure(chosenId, "future_move")
+            assertEquals("future_move", repository.program(chosenId).first()?.figure)
+            repository.edit(chosenId, "Chosen", color, repository.program(chosenId).first()!!.items)
+            assertEquals("future_move", repository.program(chosenId).first()?.figure)
+            repository.rename(chosenId, "Renamed", color)
+            assertEquals("future_move", repository.program(chosenId).first()?.figure)
+            repository.change(chosenId, "Renamed", color) { it }
+            assertEquals("future_move", repository.program(chosenId).first()?.figure)
+            repository.changeItems(chosenId) { it }
+            assertEquals("future_move", repository.program(chosenId).first()?.figure)
+            repository.setFigure(chosenId, "squat")
+            assertEquals("squat", repository.program(chosenId).first()?.figure)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun editAndChangeKeepTheChosenFigure() = runTest {
+        val db = open()
+        try {
+            val repository = ProgramRepository(db)
+            val color = ProgramColor(0x1F3FD6)
+            val id = repository.create(
+                NewProgram(
+                    name = "Legs",
+                    color = color,
+                    schedule = null,
+                    items = listOf(item(exerciseId = "squat")),
+                    figure = "curl",
+                ),
+            )
+            val items = repository.program(id).first()!!.items
+            repository.edit(id, "Legs edited", color, items)
+            assertEquals("curl", repository.program(id).first()?.figure)
+            repository.change(id, "Legs changed", color) { it }
+            assertEquals("curl", repository.program(id).first()?.figure)
+            repository.changeItems(id) { it }
+            assertEquals("curl", repository.program(id).first()?.figure)
+        } finally {
             db.close()
         }
     }

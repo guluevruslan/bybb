@@ -8,11 +8,13 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.Catalog
@@ -27,7 +29,15 @@ import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Reminder
 import io.github.guluevruslan.bybb.core.schedule.Repeat
 import io.github.guluevruslan.bybb.core.schedule.Schedule
+import io.github.guluevruslan.bybb.core.format.WeightUnit
+import io.github.guluevruslan.bybb.core.figure.programFigureGroups
+import io.github.guluevruslan.bybb.ui.home.homeState
+import io.github.guluevruslan.bybb.core.intake.IntakeReminder
+import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.settings.AppSettings
+import io.github.guluevruslan.bybb.core.settings.LanguageChoice
+import io.github.guluevruslan.bybb.core.settings.NotificationSettings
+import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
@@ -49,6 +59,8 @@ import io.github.guluevruslan.bybb.ui.testing.saveStableScreenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
+import io.github.guluevruslan.bybb.ui.intake.DraftTime
+import io.github.guluevruslan.bybb.ui.intake.newIntakeDraft
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
 import io.github.guluevruslan.bybb.ui.item.catalogDetails
@@ -57,6 +69,7 @@ import io.github.guluevruslan.bybb.ui.item.toDraft
 import io.github.guluevruslan.bybb.ui.log.LogField
 import io.github.guluevruslan.bybb.ui.own.OwnDraft
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
+import io.github.guluevruslan.bybb.ui.schedule.ReminderChoice
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleMode
 import io.github.guluevruslan.bybb.ui.schedule.toDraft
@@ -173,6 +186,8 @@ class BybbAppTest {
                 schedule = new.schedule,
                 items = new.items,
                 lastWorkout = null,
+                notifyDuring = new.notifyDuring,
+                figure = new.figure,
             )
             createGate?.await()
             createError?.let { throw it }
@@ -217,6 +232,16 @@ class BybbAppTest {
             publish()
         }
 
+        val figures = mutableListOf<Pair<String, String?>>()
+
+        override suspend fun setFigure(id: String, figure: String?) {
+            val program = stored.firstOrNull { it.id == id }
+                ?: throw IllegalArgumentException("Program $id does not exist")
+            figures += id to figure
+            stored = stored.map { if (it.id == id) it.copy(figure = figure) else it }
+            publish()
+        }
+
         var scheduleCalls = 0
         var scheduleGate: CompletableDeferred<Unit>? = null
         var scheduleError: Exception? = null
@@ -232,6 +257,18 @@ class BybbAppTest {
             schedules += id to schedule
             stored = stored.map { if (it.id == id) it.copy(schedule = schedule) else it }
             if (!deferScheduleDelivery) publish()
+        }
+
+        var notifyCalls = 0
+        val notifies = mutableListOf<Pair<String, Boolean?>>()
+
+        override suspend fun setNotifyDuring(id: String, notifyDuring: Boolean?) {
+            notifyCalls += 1
+            val program = stored.firstOrNull { it.id == id }
+                ?: throw IllegalArgumentException("Program $id does not exist")
+            notifies += id to notifyDuring
+            stored = stored.map { if (it.id == id) it.copy(notifyDuring = notifyDuring) else it }
+            publish()
         }
 
         override suspend fun copy(id: String, name: String): String {
@@ -4928,6 +4965,7 @@ class BybbAppTest {
         programId: String? = null,
         name: String = "Ноги",
         items: List<WorkoutItem> = emptyList(),
+        notifyDuring: Boolean? = null,
     ) = Workout(
         id = id,
         programId = programId,
@@ -4937,6 +4975,7 @@ class BybbAppTest {
         note = "",
         rest = RestTimer(),
         items = items,
+        notifyDuring = notifyDuring,
     )
 
     private fun fakeFinished(
@@ -6846,6 +6885,55 @@ class BybbAppTest {
         return scene to clock
     }
 
+    private class NotificationSettingActions(
+        val flow: MutableStateFlow<NotificationSettings>,
+    ) : SettingActions {
+        val calls = mutableListOf<String>()
+
+        override suspend fun setRestSeconds(seconds: Int) = Unit
+        override suspend fun setExtendSeconds(seconds: Int) = Unit
+        override suspend fun setWeightStepGrams(grams: Int) = Unit
+        override suspend fun setPrepSeconds(seconds: Int) = Unit
+        override suspend fun setTheme(theme: ThemeChoice) = Unit
+        override suspend fun setLanguage(language: LanguageChoice) = Unit
+        override suspend fun setWeightUnit(unit: WeightUnit) = Unit
+
+        override suspend fun setNotifyWorkouts(on: Boolean) {
+            calls += "notify_workouts:$on"
+            flow.value = flow.value.copy(workouts = on)
+        }
+
+        override suspend fun setNotifyWorkoutReminders(on: Boolean) {
+            calls += "notify_workout_reminders:$on"
+            flow.value = flow.value.copy(workoutReminders = on)
+        }
+
+        override suspend fun setNotifyDuringWorkout(on: Boolean) {
+            calls += "notify_during_workout:$on"
+            flow.value = flow.value.copy(duringWorkout = on)
+        }
+
+        override suspend fun setNotifyIntakes(on: Boolean) {
+            calls += "notify_intakes:$on"
+            flow.value = flow.value.copy(intakes = on)
+        }
+
+        override suspend fun setIntakeRemindersOn(on: Boolean) {
+            calls += "intake_reminders:$on"
+            flow.value = flow.value.copy(takeOn = on)
+        }
+
+        override suspend fun setIntakeReminderMode(mode: ReminderMode) {
+            calls += "intake_reminder_mode:$mode"
+            flow.value = flow.value.copy(mode = mode)
+        }
+
+        override suspend fun setCourseNoticesOn(on: Boolean) {
+            calls += "intake_course:$on"
+            flow.value = flow.value.copy(course = on)
+        }
+    }
+
     private fun openAskScene(
         state: AppState,
         workoutActions: FakeWorkoutActions,
@@ -6853,6 +6941,10 @@ class BybbAppTest {
         now: () -> Instant = { workoutNow },
         askNotifications: () -> Boolean = { false },
         onNotificationsAnswer: (Boolean) -> Unit = {},
+        onEnableNotifications: () -> Unit = {},
+        notifications: Flow<NotificationSettings> = flowOf(NotificationSettings()),
+        notificationsEnabled: () -> Boolean = { false },
+        settingActions: SettingActions = NoSettingActions,
         startProgramId: () -> String? = { null },
         onStartProgramHandled: () -> Unit = {},
     ): Pair<ImageComposeScene, Clock> {
@@ -6872,6 +6964,10 @@ class BybbAppTest {
                 now = now,
                 askNotifications = askNotifications(),
                 onNotificationsAnswer = onNotificationsAnswer,
+                onEnableNotifications = onEnableNotifications,
+                notifications = notifications,
+                notificationsEnabled = notificationsEnabled(),
+                settingActions = settingActions,
                 startProgramId = startProgramId(),
                 onStartProgramHandled = onStartProgramHandled,
             )
@@ -9977,8 +10073,7 @@ class BybbAppTest {
     @Test
     fun askNotificationsAppearsAfterStartFromHomeAndProgram() = withLocale(ru) {
         val question = "Включить уведомления?"
-        val body = "Сигнал об окончании отдыха придёт, даже если экран выключен. " +
-            "Напоминания о тренировках тоже приходят уведомлением."
+        val body = "Сигнал об окончании отдыха придёт, даже если экран выключен."
 
         val flow = MutableStateFlow(
             listOf(program("Ноги", items = listOf(ProgramItem("i-row", "row", null, null, null, null)))),
@@ -10068,6 +10163,58 @@ class BybbAppTest {
         clock: Clock,
     ) {
         clickNode(scene, clock, scene.nodeByDescription("Ноги: начать тренировку"))
+    }
+
+    @Test
+    fun workoutQuestionDependsOnGroupAndPermission() = withLocale(ru) {
+        data class Case(val workouts: Boolean, val enabled: Boolean, val ask: Boolean)
+
+        val cases = listOf(
+            Case(workouts = false, enabled = true, ask = true),
+            Case(workouts = true, enabled = false, ask = true),
+            Case(workouts = true, enabled = true, ask = false),
+        )
+        for (case in cases) {
+            val workoutActions = FakeWorkoutActions().apply {
+                workoutFlow.value = fakeWorkout(
+                    "w1",
+                    name = "Ноги",
+                    items = listOf(fakeWorkoutItem("i-row", "row")),
+                )
+            }
+            val state = AppState().apply { openWorkout("w1") }
+            val (scene, clock) = openAskScene(
+                state = state,
+                workoutActions = workoutActions,
+                askNotifications = { true },
+                notifications = MutableStateFlow(
+                    NotificationSettings(workouts = case.workouts, intakes = true),
+                ),
+                notificationsEnabled = { case.enabled },
+            )
+            try {
+                repeat(10) { clock.render(scene) }
+                if (case.ask) {
+                    waitUntil(clock, scene) {
+                        state.notificationsSheet &&
+                            scene.nodes().any { it.text() == "Включить уведомления?" }
+                    }
+                    clock.settle(scene)
+                    assertTrue(
+                        scene.nodes().any {
+                            it.text() ==
+                                "Сигнал об окончании отдыха придёт, даже если экран выключен."
+                        },
+                    )
+                } else {
+                    repeat(20) { clock.render(scene) }
+                    assertFalse(state.notificationsSheet, "No question for $case")
+                    assertFalse(scene.nodes().any { it.text() == "Включить уведомления?" })
+                }
+            } finally {
+                scene.closeFrames()
+            }
+        }
     }
 
     @Test
@@ -10659,7 +10806,7 @@ class BybbAppTest {
     }
 
     @Test
-    fun notificationsAskedOnHomeWithAReminderBlocksBackAndAnswersOnce() = withLocale(ru) {
+    fun reminderOnHomeDoesNotAskOnStart() = withLocale(ru) {
         val question = "Включить уведомления?"
         val flow = MutableStateFlow(
             listOf(
@@ -10673,49 +10820,31 @@ class BybbAppTest {
         )
         val actions = FakeActions(flow)
         val state = AppState()
-        val ask = mutableStateOf(true)
         val answers = mutableListOf<Boolean>()
         val (scene, clock) = openAskScene(
             state = state,
             workoutActions = FakeWorkoutActions(),
             actions = actions,
-            askNotifications = { ask.value },
+            askNotifications = { true },
             onNotificationsAnswer = { answers += it },
         )
         try {
-            waitUntil(clock, scene) {
-                state.notificationsSheet && scene.nodes().any { it.text() == question }
-            }
-            clock.settle(scene)
-            assertTrue(state.canGoBack)
-            assertFalse(
-                scene.nodes().any { it.text() == "Ноги" },
-                "The screen behind the sheet must have no semantics",
-            )
-            // Back only closes the sheet and does not leave Home.
-            state.back()
-            waitUntil(clock, scene) { answers == listOf(false) }
+            waitForContent(scene, clock)
             clock.settle(scene)
             assertEquals(AppScreen.Home, state.screen)
             assertFalse(state.notificationsSheet)
-            assertTrue(state.notificationsAnswered)
+            assertFalse(scene.nodes().any { it.text() == question })
             assertFalse(state.canGoBack)
-            assertFalse(scene.nodes().any { it.text() == question })
-            // Later changes of askNotifications never show it again.
-            ask.value = false
-            clock.settle(scene)
-            ask.value = true
-            clock.settle(scene)
-            assertFalse(scene.nodes().any { it.text() == question })
-            assertEquals(listOf(false), answers)
+            assertTrue(answers.isEmpty())
         } finally {
             scene.closeFrames()
         }
     }
 
     @Test
-    fun savingScheduleWithReminderAsksNotificationsOnProgram() = withLocale(ru) {
+    fun choosingReminderInScheduleAsksAtOnceAndKeepsTheChoice() = withLocale(ru) {
         val question = "Включить уведомления?"
+        val body = "Напомним о тренировке по расписанию."
         val flow = MutableStateFlow(listOf(program("Спина")))
         val actions = FakeActions(flow)
         val state = AppState()
@@ -10746,32 +10875,147 @@ class BybbAppTest {
             clock.settle(scene)
             val done = scene.nodeByText("Готово")
             clickNode(scene, clock, done)
-            clock.settle(scene)
-            val save = scene.nodeContaining("Сохранить")
-            clock.click(scene, save.center().x, save.center().y)
             waitUntil(clock, scene) {
-                state.screen == AppScreen.Program &&
+                state.screen == AppScreen.Schedule &&
                     state.notificationsSheet &&
                     scene.nodes().any { it.text() == question }
             }
             clock.settle(scene)
-            assertNotNull(flow.value.single().schedule?.reminder?.takeIf { it != Reminder.None })
+            assertTrue(scene.nodes().any { it.text() == body })
+            assertEquals(ReminderChoice.AT, state.scheduleEdit.reminder)
             assertFalse(
                 scene.nodes().any { it.text() == "Спина" },
                 "The screen behind the sheet must have no semantics",
             )
-            // Back only closes the sheet and does not leave Program.
+            assertTrue(answers.isEmpty())
+            // Back closes the sheet, the reminder stays chosen and the note shows.
             state.back()
-            waitUntil(clock, scene) { answers == listOf(false) }
+            waitUntil(clock, scene) { !state.notificationsSheet }
             clock.settle(scene)
-            assertEquals(AppScreen.Program, state.screen)
+            assertEquals(AppScreen.Schedule, state.screen)
+            assertEquals(ReminderChoice.AT, state.scheduleEdit.reminder)
+            assertTrue(scene.nodes().any { it.text() == "Уведомления о тренировках выключены в настройках" })
+            assertTrue(scene.nodes().any { it.text() == "Открыть настройки" })
+            val save = scene.nodeContaining("Сохранить")
+            clock.click(scene, save.center().x, save.center().y)
+            waitUntil(clock, scene) { state.screen == AppScreen.Program }
+            clock.settle(scene)
+            assertNotNull(flow.value.single().schedule?.reminder?.takeIf { it != Reminder.None })
             assertFalse(state.notificationsSheet)
-            state.back()
-            clock.settle(scene)
-            assertEquals(AppScreen.Home, state.screen)
-            assertEquals(listOf(false), answers)
+            assertTrue(answers.isEmpty())
         } finally {
             scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun enablingFromScheduleSwitchesGroupAndKindAndAsksTheSystem() = withLocale(ru) {
+        val flow = MutableStateFlow(listOf(program("Спина")))
+        val actions = FakeActions(flow)
+        val notificationsFlow = MutableStateFlow(NotificationSettings())
+        val settingActions = NotificationSettingActions(notificationsFlow)
+        val state = AppState()
+        var enables = 0
+        val (scene, clock) = openAskScene(
+            state = state,
+            workoutActions = FakeWorkoutActions(),
+            actions = actions,
+            askNotifications = { true },
+            notifications = notificationsFlow,
+            notificationsEnabled = { false },
+            settingActions = settingActions,
+            onEnableNotifications = { enables += 1 },
+        )
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            val scheduleRow = scene.nodeContaining("Не задано")
+            clock.click(scene, scheduleRow.center().x, scheduleRow.center().y)
+            clock.settle(scene)
+            val every = scene.nodeContaining("Раз в несколько дней")
+            clock.click(scene, every.center().x, every.center().y)
+            clock.render(scene)
+            val reminder = scene.nodeContaining("Напоминание")
+            clock.click(scene, reminder.center().x, reminder.center().y)
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByText("Готово"))
+            waitUntil(clock, scene) { state.notificationsSheet }
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByText("Включить"))
+            waitUntil(clock, scene) { enables == 1 }
+            clock.settle(scene)
+            assertTrue(notificationsFlow.value.workouts)
+            assertTrue(notificationsFlow.value.workoutReminders)
+            assertTrue(settingActions.calls.contains("notify_workouts:true"))
+            assertFalse(state.notificationsSheet)
+            assertEquals(ReminderChoice.AT, state.scheduleEdit.reminder)
+            // The permission is still missing, so the note stays.
+            assertTrue(scene.nodes().any { it.text() == "Уведомления о тренировках выключены в настройках" })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun scheduleReminderQuestionDependsOnGroupKindAndPermission() = withLocale(ru) {
+        data class Case(val notifications: NotificationSettings, val enabled: Boolean, val ask: Boolean)
+
+        val cases = listOf(
+            Case(NotificationSettings(workouts = false), enabled = true, ask = true),
+            Case(
+                NotificationSettings(workouts = true, workoutReminders = false),
+                enabled = true,
+                ask = true,
+            ),
+            Case(
+                NotificationSettings(workouts = true, workoutReminders = true),
+                enabled = false,
+                ask = true,
+            ),
+            Case(
+                NotificationSettings(workouts = true, workoutReminders = true),
+                enabled = true,
+                ask = false,
+            ),
+        )
+        for (case in cases) {
+            val flow = MutableStateFlow(listOf(program("Спина")))
+            val actions = FakeActions(flow)
+            val state = AppState()
+            val notificationsFlow = MutableStateFlow(case.notifications)
+            val (scene, clock) = openAskScene(
+                state = state,
+                workoutActions = FakeWorkoutActions(),
+                actions = actions,
+                askNotifications = { true },
+                notifications = notificationsFlow,
+                notificationsEnabled = { case.enabled },
+            )
+            try {
+                waitForContent(scene, clock)
+                clock.click(scene, 100f, 250f)
+                clock.settle(scene)
+                val scheduleRow = scene.nodeContaining("Не задано")
+                clock.click(scene, scheduleRow.center().x, scheduleRow.center().y)
+                clock.settle(scene)
+                val every = scene.nodeContaining("Раз в несколько дней")
+                clock.click(scene, every.center().x, every.center().y)
+                clock.render(scene)
+                val reminder = scene.nodeContaining("Напоминание")
+                clock.click(scene, reminder.center().x, reminder.center().y)
+                clock.settle(scene)
+                clickNode(scene, clock, scene.nodeByText("Готово"))
+                if (case.ask) {
+                    waitUntil(clock, scene) { state.notificationsSheet }
+                } else {
+                    repeat(20) { clock.render(scene) }
+                    assertFalse(state.notificationsSheet, "No question with $case")
+                }
+                assertEquals(ReminderChoice.AT, state.scheduleEdit.reminder)
+            } finally {
+                scene.closeFrames()
+            }
         }
     }
 
@@ -10804,24 +11048,34 @@ class BybbAppTest {
             assertEquals(Reminder.None, flow.value.single().schedule?.reminder)
             assertFalse(state.notificationsSheet)
             assertFalse(scene.nodes().any { it.text() == question })
+            assertFalse(
+                scene.nodes().any {
+                    it.text() == "Уведомления о тренировках выключены в настройках"
+                },
+            )
         } finally {
             scene.closeFrames()
         }
     }
 
     @Test
-    fun newProgramWithReminderAsksNotificationsAfterCreate() = withLocale(ru) {
+    fun newProgramReminderAsksWhileChoosingInSchedule() = withLocale(ru) {
         val question = "Включить уведомления?"
         val flow = MutableStateFlow(emptyList<Program>())
         val actions = FakeActions(flow)
+        val notificationsFlow = MutableStateFlow(NotificationSettings())
+        val settingActions = NotificationSettingActions(notificationsFlow)
         val state = AppState()
-        val answers = mutableListOf<Boolean>()
+        var enables = 0
         val (scene, clock) = openAskScene(
             state = state,
             workoutActions = FakeWorkoutActions(),
             actions = actions,
             askNotifications = { true },
-            onNotificationsAnswer = { answers += it },
+            notifications = notificationsFlow,
+            notificationsEnabled = { false },
+            settingActions = settingActions,
+            onEnableNotifications = { enables += 1 },
         )
         try {
             waitForContent(scene, clock)
@@ -10843,7 +11097,18 @@ class BybbAppTest {
             clock.settle(scene)
             val done = scene.nodeByText("Готово")
             clickNode(scene, clock, done)
+            waitUntil(clock, scene) {
+                state.screen == AppScreen.Schedule &&
+                    state.notificationsSheet &&
+                    scene.nodes().any { it.text() == question }
+            }
             clock.settle(scene)
+            val enable = scene.nodeByText("Включить")
+            clickNode(scene, clock, enable)
+            waitUntil(clock, scene) { enables == 1 }
+            clock.settle(scene)
+            assertTrue(notificationsFlow.value.workouts)
+            assertFalse(state.notificationsSheet)
             val save = scene.nodeContaining("Сохранить")
             clock.click(scene, save.center().x, save.center().y)
             clock.settle(scene)
@@ -10852,18 +11117,9 @@ class BybbAppTest {
 
             val create = scene.nodeContaining("Создать программу")
             clock.click(scene, create.center().x, create.center().y)
-            waitUntil(clock, scene) {
-                state.screen == AppScreen.Program &&
-                    state.notificationsSheet &&
-                    scene.nodes().any { it.text() == question }
-            }
-            clock.settle(scene)
+            waitUntil(clock, scene) { state.screen == AppScreen.Program }
+            repeat(20) { clock.render(scene) }
             assertNotNull(flow.value.single().schedule?.reminder?.takeIf { it != Reminder.None })
-            assertTrue(answers.isEmpty())
-            val enable = scene.nodeByText("Включить")
-            clickNode(scene, clock, enable)
-            waitUntil(clock, scene) { answers == listOf(true) }
-            clock.settle(scene)
             assertEquals(AppScreen.Program, state.screen)
             assertFalse(state.notificationsSheet)
             assertFalse(scene.nodes().any { it.text() == question })
@@ -10926,34 +11182,42 @@ class BybbAppTest {
     }
 
     @Test
-    fun appAskNotifyHomeRu() = screenshots(
-        name = "ask-notify-home-ru",
-        screens = listOf(TestScreen.NORMAL, TestScreen.NARROW),
+    fun appAskNotifyScheduleRu() = screenshots(
+        name = "ask-notify-schedule",
+        screens = listOf(TestScreen.PHONE360, TestScreen.NARROW),
     ) {
-        AskNotifyHomeContent()
+        AskNotifyScheduleContent(ask = true)
+    }
+
+    @Test
+    fun appAskNotifyScheduleNoteRu() = screenshots(
+        name = "ask-notify-schedule-note",
+        screens = listOf(TestScreen.PHONE360, TestScreen.NARROW),
+    ) {
+        AskNotifyScheduleContent(ask = false)
     }
 
     @Composable
-    private fun AskNotifyHomeContent() {
+    private fun AskNotifyScheduleContent(ask: Boolean) {
         val dark = BybbTheme.colors == DarkBybbColors
-        val flow = remember {
-            MutableStateFlow(
-                listOf(
-                    program(
-                        "Ноги",
-                        items = listOf(ProgramItem("i-row", "row", null, null, null, null)),
-                    ).copy(
-                        schedule = Schedule(
-                            Repeat.EveryDays(3, LocalTime(10, 0)),
-                            Reminder.Before(30),
-                        ),
-                    ),
-                ),
-            )
-        }
+        val flow = remember { MutableStateFlow(listOf(program("Ноги"))) }
         val actions = remember { FakeActions(flow) }
         val workoutActions = remember { FakeWorkoutActions() }
-        val state = remember { AppState() }
+        val state = remember(ask) {
+            AppState().apply {
+                openNewProgram()
+                name = "Ноги"
+                openSchedule(
+                    ScheduleDraft(
+                        mode = ScheduleMode.EVERY,
+                        everyDays = 3,
+                        timed = true,
+                        reminder = ReminderChoice.AT,
+                    ),
+                )
+                if (ask) showNotifications(NotificationAsk.PROGRAM)
+            }
+        }
         BybbApp(
             state = state,
             programs = flow,
@@ -10966,7 +11230,63 @@ class BybbAppTest {
             workout = workoutActions.workoutFlow,
             workoutActions = workoutActions,
             now = { Instant.parse("2026-12-24T18:24:00Z") },
-            askNotifications = true,
+            notificationsEnabled = false,
+        )
+    }
+
+    @Test
+    fun appAskNotifyIntakeRu() = screenshots(
+        name = "ask-notify-intake",
+        screens = listOf(TestScreen.PHONE360, TestScreen.NARROW),
+    ) {
+        AskNotifyIntakeContent(ask = true)
+    }
+
+    @Test
+    fun appAskNotifyIntakeNoteRu() = screenshots(
+        name = "ask-notify-intake-note",
+        screens = listOf(TestScreen.PHONE360, TestScreen.NARROW),
+    ) {
+        AskNotifyIntakeContent(ask = false)
+    }
+
+    @Composable
+    private fun AskNotifyIntakeContent(ask: Boolean) {
+        val dark = BybbTheme.colors == DarkBybbColors
+        val flow = remember { MutableStateFlow(emptyList<Program>()) }
+        val actions = remember { FakeActions(flow) }
+        val workoutActions = remember { FakeWorkoutActions() }
+        val state = remember(ask) {
+            AppState().apply {
+                openIntakes()
+                intake.openAdd()
+                val fresh = newIntakeDraft("Омега-3", today)
+                val base = fresh.copy(
+                    times = listOf(
+                        DraftTime(1, LocalTime(8, 0), "1"),
+                        DraftTime(2, LocalTime(20, 0), "1"),
+                    ),
+                    reminder = IntakeReminder(on = true),
+                    initial = null,
+                )
+                intake.openEditor(base.copy(initial = base))
+                intake.openEditorReminders()
+                if (ask) showNotifications(NotificationAsk.INTAKE)
+            }
+        }
+        BybbApp(
+            state = state,
+            programs = flow,
+            ownExercises = noOwn,
+            exerciseNotes = workoutActions.notesFlow,
+            actions = actions,
+            createExercise = noCreateExercise,
+            today = today,
+            dark = dark,
+            workout = workoutActions.workoutFlow,
+            workoutActions = workoutActions,
+            now = { Instant.parse("2026-12-24T18:24:00Z") },
+            notificationsEnabled = false,
         )
     }
 
@@ -11858,6 +12178,437 @@ class BybbAppTest {
             }
             colors
         }
+
+    private fun ImageComposeScene.notifySwitchNode(): SemanticsNode =
+        nodes().firstOrNull { node ->
+            val title = "Уведомления во время тренировки"
+            val texts = node.config.valueOrNull(SemanticsProperties.Text)
+                ?.joinToString(" ") { it.text } ?: ""
+            title in texts &&
+                node.config.valueOrNull(SemanticsProperties.ToggleableState) != null &&
+                node.boundsInRoot.width > 0f &&
+                node.boundsInRoot.height > 0f
+        } ?: error("The workout notifications switch was not found")
+
+    private fun ImageComposeScene.notifySwitchState(): ToggleableState =
+        notifySwitchNode().config[SemanticsProperties.ToggleableState]
+
+    @Test
+    fun programNotifyDuringShownValueInThreeStates() = withLocale(ru) {
+        data class Case(
+            val name: String,
+            val choice: Boolean?,
+            val settings: NotificationSettings,
+            val expected: ToggleableState,
+            val note: Boolean,
+        )
+        val cases = listOf(
+            Case("no choice, kind off", null, NotificationSettings(), ToggleableState.Off, false),
+            Case(
+                "no choice, kind on",
+                null,
+                NotificationSettings(workouts = true),
+                ToggleableState.On,
+                false,
+            ),
+            Case(
+                "explicit off, kind on",
+                false,
+                NotificationSettings(workouts = true),
+                ToggleableState.Off,
+                false,
+            ),
+            Case("explicit on, kind off", true, NotificationSettings(), ToggleableState.On, true),
+        )
+        for (case in cases) {
+            val state = AppState().apply {
+                openNewProgram()
+                notifyDuring = case.choice
+            }
+            val (scene, clock) = openAskScene(
+                state = state,
+                workoutActions = FakeWorkoutActions(),
+                notifications = flowOf(case.settings),
+                notificationsEnabled = { true },
+            )
+            try {
+                waitForContent(scene, clock)
+                clock.render(scene)
+                assertEquals(case.expected, scene.notifySwitchState(), case.name)
+                val texts = scene.nodes().map { it.text() }
+                assertEquals(
+                    case.note,
+                    texts.any { "Уведомления о тренировках выключены в настройках" in it },
+                    case.name,
+                )
+            } finally {
+                scene.closeFrames()
+            }
+        }
+    }
+
+    @Test
+    fun programNotifyDuringTapAsksOnceAndKeepsChoiceWithNote() = withLocale(ru) {
+        val notifications = MutableStateFlow(NotificationSettings(workouts = false))
+        val settingActions = NotificationSettingActions(notifications)
+        val state = AppState().apply {
+            openNewProgram()
+            name = "Ноги"
+        }
+        val (scene, clock) = openAskScene(
+            state = state,
+            workoutActions = FakeWorkoutActions(),
+            notifications = notifications,
+            notificationsEnabled = { false },
+            settingActions = settingActions,
+        )
+        try {
+            waitForContent(scene, clock)
+            clock.render(scene)
+            assertEquals(ToggleableState.Off, scene.notifySwitchState())
+            clickNode(scene, clock, scene.notifySwitchNode())
+            repeat(10) { clock.render(scene) }
+            assertEquals(true, state.notifyDuring)
+            assertTrue(state.notificationsSheet)
+            assertTrue(scene.nodes().any { it.text() == "Включить уведомления?" })
+            assertTrue(
+                scene.nodes().any {
+                    it.text() == "Сигнал об окончании отдыха придёт, даже если экран выключен."
+                },
+            )
+
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByText("Не сейчас"))
+            clock.settle(scene)
+            assertFalse(state.notificationsSheet)
+            assertEquals(true, state.notifyDuring)
+            assertEquals(ToggleableState.On, scene.notifySwitchState())
+            assertTrue(
+                scene.nodes().any {
+                    "Уведомления о тренировках выключены в настройках" in it.text()
+                },
+            )
+            val openSettings = scene.nodeByText("Открыть настройки")
+            clickNode(scene, clock, openSettings)
+            repeat(10) { clock.render(scene) }
+            assertEquals(AppScreen.SettingsNotifications, state.screen)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun programNotifyDuringEnableTurnsTheKindOn() = withLocale(ru) {
+        val notifications = MutableStateFlow(NotificationSettings(workouts = false))
+        val settingActions = NotificationSettingActions(notifications)
+        val state = AppState().apply { openNewProgram() }
+        var enabledAsked = false
+        val (scene, clock) = openAskScene(
+            state = state,
+            workoutActions = FakeWorkoutActions(),
+            notifications = notifications,
+            notificationsEnabled = { false },
+            settingActions = settingActions,
+            onEnableNotifications = { enabledAsked = true },
+        )
+        try {
+            waitForContent(scene, clock)
+            clock.render(scene)
+            clickNode(scene, clock, scene.notifySwitchNode())
+            repeat(10) { clock.render(scene) }
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByText("Включить"))
+            clock.settle(scene)
+            waitUntil(clock, scene) {
+                "notify_workouts:true" in settingActions.calls && enabledAsked
+            }
+            assertEquals(true, notifications.value.duringWorkoutOn)
+            assertEquals(true, state.notifyDuring)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun programNotifyDuringEditIsSavedAndBackDiscardsDraft() = withLocale(ru) {
+        val item = ProgramItem("i-row", "row", 90, 2500, null, null)
+        val flow = MutableStateFlow(
+            listOf(
+                Program(
+                    id = "id-Спина",
+                    name = "Спина",
+                    color = ProgramColor.MAIN.first(),
+                    schedule = null,
+                    items = listOf(item),
+                    lastWorkout = null,
+                    notifyDuring = true,
+                ),
+            ),
+        )
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
+                workoutActions = noWorkoutActions,
+                now = noNow,
+                notifications = flowOf(NotificationSettings(workouts = true)),
+                notificationsEnabled = true,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByText("Изменить"))
+            clock.settle(scene)
+            assertEquals(AppScreen.EditProgram, state.screen)
+            assertEquals(true, state.notifyDuring)
+            clock.render(scene)
+            assertEquals(ToggleableState.On, scene.notifySwitchState())
+
+            clickNode(scene, clock, scene.notifySwitchNode())
+            repeat(5) { clock.render(scene) }
+            assertEquals(false, state.notifyDuring)
+            assertEquals(0, actions.notifyCalls)
+            assertEquals(true, flow.value.single().notifyDuring)
+
+            clickNode(scene, clock, scene.nodeByText("Сохранить"))
+            clock.settle(scene)
+            assertEquals(1, actions.notifyCalls)
+            assertEquals("id-Спина" to false, actions.notifies.single())
+            assertEquals(false, flow.value.single().notifyDuring)
+            assertEquals(AppScreen.Program, state.screen)
+            clock.settle(scene)
+
+            clickNode(scene, clock, scene.nodeByText("Изменить"))
+            clock.settle(scene)
+            clickNode(scene, clock, scene.notifySwitchNode())
+            repeat(5) { clock.render(scene) }
+            assertEquals(true, state.notifyDuring)
+            clock.click(scene, 15f, 34f)
+            clock.settle(scene)
+            assertEquals(AppScreen.Program, state.screen)
+            assertNull(state.notifyDuring)
+            assertEquals(1, actions.notifyCalls)
+            assertEquals(false, flow.value.single().notifyDuring)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun programNotifyDuringDraftSurvivesSavedState() = withLocale(ru) {
+        val state = AppState().apply {
+            openNewProgram()
+            notifyDuring = true
+        }
+        val saved = with(AppState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+        assertEquals(true, restored.notifyDuring)
+
+        val unset = AppState().apply { openNewProgram() }
+        assertEquals(null, unset.notifyDuring)
+        val savedUnset = with(AppState.Saver) {
+            with(SaverScope { true }) { save(unset) }
+        }
+        val restoredUnset = assertNotNull(AppState.Saver.restore(assertNotNull(savedUnset)))
+        assertEquals(null, restoredUnset.notifyDuring)
+    }
+
+    @Test
+    fun firstWorkoutQuestionNotShownForProgramWithNotificationsOff() = withLocale(ru) {
+        val flow = MutableStateFlow(
+            listOf(program("Ноги", items = listOf(ProgramItem("i-row", "row", null, null, null, null)))),
+        )
+        val actions = FakeActions(flow)
+        val workoutActions = FakeWorkoutActions().apply {
+            newWorkout = { id, programId ->
+                fakeWorkout(
+                    id = id,
+                    programId = programId,
+                    name = "Ноги",
+                    items = listOf(fakeWorkoutItem("i-row", "row")),
+                    notifyDuring = false,
+                )
+            }
+        }
+        val state = AppState()
+        val (scene, clock) = openAskScene(
+            state = state,
+            workoutActions = workoutActions,
+            actions = actions,
+            askNotifications = { true },
+            onNotificationsAnswer = {},
+        )
+        try {
+            waitForContent(scene, clock)
+            clockClickStartFromHome(scene, clock)
+            waitUntil(clock, scene) { state.screen == AppScreen.Workout }
+            repeat(10) { clock.render(scene) }
+            assertFalse(state.notificationsSheet)
+            assertFalse(scene.nodes().any { it.text() == "Включить уведомления?" })
+            assertFalse(state.notificationsAnswered)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun newProgramPictureIsUnsavedThenSavedAndShownOnHomeCard() = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
+                workoutActions = noWorkoutActions,
+                now = noNow,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            val option = programFigureGroups().first().options.first()
+            val figureName = option.exercise.nameRu
+
+            val createCard = scene.nodeByText("Создать программу")
+            clock.click(scene, createCard.center().x, createCard.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.NewProgram, state.screen)
+
+            // Choose a picture, then leave the form: the choice is only a draft.
+            val picture = scene.nodeByDescription("Выбрать картинку")
+            clock.click(scene, picture.center().x, picture.center().y)
+            clock.settle(scene)
+            assertTrue(state.pictureOpen)
+            val tile = scene.nodeByDescription(figureName)
+            clock.click(scene, tile.center().x, tile.center().y)
+            clock.settle(scene)
+            assertFalse(state.pictureOpen)
+            assertEquals(option.move.key, state.figure)
+            assertTrue(scene.nodes().all { it.description() != figureName }, "Grid did not close")
+
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Home, state.screen)
+            assertNull(state.figure)
+
+            val createAgain = scene.nodeByText("Создать программу")
+            clock.click(scene, createAgain.center().x, createAgain.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.NewProgram, state.screen)
+            assertNull(state.figure)
+            state.name = "Ноги"
+            clock.render(scene)
+
+            val pictureAgain = scene.nodeByDescription("Выбрать картинку")
+            clock.click(scene, pictureAgain.center().x, pictureAgain.center().y)
+            clock.settle(scene)
+            val tileAgain = scene.nodeByDescription(figureName)
+            clock.click(scene, tileAgain.center().x, tileAgain.center().y)
+            clock.settle(scene)
+            val create = scene.nodeByText("Создать программу")
+            clock.click(scene, create.center().x, create.center().y)
+            repeat(10) { clock.render(scene) }
+
+            assertEquals(1, actions.created.size)
+            assertEquals(option.move.key, actions.created.single().figure)
+            assertEquals(AppScreen.Program, state.screen)
+            val saved = flow.value.single()
+            assertEquals(option.move.key, saved.figure)
+            assertEquals(option.move, homeState(flow.value, today, ExerciseLibrary()).programs.single().move)
+
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Home, state.screen)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun editProgramPictureCanBeChosenAndSetBackToAutomatic() = withLocale(ru) {
+        val item = ProgramItem("i-row", "row", 90, 2500, null, null)
+        val flow = MutableStateFlow(
+            listOf(program("Спина", items = listOf(item)).copy(figure = "curl")),
+        )
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
+                workoutActions = noWorkoutActions,
+                now = noNow,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            val edit = scene.nodeByText("Изменить")
+            clock.click(scene, edit.center().x, edit.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.EditProgram, state.screen)
+            assertEquals("curl", state.figure)
+
+            val picture = scene.nodeByDescription("Выбрать картинку")
+            clock.click(scene, picture.center().x, picture.center().y)
+            clock.settle(scene)
+            // Leaving the grid with back keeps the old choice.
+            val title = scene.nodeByText("Картинка")
+            clock.click(scene, title.boundsInRoot.left + 20f, title.center().y)
+            clock.settle(scene)
+            assertEquals("curl", state.figure)
+            assertFalse(state.pictureOpen)
+
+            val pictureAgain = scene.nodeByDescription("Выбрать картинку")
+            clock.click(scene, pictureAgain.center().x, pictureAgain.center().y)
+            clock.settle(scene)
+            val automatic = scene.nodeByDescription("Автоматически. По первому упражнению")
+            clock.click(scene, automatic.center().x, automatic.center().y)
+            clock.settle(scene)
+            assertNull(state.figure)
+
+            val save = scene.nodeByText("Сохранить")
+            clock.click(scene, save.center().x, save.center().y)
+            repeat(10) { clock.render(scene) }
+            assertEquals(AppScreen.Program, state.screen)
+            assertTrue(actions.figures.isNotEmpty())
+            assertNull(actions.figures.last().second)
+            assertNull(flow.value.single().figure)
+        } finally {
+            scene.closeFrames()
+        }
+    }
 
     private companion object {
         const val FRAME_NANOS = 16_000_000L

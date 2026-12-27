@@ -69,7 +69,8 @@ class SettingRepository(database: BybbDatabase) {
         .distinctUntilChanged()
 
     /**
-     * Notification settings; missing or broken flags read as on and a broken mode as once.
+     * Notification settings; the group switches are off by default, the kinds are on,
+     * missing or broken kind flags read as on and a broken mode as once.
      */
     val notifications: Flow<NotificationSettings> = settingDao.all()
         .map { rows -> notificationSettingsOf(rows.associate { it.key to it.value }) }
@@ -212,7 +213,7 @@ class SettingRepository(database: BybbDatabase) {
 
     private fun notificationSettingsOf(values: Map<String, String>): NotificationSettings =
         NotificationSettings(
-            workouts = flagOr(values[SettingKeys.NOTIFY_WORKOUTS], default = true),
+            workouts = flagOr(values[SettingKeys.NOTIFY_WORKOUTS], default = false),
             workoutReminders = flagOr(
                 values[SettingKeys.NOTIFY_WORKOUT_REMINDERS],
                 default = true,
@@ -221,7 +222,7 @@ class SettingRepository(database: BybbDatabase) {
                 values[SettingKeys.NOTIFY_DURING_WORKOUT],
                 default = true,
             ),
-            intakes = flagOr(values[SettingKeys.NOTIFY_INTAKES], default = true),
+            intakes = flagOr(values[SettingKeys.NOTIFY_INTAKES], default = false),
             takeOn = flagOr(values[SettingKeys.INTAKE_REMINDERS], default = true),
             mode = reminderModeOr(values[SettingKeys.INTAKE_REMINDER_MODE]),
             course = flagOr(values[SettingKeys.INTAKE_COURSE], default = true),

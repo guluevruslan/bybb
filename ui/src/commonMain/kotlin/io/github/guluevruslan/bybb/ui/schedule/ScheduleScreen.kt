@@ -52,6 +52,7 @@ import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.ChoiceChip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.break_title
 import io.github.guluevruslan.bybb.ui.generated.resources.choose_date_hint
@@ -61,6 +62,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.every_days_less
 import io.github.guluevruslan.bybb.ui.generated.resources.every_days_more
 import io.github.guluevruslan.bybb.ui.generated.resources.month_dates_title
 import io.github.guluevruslan.bybb.ui.generated.resources.month_late_hint
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_open_settings
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_workouts_off_note
 import io.github.guluevruslan.bybb.ui.generated.resources.one_time
 import io.github.guluevruslan.bybb.ui.generated.resources.picker_for_program
 import io.github.guluevruslan.bybb.ui.generated.resources.remind_at_time
@@ -115,6 +118,8 @@ fun ScheduleScreen(
     onSheet: (ScheduleSheetState) -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    showNotificationsNote: Boolean = false,
+    onOpenNotificationSettings: () -> Unit = {},
 ) {
     val colors = BybbTheme.colors
     val scrollState = rememberScrollState()
@@ -168,7 +173,13 @@ fun ScheduleScreen(
                                 ScheduleMode.MONTH -> MonthSection(draft = draft, onDraft = onDraft)
                             }
                             if (draft.mode != ScheduleMode.NONE) {
-                                ScheduleCard(draft = draft, onDraft = onDraft, onSheet = onSheet)
+                                ScheduleCard(
+                                    draft = draft,
+                                    onDraft = onDraft,
+                                    onSheet = onSheet,
+                                    showNotificationsNote = showNotificationsNote,
+                                    onOpenNotificationSettings = onOpenNotificationSettings,
+                                )
                             }
                         }
                         if (!pinButton) {
@@ -549,6 +560,8 @@ private fun ScheduleCard(
     draft: ScheduleDraft,
     onDraft: (ScheduleDraft) -> Unit,
     onSheet: (ScheduleSheetState) -> Unit,
+    showNotificationsNote: Boolean,
+    onOpenNotificationSettings: () -> Unit,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -655,6 +668,28 @@ private fun ScheduleCard(
                 ),
                 color = colors.secondaryText,
             )
+            if (showNotificationsNote) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.notify_workouts_off_note),
+                        style = TextStyle(
+                            fontFamily = typography.bodyFont,
+                            fontWeight = FontWeight.W400,
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
+                        ),
+                        color = colors.secondaryText,
+                    )
+                    TextAction(
+                        text = stringResource(Res.string.notify_open_settings),
+                        icon = BybbIconKind.GEAR,
+                        onClick = onOpenNotificationSettings,
+                    )
+                }
+            }
         }
         if (draft.showsPerDay) {
             val text = if (draft.separateTimes) {

@@ -11,6 +11,7 @@ import androidx.sqlite.SQLITE_DATA_NULL
 import androidx.sqlite.SQLITE_DATA_TEXT
 import androidx.sqlite.execSQL
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.data.BodyRepository
@@ -20,6 +21,7 @@ import io.github.guluevruslan.bybb.data.ExerciseRepository
 import io.github.guluevruslan.bybb.data.FoodRepository
 import io.github.guluevruslan.bybb.data.IntakeRepository
 import io.github.guluevruslan.bybb.data.NormRepository
+import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.ProgramRepository
 import io.github.guluevruslan.bybb.data.SettingRepository
 import io.github.guluevruslan.bybb.data.WorkoutRepository
@@ -95,8 +97,8 @@ class BackupRepositoryTest {
             )
             conn.exec(
                 "INSERT INTO program (id, name, color, position, repeat_kind, every_days, time_minutes, " +
-                    "reminder_kind, reminder_minutes) " +
-                    "VALUES ('p1', 'Backup Program', 2047958, 0, 'EVERY_DAYS', 2, 480, 'BEFORE', 30)",
+                    "reminder_kind, reminder_minutes, notify_during) " +
+                    "VALUES ('p1', 'Backup Program', 2047958, 0, 'EVERY_DAYS', 2, 480, 'BEFORE', 30, 0)",
             )
             conn.exec(
                 "INSERT INTO program_day (program_id, day, time_minutes) VALUES ('p1', 1, 480)",
@@ -109,9 +111,9 @@ class BackupRepositoryTest {
             )
             conn.exec(
                 "INSERT INTO workout (id, program_id, name, color, started_at, offset_seconds, " +
-                    "finished_at, rest_ends_at, note) " +
+                    "finished_at, rest_ends_at, note, notify_during) " +
                     "VALUES ('w1', 'p1', 'Backup Workout', 2047958, 1700000000000, 3600, " +
-                    "1700000300000, 1700000250000, 'Solid')",
+                    "1700000300000, 1700000250000, 'Solid', 1)",
             )
             conn.exec(
                 "INSERT INTO workout_item (id, workout_id, exercise_id, position, rest_seconds, " +
@@ -235,8 +237,35 @@ class BackupRepositoryTest {
             )
             repo.restore(opened.handle)
             assertEquals(expected, dumpAllTables(db))
+            assertEquals(false, db.programDao().byId("p1")?.notifyDuring)
+            assertEquals(true, db.workoutDao().byId("w1")?.notifyDuring)
             repo.discard(opened.handle)
             assertTrue(files.list().isEmpty(), "Leftover files: ${files.list()}")
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun backupKeepsProgramFigure() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val db = openDatabase()
+        try {
+            val programs = ProgramRepository(db)
+            val color = ProgramColor(0x1F3FD6)
+            val id = programs.create(
+                NewProgram("Figure", color, null, emptyList(), figure = "curl"),
+            )
+            val repo = repository(db, dispatcher)
+            val bytes = repo.create(null)
+            programs.setFigure(id, "row")
+            assertEquals("row", programs.program(id).first()?.figure)
+
+            val ready = assertIs<BackupOpen.Ready>(repo.open(bytes, null))
+            repo.restore(ready.handle)
+            repo.discard(ready.handle)
+
+            assertEquals("curl", programs.program(id).first()?.figure)
         } finally {
             db.close()
         }

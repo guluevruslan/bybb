@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.figure.FigureMove
+import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
@@ -220,6 +221,33 @@ class NewProgramScreenshotTest {
         screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
     ) {
         NewProgramContent(scheduleRuState)
+    }
+
+    @Test
+    fun programNotifyEditorScreens() = screenshots(
+        name = "program-notify-editor",
+        screens = listOf(
+            TestScreen.PHONE360,
+            TestScreen.NARROW,
+            TestScreen.BIG_FONT,
+            TestScreen.NORMAL_DARK,
+        ),
+    ) {
+        NewProgramScreen(
+            state = itemsState,
+            onBack = {},
+            onName = {},
+            onColor = {},
+            onColorSheet = {},
+            onSchedule = {},
+            onMove = { _, _ -> },
+            onAddItem = {},
+            onItem = {},
+            onCreate = {},
+            notifyDuring = true,
+            notifications = NotificationSettings(),
+            notificationsEnabled = false,
+        )
     }
 
     @Test

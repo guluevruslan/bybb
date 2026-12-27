@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.ItemRow
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
@@ -37,7 +38,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.new_program
 import io.github.guluevruslan.bybb.ui.generated.resources.reorder_tap_hint
 import io.github.guluevruslan.bybb.ui.generated.resources.schedule_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
-import io.github.guluevruslan.bybb.ui.home.firstFigureMove
+import io.github.guluevruslan.bybb.core.figure.programFigure
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -54,9 +55,18 @@ fun NewProgramScreen(
     onItem: (String) -> Unit,
     onCreate: () -> Unit,
     modifier: Modifier = Modifier,
+    notifyDuring: Boolean? = null,
+    notifications: NotificationSettings = NotificationSettings(),
+    notificationsEnabled: Boolean = true,
+    onNotifyDuring: (Boolean) -> Unit = {},
+    onOpenNotificationSettings: () -> Unit = {},
+    onPictureOpen: (Boolean) -> Unit = {},
+    onFigure: (String?) -> Unit = {},
 ) {
     val scrollState = rememberScrollState()
     var viewport by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val moves = state.items.map { it.move }
+    val automatic = programFigure(null, moves, whenEmpty = FigureMove.PRESS)
     ProgramFormScaffold(
         headerTitle = stringResource(Res.string.title_workouts),
         onBack = onBack,
@@ -65,6 +75,19 @@ fun NewProgramScreen(
         selectedColor = state.color,
         onColor = onColor,
         onColorSheet = onColorSheet,
+        pictureOpen = state.pictureOpen,
+        pictureContent = {
+            ProgramPictureSheet(
+                selected = state.figure,
+                automatic = automatic,
+                color = state.color,
+                onSelect = { figure ->
+                    onFigure(figure)
+                    onPictureOpen(false)
+                },
+                onBack = { onPictureOpen(false) },
+            )
+        },
         button = {
             PrimaryButton(
                 text = stringResource(Res.string.create_program),
@@ -85,11 +108,8 @@ fun NewProgramScreen(
                 name = state.name,
                 onName = onName,
                 color = state.color,
-                move = if (state.items.isEmpty()) {
-                    FigureMove.PRESS
-                } else {
-                    firstFigureMove(state.items.map { it.move })
-                },
+                move = programFigure(state.figure, moves, whenEmpty = FigureMove.PRESS),
+                onPicture = { onPictureOpen(true) },
             )
             ProgramColorBlock(
                 selected = state.color,
@@ -99,6 +119,14 @@ fun NewProgramScreen(
             ScheduleRow(
                 text = state.scheduleText ?: stringResource(Res.string.schedule_placeholder),
                 onClick = onSchedule,
+            )
+            val notifyChecked = notifyDuring ?: notifications.duringWorkoutOn
+            ProgramNotifyRow(
+                checked = notifyChecked,
+                onCheckedChange = onNotifyDuring,
+                showNote = notifyChecked &&
+                    (!notifications.duringWorkoutOn || !notificationsEnabled),
+                onOpenNotificationSettings = onOpenNotificationSettings,
             )
             ExercisesSection(
                 items = state.items,

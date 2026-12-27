@@ -91,6 +91,8 @@ class WorkoutIntegrationTest {
                 repository.change(id, name, color, change)
             }
 
+            override suspend fun setFigure(id: String, figure: String?) = Unit
+            override suspend fun setNotifyDuring(id: String, notifyDuring: Boolean?) = Unit
             override suspend fun setSchedule(id: String, schedule: Schedule?) {
                 repository.setSchedule(id, schedule)
             }

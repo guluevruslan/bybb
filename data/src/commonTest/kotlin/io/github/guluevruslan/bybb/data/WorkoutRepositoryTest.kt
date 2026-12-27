@@ -63,9 +63,18 @@ class WorkoutRepositoryTest {
         name: String = "Push",
         color: Int = 0x1F3FD6,
         items: List<ProgramItemEntity> = listOf(programItem("pi1")),
+        notifyDuring: Boolean? = null,
     ) {
         val dao = db.programDao()
-        dao.insert(ProgramEntity(id = id, name = name, color = color, position = 0))
+        dao.insert(
+            ProgramEntity(
+                id = id,
+                name = name,
+                color = color,
+                position = 0,
+                notifyDuring = notifyDuring,
+            ),
+        )
         if (items.isNotEmpty()) {
             dao.insertItems(items.mapIndexed { index, item -> item.copy(programId = id, position = index) })
         }
@@ -133,6 +142,47 @@ class WorkoutRepositoryTest {
             assertNull(first.last)
             assertEquals(0, workout.items[1].restSeconds)
             assertEquals(10_800, db.workoutDao().byId(id)?.offsetSeconds)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun startCopiesNotifyDuringAndKeepsItWhenProgramChanges() = runTest {
+        val db = open()
+        try {
+            seedProgram(db, id = "p1", notifyDuring = true)
+            val h = Harness(db)
+            val id = h.repository.start("p1")
+            assertEquals(true, assertNotNull(h.repository.running.first()).notifyDuring)
+
+            db.programDao().setNotifyDuring("p1", false)
+            assertEquals(false, assertNotNull(db.programDao().byId("p1")).notifyDuring)
+            assertEquals(true, assertNotNull(h.repository.running.first()).notifyDuring)
+
+            val itemId = assertNotNull(h.repository.running.first()).items.first().id
+            h.repository.logSet(
+                itemId,
+                SetKind.WEIGHT_REPS,
+                SetValues(weightGrams = 1000, reps = 5),
+                warmUp = false,
+            )
+            h.repository.finish(id)
+            assertEquals(true, assertNotNull(h.repository.finishedWorkout(id).first()).notifyDuring)
+            assertEquals(true, h.repository.history.first().single().notifyDuring)
+
+            seedProgram(db, id = "p2", name = "Pull", items = listOf(programItem("pi2", exerciseId = "e2")))
+            val second = h.repository.start("p2")
+            assertNull(assertNotNull(h.repository.running.first()).notifyDuring)
+            val secondItem = assertNotNull(h.repository.running.first()).items.first().id
+            h.repository.logSet(
+                secondItem,
+                SetKind.WEIGHT_REPS,
+                SetValues(weightGrams = 1000, reps = 5),
+                warmUp = false,
+            )
+            h.repository.finish(second)
+            assertNull(assertNotNull(h.repository.finishedWorkout(second).first()).notifyDuring)
         } finally {
             db.close()
         }

@@ -59,6 +59,7 @@ data class Workout(
     val rest: RestTimer,
     val items: List<WorkoutItem>,
     val lastLoggedItemId: String? = null,
+    val notifyDuring: Boolean? = null,
 )
 
 class WorkoutRepository(
@@ -110,6 +111,7 @@ class WorkoutRepository(
                     startedAt = Instant.fromEpochMilliseconds(row.startedAt),
                     finishedAt = Instant.fromEpochMilliseconds(row.finishedAt),
                     offset = UtcOffset(seconds = row.offsetSeconds),
+                    notifyDuring = row.notifyDuring,
                 )
             }
         }
@@ -418,6 +420,7 @@ class WorkoutRepository(
             rest = RestTimer(first.restEndsAt?.let(Instant::fromEpochMilliseconds)),
             items = items,
             lastLoggedItemId = lastLoggedItemId,
+            notifyDuring = first.notifyDuring,
         )
     }
 
@@ -466,6 +469,7 @@ class WorkoutRepository(
             offset = UtcOffset(seconds = first.offsetSeconds),
             note = first.note,
             items = items,
+            notifyDuring = first.notifyDuring,
         )
     }
 }

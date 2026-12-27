@@ -216,7 +216,10 @@ class SettingRepositoryTest {
         val db = open()
         try {
             val repository = SettingRepository(db)
-            assertEquals(IntakeReminderSettings(), repository.intakeReminders.first())
+            assertEquals(
+                IntakeReminderSettings(on = false, mode = ReminderMode.Once, course = false),
+                repository.intakeReminders.first(),
+            )
 
             repository.setIntakeRemindersOn(false)
             repository.setIntakeReminderMode(ReminderMode.Repeat(30))
@@ -236,6 +239,7 @@ class SettingRepositoryTest {
                 repository.intakeReminders.first(),
             )
 
+            repository.setNotifyIntakes(true)
             repository.setIntakeRemindersOn(true)
             repository.setCourseNoticesOn(true)
             assertEquals(IntakeReminderSettings(), repository.intakeReminders.first())
@@ -260,6 +264,7 @@ class SettingRepositoryTest {
             dao.put(SettingEntity("intake_reminder_mode", "30"))
             assertEquals(ReminderMode.Repeat(30), repository.intakeReminders.first().mode)
 
+            dao.put(SettingEntity("notify_intakes", "1"))
             dao.put(SettingEntity("intake_reminders", "yes"))
             dao.put(SettingEntity("intake_course", "2"))
             assertEquals(IntakeReminderSettings(mode = ReminderMode.Repeat(30)), repository.intakeReminders.first())
@@ -360,7 +365,18 @@ class SettingRepositoryTest {
         val db = open()
         try {
             val repository = SettingRepository(db)
-            assertEquals(NotificationSettings(), repository.notifications.first())
+            val defaults = repository.notifications.first()
+            assertEquals(NotificationSettings(), defaults)
+            assertEquals(false, defaults.workouts)
+            assertEquals(false, defaults.intakes)
+            assertEquals(true, defaults.workoutReminders)
+            assertEquals(true, defaults.duringWorkout)
+            assertEquals(true, defaults.takeOn)
+            assertEquals(true, defaults.course)
+            assertEquals(
+                IntakeReminderSettings(on = false, mode = ReminderMode.Once, course = false),
+                repository.intakeReminders.first(),
+            )
 
             repository.setNotifyWorkouts(false)
             repository.setNotifyWorkoutReminders(false)
@@ -404,9 +420,11 @@ class SettingRepositoryTest {
             repository.setIntakeRemindersOn(true)
             repository.setIntakeReminderMode(ReminderMode.Once)
             repository.setCourseNoticesOn(true)
-            assertEquals(NotificationSettings(), repository.notifications.first())
+            assertEquals(
+                NotificationSettings(workouts = true, intakes = true),
+                repository.notifications.first(),
+            )
             assertEquals(IntakeReminderSettings(), repository.intakeReminders.first())
-
             for (key in SettingKeys.DEVICE_KEYS) {
                 assertEquals(
                     false,
@@ -450,7 +468,10 @@ class SettingRepositoryTest {
             }
             dao.put(SettingEntity("intake_reminder_mode", "broken"))
             assertEquals(NotificationSettings(), repository.notifications.first())
-            assertEquals(IntakeReminderSettings(), repository.intakeReminders.first())
+            assertEquals(
+                IntakeReminderSettings(on = false, mode = ReminderMode.Once, course = false),
+                repository.intakeReminders.first(),
+            )
 
             dao.put(SettingEntity("notify_intakes", "0"))
             dao.put(SettingEntity("intake_reminder_mode", "60"))

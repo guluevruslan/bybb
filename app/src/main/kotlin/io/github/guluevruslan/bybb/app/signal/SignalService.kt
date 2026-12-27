@@ -18,6 +18,7 @@ import io.github.guluevruslan.bybb.app.BybbApplication
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.settings.AppSettings
+import io.github.guluevruslan.bybb.core.settings.duringWorkoutAllowed
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSignal
@@ -68,10 +69,13 @@ class SignalService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
-        val notification = lastShown ?: SignalNotifications.placeholder(this)
-        if (!showForeground(notification)) {
-            stopSelf()
-            return START_STICKY
+        val quiet = intent?.getBooleanExtra(EXTRA_QUIET, false) == true
+        if (!quiet) {
+            val notification = lastShown ?: SignalNotifications.placeholder(this)
+            if (!showForeground(notification)) {
+                stopSelf()
+                return START_STICKY
+            }
         }
         val action = intent?.action
         val extend = action == SignalNotifications.ACTION_EXTEND
@@ -101,7 +105,7 @@ class SignalService : Service() {
         } else {
             restartLoop()
         }
-        return START_STICKY
+        return if (quiet) START_NOT_STICKY else START_STICKY
     }
 
     override fun onDestroy() {
@@ -142,9 +146,12 @@ class SignalService : Service() {
             ) { workout, settings, notifications ->
                 Triple(workout, settings, notifications)
             }.collectLatest { (workout, settings, notifications) ->
-                if (workout == null || !notifications.duringWorkoutOn) {
+                val duringWorkoutOn = workout?.let {
+                    duringWorkoutAllowed(notifications, it.notifyDuring)
+                } ?: notifications.duringWorkoutOn
+                if (workout == null || (!duringWorkoutOn && !app.activityStarted)) {
                     schedule.forgetWorkout()
-                    if (!notifications.duringWorkoutOn) {
+                    if (!duringWorkoutOn) {
                         lastShown = null
                         SignalNotifications.cancelAlert(this@SignalService)
                         ServiceCompat.stopForeground(
@@ -155,10 +162,18 @@ class SignalService : Service() {
                     stopWhenIdle()
                     return@collectLatest
                 }
+                if (!duringWorkoutOn) {
+                    ServiceCompat.stopForeground(
+                        this@SignalService,
+                        ServiceCompat.STOP_FOREGROUND_REMOVE,
+                    )
+                    runWorkout(app, workout, settings, duringWorkoutOn = false)
+                    return@collectLatest
+                }
                 if (schedule.trackNewRestOrTimer(workout, Clock.System.now())) {
                     SignalNotifications.cancelAlert(this@SignalService)
                 }
-                runWorkout(app, workout, settings)
+                runWorkout(app, workout, settings, duringWorkoutOn = true)
             }
         }
     }
@@ -167,6 +182,7 @@ class SignalService : Service() {
         app: BybbApplication,
         workout: Workout,
         settings: AppSettings,
+        duringWorkoutOn: Boolean,
     ) {
         while (true) {
             val now = Clock.System.now()
@@ -176,16 +192,18 @@ class SignalService : Service() {
                 continue
             }
             val item = signal.itemId?.let { id -> workout.items.firstOrNull { it.id == id } }
-            val progress = SignalNotifications.progress(
-                this,
-                library,
-                workout,
-                signal,
-                item,
-                settings.extendSeconds,
-            )
-            lastShown = progress
-            showForeground(progress)
+            if (duringWorkoutOn) {
+                val progress = SignalNotifications.progress(
+                    this,
+                    library,
+                    workout,
+                    signal,
+                    item,
+                    settings.extendSeconds,
+                )
+                lastShown = progress
+                showForeground(progress)
+            }
             val leftMillis = (signal.at - now).inWholeMilliseconds
             val lock = acquireWakeLock(leftMillis.coerceAtLeast(0L) + WAKE_LOCK_EXTRA_MILLIS)
             try {
@@ -193,7 +211,7 @@ class SignalService : Service() {
                 val firedAt = Clock.System.now()
                 schedule.markFired(signal)
                 if (!schedule.isLate(signal, firedAt)) {
-                    fire(app, workout, signal, item, settings.weightUnit)
+                    fire(app, workout, signal, item, settings.weightUnit, duringWorkoutOn)
                 }
             } finally {
                 releaseWakeLock(lock)
@@ -215,20 +233,40 @@ class SignalService : Service() {
         signal: WorkoutSignal,
         item: WorkoutItem?,
         weightUnit: WeightUnit,
+        duringWorkoutOn: Boolean,
     ) {
-        if (app.activityStarted) {
-            SignalSound.play(app)
-            return
+        when (
+            signalDelivery(
+                activityStarted = app.activityStarted,
+                duringWorkoutOn = duringWorkoutOn,
+                canNotify = canNotify(),
+            )
+        ) {
+            SignalDelivery.SOUND -> SignalSound.play(app)
+            SignalDelivery.NOTIFICATION -> notifyAlert(
+                SignalNotifications.alert(
+                    this,
+                    library,
+                    workout,
+                    signal,
+                    item,
+                    weightUnit,
+                ),
+            )
+            SignalDelivery.SILENT -> Unit
         }
-        val notification = SignalNotifications.alert(
-            this,
-            library,
-            workout,
-            signal,
-            item,
-            weightUnit,
-        )
-        notifyAlert(notification)
+    }
+
+    private fun canNotify(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                return false
+            }
+        }
+        return NotificationManagerCompat.from(this).areNotificationsEnabled()
     }
 
     private fun notifyAlert(notification: Notification) {
@@ -273,8 +311,10 @@ class SignalService : Service() {
         }
     }
 
-    private companion object {
-        const val WAKE_LOCK_TAG = "bybb:signal"
-        const val WAKE_LOCK_EXTRA_MILLIS = 10_000L
+    companion object {
+        const val EXTRA_QUIET = "quiet"
+
+        private const val WAKE_LOCK_TAG = "bybb:signal"
+        private const val WAKE_LOCK_EXTRA_MILLIS = 10_000L
     }
 }

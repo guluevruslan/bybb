@@ -16,9 +16,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -69,15 +72,22 @@ import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.ColorRow
 import io.github.guluevruslan.bybb.ui.components.ColorSheet
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
 import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.choose_exercise
+import io.github.guluevruslan.bybb.ui.generated.resources.choose_picture
 import io.github.guluevruslan.bybb.ui.generated.resources.color_hint
 import io.github.guluevruslan.bybb.ui.generated.resources.name
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_during_workout_sub
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_open_settings
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_program_during
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_workouts_off_note
 import io.github.guluevruslan.bybb.ui.generated.resources.program_name
+import io.github.guluevruslan.bybb.ui.settings.SwitchGraphic
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
 import org.jetbrains.compose.resources.stringResource
@@ -93,6 +103,8 @@ internal fun ProgramFormScaffold(
     selectedColor: ProgramColor,
     onColor: (ProgramColor) -> Unit,
     onColorSheet: (Boolean) -> Unit,
+    pictureOpen: Boolean = false,
+    pictureContent: (@Composable () -> Unit)? = null,
     button: (@Composable () -> Unit)? = null,
     onViewport: ((LayoutCoordinates) -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -108,7 +120,7 @@ internal fun ProgramFormScaffold(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
-                .then(if (colorSheet) Modifier.clearAndSetSemantics {} else Modifier),
+                .then(if (colorSheet || pictureOpen) Modifier.clearAndSetSemantics {} else Modifier),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             ScreenHeader(
@@ -168,6 +180,15 @@ internal fun ProgramFormScaffold(
                 onClose = { onColorSheet(false) },
             )
         }
+        if (pictureOpen && pictureContent != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(colors.background),
+            ) {
+                pictureContent()
+            }
+        }
     }
 }
 
@@ -213,6 +234,7 @@ internal fun ProgramNameCard(
     onName: (String) -> Unit,
     color: ProgramColor,
     move: FigureMove,
+    onPicture: () -> Unit,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -227,6 +249,7 @@ internal fun ProgramNameCard(
     )
     val placeholder = stringResource(Res.string.name)
     val description = stringResource(Res.string.program_name)
+    val choosePicture = stringResource(Res.string.choose_picture)
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
@@ -344,14 +367,40 @@ internal fun ProgramNameCard(
                 )
             }
         }
-        Figure(
-            move = move,
-            colors = figureColors,
-            animated = false,
+        Box(
             modifier = Modifier
                 .width(110.dp)
-                .height(100.dp),
-        )
+                .height(100.dp)
+                .clickable(role = Role.Button) {
+                    keyboardController?.hide()
+                    focusManager.clearFocus()
+                    onPicture()
+                }
+                .semantics { contentDescription = choosePicture },
+            contentAlignment = Alignment.Center,
+        ) {
+            Figure(
+                move = move,
+                colors = figureColors,
+                animated = false,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(palette.text.toFormColor()),
+                contentAlignment = Alignment.Center,
+            ) {
+                BybbIcon(
+                    icon = BybbIconKind.PEN,
+                    contentDescription = null,
+                    size = 14.dp,
+                    color = color.fill(dark).toFormColor(),
+                )
+            }
+        }
     }
 }
 
@@ -431,6 +480,86 @@ internal fun ProgramChooseButton(onClick: () -> Unit) {
                 ),
                 color = colors.primaryText,
             )
+        }
+    }
+}
+
+@Composable
+internal fun ProgramNotifyRow(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    showNote: Boolean,
+    onOpenNotificationSettings: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(colors.field)
+                .toggleable(
+                    value = checked,
+                    role = Role.Switch,
+                    onValueChange = onCheckedChange,
+                )
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.notify_program_during),
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W600,
+                        fontSize = 16.sp,
+                        lineHeight = 21.6.sp,
+                    ),
+                    color = colors.text,
+                )
+                Text(
+                    text = stringResource(Res.string.notify_during_workout_sub),
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W400,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                    ),
+                    color = colors.secondaryText,
+                )
+            }
+            SwitchGraphic(checked = checked)
+        }
+        if (showNote) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.notify_workouts_off_note),
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W400,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                    ),
+                    color = colors.secondaryText,
+                )
+                TextAction(
+                    text = stringResource(Res.string.notify_open_settings),
+                    icon = BybbIconKind.GEAR,
+                    onClick = onOpenNotificationSettings,
+                )
+            }
         }
     }
 }
