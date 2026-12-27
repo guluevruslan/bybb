@@ -286,7 +286,7 @@ Proposed, to be confirmed on the mockups:
 - Creating an exercise: name, a similar movement for the picture, muscle group, what is logged in a set, and a color for
   the picture. Creating a program: name, color and exercises. The name
   is typed right in the coloured card, there is no separate field. Later (minor): choosing the picture of
-  the program; for now it is the figure of its first exercise. The program color marks its workouts in the calendar.
+  the program; the person can choose its picture, by default it is the figure of its first exercise. The program color marks its workouts in the calendar.
   Coming days of a schedule are shown in the same color, but pale; a missed day stays empty.
   Every marked day is a ring with the number in the middle, divided by the colors of its workouts; planned ones are pale
   arcs. A tap on a day with several finished workouts opens their list.
@@ -350,7 +350,7 @@ Proposed, to be confirmed on the mockups:
   then the values prepared for the next set return.
 - Last result and a note for each exercise.
 - An own exercise or activity without a chosen picture shows a neutral barbell icon everywhere, never a figure picked by
-  the app. The picture of a program comes from its first exercise that has one.
+  the app. The picture of a program can be chosen (user, 27 December 2026); by default it comes from its first exercise that has one.
 - Exercise catalogue with muscle groups and the user's own exercises. It opens on all groups. Search works in every
   app language at once (a Russian interface also finds English names), tolerates typos and the wrong keyboard layout,
   and knows synonyms. The first release has the 120 exercises of `docs/CATALOG.md`.
