@@ -30,8 +30,6 @@ data class ItemDraft(
     val restBeforeOff: Int? = null,
     val unit: WeightUnit = WeightUnit.KG,
     val storedStepGrams: Int? = null,
-    /** Set for a draft of an id the library does not know: saving keeps the stored item as is. */
-    val preserveStored: Boolean = false,
 ) {
     fun restBy(direction: Int): ItemDraft {
         val next = when {

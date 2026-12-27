@@ -50,8 +50,8 @@ fun editWorkoutState(
         known + stored.filter { it.id !in knownIds }
     }
     val items = ordered.map { item ->
-        val entry = library.display(item.exerciseId, language, unknownName)
         val sets = effectiveEditSets(item, pendingSets[item.id].orEmpty(), hiddenSetIds)
+        val entry = library.display(item.exerciseId, language, unknownName, sets.map { it.values })
         val activity = entry.section == CatalogSection.ACTIVITY
         val details = when {
             sets.isEmpty() -> ""

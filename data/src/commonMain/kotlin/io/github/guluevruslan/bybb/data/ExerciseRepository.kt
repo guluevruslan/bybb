@@ -56,10 +56,15 @@ class ExerciseRepository(
 
 private fun ExerciseEntity.toCatalogExercise(): CatalogExercise {
     val activity = section == CatalogSection.ACTIVITY
+    val group = muscleGroup ?: if (enumOrNull<CatalogSection>(sectionText) == null) {
+        MUSCLE_GROUP_FALLBACK
+    } else {
+        null
+    }
     return CatalogExercise(
         id = id,
         section = section,
-        group = muscleGroup,
+        group = group,
         kind = if (activity) SetKind.TIME else kind ?: SetKind.WEIGHT_REPS,
         equipment = Equipment.NONE,
         move = figure ?: NO_FIGURE_MOVE,

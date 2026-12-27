@@ -76,8 +76,9 @@ fun workoutState(
     val nowTime = now()
     val unknownName = stringResource(Res.string.unknown_exercise)
     val known = workout.items.map { item ->
-        val entry = library.display(item.exerciseId, language, unknownName)
-        Triple(entry, item, effectiveSets(item, pendingSets[item.id].orEmpty(), hiddenSetIds))
+        val sets = effectiveSets(item, pendingSets[item.id].orEmpty(), hiddenSetIds)
+        val entry = library.display(item.exerciseId, language, unknownName, sets.map { it.values })
+        Triple(entry, item, sets)
     }
     val timers = workout.items.mapNotNull { item -> item.timer?.let { item.id to it } }
     val countedTimers = rememberCountedTimers(workout.id, timers, now)

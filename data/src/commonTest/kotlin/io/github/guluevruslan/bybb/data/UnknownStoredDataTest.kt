@@ -80,6 +80,27 @@ class UnknownStoredDataTest {
     }
 
     @Test
+    fun unknownSectionWithNullGroupGetsFallbackGroup() = runTest {
+        val db = open()
+        try {
+            db.exec(
+                "INSERT INTO exercise (id, name, section, muscle_group, kind, figure, color, archived) " +
+                    "VALUES ('own:future', 'Future kind', 'FUTURE_SECTION', NULL, NULL, NULL, NULL, 0)",
+            )
+
+            val entry = ExerciseRepository(db).own.first().single()
+            assertEquals(CatalogSection.EXERCISE, entry.section)
+            assertEquals(MuscleGroup.BACK, entry.group)
+            assertEquals(SetKind.WEIGHT_REPS, entry.kind)
+            assertTrue(
+                db.texts("SELECT id FROM exercise WHERE muscle_group IS NULL") == listOf("own:future"),
+            )
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun unknownScheduleNamesShowProgramWithoutScheduleAndKeepStoredText() = runTest {
         val db = open()
         try {

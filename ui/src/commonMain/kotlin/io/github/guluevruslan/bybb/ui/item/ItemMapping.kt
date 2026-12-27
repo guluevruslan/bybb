@@ -87,7 +87,6 @@ fun ProgramItem.toDraftOrUnknown(
     minutes = plannedMinutes ?: 30,
     unit = unit,
     storedStepGrams = weightStepGrams,
-    preserveStored = true,
 )
 
 fun List<ProgramItem>.withDraft(draft: ItemDraft): List<ProgramItem> {
@@ -109,7 +108,7 @@ fun List<ProgramItem>.withDrafts(drafts: List<ItemDraft>, library: ExerciseLibra
     }
     val known = drafts.map { draft ->
         val stored = storedById[draft.exerciseId]
-        if (draft.preserveStored && stored != null) {
+        if (library.byId(draft.exerciseId) == null && stored != null) {
             stored.copy(id = ids[draft.exerciseId] ?: stored.id)
         } else {
             draft.toProgramItem().copy(id = ids[draft.exerciseId] ?: "")

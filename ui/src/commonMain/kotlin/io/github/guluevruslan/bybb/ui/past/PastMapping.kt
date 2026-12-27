@@ -118,12 +118,14 @@ fun editPastState(
 ): EditPastState {
     val unknownName = stringResource(Res.string.unknown_exercise)
     val items = workout.items.map { item ->
-        val entry = library.display(item.exerciseId, language, unknownName)
+        val entry = library.display(item.exerciseId, language, unknownName, item.sets.map { it.values })
         val activity = entry.section == CatalogSection.ACTIVITY
         val name = entry.name
         var working = 0
         val sets = item.sets.map { set ->
-            val description = if (set.warmUp) {
+            val description = if (!entry.known) {
+                ""
+            } else if (set.warmUp) {
                 stringResource(Res.string.past_warm_up_edit_description, name)
             } else {
                 working += 1
@@ -136,7 +138,7 @@ fun editPastState(
                 description = description,
             )
         }
-        val showAdd = !activity || item.sets.isEmpty()
+        val showAdd = entry.known && (!activity || item.sets.isEmpty())
         PastItemRow(
             itemId = item.id,
             exerciseId = item.exerciseId,

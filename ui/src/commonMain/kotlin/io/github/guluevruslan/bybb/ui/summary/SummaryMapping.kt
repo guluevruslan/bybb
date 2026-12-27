@@ -73,7 +73,7 @@ fun summaryState(
     val unit = LocalWeightUnit.current
     val unknownName = stringResource(Res.string.unknown_exercise)
     val entries = workout.items.map { item ->
-        library.display(item.exerciseId, language, unknownName) to item
+        library.display(item.exerciseId, language, unknownName, item.sets.map { it.values }) to item
     }
     val results = entries.map { (entry, item) ->
         ExerciseResult(

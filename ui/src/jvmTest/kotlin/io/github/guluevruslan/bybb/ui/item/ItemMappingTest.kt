@@ -12,7 +12,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class ItemMappingTest {
     private val library = ExerciseLibrary()
@@ -349,7 +348,6 @@ class ItemMappingTest {
         val draft = stored.toDraftOrUnknown(library, ',')
         assertEquals("missing-a", draft.exerciseId)
         assertEquals(ItemKind.WEIGHT, draft.kind)
-        assertTrue(draft.preserveStored)
         assertEquals(listOf(stored), listOf(stored).withDrafts(listOf(draft), library))
         assertEquals(
             listOf(stored),
