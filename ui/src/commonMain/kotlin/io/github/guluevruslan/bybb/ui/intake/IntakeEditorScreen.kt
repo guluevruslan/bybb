@@ -44,12 +44,14 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
+import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
 import io.github.guluevruslan.bybb.ui.components.PillChip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.components.TimeSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheetKind
 import io.github.guluevruslan.bybb.ui.components.UnsavedChangesSheet
@@ -85,6 +87,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.intake_unit_mg
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_unit_ml
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_unit_tablets
 import io.github.guluevruslan.bybb.ui.generated.resources.name
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_intakes_off_note
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_open_settings
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_reminders
 import io.github.guluevruslan.bybb.ui.generated.resources.repeat_label
 import io.github.guluevruslan.bybb.ui.generated.resources.save
@@ -186,6 +190,9 @@ internal fun IntakeEditorScreen(
     onDiscard: () -> Unit,
     onStay: () -> Unit,
     modifier: Modifier = Modifier,
+    notifications: NotificationSettings = NotificationSettings(intakes = true),
+    notificationsEnabled: Boolean = true,
+    onOpenNotificationSettings: () -> Unit = {},
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -371,6 +378,31 @@ internal fun IntakeEditorScreen(
                             subtitle = null,
                             onClick = onReminders,
                         )
+                        if (
+                            draft.reminder.on &&
+                            (!notifications.takeOnEffective || !notificationsEnabled)
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.notify_intakes_off_note),
+                                    style = TextStyle(
+                                        fontFamily = typography.bodyFont,
+                                        fontWeight = FontWeight.W400,
+                                        fontSize = 14.sp,
+                                        lineHeight = 19.sp,
+                                    ),
+                                    color = colors.secondaryText,
+                                )
+                                TextAction(
+                                    text = stringResource(Res.string.notify_open_settings),
+                                    icon = BybbIconKind.GEAR,
+                                    onClick = onOpenNotificationSettings,
+                                )
+                            }
+                        }
                     }
                 }
             }

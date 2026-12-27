@@ -24,7 +24,7 @@ class IntakeReminderTest {
     @Test
     fun reminderDefaults() {
         val reminder = IntakeReminder()
-        assertEquals(true, reminder.on)
+        assertEquals(false, reminder.on)
         assertEquals(null, reminder.mode)
         assertEquals(false, reminder.nightRepeats)
         assertEquals(false, reminder.showName)

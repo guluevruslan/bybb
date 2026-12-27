@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.lock.AppLockChoice
 import io.github.guluevruslan.bybb.core.settings.LanguageChoice
+import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_app
@@ -34,7 +35,9 @@ fun SettingsAppScreen(
     onWeightUnit: () -> Unit = {},
     lockChoice: AppLockChoice = AppLockChoice.OFF,
     onLock: () -> Unit = {},
+    notifications: NotificationSettings = NotificationSettings(),
 ) {
+    val notificationsOn = notificationsEnabled && (notifications.workouts || notifications.intakes)
     SettingsScaffold(
         backTitle = backTitle,
         onBack = onBack,
@@ -50,7 +53,7 @@ fun SettingsAppScreen(
             SettingsRow(
                 title = stringResource(Res.string.settings_notifications),
                 value = stringResource(
-                    if (notificationsEnabled) {
+                    if (notificationsOn) {
                         Res.string.settings_notifications_on
                     } else {
                         Res.string.settings_notifications_off

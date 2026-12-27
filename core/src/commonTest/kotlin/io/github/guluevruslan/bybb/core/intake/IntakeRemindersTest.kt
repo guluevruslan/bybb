@@ -34,7 +34,7 @@ class IntakeRemindersTest {
         start: LocalDate = from,
         pauses: List<IntakePause> = emptyList(),
         finishedOn: LocalDate? = null,
-        reminder: IntakeReminder = IntakeReminder(),
+        reminder: IntakeReminder = IntakeReminder(on = true),
     ) = IntakeItem(
         id = id,
         name = id,
@@ -150,7 +150,7 @@ class IntakeRemindersTest {
     @Test
     fun itemOverridesSettingsInBothDirections() {
         val base = instant(day0, LocalTime(8, 0))
-        val repeatItem = item(reminder = IntakeReminder(mode = ReminderMode.Repeat(60)))
+        val repeatItem = item(reminder = IntakeReminder(on = true, mode = ReminderMode.Repeat(60)))
         assertEquals(
             base + 60.minutes,
             nextIntakeReminderAt(
@@ -162,7 +162,7 @@ class IntakeRemindersTest {
                 zone = utc,
             ),
         )
-        val onceItem = item(reminder = IntakeReminder(mode = ReminderMode.Once))
+        val onceItem = item(reminder = IntakeReminder(on = true, mode = ReminderMode.Once))
         assertEquals(
             instant(day0.plus(DatePeriod(days = 1)), LocalTime(8, 0)),
             nextIntakeReminderAt(
@@ -178,7 +178,7 @@ class IntakeRemindersTest {
 
     @Test
     fun plannedAtNightIsRememberedAndRepeatsSkipNight() {
-        val late = item(times = listOf(t(23, 30)), reminder = IntakeReminder(mode = ReminderMode.Repeat(15)))
+        val late = item(times = listOf(t(23, 30)), reminder = IntakeReminder(on = true, mode = ReminderMode.Repeat(15)))
         val latePlanned = instant(day0, LocalTime(23, 30))
         val lateDue = intakeRemindersDue(
             items = listOf(late),
@@ -204,7 +204,7 @@ class IntakeRemindersTest {
         )
         val lateNight = item(
             times = listOf(t(23, 30)),
-            reminder = IntakeReminder(mode = ReminderMode.Repeat(15), nightRepeats = true),
+            reminder = IntakeReminder(on = true, mode = ReminderMode.Repeat(15), nightRepeats = true),
         )
         assertEquals(
             latePlanned + 15.minutes,
@@ -218,7 +218,7 @@ class IntakeRemindersTest {
             ),
         )
 
-        val early = item(times = listOf(t(2, 0)), reminder = IntakeReminder(mode = ReminderMode.Repeat(15)))
+        val early = item(times = listOf(t(2, 0)), reminder = IntakeReminder(on = true, mode = ReminderMode.Repeat(15)))
         val earlyPlanned = instant(day0, LocalTime(2, 0))
         assertEquals(
             earlyPlanned,
@@ -244,7 +244,7 @@ class IntakeRemindersTest {
         )
         val earlyNight = item(
             times = listOf(t(2, 0)),
-            reminder = IntakeReminder(mode = ReminderMode.Repeat(15), nightRepeats = true),
+            reminder = IntakeReminder(on = true, mode = ReminderMode.Repeat(15), nightRepeats = true),
         )
         assertEquals(
             earlyPlanned + 15.minutes,
@@ -263,7 +263,7 @@ class IntakeRemindersTest {
     fun repeatAfterMidnightBelongsToYesterdaysSlot() {
         val late = item(
             times = listOf(t(23, 30)),
-            reminder = IntakeReminder(mode = ReminderMode.Repeat(15), nightRepeats = true),
+            reminder = IntakeReminder(on = true, mode = ReminderMode.Repeat(15), nightRepeats = true),
         )
         val moment = instant(day0.plus(DatePeriod(days = 1)), LocalTime(0, 30))
         val due = intakeRemindersDue(
@@ -284,7 +284,7 @@ class IntakeRemindersTest {
         val same = item(
             id = "a",
             times = listOf(t(8), t(12)),
-            reminder = IntakeReminder(mode = ReminderMode.Repeat(30)),
+            reminder = IntakeReminder(on = true, mode = ReminderMode.Repeat(30)),
         )
         val at1130 = instant(day0, LocalTime(11, 30))
         val due1130 = intakeRemindersDue(
@@ -314,7 +314,7 @@ class IntakeRemindersTest {
         val a = item(
             id = "a",
             times = listOf(t(8), t(12)),
-            reminder = IntakeReminder(mode = ReminderMode.Repeat(60)),
+            reminder = IntakeReminder(on = true, mode = ReminderMode.Repeat(60)),
         )
         val b = item(id = "b", times = listOf(t(10)))
         val at10 = instant(day0, LocalTime(10, 0))
@@ -336,7 +336,7 @@ class IntakeRemindersTest {
     fun repeatsStopBefore24Hours() {
         val everyOther = item(
             repeat = IntakeRepeat.EveryDays(2),
-            reminder = IntakeReminder(mode = ReminderMode.Repeat(60), nightRepeats = true),
+            reminder = IntakeReminder(on = true, mode = ReminderMode.Repeat(60), nightRepeats = true),
         )
         val base = instant(day0, LocalTime(8, 0))
         val at0700 = base + (23 * 60).minutes
@@ -410,9 +410,9 @@ class IntakeRemindersTest {
 
     @Test
     fun severalItemsInOneSlotWithDifferentModes() {
-        val a = item(id = "a", reminder = IntakeReminder(mode = ReminderMode.Repeat(15)))
-        val b = item(id = "b", reminder = IntakeReminder(mode = ReminderMode.Once))
-        val c = item(id = "c", reminder = IntakeReminder(mode = ReminderMode.Repeat(60)))
+        val a = item(id = "a", reminder = IntakeReminder(on = true, mode = ReminderMode.Repeat(15)))
+        val b = item(id = "b", reminder = IntakeReminder(on = true, mode = ReminderMode.Once))
+        val c = item(id = "c", reminder = IntakeReminder(on = true, mode = ReminderMode.Repeat(60)))
         val at8 = instant(day0, LocalTime(8, 0))
         val at815 = at8 + 15.minutes
         val due8 = intakeRemindersDue(
@@ -450,7 +450,7 @@ class IntakeRemindersTest {
         val until = at8 + 20.minutes
         val snooze = IntakeSnooze(slot, until)
 
-        val once = item(reminder = IntakeReminder(mode = ReminderMode.Once))
+        val once = item(reminder = IntakeReminder(on = true, mode = ReminderMode.Once))
         assertEquals(
             until,
             nextIntakeReminderAt(
@@ -474,7 +474,7 @@ class IntakeRemindersTest {
         assertEquals(slot, dueOnce.single().slot)
         assertEquals(until, dueOnce.single().at)
 
-        val repeatItem = item(reminder = IntakeReminder(mode = ReminderMode.Repeat(15)))
+        val repeatItem = item(reminder = IntakeReminder(on = true, mode = ReminderMode.Repeat(15)))
         // The repeat at 8:15 is not later than until, so it is dropped; until itself fires.
         val dueRepeat = intakeRemindersDue(
             items = listOf(repeatItem),
@@ -502,7 +502,7 @@ class IntakeRemindersTest {
 
     @Test
     fun snoozeAtNightFiresAtNight() {
-        val late = item(reminder = IntakeReminder(mode = ReminderMode.Repeat(15)))
+        val late = item(reminder = IntakeReminder(on = true, mode = ReminderMode.Repeat(15)))
         val slot = IntakeSlot(day0, LocalTime(8, 0))
         val earlyMorning = instant(day0.plus(DatePeriod(days = 1)), LocalTime(2, 0))
         val snooze = IntakeSnooze(slot, earlyMorning)
@@ -766,7 +766,7 @@ class IntakeRemindersTest {
         val repeatItem = item(
             from = gapDay,
             times = listOf(t(1, 30)),
-            reminder = IntakeReminder(mode = ReminderMode.Repeat(90), nightRepeats = true),
+            reminder = IntakeReminder(on = true, mode = ReminderMode.Repeat(90), nightRepeats = true),
         )
         val base = LocalDateTime(gapDay, LocalTime(1, 30)).toInstant(berlin)
         assertEquals(
@@ -1022,7 +1022,7 @@ class IntakeRemindersTest {
         // Cycles of 28 days from 2025-11-20: Jan 15..Feb 4 on, Feb 5..11 off.
         assertEquals(DayPhase.Active, breakItem.phaseOn(today))
         assertEquals(DayPhase.Break(resumeDay), breakItem.phaseOn(breakDay))
-        val withReminders = breakItem.copy(reminder = IntakeReminder())
+        val withReminders = breakItem.copy(reminder = IntakeReminder(on = true))
         assertTrue(
             intakeRemindersDue(
                 items = listOf(withReminders),

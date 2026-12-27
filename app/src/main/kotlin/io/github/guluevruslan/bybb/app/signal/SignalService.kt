@@ -142,7 +142,7 @@ class SignalService : Service() {
             ) { workout, settings, notifications ->
                 Triple(workout, settings, notifications)
             }.collectLatest { (workout, settings, notifications) ->
-                if (workout == null || !notifications.duringWorkoutOn) {
+                if (workout == null || (!notifications.duringWorkoutOn && !app.activityStarted)) {
                     schedule.forgetWorkout()
                     if (!notifications.duringWorkoutOn) {
                         lastShown = null
@@ -155,10 +155,18 @@ class SignalService : Service() {
                     stopWhenIdle()
                     return@collectLatest
                 }
+                if (!notifications.duringWorkoutOn) {
+                    ServiceCompat.stopForeground(
+                        this@SignalService,
+                        ServiceCompat.STOP_FOREGROUND_REMOVE,
+                    )
+                    runWorkout(app, workout, settings, showProgress = false)
+                    return@collectLatest
+                }
                 if (schedule.trackNewRestOrTimer(workout, Clock.System.now())) {
                     SignalNotifications.cancelAlert(this@SignalService)
                 }
-                runWorkout(app, workout, settings)
+                runWorkout(app, workout, settings, showProgress = true)
             }
         }
     }
@@ -167,6 +175,7 @@ class SignalService : Service() {
         app: BybbApplication,
         workout: Workout,
         settings: AppSettings,
+        showProgress: Boolean,
     ) {
         while (true) {
             val now = Clock.System.now()
@@ -176,16 +185,18 @@ class SignalService : Service() {
                 continue
             }
             val item = signal.itemId?.let { id -> workout.items.firstOrNull { it.id == id } }
-            val progress = SignalNotifications.progress(
-                this,
-                library,
-                workout,
-                signal,
-                item,
-                settings.extendSeconds,
-            )
-            lastShown = progress
-            showForeground(progress)
+            if (showProgress) {
+                val progress = SignalNotifications.progress(
+                    this,
+                    library,
+                    workout,
+                    signal,
+                    item,
+                    settings.extendSeconds,
+                )
+                lastShown = progress
+                showForeground(progress)
+            }
             val leftMillis = (signal.at - now).inWholeMilliseconds
             val lock = acquireWakeLock(leftMillis.coerceAtLeast(0L) + WAKE_LOCK_EXTRA_MILLIS)
             try {
@@ -216,19 +227,38 @@ class SignalService : Service() {
         item: WorkoutItem?,
         weightUnit: WeightUnit,
     ) {
-        if (app.activityStarted) {
-            SignalSound.play(app)
-            return
+        when (
+            signalDelivery(
+                activityStarted = app.activityStarted,
+                duringWorkoutOn = true,
+                canNotify = canNotify(),
+            )
+        ) {
+            SignalDelivery.SOUND -> SignalSound.play(app)
+            SignalDelivery.NOTIFICATION -> notifyAlert(
+                SignalNotifications.alert(
+                    this,
+                    library,
+                    workout,
+                    signal,
+                    item,
+                    weightUnit,
+                ),
+            )
+            SignalDelivery.SILENT -> Unit
         }
-        val notification = SignalNotifications.alert(
-            this,
-            library,
-            workout,
-            signal,
-            item,
-            weightUnit,
-        )
-        notifyAlert(notification)
+    }
+
+    private fun canNotify(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                return false
+            }
+        }
+        return NotificationManagerCompat.from(this).areNotificationsEnabled()
     }
 
     private fun notifyAlert(notification: Notification) {

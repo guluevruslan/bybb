@@ -60,6 +60,7 @@ fun IntakeRemindersScreen(
     onReminder: (IntakeReminder) -> Unit,
     onOpenNotificationSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    notificationsEnabled: Boolean = true,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -116,7 +117,7 @@ fun IntakeRemindersScreen(
                         ),
                         color = colors.text,
                     )
-                    if (!notifications.takeOnEffective) {
+                    if (!notifications.takeOnEffective || !notificationsEnabled) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(2.dp),

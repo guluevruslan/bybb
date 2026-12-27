@@ -378,7 +378,9 @@
     <string name="plan_done_paused">План %1$s выполнен</string>
     <string name="workout_paused">На паузе, %1$s</string>
     <string name="notifications_question">Включить уведомления?</string>
-    <string name="notifications_body">Сигнал об окончании отдыха придёт, даже если экран выключен. Напоминания о тренировках тоже приходят уведомлением.</string>
+    <string name="notifications_body">Сигнал об окончании отдыха придёт, даже если экран выключен.</string>
+    <string name="notifications_body_take">Напомним, когда пора принять.</string>
+    <string name="notifications_body_schedule">Напомним о тренировке по расписанию.</string>
     <string name="notifications_enable">Включить</string>
     <string name="notifications_later">Не сейчас</string>
     <string name="edit_workout">Изменить тренировку</string>
@@ -947,6 +949,7 @@
     <string name="notify_show_name_sub">На заблокированном экране. Сейчас там будет «Пора принять»</string>
     <string name="notify_show_name_on_sub">На заблокированном экране</string>
     <string name="notify_intakes_off_note">Уведомления о приёме выключены в настройках</string>
+    <string name="notify_workouts_off_note">Уведомления о тренировках выключены в настройках</string>
     <string name="notify_open_settings">Открыть настройки</string>
     <string name="notify_times_one">В %1$s</string>
     <string name="notify_times_and">%1$s и в %2$s</string>

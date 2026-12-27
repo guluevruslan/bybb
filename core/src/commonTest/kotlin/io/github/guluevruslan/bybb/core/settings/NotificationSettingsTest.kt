@@ -9,20 +9,23 @@ import kotlin.test.assertTrue
 
 class NotificationSettingsTest {
     @Test
-    fun defaultsAreAllOnWithOnce() {
+    fun defaultsAreGroupsOffWithKindsOnAndOnce() {
         val settings = NotificationSettings()
-        assertTrue(settings.workouts)
+        assertFalse(settings.workouts)
         assertTrue(settings.workoutReminders)
         assertTrue(settings.duringWorkout)
-        assertTrue(settings.intakes)
+        assertFalse(settings.intakes)
         assertTrue(settings.takeOn)
         assertEquals(ReminderMode.Once, settings.mode)
         assertTrue(settings.course)
-        assertTrue(settings.workoutRemindersOn)
-        assertTrue(settings.duringWorkoutOn)
-        assertTrue(settings.takeOnEffective)
-        assertTrue(settings.courseEffective)
-        assertEquals(IntakeReminderSettings(), settings.intakeReminders)
+        assertFalse(settings.workoutRemindersOn)
+        assertFalse(settings.duringWorkoutOn)
+        assertFalse(settings.takeOnEffective)
+        assertFalse(settings.courseEffective)
+        assertEquals(
+            IntakeReminderSettings(on = false, mode = ReminderMode.Once, course = false),
+            settings.intakeReminders,
+        )
         assertEquals(
             listOf(NotificationKind.WORKOUT_REMINDERS, NotificationKind.DURING_WORKOUT),
             settings.kindsOf(NotificationGroup.WORKOUTS),
@@ -81,7 +84,7 @@ class NotificationSettingsTest {
 
     @Test
     fun lastKindOffSwitchesTheGroupOffAndOnTurnsAllKindsOn() {
-        val workouts = NotificationSettings()
+        val workouts = NotificationSettings(workouts = true)
             .withKind(NotificationKind.WORKOUT_REMINDERS, false)
         assertTrue(workouts.workouts)
         assertEquals(1, workouts.onCount(NotificationGroup.WORKOUTS))
@@ -111,7 +114,7 @@ class NotificationSettingsTest {
         assertFalse(off.takeOnEffective)
         assertFalse(off.courseEffective)
 
-        val partial = NotificationSettings()
+        val partial = NotificationSettings(intakes = true)
             .withKind(NotificationKind.COURSE, false)
         assertTrue(partial.intakes)
         assertEquals(1, partial.onCount(NotificationGroup.INTAKES))

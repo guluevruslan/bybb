@@ -19,7 +19,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
 class NotificationsScreenshotTest {
-    private val sample = NotificationSettings()
+    private val sample = NotificationSettings(workouts = true, intakes = true)
     private val today = LocalDate(2026, 12, 24)
 
     @Composable

@@ -12,6 +12,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
@@ -25,7 +26,9 @@ import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Schedule
+import io.github.guluevruslan.bybb.core.settings.LanguageChoice
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
+import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
@@ -34,7 +37,9 @@ import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.AppState
 import io.github.guluevruslan.bybb.ui.BybbApp
+import io.github.guluevruslan.bybb.ui.NoSettingActions
 import io.github.guluevruslan.bybb.ui.ProgramActions
+import io.github.guluevruslan.bybb.ui.SettingActions
 import io.github.guluevruslan.bybb.ui.WorkoutActions
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
@@ -178,9 +183,13 @@ class IntakeRemindersAppTest {
     private inner class Harness(
         val state: AppState = AppState(),
         val intake: FakeIntake = FakeIntake(),
-        notifications: NotificationSettings = NotificationSettings(),
+        val notificationsFlow: MutableStateFlow<NotificationSettings> = MutableStateFlow(
+            NotificationSettings(intakes = true, workouts = true),
+        ),
+        notificationsEnabled: Boolean = true,
+        settingActions: SettingActions = NoSettingActions,
+        onEnableNotifications: () -> Unit = {},
     ) {
-        val notificationsFlow = MutableStateFlow(notifications)
         val clock = Clock()
         val scene = testScene(width = 390, height = 1600, density = Density(1f)) {
             BybbApp(
@@ -197,6 +206,9 @@ class IntakeRemindersAppTest {
                 now = { now },
                 zone = TimeZone.UTC,
                 notifications = notificationsFlow,
+                notificationsEnabled = notificationsEnabled,
+                settingActions = settingActions,
+                onEnableNotifications = onEnableNotifications,
                 intakeSource = intake.source,
             )
         }
@@ -251,9 +263,69 @@ class IntakeRemindersAppTest {
                 DraftTime(1, LocalTime(8, 0), "1"),
                 DraftTime(2, LocalTime(20, 0), "1"),
             ),
+            reminder = IntakeReminder(on = true),
             initial = null,
         )
         return base.copy(initial = base)
+    }
+
+    private fun draftWithReminderOff(): IntakeDraft {
+        val fresh = newIntakeDraft("Омега-3", today)
+        val base = fresh.copy(
+            times = listOf(DraftTime(1, LocalTime(8, 0), "1")),
+            reminder = IntakeReminder(on = false),
+            initial = null,
+        )
+        return base.copy(initial = base)
+    }
+
+    private class FakeSettingActions(
+        val flow: MutableStateFlow<NotificationSettings>,
+    ) : SettingActions {
+        val calls = mutableListOf<String>()
+
+        override suspend fun setRestSeconds(seconds: Int) = Unit
+        override suspend fun setExtendSeconds(seconds: Int) = Unit
+        override suspend fun setWeightStepGrams(grams: Int) = Unit
+        override suspend fun setPrepSeconds(seconds: Int) = Unit
+        override suspend fun setTheme(theme: ThemeChoice) = Unit
+        override suspend fun setLanguage(language: LanguageChoice) = Unit
+        override suspend fun setWeightUnit(unit: WeightUnit) = Unit
+
+        override suspend fun setNotifyWorkouts(on: Boolean) {
+            calls += "notify_workouts:$on"
+            flow.value = flow.value.copy(workouts = on)
+        }
+
+        override suspend fun setNotifyWorkoutReminders(on: Boolean) {
+            calls += "notify_workout_reminders:$on"
+            flow.value = flow.value.copy(workoutReminders = on)
+        }
+
+        override suspend fun setNotifyDuringWorkout(on: Boolean) {
+            calls += "notify_during_workout:$on"
+            flow.value = flow.value.copy(duringWorkout = on)
+        }
+
+        override suspend fun setNotifyIntakes(on: Boolean) {
+            calls += "notify_intakes:$on"
+            flow.value = flow.value.copy(intakes = on)
+        }
+
+        override suspend fun setIntakeRemindersOn(on: Boolean) {
+            calls += "intake_reminders:$on"
+            flow.value = flow.value.copy(takeOn = on)
+        }
+
+        override suspend fun setIntakeReminderMode(mode: ReminderMode) {
+            calls += "intake_reminder_mode:$mode"
+            flow.value = flow.value.copy(mode = mode)
+        }
+
+        override suspend fun setCourseNoticesOn(on: Boolean) {
+            calls += "intake_course:$on"
+            flow.value = flow.value.copy(course = on)
+        }
     }
 
     private fun ImageComposeScene.nodes(): List<SemanticsNode> {
@@ -432,7 +504,9 @@ class IntakeRemindersAppTest {
 
     @Test
     fun itemReminderSwitchOffHidesModesAndShowsTheSettingsNote(): Unit = withLocale(ru) {
-        val h = Harness(notifications = NotificationSettings(intakes = true, takeOn = false))
+        val h = Harness(
+            notificationsFlow = MutableStateFlow(NotificationSettings(intakes = true, takeOn = false)),
+        )
         try {
             h.openEditor(draftWithTwoTimes())
             h.clickRowPrefix("Напоминания")
@@ -567,4 +641,126 @@ class IntakeRemindersAppTest {
                 h.close()
             }
         }
+
+    @Test
+    fun switchingReminderOnAsksOnlyWhenNeeded(): Unit = withLocale(ru) {
+        data class Case(val notifications: NotificationSettings, val enabled: Boolean, val ask: Boolean)
+
+        val cases = listOf(
+            Case(NotificationSettings(intakes = false), enabled = true, ask = true),
+            Case(
+                NotificationSettings(intakes = true, takeOn = false),
+                enabled = true,
+                ask = true,
+            ),
+            Case(
+                NotificationSettings(intakes = true, takeOn = true),
+                enabled = false,
+                ask = true,
+            ),
+            Case(
+                NotificationSettings(intakes = true, takeOn = true),
+                enabled = true,
+                ask = false,
+            ),
+        )
+        for (case in cases) {
+            val h = Harness(
+                notificationsFlow = MutableStateFlow(case.notifications),
+                notificationsEnabled = case.enabled,
+            )
+            try {
+                h.openEditor(draftWithReminderOff())
+                h.clickRowPrefix("Напоминания")
+                assertEquals(false, h.state.intake.editor?.reminder?.on)
+                h.clickRowPrefix("Пора принять")
+                if (case.ask) {
+                    h.waitUntil { h.state.notificationsSheet }
+                    assertTrue(h.scene.hasText("Включить уведомления?"))
+                    assertTrue(h.scene.hasText("Напомним, когда пора принять."))
+                } else {
+                    repeat(20) { h.clock.render(h.scene) }
+                    assertFalse(h.state.notificationsSheet, "No question for $case")
+                    assertFalse(h.scene.hasText("Включить уведомления?"))
+                }
+                assertEquals(true, h.state.intake.editor?.reminder?.on)
+            } finally {
+                h.close()
+            }
+        }
+    }
+
+    @Test
+    fun notNowKeepsTheReminderAndShowsTheNoteInRemindersAndEditor(): Unit = withLocale(ru) {
+        val h = Harness(
+            notificationsFlow = MutableStateFlow(NotificationSettings(intakes = false)),
+        )
+        try {
+            h.openEditor(draftWithReminderOff())
+            h.clickRowPrefix("Напоминания")
+            h.clickRowPrefix("Пора принять")
+            h.waitUntil { h.state.notificationsSheet }
+            h.clickText("Не сейчас")
+            h.waitUntil { !h.state.notificationsSheet }
+            h.settle()
+            assertEquals(true, h.state.intake.editor?.reminder?.on)
+            assertTrue(h.scene.hasText("Уведомления о приёме выключены в настройках"))
+            assertTrue(h.scene.hasText("Открыть настройки"))
+
+            // Turning it off and on again asks again.
+            h.clickRowPrefix("Пора принять")
+            assertEquals(false, h.state.intake.editor?.reminder?.on)
+            h.clickRowPrefix("Пора принять")
+            h.waitUntil { h.state.notificationsSheet }
+            h.clickText("Не сейчас")
+            h.waitUntil { !h.state.notificationsSheet }
+            h.settle()
+
+            h.clickText("Открыть настройки")
+            assertEquals(AppScreen.SettingsNotifications, h.state.screen)
+            h.state.back()
+            h.settle()
+            assertEquals(AppScreen.Intakes, h.state.screen)
+            assertTrue(h.state.intake.editorReminders)
+
+            h.clickText("Готово")
+            h.settle()
+            assertTrue(h.scene.hasText("Напоминания Включены"))
+            assertTrue(h.scene.hasText("Уведомления о приёме выключены в настройках"))
+            assertTrue(h.scene.hasText("Открыть настройки"))
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun enableSwitchesGroupAndKindAndAsksTheSystem(): Unit = withLocale(ru) {
+        val notificationsFlow = MutableStateFlow(NotificationSettings())
+        val settingActions = FakeSettingActions(notificationsFlow)
+        var enables = 0
+        val h = Harness(
+            notificationsFlow = notificationsFlow,
+            notificationsEnabled = false,
+            settingActions = settingActions,
+            onEnableNotifications = { enables += 1 },
+        )
+        try {
+            h.openEditor(draftWithReminderOff())
+            h.clickRowPrefix("Напоминания")
+            h.clickRowPrefix("Пора принять")
+            h.waitUntil { h.state.notificationsSheet }
+            h.clickText("Включить")
+            h.waitUntil { enables == 1 }
+            h.settle()
+            assertTrue(notificationsFlow.value.intakes)
+            assertTrue(notificationsFlow.value.takeOn)
+            assertFalse(notificationsFlow.value.workouts)
+            assertTrue(settingActions.calls.contains("notify_intakes:true"))
+            assertFalse(h.state.notificationsSheet)
+            assertEquals(true, h.state.intake.editor?.reminder?.on)
+            assertTrue(h.scene.hasText("Уведомления о приёме выключены в настройках"))
+        } finally {
+            h.close()
+        }
+    }
 }

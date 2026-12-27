@@ -75,12 +75,10 @@ import kotlinx.datetime.toLocalDateTime
 class MainActivity : ComponentActivity() {
     private var today by mutableStateOf(currentDate())
     private var notificationsAsked by mutableStateOf(true)
-    private var notificationsPermission by mutableStateOf(false)
     private var notificationsEnabled by mutableStateOf(false)
     private var language by mutableStateOf(LanguageChoice.SYSTEM)
     private var startProgramId by mutableStateOf<String?>(null)
     private var openIntakesDay by mutableStateOf<LocalDate?>(null)
-    private var askIntakeNotifications by mutableStateOf(false)
     private var signalJob: Job? = null
     private val backupActions: AndroidBackupActions by lazy {
         AndroidBackupActions(this, application as BybbApplication)
@@ -95,7 +93,6 @@ class MainActivity : ComponentActivity() {
     private val notificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        notificationsPermission = granted
         notificationsEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
         if (granted) {
             val app = application as BybbApplication
@@ -118,7 +115,6 @@ class MainActivity : ComponentActivity() {
             readStartProgram(intent)
             readOpenIntakes(intent)
         }
-        notificationsPermission = hasNotificationsPermission()
         notificationsEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
         SignalNotifications.createChannels(this)
         enableEdgeToEdge()
@@ -502,22 +498,7 @@ class MainActivity : ComponentActivity() {
                     mark = app.intakes::mark,
                     markAll = app.intakes::markAll,
                     clearMark = app.intakes::clearMark,
-                    saveItem = { item ->
-                        val hadReminder = app.intakes.items.first().any { it.reminder.on }
-                        val savedId = app.intakes.saveItem(item)
-                        val asked = app.settings.notificationsAsked.first()
-                        if (
-                            !hadReminder &&
-                            item.reminder.on &&
-                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            !hasNotificationsPermission() &&
-                            !asked
-                        ) {
-                            notificationsAsked = false
-                            askIntakeNotifications = true
-                        }
-                        savedId
-                    },
+                    saveItem = app.intakes::saveItem,
                     deleteItem = app.intakes::deleteItem,
                 )
             }
@@ -576,21 +557,15 @@ class MainActivity : ComponentActivity() {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     }
                 },
-                askNotifications = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                    !notificationsPermission &&
-                    !notificationsAsked,
+                askNotifications = !notificationsAsked,
                 onNotificationsAnswer = { enable ->
                     notificationsAsked = true
-                    askIntakeNotifications = false
                     lifecycleScope.launch {
                         app.settings.setNotificationsAsked()
                     }
-                    if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        lockController.markOwnWindow()
-                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }
+                    if (enable) requestNotificationPermission()
                 },
-                askIntakeNotifications = askIntakeNotifications,
+                onEnableNotifications = ::requestNotificationPermission,
                 startProgramId = startProgramId,
                 onStartProgramHandled = {
                     startProgramId = null
@@ -649,16 +624,13 @@ class MainActivity : ComponentActivity() {
         lockController.onStart()
         super.onStart()
         val app = application as BybbApplication
-        notificationsPermission = hasNotificationsPermission()
         app.onActivityStarted()
         signalJob?.cancel()
         signalJob = lifecycleScope.launch {
             combine(
                 app.workouts.running,
                 app.settings.notifications,
-            ) { workout, notifications ->
-                if (workout != null && notifications.duringWorkoutOn) workout else null
-            }.collect { workout ->
+            ) { workout, _ -> workout }.collect { workout ->
                 startServiceIfSignals(app, workout)
             }
         }
@@ -677,7 +649,13 @@ class MainActivity : ComponentActivity() {
         lockController.onStop()
         signalJob?.cancel()
         signalJob = null
-        (application as BybbApplication).onActivityStopped()
+        val app = application as BybbApplication
+        app.onActivityStopped()
+        app.scope.launch {
+            if (!app.settings.notifications.first().duringWorkoutOn) {
+                stopService(Intent(this@MainActivity, SignalService::class.java))
+            }
+        }
         super.onStop()
     }
 
@@ -705,21 +683,29 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openNotificationSettings() {
-        val app = application as BybbApplication
-        val canAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            !hasNotificationsPermission() &&
-            (!notificationsAsked ||
-                shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))
-        if (canAsk) {
-            notificationsAsked = true
-            lifecycleScope.launch {
-                app.settings.setNotificationsAsked()
+        requestNotificationPermission()
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val enabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
+            if (hasNotificationsPermission() && enabled) return
+            if (!hasNotificationsPermission()) {
+                val prefs = getSharedPreferences("bybb", MODE_PRIVATE)
+                val requested = prefs.getBoolean(PERMISSION_REQUESTED_KEY, false)
+                val canAsk = !requested ||
+                    shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+                if (canAsk) {
+                    prefs.edit().putBoolean(PERMISSION_REQUESTED_KEY, true).apply()
+                    lockController.markOwnWindow()
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    return
+                }
             }
-            lockController.markOwnWindow()
-            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            return
+            openSystemNotificationSettings()
+        } else if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            openSystemNotificationSettings()
         }
-        openSystemNotificationSettings()
     }
 
     private fun openSystemNotificationSettings() {
@@ -749,6 +735,10 @@ class MainActivity : ComponentActivity() {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
+
+    private companion object {
+        const val PERMISSION_REQUESTED_KEY = "notification_permission_requested"
+    }
 }
 
 private fun currentDate(): LocalDate =

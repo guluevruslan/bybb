@@ -77,7 +77,9 @@ fun IntakeHost(
     onCalendar: () -> Unit,
     onBackToCalendar: () -> Unit = {},
     notifications: NotificationSettings = NotificationSettings(),
+    notificationsEnabled: Boolean = true,
     onOpenNotificationSettings: () -> Unit = {},
+    onReminderChosen: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
@@ -566,8 +568,13 @@ fun IntakeHost(
                             notifications = notifications,
                             onBack = { state.back() },
                             onDone = state::closeEditorReminders,
-                            onReminder = state::changeEditorReminder,
+                            onReminder = { next ->
+                                val wasOn = state.editor?.reminder?.on == true
+                                state.changeEditorReminder(next)
+                                if (!wasOn && next.on) onReminderChosen()
+                            },
                             onOpenNotificationSettings = onOpenNotificationSettings,
+                            notificationsEnabled = notificationsEnabled,
                         )
                     } else {
                         IntakeEditorScreen(
@@ -624,6 +631,9 @@ fun IntakeHost(
                             },
                             onDiscard = state::discardEditor,
                             onStay = state::closeEditorAsk,
+                            notifications = notifications,
+                            notificationsEnabled = notificationsEnabled,
+                            onOpenNotificationSettings = onOpenNotificationSettings,
                         )
                     }
                 }

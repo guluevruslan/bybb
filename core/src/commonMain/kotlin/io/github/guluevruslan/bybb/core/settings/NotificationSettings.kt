@@ -23,10 +23,10 @@ enum class NotificationKind {
  * the main switch with the kind.
  */
 data class NotificationSettings(
-    val workouts: Boolean = true,
+    val workouts: Boolean = false,
     val workoutReminders: Boolean = true,
     val duringWorkout: Boolean = true,
-    val intakes: Boolean = true,
+    val intakes: Boolean = false,
     val takeOn: Boolean = true,
     val mode: ReminderMode = ReminderMode.Once,
     val course: Boolean = true,

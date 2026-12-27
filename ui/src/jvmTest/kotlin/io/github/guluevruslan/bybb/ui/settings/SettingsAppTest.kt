@@ -434,6 +434,7 @@ class SettingsAppTest {
         language: LanguageChoice = LanguageChoice.SYSTEM,
         notificationsEnabled: () -> Boolean = { false },
         onNotificationSettings: () -> Unit = {},
+        askNotifications: Boolean = false,
     ): Harness {
         val actions = settingActions ?: FakeSettingActions(settingsFlow, notificationsFlow)
         val programs = MutableStateFlow(emptyList<Program>())
@@ -452,6 +453,7 @@ class SettingsAppTest {
                 language = language,
                 notificationsEnabled = notificationsEnabled(),
                 onNotificationSettings = onNotificationSettings,
+                askNotifications = askNotifications,
                 workout = workoutActions.workoutFlow,
                 exerciseNotes = workoutActions.notesFlow,
                 workoutActions = workoutActions,
@@ -1151,6 +1153,9 @@ class SettingsAppTest {
         )
         val h = openHarness(
             settingsFlow = flow,
+            notificationsFlow = MutableStateFlow(
+                NotificationSettings(workouts = true, intakes = true),
+            ),
             language = LanguageChoice.EN,
             notificationsEnabled = { enabled.value },
             onNotificationSettings = { opened += 1 },
@@ -1203,7 +1208,9 @@ class SettingsAppTest {
 
     @Test
     fun notificationsGroupExpandsAndSwitchesKindsAndGroup(): Unit = withLocale(ru) {
-        val notificationsFlow = MutableStateFlow(NotificationSettings())
+        val notificationsFlow = MutableStateFlow(
+            NotificationSettings(workouts = true, intakes = true),
+        )
         val h = openHarness(notificationsFlow = notificationsFlow)
         try {
             openNotifications(h)
@@ -1258,7 +1265,9 @@ class SettingsAppTest {
 
     @Test
     fun notificationsGroupOffAndOnKeepsItsKinds(): Unit = withLocale(ru) {
-        val notificationsFlow = MutableStateFlow(NotificationSettings())
+        val notificationsFlow = MutableStateFlow(
+            NotificationSettings(workouts = true, intakes = true),
+        )
         val h = openHarness(notificationsFlow = notificationsFlow)
         try {
             openNotifications(h)
@@ -1289,7 +1298,9 @@ class SettingsAppTest {
 
     @Test
     fun notificationsIntakeModesChipsAndStepperWriteTheLastValue(): Unit = withLocale(ru) {
-        val notificationsFlow = MutableStateFlow(NotificationSettings())
+        val notificationsFlow = MutableStateFlow(
+            NotificationSettings(workouts = true, intakes = true),
+        )
         val h = openHarness(notificationsFlow = notificationsFlow)
         try {
             openNotifications(h)
@@ -1349,7 +1360,8 @@ class SettingsAppTest {
 
     @Test
     fun notificationsSaveFailurePutsTheSwitchBack(): Unit = withLocale(ru) {
-        val notificationsFlow = MutableStateFlow(NotificationSettings())
+        val initial = NotificationSettings(workouts = true, intakes = true)
+        val notificationsFlow = MutableStateFlow(initial)
         val h = openHarness(notificationsFlow = notificationsFlow)
         try {
             openNotifications(h)
@@ -1357,7 +1369,7 @@ class SettingsAppTest {
             h.clickDescription("Тренировки")
             h.waitUntil { h.settingActions.calls.size == 1 }
             h.settle()
-            assertEquals(NotificationSettings(), notificationsFlow.value)
+            assertEquals(initial, notificationsFlow.value)
             assertTrue(h.scene.nodes().any { it.text() == "Тренировки Включены все" })
             assertTrue(h.scene.nodes().any { it.text() == "Не удалось сохранить изменения" })
         } finally {
@@ -1366,9 +1378,59 @@ class SettingsAppTest {
     }
 
     @Test
+    fun appRowShowsOffWhenBothGroupsAreOff() = withLocale(ru) {
+        val notificationsFlow = MutableStateFlow(
+            NotificationSettings(workouts = true, intakes = false),
+        )
+        val h = openHarness(
+            notificationsFlow = notificationsFlow,
+            notificationsEnabled = { true },
+        )
+        try {
+            openApp(h)
+            assertTrue(h.scene.nodes().any { it.text() == "Уведомления Включены" })
+            notificationsFlow.value = NotificationSettings(workouts = false, intakes = false)
+            repeat(5) { h.clock.render(h.scene) }
+            assertTrue(h.scene.nodes().any { it.text() == "Уведомления Выключены" })
+            notificationsFlow.value = NotificationSettings(workouts = false, intakes = true)
+            repeat(5) { h.clock.render(h.scene) }
+            assertTrue(h.scene.nodes().any { it.text() == "Уведомления Включены" })
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun restoreWithGroupsOnAndNoPermissionAsksNothingAndShowsThePhoneLine() =
+        withLocale(ru) {
+            val notificationsFlow = MutableStateFlow(
+                NotificationSettings(workouts = true, intakes = true),
+            )
+            val h = openHarness(
+                notificationsFlow = notificationsFlow,
+                notificationsEnabled = { false },
+                askNotifications = true,
+            )
+            try {
+                h.settle()
+                assertFalse(h.state.notificationsSheet)
+                openNotifications(h)
+                assertTrue(
+                    h.scene.nodes().any {
+                        it.text() == "Уведомления выключены в телефоне"
+                    },
+                )
+            } finally {
+                h.scene.closeFrames()
+            }
+        }
+
+    @Test
     fun restoredNotificationsPageKeepsExpandedGroups(): Unit = withLocale(ru) {
         val state = AppState()
-        val notificationsFlow = MutableStateFlow(NotificationSettings())
+        val notificationsFlow = MutableStateFlow(
+            NotificationSettings(workouts = true, intakes = true),
+        )
         val h = openHarness(state = state, notificationsFlow = notificationsFlow)
         var saved: Any? = null
         try {
