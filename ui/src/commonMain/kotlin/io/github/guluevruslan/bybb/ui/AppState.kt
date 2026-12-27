@@ -976,6 +976,14 @@ class AppState internal constructor(
         stack.add(AppScreen.Intakes)
     }
 
+    /** Opens the page of an item from the intakes calendar; Back returns to the calendar. */
+    fun openIntakesItem(itemId: String) {
+        if (screen != AppScreen.History) return
+        if (itemId.isEmpty()) return
+        intake.openItemFromCalendar(itemId)
+        stack.add(AppScreen.Intakes)
+    }
+
     fun selectHistoryDay(day: LocalDate) {
         if (screen != AppScreen.History) return
         historyDay = day

@@ -180,4 +180,57 @@ class IntakeCalendarScreenshotTest {
             selectedDay = today,
         )
     }
+
+    @Test
+    fun calendarIntakesFourWithLongName() = screenshots(
+        name = "calendar-intakes-long-name",
+        screens = listOf(
+            TestScreen.PHONE360,
+            TestScreen.NARROW,
+            TestScreen.BIG_FONT,
+            TestScreen.NORMAL_DARK,
+        ),
+    ) {
+        val longItems = listOf(
+            item(
+                "long",
+                "Магний с витамином B6 и длинным названием препарата для проверки переноса строк",
+                listOf(LocalTime(8, 0), LocalTime(14, 0)),
+            ),
+            item("d", "Витамин D3", listOf(LocalTime(9, 0))),
+            item("omega", "Омега-3", listOf(LocalTime(20, 0))),
+        )
+        val longRecords = listOf(
+            IntakeRecord(
+                itemId = "long",
+                day = today,
+                time = LocalTime(8, 0),
+                status = IntakeStatus.TAKEN,
+                amountMilli = 1000,
+                takenAt = LocalDateTime(today, LocalTime(8, 5)),
+            ),
+            IntakeRecord(
+                itemId = "long",
+                day = today,
+                time = LocalTime(14, 0),
+                status = IntakeStatus.SKIPPED,
+                amountMilli = 1000,
+                takenAt = null,
+            ),
+            IntakeRecord(
+                itemId = "d",
+                day = today,
+                time = LocalTime(9, 0),
+                status = IntakeStatus.TAKEN,
+                amountMilli = 1000,
+                takenAt = LocalDateTime(today, LocalTime(9, 10)),
+            ),
+        )
+        CalendarContent(
+            items = longItems,
+            records = longRecords,
+            language = "ru",
+            selectedDay = today,
+        )
+    }
 }

@@ -434,14 +434,13 @@ class IntakeRemarksTest {
         try {
             repeat(20) { scene.frame((it + 1) * 16_000_000L) }
             val texts = scene.allTexts()
-            assertTrue(texts.any { it == "25 декабря" }, "Card title missing: $texts")
-            assertTrue(texts.any { it == "По плану: 2 приёма" }, "Card subtitle missing: $texts")
-            assertTrue(
-                texts.any { it == "08:00 Железо, 1\u00A0таблетка" },
-                "Card line missing: $texts",
-            )
+            assertTrue(texts.any { it == "25 декабря" }, "Day title missing: $texts")
+            assertTrue(texts.any { it == "По плану: 2 приёма" }, "Day summary missing: $texts")
+            assertTrue(texts.any { it == "08:00" }, "Row time missing: $texts")
+            assertTrue(texts.any { it == "Железо" }, "Row name missing: $texts")
+            assertTrue(texts.any { it == "1\u00A0таблетка" }, "Row dose missing: $texts")
             assertTrue(texts.any { it == "по плану" }, "Planned legend missing: $texts")
-            assertFalse(texts.any { it == "Открыть день" }, "Future card has an open button")
+            assertFalse(texts.any { it == "Открыть день" }, "Future day has an open button")
         } finally {
             scene.closeFrames()
         }

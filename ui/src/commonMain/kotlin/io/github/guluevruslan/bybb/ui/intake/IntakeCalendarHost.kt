@@ -1,5 +1,7 @@
 package io.github.guluevruslan.bybb.ui.intake
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -26,10 +32,11 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.history.monthGrid
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
+import io.github.guluevruslan.bybb.core.intake.IntakeMark
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
+import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.MonthArrow
-import io.github.guluevruslan.bybb.ui.food.OpenDayCard
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.food_stats_open_day
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_calendar_empty
@@ -49,8 +56,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The host of the intakes calendar month inside the calendar tab: loads the items and
- * the records of the month and draws the month, the legend, the selected day card and
- * the open-day action. It writes nothing.
+ * the records of the month and draws the month, the legend, the list of the shown day
+ * and the open-day action. It writes nothing.
  */
 @Composable
 internal fun IntakeCalendarHost(
@@ -61,6 +68,7 @@ internal fun IntakeCalendarHost(
     onMessage: (String) -> Unit,
     onOpenDay: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenItem: (String) -> Unit = {},
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -70,13 +78,16 @@ internal fun IntakeCalendarHost(
     val monthStart = LocalDate(month.year, month.month, 1)
     val monthEnd = LocalDate(month.year, month.month, grid.days)
 
-    var itemsLoaded by remember(source) { mutableStateOf(false) }
-    var items by remember { mutableStateOf(emptyList<IntakeItem>()) }
+    var itemsLoaded by remember(source) { mutableStateOf(state.calendarItemsCache != null) }
+    var items by remember {
+        mutableStateOf(state.calendarItemsCache ?: emptyList())
+    }
     LaunchedEffect(source) {
         try {
             source.items.collect {
                 items = it
                 itemsLoaded = true
+                state.calendarItemsCache = it
             }
         } catch (error: CancellationException) {
             throw error
@@ -84,14 +95,26 @@ internal fun IntakeCalendarHost(
             onMessage(saveFailed)
         }
     }
-    var loadedMonth by remember(source) { mutableStateOf<YearMonth?>(null) }
-    var records by remember { mutableStateOf(emptyList<IntakeRecord>()) }
+    var loadedMonth by remember(source) {
+        mutableStateOf(if (state.calendarRecordsMonth == month) month else null)
+    }
+    var records by remember {
+        mutableStateOf(
+            if (state.calendarRecordsMonth == month) {
+                state.calendarRecordsCache.orEmpty()
+            } else {
+                emptyList()
+            },
+        )
+    }
     LaunchedEffect(source, month) {
-        loadedMonth = null
+        if (state.calendarRecordsMonth != month) loadedMonth = null
         try {
             source.records(monthStart, monthEnd).collect {
                 records = it
                 loadedMonth = month
+                state.calendarRecordsCache = it
+                state.calendarRecordsMonth = month
             }
         } catch (error: CancellationException) {
             throw error
@@ -246,16 +269,197 @@ internal fun IntakeCalendarHost(
                 )
             }
         }
-        view?.card?.let { card ->
-            OpenDayCard(
-                title = card.title,
-                subtitle = card.subtitle,
-                canOpen = card.canOpen,
-                openText = openDayText,
-                onOpen = { onOpenDay(card.day) },
-                corner = 20.dp,
-                lines = card.lines,
+        view?.day?.let { day ->
+            IntakeCalendarDaySection(
+                day = day,
+                openDayText = openDayText,
+                onOpenDay = { onOpenDay(day.day) },
+                onOpenItem = onOpenItem,
             )
+        }
+    }
+}
+
+@Composable
+private fun IntakeCalendarDaySection(
+    day: IntakeCalendarDayView,
+    openDayText: String,
+    onOpenDay: () -> Unit,
+    onOpenItem: (String) -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(colors.field)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = day.title,
+                modifier = Modifier.weight(1f),
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W600,
+                    fontSize = 16.sp,
+                    lineHeight = 21.6.sp,
+                ),
+                color = colors.text,
+            )
+            if (day.canOpen) {
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable(role = Role.Button, onClick = onOpenDay)
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = openDayText,
+                        style = TextStyle(
+                            fontFamily = typography.bodyFont,
+                            fontWeight = FontWeight.W700,
+                            fontSize = 16.sp,
+                            lineHeight = 21.6.sp,
+                        ),
+                        color = colors.primaryText,
+                    )
+                }
+            }
+        }
+        val summary = day.summary
+        if (summary != null) {
+            Text(
+                text = summary,
+                modifier = Modifier.fillMaxWidth(),
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W400,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                ),
+                color = colors.secondaryText,
+            )
+        }
+        val emptyText = day.emptyText
+        if (emptyText != null) {
+            Text(
+                text = emptyText,
+                modifier = Modifier.fillMaxWidth(),
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W400,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                ),
+                color = colors.secondaryText,
+            )
+        }
+        if (day.rows.isNotEmpty()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                day.rows.forEachIndexed { index, row ->
+                    if (index > 0) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(colors.line),
+                        )
+                    }
+                    IntakeCalendarRow(row = row, onClick = { onOpenItem(row.itemId) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IntakeCalendarRow(
+    row: IntakeCalendarRowView,
+    onClick: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 58.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = row.time,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W600,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = colors.text,
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = row.name,
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W600,
+                    fontSize = 16.sp,
+                    lineHeight = 21.6.sp,
+                ),
+                color = colors.text,
+            )
+            Text(
+                text = row.subtitle,
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W400,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                ),
+                color = colors.secondaryText,
+            )
+        }
+        when (row.mark) {
+            IntakeMark.TAKEN -> Box(
+                modifier = Modifier.size(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                BybbIcon(
+                    icon = BybbIconKind.CHECK,
+                    contentDescription = row.stateText,
+                    size = 20.dp,
+                    color = IntakeTakenGreen,
+                )
+            }
+            IntakeMark.SKIPPED, IntakeMark.UNMARKED -> {
+                val text = row.stateText
+                if (text != null) {
+                    Text(
+                        text = text,
+                        style = TextStyle(
+                            fontFamily = typography.bodyFont,
+                            fontWeight = FontWeight.W400,
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
+                        ),
+                        color = colors.secondaryText,
+                        textAlign = TextAlign.End,
+                    )
+                }
+            }
+            IntakeMark.WAITING -> Unit
         }
     }
 }

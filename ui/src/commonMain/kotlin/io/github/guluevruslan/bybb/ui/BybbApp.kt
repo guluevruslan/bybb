@@ -2237,6 +2237,7 @@ fun BybbApp(
                                     today = today,
                                     onMessage = showMessage,
                                     onOpenDay = { day -> state.openIntakesDay(day, today) },
+                                    onOpenItem = { itemId -> state.openIntakesItem(itemId) },
                                 )
                             },
                         )
