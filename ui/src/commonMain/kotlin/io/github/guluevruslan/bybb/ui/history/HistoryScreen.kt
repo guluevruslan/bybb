@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -64,6 +66,7 @@ import io.github.guluevruslan.bybb.ui.components.PillChip
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.settings.SettingsTitle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.calendar_intakes
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_remove
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_remove_description
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_removed_note
@@ -108,6 +111,7 @@ fun HistoryScreen(
     calendarKind: CalendarKind = CalendarKind.WORKOUTS,
     onCalendarKind: (CalendarKind) -> Unit = {},
     nutrition: (@Composable () -> Unit)? = null,
+    intakes: (@Composable () -> Unit)? = null,
 ) {
     val colors = BybbTheme.colors
     val dark = colors == DarkBybbColors
@@ -155,6 +159,7 @@ fun HistoryScreen(
                                 calendarKind,
                                 onCalendarKind,
                                 nutrition,
+                                intakes,
                             )
                         }
                     }
@@ -193,6 +198,7 @@ fun HistoryScreen(
                                 calendarKind,
                                 onCalendarKind,
                                 nutrition,
+                                intakes,
                             )
                         }
                     }
@@ -207,6 +213,7 @@ private fun HistoryTitle() {
     SettingsTitle(stringResource(Res.string.history))
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HistoryContent(
     state: HistoryState,
@@ -220,6 +227,7 @@ private fun HistoryContent(
     calendarKind: CalendarKind,
     onCalendarKind: (CalendarKind) -> Unit,
     nutrition: (@Composable () -> Unit)?,
+    intakes: (@Composable () -> Unit)?,
 ) {
     val colors = BybbTheme.colors
     Column(
@@ -228,77 +236,83 @@ private fun HistoryContent(
             .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             PillChip(
                 text = stringResource(Res.string.title_workouts),
                 selected = calendarKind == CalendarKind.WORKOUTS,
                 onClick = { onCalendarKind(CalendarKind.WORKOUTS) },
-                modifier = Modifier.weight(1f),
             )
             PillChip(
                 text = stringResource(Res.string.food_title),
                 selected = calendarKind == CalendarKind.NUTRITION,
                 onClick = { onCalendarKind(CalendarKind.NUTRITION) },
-                modifier = Modifier.weight(1f),
+            )
+            PillChip(
+                text = stringResource(Res.string.calendar_intakes),
+                selected = calendarKind == CalendarKind.INTAKES,
+                onClick = { onCalendarKind(CalendarKind.INTAKES) },
             )
         }
-        if (calendarKind == CalendarKind.NUTRITION) {
-            nutrition?.invoke()
-        } else {
-            MonthRow(state, onPrevious, onNext)
-            CalendarGrid(state, dark, onSelectDay)
-            state.card?.let { card ->
-                DayCard(
-                    card = card,
-                    dark = dark,
-                    canChange = card.date >= state.today,
-                    onWorkout = onWorkout,
-                    onSkip = { programId -> onSkipProgram(programId, card.date) },
-                    onRestore = { programId -> onRestoreProgram(programId, card.date) },
-                )
-            }
-            if (state.showPlannedHint) {
-                Text(
-                    text = stringResource(Res.string.history_planned_note),
-                    modifier = Modifier.fillMaxWidth(),
-                    style = TextStyle(
-                        fontFamily = BybbTheme.typography.bodyFont,
-                        fontWeight = FontWeight.W400,
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                    ),
-                    color = colors.secondaryText,
-                )
-            }
-            if (state.showEmptyAll || state.showEmptyMonth) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    HorizontalDivider(color = colors.line, thickness = 1.dp)
+        when (calendarKind) {
+            CalendarKind.NUTRITION -> nutrition?.invoke()
+            CalendarKind.INTAKES -> intakes?.invoke()
+            CalendarKind.WORKOUTS -> {
+                MonthRow(state, onPrevious, onNext)
+                CalendarGrid(state, dark, onSelectDay)
+                state.card?.let { card ->
+                    DayCard(
+                        card = card,
+                        dark = dark,
+                        canChange = card.date >= state.today,
+                        onWorkout = onWorkout,
+                        onSkip = { programId -> onSkipProgram(programId, card.date) },
+                        onRestore = { programId -> onRestoreProgram(programId, card.date) },
+                    )
+                }
+                if (state.showPlannedHint) {
                     Text(
-                        text = stringResource(
-                            if (state.showEmptyAll) Res.string.history_empty else Res.string.history_month_empty,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 14.dp),
+                        text = stringResource(Res.string.history_planned_note),
+                        modifier = Modifier.fillMaxWidth(),
                         style = TextStyle(
                             fontFamily = BybbTheme.typography.bodyFont,
                             fontWeight = FontWeight.W400,
-                            fontSize = 16.sp,
-                            lineHeight = 21.6.sp,
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
                         ),
                         color = colors.secondaryText,
                     )
                 }
-            }
-            if (state.rows.isNotEmpty()) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    state.rows.forEachIndexed { index, row ->
-                        HistoryRowItem(row, dark, onWorkout)
-                        if (index != state.rows.lastIndex) {
-                            HorizontalDivider(color = colors.line, thickness = 1.dp)
+                if (state.showEmptyAll || state.showEmptyMonth) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        HorizontalDivider(color = colors.line, thickness = 1.dp)
+                        Text(
+                            text = stringResource(
+                                if (state.showEmptyAll) Res.string.history_empty else Res.string.history_month_empty,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 14.dp),
+                            style = TextStyle(
+                                fontFamily = BybbTheme.typography.bodyFont,
+                                fontWeight = FontWeight.W400,
+                                fontSize = 16.sp,
+                                lineHeight = 21.6.sp,
+                            ),
+                            color = colors.secondaryText,
+                        )
+                    }
+                }
+                if (state.rows.isNotEmpty()) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        state.rows.forEachIndexed { index, row ->
+                            HistoryRowItem(row, dark, onWorkout)
+                            if (index != state.rows.lastIndex) {
+                                HorizontalDivider(color = colors.line, thickness = 1.dp)
+                            }
                         }
                     }
                 }

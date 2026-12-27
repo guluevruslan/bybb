@@ -207,7 +207,7 @@ class MenuAppTest {
             h.waitUntil { h.scene.hasClickableTextPrefix("Календарь") }
             h.settle()
 
-            h.clickRow("Календарь Тренировки и питание")
+            h.clickRow("Календарь Тренировки, питание, приёмы")
             h.settle()
             assertEquals(AppScreen.History, h.state.screen)
             assertTrue(h.scene.hasClickableText("Меню"))
@@ -347,7 +347,7 @@ class MenuAppTest {
             h.state.openMenu()
             h.settle()
             assertEquals(AppScreen.Menu, h.state.screen)
-            h.clickRow("Календарь Тренировки и питание")
+            h.clickRow("Календарь Тренировки, питание, приёмы")
             h.settle()
             assertEquals(AppScreen.History, h.state.screen)
             assertTrue(h.scene.chip("Питание").config[SemanticsProperties.Selected])

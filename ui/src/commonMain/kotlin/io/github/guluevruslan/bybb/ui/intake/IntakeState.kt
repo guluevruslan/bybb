@@ -93,6 +93,12 @@ class IntakeState(
     packAsk: Boolean = false,
     missedPill: MissedPillDraft? = null,
     editorReminders: Boolean = false,
+    calendarMonth: YearMonth? = null,
+    calendarDay: LocalDate? = null,
+    hasCalendarReturn: Boolean = false,
+    returnSelectedDay: LocalDate? = null,
+    returnPages: List<IntakePage> = listOf(IntakePage.DAY),
+    returnRootDay: LocalDate? = null,
 ) {
     /** The opened day; null means today, so that midnight moves it. */
     var selectedDay: LocalDate? by mutableStateOf(selectedDay)
@@ -162,6 +168,23 @@ class IntakeState(
     var editorReminders: Boolean by mutableStateOf(editorReminders)
         private set
 
+    /** The month of the intakes calendar; null means the current month. */
+    var calendarMonth: YearMonth? by mutableStateOf(calendarMonth)
+        private set
+
+    /** The selected day of the intakes calendar, or null when none is selected. */
+    var calendarDay: LocalDate? by mutableStateOf(calendarDay)
+        private set
+
+    /** True when the day page was opened from the calendar and a return state is kept. */
+    private var hasCalendarReturn: Boolean = hasCalendarReturn
+
+    private var returnSelectedDay: LocalDate? = returnSelectedDay
+
+    private var returnPages: List<IntakePage> = returnPages
+
+    private var returnRootDay: LocalDate? = returnRootDay
+
     /** True while a write is in flight; a second tap must not write again. */
     var saving: Boolean by mutableStateOf(false)
         private set
@@ -191,8 +214,42 @@ class IntakeState(
 
     /** Opens [day] on the day page, dropping sheets and other pages. */
     fun openDay(day: LocalDate) {
-        leave()
+        clearCalendarReturn()
+        clearCurrent()
         selectedDay = day
+    }
+
+    /** Selects [day] on the intakes calendar; a second tap clears the selection. */
+    fun selectCalendarDay(day: LocalDate) {
+        calendarDay = if (calendarDay == day) null else day
+    }
+
+    /** Shows [target] in the intakes calendar; never after [today], and clears the day. */
+    fun changeCalendarMonth(target: YearMonth, today: LocalDate) {
+        val current = YearMonth.of(today)
+        if (target > current) return
+        calendarMonth = if (target == current) null else target
+        calendarDay = null
+    }
+
+    /** Clears the month and the day of the intakes calendar. */
+    fun resetCalendar() {
+        calendarMonth = null
+        calendarDay = null
+    }
+
+    /**
+     * Opens the day page of [day] from the calendar on top of it. Leaving keeps the
+     * calendar as it is; [leave] restores the day that was open under the calendar.
+     */
+    fun openDayFromCalendar(day: LocalDate, today: LocalDate) {
+        if (day > today) return
+        hasCalendarReturn = true
+        returnSelectedDay = selectedDay
+        returnPages = pages
+        returnRootDay = rootDay
+        clearCurrent()
+        selectedDay = if (day >= today) null else day
     }
 
     /** Opens the list from the day. */
@@ -852,6 +909,27 @@ class IntakeState(
 
     /** Resets the screen when it is left: the day is today, pages and drafts are dropped. */
     fun leave() {
+        val restore = hasCalendarReturn
+        val savedDay = returnSelectedDay
+        val savedPages = returnPages
+        val savedRootDay = returnRootDay
+        clearCalendarReturn()
+        clearCurrent()
+        if (restore) {
+            selectedDay = savedDay
+            pages = savedPages
+            rootDay = savedRootDay
+        }
+    }
+
+    private fun clearCalendarReturn() {
+        hasCalendarReturn = false
+        returnSelectedDay = null
+        returnPages = listOf(IntakePage.DAY)
+        returnRootDay = null
+    }
+
+    private fun clearCurrent() {
         sheet = null
         selectedDay = null
         pages = listOf(IntakePage.DAY)
@@ -922,6 +1000,12 @@ class IntakeState(
             )
         } ?: arrayListOf<Any>(),
         editorReminders,
+        calendarMonth?.let { month -> "${month.year}-${month.month}" } ?: "",
+        calendarDay?.toString() ?: "",
+        hasCalendarReturn,
+        returnSelectedDay?.toString() ?: "",
+        ArrayList(returnPages.map { page -> encodeIntakePage(page) }),
+        returnRootDay?.toString() ?: "",
     )
 
     companion object {
@@ -1051,6 +1135,17 @@ class IntakeState(
             } else {
                 null
             }
+            val savedCalendarMonth = (values.getOrNull(19) as? String)
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { text -> parseYearMonth(text) }
+            val savedCalendarDay = parseLocalDate(values.getOrNull(20))
+            val savedHasReturn = values.getOrNull(21) as? Boolean ?: false
+            val savedReturnDay = parseLocalDate(values.getOrNull(22))
+            val savedReturnPages = (values.getOrNull(23) as? List<*>)
+                ?.mapNotNull { name -> (name as? String)?.let(::decodeIntakePage) }
+                .orEmpty()
+                .ifEmpty { listOf(IntakePage.DAY) }
+            val savedReturnRootDay = parseLocalDate(values.getOrNull(24))
             return IntakeState(
                 selectedDay = selectedDay,
                 sheet = sheet,
@@ -1071,6 +1166,12 @@ class IntakeState(
                 editorReminders = page == IntakePage.EDITOR &&
                     restoredEditor != null &&
                     (values.getOrNull(18) as? Boolean ?: false),
+                calendarMonth = savedCalendarMonth,
+                calendarDay = savedCalendarDay,
+                hasCalendarReturn = savedHasReturn,
+                returnSelectedDay = savedReturnDay,
+                returnPages = savedReturnPages,
+                returnRootDay = savedReturnRootDay,
             )
         }
 

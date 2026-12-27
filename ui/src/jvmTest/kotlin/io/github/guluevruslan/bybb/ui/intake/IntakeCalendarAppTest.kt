@@ -1,0 +1,854 @@
+package io.github.guluevruslan.bybb.ui.intake
+
+import androidx.compose.runtime.saveable.SaverScope
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.unit.Density
+import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
+import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.history.YearMonth
+import io.github.guluevruslan.bybb.core.intake.CourseEnd
+import io.github.guluevruslan.bybb.core.intake.DoseUnit
+import io.github.guluevruslan.bybb.core.intake.IntakeItem
+import io.github.guluevruslan.bybb.core.intake.IntakeKind
+import io.github.guluevruslan.bybb.core.intake.IntakePlan
+import io.github.guluevruslan.bybb.core.intake.IntakeRecord
+import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
+import io.github.guluevruslan.bybb.core.intake.IntakeStatus
+import io.github.guluevruslan.bybb.core.intake.IntakeTime
+import io.github.guluevruslan.bybb.core.intake.MealRelation
+import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.schedule.Schedule
+import io.github.guluevruslan.bybb.data.NewProgram
+import io.github.guluevruslan.bybb.data.Program
+import io.github.guluevruslan.bybb.data.ProgramItem
+import io.github.guluevruslan.bybb.data.Workout
+import io.github.guluevruslan.bybb.data.WorkoutSet
+import io.github.guluevruslan.bybb.ui.AppScreen
+import io.github.guluevruslan.bybb.ui.AppState
+import io.github.guluevruslan.bybb.ui.BybbApp
+import io.github.guluevruslan.bybb.ui.ProgramActions
+import io.github.guluevruslan.bybb.ui.WorkoutActions
+import io.github.guluevruslan.bybb.ui.food.CalendarKind
+import io.github.guluevruslan.bybb.ui.food.FoodSource
+import io.github.guluevruslan.bybb.ui.food.rememberCalendarKind
+import io.github.guluevruslan.bybb.ui.history.HistoryScreen
+import io.github.guluevruslan.bybb.ui.history.historyState
+import io.github.guluevruslan.bybb.ui.testing.click
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.withLocale
+import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+
+class IntakeCalendarAppTest {
+    private val ru = Locale.forLanguageTag("ru")
+    private val today = LocalDate(2026, 12, 24)
+    private val now = Instant.parse("2026-12-24T10:15:00Z")
+
+    private fun plan(
+        from: LocalDate = LocalDate(2026, 12, 1),
+        times: List<LocalTime> = listOf(LocalTime(8, 0), LocalTime(20, 0)),
+    ) = IntakePlan(
+        from = from,
+        start = from,
+        repeat = IntakeRepeat.EveryDay,
+        end = CourseEnd.Never,
+        times = times.map { IntakeTime(it, 1000) },
+    )
+
+    private fun item(
+        id: String = "i1",
+        name: String = "Железо",
+        from: LocalDate = LocalDate(2026, 12, 1),
+        times: List<LocalTime> = listOf(LocalTime(8, 0), LocalTime(20, 0)),
+    ) = IntakeItem(
+        id = id,
+        name = name,
+        kind = IntakeKind.SUPPLEMENT,
+        unit = DoseUnit.TABLET,
+        meal = MealRelation.ANY,
+        plans = listOf(plan(from = from, times = times)),
+    )
+
+    private fun record(
+        day: LocalDate,
+        time: LocalTime = LocalTime(8, 0),
+        status: IntakeStatus = IntakeStatus.TAKEN,
+        itemId: String = "i1",
+    ) = IntakeRecord(
+        itemId = itemId,
+        day = day,
+        time = time,
+        status = status,
+        amountMilli = 1000,
+        takenAt = if (status == IntakeStatus.TAKEN) time else null,
+    )
+
+    private class FakeCalendar(
+        initialItems: List<IntakeItem> = emptyList(),
+        val records: List<IntakeRecord> = emptyList(),
+        initialKind: CalendarKind = CalendarKind.WORKOUTS,
+    ) {
+        val itemsFlow = MutableStateFlow(initialItems)
+        val kindFlow = MutableStateFlow(initialKind)
+        val rangeCalls = mutableListOf<Pair<LocalDate, LocalDate>>()
+        val kindCalls = mutableListOf<CalendarKind>()
+        var failRecords = false
+        var gate: ((LocalDate, LocalDate) -> CompletableDeferred<Unit>?)? = null
+        val source = IntakeSource(
+            items = itemsFlow,
+            records = { from, to ->
+                rangeCalls += from to to
+                flow {
+                    gate?.invoke(from, to)?.await()
+                    if (failRecords) throw IllegalStateException("Read failed")
+                    emit(records.filter { it.day >= from && it.day <= to })
+                }
+            },
+        )
+        val kindSource = FoodSource(
+            calendarKind = kindFlow,
+            setCalendarKind = { kind ->
+                kindCalls += kind
+                kindFlow.value = kind
+            },
+        )
+    }
+
+    private class Clock {
+        private var time = 0L
+
+        fun render(scene: ImageComposeScene) {
+            time += 16_000_000L
+            scene.frame(time)
+        }
+
+        fun settle(scene: ImageComposeScene) = repeat(20) { render(scene) }
+
+        fun click(scene: ImageComposeScene, x: Float, y: Float) {
+            scene.click(x, y) { render(it) }
+        }
+    }
+
+    private inner class HostHarness(
+        val fake: FakeCalendar,
+        val state: IntakeState = IntakeState(),
+        width: Int = 390,
+        height: Int = 1400,
+        fontScale: Float = 1f,
+        language: String = "ru",
+    ) {
+        val clock = Clock()
+        val messages = mutableListOf<String>()
+        val openedDays = mutableListOf<LocalDate>()
+        val scene = testScene(width = width, height = height, density = Density(1f, fontScale)) {
+            BybbTheme(dark = false) {
+                val controller = rememberCalendarKind(fake.kindSource) { messages += it }
+                HistoryScreen(
+                    state = historyState(
+                        history = emptyList(),
+                        month = YearMonth.of(today),
+                        today = today,
+                    ),
+                    backTitle = "Тренировки",
+                    onBack = {},
+                    onPrevious = {},
+                    onNext = {},
+                    onWorkout = {},
+                    calendarKind = controller.kind,
+                    onCalendarKind = controller.select,
+                    intakes = {
+                        IntakeCalendarHost(
+                            state = state,
+                            source = fake.source,
+                            language = language,
+                            today = today,
+                            onMessage = { messages += it },
+                            onOpenDay = { openedDays += it },
+                        )
+                    },
+                )
+            }
+        }
+
+        init {
+            repeat(3) { clock.render(scene) }
+        }
+
+        fun close() = scene.closeFrames()
+
+        fun waitUntil(condition: () -> Boolean) {
+            repeat(120) {
+                if (condition()) return
+                clock.render(scene)
+            }
+            assertTrue(condition(), "Condition did not become true")
+        }
+
+        fun waitForText(text: String, prefix: Boolean = false) = waitUntil {
+            scene.dnodes().any { node ->
+                val value = node.dtext()
+                (if (prefix) value.startsWith(text) else value == text) && visible(node)
+            }
+        }
+
+        fun waitForTextContaining(text: String) = waitUntil {
+            scene.dnodes().any { node -> node.dtext().contains(text) && visible(node) }
+        }
+
+        fun waitForDesc(description: String) = waitUntil {
+            scene.dnodes().any { node -> node.ddesc() == description && visible(node) }
+        }
+
+        fun clickNode(node: SemanticsNode) {
+            val center = node.boundsInRoot.center
+            clock.click(scene, center.x, center.y)
+        }
+
+        fun clickText(text: String, prefix: Boolean = false) {
+            waitForText(text, prefix)
+            clock.settle(scene)
+            clickNode(scene.dnodeByText(text, prefix))
+            clock.settle(scene)
+        }
+
+        fun clickDesc(description: String) {
+            waitForDesc(description)
+            clock.settle(scene)
+            clickNode(scene.dnodeByDesc(description))
+            clock.settle(scene)
+        }
+
+        fun clickSwitch(text: String) {
+            fun matches(node: SemanticsNode): Boolean {
+                val role = if (SemanticsProperties.Role in node.config) {
+                    node.config[SemanticsProperties.Role]
+                } else {
+                    null
+                }
+                return node.dtext() == text &&
+                    SemanticsProperties.Selected in node.config &&
+                    role != Role.Tab &&
+                    visible(node)
+            }
+            waitUntil { scene.dnodes().any(::matches) }
+            clock.settle(scene)
+            clickNode(scene.dnodes().first(::matches))
+            clock.settle(scene)
+        }
+    }
+
+    private fun visible(node: SemanticsNode): Boolean =
+        node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+
+    private fun ImageComposeScene.dnodes(): List<SemanticsNode> {
+        val result = mutableListOf<SemanticsNode>()
+        fun visit(node: SemanticsNode) {
+            result += node
+            node.children.forEach(::visit)
+        }
+        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+        return result
+    }
+
+    private fun SemanticsNode.dtext(): String =
+        if (SemanticsProperties.Text in config) {
+            config[SemanticsProperties.Text].joinToString(" ") { it.text }
+        } else {
+            ""
+        }
+
+    private fun SemanticsNode.ddesc(): String =
+        if (SemanticsProperties.ContentDescription in config) {
+            config[SemanticsProperties.ContentDescription].joinToString(" ")
+        } else {
+            ""
+        }
+
+    private fun ImageComposeScene.dnodeByText(text: String, prefix: Boolean): SemanticsNode =
+        dnodes().first { node ->
+            val value = node.dtext()
+            (if (prefix) value.startsWith(text) else value == text) && visible(node)
+        }
+
+    private fun ImageComposeScene.dnodeByDesc(description: String): SemanticsNode =
+        dnodes().first { node -> node.ddesc() == description && visible(node) }
+
+    private fun ImageComposeScene.hasText(text: String): Boolean =
+        dnodes().any { node -> node.dtext().contains(text) && visible(node) }
+
+    @Test
+    fun switchToIntakesAndBack(): Unit = withLocale(ru) {
+        val fake = FakeCalendar()
+        val h = HostHarness(fake)
+        try {
+            h.waitForText("Тренировки")
+            h.waitForText("Приёмы")
+            h.clickSwitch("Приёмы")
+            assertEquals(listOf(CalendarKind.INTAKES), fake.kindCalls)
+            h.waitForText("Декабрь 2026")
+            h.waitForText("Здесь появятся дни приёмов.")
+            h.clickSwitch("Тренировки")
+            assertEquals(
+                listOf(CalendarKind.INTAKES, CalendarKind.WORKOUTS),
+                fake.kindCalls,
+            )
+            h.waitForTextContaining("Здесь появятся завершённые тренировки")
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun threeChipsFitNarrowScreenAndBigFont(): Unit = withLocale(ru) {
+        val h = HostHarness(
+            FakeCalendar(),
+            width = 320,
+            height = 900,
+            fontScale = 1.5f,
+        )
+        try {
+            h.waitForText("Тренировки")
+            h.waitForText("Питание")
+            h.waitForText("Приёмы")
+            val nodes = listOf("Тренировки", "Питание", "Приёмы").map { label ->
+                h.scene.dnodes().first { it.dtext() == label && visible(it) }
+            }
+            nodes.forEach { node ->
+                assertTrue(node.boundsInRoot.width > 0f)
+                assertTrue(node.boundsInRoot.height > 0f)
+            }
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun monthShowsCellsCardAndDisablesDaysThatCannotOpen(): Unit = withLocale(ru) {
+        val items = listOf(item(from = LocalDate(2026, 12, 10)))
+        val records = listOf(
+            record(LocalDate(2026, 12, 21)),
+            record(LocalDate(2026, 12, 21), LocalTime(20, 0)),
+            record(LocalDate(2026, 12, 22)),
+            record(LocalDate(2026, 12, 22), LocalTime(20, 0), IntakeStatus.SKIPPED),
+            record(LocalDate(2026, 12, 24)),
+        )
+        val fake = FakeCalendar(items, records, initialKind = CalendarKind.INTAKES)
+        val state = IntakeState()
+        val h = HostHarness(fake, state)
+        try {
+            h.waitForText("Декабрь 2026")
+            h.waitForText("принято")
+            h.waitForText("не всё")
+            h.waitForDesc("Пн, 21 декабря, принято 2 из 2")
+            h.waitForDesc("Вт, 22 декабря, принято 1 из 2")
+            h.waitForDesc("Ср, 23 декабря, принято 0 из 2")
+            h.waitForDesc("24 декабря, принято 1 из 2")
+            h.waitForDesc("Пт, 25 декабря, принято 0 из 2")
+            assertFalse(h.scene.hasText("Открыть день"))
+
+            // Future and before-plan days are not clickable.
+            h.clickDesc("Пт, 25 декабря, принято 0 из 2")
+            assertNull(state.calendarDay)
+            h.clickDesc("Ср, 9 декабря")
+            assertNull(state.calendarDay)
+
+            h.clickDesc("Вт, 22 декабря, принято 1 из 2")
+            assertEquals(LocalDate(2026, 12, 22), state.calendarDay)
+            h.waitForText("22 декабря")
+            h.waitForText("Принято 1 из 2, пропущено 1")
+            h.clickText("Открыть день")
+            assertEquals(listOf(LocalDate(2026, 12, 22)), h.openedDays)
+
+            // A second tap clears the selection and the card.
+            h.clickDesc("Вт, 22 декабря, принято 1 из 2")
+            assertNull(state.calendarDay)
+            h.clock.settle(h.scene)
+            assertFalse(h.scene.hasText("Открыть день"))
+
+            // Today gets its prefix in the card.
+            h.clickDesc("24 декабря, принято 1 из 2")
+            h.waitForText("Сегодня, 24 декабря")
+            assertEquals(LocalDate(2026, 12, 24), state.calendarDay)
+
+            // The next arrow is disabled in the current month.
+            h.clickDesc("Следующий месяц")
+            h.clock.settle(h.scene)
+            h.waitForText("Декабрь 2026")
+            assertEquals(LocalDate(2026, 12, 24), state.calendarDay)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun switchingMonthsNeverShowsOldRecords(): Unit = withLocale(ru) {
+        val items = listOf(item(from = LocalDate(2026, 11, 10)))
+        val records = listOf(
+            record(LocalDate(2026, 12, 21)),
+            record(LocalDate(2026, 11, 18)),
+        )
+        val fake = FakeCalendar(items, records, initialKind = CalendarKind.INTAKES)
+        val state = IntakeState(calendarDay = LocalDate(2026, 12, 21))
+        val h = HostHarness(fake, state)
+        try {
+            h.waitForText("Декабрь 2026")
+            h.waitForDesc("Пн, 21 декабря, принято 1 из 2")
+            h.waitForText("21 декабря")
+            h.waitForText("Открыть день")
+
+            val gate = CompletableDeferred<Unit>()
+            fake.gate = { from, _ ->
+                if (from == LocalDate(2026, 11, 1)) gate else null
+            }
+            h.clickDesc("Предыдущий месяц")
+            h.waitForText("Ноябрь 2026")
+            assertNull(state.calendarDay)
+            assertFalse(h.scene.hasText("21 декабря"))
+            assertFalse(h.scene.hasText("Открыть день"))
+            assertFalse(
+                h.scene.dnodes().any { it.ddesc().contains("21 декабря") && visible(it) },
+            )
+
+            // While loading, the cells are not clickable.
+            h.clock.settle(h.scene)
+            val day18 = h.scene.dnodes().first {
+                it.dtext() == "18" && visible(it)
+            }
+            h.clickNode(day18)
+            h.clock.settle(h.scene)
+            assertNull(state.calendarDay)
+
+            gate.complete(Unit)
+            h.waitForDesc("Ср, 18 ноября, принято 1 из 2")
+            assertFalse(h.scene.hasText("21 декабря"))
+            h.clickDesc("Ср, 18 ноября, принято 1 из 2")
+            assertEquals(LocalDate(2026, 11, 18), state.calendarDay)
+            h.waitForText("18 ноября")
+            h.waitForText("Принято 1 из 2")
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun failedRecordsShowMessage(): Unit = withLocale(ru) {
+        val fake = FakeCalendar(emptyList(), emptyList(), initialKind = CalendarKind.INTAKES)
+        fake.failRecords = true
+        val h = HostHarness(fake)
+        try {
+            h.waitForText("Декабрь 2026")
+            h.waitUntil { h.messages.contains("Не удалось сохранить изменения") }
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun calendarStateSelectsMonthAndDay(): Unit = withLocale(ru) {
+        val state = AppState().apply { openHistory() }
+        state.intake.selectCalendarDay(LocalDate(2026, 12, 21))
+        assertEquals(LocalDate(2026, 12, 21), state.intake.calendarDay)
+        state.intake.selectCalendarDay(LocalDate(2026, 12, 21))
+        assertNull(state.intake.calendarDay)
+
+        state.intake.selectCalendarDay(LocalDate(2026, 12, 22))
+        state.intake.changeCalendarMonth(YearMonth(2027, 1), today)
+        assertNull(state.intake.calendarMonth)
+        assertEquals(LocalDate(2026, 12, 22), state.intake.calendarDay)
+        state.intake.changeCalendarMonth(YearMonth(2026, 11), today)
+        assertEquals(YearMonth(2026, 11), state.intake.calendarMonth)
+        assertNull(state.intake.calendarDay)
+        state.intake.changeCalendarMonth(YearMonth(2026, 12), today)
+        assertNull(state.intake.calendarMonth)
+    }
+
+    @Test
+    fun appStateNavigationFromCalendarKeepsMonthDayAndReturnDay(): Unit = withLocale(ru) {
+        val state = AppState()
+        state.openIntakesDay(LocalDate(2026, 12, 23), today)
+        assertEquals(AppScreen.Home, state.screen)
+
+        state.openIntakes()
+        state.intake.previous(today)
+        val previousDay = state.intake.day(today)
+        assertEquals(LocalDate(2026, 12, 23), previousDay)
+        state.openHistory()
+        assertEquals(AppScreen.History, state.screen)
+        state.intake.changeCalendarMonth(YearMonth(2026, 11), today)
+        state.intake.selectCalendarDay(LocalDate(2026, 11, 18))
+
+        state.openIntakesDay(LocalDate(2026, 12, 25), today)
+        assertEquals(AppScreen.History, state.screen)
+        state.openIntakesDay(LocalDate(2026, 11, 18), today)
+        assertEquals(AppScreen.Intakes, state.screen)
+        assertEquals(LocalDate(2026, 11, 18), state.intake.day(today))
+        assertEquals(YearMonth(2026, 11), state.intake.calendarMonth)
+        assertEquals(LocalDate(2026, 11, 18), state.intake.calendarDay)
+
+        state.back()
+        assertEquals(AppScreen.History, state.screen)
+        assertEquals(YearMonth(2026, 11), state.intake.calendarMonth)
+        assertEquals(LocalDate(2026, 11, 18), state.intake.calendarDay)
+
+        state.back()
+        assertEquals(AppScreen.Intakes, state.screen)
+        assertNull(state.intake.calendarMonth)
+        assertNull(state.intake.calendarDay)
+        assertEquals(previousDay, state.intake.day(today))
+    }
+
+    private fun roundTrip(state: AppState): AppState {
+        val saved = with(AppState.Saver) {
+            with(SaverScope { true }) { save(state) }
+        }
+        return assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
+    }
+
+    @Test
+    fun calendarNavigationAndSelectionSurviveRestore(): Unit = withLocale(ru) {
+        val state = AppState()
+        state.openIntakes()
+        state.intake.previous(today)
+        state.openHistory()
+        state.intake.changeCalendarMonth(YearMonth(2026, 11), today)
+        state.intake.selectCalendarDay(LocalDate(2026, 11, 18))
+        state.openIntakesDay(LocalDate(2026, 11, 18), today)
+
+        val values = state.intake.saveValues()
+        assertEquals("2026-11", values[19])
+        assertEquals("2026-11-18", values[20])
+
+        val restored = roundTrip(state)
+        assertEquals(AppScreen.Intakes, restored.screen)
+        assertEquals(LocalDate(2026, 11, 18), restored.intake.day(today))
+        assertEquals(YearMonth(2026, 11), restored.intake.calendarMonth)
+        assertEquals(LocalDate(2026, 11, 18), restored.intake.calendarDay)
+
+        restored.back()
+        assertEquals(AppScreen.History, restored.screen)
+        assertEquals(YearMonth(2026, 11), restored.intake.calendarMonth)
+        assertEquals(LocalDate(2026, 11, 18), restored.intake.calendarDay)
+
+        restored.back()
+        assertEquals(AppScreen.Intakes, restored.screen)
+        assertEquals(LocalDate(2026, 12, 23), restored.intake.day(today))
+        assertNull(restored.intake.calendarMonth)
+        assertNull(restored.intake.calendarDay)
+
+        val old = IntakeState.restore(IntakeState().saveValues().take(19))
+        assertNull(old.calendarMonth)
+        assertNull(old.calendarDay)
+    }
+
+    private object NoProgramActions : ProgramActions {
+        override suspend fun create(new: NewProgram): String = error("Not used")
+        override suspend fun changeItems(
+            id: String,
+            change: (List<ProgramItem>) -> List<ProgramItem>,
+        ) = error("Not used")
+        override suspend fun change(
+            id: String,
+            name: String,
+            color: ProgramColor,
+            change: (List<ProgramItem>) -> List<ProgramItem>,
+        ) = error("Not used")
+        override suspend fun setSchedule(id: String, schedule: Schedule?) = error("Not used")
+        override suspend fun copy(id: String, name: String): String = error("Not used")
+        override suspend fun delete(id: String) = error("Not used")
+        override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) =
+            error("Not used")
+        override suspend fun restoreDay(programId: String, day: LocalDate) = error("Not used")
+    }
+
+    private object NoWorkoutActions : WorkoutActions {
+        override suspend fun start(programId: String): String = error("Not used")
+        override suspend fun finish(id: String) = error("Not used")
+        override suspend fun cancel(id: String) = error("Not used")
+        override suspend fun logSet(
+            itemId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ): String = error("Not used")
+        override suspend fun correctSet(
+            setId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ) = error("Not used")
+        override suspend fun deleteSet(setId: String) = error("Not used")
+        override suspend fun setDone(itemId: String, done: Boolean) = error("Not used")
+        override suspend fun extendRest(workoutId: String) = error("Not used")
+        override suspend fun skipRest(workoutId: String) = error("Not used")
+        override suspend fun startTimer(
+            itemId: String,
+            goalSeconds: Int,
+            meters: Int?,
+            warmUp: Boolean,
+        ) = error("Not used")
+        override suspend fun skipTimerPrep(itemId: String) = error("Not used")
+        override suspend fun cancelTimer(itemId: String) = error("Not used")
+        override suspend fun stopTimer(itemId: String): WorkoutSet? = error("Not used")
+        override suspend fun setPrep(itemId: String, seconds: Int) = error("Not used")
+        override suspend fun setExerciseNote(exerciseId: String, note: String) = error("Not used")
+        override suspend fun startActivity(itemId: String) = error("Not used")
+        override suspend fun pauseActivity(itemId: String) = error("Not used")
+        override suspend fun addActivityMinutes(itemId: String, minutes: Int) = error("Not used")
+        override suspend fun logActivity(itemId: String): WorkoutSet? = error("Not used")
+        override suspend fun setStart(workoutId: String, at: Instant) = error("Not used")
+        override suspend fun addItem(
+            workoutId: String,
+            exerciseId: String,
+            restSeconds: Int?,
+            weightStepGrams: Int?,
+            prepSeconds: Int?,
+            plannedMinutes: Int?,
+        ): String = error("Not used")
+        override suspend fun removeItem(itemId: String) = error("Not used")
+        override suspend fun moveItem(itemId: String, toIndex: Int) = error("Not used")
+        override suspend fun setNote(workoutId: String, note: String) = error("Not used")
+        override suspend fun deleteFinished(id: String) = error("Not used")
+        override suspend fun setFinishedMinutes(workoutId: String, minutes: Int) = error("Not used")
+        override suspend fun addFinishedItem(workoutId: String, exerciseId: String): String =
+            error("Not used")
+        override suspend fun addFinishedSet(
+            itemId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ): String = error("Not used")
+        override suspend fun correctFinishedSet(
+            setId: String,
+            kind: SetKind,
+            values: SetValues,
+            warmUp: Boolean,
+        ) = error("Not used")
+        override suspend fun setFinishedActivity(itemId: String, seconds: Int) = error("Not used")
+        override suspend fun deleteFinishedSet(setId: String): Boolean = error("Not used")
+    }
+
+    private inner class AppHarness(
+        val state: AppState,
+        private val intakeSource: IntakeSource,
+        private val foodSource: FoodSource,
+    ) {
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 1400, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = MutableStateFlow(emptyList<Program>()),
+                ownExercises = MutableStateFlow(emptyList<CatalogExercise>()),
+                workout = MutableStateFlow<Workout?>(null),
+                exerciseNotes = flowOf(emptyMap()),
+                actions = NoProgramActions,
+                createExercise = { error("Not used") },
+                workoutActions = NoWorkoutActions,
+                today = today,
+                dark = false,
+                now = { now },
+                zone = TimeZone.UTC,
+                intakeSource = intakeSource,
+                foodSource = foodSource,
+            )
+        }
+
+        init {
+            repeat(3) { clock.render(scene) }
+        }
+
+        fun close() = scene.closeFrames()
+
+        fun waitUntil(condition: () -> Boolean) {
+            repeat(160) {
+                if (condition()) return
+                clock.render(scene)
+            }
+            assertTrue(condition(), "Condition did not become true")
+        }
+
+        fun clickNode(node: SemanticsNode) {
+            val center = node.boundsInRoot.center
+            clock.click(scene, center.x, center.y)
+        }
+
+        fun clickRowPrefix(prefix: String) {
+            waitUntil { scene.nodeByClickableTextPrefix(prefix) != null }
+            clock.settle(scene)
+            clickNode(scene.nodeByClickableTextPrefix(prefix)!!)
+            clock.settle(scene)
+        }
+
+        fun clickDesc(description: String) {
+            waitUntil { scene.nodeByDescription(description) != null }
+            clock.settle(scene)
+            clickNode(scene.nodeByDescription(description)!!)
+            clock.settle(scene)
+        }
+
+        fun clickText(text: String) {
+            waitUntil { scene.nodeByText(text) != null }
+            clock.settle(scene)
+            clickNode(scene.nodeByText(text)!!)
+            clock.settle(scene)
+        }
+
+        fun clickTab(label: String) {
+            waitUntil {
+                scene.dnodes().any {
+                    it.dtext() == label &&
+                        SemanticsProperties.Selected in it.config &&
+                        it.config[SemanticsProperties.Role] == Role.Tab &&
+                        visible(it)
+                }
+            }
+            clock.settle(scene)
+            val tab = scene.dnodes().first {
+                it.dtext() == label &&
+                    SemanticsProperties.Selected in it.config &&
+                    it.config[SemanticsProperties.Role] == Role.Tab &&
+                    visible(it)
+            }
+            clickNode(tab)
+            clock.settle(scene)
+        }
+
+        fun chip(label: String): SemanticsNode? = scene.dnodes().firstOrNull {
+            it.dtext() == label &&
+                SemanticsProperties.Selected in it.config &&
+                it.config[SemanticsProperties.Role] != Role.Tab &&
+                visible(it)
+        }
+    }
+
+    private fun ImageComposeScene.nodeByText(text: String): SemanticsNode? =
+        dnodes().firstOrNull {
+            it.dtext() == text && it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f
+        }
+
+    private fun ImageComposeScene.nodeByDescription(description: String): SemanticsNode? =
+        dnodes().firstOrNull {
+            it.ddesc() == description &&
+                it.boundsInRoot.width > 0f &&
+                it.boundsInRoot.height > 0f
+        }
+
+    private fun ImageComposeScene.nodeByClickableTextPrefix(prefix: String): SemanticsNode? =
+        dnodes().firstOrNull {
+            SemanticsActions.OnClick in it.config &&
+                it.dtext().startsWith(prefix) &&
+                it.boundsInRoot.width > 0f &&
+                it.boundsInRoot.height > 0f
+        }
+
+    @Test
+    fun calendarIconOnIntakesOpensIntakesCalendarAndBackReturnsToDay(): Unit = withLocale(ru) {
+        val items = listOf(item())
+        val records = listOf(
+            record(LocalDate(2026, 12, 22)),
+            record(LocalDate(2026, 12, 22), LocalTime(20, 0), IntakeStatus.SKIPPED),
+        )
+        val intakeSource = IntakeSource(
+            items = MutableStateFlow(items),
+            records = { from, to ->
+                MutableStateFlow(records).map { list ->
+                    list.filter { it.day >= from && it.day <= to }
+                }
+            },
+        )
+        val kindFlow = MutableStateFlow(CalendarKind.WORKOUTS)
+        val foodSource = FoodSource(
+            calendarKind = kindFlow,
+            setCalendarKind = { kind -> kindFlow.value = kind },
+        )
+        val state = AppState().apply { openMenu() }
+        val h = AppHarness(state, intakeSource, foodSource)
+        try {
+            h.clickRowPrefix("БАДы и препараты Список")
+            h.waitUntil { state.screen == AppScreen.Intakes }
+            h.waitUntil {
+                h.scene.dnodes().any {
+                    it.ddesc() == "Предыдущий день" ||
+                        it.ddesc() == "Next day"
+                }
+            }
+            h.clock.settle(h.scene)
+            h.clickDesc("Предыдущий день")
+            h.waitUntil { state.intake.day(today) == LocalDate(2026, 12, 23) }
+            h.waitUntil {
+                h.scene.dnodes().any { it.dtext() == "Вчера" && visible(it) }
+            }
+
+            h.clickDesc("Календарь")
+            h.waitUntil { state.screen == AppScreen.History }
+            h.waitUntil { h.chip("Приёмы") != null }
+            assertTrue(h.chip("Приёмы")!!.config[SemanticsProperties.Selected])
+            assertEquals(CalendarKind.INTAKES, kindFlow.value)
+            h.waitUntil { h.scene.nodeByText("Декабрь 2026") != null }
+            h.waitUntil {
+                h.scene.nodeByDescription("Вт, 22 декабря, принято 1 из 2") != null
+            }
+            h.clickDesc("Вт, 22 декабря, принято 1 из 2")
+            h.waitUntil { h.scene.nodeByText("Открыть день") != null }
+            h.clock.settle(h.scene)
+            h.clickText("Открыть день")
+            h.waitUntil { state.screen == AppScreen.Intakes }
+            assertEquals(LocalDate(2026, 12, 22), state.intake.day(today))
+            assertEquals(
+                listOf(
+                    "Home",
+                    "Home/Menu",
+                    "Home/Menu/Intakes",
+                    "Home/Menu/Intakes/History",
+                    "Home/Menu/Intakes/History/Intakes",
+                ),
+                state.screenPaths,
+            )
+
+            state.back()
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.History, state.screen)
+            assertEquals(YearMonth(2026, 12), state.intake.calendarMonth ?: YearMonth(2026, 12))
+            assertEquals(LocalDate(2026, 12, 22), state.intake.calendarDay)
+
+            state.back()
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.Intakes, state.screen)
+            assertEquals(LocalDate(2026, 12, 23), state.intake.day(today))
+            assertNull(state.intake.calendarMonth)
+            assertNull(state.intake.calendarDay)
+
+            // The menu row keeps the last calendar kind.
+            h.clickTab("Меню")
+            h.waitUntil { state.screen == AppScreen.Menu }
+            h.clock.settle(h.scene)
+            h.clickRowPrefix("Календарь Тренировки, питание, приёмы")
+            h.waitUntil { state.screen == AppScreen.History }
+            h.waitUntil { h.chip("Приёмы") != null }
+            assertTrue(h.chip("Приёмы")!!.config[SemanticsProperties.Selected])
+        } finally {
+            h.close()
+        }
+    }
+}

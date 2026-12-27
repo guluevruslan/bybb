@@ -769,7 +769,7 @@
     <string name="info_dish_yield_weight_text">Точнее. Взвесьте кастрюлю с едой и вычтите вес пустой кастрюли.</string>
     <string name="info_dish_yield_oil_title">Если масло осталось на сковороде</string>
     <string name="info_dish_yield_oil_text">Запишите только то, что впиталось.</string>
-    <string name="menu_calendar_sub">Тренировки и питание по дням</string>
+    <string name="menu_calendar_sub">Тренировки, питание, приёмы</string>
     <string name="menu_workouts_sub">Программы и упражнения</string>
     <string name="menu_food_sub">Дневник, нормы, итоги</string>
     <string name="menu_supplements">БАДы и препараты</string>
@@ -848,6 +848,9 @@
     <string name="intake_item_delete_question">Удалить вместе со всеми отметками?</string>
     <string name="intake_item_legend_taken">принято</string>
     <string name="intake_item_legend_missed">пропущено</string>
+    <string name="intake_calendar_legend_not_all">не всё</string>
+    <string name="intake_calendar_empty">Здесь появятся дни приёмов.</string>
+    <string name="calendar_intakes">Приёмы</string>
     <string name="intake_open_item">Открыть %1$s</string>
     <string name="intake_pack_scheme">Схема</string>
     <string name="intake_pack_21_7_off">21 + 7 дней перерыва</string>

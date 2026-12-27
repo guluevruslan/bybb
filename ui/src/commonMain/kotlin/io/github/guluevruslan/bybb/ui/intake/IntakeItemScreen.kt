@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -65,10 +66,10 @@ import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 
 private val TakenGreen = Color(0xFF0B7A53)
-private val MonthGreenLight = Color(0xFFC0E5CF)
-private val MonthGreenDark = Color(0xFF1D4A37)
-private val MonthOrangeLight = Color(0xFFFFD2B0)
-private val MonthOrangeDark = Color(0xFF5E3A1E)
+internal val MonthGreenLight = Color(0xFFC0E5CF)
+internal val MonthGreenDark = Color(0xFF1D4A37)
+internal val MonthOrangeLight = Color(0xFFFFD2B0)
+internal val MonthOrangeDark = Color(0xFF5E3A1E)
 private val DisabledArrowLight = Color(0xFFB4B5B8)
 private val DisabledArrowDark = Color(0xFF74767C)
 
@@ -408,7 +409,7 @@ private fun MonthArrow(
 }
 
 @Composable
-private fun MonthCell(
+internal fun MonthCell(
     cell: IntakeMonthCellView,
     dark: Boolean,
     onClick: () -> Unit,
@@ -426,18 +427,20 @@ private fun MonthCell(
     } else {
         Modifier
     }
+    val bordered = cell.selected || cell.isToday
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
             .clip(shape)
             .background(background)
             .border(
-                width = if (cell.isToday) 2.dp else 0.dp,
-                color = if (cell.isToday) colors.text else Color.Transparent,
+                width = if (bordered) 2.dp else 0.dp,
+                color = if (bordered) colors.text else Color.Transparent,
                 shape = shape,
             )
             .semantics(mergeDescendants = true) {
                 contentDescription = cell.description
+                selected = cell.selected
             }
             .then(clickable)
             .padding(2.dp),
@@ -482,7 +485,7 @@ private fun MonthCell(
 }
 
 @Composable
-private fun LegendItem(
+internal fun LegendItem(
     color: Color,
     text: String,
 ) {

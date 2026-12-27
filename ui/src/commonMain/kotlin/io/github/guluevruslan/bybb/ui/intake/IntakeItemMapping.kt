@@ -29,6 +29,7 @@ data class IntakeMonthCellView(
     val future: Boolean,
     val isToday: Boolean,
     val enabled: Boolean,
+    val selected: Boolean = false,
 )
 
 /** The month grid of an item page. */
@@ -139,7 +140,7 @@ fun intakeItemCardView(
     )
 }
 
-private fun cellDescription(date: LocalDate, taken: Int, total: Int, language: String): String {
+internal fun cellDescription(date: LocalDate, taken: Int, total: Int, language: String): String {
     val dateText = formatLongDate(date, language)
     if (total == 0) return dateText
     return if (language == "ru") {

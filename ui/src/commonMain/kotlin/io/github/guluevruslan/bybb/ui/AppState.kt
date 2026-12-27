@@ -843,6 +843,7 @@ class AppState internal constructor(
         activityItemId = null
         historyMonth = null
         historyDay = null
+        intake.resetCalendar()
         settingsDraft = SettingsDraft()
         settingsAppSheet = SettingsAppSheet.NONE
         notificationExpanded = emptySet()
@@ -896,6 +897,7 @@ class AppState internal constructor(
         if (!allowed) return
         historyMonth = null
         historyDay = null
+        intake.resetCalendar()
         stack.add(AppScreen.History)
     }
 
@@ -956,6 +958,14 @@ class AppState internal constructor(
         if (screen != AppScreen.History) return
         food.openStats(kind, anchor, fromCalendar = true)
         stack.add(AppScreen.Food)
+    }
+
+    /** Opens the intakes of [day] from the intakes calendar; Back returns to the calendar. */
+    fun openIntakesDay(day: LocalDate, today: LocalDate) {
+        if (screen != AppScreen.History) return
+        if (day > today) return
+        intake.openDayFromCalendar(day, today)
+        stack.add(AppScreen.Intakes)
     }
 
     fun selectHistoryDay(day: LocalDate) {
@@ -1540,6 +1550,7 @@ class AppState internal constructor(
                 } else if (leaving == AppScreen.History) {
                     historyMonth = null
                     historyDay = null
+                    intake.resetCalendar()
                 } else if (
                     leaving == AppScreen.Settings ||
                     leaving == AppScreen.SettingsExercises ||

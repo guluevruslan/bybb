@@ -743,7 +743,7 @@
     <string name="info_dish_yield_weight_text">More exact. Weigh the pot with the food and subtract the weight of the empty pot.</string>
     <string name="info_dish_yield_oil_title">If oil stayed in the pan</string>
     <string name="info_dish_yield_oil_text">Log only what was absorbed.</string>
-    <string name="menu_calendar_sub">Workouts and nutrition by day</string>
+    <string name="menu_calendar_sub">Workouts, nutrition, intakes</string>
     <string name="menu_workouts_sub">Programs and exercises</string>
     <string name="menu_food_sub">Diary, norms, totals</string>
     <string name="menu_supplements">Supplements and medicines</string>
@@ -822,6 +822,9 @@
     <string name="intake_item_delete_question">Delete it together with all marks?</string>
     <string name="intake_item_legend_taken">taken</string>
     <string name="intake_item_legend_missed">missed</string>
+    <string name="intake_calendar_legend_not_all">not all</string>
+    <string name="intake_calendar_empty">Days with intakes will appear here.</string>
+    <string name="calendar_intakes">Intakes</string>
     <string name="intake_open_item">Open %1$s</string>
     <string name="intake_pack_scheme">Scheme</string>
     <string name="intake_pack_21_7_off">21 + 7 days off</string>
