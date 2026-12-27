@@ -154,7 +154,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.delete_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_workout_note
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_workout_question
 import io.github.guluevruslan.bybb.ui.generated.resources.edit_program
-import io.github.guluevruslan.bybb.ui.generated.resources.edit_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_ab_wheel
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_barbell
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_bodyweight
@@ -178,10 +177,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.menu_finished_workout_
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_workout_title
 import io.github.guluevruslan.bybb.ui.generated.resources.new_program
 import io.github.guluevruslan.bybb.ui.generated.resources.past_last_entry
-import io.github.guluevruslan.bybb.ui.generated.resources.picker_for_new_program
-import io.github.guluevruslan.bybb.ui.generated.resources.picker_for_program
-import io.github.guluevruslan.bybb.ui.generated.resources.picker_for_workout
-import io.github.guluevruslan.bybb.ui.generated.resources.picker_in_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.remove_from_program
 import io.github.guluevruslan.bybb.ui.generated.resources.rest_between_sets
 import io.github.guluevruslan.bybb.ui.generated.resources.save
@@ -267,10 +262,8 @@ import io.github.guluevruslan.bybb.ui.past.activityMinutes
 import io.github.guluevruslan.bybb.ui.past.editPastState
 import io.github.guluevruslan.bybb.ui.past.newPastDraft
 import io.github.guluevruslan.bybb.ui.past.pastSheetState
-import io.github.guluevruslan.bybb.ui.picker.PickerItem
-import io.github.guluevruslan.bybb.ui.picker.PickerScreen
-import io.github.guluevruslan.bybb.ui.picker.PickerState
-import io.github.guluevruslan.bybb.ui.picker.pickerIds
+import io.github.guluevruslan.bybb.ui.picker.PickerHost
+import io.github.guluevruslan.bybb.ui.picker.PickerOwner
 import io.github.guluevruslan.bybb.ui.own.OwnExerciseScreen
 import io.github.guluevruslan.bybb.ui.program.EditProgramScreen
 import io.github.guluevruslan.bybb.ui.program.EditProgramState
@@ -3678,234 +3671,108 @@ fun BybbApp(
                     }
 
                     AppScreen.Picker -> {
-                        val ids = remember(library, state.query, state.section, state.group) {
-                            pickerIds(library, state.query, state.section, state.group)
-                        }
-                        if (state.pickerForWorkout) {
-                            val workout = currentWorkout?.takeIf { it.id == state.workoutId }
-                            if (workout != null) {
-                                val selected = workoutSelectedIds(workout)
-                                val pickerState = PickerState(
-                                    backTitle = if (state.pickerForEditWorkout) {
-                                        stringResource(Res.string.edit_workout)
-                                    } else {
-                                        workout.name
-                                    },
-                                    purpose = stringResource(Res.string.picker_for_workout, workout.name),
-                                    query = state.query,
-                                    section = state.section,
-                                    group = state.group,
-                                    items = ids.mapNotNull { id ->
-                                        val entry = library.byId(id) ?: return@mapNotNull null
-                                        PickerItem(
-                                            id = entry.id,
-                                            name = entry.name(localeLanguage),
-                                            details = catalogDetails(entry, state.query, localeLanguage),
-                                            move = figureMove(entry.move),
-                                            chosen = entry.id in selected,
-                                            activityGroup = entry.activityGroup,
-                                        )
-                                    },
-                                    chosenCount = selected.size,
-                                )
-                                PickerScreen(
-                                    state = pickerState,
-                                    onBack = state::back,
-                                    onQuery = { state.query = it },
-                                    onSection = state::chooseSection,
-                                    onGroup = { state.group = it },
-                                    onOpen = { exerciseId ->
-                                        focusManager.clearFocus()
-                                        state.openCard(exerciseId)
-                                    },
-                                    onToggle = { exerciseId ->
-                                        focusManager.clearFocus()
-                                        if (exerciseId in selected) {
-                                            removeWorkoutExercise(exerciseId)
-                                        } else {
-                                            val entry = library.byId(exerciseId)
-                                            if (entry != null) {
-                                                state.openSheet(
-                                                    draft = newItemDraft(
-                                                        exerciseId = exerciseId,
-                                                        kind = itemKind(entry.section, entry.kind),
-                                                        settings = appSettings,
-                                                        decimalSeparator = separator,
-                                                    ),
-                                                    isNew = true,
-                                                )
-                                            }
-                                        }
-                                    },
-                                    onCreateOwn = {
-                                        focusManager.clearFocus()
-                                        state.openOwn()
-                                    },
-                                    modifier = Modifier.hiddenWhen(state.sheet != null),
-                                )
-                            }
-                        } else if (state.pickerForPast) {
-                            val finished = summaryValue.value?.takeIf { it.id == summaryId }
-                            if (finished != null) {
-                                val pickerState = PickerState(
-                                    backTitle = stringResource(Res.string.edit_workout),
-                                    purpose = stringResource(
-                                        Res.string.picker_for_workout,
-                                        finished.name,
-                                    ),
-                                    query = state.query,
-                                    section = state.section,
-                                    group = state.group,
-                                    items = ids.mapNotNull { id ->
-                                        val entry = library.byId(id) ?: return@mapNotNull null
-                                        val inWorkout = finished.items.any {
-                                            it.exerciseId == entry.id
-                                        }
-                                        PickerItem(
-                                            id = entry.id,
-                                            name = entry.name(localeLanguage),
-                                            details = if (inWorkout) {
-                                                stringResource(Res.string.picker_in_workout)
+                        when {
+                            state.pickerForWorkout -> {
+                                val workout = currentWorkout?.takeIf { it.id == state.workoutId }
+                                if (workout != null) {
+                                    val selected = workoutSelectedIds(workout)
+                                    PickerHost(
+                                        owner = PickerOwner.RunningWorkout(
+                                            workout = workout,
+                                            selected = selected,
+                                            fromEdit = state.pickerForEditWorkout,
+                                        ),
+                                        state = state,
+                                        library = library,
+                                        language = localeLanguage,
+                                        onToggle = { exerciseId ->
+                                            if (exerciseId in selected) {
+                                                removeWorkoutExercise(exerciseId)
                                             } else {
-                                                catalogDetails(entry, state.query, localeLanguage)
-                                            },
-                                            move = figureMove(entry.move),
-                                            chosen = false,
-                                            activityGroup = entry.activityGroup,
-                                        )
-                                    },
-                                    chosenCount = 0,
-                                )
-                                PickerScreen(
-                                    state = pickerState,
-                                    onBack = state::back,
-                                    onQuery = { state.query = it },
-                                    onSection = state::chooseSection,
-                                    onGroup = { state.group = it },
-                                    onOpen = { exerciseId ->
-                                        focusManager.clearFocus()
-                                        state.openCard(exerciseId)
-                                    },
-                                    onToggle = { exerciseId ->
-                                        focusManager.clearFocus()
-                                        chooseFromPastPicker(exerciseId)
-                                    },
-                                    onCreateOwn = {
-                                        focusManager.clearFocus()
-                                        state.openOwn()
-                                    },
-                                )
-                            }
-                        } else if (state.pickerForProgram) {
-                            if (program != null) {
-                                val pickerState = PickerState(
-                                    backTitle = program.name,
-                                    purpose = stringResource(Res.string.picker_for_program, program.name),
-                                    query = state.query,
-                                    section = state.section,
-                                    group = state.group,
-                                    items = ids.mapNotNull { id ->
-                                        val entry = library.byId(id) ?: return@mapNotNull null
-                                        PickerItem(
-                                            id = entry.id,
-                                            name = entry.name(localeLanguage),
-                                            details = catalogDetails(entry, state.query, localeLanguage),
-                                            move = figureMove(entry.move),
-                                            chosen = program.items.any { it.exerciseId == entry.id },
-                                            activityGroup = entry.activityGroup,
-                                        )
-                                    },
-                                    chosenCount = program.items.size,
-                                )
-                                PickerScreen(
-                                    state = pickerState,
-                                    onBack = state::back,
-                                    onQuery = { state.query = it },
-                                    onSection = state::chooseSection,
-                                    onGroup = { state.group = it },
-                                    onOpen = { exerciseId ->
-                                        focusManager.clearFocus()
-                                        state.openCard(exerciseId)
-                                    },
-                                    onToggle = { exerciseId ->
-                                        focusManager.clearFocus()
-                                        if (program.items.any { it.exerciseId == exerciseId }) {
-                                            removeItem(exerciseId)
-                                        } else {
-                                            val entry = library.byId(exerciseId)
-                                            if (entry != null) {
-                                                state.openSheet(
-                                                    draft = newItemDraft(
-                                                        exerciseId = exerciseId,
-                                                        kind = itemKind(entry.section, entry.kind),
-                                                        settings = appSettings,
-                                                        decimalSeparator = separator,
-                                                    ),
-                                                    isNew = true,
-                                                )
+                                                val entry = library.byId(exerciseId)
+                                                if (entry != null) {
+                                                    state.openSheet(
+                                                        draft = newItemDraft(
+                                                            exerciseId = exerciseId,
+                                                            kind = itemKind(entry.section, entry.kind),
+                                                            settings = appSettings,
+                                                            decimalSeparator = separator,
+                                                        ),
+                                                        isNew = true,
+                                                    )
+                                                }
                                             }
+                                        },
+                                        covered = state.sheet != null,
+                                    )
+                                }
+                            }
+                            state.pickerForPast -> {
+                                val finished = summaryValue.value?.takeIf { it.id == summaryId }
+                                if (finished != null) {
+                                    PickerHost(
+                                        owner = PickerOwner.PastWorkout(finished),
+                                        state = state,
+                                        library = library,
+                                        language = localeLanguage,
+                                        onToggle = { exerciseId ->
+                                            chooseFromPastPicker(exerciseId)
+                                        },
+                                        covered = false,
+                                    )
+                                }
+                            }
+                            state.pickerForProgram -> {
+                                if (program != null) {
+                                    PickerHost(
+                                        owner = PickerOwner.SavedProgram(program),
+                                        state = state,
+                                        library = library,
+                                        language = localeLanguage,
+                                        onToggle = { exerciseId ->
+                                            if (program.items.any { it.exerciseId == exerciseId }) {
+                                                removeItem(exerciseId)
+                                            } else {
+                                                val entry = library.byId(exerciseId)
+                                                if (entry != null) {
+                                                    state.openSheet(
+                                                        draft = newItemDraft(
+                                                            exerciseId = exerciseId,
+                                                            kind = itemKind(entry.section, entry.kind),
+                                                            settings = appSettings,
+                                                            decimalSeparator = separator,
+                                                        ),
+                                                        isNew = true,
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        covered = state.sheet != null,
+                                    )
+                                }
+                            }
+                            else -> {
+                                val editing = state.screens.dropLast(1).lastOrNull() ==
+                                    AppScreen.EditProgram
+                                val savedName = program?.name ?: ""
+                                val draftName = state.name.ifBlank { savedName }
+                                PickerHost(
+                                    owner = PickerOwner.DraftProgram(
+                                        name = draftName,
+                                        chosen = state.items.map { it.exerciseId },
+                                        editing = editing,
+                                    ),
+                                    state = state,
+                                    library = library,
+                                    language = localeLanguage,
+                                    onToggle = { exerciseId ->
+                                        library.byId(exerciseId)?.let {
+                                            state.toggle(it, appSettings, separator)
                                         }
                                     },
-                                    onCreateOwn = {
-                                        focusManager.clearFocus()
-                                        state.openOwn()
-                                    },
-                                    modifier = Modifier.hiddenWhen(state.sheet != null),
+                                    covered = state.sheet != null,
                                 )
                             }
-                        } else {
-                            val editing = state.screens.dropLast(1).lastOrNull() == AppScreen.EditProgram
-                            val savedName = program?.name ?: ""
-                            val draftName = state.name.ifBlank { savedName }
-                            val pickerState = PickerState(
-                                backTitle = if (editing) {
-                                    stringResource(Res.string.edit_program)
-                                } else {
-                                    stringResource(Res.string.new_program)
-                                },
-                                purpose = if (editing) {
-                                    stringResource(Res.string.picker_for_program, draftName)
-                                } else {
-                                    stringResource(Res.string.picker_for_new_program)
-                                },
-                                query = state.query,
-                                section = state.section,
-                                group = state.group,
-                                items = ids.mapNotNull { id ->
-                                    val entry = library.byId(id) ?: return@mapNotNull null
-                                    PickerItem(
-                                        id = entry.id,
-                                        name = entry.name(localeLanguage),
-                                        details = catalogDetails(entry, state.query, localeLanguage),
-                                        move = figureMove(entry.move),
-                                        chosen = state.items.any { it.exerciseId == entry.id },
-                                        activityGroup = entry.activityGroup,
-                                    )
-                                },
-                                chosenCount = state.items.size,
-                            )
-                            PickerScreen(
-                                state = pickerState,
-                                onBack = state::back,
-                                onQuery = { state.query = it },
-                                onSection = state::chooseSection,
-                                onGroup = { state.group = it },
-                                onOpen = { exerciseId ->
-                                    focusManager.clearFocus()
-                                    state.openCard(exerciseId)
-                                },
-                                onToggle = { exerciseId ->
-                                    focusManager.clearFocus()
-                                    library.byId(exerciseId)?.let {
-                                        state.toggle(it, appSettings, separator)
-                                    }
-                                },
-                                onCreateOwn = {
-                                    focusManager.clearFocus()
-                                    state.openOwn()
-                                },
-                                modifier = Modifier.hiddenWhen(state.sheet != null),
-                            )
                         }
                     }
                 }
