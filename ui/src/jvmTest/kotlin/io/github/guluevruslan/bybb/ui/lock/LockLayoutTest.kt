@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.ui.lock
 
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsNode
@@ -13,7 +14,9 @@ import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import io.github.guluevruslan.bybb.ui.theme.LightBybbColors
 import java.util.Locale
+import org.jetbrains.skia.Bitmap
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -58,6 +61,39 @@ class LockLayoutTest {
     @Test
     fun openButtonIsFullyVisibleOnLowScreenWithLargeFont() {
         assertOpenButtonInsideScene(width = 320, height = 568, fontScale = 1.3f)
+    }
+
+    @Test
+    fun figureIsDrawnAboveTheTitleAtNormalSize() {
+        withLocale(ru) {
+            val textColor = LightBybbColors.text.toArgb()
+            val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+                BybbTheme(dark = false) {
+                    LockScreen(onOpen = {})
+                }
+            }
+            try {
+                scene.frame(FRAME_NANO)
+                val title = scene.nodes().firstOrNull { it.text() == "bybb" }
+                    ?: error("The 'bybb' title was not found")
+                val titleTop = title.boundsInRoot.top
+                val image = scene.frame(FRAME_NANO)
+                var figurePixels = 0
+                Bitmap.makeFromImage(image).use { bitmap ->
+                    for (y in 0 until titleTop.toInt().coerceAtLeast(0)) {
+                        for (x in 0 until bitmap.width) {
+                            if (bitmap.getColor(x, y) == textColor) figurePixels += 1
+                        }
+                    }
+                }
+                assertTrue(
+                    figurePixels > 0,
+                    "The figure has no pixels above the 'bybb' title (top=$titleTop)",
+                )
+            } finally {
+                scene.closeFrames()
+            }
+        }
     }
 
     private fun ImageComposeScene.nodes(): List<SemanticsNode> {
