@@ -3,7 +3,6 @@ package io.github.guluevruslan.bybb.ui.intake
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
-import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.IntakeMark
 import io.github.guluevruslan.bybb.core.intake.IntakePlan
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
@@ -43,7 +42,6 @@ class IntakeMappingTest {
     ) = IntakeItem(
         id = id,
         name = name,
-        kind = IntakeKind.SUPPLEMENT,
         unit = unit,
         meal = meal,
         plans = plans,
@@ -119,33 +117,6 @@ class IntakeMappingTest {
         assertEquals("1", stepIntakeAmount("", DoseUnit.DROP, 1, "ru"))
         assertEquals("0,5", stepIntakeAmount("", DoseUnit.G, 1, "ru"))
         assertEquals("0,5", stepIntakeAmount("", DoseUnit.ML, 1, "ru"))
-    }
-
-    @Test
-    fun pillOfPackAndEmptyPill() {
-        val pack = IntakeRepeat.Pack(21, 7, 0)
-        val active = item(
-            id = "p1",
-            name = "Таблетки",
-            unit = DoseUnit.TABLET,
-            plans = listOf(plan(start = LocalDate(2026, 12, 13), repeat = pack)),
-        )
-        val view = intakeDayView(listOf(active), emptyList(), today, today, "ru")
-        assertEquals("Таблетка 12 из 28", view.groups.single().rows.single().subtitle)
-
-        val emptyItem = item(
-            id = "p2",
-            name = "Таблетки",
-            unit = DoseUnit.TABLET,
-            plans = listOf(plan(start = LocalDate(2026, 12, 1), repeat = pack)),
-        )
-        val emptyView = intakeDayView(listOf(emptyItem), emptyList(), today, today, "ru")
-        assertEquals("Таблетка 24 из 28, пустая", emptyView.groups.single().rows.single().subtitle)
-
-        val english = intakeDayView(listOf(active), emptyList(), today, today, "en")
-        assertEquals("Pill 12 of 28", english.groups.single().rows.single().subtitle)
-        val englishEmpty = intakeDayView(listOf(emptyItem), emptyList(), today, today, "en")
-        assertEquals("Pill 24 of 28, empty", englishEmpty.groups.single().rows.single().subtitle)
     }
 
     @Test
@@ -368,7 +339,7 @@ class IntakeMappingTest {
     }
 
     @Test
-    fun sheetViewShowsDoseOrPillAndValidity() {
+    fun sheetViewShowsDoseAndValidity() {
         val tablet = item(
             id = "i1",
             name = "Железо",
@@ -385,7 +356,6 @@ class IntakeMappingTest {
         val view = assertNotNull(intakeSheetView(draft, listOf(tablet), emptyList(), today, "ru"))
         assertEquals("Железо", view.name)
         assertEquals("Сегодня, 08:00", view.whenText)
-        assertTrue(view.showDose)
         assertTrue(view.amountValid)
         assertEquals("10:15", view.timeText)
         assertTrue(view.showTime)
@@ -396,25 +366,6 @@ class IntakeMappingTest {
             intakeSheetView(draft.copy(amount = "0"), listOf(tablet), emptyList(), today, "ru"),
         )
         assertFalse(invalid.amountValid)
-
-        val pack = item(
-            id = "p1",
-            name = "Таблетки",
-            unit = DoseUnit.TABLET,
-            plans = listOf(plan(start = LocalDate(2026, 12, 13), repeat = IntakeRepeat.Pack(21, 7, 0))),
-        )
-        val pillDraft = IntakeSheetDraft(
-            itemId = "p1",
-            day = today,
-            time = LocalTime(8, 0),
-            amount = "",
-            takenAt = LocalTime(8, 0),
-        )
-        val pillView = assertNotNull(intakeSheetView(pillDraft, listOf(pack), emptyList(), today, "ru"))
-        assertFalse(pillView.showDose)
-        assertTrue(pillView.amountValid)
-        assertNotNull(pillView.pill)
-        assertEquals(28, pillView.pill?.total)
 
         val marked = listOf(
             IntakeRecord("i1", today, LocalTime(8, 0), IntakeStatus.TAKEN, 1000, LocalTime(8, 12)),

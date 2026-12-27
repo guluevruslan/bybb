@@ -40,17 +40,14 @@ import io.github.guluevruslan.bybb.ui.components.SearchField
 import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.food.SectionHeading
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
-import io.github.guluevruslan.bybb.ui.generated.resources.intake_add_medicine
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_add_supplement
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_add_title
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_already_in_list
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_common_title
-import io.github.guluevruslan.bybb.ui.generated.resources.intake_contraceptive_hint
-import io.github.guluevruslan.bybb.ui.generated.resources.intake_kind_contraceptive
-import io.github.guluevruslan.bybb.ui.generated.resources.intake_kind_medicine
-import io.github.guluevruslan.bybb.ui.generated.resources.intake_medicine_hint
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_kind_own
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_nothing_ready
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_open_item
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_own_hint
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_supplements
 import io.github.guluevruslan.bybb.ui.generated.resources.name
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -67,12 +64,9 @@ internal fun IntakeAddScreen(
     language: String,
     onBack: () -> Unit,
     onQuery: (String) -> Unit,
-    onMedicine: () -> Unit,
-    onContraceptive: () -> Unit,
+    onOwn: (String) -> Unit,
     onCommon: (CommonSupplement) -> Unit,
     onUsed: (IntakeItem) -> Unit,
-    onAddSupplement: (String) -> Unit,
-    onAddMedicine: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
@@ -135,10 +129,7 @@ internal fun IntakeAddScreen(
                     description = stringResource(Res.string.name),
                 )
                 if (trimmed.isEmpty()) {
-                    AddKindCard(
-                        onMedicine = onMedicine,
-                        onContraceptive = onContraceptive,
-                    )
+                    AddOwnCard(onOwn = { onOwn("") })
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -200,12 +191,7 @@ internal fun IntakeAddScreen(
                         TextAction(
                             text = stringResource(Res.string.intake_add_supplement, trimmed),
                             icon = BybbIconKind.PLUS,
-                            onClick = { onAddSupplement(trimmed) },
-                        )
-                        TextAction(
-                            text = stringResource(Res.string.intake_add_medicine, trimmed),
-                            icon = BybbIconKind.PLUS,
-                            onClick = { onAddMedicine(trimmed) },
+                            onClick = { onOwn(trimmed) },
                         )
                     }
                 }
@@ -215,10 +201,7 @@ internal fun IntakeAddScreen(
 }
 
 @Composable
-private fun AddKindCard(
-    onMedicine: () -> Unit,
-    onContraceptive: () -> Unit,
-) {
+private fun AddOwnCard(onOwn: () -> Unit) {
     val colors = BybbTheme.colors
     Column(
         modifier = Modifier
@@ -228,15 +211,9 @@ private fun AddKindCard(
     ) {
         KindRow(
             icon = BybbIconKind.PLUS,
-            title = stringResource(Res.string.intake_kind_medicine),
-            subtitle = stringResource(Res.string.intake_medicine_hint),
-            onClick = onMedicine,
-        )
-        KindRow(
-            icon = BybbIconKind.CALENDAR,
-            title = stringResource(Res.string.intake_kind_contraceptive),
-            subtitle = stringResource(Res.string.intake_contraceptive_hint),
-            onClick = onContraceptive,
+            title = stringResource(Res.string.intake_kind_own),
+            subtitle = stringResource(Res.string.intake_own_hint),
+            onClick = onOwn,
         )
     }
 }

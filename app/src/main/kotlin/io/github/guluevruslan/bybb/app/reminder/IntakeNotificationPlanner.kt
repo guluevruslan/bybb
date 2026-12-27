@@ -38,7 +38,6 @@ data class IntakeLineText(
     val unit: DoseUnit,
     val quantity: Int,
     val meal: MealRelation,
-    val emptyPill: Boolean,
 )
 
 /** Everything the notification builder needs for one slot. */
@@ -60,7 +59,7 @@ data class IntakeRefresh(
 )
 
 /** Which course notice a notification shows. */
-enum class IntakeCourseTitle { LAST_DAY, PACK_STARTS }
+enum class IntakeCourseTitle { LAST_DAY, RESUMES }
 
 /** The inputs of a course notification. */
 data class IntakeCourseNotification(
@@ -212,7 +211,7 @@ object IntakeNotificationPlanner {
             if (known != null && !unchanged(known, notice.item)) return@mapNotNull null
             val kind = when (notice) {
                 is CourseNotice.LastDay -> IntakeCourseTitle.LAST_DAY
-                is CourseNotice.PackStarts -> IntakeCourseTitle.PACK_STARTS
+                is CourseNotice.Resumes -> IntakeCourseTitle.RESUMES
             }
             IntakeCourseNotification(
                 itemId = notice.item.id,
@@ -306,7 +305,6 @@ object IntakeNotificationPlanner {
         unit = line.item.unit,
         quantity = pluralQuantity(line.amountMilli),
         meal = line.item.meal,
-        emptyPill = line.pill?.empty == true,
     )
 
     private fun slotUnmarkedLines(

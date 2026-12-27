@@ -18,7 +18,6 @@ class IntakeRecordTest {
     private fun item(id: String, times: List<IntakeTime> = listOf(morning, evening)) = IntakeItem(
         id = id,
         name = id,
-        kind = IntakeKind.SUPPLEMENT,
         unit = DoseUnit.TABLET,
         meal = MealRelation.ANY,
         plans = listOf(
@@ -27,7 +26,7 @@ class IntakeRecordTest {
     )
 
     private fun line(item: IntakeItem, mark: IntakeMark) =
-        IntakeLine(item, LocalTime(8, 0), 1000, mark, null, null)
+        IntakeLine(item, LocalTime(8, 0), 1000, mark, null)
 
     @Test
     fun recordValidation() {
@@ -153,21 +152,5 @@ class IntakeRecordTest {
 
         val takenAndUnmarked = listOf(line(a, IntakeMark.TAKEN), line(a, IntakeMark.UNMARKED))
         assertEquals(DayResult.NOT_ALL, dayResult(takenAndUnmarked, day.minus(DatePeriod(days = 1)), today))
-    }
-
-    @Test
-    fun intakeDayKeepsPillOfPack() {
-        val packItem = IntakeItem(
-            id = "p",
-            name = "P",
-            kind = IntakeKind.CONTRACEPTIVE,
-            unit = DoseUnit.TABLET,
-            meal = MealRelation.ANY,
-            plans = listOf(
-                IntakePlan(day, day, IntakeRepeat.Pack.P21_7_EMPTY, CourseEnd.Never, listOf(morning)),
-            ),
-        )
-        val lines = intakeDay(listOf(packItem), emptyList(), day, today)
-        assertEquals(PillOfPack(1, 28, false), lines.single().pill)
     }
 }

@@ -8,7 +8,6 @@ import io.github.guluevruslan.bybb.core.intake.DayResult
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
 import io.github.guluevruslan.bybb.core.intake.IntakeMark
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
-import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
 import io.github.guluevruslan.bybb.core.intake.courseDay
 import io.github.guluevruslan.bybb.core.intake.dayResult
 import io.github.guluevruslan.bybb.core.intake.intakeDay
@@ -99,7 +98,7 @@ fun intakeItemCardView(
     }
     val plan = item.planOn(today) ?: item.plans.first()
     val repeat = plan.repeat
-    if (plan.end != CourseEnd.Never && repeat !is IntakeRepeat.Pack) {
+    if (plan.end != CourseEnd.Never) {
         val progress = item.courseDay(today)
         val total = progress?.total
         val last = plan.end.lastDay(plan.start)
@@ -120,17 +119,6 @@ fun intakeItemCardView(
     val start = formatLongDate(plan.start, language)
     val big = if (ru) "с $start" else "since $start"
     val heading = if (ru) "Принимаете" else "Taking"
-    if (repeat is IntakeRepeat.Pack) {
-        val packText = intakePackSummary(repeat, language)
-        val pill = (phase as? DayPhase.Active)?.pill
-        val line = if (pill != null) "$packText. ${pillText(pill, language)}" else packText
-        return IntakeItemCardView(
-            heading = heading,
-            big = big,
-            progress = null,
-            lines = listOf(line),
-        )
-    }
     val repeatText = intakeListRepeatText(repeat, language)
     return IntakeItemCardView(
         heading = heading,

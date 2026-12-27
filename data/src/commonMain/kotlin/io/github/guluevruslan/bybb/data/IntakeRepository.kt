@@ -50,7 +50,6 @@ class IntakeRepository(
         val entity = IntakeItemEntity(
             id = id,
             name = cleanName(item.name),
-            kind = item.kind.name,
             unit = item.unit.name,
             meal = item.meal.name,
             finishedOn = item.finishedOn?.toEpochDays()?.toInt(),

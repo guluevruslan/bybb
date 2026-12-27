@@ -4,9 +4,6 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
-/** What the person takes. */
-enum class IntakeKind { SUPPLEMENT, MEDICINE, CONTRACEPTIVE }
-
 /** The unit of a dose. */
 enum class DoseUnit { CAPSULE, TABLET, MG, G, ML, DROP, IU }
 
@@ -46,25 +43,6 @@ sealed interface IntakeRepeat {
         init {
             require(on in 1..365) { "on must be between 1 and 365, was $on" }
             require(off in 1..365) { "off must be between 1 and 365, was $off" }
-        }
-    }
-
-    /**
-     * A pack of contraceptive pills: [active] active pills, [empty] empty pills and
-     * [off] days without pills. One cycle is their sum in days.
-     */
-    data class Pack(val active: Int, val empty: Int, val off: Int) : IntakeRepeat {
-        init {
-            require(active in 1..120) { "active must be between 1 and 120, was $active" }
-            require(empty in 0..28) { "empty must be between 0 and 28, was $empty" }
-            require(off in 0..28) { "off must be between 0 and 28, was $off" }
-        }
-
-        companion object {
-            val P21_7_OFF = Pack(21, 0, 7)
-            val P21_7_EMPTY = Pack(21, 7, 0)
-            val P24_4_EMPTY = Pack(24, 4, 0)
-            val P28 = Pack(28, 0, 0)
         }
     }
 }
@@ -115,7 +93,7 @@ data class IntakePause(val from: LocalDate, val to: LocalDate? = null) {
 }
 
 /**
- * A supplement, medicine or contraceptive pill.
+ * A supplement or vitamin.
  *
  * [plans] are sorted by [IntakePlan.from] and have different [IntakePlan.from] values.
  * [finishedOn] is the first day without intakes.
@@ -123,7 +101,6 @@ data class IntakePause(val from: LocalDate, val to: LocalDate? = null) {
 data class IntakeItem(
     val id: String,
     val name: String,
-    val kind: IntakeKind,
     val unit: DoseUnit,
     val meal: MealRelation,
     val plans: List<IntakePlan>,

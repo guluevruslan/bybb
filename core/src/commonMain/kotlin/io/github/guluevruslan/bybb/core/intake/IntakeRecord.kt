@@ -38,7 +38,6 @@ data class IntakeLine(
     val amountMilli: Int,
     val mark: IntakeMark,
     val takenAt: LocalTime?,
-    val pill: PillOfPack?,
 )
 
 private class Positioned(val index: Int, val line: IntakeLine)
@@ -63,7 +62,6 @@ fun intakeDay(
     for ((index, item) in items.withIndex()) {
         val itemRecords = byItem[item.id].orEmpty()
         val phase = item.phaseOn(day)
-        val pill = (phase as? DayPhase.Active)?.pill
         val planned = if (phase is DayPhase.Active) item.planOn(day)?.times.orEmpty() else emptyList()
         val plannedTimes = mutableSetOf<LocalTime>()
         for (plannedTime in planned) {
@@ -76,7 +74,6 @@ fun intakeDay(
                     amountMilli = record.amountMilli,
                     mark = markOf(record.status),
                     takenAt = record.takenAt,
-                    pill = pill,
                 )
             } else {
                 IntakeLine(
@@ -85,7 +82,6 @@ fun intakeDay(
                     amountMilli = plannedTime.amountMilli,
                     mark = if (day < today) IntakeMark.UNMARKED else IntakeMark.WAITING,
                     takenAt = null,
-                    pill = pill,
                 )
             }
             lines.add(Positioned(index, line))
@@ -101,7 +97,6 @@ fun intakeDay(
                         amountMilli = record.amountMilli,
                         mark = markOf(record.status),
                         takenAt = record.takenAt,
-                        pill = pill,
                     ),
                 ),
             )

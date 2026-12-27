@@ -184,15 +184,15 @@ class BackupRepositoryTest {
                     "VALUES ('ml1', 'Backup Meals', 'Breakfast\nLunch', 0)",
             )
             conn.exec(
-                "INSERT INTO intake_item (id, name, kind, unit, meal, finished_on, position, remind, " +
+                "INSERT INTO intake_item (id, name, unit, meal, finished_on, position, remind, " +
                     "remind_every, remind_mode, night_repeats, show_name) " +
-                    "VALUES ('in1', 'Backup Supplement', 'SUPPLEMENT', 'TABLET', 'ANY', NULL, 0, 1, " +
+                    "VALUES ('in1', 'Backup Supplement', 'TABLET', 'ANY', NULL, 0, 1, " +
                     "480, 'REPEAT', 0, 1)",
             )
             conn.exec(
                 "INSERT INTO intake_plan (item_id, from_day, start_day, repeat_kind, weekdays, " +
-                    "repeat_a, repeat_b, repeat_c, repeat_unit, end_kind, end_count, end_unit, end_day) " +
-                    "VALUES ('in1', 20500, 20500, 'EVERY_DAY', 0, 0, 0, 0, NULL, 'NEVER', NULL, NULL, NULL)",
+                    "repeat_a, repeat_b, repeat_unit, end_kind, end_count, end_unit, end_day) " +
+                    "VALUES ('in1', 20500, 20500, 'EVERY_DAY', 0, 0, 0, NULL, 'NEVER', NULL, NULL, NULL)",
             )
             conn.exec(
                 "INSERT INTO intake_time (item_id, from_day, minutes, amount) " +

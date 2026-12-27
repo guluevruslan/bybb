@@ -671,7 +671,6 @@ class DatabaseTest {
                 IntakeItemEntity(
                     id = "i1",
                     name = "Magnesium",
-                    kind = "SUPPLEMENT",
                     unit = "TABLET",
                     meal = "ANY",
                     position = 0,
@@ -690,7 +689,6 @@ class DatabaseTest {
                         weekdays = 0,
                         repeatA = 0,
                         repeatB = 0,
-                        repeatC = 0,
                         repeatUnit = null,
                         endKind = "NEVER",
                         endCount = null,

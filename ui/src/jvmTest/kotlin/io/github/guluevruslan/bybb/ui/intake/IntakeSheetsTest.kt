@@ -4,7 +4,6 @@ import androidx.compose.runtime.saveable.SaverScope
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
-import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.IntakePlan
 import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
@@ -29,7 +28,7 @@ class IntakeSheetsTest {
     private fun stateWithEditor(): IntakeState {
         val state = IntakeState()
         state.openAdd()
-        state.openEditor(newIntakeDraft(IntakeKind.SUPPLEMENT, "Омега-3", today))
+        state.openEditor(newIntakeDraft("Омега-3", today))
         return state
     }
 
@@ -243,7 +242,6 @@ class IntakeSheetsTest {
         val item = IntakeItem(
             id = "i1",
             name = "Омега-3",
-            kind = IntakeKind.SUPPLEMENT,
             unit = DoseUnit.CAPSULE,
             meal = MealRelation.ANY,
             plans = listOf(

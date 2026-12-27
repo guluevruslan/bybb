@@ -4,7 +4,6 @@ import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DayPhase
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
-import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.IntakePlan
 import io.github.guluevruslan.bybb.core.intake.IntakeReminder
 import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
@@ -38,7 +37,6 @@ data class DraftTime(
  */
 data class IntakeDraft(
     val itemId: String?,
-    val kind: IntakeKind,
     val name: String,
     val unit: DoseUnit,
     val times: List<DraftTime>,
@@ -49,12 +47,6 @@ data class IntakeDraft(
     val initial: IntakeDraft? = null,
     val editedTimes: Set<Int> = emptySet(),
     val restartOnSave: Boolean = false,
-    val packScheme: PackScheme? = null,
-    val packActive: String = "21",
-    val packEmpty: String = "0",
-    val packOff: String = "0",
-    val packMode: PackMode = PackMode.STARTING,
-    val packPill: String = "1",
     val reminder: IntakeReminder = IntakeReminder(),
 ) {
     /** True when something differs from the copy taken when the editor was opened. */
@@ -86,20 +78,17 @@ fun startingDose(unit: DoseUnit): String = when (unit) {
     DoseUnit.G -> "5"
 }
 
-/** The unit of a new item: from the common list, otherwise a capsule or a tablet. */
-fun defaultUnit(kind: IntakeKind): DoseUnit =
-    if (kind == IntakeKind.MEDICINE) DoseUnit.TABLET else DoseUnit.CAPSULE
+/** The unit of a new item: a capsule. */
+val DEFAULT_INTAKE_UNIT: DoseUnit = DoseUnit.CAPSULE
 
 /** A new draft with one time at 08:00 and the starting dose of [unit]. */
 fun newIntakeDraft(
-    kind: IntakeKind,
     name: String,
     today: LocalDate,
-    unit: DoseUnit = defaultUnit(kind),
+    unit: DoseUnit = DEFAULT_INTAKE_UNIT,
 ): IntakeDraft {
     val base = IntakeDraft(
         itemId = null,
-        kind = kind,
         name = name.take(INTAKE_NAME_LIMIT),
         unit = unit,
         times = listOf(DraftTime(id = 1, time = LocalTime(8, 0), amount = startingDose(unit))),
@@ -123,7 +112,6 @@ fun intakeDraftFromItem(item: IntakeItem, today: LocalDate, language: String): I
     }
     val base = IntakeDraft(
         itemId = item.id,
-        kind = item.kind,
         name = item.name,
         unit = item.unit,
         times = times,
@@ -260,7 +248,6 @@ fun toItem(draft: IntakeDraft, stored: IntakeItem?, today: LocalDate): IntakeIte
         return IntakeItem(
             id = draft.itemId.orEmpty(),
             name = name,
-            kind = draft.kind,
             unit = draft.unit,
             meal = draft.meal,
             plans = listOf(plan),
@@ -343,15 +330,6 @@ fun repeatText(repeat: IntakeRepeat, language: String): String {
         } else {
             "${enPeriod(repeat.on, repeat.unit)} on, ${repeat.off} off"
         }
-        is IntakeRepeat.Pack -> {
-            val active = ruPeriod(repeat.active, PeriodUnit.DAY)
-            val enActive = enPeriod(repeat.active, PeriodUnit.DAY)
-            when {
-                repeat.off > 0 -> if (ru) "$active через ${repeat.off}" else "$enActive on, ${repeat.off} off"
-                repeat.empty > 0 -> if (ru) "$active + ${repeat.empty} пустых" else "$enActive + ${repeat.empty} empty"
-                else -> if (ru) active else enActive
-            }
-        }
     }
 }
 
@@ -396,7 +374,6 @@ fun encodeRepeat(repeat: IntakeRepeat): String = when (repeat) {
         "WEEKDAYS:" + orderedWeekdays(repeat.days).joinToString(",") { it.ordinal.toString() }
     is IntakeRepeat.EveryDays -> "EVERY_DAYS:${repeat.n}"
     is IntakeRepeat.Breaks -> "BREAKS:${repeat.on}:${repeat.off}:${repeat.unit.name}"
-    is IntakeRepeat.Pack -> "PACK:${repeat.active}:${repeat.empty}:${repeat.off}"
 }
 
 /** Reads a repeat written by [encodeRepeat]; an unknown value gives every day. */
@@ -420,11 +397,6 @@ fun decodeRepeat(text: String): IntakeRepeat {
                 on = parts[1].toInt(),
                 off = parts[2].toInt(),
                 unit = PeriodUnit.valueOf(parts[3]),
-            )
-            "PACK" -> IntakeRepeat.Pack(
-                active = parts[1].toInt(),
-                empty = parts[2].toInt(),
-                off = parts[3].toInt(),
             )
             else -> IntakeRepeat.EveryDay
         }
@@ -455,10 +427,7 @@ fun decodeCourseEnd(text: String): CourseEnd? {
 fun usedIntakeItems(items: List<IntakeItem>, query: String): List<IntakeItem> {
     val queryWords = intakeWords(query)
     if (queryWords.isEmpty()) return emptyList()
-    return items.filter { item ->
-        (item.kind == IntakeKind.SUPPLEMENT || item.kind == IntakeKind.MEDICINE) &&
-            intakeNameMatches(item.name, queryWords)
-    }
+    return items.filter { item -> intakeNameMatches(item.name, queryWords) }
 }
 
 internal fun intakeNameMatches(name: String, queryWords: List<String>): Boolean {

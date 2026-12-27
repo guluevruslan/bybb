@@ -21,7 +21,6 @@ import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
-import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.IntakePause
 import io.github.guluevruslan.bybb.core.intake.IntakePlan
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
@@ -101,7 +100,6 @@ class IntakeAppTest {
     ) = IntakeItem(
         id = id,
         name = name,
-        kind = IntakeKind.SUPPLEMENT,
         unit = unit,
         meal = meal,
         plans = plans,
@@ -365,9 +363,9 @@ class IntakeAppTest {
             waitForContent()
             clock.settle(scene)
             clickTab("Меню")
-            waitUntil { scene.hasClickableTextPrefix("БАДы и препараты") }
+            waitUntil { scene.hasClickableTextPrefix("БАДы и витамины") }
             clock.settle(scene)
-            clickRowPrefix("БАДы и препараты Список")
+            clickRowPrefix("БАДы и витамины Список")
             waitUntil { state.screen == AppScreen.Intakes }
             waitUntil { scene.nodes().any { it.role() == Role.Tab && it.text() == "Меню" } }
             clock.settle(scene)
@@ -554,7 +552,7 @@ class IntakeAppTest {
                 listOf("Home", "Home/Menu", "Home/Menu/Intakes", "Home/Menu/Intakes/History"),
                 h.state.screenPaths,
             )
-            h.clickNode(h.scene.backRow("БАДы и препараты"))
+            h.clickNode(h.scene.backRow("БАДы и витамины"))
             h.settle()
             h.waitUntil { h.state.screen == AppScreen.Intakes }
             assertEquals(AppScreen.Intakes, h.state.screen)
@@ -808,12 +806,12 @@ class IntakeAppTest {
             h.waitUntil { h.scene.hasText("Здесь будет ваш список приёмов") }
             assertTrue(
                 h.scene.nodes().any {
-                    it.text().startsWith("Добавьте витамины, лекарства или противозачаточные.")
+                    it.text().startsWith("Добавьте витамины и БАДы.")
                 },
             )
             assertTrue(
                 h.scene.nodes().any {
-                    it.text().startsWith("Приложение не советует препараты и дозы.")
+                    it.text().startsWith("Приложение не советует добавки и дозы.")
                 },
             )
             assertFalse(h.scene.nodes().any { it.description() == "Предыдущий день" })
@@ -823,7 +821,7 @@ class IntakeAppTest {
             h.settle()
             assertTrue(h.scene.hasText("Мой список"))
             assertTrue(h.scene.hasText("Здесь будет ваш список приёмов"))
-            h.clickNode(h.scene.backRow("БАДы и препараты"))
+            h.clickNode(h.scene.backRow("БАДы и витамины"))
             h.waitUntil { h.state.intake.page == IntakePage.DAY }
             h.settle()
             assertTrue(h.scene.hasText("Здесь будет ваш список приёмов"))
@@ -885,9 +883,9 @@ class IntakeAppTest {
             h.settle()
             h.state.openMenu()
             h.settle()
-            h.waitUntil { h.scene.hasClickableTextPrefix("БАДы и препараты") }
+            h.waitUntil { h.scene.hasClickableTextPrefix("БАДы и витамины") }
             h.settle()
-            h.clickRowPrefix("БАДы и препараты Список")
+            h.clickRowPrefix("БАДы и витамины Список")
             h.waitUntil { h.state.screen == AppScreen.Intakes }
             h.waitUntil { h.scene.nodes().any { it.role() == Role.Tab } }
             h.settle()
@@ -1024,7 +1022,7 @@ class IntakeAppTest {
             h.clickNode(h.scene.backRow("Мой список"))
             h.settle()
             h.waitUntil { h.state.intake.page == IntakePage.LIST }
-            h.clickNode(h.scene.backRow("БАДы и препараты"))
+            h.clickNode(h.scene.backRow("БАДы и витамины"))
             h.settle()
             h.waitUntil { h.state.intake.page == IntakePage.DAY }
         } finally {

@@ -4,7 +4,6 @@ import androidx.compose.runtime.saveable.SaverScope
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
-import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.IntakePlan
 import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
@@ -199,7 +198,6 @@ class IntakeStateTest {
     private fun storedItem(): IntakeItem = IntakeItem(
         id = "i1",
         name = "Железо",
-        kind = IntakeKind.SUPPLEMENT,
         unit = DoseUnit.TABLET,
         meal = MealRelation.ANY,
         plans = listOf(
@@ -234,12 +232,12 @@ class IntakeStateTest {
         assertTrue(state.canGoBack())
         state.changeAddQuery("омега")
 
-        state.openEditor(newIntakeDraft(IntakeKind.SUPPLEMENT, "Омега-3", today))
+        state.openEditor(newIntakeDraft("Омега-3", today))
         assertEquals(IntakePage.EDITOR, state.page)
         assertFalse(state.canLeaveByBar())
         assertTrue(state.canGoBack())
         // A second open keeps the current draft.
-        state.openEditor(newIntakeDraft(IntakeKind.MEDICINE, "Другое", today))
+        state.openEditor(newIntakeDraft("Другое", today))
         assertEquals("Омега-3", state.editor?.name)
 
         // A new draft without changes leaves the editor at once, the query is kept.
@@ -249,7 +247,7 @@ class IntakeStateTest {
         assertEquals("омега", state.addQuery)
 
         // Changes ask first; Back on the sheet stays; discard returns to the add page.
-        state.openEditor(newIntakeDraft(IntakeKind.SUPPLEMENT, "Омега-3", today))
+        state.openEditor(newIntakeDraft("Омега-3", today))
         state.changeEditorName("Омега-3 новая")
         assertTrue(state.back())
         assertTrue(state.editorAsk)
@@ -276,7 +274,7 @@ class IntakeStateTest {
     fun editorFinishReturnsToDayForNewAndBackForStored() {
         val state = IntakeState()
         state.openAdd()
-        state.openEditor(newIntakeDraft(IntakeKind.SUPPLEMENT, "Омега-3", today))
+        state.openEditor(newIntakeDraft("Омега-3", today))
         state.finishEditor()
         assertEquals(listOf(IntakePage.DAY), state.pages)
         assertNull(state.editor)
@@ -308,7 +306,7 @@ class IntakeStateTest {
     fun editorTimeSheetChecksDuplicatesAndRemoves() {
         val state = IntakeState()
         state.openAdd()
-        state.openEditor(newIntakeDraft(IntakeKind.SUPPLEMENT, "Омега-3", today))
+        state.openEditor(newIntakeDraft("Омега-3", today))
         assertEquals(1, state.editor?.times?.size)
         state.addEditorTime()
         val draft = assertNotNull(state.editor)
@@ -361,7 +359,7 @@ class IntakeStateTest {
         val state = IntakeState()
         state.openAdd()
         state.changeAddQuery("  вит ")
-        val draft = newIntakeDraft(IntakeKind.SUPPLEMENT, "Витамин D3", today)
+        val draft = newIntakeDraft("Витамин D3", today)
         val two = assertNotNull(addDraftTime(draft))
         val edited = changeDraftAmount(two, two.times.first().id, "2,5")
         val changed = changeIntakeUnit(edited, DoseUnit.MG)
@@ -406,7 +404,7 @@ class IntakeStateTest {
 
         val asking = IntakeState()
         asking.openAdd()
-        asking.openEditor(newIntakeDraft(IntakeKind.SUPPLEMENT, "Омега-3", today))
+        asking.openEditor(newIntakeDraft("Омега-3", today))
         asking.changeEditorName("Другое")
         asking.askEditorLeave()
         val restoredAsk = IntakeState.Saver.restore(savedValues(asking))
@@ -432,7 +430,7 @@ class IntakeStateTest {
         val state = IntakeState()
         state.openAdd()
         state.changeAddQuery("вит")
-        state.openEditor(newIntakeDraft(IntakeKind.SUPPLEMENT, "Витамин D3", today))
+        state.openEditor(newIntakeDraft("Витамин D3", today))
         val oldIntake = state.saveValues().take(2)
         val restored = IntakeState.restore(oldIntake)
         assertEquals(IntakePage.DAY, restored.page)
@@ -442,7 +440,7 @@ class IntakeStateTest {
         val app = AppState()
         app.openIntakes()
         app.intake.openAdd()
-        app.intake.openEditor(newIntakeDraft(IntakeKind.SUPPLEMENT, "Витамин D3", today))
+        app.intake.openEditor(newIntakeDraft("Витамин D3", today))
         val saved = with(AppState.Saver) {
             with(SaverScope { true }) { save(app) }
         }
@@ -464,7 +462,7 @@ class IntakeStateTest {
         assertFalse(state.intake.canLeaveByBar())
         state.openHistory()
         assertEquals(AppScreen.Intakes, state.screen)
-        state.intake.openEditor(newIntakeDraft(IntakeKind.SUPPLEMENT, "Омега-3", today))
+        state.intake.openEditor(newIntakeDraft("Омега-3", today))
         state.openMenu()
         assertEquals(AppScreen.Intakes, state.screen)
         state.intake.discardEditor()

@@ -38,7 +38,6 @@ class IntakeRemindersTest {
     ) = IntakeItem(
         id = id,
         name = id,
-        kind = IntakeKind.SUPPLEMENT,
         unit = DoseUnit.TABLET,
         meal = MealRelation.ANY,
         plans = listOf(
@@ -522,7 +521,7 @@ class IntakeRemindersTest {
     }
 
     @Test
-    fun pausedFinishedBreakHaveNoRemindersAndEmptyPillDoes() {
+    fun pausedFinishedAndBreakHaveNoReminders() {
         val time = LocalTime(8, 0)
         val at8 = instant(day0, time)
         val after = at8 - 1.minutes
@@ -599,20 +598,6 @@ class IntakeRemindersTest {
                 zone = utc,
             ),
         )
-
-        val pack = item(repeat = IntakeRepeat.Pack.P21_7_EMPTY)
-        val emptyDay = day0.plus(DatePeriod(days = 21))
-        val due = intakeRemindersDue(
-            items = listOf(pack),
-            records = emptyList(),
-            settings = IntakeReminderSettings(),
-            snoozes = emptyList(),
-            after = instant(emptyDay, time) - 1.minutes,
-            now = instant(emptyDay, time),
-            zone = utc,
-        )
-        assertEquals(1, due.single().lines.size)
-        assertEquals(PillOfPack(22, 28, empty = true), due.single().lines.single().pill)
     }
 
     @Test
@@ -859,8 +844,8 @@ class IntakeRemindersTest {
     }
 
     @Test
-    fun packStartWithBreakOnly() {
-        val withBreak = item(repeat = IntakeRepeat.Pack.P21_7_OFF)
+    fun resumeWithBreakOnly() {
+        val withBreak = item(repeat = IntakeRepeat.Breaks(21, 7, PeriodUnit.DAY))
         val day28 = day0.plus(DatePeriod(days = 28))
         val day56 = day0.plus(DatePeriod(days = 56))
         assertTrue(courseNotices(listOf(withBreak), IntakeReminderSettings(), day0).isEmpty())
@@ -872,27 +857,43 @@ class IntakeRemindersTest {
             ).isEmpty(),
         )
         assertEquals(
-            listOf(CourseNotice.PackStarts(withBreak, day28)),
+            listOf(CourseNotice.Resumes(withBreak, day28)),
             courseNotices(listOf(withBreak), IntakeReminderSettings(), day28),
         )
         assertEquals(
-            listOf(CourseNotice.PackStarts(withBreak, day56)),
+            listOf(CourseNotice.Resumes(withBreak, day56)),
             courseNotices(listOf(withBreak), IntakeReminderSettings(), day56),
         )
 
-        val noBreak = item(repeat = IntakeRepeat.Pack.P21_7_EMPTY)
-        assertTrue(courseNotices(listOf(noBreak), IntakeReminderSettings(), day28).isEmpty())
-        val p28 = item(repeat = IntakeRepeat.Pack.P28)
-        assertTrue(courseNotices(listOf(p28), IntakeReminderSettings(), day28).isEmpty())
+        val everyDay = item()
+        assertTrue(courseNotices(listOf(everyDay), IntakeReminderSettings(), day28).isEmpty())
+    }
+
+    @Test
+    fun lastDayWinsOverResumeOnTheSameDay() {
+        val start = day0
+        val last = start.plus(DatePeriod(days = 28))
+        val item = item(
+            repeat = IntakeRepeat.Breaks(21, 7, PeriodUnit.DAY),
+            end = CourseEnd.Until(last),
+        )
+        assertEquals(
+            listOf(CourseNotice.LastDay(item)),
+            courseNotices(listOf(item), IntakeReminderSettings(), last),
+        )
+        assertEquals(
+            listOf(CourseNotice.LastDay(item)),
+            noticesFor(IntakeSlot(last, LocalTime(8, 0)), listOf(item), IntakeReminderSettings()),
+        )
     }
 
     @Test
     fun noticesFireAtFirstTimeOfDay() {
-        val withBreak = item(times = listOf(t(8), t(20)), repeat = IntakeRepeat.Pack.P21_7_OFF)
+        val withBreak = item(times = listOf(t(8), t(20)), repeat = IntakeRepeat.Breaks(21, 7, PeriodUnit.DAY))
         val day28 = day0.plus(DatePeriod(days = 28))
         val settings = IntakeReminderSettings()
         assertEquals(
-            listOf(CourseNotice.PackStarts(withBreak, day28)),
+            listOf(CourseNotice.Resumes(withBreak, day28)),
             noticesFor(IntakeSlot(day28, LocalTime(8, 0)), listOf(withBreak), settings),
         )
         assertTrue(
@@ -904,7 +905,7 @@ class IntakeRemindersTest {
         )
         val off = item(
             times = listOf(t(8), t(20)),
-            repeat = IntakeRepeat.Pack.P21_7_OFF,
+            repeat = IntakeRepeat.Breaks(21, 7, PeriodUnit.DAY),
             reminder = IntakeReminder(on = false),
         )
         assertTrue(
@@ -913,7 +914,7 @@ class IntakeRemindersTest {
 
         val at = instant(day28, LocalTime(8, 0))
         assertEquals(
-            listOf(at to CourseNotice.PackStarts(withBreak, day28)),
+            listOf(at to CourseNotice.Resumes(withBreak, day28)),
             courseNoticesDue(listOf(withBreak), settings, at - 1.minutes, at, utc),
         )
         assertEquals(
@@ -935,6 +936,122 @@ class IntakeRemindersTest {
                 settings,
                 instant(day0, LocalTime(12, 0)),
                 utc,
+            ),
+        )
+    }
+
+    @Test
+    fun nextCourseNoticeFindsResumeFarAheadInDaysWeeksAndMonths() {
+        val settings = IntakeReminderSettings()
+        val start = LocalDate(2026, 1, 5)
+        val dayItem = item(
+            from = LocalDate(2025, 12, 1),
+            start = start,
+            repeat = IntakeRepeat.Breaks(21, 7, PeriodUnit.DAY),
+        )
+        // Cycle: 28 days; the resume after 2026-01-05 is 2026-02-02.
+        assertEquals(
+            LocalDate(2026, 2, 2),
+            dayItem.nextIntakeDay(LocalDate(2026, 1, 26)),
+        )
+        assertEquals(
+            instant(LocalDate(2026, 2, 2), LocalTime(8, 0)),
+            nextCourseNoticeAt(
+                listOf(dayItem),
+                settings,
+                instant(LocalDate(2026, 1, 25), LocalTime(12, 0)),
+                utc,
+            ),
+        )
+
+        val weekItem = item(
+            from = LocalDate(2025, 12, 1),
+            start = start,
+            repeat = IntakeRepeat.Breaks(3, 1, PeriodUnit.WEEK),
+        )
+        // Four weeks per cycle; the next cycle starts 2026-02-02.
+        assertEquals(DayPhase.Break(LocalDate(2026, 2, 2)), weekItem.phaseOn(LocalDate(2026, 1, 27)))
+        assertEquals(
+            listOf(CourseNotice.Resumes(weekItem, LocalDate(2026, 2, 2))),
+            courseNotices(listOf(weekItem), settings, LocalDate(2026, 2, 2)),
+        )
+        assertEquals(
+            instant(LocalDate(2026, 2, 2), LocalTime(8, 0)),
+            nextCourseNoticeAt(
+                listOf(weekItem),
+                settings,
+                instant(LocalDate(2026, 1, 26), LocalTime(12, 0)),
+                utc,
+            ),
+        )
+
+        val monthItem = item(
+            from = LocalDate(2025, 12, 1),
+            start = start,
+            repeat = IntakeRepeat.Breaks(1, 1, PeriodUnit.MONTH),
+        )
+        // One month on, one month off from 2026-01-05: the next cycle starts 2026-03-05.
+        assertEquals(DayPhase.Break(LocalDate(2026, 3, 5)), monthItem.phaseOn(LocalDate(2026, 2, 10)))
+        assertEquals(
+            listOf(CourseNotice.Resumes(monthItem, LocalDate(2026, 3, 5))),
+            courseNotices(listOf(monthItem), settings, LocalDate(2026, 3, 5)),
+        )
+        assertEquals(
+            instant(LocalDate(2026, 3, 5), LocalTime(8, 0)),
+            nextCourseNoticeAt(
+                listOf(monthItem),
+                settings,
+                instant(LocalDate(2026, 2, 10), LocalTime(12, 0)),
+                utc,
+            ),
+        )
+    }
+
+    @Test
+    fun breaks21With7WithStartInPast() {
+        val start = LocalDate(2025, 11, 20)
+        val today = LocalDate(2026, 1, 20)
+        val breakDay = LocalDate(2026, 2, 5)
+        val resumeDay = LocalDate(2026, 2, 12)
+        val breakItem = item(
+            from = LocalDate(2025, 12, 1),
+            start = start,
+            repeat = IntakeRepeat.Breaks(21, 7, PeriodUnit.DAY),
+            times = listOf(t(8)),
+            reminder = IntakeReminder(on = false),
+        )
+        // Cycles of 28 days from 2025-11-20: Jan 15..Feb 4 on, Feb 5..11 off.
+        assertEquals(DayPhase.Active, breakItem.phaseOn(today))
+        assertEquals(DayPhase.Break(resumeDay), breakItem.phaseOn(breakDay))
+        val withReminders = breakItem.copy(reminder = IntakeReminder())
+        assertTrue(
+            intakeRemindersDue(
+                items = listOf(withReminders),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                after = instant(breakDay, LocalTime(7, 59)),
+                now = instant(breakDay, LocalTime(8, 1)),
+                zone = utc,
+            ).isEmpty(),
+        )
+        assertEquals(
+            listOf(CourseNotice.Resumes(withReminders, resumeDay)),
+            courseNotices(
+                listOf(withReminders),
+                IntakeReminderSettings(),
+                resumeDay,
+            ),
+        )
+        assertEquals(
+            instant(resumeDay, LocalTime(8, 0)),
+            nextIntakeReminderAt(
+                items = listOf(withReminders),
+                records = emptyList(),
+                settings = IntakeReminderSettings(),
+                snoozes = emptyList(),
+                now = instant(breakDay, LocalTime(12, 0)),
+                zone = utc,
             ),
         )
     }

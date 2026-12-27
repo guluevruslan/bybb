@@ -521,7 +521,7 @@ internal fun LegendItem(
     }
 }
 
-/** The pause, finish, take again and delete actions shared by the item and pack pages. */
+/** The pause, finish, take again and delete actions of the item page. */
 @Composable
 internal fun IntakeItemActions(
     paused: Boolean,

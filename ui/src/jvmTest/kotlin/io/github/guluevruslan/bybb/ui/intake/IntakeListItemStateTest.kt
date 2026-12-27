@@ -5,7 +5,6 @@ import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
-import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.IntakePlan
 import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
@@ -26,7 +25,6 @@ class IntakeListItemStateTest {
     private fun storedItem(finished: Boolean = false): IntakeItem = IntakeItem(
         id = "i1",
         name = "Железо",
-        kind = IntakeKind.SUPPLEMENT,
         unit = DoseUnit.TABLET,
         meal = MealRelation.ANY,
         plans = listOf(
@@ -95,7 +93,7 @@ class IntakeListItemStateTest {
         state.openAdd()
         assertEquals(IntakePage.ADD, state.page)
         assertEquals(listOf(IntakePage.DAY, IntakePage.LIST, IntakePage.ADD), state.pages)
-        state.openEditor(newIntakeDraft(IntakeKind.SUPPLEMENT, "Омега-3", today))
+        state.openEditor(newIntakeDraft("Омега-3", today))
         state.finishEditor()
         assertEquals(listOf(IntakePage.DAY, IntakePage.LIST), state.pages)
         assertEquals(IntakePage.LIST, state.page)

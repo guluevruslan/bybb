@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import io.github.guluevruslan.bybb.core.intake.IntakeKind
 import io.github.guluevruslan.bybb.core.intake.IntakeReminder
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.settings.NotificationGroup
@@ -54,7 +53,7 @@ class NotificationsScreenshotTest {
         }
     }
 
-    private fun ownDraft() = newIntakeDraft(IntakeKind.SUPPLEMENT, "Омега-3", today).copy(
+    private fun ownDraft() = newIntakeDraft("Омега-3", today).copy(
         times = listOf(
             DraftTime(1, LocalTime(8, 0), "1"),
             DraftTime(2, LocalTime(20, 0), "1"),

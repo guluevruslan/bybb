@@ -13,7 +13,7 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 
-/** Settings of intake reminders. [on] is 'Time to take', [course] is 'Course and new pack'. */
+/** Settings of intake reminders. [on] is 'Time to take', [course] is 'Start and end of a course'. */
 data class IntakeReminderSettings(
     val on: Boolean = true,
     val mode: ReminderMode = ReminderMode.Once,
@@ -34,7 +34,7 @@ sealed interface CourseNotice {
     val item: IntakeItem
 
     data class LastDay(override val item: IntakeItem) : CourseNotice
-    data class PackStarts(override val item: IntakeItem, val day: LocalDate) : CourseNotice
+    data class Resumes(override val item: IntakeItem, val day: LocalDate) : CourseNotice
 }
 
 /**
@@ -141,9 +141,9 @@ fun pendingSnoozes(
 }
 
 /**
- * Course notices for [day]: the last day of a course with an end, and the first day of a
- * new pack for a pack with a break (not the first pack). Notices fire together with the
- * first intake of the item on that day; items with reminder off give none.
+ * Course notices for [day]: the last day of a course with an end, and the first day after
+ * a break of a plan with breaks (not the first day of the plan). Notices fire together
+ * with the first intake of the item on that day; items with reminder off give none.
  */
 fun courseNotices(
     items: List<IntakeItem>,
@@ -222,37 +222,64 @@ fun nextCourseNoticeAt(
                     if (at > now && (best == null || at < best)) best = at
                 }
             }
-            val pack = plan.repeat as? IntakeRepeat.Pack ?: continue
-            if (pack.off <= 0) continue
-            val length = pack.active + pack.empty + pack.off
-            val startOffset = daysBetween(plan.start, fromDay)
-            var k = if (startOffset <= 0) 1 else (startOffset + length - 1) / length
-            if (k < 1) k = 1
-            val courseLast = plan.end.lastDay(plan.start)
-            val finishLast = item.finishedOn?.minus(DatePeriod(days = 1))
-            val bound = when {
-                courseLast == null -> finishLast
-                finishLast == null -> courseLast
-                else -> minOf(courseLast, finishLast)
-            }
-            var tries = 0
-            while (tries < 4000) {
-                tries++
-                val packDay = plan.start.plus(DatePeriod(days = k * length))
-                if (bound != null && packDay > bound) break
-                val planOnDay = item.planOn(packDay)
-                if (planOnDay == null || planOnDay.from != plan.from) break
-                if (item.phaseOn(packDay) is DayPhase.Active) {
-                    val time = item.timesOn(packDay).firstOrNull()?.time ?: break
-                    val at = LocalDateTime(packDay, time).toInstant(zone)
-                    if (at > now && (best == null || at < best)) best = at
-                    break
-                }
-                k++
-            }
+            val breaks = plan.repeat as? IntakeRepeat.Breaks ?: continue
+            val resume = nextResumeDay(item, plan, breaks, fromDay) ?: continue
+            val time = item.timesOn(resume).firstOrNull()?.time ?: continue
+            val at = LocalDateTime(resume, time).toInstant(zone)
+            if (at > now && (best == null || at < best)) best = at
         }
     }
     return best
+}
+
+/** The first day at or after [fromDay] on which [plan] starts again after a break. */
+private fun nextResumeDay(
+    item: IntakeItem,
+    plan: IntakePlan,
+    breaks: IntakeRepeat.Breaks,
+    fromDay: LocalDate,
+): LocalDate? {
+    val cycle = breaks.on + breaks.off
+    val courseLast = plan.end.lastDay(plan.start)
+    val finishLast = item.finishedOn?.minus(DatePeriod(days = 1))
+    val bound = when {
+        courseLast == null -> finishLast
+        finishLast == null -> courseLast
+        else -> minOf(courseLast, finishLast)
+    }
+    var k = firstCycleAtOrAfter(plan.start, breaks, fromDay)
+    var tries = 0
+    while (tries < MAX_RESUME_SEARCH_CYCLES) {
+        tries++
+        val day = breaks.unit.add(plan.start, k * cycle)
+        if (bound != null && day > bound) return null
+        val planOnDay = item.planOn(day)
+        if (planOnDay == null || planOnDay.from != plan.from) return null
+        if (
+            item.phaseOn(day) is DayPhase.Active &&
+            item.phaseOn(day.minus(DatePeriod(days = 1))) is DayPhase.Break
+        ) {
+            return day
+        }
+        k++
+    }
+    return null
+}
+
+/** The first cycle number k >= 1 with `unit.add(start, k * cycle) >= fromDay`. */
+private fun firstCycleAtOrAfter(start: LocalDate, breaks: IntakeRepeat.Breaks, fromDay: LocalDate): Int {
+    val cycle = breaks.on + breaks.off
+    val diff = daysBetween(start, fromDay)
+    if (diff <= 0) return 1
+    var k = when (breaks.unit) {
+        PeriodUnit.DAY -> (diff + cycle - 1) / cycle
+        PeriodUnit.WEEK -> (diff + cycle * 7 - 1) / (cycle * 7)
+        PeriodUnit.MONTH -> diff / (cycle * 28)
+    }
+    if (k < 1) k = 1
+    while (breaks.unit.add(start, k * cycle) < fromDay) k++
+    while (k > 1 && breaks.unit.add(start, (k - 1) * cycle) >= fromDay) k--
+    return k
 }
 
 private fun lineMoments(
@@ -330,11 +357,9 @@ private fun noticeFor(item: IntakeItem, day: LocalDate): CourseNotice? {
         val last = lastActiveDayOfPlan(item, plan)
         if (last == day) return CourseNotice.LastDay(item)
     }
-    val pack = plan.repeat as? IntakeRepeat.Pack
-    if (pack != null && pack.off > 0) {
-        val length = pack.active + pack.empty + pack.off
-        val offset = daysBetween(plan.start, day)
-        if (offset > 0 && offset % length == 0) return CourseNotice.PackStarts(item, day)
+    if (plan.repeat is IntakeRepeat.Breaks) {
+        val previous = day.minus(DatePeriod(days = 1))
+        if (item.phaseOn(previous) is DayPhase.Break) return CourseNotice.Resumes(item, day)
     }
     return null
 }
@@ -358,3 +383,4 @@ private fun lastActiveDayOfPlan(item: IntakeItem, plan: IntakePlan): LocalDate? 
 }
 
 private const val MAX_COURSE_SEARCH_DAYS = 4000
+private const val MAX_RESUME_SEARCH_CYCLES = 4000

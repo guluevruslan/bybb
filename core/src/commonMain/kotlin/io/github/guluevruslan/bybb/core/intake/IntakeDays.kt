@@ -24,21 +24,13 @@ fun CourseEnd.lastDay(start: LocalDate): LocalDate? = when (this) {
     is CourseEnd.Until -> day
 }
 
-/** A pill of a pack: [number] from 1 to [total], [empty] when it has no active substance. */
-data class PillOfPack(val number: Int, val total: Int, val empty: Boolean) {
-    init {
-        require(total >= 1) { "total must be positive, was $total" }
-        require(number in 1..total) { "number must be between 1 and $total, was $number" }
-    }
-}
-
 /** What an item has on a day. */
 sealed interface DayPhase {
     /** Before the item starts; [starts] is the first day of an intake. */
     data class Before(val starts: LocalDate) : DayPhase
 
-    /** A day with an intake; [pill] is set for a pack. */
-    data class Active(val pill: PillOfPack? = null) : DayPhase
+    /** A day with an intake. */
+    data object Active : DayPhase
 
     /** A day of the plan without an intake by weekdays or every N days. */
     data object Off : DayPhase
@@ -57,8 +49,7 @@ sealed interface DayPhase {
  * What [this] item has on [day].
  *
  * Checks run in this order: finished, pause, before the plan or its start, after the end
- * of the course, then the repeat. A pack pill's [PillOfPack.number] is its position in the
- * pack, including empty pills.
+ * of the course, then the repeat.
  */
 fun IntakeItem.phaseOn(day: LocalDate): DayPhase {
     val finish = finishedOn
@@ -100,10 +91,9 @@ fun IntakeItem.nextIntakeDay(from: LocalDate): LocalDate? {
     return null
 }
 
-/** The number of the calendar day of the course and its total length; null outside a non-pack course. */
+/** The number of the calendar day of the course and its total length; null outside a course. */
 fun IntakeItem.courseDay(day: LocalDate): CourseProgress? {
     val plan = planOn(day) ?: return null
-    if (plan.repeat is IntakeRepeat.Pack) return null
     if (day < plan.start) return null
     val finish = finishedOn
     if (finish != null && day >= finish) return null
@@ -112,32 +102,6 @@ fun IntakeItem.courseDay(day: LocalDate): CourseProgress? {
     val number = daysBetween(plan.start, day) + 1
     val total = last?.let { daysBetween(plan.start, it) + 1 }
     return CourseProgress(day = number, total = total)
-}
-
-/**
- * The first day of the next pack after [day]; null for other repeats or when the course
- * ends before it. A pack of a later plan that is already planned starts earlier when its
- * start is before the computed day.
- */
-fun IntakeItem.nextPackStart(day: LocalDate): LocalDate? {
-    val plan = planOn(day) ?: return null
-    val pack = plan.repeat as? IntakeRepeat.Pack ?: return null
-    val length = pack.active + pack.empty + pack.off
-    val next = if (day < plan.start) {
-        plan.start
-    } else {
-        plan.start.plus(DatePeriod(days = (daysBetween(plan.start, day) / length + 1) * length))
-    }
-    val last = effectiveLastDay(plan)
-    val computed = if (last == null || next <= last) next else null
-    val later = plans
-        .filter { it.from > day && it.repeat is IntakeRepeat.Pack }
-        .minOfOrNull { it.start }
-    return when {
-        computed == null -> later
-        later == null -> computed
-        else -> minOf(computed, later)
-    }
 }
 
 /** The calendar day number of the course and its total calendar days (null for an endless course). */
@@ -171,39 +135,22 @@ private fun IntakeItem.firstActiveDay(plan: IntakePlan): LocalDate? {
 }
 
 private fun IntakeItem.repeatPhase(plan: IntakePlan, day: LocalDate): DayPhase = when (val repeat = plan.repeat) {
-    IntakeRepeat.EveryDay -> DayPhase.Active()
+    IntakeRepeat.EveryDay -> DayPhase.Active
 
     is IntakeRepeat.Weekdays ->
-        if (day.dayOfWeek in repeat.days) DayPhase.Active() else DayPhase.Off
+        if (day.dayOfWeek in repeat.days) DayPhase.Active else DayPhase.Off
 
     is IntakeRepeat.EveryDays ->
-        if (daysBetween(plan.start, day) % repeat.n == 0) DayPhase.Active() else DayPhase.Off
+        if (daysBetween(plan.start, day) % repeat.n == 0) DayPhase.Active else DayPhase.Off
 
     is IntakeRepeat.Breaks -> {
         val cycle = repeat.on + repeat.off
         val index = cycleIndex(plan.start, day, cycle, repeat.unit)
         val onEnd = repeat.unit.add(plan.start, index * cycle + repeat.on)
         if (day < onEnd) {
-            DayPhase.Active()
+            DayPhase.Active
         } else {
             breakPhase(plan, repeat.unit.add(plan.start, (index + 1) * cycle))
-        }
-    }
-
-    is IntakeRepeat.Pack -> {
-        val length = repeat.active + repeat.empty + repeat.off
-        val offset = daysBetween(plan.start, day)
-        val position = offset % length
-        val total = repeat.active + repeat.empty
-        when {
-            position < repeat.active ->
-                DayPhase.Active(PillOfPack(position + 1, total, empty = false))
-            position < total ->
-                DayPhase.Active(PillOfPack(position + 1, total, empty = true))
-            else -> {
-                val next = plan.start.plus(DatePeriod(days = (offset / length + 1) * length))
-                breakPhase(plan, next)
-            }
         }
     }
 }
