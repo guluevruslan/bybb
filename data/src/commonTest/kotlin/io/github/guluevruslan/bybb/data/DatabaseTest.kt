@@ -716,16 +716,16 @@ class DatabaseTest {
                 ),
             )
             assertEquals(1, dao.recordsBetween(100, 100).first().size)
-            assertEquals(1, dao.plans().first().size)
-            assertEquals(1, dao.times().first().size)
-            assertEquals(1, dao.pauses().first().size)
+            assertEquals(1, dao.plansNow().size)
+            assertEquals(1, dao.timesNow().size)
+            assertEquals(1, dao.pausesNow().size)
 
             dao.deleteItemRow("i1")
 
-            assertTrue(dao.items().first().isEmpty())
-            assertTrue(dao.plans().first().isEmpty())
-            assertTrue(dao.times().first().isEmpty())
-            assertTrue(dao.pauses().first().isEmpty())
+            assertTrue(dao.itemsNow().isEmpty())
+            assertTrue(dao.plansNow().isEmpty())
+            assertTrue(dao.timesNow().isEmpty())
+            assertTrue(dao.pausesNow().isEmpty())
             assertTrue(dao.recordsBetween(100, 100).first().isEmpty())
         } finally {
             db.close()

@@ -489,7 +489,7 @@ class IntakeRepositoryTest {
         val db = open()
         try {
             val zone = TimeZone.of("Europe/Moscow")
-            val repo = IntakeRepository(db, zone = zone)
+            val repo = IntakeRepository(db, zone = { zone })
             repo.saveItem(item(id = "a", plans = listOf(plan(day1, times = listOf(IntakeTime(LocalTime(23, 0), 1000))))))
             val takenAt = LocalDateTime(day2, LocalTime(0, 30))
             repo.mark(record("a", day1, time = LocalTime(23, 0), takenAt = takenAt))
@@ -511,13 +511,13 @@ class IntakeRepositoryTest {
         try {
             val moscow = TimeZone.of("Europe/Moscow")
             val newYork = TimeZone.of("America/New_York")
-            val repoMoscow = IntakeRepository(db, zone = moscow)
+            val repoMoscow = IntakeRepository(db, zone = { moscow })
             repoMoscow.saveItem(item(id = "a", plans = listOf(plan(day1))))
             val takenAt = LocalDateTime(day1, LocalTime(8, 5))
             repoMoscow.mark(record("a", day1, takenAt = takenAt))
 
             // A journey must not change the shown time: the stored offset is used.
-            val repoNewYork = IntakeRepository(db, zone = newYork)
+            val repoNewYork = IntakeRepository(db, zone = { newYork })
             assertEquals(takenAt, repoNewYork.records(day1, day1).first().single().takenAt)
             val before = db.intakeDao().record("a", day1.toEpochDays().toInt(), 8 * 60)!!
             assertEquals(3 * 3600, before.takenOffsetSeconds)
@@ -540,11 +540,48 @@ class IntakeRepositoryTest {
     }
 
     @Test
+    fun zoneIsReadAtEveryWrite() = runTest {
+        val db = open()
+        try {
+            var zone = TimeZone.of("Europe/Moscow")
+            val repo = IntakeRepository(db, zone = { zone })
+            repo.saveItem(
+                item(
+                    id = "a",
+                    plans = listOf(
+                        plan(
+                            day1,
+                            times = listOf(
+                                IntakeTime(LocalTime(8, 0), 1000),
+                                IntakeTime(LocalTime(9, 0), 1000),
+                            ),
+                        ),
+                    ),
+                ),
+            )
+            val morning = LocalDateTime(day1, LocalTime(8, 5))
+            repo.mark(record("a", day1, time = LocalTime(8, 0), takenAt = morning))
+
+            // The phone travels between two marks of the same repository.
+            zone = TimeZone.of("America/New_York")
+            val later = LocalDateTime(day1, LocalTime(9, 5))
+            repo.mark(record("a", day1, time = LocalTime(9, 0), takenAt = later))
+
+            val day = day1.toEpochDays().toInt()
+            assertEquals(3 * 3600, db.intakeDao().record("a", day, 8 * 60)!!.takenOffsetSeconds)
+            assertEquals(-5 * 3600, db.intakeDao().record("a", day, 9 * 60)!!.takenOffsetSeconds)
+            assertEquals(listOf(morning, later), repo.records(day1, day1).first().map { it.takenAt })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun nonexistentLocalTimeAtSummerTimeStartDoesNotThrow() = runTest {
         val db = open()
         try {
             val zone = TimeZone.of("America/New_York")
-            val repo = IntakeRepository(db, zone = zone)
+            val repo = IntakeRepository(db, zone = { zone })
             repo.saveItem(item(id = "a", plans = listOf(plan(LocalDate(2026, 3, 8)))))
             val gap = LocalDateTime(LocalDate(2026, 3, 8), LocalTime(2, 30))
             val marked = record("a", LocalDate(2026, 3, 8), takenAt = gap)

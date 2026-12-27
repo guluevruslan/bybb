@@ -13,7 +13,7 @@ import kotlinx.datetime.TimeZone
 class IntakeRepository(
     database: BybbDatabase,
     private val newId: () -> String = { Uuid.random().toString() },
-    private val zone: TimeZone = TimeZone.currentSystemDefault(),
+    private val zone: () -> TimeZone = { TimeZone.currentSystemDefault() },
 ) {
     private val intakeDao = database.intakeDao()
     private val invalidations = database.invalidationTracker.createFlow(
@@ -82,7 +82,7 @@ class IntakeRepository(
             day = record.day.toEpochDays().toInt(),
             timeMinutes = minutesOf(record.time),
         )
-        return record.toEntity(existing, zone)
+        return record.toEntity(existing, zone())
     }
 }
 

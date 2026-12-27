@@ -18,7 +18,6 @@ import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -293,12 +292,7 @@ internal suspend fun IntakeRecord.toEntity(
 }
 
 private fun instantMillis(local: LocalDateTime, zone: TimeZone): Long =
-    runCatching { local.toInstant(zone).toEpochMilliseconds() }.getOrElse {
-        // A local time inside a clock change has no unique mapping; resolve it through
-        // the offset at the local wall-clock timestamp without throwing.
-        val base = local.toInstant(UtcOffset.ZERO)
-        (base - zone.offsetAt(base).totalSeconds.seconds).toEpochMilliseconds()
-    }
+    local.toInstant(zone).toEpochMilliseconds()
 
 internal fun IntakeRecordEntity.toIntakeRecord(): IntakeRecord? {
     val statusValue = IntakeStatus.entries.firstOrNull { it.name == status } ?: return null

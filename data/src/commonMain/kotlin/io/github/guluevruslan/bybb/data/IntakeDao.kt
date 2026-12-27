@@ -18,25 +18,13 @@ data class IntakeSnapshot(
 @Dao
 interface IntakeDao {
     @Query("SELECT * FROM intake_item ORDER BY position, id")
-    fun items(): Flow<List<IntakeItemEntity>>
-
-    @Query("SELECT * FROM intake_item ORDER BY position, id")
     suspend fun itemsNow(): List<IntakeItemEntity>
-
-    @Query("SELECT * FROM intake_plan ORDER BY item_id, from_day")
-    fun plans(): Flow<List<IntakePlanEntity>>
 
     @Query("SELECT * FROM intake_plan ORDER BY item_id, from_day")
     suspend fun plansNow(): List<IntakePlanEntity>
 
     @Query("SELECT * FROM intake_time ORDER BY item_id, from_day, time_minutes")
-    fun times(): Flow<List<IntakeTimeEntity>>
-
-    @Query("SELECT * FROM intake_time ORDER BY item_id, from_day, time_minutes")
     suspend fun timesNow(): List<IntakeTimeEntity>
-
-    @Query("SELECT * FROM intake_pause ORDER BY item_id, from_day")
-    fun pauses(): Flow<List<IntakePauseEntity>>
 
     @Query("SELECT * FROM intake_pause ORDER BY item_id, from_day")
     suspend fun pausesNow(): List<IntakePauseEntity>

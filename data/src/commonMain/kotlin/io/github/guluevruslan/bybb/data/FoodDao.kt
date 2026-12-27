@@ -63,13 +63,7 @@ interface FoodDao {
     suspend fun archiveProduct(id: String)
 
     @Query("SELECT * FROM food_dish WHERE archived = 0 ORDER BY name COLLATE NOCASE, id")
-    fun dishes(): Flow<List<FoodDishEntity>>
-
-    @Query("SELECT * FROM food_dish WHERE archived = 0 ORDER BY name COLLATE NOCASE, id")
     suspend fun dishesNow(): List<FoodDishEntity>
-
-    @Query("SELECT * FROM food_dish_part ORDER BY dish_id, position")
-    fun allParts(): Flow<List<FoodDishPartEntity>>
 
     @Query("SELECT * FROM food_dish_part ORDER BY dish_id, position")
     suspend fun allPartsNow(): List<FoodDishPartEntity>
@@ -201,9 +195,6 @@ interface FoodDao {
     }
 
     @Query("SELECT * FROM food_entry WHERE day = :day ORDER BY meal, position, id")
-    fun entriesOnDay(day: Int): Flow<List<FoodEntryEntity>>
-
-    @Query("SELECT * FROM food_entry WHERE day = :day ORDER BY meal, position, id")
     suspend fun entriesOnDayNow(day: Int): List<FoodEntryEntity>
 
     @Query("SELECT * FROM food_entry WHERE id = :id")
@@ -233,9 +224,6 @@ interface FoodDao {
     fun historyRows(since: Int): Flow<List<UsedFoodRow>>
 
     @Query("SELECT * FROM food_entry WHERE day BETWEEN :from AND :to ORDER BY day, meal, position, id")
-    fun entriesBetween(from: Int, to: Int): Flow<List<FoodEntryEntity>>
-
-    @Query("SELECT * FROM food_entry WHERE day BETWEEN :from AND :to ORDER BY day, meal, position, id")
     suspend fun entriesBetweenNow(from: Int, to: Int): List<FoodEntryEntity>
 
     @Query("SELECT COUNT(*) FROM food_entry WHERE food_ref IN (:refs) AND day >= :from AND day <= :to")
@@ -263,13 +251,7 @@ interface FoodDao {
     }
 
     @Query("SELECT * FROM food_day WHERE day = :day")
-    fun dayRowFlow(day: Int): Flow<FoodDayEntity?>
-
-    @Query("SELECT * FROM food_day WHERE day = :day")
     suspend fun dayRowNow(day: Int): FoodDayEntity?
-
-    @Query("SELECT * FROM food_day WHERE day BETWEEN :from AND :to AND saved = 1 ORDER BY day")
-    fun savedDaysBetween(from: Int, to: Int): Flow<List<FoodDayEntity>>
 
     @Query("SELECT * FROM food_day WHERE day BETWEEN :from AND :to AND saved = 1 ORDER BY day")
     suspend fun savedDaysBetweenNow(from: Int, to: Int): List<FoodDayEntity>
@@ -282,9 +264,6 @@ interface FoodDao {
     )
 
     @Query("SELECT * FROM food_day_meal WHERE day = :day ORDER BY position")
-    fun dayMealsFlow(day: Int): Flow<List<FoodDayMealEntity>>
-
-    @Query("SELECT * FROM food_day_meal WHERE day = :day ORDER BY position")
     suspend fun dayMealsNow(day: Int): List<FoodDayMealEntity>
 
     @Query("DELETE FROM food_day_meal WHERE day = :day")
@@ -292,9 +271,6 @@ interface FoodDao {
 
     @Insert
     suspend fun insertDayMeals(meals: List<FoodDayMealEntity>)
-
-    @Query("SELECT * FROM food_day_skipped_meal WHERE day = :day ORDER BY rowid")
-    fun skippedMealsFlow(day: Int): Flow<List<FoodDaySkippedMealEntity>>
 
     @Query("SELECT * FROM food_day_skipped_meal WHERE day = :day ORDER BY rowid")
     suspend fun skippedMealsNow(day: Int): List<FoodDaySkippedMealEntity>
