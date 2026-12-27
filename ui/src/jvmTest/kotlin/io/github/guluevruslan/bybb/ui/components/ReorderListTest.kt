@@ -22,14 +22,17 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.scene.ComposeScenePointer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.unit.Density
+import io.github.guluevruslan.bybb.ui.testing.center
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.nodes
+import io.github.guluevruslan.bybb.ui.testing.role
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
+import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import java.util.Locale
@@ -134,38 +137,11 @@ class ReorderListTest {
         fun close() = scene.closeFrames()
 
         fun node(descriptionPart: String): SemanticsNode? =
-            scene.allNodes().firstOrNull { descriptionPart in it.description() }
-    }
-
-    private fun ImageComposeScene.allNodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
-    private fun <T> SemanticsConfiguration.valueOrNull(key: SemanticsPropertyKey<T>): T? =
-        if (key in this) this[key] else null
-
-    private fun SemanticsNode.description(): String =
-        config.valueOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ") ?: ""
-
-    private fun SemanticsNode.text(): String =
-        config.valueOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: ""
-
-    private fun SemanticsNode.center(): Offset {
-        val rect = boundsInRoot
-        return Offset(rect.center.x, rect.center.y)
+            scene.nodes().firstOrNull { descriptionPart in it.description() }
     }
 
     private fun SemanticsNode.actions(): List<String> =
         config.valueOrNull(SemanticsActions.CustomActions)?.map { it.label } ?: emptyList()
-
-    private fun SemanticsNode.role(): Role? =
-        config.valueOrNull(SemanticsProperties.Role)
 
     private fun SemanticsNode.runAction(label: String) {
         val action = config[SemanticsActions.CustomActions].first { it.label == label }
@@ -352,7 +328,7 @@ class ReorderListTest {
         val controller = Controller(names.mapIndexed { index, name -> ReorderItem("id$index", name) })
         try {
             fun textHeight(index: Int): Float =
-                controller.scene.allNodes()
+                controller.scene.nodes()
                     .first { it.text() == names[index] }
                     .boundsInRoot.height
 
@@ -381,7 +357,7 @@ class ReorderListTest {
         val controller = Controller(items(1))
         try {
             assertTrue(controller.node("position 1 of 1") == null)
-            assertTrue(controller.scene.allNodes().none { "position 1 of 1" in it.description() })
+            assertTrue(controller.scene.nodes().none { "position 1 of 1" in it.description() })
         } finally {
             controller.close()
         }
@@ -488,7 +464,7 @@ class ReorderListTest {
         )
         val controller = Controller(rows, showNumbers = false, itemClicksEnabled = true)
         try {
-            val node = controller.scene.allNodes()
+            val node = controller.scene.nodes()
                 .first { it.text() == "Alpha First details" }
             assertEquals(Role.Button, node.role(), "The row is not a button")
             assertTrue(node.boundsInRoot.height >= 64f, "The row is shorter than 64 dp")
@@ -536,7 +512,7 @@ class ReorderListTest {
         val rows = listOf(ReorderItem("a", "Alpha"), ReorderItem("b", "Beta"))
         val controller = Controller(rows, showNumbers = false, itemClicksEnabled = true)
         try {
-            val nodes = controller.scene.allNodes()
+            val nodes = controller.scene.nodes()
             assertTrue(nodes.none { it.text() == "1" || it.text() == "2" }, "Numbers are shown")
             assertTrue(nodes.any { it.text() == "Alpha" }, "The name is missing")
         } finally {
@@ -548,7 +524,7 @@ class ReorderListTest {
     fun defaultsKeepNumbersAndNoRowClick() : Unit = withLocale(english) {
         val controller = Controller(items(2))
         try {
-            val nodes = controller.scene.allNodes()
+            val nodes = controller.scene.nodes()
             assertTrue(nodes.any { it.text() == "1" }, "The number of the first row is missing")
             assertTrue(nodes.any { it.text() == "2" }, "The number of the second row is missing")
             val name = nodes.first { it.text() == "Exercise 1" }

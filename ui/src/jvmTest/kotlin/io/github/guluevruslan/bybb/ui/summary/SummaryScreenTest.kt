@@ -6,7 +6,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
@@ -17,7 +16,10 @@ import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
+import io.github.guluevruslan.bybb.ui.testing.unmergedNodes
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.datetime.LocalDate
@@ -118,33 +120,6 @@ class SummaryScreenTest {
             scene.frame(time)
         }
     }
-
-    private fun ImageComposeScene.nodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
-    private fun ImageComposeScene.unmergedNodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.unmergedRootSemanticsNode) }
-        return result
-    }
-
-    private fun SemanticsNode.text(): String =
-        if (SemanticsProperties.Text in config) {
-            config[SemanticsProperties.Text].joinToString(" ") { it.text }
-        } else {
-            ""
-        }
 
     private fun SemanticsNode.layout(): TextLayoutResult {
         val layouts = mutableListOf<TextLayoutResult>()

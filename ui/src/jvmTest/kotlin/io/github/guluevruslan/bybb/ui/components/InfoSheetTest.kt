@@ -31,8 +31,11 @@ import io.github.guluevruslan.bybb.ui.testing.NoProgramActions
 import io.github.guluevruslan.bybb.ui.testing.NoWorkoutActions
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import java.util.Locale
@@ -246,16 +249,16 @@ class InfoSheetTest {
         }
 
         fun hasText(text: String): Boolean =
-            scene.dnodes().any { it.dtext() == text && visible(it) }
+            scene.nodes().any { it.text() == text && visible(it) }
 
         fun waitForText(text: String) = waitUntil { hasText(text) }
 
         fun waitForDesc(description: String) = waitUntil {
-            scene.dnodes().any { it.ddesc() == description && visible(it) }
+            scene.nodes().any { it.description() == description && visible(it) }
         }
 
         fun hasDesc(description: String): Boolean =
-            scene.dnodes().any { it.ddesc() == description && visible(it) }
+            scene.nodes().any { it.description() == description && visible(it) }
 
         fun clickNode(node: SemanticsNode) {
             val center = node.boundsInRoot.center
@@ -265,8 +268,8 @@ class InfoSheetTest {
         fun clickDesc(description: String) {
             waitForDesc(description)
             clock.settle(scene)
-            val node = scene.dnodes().first {
-                it.ddesc() == description && visible(it) &&
+            val node = scene.nodes().first {
+                it.description() == description && visible(it) &&
                     SemanticsActions.OnClick in it.config
             }
             clickNode(node)
@@ -282,16 +285,16 @@ class InfoSheetTest {
         fun setField(description: String, text: String) {
             waitForDesc(description)
             clock.settle(scene)
-            val node = scene.dnodes().first { it.ddesc() == description && visible(it) }
+            val node = scene.nodes().first { it.description() == description && visible(it) }
             val result = node.config[SemanticsActions.SetText].action?.invoke(AnnotatedString(text))
             assertTrue(result == true, "Could not set the field '$description'")
             clock.settle(scene)
         }
 
         fun fieldText(description: String): String =
-            scene.dnodes()
+            scene.nodes()
                 .filter {
-                    it.ddesc() == description && visible(it) &&
+                    it.description() == description && visible(it) &&
                         SemanticsProperties.EditableText in it.config
                 }
                 .map { it.config[SemanticsProperties.EditableText].text }
@@ -300,30 +303,6 @@ class InfoSheetTest {
 
     private fun visible(node: SemanticsNode): Boolean =
         node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
-
-    private fun ImageComposeScene.dnodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
-    private fun SemanticsNode.dtext(): String =
-        if (SemanticsProperties.Text in config) {
-            config[SemanticsProperties.Text].joinToString(" ") { it.text }
-        } else {
-            ""
-        }
-
-    private fun SemanticsNode.ddesc(): String =
-        if (SemanticsProperties.ContentDescription in config) {
-            config[SemanticsProperties.ContentDescription].joinToString(" ")
-        } else {
-            ""
-        }
 
     private fun openCalculatorState(): AppState {
         val state = AppState()

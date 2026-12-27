@@ -6,10 +6,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.semantics.SemanticsConfiguration
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.Catalog
@@ -20,13 +17,16 @@ import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
-import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.screenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
+import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.LightBybbColors
@@ -549,19 +549,4 @@ class PickerScreenshotTest {
             false
         }
 
-    private fun ImageComposeScene.nodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
-    private fun SemanticsNode.text(): String =
-        config.valueOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: ""
-
-    private fun <T> SemanticsConfiguration.valueOrNull(key: SemanticsPropertyKey<T>): T? =
-        if (key in this) this[key] else null
 }

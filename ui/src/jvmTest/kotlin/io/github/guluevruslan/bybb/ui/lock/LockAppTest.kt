@@ -7,11 +7,8 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.lock.AppLockChoice
@@ -28,10 +25,18 @@ import io.github.guluevruslan.bybb.ui.intake.newIntakeDraft
 import io.github.guluevruslan.bybb.ui.settings.SettingsAppSheet
 import io.github.guluevruslan.bybb.ui.testing.NoProgramActions
 import io.github.guluevruslan.bybb.ui.testing.NoWorkoutActions
+import io.github.guluevruslan.bybb.ui.testing.center
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.hasClickableText
+import io.github.guluevruslan.bybb.ui.testing.hasText
+import io.github.guluevruslan.bybb.ui.testing.nodeByClickableTextPrefix
+import io.github.guluevruslan.bybb.ui.testing.nodeByText
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
+import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import java.util.Locale
 import kotlin.test.Test
@@ -575,57 +580,6 @@ class LockAppTest {
     private fun ImageComposeScene.topOfText(text: String): Float =
         nodes().firstOrNull { it.hasExerciseText(text) }?.boundsInRoot?.top
             ?: error("Node with text '$text' was not found")
-
-    private fun ImageComposeScene.nodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
-    private fun <T> SemanticsConfiguration.valueOrNull(key: SemanticsPropertyKey<T>): T? =
-        if (key in this) this[key] else null
-
-    private fun SemanticsNode.text(): String =
-        config.valueOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: ""
-
-    private fun SemanticsNode.center(): Offset {
-        val rect = boundsInRoot
-        return Offset(rect.center.x, rect.center.y)
-    }
-
-    private fun ImageComposeScene.hasText(text: String): Boolean =
-        nodes().any { node ->
-            node.text() == text &&
-                node.boundsInRoot.width > 0f &&
-                node.boundsInRoot.height > 0f
-        }
-
-    private fun ImageComposeScene.hasClickableText(text: String): Boolean =
-        nodes().any { node ->
-            node.text() == text &&
-                SemanticsActions.OnClick in node.config &&
-                node.boundsInRoot.width > 0f &&
-                node.boundsInRoot.height > 0f
-        }
-
-    private fun ImageComposeScene.nodeByText(text: String): SemanticsNode =
-        nodes().firstOrNull { node ->
-            node.text() == text &&
-                node.boundsInRoot.width > 0f &&
-                node.boundsInRoot.height > 0f
-        } ?: error("Node '$text' was not found")
-
-    private fun ImageComposeScene.nodeByClickableTextPrefix(title: String): SemanticsNode =
-        nodes().firstOrNull { node ->
-            SemanticsActions.OnClick in node.config &&
-                node.text().startsWith(title) &&
-                node.boundsInRoot.width > 0f &&
-                node.boundsInRoot.height > 0f
-        } ?: error("Clickable node '$title' was not found")
 
     private companion object {
         const val FRAME_NANOS = 16_000_000L

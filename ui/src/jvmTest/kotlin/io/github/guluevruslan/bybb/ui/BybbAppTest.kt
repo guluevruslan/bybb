@@ -8,12 +8,9 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
@@ -52,12 +49,22 @@ import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.center
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.nodeByDescription
+import io.github.guluevruslan.bybb.ui.testing.nodeByText
+import io.github.guluevruslan.bybb.ui.testing.nodeContaining
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.saveStableScreenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
+import io.github.guluevruslan.bybb.ui.testing.setTextFieldText
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
+import io.github.guluevruslan.bybb.ui.testing.textFieldText
+import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.intake.DraftTime
 import io.github.guluevruslan.bybb.ui.intake.newIntakeDraft
@@ -6987,18 +6994,6 @@ class BybbAppTest {
         assertTrue(result == true, "Could not set the note text")
     }
 
-    private fun ImageComposeScene.textFieldText(description: String): String {
-        val node = nodeByDescription(description)
-        return node.config.valueOrNull(SemanticsProperties.EditableText)?.text ?: ""
-    }
-
-    private fun ImageComposeScene.setTextFieldText(description: String, text: String) {
-        val node = nodeByDescription(description)
-        val action = node.config[SemanticsActions.SetText]
-        val result = action.action?.invoke(AnnotatedString(text))
-        assertTrue(result == true, "Could not set the text field $description")
-    }
-
     @Test
     fun logFullWorkoutPath() = withLocale(ru) {
         val flow = MutableStateFlow(
@@ -12057,30 +12052,6 @@ class BybbAppTest {
         assertTrue(content, "Content did not appear")
     }
 
-    private fun ImageComposeScene.nodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
-    private fun <T> SemanticsConfiguration.valueOrNull(key: SemanticsPropertyKey<T>): T? =
-        if (key in this) this[key] else null
-
-    private fun SemanticsNode.description(): String =
-        config.valueOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ") ?: ""
-
-    private fun SemanticsNode.text(): String =
-        config.valueOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: ""
-
-    private fun SemanticsNode.center(): Offset {
-        val rect = boundsInRoot
-        return Offset(rect.center.x, rect.center.y)
-    }
-
     private fun figurePixels(scene: ImageComposeScene, clock: Clock): List<Int> {
         val bounds = scene.nodeByDescription("Название программы").boundsInRoot
         val image = clock.render(scene)
@@ -12098,25 +12069,6 @@ class BybbAppTest {
             }
         }
     }
-
-    private fun ImageComposeScene.nodeContaining(text: String): SemanticsNode =
-        nodes().firstOrNull { node ->
-            text in node.text() && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
-        } ?: error("Node containing '$text' was not found")
-
-    private fun ImageComposeScene.nodeByText(text: String, prefix: Boolean = false): SemanticsNode =
-        nodes().firstOrNull { node ->
-            val value = node.text()
-            val matches = if (prefix) value.startsWith(text) else value == text
-            matches && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
-        } ?: error("Node '$text' was not found")
-
-    private fun ImageComposeScene.nodeByDescription(description: String): SemanticsNode =
-        nodes().firstOrNull { node ->
-            node.description() == description &&
-                node.boundsInRoot.width > 0f &&
-                node.boundsInRoot.height > 0f
-        } ?: error("Node with description '$description' was not found")
 
     private fun ImageComposeScene.scrollUntilText(clock: Clock, text: String): SemanticsNode {
         repeat(60) {

@@ -24,8 +24,12 @@ import io.github.guluevruslan.bybb.data.FoodMode
 import io.github.guluevruslan.bybb.data.OwnProduct
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.nodeByText
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import java.util.Locale
@@ -210,10 +214,10 @@ class FoodCalcAppTest {
         }
 
         fun hasText(text: String): Boolean =
-            scene.dnodes().any { it.dtext() == text && visible(it) }
+            scene.nodes().any { it.text() == text && visible(it) }
 
         fun hasTextContaining(text: String): Boolean =
-            scene.dnodes().any { it.dtext().contains(text) && visible(it) }
+            scene.nodes().any { it.text().contains(text) && visible(it) }
 
         fun waitForText(text: String) = waitUntil { hasText(text) }
 
@@ -222,7 +226,7 @@ class FoodCalcAppTest {
         fun waitForNoText(text: String) = waitUntil { !hasText(text) }
 
         fun waitForDesc(description: String) = waitUntil {
-            scene.dnodes().any { it.ddesc() == description && visible(it) }
+            scene.nodes().any { it.description() == description && visible(it) }
         }
 
         fun clickNode(node: SemanticsNode) {
@@ -233,21 +237,21 @@ class FoodCalcAppTest {
         fun clickText(text: String) {
             waitForText(text)
             clock.settle(scene)
-            clickNode(scene.dnodeByText(text))
+            clickNode(scene.nodeByText(text))
             clock.settle(scene)
         }
 
         fun clickClickableContaining(text: String) {
             waitUntil {
-                scene.dnodes().any {
-                    it.dtext().contains(text) &&
+                scene.nodes().any {
+                    it.text().contains(text) &&
                         SemanticsActions.OnClick in it.config &&
                         visible(it)
                 }
             }
             clock.settle(scene)
-            val node = scene.dnodes().first {
-                it.dtext().contains(text) &&
+            val node = scene.nodes().first {
+                it.text().contains(text) &&
                     SemanticsActions.OnClick in it.config &&
                     visible(it)
             }
@@ -257,23 +261,23 @@ class FoodCalcAppTest {
 
         fun nodeContaining(text: String): SemanticsNode {
             waitUntil {
-                scene.dnodes().any { it.dtext().contains(text) && visible(it) }
+                scene.nodes().any { it.text().contains(text) && visible(it) }
             }
-            return scene.dnodes().first { it.dtext().contains(text) && visible(it) }
+            return scene.nodes().first { it.text().contains(text) && visible(it) }
         }
 
         fun clickCheckbox(text: String) {
             waitUntil {
-                scene.dnodes().any {
-                    it.dtext() == text &&
+                scene.nodes().any {
+                    it.text() == text &&
                         SemanticsProperties.Role in it.config &&
                         it.config[SemanticsProperties.Role] == Role.Checkbox &&
                         visible(it)
                 }
             }
             clock.settle(scene)
-            val node = scene.dnodes().first {
-                it.dtext() == text &&
+            val node = scene.nodes().first {
+                it.text() == text &&
                     SemanticsProperties.Role in it.config &&
                     it.config[SemanticsProperties.Role] == Role.Checkbox &&
                     visible(it)
@@ -285,20 +289,20 @@ class FoodCalcAppTest {
         fun setField(description: String, text: String) {
             waitForDesc(description)
             clock.settle(scene)
-            val node = scene.dnodes().first { it.ddesc() == description && visible(it) }
+            val node = scene.nodes().first { it.description() == description && visible(it) }
             val result = node.config[SemanticsActions.SetText].action?.invoke(AnnotatedString(text))
             assertTrue(result == true, "Could not set the field '$description'")
             clock.settle(scene)
         }
 
         fun fieldText(description: String): String =
-            scene.dnodes()
-                .filter { it.ddesc() == description && visible(it) && SemanticsProperties.EditableText in it.config }
+            scene.nodes()
+                .filter { it.description() == description && visible(it) && SemanticsProperties.EditableText in it.config }
                 .map { it.config[SemanticsProperties.EditableText].text }
                 .first()
 
         fun isDisabled(text: String): Boolean {
-            val node = scene.dnodes().firstOrNull { it.dtext() == text && visible(it) }
+            val node = scene.nodes().firstOrNull { it.text() == text && visible(it) }
                 ?: error("Node '$text' was not found")
             return SemanticsProperties.Disabled in node.config
         }
@@ -306,34 +310,6 @@ class FoodCalcAppTest {
 
     private fun visible(node: SemanticsNode): Boolean =
         node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
-
-    private fun ImageComposeScene.dnodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
-    private fun SemanticsNode.dtext(): String =
-        if (SemanticsProperties.Text in config) {
-            config[SemanticsProperties.Text].joinToString(" ") { it.text }
-        } else {
-            ""
-        }
-
-    private fun SemanticsNode.ddesc(): String =
-        if (SemanticsProperties.ContentDescription in config) {
-            config[SemanticsProperties.ContentDescription].joinToString(" ")
-        } else {
-            ""
-        }
-
-    private fun ImageComposeScene.dnodeByText(text: String): SemanticsNode =
-        dnodes().firstOrNull { node -> node.dtext() == text && visible(node) }
-            ?: error("Node '$text' was not found")
 
     @Test
     fun fromSetupCalculatesFromParametersAndTakesTheNorm(): Unit = withLocale(ru) {

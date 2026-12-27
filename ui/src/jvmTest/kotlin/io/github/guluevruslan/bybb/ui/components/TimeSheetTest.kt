@@ -12,8 +12,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.SemanticsPropertyKey
-import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -22,7 +20,9 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import java.util.Locale
@@ -144,13 +144,13 @@ class TimeSheetTest {
         }
 
         fun nodeWithText(text: String): SemanticsNode? =
-            scene.allNodes().firstOrNull { node ->
+            scene.nodes().firstOrNull { node ->
                 node.config.valueOrNull(SemanticsProperties.Text)
                     ?.joinToString(" ") { it.text } == text
             }
 
         fun wheelNode(label: String): SemanticsNode =
-            scene.allNodes().firstOrNull { node ->
+            scene.nodes().firstOrNull { node ->
                 node.config.valueOrNull(SemanticsProperties.ContentDescription)
                     ?.joinToString(" ") == label
             } ?: error("Wheel was not found: $label")
@@ -160,19 +160,6 @@ class TimeSheetTest {
 
         fun close() = scene.closeFrames()
     }
-
-    private fun ImageComposeScene.allNodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
-    private fun <T> SemanticsConfiguration.valueOrNull(key: SemanticsPropertyKey<T>): T? =
-        if (key in this) this[key] else null
 
     @Test
     fun doneReturnsTurnedValues() = withLocale(english) {
@@ -390,7 +377,7 @@ class TimeSheetTest {
     private fun assertUnitFits(controller: Controller, text: String) {
         val textNode = assertNotNull(controller.nodeWithText(text), "Unit '$text' is not shown")
         val box = assertNotNull(
-            controller.scene.allNodes().firstOrNull { node ->
+            controller.scene.nodes().firstOrNull { node ->
                 node.config.valueOrNull(SemanticsProperties.TestTag) == "unit-$text"
             },
             "Unit '$text' has no box",

@@ -2,9 +2,7 @@ package io.github.guluevruslan.bybb.ui.feedback
 
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.data.Program
@@ -16,8 +14,17 @@ import io.github.guluevruslan.bybb.ui.testing.NoProgramActions
 import io.github.guluevruslan.bybb.ui.testing.NoWorkoutActions
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.hasClickableText
+import io.github.guluevruslan.bybb.ui.testing.hasClickableTextPrefix
+import io.github.guluevruslan.bybb.ui.testing.hasText
+import io.github.guluevruslan.bybb.ui.testing.nodeByClickableTextPrefix
+import io.github.guluevruslan.bybb.ui.testing.nodeByDescription
+import io.github.guluevruslan.bybb.ui.testing.nodeByText
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import java.util.Locale
 import kotlin.test.Test
@@ -342,70 +349,4 @@ class FeedbackAppTest {
         }
     }
 
-    private fun ImageComposeScene.nodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
-    private fun SemanticsNode.text(): String =
-        if (SemanticsProperties.Text in config) {
-            config[SemanticsProperties.Text].joinToString(" ") { it.text }
-        } else {
-            ""
-        }
-
-    private fun SemanticsNode.description(): String =
-        if (SemanticsProperties.ContentDescription in config) {
-            config[SemanticsProperties.ContentDescription].joinToString(" ")
-        } else {
-            ""
-        }
-
-    private fun ImageComposeScene.nodeByText(text: String): SemanticsNode =
-        nodes().firstOrNull { node ->
-            node.text() == text &&
-                node.boundsInRoot.width > 0f &&
-                node.boundsInRoot.height > 0f
-        } ?: error("Node '$text' was not found")
-
-    private fun ImageComposeScene.nodeByClickableTextPrefix(title: String): SemanticsNode =
-        nodes().firstOrNull { node ->
-            SemanticsActions.OnClick in node.config &&
-                node.text().startsWith(title) &&
-                node.boundsInRoot.width > 0f &&
-                node.boundsInRoot.height > 0f
-        } ?: error("Clickable node '$title' was not found")
-
-    private fun ImageComposeScene.nodeByDescription(description: String): SemanticsNode =
-        nodes().firstOrNull { node ->
-            node.description() == description &&
-                node.boundsInRoot.width > 0f &&
-                node.boundsInRoot.height > 0f
-        } ?: error("Node with description '$description' was not found")
-
-    private fun ImageComposeScene.hasText(text: String): Boolean =
-        nodes().any { node ->
-            node.text() == text && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
-        }
-
-    private fun ImageComposeScene.hasClickableText(text: String): Boolean =
-        nodes().any { node ->
-            node.text() == text &&
-                SemanticsActions.OnClick in node.config &&
-                node.boundsInRoot.width > 0f &&
-                node.boundsInRoot.height > 0f
-        }
-
-    private fun ImageComposeScene.hasClickableTextPrefix(prefix: String): Boolean =
-        nodes().any { node ->
-            node.text().startsWith(prefix) &&
-                SemanticsActions.OnClick in node.config &&
-                node.boundsInRoot.width > 0f &&
-                node.boundsInRoot.height > 0f
-        }
 }

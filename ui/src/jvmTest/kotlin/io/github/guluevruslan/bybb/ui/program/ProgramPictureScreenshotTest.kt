@@ -2,18 +2,20 @@ package io.github.guluevruslan.bybb.ui.program
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.nodeByDescription
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import java.util.Locale
@@ -139,24 +141,6 @@ class ProgramPictureScreenshotTest {
         }
     }
 
-    private fun ImageComposeScene.nodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
-    private fun SemanticsNode.description(): String =
-        config.getOrElseNullable(SemanticsProperties.ContentDescription) { null }
-            ?.joinToString(" ") ?: ""
-
-    private fun SemanticsNode.text(): String =
-        config.getOrElseNullable(SemanticsProperties.Text) { null }
-            ?.joinToString(" ") { it.text } ?: ""
-
     private fun ImageComposeScene.nodeByText(text: String): SemanticsNode? =
         nodes().firstOrNull { node ->
             node.text() == text && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
@@ -166,10 +150,4 @@ class ProgramPictureScreenshotTest {
         nodes().firstOrNull { node ->
             text in node.text() && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
         }
-
-    private fun ImageComposeScene.nodeByDescription(description: String): SemanticsNode =
-        nodes().firstOrNull { node ->
-            node.description() == description &&
-                node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
-        } ?: error("Node with description '$description' was not found")
 }

@@ -30,8 +30,11 @@ import io.github.guluevruslan.bybb.ui.log.LogField
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
 import io.github.guluevruslan.bybb.ui.testing.NoProgramActions
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -2021,27 +2024,3 @@ class PastEditAppTest {
             }
         }
 }
-
-private fun ImageComposeScene.nodes(): List<SemanticsNode> {
-    val result = mutableListOf<SemanticsNode>()
-    fun visit(node: SemanticsNode) {
-        result += node
-        node.children.forEach(::visit)
-    }
-    semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-    return result
-}
-
-private fun SemanticsNode.text(): String =
-    if (SemanticsProperties.Text in config) {
-        config[SemanticsProperties.Text].joinToString(" ") { it.text }
-    } else {
-        ""
-    }
-
-private fun SemanticsNode.description(): String =
-    if (SemanticsProperties.ContentDescription in config) {
-        config[SemanticsProperties.ContentDescription].joinToString(" ")
-    } else {
-        ""
-    }

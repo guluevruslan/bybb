@@ -1,7 +1,6 @@
 package io.github.guluevruslan.bybb.ui.card
 
 import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsNode
@@ -13,10 +12,17 @@ import io.github.guluevruslan.bybb.data.BestSet
 import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.center
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.click
+import io.github.guluevruslan.bybb.ui.testing.nodeByText
+import io.github.guluevruslan.bybb.ui.testing.nodeContaining
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
+import io.github.guluevruslan.bybb.ui.testing.unmergedNodes
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.LightBybbColors
@@ -563,59 +569,10 @@ class ExerciseCardScreenTest {
     private fun ImageComposeScene.chartNode(prefix: String = "Лучший подход"): SemanticsNode =
         nodes().single { it.description().startsWith(prefix) }
 
-    private fun SemanticsNode.description(): String =
-        if (SemanticsProperties.ContentDescription in config) {
-            config[SemanticsProperties.ContentDescription].joinToString(" ")
-        } else {
-            ""
-        }
-
-    private fun ImageComposeScene.nodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
-    private fun SemanticsNode.text(): String =
-        if (SemanticsProperties.Text in config) {
-            config[SemanticsProperties.Text].joinToString(" ") { it.text }
-        } else {
-            ""
-        }
-
-    private fun SemanticsNode.center(): Offset {
-        val rect = boundsInRoot
-        return Offset(rect.center.x, rect.center.y)
-    }
-
-    private fun ImageComposeScene.nodeByText(text: String): SemanticsNode =
-        nodes().firstOrNull { node ->
-            node.text() == text && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
-        } ?: error("Node '$text' was not found")
-
-    private fun ImageComposeScene.unmergedNodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.unmergedRootSemanticsNode) }
-        return result
-    }
-
     private fun ImageComposeScene.unmergedNodeByText(text: String): SemanticsNode =
         unmergedNodes().firstOrNull { node ->
             node.text() == text && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
         } ?: error("Unmerged node '$text' was not found")
-
-    private fun ImageComposeScene.nodeContaining(text: String): SemanticsNode =
-        nodes().firstOrNull { node ->
-            text in node.text() && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
-        } ?: error("Node containing '$text' was not found")
 
     private fun Image.hasColor(color: Int, xRange: IntRange, yRange: IntRange): Boolean =
         Bitmap.makeFromImage(this).use { bitmap ->
