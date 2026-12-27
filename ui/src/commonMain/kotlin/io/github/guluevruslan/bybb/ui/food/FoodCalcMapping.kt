@@ -509,7 +509,7 @@ fun calcView(
             "${if (ru) "Заполните" else "Fill in"}: ${requiredMissing.joinToString(", ")}"
         requiredMissing.isNotEmpty() ->
             if (ru) {
-                "В «Моём состоянии» не хватает: ${requiredMissing.joinToString(", ")}"
+                "В «Состоянии тела» не хватает: ${requiredMissing.joinToString(", ")}"
             } else {
                 "Missing in My body: ${requiredMissing.joinToString(", ")}"
             }
@@ -636,7 +636,7 @@ fun calcView(
         },
         goal = goalField,
         showUpdateParams = hand,
-        updateParamsText = if (ru) "Обновить и в «Моём состоянии»" else "Update My body too",
+        updateParamsText = if (ru) "Обновить и в «Состоянии тела»" else "Update My body too",
         updateParams = calc.updateParams,
         problem = problem,
         activityTitle = if (ru) "Активность" else "Activity",

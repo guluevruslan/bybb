@@ -17,7 +17,7 @@ class AppLockTest {
         assertFalse(lock.isLocked(minute))
         lock.onStop(2 * minute)
         assertFalse(lock.isLocked(10 * minute))
-        lock.onResume(10 * minute)
+        lock.onStart(10 * minute)
         assertFalse(lock.isLocked(10 * minute))
     }
 
@@ -37,7 +37,7 @@ class AppLockTest {
         lock.onStop(1 * minute, configurationChange = true)
         assertFalse(lock.isLocked(1 * minute))
         assertFalse(lock.isLocked(10 * minute))
-        lock.onResume(10 * minute)
+        lock.onStart(10 * minute)
         assertFalse(lock.isLocked(10 * minute))
     }
 
@@ -48,7 +48,7 @@ class AppLockTest {
         assertFalse(lock.isLocked(minute))
         lock.onStop(minute)
         assertTrue(lock.isLocked(minute))
-        lock.onResume(minute + 1)
+        lock.onStart(minute + 1)
         assertTrue(lock.isLocked(minute + 1))
         lock.unlock()
         assertFalse(lock.isLocked(minute + 1))
@@ -61,7 +61,7 @@ class AppLockTest {
         lock.onStop(minute, ownWindow = true)
         assertFalse(lock.isLocked(minute + 119_999))
         assertTrue(lock.isLocked(minute + 120_000))
-        lock.onResume(minute + 119_999)
+        lock.onStart(minute + 119_999)
         assertFalse(lock.isLocked(minute + 119_999))
     }
 
@@ -70,7 +70,7 @@ class AppLockTest {
         val lock = AppLock(AppLockChoice.EVERY)
         lock.unlock()
         lock.onStop(minute, ownWindow = true)
-        lock.onResume(minute + 120_000)
+        lock.onStart(minute + 120_000)
         assertTrue(lock.isLocked(minute + 120_000))
     }
 
@@ -81,7 +81,7 @@ class AppLockTest {
         lock.onStop(minute)
         assertFalse(lock.isLocked(minute + 299_999))
         assertTrue(lock.isLocked(minute + 300_000))
-        lock.onResume(minute + 300_000)
+        lock.onStart(minute + 300_000)
         assertTrue(lock.isLocked(minute + 300_000))
     }
 
@@ -90,7 +90,7 @@ class AppLockTest {
         val lock = AppLock(AppLockChoice.AFTER_5)
         lock.unlock()
         lock.onStop(minute)
-        lock.onResume(minute + 299_999)
+        lock.onStart(minute + 299_999)
         assertFalse(lock.isLocked(minute + 299_999))
     }
 
@@ -100,7 +100,7 @@ class AppLockTest {
         assertTrue(lock.isLocked(0))
         lock.onStop(minute)
         assertTrue(lock.isLocked(minute + minute))
-        lock.onResume(minute + minute)
+        lock.onStart(minute + minute)
         assertTrue(lock.isLocked(minute + minute))
     }
 
@@ -119,7 +119,7 @@ class AppLockTest {
         lock.unlock()
         lock.onStop(minute, promptRunning = true)
         assertFalse(lock.isLocked(minute))
-        lock.onResume(minute + 1)
+        lock.onStart(minute + 1)
         assertFalse(lock.isLocked(minute + 1))
     }
 
@@ -128,7 +128,7 @@ class AppLockTest {
         val lock = AppLock(AppLockChoice.EVERY)
         lock.onStop(minute, promptRunning = true)
         assertTrue(lock.isLocked(minute))
-        lock.onResume(minute + 1)
+        lock.onStart(minute + 1)
         assertTrue(lock.isLocked(minute + 1))
     }
 
@@ -139,7 +139,7 @@ class AppLockTest {
         assertEquals(AppLockChoice.EVERY, lock.choice)
         lock.onStop(minute)
         assertFalse(lock.isLocked(minute + 10 * minute))
-        lock.onResume(minute + 10 * minute, secure = false)
+        lock.onStart(minute + 10 * minute, secure = false)
         assertFalse(lock.isLocked(minute + 10 * minute))
         assertEquals(AppLockChoice.EVERY, lock.choice)
     }
@@ -148,7 +148,7 @@ class AppLockTest {
     fun screenLockRemovedLaterOpens() {
         val lock = AppLock(AppLockChoice.EVERY)
         assertTrue(lock.isLocked(0))
-        lock.onResume(1, secure = false)
+        lock.onStart(1, secure = false)
         assertFalse(lock.isLocked(1))
         assertEquals(AppLockChoice.EVERY, lock.choice)
     }
@@ -185,6 +185,63 @@ class AppLockTest {
         lock.onStop(minute + 2)
         assertFalse(lock.isLocked(minute + 2 + 299_999))
         assertTrue(lock.isLocked(minute + 2 + 300_000))
+    }
+
+    @Test
+    fun changePromptLeftByHomeLocksWhenEvery() {
+        val lock = AppLock(AppLockChoice.EVERY)
+        lock.unlock()
+        lock.onStop(minute, promptRunning = true)
+        assertFalse(lock.isLocked(minute))
+        lock.onPromptEnded(stoppedAt = minute, stillStopped = true)
+        assertTrue(lock.isLocked(minute))
+        lock.onStart(minute + 1)
+        assertTrue(lock.isLocked(minute + 1))
+    }
+
+    @Test
+    fun openPromptLeftByHomeStaysLocked() {
+        val lock = AppLock(AppLockChoice.EVERY)
+        assertTrue(lock.isLocked(0))
+        lock.onStop(minute, promptRunning = true)
+        assertTrue(lock.isLocked(minute))
+        lock.onPromptEnded(stoppedAt = minute, stillStopped = true)
+        assertTrue(lock.isLocked(minute + minute))
+        lock.onStart(minute + minute)
+        assertTrue(lock.isLocked(minute + minute))
+    }
+
+    @Test
+    fun api29CodeScreenCancelledIsNotLeaving() {
+        val lock = AppLock(AppLockChoice.EVERY)
+        lock.unlock()
+        lock.onStop(minute, promptRunning = true)
+        lock.onStart(minute + 1_000)
+        assertFalse(lock.isLocked(minute + 1_000))
+        lock.onPromptEnded(stoppedAt = minute, stillStopped = false)
+        assertFalse(lock.isLocked(minute + 1_000))
+    }
+
+    @Test
+    fun successAfterReturnOpens() {
+        val lock = AppLock(AppLockChoice.EVERY)
+        assertTrue(lock.isLocked(0))
+        lock.onStop(minute, promptRunning = true)
+        lock.onStart(minute + 1_000)
+        assertTrue(lock.isLocked(minute + 1_000))
+        lock.unlock()
+        assertFalse(lock.isLocked(minute + 1_000))
+    }
+
+    @Test
+    fun resumeWithoutStopRefreshesScreenLock() {
+        val lock = AppLock(AppLockChoice.EVERY)
+        assertTrue(lock.isLocked(0))
+        lock.refreshSecure(false)
+        assertFalse(lock.isLocked(0))
+        assertEquals(AppLockChoice.EVERY, lock.choice)
+        lock.refreshSecure(true)
+        assertFalse(lock.isLocked(0))
     }
 
     @Test

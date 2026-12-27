@@ -95,8 +95,8 @@ class AppLock(
         }
     }
 
-    /** Records that the activity is visible again at [now]. */
-    fun onResume(now: Long, secure: Boolean = this.secure) {
+    /** Records that the activity started again at [now]. */
+    fun onStart(now: Long, secure: Boolean = this.secure) {
         this.secure = secure
         if (!secure) {
             locked = false
@@ -117,6 +117,31 @@ class AppLock(
             AppLockChoice.EVERY -> if (expected == null) true else now >= expected
             AppLockChoice.AFTER_5 -> left == null || now - left >= AFTER_LEAVING_MILLIS
         }
+    }
+
+    /**
+     * Refreshes whether the phone has a screen lock without changing the away state.
+     * Used when the activity resumes: a permission dialog pauses, it does not stop.
+     */
+    fun refreshSecure(secure: Boolean) {
+        this.secure = secure
+        if (!secure) {
+            locked = false
+            away = false
+            leftAt = null
+            expectedUntil = null
+        }
+    }
+
+    /**
+     * Ends a system prompt that was cancelled or failed. While the prompt was on screen
+     * its stop was not counted as leaving. If the activity is still stopped at the end
+     * (the person pressed Home during the prompt), the stop at [stoppedAt] counts now.
+     * When the activity has already come back (the phone code screen of API 29 stopped
+     * us and was cancelled), it is not leaving: nothing is recorded.
+     */
+    fun onPromptEnded(stoppedAt: Long?, stillStopped: Boolean) {
+        if (stillStopped && stoppedAt != null) onStop(now = stoppedAt)
     }
 
     /** Opens the diary after a successful fingerprint, face or phone code check. */

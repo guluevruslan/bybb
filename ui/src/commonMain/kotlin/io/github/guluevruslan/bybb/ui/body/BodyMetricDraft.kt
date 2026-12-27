@@ -117,6 +117,8 @@ fun newBodyMeasureDraft(
             values[item] = text
             opened[item] = text
             origin[item] = value
+        } else {
+            values[item] = ""
         }
     }
     return BodyMeasureDraft(
@@ -177,6 +179,8 @@ fun changeBodyMeasureDay(
                 values[metric] = text
                 opened[metric] = text
                 origin[metric] = value
+            } else {
+                values[metric] = ""
             }
         }
     }

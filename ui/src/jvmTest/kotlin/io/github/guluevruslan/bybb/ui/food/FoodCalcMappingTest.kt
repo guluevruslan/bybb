@@ -149,7 +149,7 @@ class FoodCalcMappingTest {
         assertNotNull(view.weight)
         assertTrue(view.showUpdateParams)
         assertTrue(view.updateParams)
-        assertEquals("Обновить и в «Моём состоянии»", view.updateParamsText)
+        assertEquals("Обновить и в «Состоянии тела»", view.updateParamsText)
         val result = assertNotNull(view.result)
         assertEquals("1\u00A0419\u00A0ккал", result.targetText)
         assertEquals("Ниже покоя норма не опускается", result.limitedText)
@@ -165,7 +165,7 @@ class FoodCalcMappingTest {
         val params = calcView(paramsCalc(), CalcParams(), today, "ru")
         assertEquals("Нет данных", params.paramsCardTitle)
         assertNull(params.paramsCardSubtitle)
-        assertEquals("В «Моём состоянии» не хватает: пол, дата рождения, рост, вес", params.problem)
+        assertEquals("В «Состоянии тела» не хватает: пол, дата рождения, рост, вес", params.problem)
         assertNull(params.result)
         assertFalse(params.canTake)
         val katch = params.formulaRows.first { it.formula == Formula.KATCH }

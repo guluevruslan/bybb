@@ -12,7 +12,7 @@ import kotlinx.coroutines.CompletableDeferred
 
 /**
  * The Android side of the lock: the system fingerprint, face or phone code prompt and
- * the activity stop and resume events that feed [LockState].
+ * the activity stop and start events that feed [LockState].
  */
 class AndroidLock(
     private val activity: ComponentActivity,
@@ -24,6 +24,7 @@ class AndroidLock(
 
     override val deviceSecure: Boolean get() = state.deviceSecure
 
+    private var started = false
     private var resumed = false
     private var wantOpen = false
     private var running = false
@@ -40,9 +41,14 @@ class AndroidLock(
         state.clearOwnWindow()
     }
 
+    fun onStart() {
+        started = true
+        state.onStart()
+    }
+
     fun onResume() {
-        state.onResume()
         resumed = true
+        state.onResume()
         if (state.locked && wantOpen && !running) {
             wantOpen = false
             startPrompt()
@@ -50,21 +56,27 @@ class AndroidLock(
     }
 
     fun onStop() {
+        val now = state.now()
+        val config = activity.isChangingConfigurations
         resumed = false
+        started = false
         wantOpen = false
         if (running) {
-            stopWhilePrompt = state.now()
+            stopWhilePrompt = if (config) null else now
             state.onStop(
-                configurationChange = activity.isChangingConfigurations,
+                now = now,
+                configurationChange = config,
                 promptRunning = true,
             )
         } else {
             stopWhilePrompt = null
-            state.onStop(configurationChange = activity.isChangingConfigurations)
+            state.onStop(now = now, configurationChange = config)
+            wantOpen = !config && state.locked
         }
     }
 
     fun onDestroy() {
+        wantOpen = false
         cancelPrompt()
     }
 
@@ -85,8 +97,7 @@ class AndroidLock(
             state.changeChoice(choice)
             return true
         }
-        if (!resumed) return false
-        if (running) return false
+        if (!resumed || running) return false
         val result = CompletableDeferred<Boolean>()
         promptChange = choice
         promptResult = result
@@ -98,7 +109,9 @@ class AndroidLock(
         return try {
             result.await()
         } finally {
-            if (promptResult === result) promptResult = null
+            if (promptResult === result) {
+                cancelPrompt()
+            }
         }
     }
 
@@ -115,11 +128,12 @@ class AndroidLock(
         val signal = CancellationSignal()
         running = true
         cancellation = signal
+        wantOpen = false
         return try {
             biometricPrompt.authenticate(signal, activity.mainExecutor, callback)
             true
         } catch (_: Exception) {
-            clearPrompt()
+            detachPrompt()
             false
         }
     }
@@ -136,19 +150,21 @@ class AndroidLock(
         }
     }
 
-    private fun clearPrompt() {
+    private fun detachPrompt(): Pair<AppLockChoice?, CompletableDeferred<Boolean>?> {
+        val change = promptChange
+        val deferred = promptResult
         running = false
         cancellation = null
         promptChange = null
+        promptResult = null
+        return change to deferred
     }
 
     private fun cancelPrompt() {
         val signal = cancellation
-        val result = promptResult
-        clearPrompt()
-        promptResult = null
+        val (change, deferred) = detachPrompt()
         stopWhilePrompt = null
-        result?.complete(false)
+        if (change != null) deferred?.complete(false)
         if (signal != null) {
             runCatching { signal.cancel() }
         }
@@ -157,10 +173,9 @@ class AndroidLock(
     private val callback = object : BiometricPrompt.AuthenticationCallback() {
         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
             if (!running) return
-            val change = promptChange
-            val deferred = promptResult
-            clearPrompt()
+            val (change, deferred) = detachPrompt()
             stopWhilePrompt = null
+            wantOpen = false
             if (change != null) {
                 state.changeChoice(change)
                 deferred?.complete(true)
@@ -175,24 +190,22 @@ class AndroidLock(
 
         override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
             if (!running) return
-            val change = promptChange
-            val deferred = promptResult
-            clearPrompt()
+            val (change, deferred) = detachPrompt()
             val missedStop = stopWhilePrompt
             stopWhilePrompt = null
             if (errorCode == ERROR_NO_DEVICE_CREDENTIAL) {
                 // No screen lock anymore: nobody could open the app otherwise.
-                if (change != null) {
-                    state.changeChoice(change)
-                    deferred?.complete(true)
-                } else {
+                state.refreshDeviceSecure()
+                if (change == null && !state.deviceSecure) {
                     state.unlock()
                 }
-            } else {
-                deferred?.complete(false)
-                if (missedStop != null && change == null) {
-                    // The person left while the prompt was on screen.
-                    state.onStop(now = missedStop)
+            }
+            deferred?.complete(false)
+            if (missedStop != null) {
+                val stillStopped = !started
+                state.onPromptEnded(stoppedAt = missedStop, stillStopped = stillStopped)
+                if (stillStopped && state.locked) {
+                    wantOpen = true
                 }
             }
         }

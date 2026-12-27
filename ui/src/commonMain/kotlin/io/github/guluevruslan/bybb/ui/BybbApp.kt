@@ -27,8 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -1045,6 +1047,9 @@ fun BybbApp(
             }
         }
         val focusManager = LocalFocusManager.current
+        LaunchedEffect(locked) {
+            if (locked) focusManager.clearFocus(force = true)
+        }
         var creating by remember { mutableStateOf(false) }
         var creatingOwn by remember { mutableStateOf(false) }
         var savingEdit by remember { mutableStateOf(false) }
@@ -1125,11 +1130,7 @@ fun BybbApp(
             settingsBusy = true
             scope.launch {
                 try {
-                    val changed = writes.withLock {
-                        withContext(NonCancellable) {
-                            lock.change(next)
-                        }
-                    }
+                    val changed = lock.change(next)
                     if (changed) state.closeSettingsAppSheet()
                 } catch (error: CancellationException) {
                     throw error
@@ -1745,17 +1746,27 @@ fun BybbApp(
             !state.restSheet &&
             !(state.screen == AppScreen.Card && state.cardFromSheet)
 
-        if (locked) {
-            LockScreen(
-                onOpen = lock::open,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(colors.background),
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(colors.background)
+                    .then(
+                        if (locked) {
+                            Modifier
+                                .layout { measurable, constraints ->
+                                    val placeable = measurable.measure(constraints)
+                                    layout(placeable.width, placeable.height) {
+                                        // Unplaced while locked: nothing is drawn or hit.
+                                    }
+                                }
+                                .clearAndSetSemantics {}
+                                .focusProperties { canFocus = false }
+                        } else {
+                            Modifier
+                        },
+                    ),
+            ) {
             if (programList != null && library != null && workoutReady) {
                 Box(
                     modifier = if (state.info != null) {
@@ -4858,6 +4869,12 @@ fun BybbApp(
                 }
             }
         }
+            if (locked) {
+                LockScreen(
+                    onOpen = lock::open,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
         }
     }

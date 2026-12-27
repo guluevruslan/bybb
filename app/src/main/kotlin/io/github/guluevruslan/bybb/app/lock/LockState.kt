@@ -85,9 +85,20 @@ class LockState(private val app: BybbApplication) {
         refresh()
     }
 
-    fun onResume(now: Long = this.now()) {
+    fun onStart(now: Long = this.now()) {
+        core.onStart(now, secure = isSecure())
+        refresh()
+    }
+
+    /** Refreshes the screen lock and clears the mark of an own window on resume. */
+    fun onResume() {
         expectedReturn = false
-        core.onResume(now, secure = isSecure())
+        core.refreshSecure(isSecure())
+        refresh()
+    }
+
+    fun refreshDeviceSecure() {
+        core.refreshSecure(isSecure())
         refresh()
     }
 

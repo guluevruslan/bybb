@@ -646,6 +646,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStart() {
+        lockController.onStart()
         super.onStart()
         val app = application as BybbApplication
         notificationsPermission = hasNotificationsPermission()

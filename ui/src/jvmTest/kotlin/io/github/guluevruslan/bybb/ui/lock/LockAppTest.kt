@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsConfiguration
@@ -28,6 +29,9 @@ import io.github.guluevruslan.bybb.ui.AppState
 import io.github.guluevruslan.bybb.ui.BybbApp
 import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.WorkoutActions
+import io.github.guluevruslan.bybb.ui.intake.IntakePage
+import io.github.guluevruslan.bybb.ui.intake.IntakeSource
+import io.github.guluevruslan.bybb.ui.intake.newIntakeDraft
 import io.github.guluevruslan.bybb.ui.settings.SettingsAppSheet
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
 import io.github.guluevruslan.bybb.ui.testing.click
@@ -41,9 +45,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
+import kotlin.math.abs
 
 class LockAppTest {
     private val today = LocalDate(2026, 12, 24)
@@ -216,19 +223,22 @@ class LockAppTest {
         lock: FakeLockActions = FakeLockActions(),
         openIntakesDay: LocalDate? = null,
         onOpenIntakesHandled: () -> Unit = {},
+        programs: Flow<List<Program>> = flowOf(emptyList()),
+        intakeSource: IntakeSource = IntakeSource(),
     ): Harness {
         val clock = Clock()
         var handledCount = 0
         val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbApp(
                 state = state,
-                programs = MutableStateFlow(emptyList<Program>()),
+                programs = programs,
                 ownExercises = MutableStateFlow(emptyList()),
                 workout = MutableStateFlow<Workout?>(null),
                 exerciseNotes = flowOf(emptyMap()),
                 actions = NoProgramActions,
                 createExercise = { error("Not used") },
                 workoutActions = NoWorkoutActions,
+                intakeSource = intakeSource,
                 today = today,
                 dark = false,
                 now = { now },
@@ -521,6 +531,141 @@ class LockAppTest {
             h.scene.closeFrames()
         }
     }
+
+    @Test
+    fun scrolledListKeepsItsPositionWhileLocked(): Unit = withLocale(ru) {
+        val exercises = listOf(
+            "row",
+            "squat",
+            "bench",
+            "pullup",
+            "deadlift",
+            "press",
+            "curl",
+            "pulldown",
+            "cablerow",
+            "plank",
+        )
+        val program = Program(
+            id = "p1",
+            name = "Спина",
+            color = ProgramColor.MAIN.first(),
+            schedule = null,
+            items = exercises.mapIndexed { index, exerciseId ->
+                ProgramItem(
+                    id = "item-$index",
+                    exerciseId = exerciseId,
+                    restSeconds = null,
+                    weightStepGrams = null,
+                    prepSeconds = null,
+                    plannedMinutes = null,
+                )
+            },
+            lastWorkout = null,
+        )
+        val state = AppState()
+        val lock = FakeLockActions()
+        val h = openHarness(state = state, lock = lock, programs = flowOf(listOf(program)))
+        try {
+            h.waitUntil { h.scene.hasText("Меню") }
+            h.settle()
+            state.openProgram("p1")
+            h.settle()
+            h.waitUntil { h.scene.hasExerciseText("Тяга штанги в наклоне") }
+            val firstTop = h.scene.topOfText("Тяга штанги в наклоне")
+            h.scene.scrollDown(h.clock, x = 195f, y = 250f)
+            val plankTop = h.scene.topOfText("Планка")
+            assertTrue(
+                abs(plankTop - firstTop) > 1f,
+                "Program did not scroll: first row top $firstTop, plank top $plankTop",
+            )
+
+            lock.locked = true
+            h.settle()
+            h.waitUntil { h.scene.hasText(lockMessage) }
+            assertFalse(h.scene.hasExerciseText("Планка"))
+            lock.locked = false
+            h.settle()
+            h.waitUntil { !h.scene.hasText(lockMessage) }
+            h.settle()
+            val afterTop = h.scene.topOfText("Планка")
+            assertTrue(
+                abs(afterTop - plankTop) <= 1f,
+                "List position changed after lock: expected $plankTop but was $afterTop",
+            )
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun hostSuspendActionFinishesWhileLocked(): Unit = withLocale(ru) {
+        val state = AppState()
+        val lock = FakeLockActions()
+        val gate = CompletableDeferred<Unit>()
+        var started = false
+        val intakeSource = IntakeSource(
+            items = flowOf(emptyList()),
+            saveItem = {
+                started = true
+                gate.await()
+                "n1"
+            },
+        )
+        val h = openHarness(state = state, lock = lock, intakeSource = intakeSource)
+        try {
+            h.waitUntil { h.scene.hasText("Меню") }
+            h.settle()
+            state.openIntakes()
+            state.intake.openAdd()
+            state.intake.openEditor(newIntakeDraft("Омега-3", today))
+            h.settle()
+            h.waitUntil { h.scene.hasClickableText("Сохранить") }
+            h.clickText("Сохранить")
+            h.waitUntil { started }
+
+            lock.locked = true
+            h.settle()
+            h.waitUntil { h.scene.hasText(lockMessage) }
+            gate.complete(Unit)
+            h.waitUntil { state.intake.page != IntakePage.EDITOR }
+            lock.locked = false
+            h.settle()
+            h.waitUntil { !h.scene.hasText(lockMessage) }
+            assertTrue(state.intake.page != IntakePage.EDITOR)
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    private fun ImageComposeScene.scrollDown(clock: Clock, x: Float, y: Float, times: Int = 40) {
+        repeat(times) {
+            sendPointerEvent(
+                eventType = PointerEventType.Scroll,
+                position = Offset(x, y),
+                scrollDelta = Offset(0f, 10f),
+            )
+            clock.render(this)
+        }
+    }
+
+    private fun SemanticsNode.hasExerciseText(text: String): Boolean {
+        val values = if (SemanticsProperties.Text in config) {
+            config[SemanticsProperties.Text]
+        } else {
+            null
+        }
+        return values?.any { it.text == text } == true &&
+            boundsInRoot.width > 0f &&
+            boundsInRoot.height > 0f
+    }
+
+    private fun ImageComposeScene.hasExerciseText(text: String): Boolean =
+        nodes().any { it.hasExerciseText(text) }
+
+    private fun ImageComposeScene.topOfText(text: String): Float =
+        nodes().firstOrNull { it.hasExerciseText(text) }?.boundsInRoot?.top
+            ?: error("Node with text '$text' was not found")
 
     private fun ImageComposeScene.nodes(): List<SemanticsNode> {
         val result = mutableListOf<SemanticsNode>()
