@@ -31,7 +31,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -40,6 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
+import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
@@ -130,13 +130,7 @@ internal fun FoodAddScreen(
             .background(colors.background)
             .safeDrawingPadding()
             .imePadding()
-            .then(
-                if (amount != null || numbers != null) {
-                    Modifier.clearAndSetSemantics { }
-                } else {
-                    Modifier
-                },
-            ),
+            .hiddenWhen(amount != null || numbers != null),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),

@@ -41,7 +41,6 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -60,6 +59,7 @@ import io.github.guluevruslan.bybb.core.food.defaultMeals
 import io.github.guluevruslan.bybb.core.food.nextTaken
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.data.FoodMode
+import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
@@ -719,11 +719,7 @@ private fun NormEditorHost(
             .background(colors.background),
     ) {
         Box(
-            modifier = if (covered) {
-                Modifier.fillMaxSize().clearAndSetSemantics {}
-            } else {
-                Modifier.fillMaxSize()
-            },
+            modifier = Modifier.fillMaxSize().hiddenWhen(covered),
         ) {
             FoodNormEditorScreen(
                 view = view,
@@ -1704,11 +1700,7 @@ private fun MealListEditorHost(
             .background(colors.background),
     ) {
         Box(
-            modifier = if (covered) {
-                Modifier.fillMaxSize().clearAndSetSemantics {}
-            } else {
-                Modifier.fillMaxSize()
-            },
+            modifier = Modifier.fillMaxSize().hiddenWhen(covered),
         ) {
             FoodMealListEditorScreen(
                 view = view,

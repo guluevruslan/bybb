@@ -2,7 +2,6 @@ package io.github.guluevruslan.bybb.ui.intake
 
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.runtime.saveable.SaverScope
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsNode
@@ -11,7 +10,6 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
-import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
@@ -21,26 +19,17 @@ import io.github.guluevruslan.bybb.core.intake.IntakeRecord
 import io.github.guluevruslan.bybb.core.intake.IntakeReminder
 import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
-import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
-import io.github.guluevruslan.bybb.core.model.SetKind
-import io.github.guluevruslan.bybb.core.model.SetValues
-import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.core.settings.LanguageChoice
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
-import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
-import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.Workout
-import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.AppState
 import io.github.guluevruslan.bybb.ui.BybbApp
 import io.github.guluevruslan.bybb.ui.NoSettingActions
-import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.SettingActions
-import io.github.guluevruslan.bybb.ui.WorkoutActions
 import io.github.guluevruslan.bybb.ui.testing.NoProgramActions
 import io.github.guluevruslan.bybb.ui.testing.NoWorkoutActions
 import io.github.guluevruslan.bybb.ui.testing.click

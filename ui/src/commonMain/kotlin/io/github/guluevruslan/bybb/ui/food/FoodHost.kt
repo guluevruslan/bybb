@@ -12,7 +12,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import io.github.guluevruslan.bybb.core.body.BodyProfile
 import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.food.FoodEntry
@@ -31,6 +30,7 @@ import io.github.guluevruslan.bybb.data.HistoryWorkout
 import io.github.guluevruslan.bybb.data.OwnProduct
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.ui.ProgramActions
+import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.TextSheet
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -856,11 +856,7 @@ fun FoodHost(
             .background(colors.background),
     ) {
         Box(
-            modifier = if (covered) {
-                Modifier.fillMaxSize().clearAndSetSemantics {}
-            } else {
-                Modifier.fillMaxSize()
-            },
+            modifier = Modifier.fillMaxSize().hiddenWhen(covered),
         ) {
             if (screen == FoodScreen.TOTALS) {
                 FoodStatsHost(
