@@ -46,6 +46,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.datetime.LocalDate
 
@@ -94,9 +95,16 @@ class BodyEntryScreenTest {
     ) : BodyActions {
         val calls = mutableListOf<String>()
         val saved = mutableListOf<Pair<LocalDate, Map<BodyMetric, Int>>>()
+        var gate: CompletableDeferred<Unit>? = null
+        var failNext = 0
 
         override suspend fun save(day: LocalDate, values: Map<BodyMetric, Int>, today: LocalDate) {
             calls += "save:$day"
+            gate?.await()
+            if (failNext > 0) {
+                failNext -= 1
+                throw IllegalStateException("Write failed")
+            }
             saved += day to values
             val kept = recordsFlow.value.filterNot { it.day == day && it.metric in values.keys }
             recordsFlow.value = kept + values.map { (metric, value) ->
@@ -861,6 +869,61 @@ class BodyEntryScreenTest {
             assertEquals(mapOf(BodyMetric.CHEST to 910), h.actions.saved.single().second)
             assertTrue(h.texts().any { it == "Состояние тела" })
             assertTrue(h.texts().any { it.startsWith("Грудь") })
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun secondTapOnSaveWhileWritingSavesOnce(): Unit = withLocale(ru) {
+        val h = openHarness()
+        try {
+            openEntry(h)
+            h.setTextFieldText("Грудь", "91")
+            val gate = CompletableDeferred<Unit>()
+            h.actions.gate = gate
+
+            h.clickText("Сохранить")
+            h.clock.render(h.scene)
+            h.clickText("Сохранить")
+            h.clock.render(h.scene)
+            assertEquals(AppScreen.BodyEntry, h.state.screen)
+            assertEquals(1, h.actions.calls.size)
+            assertTrue(h.actions.saved.isEmpty())
+
+            gate.complete(Unit)
+            h.waitUntil { h.state.screen == AppScreen.Body && h.actions.saved.size == 1 }
+            h.settle()
+            assertEquals(1, h.actions.calls.size)
+            assertEquals(mapOf(BodyMetric.CHEST to 910), h.actions.saved.single().second)
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun failedSaveShowsMessageKeepsDraftAndNextTapSaves(): Unit = withLocale(ru) {
+        val h = openHarness()
+        try {
+            openEntry(h)
+            h.setTextFieldText("Грудь", "91")
+            h.actions.failNext = 1
+
+            h.clickText("Сохранить")
+            h.waitUntil { h.actions.calls.size == 1 }
+            h.settle()
+            assertEquals(AppScreen.BodyEntry, h.state.screen)
+            assertEquals("91", h.state.bodyEntry?.values?.get(BodyMetric.CHEST))
+            assertEquals("91", h.scene.textFieldText("Грудь"))
+            assertTrue(h.texts().any { it == "Не удалось сохранить изменения" })
+            assertTrue(h.actions.saved.isEmpty())
+
+            h.clickText("Сохранить")
+            h.waitUntil { h.state.screen == AppScreen.Body && h.actions.saved.size == 1 }
+            h.settle()
+            assertEquals(2, h.actions.calls.size)
+            assertEquals(mapOf(BodyMetric.CHEST to 910), h.actions.saved.single().second)
+            assertTrue(h.texts().any { it == "Замер сохранён" })
         } finally {
             h.scene.closeFrames()
         }

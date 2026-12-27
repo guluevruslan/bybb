@@ -31,6 +31,7 @@ import io.github.guluevruslan.bybb.ui.BybbApp
 import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.ProgramMenu
 import io.github.guluevruslan.bybb.ui.WorkoutActions
+import io.github.guluevruslan.bybb.ui.testing.NoProgramActions
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
@@ -122,26 +123,6 @@ class HistoryAppTest {
                 ),
             ),
         )
-    }
-
-    private object NoProgramActions : ProgramActions {
-        override suspend fun create(new: NewProgram): String = error("Not used")
-        override suspend fun changeItems(id: String, change: (List<ProgramItem>) -> List<ProgramItem>) =
-            error("Not used")
-        override suspend fun change(
-            id: String,
-            name: String,
-            color: ProgramColor,
-            change: (List<ProgramItem>) -> List<ProgramItem>,
-        ) = error("Not used")
-        override suspend fun setFigure(id: String, figure: String?) = Unit
-        override suspend fun setNotifyDuring(id: String, notifyDuring: Boolean?) = Unit
-        override suspend fun setSchedule(id: String, schedule: Schedule?) = error("Not used")
-        override suspend fun copy(id: String, name: String): String = error("Not used")
-        override suspend fun delete(id: String) = error("Not used")
-        override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) =
-            error("Not used")
-        override suspend fun restoreDay(programId: String, day: LocalDate) = error("Not used")
     }
 
     private class RecordingProgramActions(

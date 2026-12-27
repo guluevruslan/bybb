@@ -14,24 +14,21 @@ import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
-import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.FinishedWorkout
 import io.github.guluevruslan.bybb.data.HistoryWorkout
 import io.github.guluevruslan.bybb.data.NewExercise
-import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
-import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.AppState
 import io.github.guluevruslan.bybb.ui.BybbApp
-import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.WorkoutActions
 import io.github.guluevruslan.bybb.ui.log.LogDraft
 import io.github.guluevruslan.bybb.ui.log.LogField
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
+import io.github.guluevruslan.bybb.ui.testing.NoProgramActions
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.testScene
@@ -351,28 +348,6 @@ class PastEditAppTest {
         override suspend fun moveItem(itemId: String, toIndex: Int) = error("Not used")
         override suspend fun setNote(workoutId: String, note: String) = error("Not used")
         override suspend fun deleteFinished(id: String) = error("Not used")
-    }
-
-    private object NoProgramActions : ProgramActions {
-        override suspend fun create(new: NewProgram): String = error("Not used")
-        override suspend fun changeItems(id: String, change: (List<ProgramItem>) -> List<ProgramItem>) =
-            error("Not used")
-
-        override suspend fun change(
-            id: String,
-            name: String,
-            color: ProgramColor,
-            change: (List<ProgramItem>) -> List<ProgramItem>,
-        ) = error("Not used")
-
-        override suspend fun setFigure(id: String, figure: String?) = Unit
-        override suspend fun setNotifyDuring(id: String, notifyDuring: Boolean?) = Unit
-        override suspend fun setSchedule(id: String, schedule: Schedule?) = error("Not used")
-        override suspend fun copy(id: String, name: String): String = error("Not used")
-        override suspend fun delete(id: String) = error("Not used")
-        override suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate) =
-            error("Not used")
-        override suspend fun restoreDay(programId: String, day: LocalDate) = error("Not used")
     }
 
     private class Clock {
