@@ -34,6 +34,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.body_step_less
 import io.github.guluevruslan.bybb.ui.generated.resources.body_step_more
 import io.github.guluevruslan.bybb.ui.generated.resources.food_skip_label
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_dose
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_open_item
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_taken
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_time_taken
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_unit_capsule
@@ -61,6 +62,7 @@ internal fun IntakeMarkSheet(
     onTaken: () -> Unit,
     onSkip: () -> Unit,
     onUnmark: () -> Unit,
+    onOpenItem: () -> Unit,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -167,12 +169,20 @@ internal fun IntakeMarkSheet(
                     enabled = !saving,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                TextAction(
+                    text = stringResource(Res.string.intake_open_item, view.name),
+                    icon = BybbIconKind.NEXT,
+                    onClick = onOpenItem,
+                )
                 if (view.hasMark) {
                     TextAction(
                         text = unmarkLabel,
                         icon = BybbIconKind.ERASE,
                         onClick = onUnmark,
                     )
+                }
+                if (view.missedCard) {
+                    MissedPillCard()
                 }
             }
         }
@@ -190,7 +200,7 @@ internal fun IntakeMarkSheet(
 }
 
 @Composable
-private fun doseUnitSuffix(unit: DoseUnit): String = when (unit) {
+internal fun doseUnitSuffix(unit: DoseUnit): String = when (unit) {
     DoseUnit.CAPSULE -> stringResource(Res.string.intake_unit_capsule)
     DoseUnit.TABLET -> stringResource(Res.string.intake_unit_tablet)
     DoseUnit.MG -> stringResource(Res.string.intake_unit_mg)

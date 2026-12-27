@@ -5,6 +5,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeSnooze
 import io.github.guluevruslan.bybb.core.intake.IntakeSlot
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.settings.AppSettings
+import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +22,10 @@ internal object SettingKeys {
     const val INTAKE_COURSE = "intake_course"
     const val INTAKE_SNOOZES = "intake_snoozes"
     const val INTAKE_CHECKED_AT = "intake_checked_at"
+    const val NOTIFY_WORKOUTS = "notify_workouts"
+    const val NOTIFY_WORKOUT_REMINDERS = "notify_workout_reminders"
+    const val NOTIFY_DURING_WORKOUT = "notify_during_workout"
+    const val NOTIFY_INTAKES = "notify_intakes"
     const val REST_SECONDS = "rest_seconds"
     const val EXTEND_SECONDS = "extend_seconds"
     const val WEIGHT_STEP_GRAMS = "weight_step_grams"
@@ -60,16 +65,18 @@ class SettingRepository(database: BybbDatabase) {
         }
         .distinctUntilChanged()
 
-    /** Intake reminder settings; missing, broken or out-of-range values read as defaults. */
-    val intakeReminders: Flow<IntakeReminderSettings> = settingDao.all()
-        .map { rows ->
-            val values = rows.associate { it.key to it.value }
-            IntakeReminderSettings(
-                on = flagOr(values[SettingKeys.INTAKE_REMINDERS], default = true),
-                mode = reminderModeOr(values[SettingKeys.INTAKE_REMINDER_MODE]),
-                course = flagOr(values[SettingKeys.INTAKE_COURSE], default = true),
-            )
-        }
+    /**
+     * Notification settings; missing or broken flags read as on and a broken mode as once.
+     */
+    val notifications: Flow<NotificationSettings> = settingDao.all()
+        .map { rows -> notificationSettingsOf(rows.associate { it.key to it.value }) }
+        .distinctUntilChanged()
+
+    /**
+     * Effective intake reminder settings: the group switch and each kind are combined.
+     */
+    val intakeReminders: Flow<IntakeReminderSettings> = notifications
+        .map { it.intakeReminders }
         .distinctUntilChanged()
 
     suspend fun setRestSeconds(seconds: Int) {
@@ -130,8 +137,24 @@ class SettingRepository(database: BybbDatabase) {
         )
     }
 
+    suspend fun setNotifyWorkouts(on: Boolean) {
+        settingDao.put(SettingEntity(SettingKeys.NOTIFY_WORKOUTS, flagText(on)))
+    }
+
+    suspend fun setNotifyWorkoutReminders(on: Boolean) {
+        settingDao.put(SettingEntity(SettingKeys.NOTIFY_WORKOUT_REMINDERS, flagText(on)))
+    }
+
+    suspend fun setNotifyDuringWorkout(on: Boolean) {
+        settingDao.put(SettingEntity(SettingKeys.NOTIFY_DURING_WORKOUT, flagText(on)))
+    }
+
+    suspend fun setNotifyIntakes(on: Boolean) {
+        settingDao.put(SettingEntity(SettingKeys.NOTIFY_INTAKES, flagText(on)))
+    }
+
     suspend fun setIntakeRemindersOn(on: Boolean) {
-        settingDao.put(SettingEntity(SettingKeys.INTAKE_REMINDERS, if (on) "1" else "0"))
+        settingDao.put(SettingEntity(SettingKeys.INTAKE_REMINDERS, flagText(on)))
     }
 
     suspend fun setIntakeReminderMode(mode: ReminderMode) {
@@ -143,7 +166,7 @@ class SettingRepository(database: BybbDatabase) {
     }
 
     suspend fun setCourseNoticesOn(on: Boolean) {
-        settingDao.put(SettingEntity(SettingKeys.INTAKE_COURSE, if (on) "1" else "0"))
+        settingDao.put(SettingEntity(SettingKeys.INTAKE_COURSE, flagText(on)))
     }
 
     suspend fun intakeSnoozes(): List<IntakeSnooze> {
@@ -177,6 +200,25 @@ class SettingRepository(database: BybbDatabase) {
             ),
         )
     }
+
+    private fun flagText(on: Boolean): String = if (on) "1" else "0"
+
+    private fun notificationSettingsOf(values: Map<String, String>): NotificationSettings =
+        NotificationSettings(
+            workouts = flagOr(values[SettingKeys.NOTIFY_WORKOUTS], default = true),
+            workoutReminders = flagOr(
+                values[SettingKeys.NOTIFY_WORKOUT_REMINDERS],
+                default = true,
+            ),
+            duringWorkout = flagOr(
+                values[SettingKeys.NOTIFY_DURING_WORKOUT],
+                default = true,
+            ),
+            intakes = flagOr(values[SettingKeys.NOTIFY_INTAKES], default = true),
+            takeOn = flagOr(values[SettingKeys.INTAKE_REMINDERS], default = true),
+            mode = reminderModeOr(values[SettingKeys.INTAKE_REMINDER_MODE]),
+            course = flagOr(values[SettingKeys.INTAKE_COURSE], default = true),
+        )
 
     private fun flagOr(value: String?, default: Boolean): Boolean = when (value) {
         "1" -> true

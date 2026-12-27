@@ -62,7 +62,6 @@ import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.PillChip
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
-import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.settings.SettingsTitle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_remove
@@ -71,7 +70,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.calendar_removed_note
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_restore
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_restore_description
 import io.github.guluevruslan.bybb.ui.food.CalendarKind
-import io.github.guluevruslan.bybb.ui.generated.resources.export
 import io.github.guluevruslan.bybb.ui.generated.resources.food_title
 import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.generated.resources.history_empty
@@ -100,7 +98,6 @@ fun HistoryScreen(
     state: HistoryState,
     backTitle: String,
     onBack: () -> Unit,
-    onExport: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onWorkout: (String) -> Unit,
@@ -149,7 +146,6 @@ fun HistoryScreen(
                             HistoryContent(
                                 state,
                                 dark,
-                                onExport,
                                 onPrevious,
                                 onNext,
                                 onWorkout,
@@ -188,7 +184,6 @@ fun HistoryScreen(
                             HistoryContent(
                                 state,
                                 dark,
-                                onExport,
                                 onPrevious,
                                 onNext,
                                 onWorkout,
@@ -216,7 +211,6 @@ private fun HistoryTitle() {
 private fun HistoryContent(
     state: HistoryState,
     dark: Boolean,
-    onExport: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onWorkout: (String) -> Unit,
@@ -308,13 +302,6 @@ private fun HistoryContent(
                         }
                     }
                 }
-            }
-            if (state.showExport) {
-                TextAction(
-                    text = stringResource(Res.string.export),
-                    icon = BybbIconKind.COPY,
-                    onClick = onExport,
-                )
             }
         }
     }

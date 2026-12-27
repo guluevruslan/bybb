@@ -55,6 +55,7 @@ fun NumberStepper(
     suffix: String? = null,
     placeholder: String = "0",
     big: Boolean = false,
+    matchWidth: Boolean = true,
     requestFocus: Boolean = false,
     onFocusRequested: () -> Unit = {},
 ) {
@@ -85,6 +86,7 @@ fun NumberStepper(
             labelHint = labelHint,
             suffix = suffix,
             placeholder = placeholder,
+            matchWidth = matchWidth,
             requestFocus = requestFocus,
             onFocusRequested = onFocusRequested,
         )
@@ -239,6 +241,7 @@ private fun SmallNumberStepper(
     labelHint: String?,
     suffix: String?,
     placeholder: String,
+    matchWidth: Boolean,
     requestFocus: Boolean,
     onFocusRequested: () -> Unit,
 ) {
@@ -257,7 +260,7 @@ private fun SmallNumberStepper(
         lineHeight = 21.6.sp,
         textAlign = TextAlign.End,
     )
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier = if (matchWidth) modifier.fillMaxWidth() else modifier) {
         val stacked = maxWidth < (if (longSuffix) 304.dp else 280.dp) * fontScale
         val labelContent: @Composable () -> Unit = {
             if (label != null) {
@@ -365,7 +368,7 @@ private fun SmallNumberStepper(
                 labelContent()
                 controls()
             }
-        } else {
+        } else if (matchWidth) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -374,6 +377,14 @@ private fun SmallNumberStepper(
                 Box(modifier = Modifier.weight(1f)) {
                     labelContent()
                 }
+                controls()
+            }
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                labelContent()
                 controls()
             }
         }

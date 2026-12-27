@@ -118,7 +118,6 @@ class HistoryScreenTest {
         selectedDay: LocalDate? = null,
         backTitle: String = "Тренировки",
         onBack: () -> Unit = {},
-        onExport: () -> Unit = {},
         onPrevious: () -> Unit = {},
         onNext: () -> Unit = {},
         onWorkout: (String) -> Unit = {},
@@ -136,7 +135,6 @@ class HistoryScreenTest {
             ),
             backTitle = backTitle,
             onBack = onBack,
-            onExport = onExport,
             onPrevious = onPrevious,
             onNext = onNext,
             onWorkout = onWorkout,
@@ -155,7 +153,6 @@ class HistoryScreenTest {
         height: Int = 844,
         fontScale: Float = 1f,
         onWorkout: (String) -> Unit = {},
-        onExport: () -> Unit = {},
         backTitle: String = "Тренировки",
         onBack: () -> Unit = {},
     ): ImageComposeScene = testScene(width = width, height = height, density = Density(1f, fontScale)) {
@@ -166,7 +163,6 @@ class HistoryScreenTest {
                 programs = programs,
                 selectedDay = selectedDay,
                 onWorkout = onWorkout,
-                onExport = onExport,
                 backTitle = backTitle,
                 onBack = onBack,
             )
@@ -321,7 +317,10 @@ class HistoryScreenTest {
             val texts = gapScene.nodes().map { it.text() }
             assertTrue(monthText in texts, "The empty month text is missing: $texts")
             assertFalse(allText in texts)
-            assertTrue(gapScene.nodes().any { it.text() == "Выгрузить" })
+            assertFalse(
+                gapScene.nodes().any { it.text() == "Выгрузить" },
+                "The calendar has no export action",
+            )
         } finally {
             gapScene.closeFrames()
         }
@@ -631,41 +630,16 @@ class HistoryScreenTest {
     }
 
     @Test
-    fun exportIsShownAtTheEndAndOpensOnlyWithFinishedWorkouts() = withLocale(ru) {
-        var exports = 0
-        val scene = sceneOf(listOf(workout("w1")), height = 1400, onExport = { exports += 1 })
+    fun calendarHasNoExportAction() = withLocale(ru) {
+        val scene = sceneOf(listOf(workout("w1")), height = 1400)
         try {
             render(scene)
-            val nodes = scene.nodes()
-            val row = nodes.first { it.text() == "Спина 58 минут" }
-            val export = nodes.first { it.text() == "Выгрузить" }
-            assertTrue(
-                export.boundsInRoot.top >= row.boundsInRoot.bottom,
-                "Export must stand at the end of the workout calendar content",
+            assertFalse(
+                scene.nodes().any { it.text() == "Выгрузить" },
+                "The calendar has no export action",
             )
-            scene.click(export.boundsInRoot.center.x, export.boundsInRoot.center.y)
-            render(scene, 2)
-            assertEquals(1, exports)
         } finally {
             scene.closeFrames()
-        }
-
-        val nutrition = testScene(width = 390, height = 1400, density = Density(1f)) {
-            BybbTheme(dark = false) {
-                Content(
-                    history = listOf(workout("w1")),
-                    calendarKind = CalendarKind.NUTRITION,
-                )
-            }
-        }
-        try {
-            render(nutrition)
-            assertFalse(
-                nutrition.nodes().any { it.text() == "Выгрузить" },
-                "The nutrition calendar has no export action",
-            )
-        } finally {
-            nutrition.closeFrames()
         }
     }
 
@@ -1323,7 +1297,6 @@ class HistoryScreenTest {
                     ),
                     backTitle = "Тренировки",
                     onBack = {},
-                    onExport = {},
                     onPrevious = {},
                     onNext = {},
                     onWorkout = {},
@@ -1397,7 +1370,6 @@ class HistoryScreenTest {
                     ),
                     backTitle = "Тренировки",
                     onBack = {},
-                    onExport = {},
                     onPrevious = {},
                     onNext = {},
                     onWorkout = {},

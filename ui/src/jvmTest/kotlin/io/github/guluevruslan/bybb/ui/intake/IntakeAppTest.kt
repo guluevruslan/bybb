@@ -3,6 +3,7 @@ package io.github.guluevruslan.bybb.ui.intake
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -16,16 +17,19 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
 import io.github.guluevruslan.bybb.core.intake.IntakeKind
+import io.github.guluevruslan.bybb.core.intake.IntakePause
 import io.github.guluevruslan.bybb.core.intake.IntakePlan
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
 import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
 import io.github.guluevruslan.bybb.core.intake.IntakeStatus
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
+import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Schedule
@@ -152,6 +156,24 @@ class IntakeAppTest {
                 recordsFlow.value = recordsFlow.value.filterNot {
                     it.itemId == itemId && it.day == day && it.time == time
                 }
+            },
+            saveItem = { item ->
+                calls += "save:${item.id}"
+                gateAndMaybeFail()
+                val current = itemsFlow.value
+                val index = current.indexOfFirst { it.id == item.id }
+                itemsFlow.value = if (index >= 0) {
+                    current.toMutableList().also { list -> list[index] = item }
+                } else {
+                    current + item
+                }
+                item.id
+            },
+            deleteItem = { itemId ->
+                calls += "delete:$itemId"
+                gateAndMaybeFail()
+                itemsFlow.value = itemsFlow.value.filterNot { it.id == itemId }
+                recordsFlow.value = recordsFlow.value.filterNot { it.itemId == itemId }
             },
         )
     }
@@ -797,13 +819,19 @@ class IntakeAppTest {
             assertFalse(h.scene.nodes().any { it.description() == "Предыдущий день" })
 
             h.clickDescription("Мой список")
-            h.waitUntil { h.scene.hasText("Этот экран ещё не готов") }
-            // Dismiss the message by letting its timer run out.
-            repeat(220) { h.clock.render(h.scene) }
-            h.waitUntil { !h.scene.hasText("Этот экран ещё не готов") }
+            h.waitUntil { h.state.intake.page == IntakePage.LIST }
+            h.settle()
+            assertTrue(h.scene.hasText("Мой список"))
+            assertTrue(h.scene.hasText("Здесь будет ваш список приёмов"))
+            h.clickNode(h.scene.backRow("БАДы и препараты"))
+            h.waitUntil { h.state.intake.page == IntakePage.DAY }
+            h.settle()
+            assertTrue(h.scene.hasText("Здесь будет ваш список приёмов"))
 
             h.clickText("Добавить")
-            h.waitUntil { h.scene.hasText("Этот экран ещё не готов") }
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+            assertTrue(h.scene.hasText("Что добавить"))
         } finally {
             h.close()
         }
@@ -832,7 +860,9 @@ class IntakeAppTest {
             h.waitUntil { h.scene.hasText("Сегодня приёмов нет") }
 
             h.clickText("Добавить")
-            h.waitUntil { h.scene.hasText("Этот экран ещё не готов") }
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+            assertTrue(h.scene.hasText("Что добавить"))
         } finally {
             h.close()
         }
@@ -946,6 +976,426 @@ class IntakeAppTest {
             assertEquals(0, sectionClicks)
         } finally {
             scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun listOpensItemOpensEditorAndBackReturnsInOrder(): Unit = withLocale(ru) {
+        val h = Harness(
+            state = AppState().apply { openMenu() },
+            intake = FakeIntake(initialItems = listOf(item())),
+        )
+        try {
+            h.openFromMenu()
+            h.waitUntil { h.scene.nodes().any { it.description() == "Отметить: Железо" } }
+            h.clickDescription("Мой список")
+            h.waitUntil { h.state.intake.page == IntakePage.LIST }
+            h.settle()
+            assertTrue(h.scene.hasText("Мой список"))
+            assertTrue(h.scene.hasText("Сейчас"))
+
+            h.clickRowPrefix("Железо")
+            h.waitUntil { h.state.intake.page == IntakePage.ITEM("i1") }
+            h.settle()
+            h.waitUntil { h.scene.hasText("Принимаете") }
+            assertEquals("с 1 декабря", h.scene.nodeByText("с 1 декабря").text())
+            assertEquals(
+                "1\u00A0таблетка в 08:00, каждый день",
+                h.scene.nodeByText("1\u00A0таблетка в 08:00, каждый день").text(),
+            )
+
+            h.clickDescription("Изменить")
+            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
+            h.settle()
+            assertEquals(
+                listOf(
+                    IntakePage.DAY,
+                    IntakePage.LIST,
+                    IntakePage.ITEM("i1"),
+                    IntakePage.EDITOR,
+                ),
+                h.state.intake.pages,
+            )
+            h.clickNode(h.scene.backRow("Железо"))
+            h.settle()
+            h.waitUntil { h.state.intake.page == IntakePage.ITEM("i1") }
+            h.waitUntil { h.scene.hasText("Принимаете") }
+
+            h.clickNode(h.scene.backRow("Мой список"))
+            h.settle()
+            h.waitUntil { h.state.intake.page == IntakePage.LIST }
+            h.clickNode(h.scene.backRow("БАДы и препараты"))
+            h.settle()
+            h.waitUntil { h.state.intake.page == IntakePage.DAY }
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun pauseAndResumeKeepThePastPlans(): Unit = withLocale(ru) {
+        val stored = item()
+        val h = Harness(
+            state = AppState().apply { openMenu() },
+            intake = FakeIntake(initialItems = listOf(stored)),
+        )
+        try {
+            h.openFromMenu()
+            h.clickDescription("Мой список")
+            h.waitUntil { h.state.intake.page == IntakePage.LIST }
+            h.settle()
+            h.clickRowPrefix("Железо")
+            h.waitUntil { h.state.intake.page == IntakePage.ITEM("i1") }
+            h.settle()
+            h.waitUntil { h.scene.hasText("Поставить на паузу") }
+
+            h.clickText("Поставить на паузу")
+            h.waitUntil { h.intake.calls.contains("save:i1") }
+            h.waitUntil {
+                h.intake.itemsFlow.value.single().pauses.any { it.from == today && it.to == null }
+            }
+            h.settle()
+            val pausedItem = h.intake.itemsFlow.value.single()
+            assertEquals(stored.plans, pausedItem.plans)
+            h.waitUntil { h.scene.hasText("Продолжить") }
+            h.waitUntil { h.scene.hasText("На паузе") }
+            assertTrue(h.intake.recordsFlow.value.isEmpty())
+
+            h.clickText("Продолжить")
+            h.waitUntil { h.intake.calls.size == 2 }
+            h.waitUntil { h.intake.itemsFlow.value.single().pauses.isEmpty() }
+            h.settle()
+            val resumed = h.intake.itemsFlow.value.single()
+            assertEquals(stored.plans, resumed.plans)
+            h.waitUntil { h.scene.hasText("Поставить на паузу") }
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun finishWithoutMarkTodayEndsTodayAndShowsTakeAgain(): Unit = withLocale(ru) {
+        val stored = item()
+        val h = Harness(
+            state = AppState().apply { openMenu() },
+            intake = FakeIntake(initialItems = listOf(stored)),
+        )
+        try {
+            h.openFromMenu()
+            h.clickDescription("Мой список")
+            h.waitUntil { h.state.intake.page == IntakePage.LIST }
+            h.settle()
+            h.clickRowPrefix("Железо")
+            h.waitUntil { h.state.intake.page == IntakePage.ITEM("i1") }
+            h.settle()
+            h.waitUntil { h.scene.hasText("Закончить курс") }
+
+            h.clickText("Закончить курс")
+            h.waitUntil { h.state.intake.itemAsk == IntakeItemAsk.FINISH }
+            h.settle()
+            assertTrue(h.scene.hasText("Закончить приём?"))
+            assertTrue(h.scene.hasText("Отметки останутся в календаре."))
+
+            h.clickText("Закончить")
+            h.waitUntil { h.intake.calls.contains("save:i1") }
+            h.waitUntil { h.intake.itemsFlow.value.single().finishedOn == today }
+            h.waitUntil { h.state.intake.itemAsk == null }
+            h.settle()
+            val saved = h.intake.itemsFlow.value.single()
+            assertEquals(stored.plans, saved.plans)
+            h.waitUntil { h.scene.hasText("Принимать снова") }
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun finishWithMarkTodayEndsTomorrowAndKeepsRecords(): Unit = withLocale(ru) {
+        val record = IntakeRecord(
+            itemId = "i1",
+            day = today,
+            time = LocalTime(8, 0),
+            status = IntakeStatus.TAKEN,
+            amountMilli = 1000,
+            takenAt = LocalTime(8, 5),
+        )
+        val h = Harness(
+            state = AppState().apply { openMenu() },
+            intake = FakeIntake(initialItems = listOf(item()), initialRecords = listOf(record)),
+        )
+        try {
+            h.openFromMenu()
+            h.clickDescription("Мой список")
+            h.waitUntil { h.state.intake.page == IntakePage.LIST }
+            h.settle()
+            h.clickRowPrefix("Железо")
+            h.waitUntil { h.state.intake.page == IntakePage.ITEM("i1") }
+            h.settle()
+            h.waitUntil { h.scene.hasText("Закончить курс") }
+
+            h.clickText("Закончить курс")
+            h.waitUntil { h.state.intake.itemAsk == IntakeItemAsk.FINISH }
+            h.settle()
+            h.clickText("Закончить")
+            h.waitUntil { h.intake.calls.contains("save:i1") }
+            val tomorrow = LocalDate(2026, 12, 25)
+            h.waitUntil { h.intake.itemsFlow.value.single().finishedOn == tomorrow }
+            h.settle()
+            assertEquals(1, h.intake.recordsFlow.value.size)
+            assertEquals(record, h.intake.recordsFlow.value.single())
+            assertFalse(h.state.intake.itemAsk != null)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun takeAgainOpensEditorAndRestartsWithSameLength(): Unit = withLocale(ru) {
+        val original = item(
+            plans = listOf(
+                plan(
+                    from = LocalDate(2026, 12, 1),
+                    start = LocalDate(2026, 12, 1),
+                    end = CourseEnd.Length(14, PeriodUnit.DAY),
+                ),
+            ),
+        )
+        val h = Harness(
+            state = AppState().apply { openMenu() },
+            intake = FakeIntake(initialItems = listOf(original)),
+        )
+        try {
+            h.openFromMenu()
+            h.clickDescription("Мой список")
+            h.waitUntil { h.state.intake.page == IntakePage.LIST }
+            h.settle()
+            h.clickRowPrefix("Железо")
+            h.waitUntil { h.state.intake.page == IntakePage.ITEM("i1") }
+            h.settle()
+            h.waitUntil { h.scene.hasText("Принимать снова") }
+
+            h.clickText("Принимать снова")
+            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
+            h.settle()
+            val draft = assertNotNull(h.state.intake.editor)
+            assertEquals(today, draft.start)
+            assertEquals(CourseEnd.Length(14, PeriodUnit.DAY), draft.end)
+            assertTrue(draft.restartOnSave)
+
+            h.clickText("Сохранить")
+            h.waitUntil { h.intake.calls.contains("save:i1") }
+            h.waitUntil { h.state.intake.page == IntakePage.ITEM("i1") }
+            h.waitUntil { h.intake.itemsFlow.value.single().plans.size == 2 }
+            h.settle()
+            val saved = h.intake.itemsFlow.value.single()
+            assertNull(saved.finishedOn)
+            assertEquals(original.plans.first(), saved.plans.first())
+            val restarted = saved.plans.last()
+            assertEquals(today, restarted.from)
+            assertEquals(today, restarted.start)
+            assertEquals(CourseEnd.Length(14, PeriodUnit.DAY), restarted.end)
+            assertFalse(h.state.intake.saving)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun deleteAsksAndReturnsToTheList(): Unit = withLocale(ru) {
+        val h = Harness(
+            state = AppState().apply { openMenu() },
+            intake = FakeIntake(initialItems = listOf(item())),
+        )
+        try {
+            h.openFromMenu()
+            h.clickDescription("Мой список")
+            h.waitUntil { h.state.intake.page == IntakePage.LIST }
+            h.settle()
+            h.clickRowPrefix("Железо")
+            h.waitUntil { h.state.intake.page == IntakePage.ITEM("i1") }
+            h.settle()
+            h.waitUntil { h.scene.hasText("Удалить") }
+
+            h.clickText("Удалить")
+            h.waitUntil { h.state.intake.itemAsk == IntakeItemAsk.DELETE }
+            h.settle()
+            assertTrue(h.scene.hasText("Удалить вместе со всеми отметками?"))
+
+            h.clickText("Удалить")
+            h.waitUntil { h.intake.calls.contains("delete:i1") }
+            h.waitUntil { h.intake.itemsFlow.value.isEmpty() }
+            h.waitUntil { h.state.intake.page == IntakePage.LIST }
+            h.settle()
+            h.waitUntil { h.scene.hasText("Здесь будет ваш список приёмов") }
+            assertNull(h.state.intake.itemAsk)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun monthCellOpensTheDayAndBackReturnsToTheItem(): Unit = withLocale(ru) {
+        val day = LocalDate(2026, 12, 19)
+        val record = IntakeRecord(
+            itemId = "i1",
+            day = day,
+            time = LocalTime(8, 0),
+            status = IntakeStatus.TAKEN,
+            amountMilli = 1000,
+            takenAt = LocalTime(8, 5),
+        )
+        val h = Harness(
+            state = AppState().apply { openMenu() },
+            intake = FakeIntake(initialItems = listOf(item()), initialRecords = listOf(record)),
+        )
+        try {
+            h.openFromMenu()
+            h.clickDescription("Мой список")
+            h.waitUntil { h.state.intake.page == IntakePage.LIST }
+            h.settle()
+            h.clickRowPrefix("Железо")
+            h.waitUntil { h.state.intake.page == IntakePage.ITEM("i1") }
+            h.settle()
+            h.waitUntil { h.scene.nodes().any { it.description() == "19 декабря, принято 1 из 1" } }
+
+            h.clickDescription("19 декабря, принято 1 из 1")
+            h.waitUntil { h.state.intake.page == IntakePage.DAY }
+            h.waitUntil { h.state.intake.day(today) == day }
+            h.settle()
+
+            h.state.back()
+            h.settle()
+            h.waitUntil { h.state.intake.page == IntakePage.ITEM("i1") }
+            assertTrue(h.scene.hasText("Принимаете"))
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun restoreKeepsListStackMonthAskAndEditorDraft(): Unit = withLocale(ru) {
+        val stored = item(
+            plans = listOf(
+                plan(
+                    from = LocalDate(2026, 11, 15),
+                    start = LocalDate(2026, 11, 15),
+                ),
+            ),
+        )
+        val h = Harness(
+            state = AppState().apply { openMenu() },
+            intake = FakeIntake(initialItems = listOf(stored)),
+        )
+        try {
+            h.openFromMenu()
+            h.clickDescription("Мой список")
+            h.waitUntil { h.state.intake.page == IntakePage.LIST }
+            h.settle()
+            h.clickRowPrefix("Железо")
+            h.waitUntil { h.state.intake.page == IntakePage.ITEM("i1") }
+            h.settle()
+            h.waitUntil { h.scene.hasText("Принимаете") }
+
+            h.clickDescription("Предыдущий месяц")
+            h.waitUntil { h.state.intake.itemMonth == YearMonth(2026, 11) }
+            h.settle()
+            h.waitUntil { h.scene.hasText("Закончить курс") }
+            h.clickText("Закончить курс")
+            h.waitUntil { h.state.intake.itemAsk == IntakeItemAsk.FINISH }
+            h.settle()
+
+            val saved = with(AppState.Saver) {
+                with(SaverScope { true }) { save(h.state) }
+            }
+            val restored = assertNotNull(
+                AppState.Saver.restore(assertNotNull(saved) as List<*>),
+            )
+            assertEquals(IntakePage.ITEM("i1"), restored.intake.page)
+            assertEquals(
+                listOf(IntakePage.DAY, IntakePage.LIST, IntakePage.ITEM("i1")),
+                restored.intake.pages,
+            )
+            assertEquals(YearMonth(2026, 11), restored.intake.itemMonth)
+            assertEquals(IntakeItemAsk.FINISH, restored.intake.itemAsk)
+
+            h.state.intake.back()
+            h.settle()
+            h.waitUntil { h.scene.nodes().any { it.description() == "Изменить" } }
+            h.clickDescription("Изменить")
+            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
+            h.settle()
+            h.setText("Название", "Железо новое")
+            h.waitUntil { h.state.intake.editor?.name == "Железо новое" }
+            h.settle()
+
+            val savedEditor = with(AppState.Saver) {
+                with(SaverScope { true }) { save(h.state) }
+            }
+            val restoredEditor = assertNotNull(
+                AppState.Saver.restore(assertNotNull(savedEditor) as List<*>),
+            )
+            assertEquals(IntakePage.EDITOR, restoredEditor.intake.page)
+            assertEquals(
+                listOf(
+                    IntakePage.DAY,
+                    IntakePage.LIST,
+                    IntakePage.ITEM("i1"),
+                    IntakePage.EDITOR,
+                ),
+                restoredEditor.intake.pages,
+            )
+            assertEquals(YearMonth(2026, 11), restoredEditor.intake.itemMonth)
+            assertEquals("Железо новое", restoredEditor.intake.editor?.name)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun intakeSheetActionOpensTheItem(): Unit = withLocale(ru) {
+        val h = Harness(
+            state = AppState().apply { openMenu() },
+            intake = FakeIntake(initialItems = listOf(item(name = "Омега-3"))),
+        )
+        try {
+            h.openFromMenu()
+            h.waitUntil { h.scene.nodes().any { it.description() == "Отметить: Омега-3" } }
+            h.clickRowPrefix("Омега-3")
+            h.waitUntil { h.state.intake.sheet != null }
+            h.settle()
+            assertTrue(h.scene.hasText("Открыть Омега-3"))
+
+            h.clickText("Открыть Омега-3")
+            h.waitUntil { h.state.intake.page == IntakePage.ITEM("i1") }
+            h.waitUntil { h.state.intake.sheet == null }
+            h.settle()
+            h.waitUntil { h.scene.hasText("Принимаете") }
+
+            h.state.back()
+            h.settle()
+            h.waitUntil { h.state.intake.page == IntakePage.DAY }
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun notificationOpensIntakesOnTheDayOfTheSlot(): Unit = withLocale(ru) {
+        val yesterday = LocalDate(2026, 12, 23)
+        val h = Harness(
+            state = AppState().apply { openMenu() },
+            intake = FakeIntake(initialItems = listOf(item())),
+        )
+        try {
+            h.waitForContent()
+            h.clock.settle(h.scene)
+            h.state.openIntakes(yesterday)
+            h.waitUntil { h.state.screen == AppScreen.Intakes }
+            h.waitUntil { h.state.intake.day(today) == yesterday }
+            h.waitUntil { h.scene.hasText("Вчера") }
+            assertEquals(listOf("Home", "Home/Intakes"), h.state.screenPaths)
+        } finally {
+            h.close()
         }
     }
 }

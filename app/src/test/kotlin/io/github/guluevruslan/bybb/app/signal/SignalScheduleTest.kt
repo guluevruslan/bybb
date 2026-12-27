@@ -173,6 +173,19 @@ class SignalScheduleTest {
     }
 
     @Test
+    fun switchedOffDuringWorkoutSignalsArePending() {
+        val rest = RestTimer(t0 + 60.seconds)
+        val w = workout(listOf(item("a")), rest = rest, lastLoggedItemId = "a")
+        val schedule = SignalSchedule()
+        assertTrue(schedule.pending(w, t0, enabled = false).isEmpty())
+        assertNull(schedule.next(w, t0, enabled = false))
+        assertEquals(
+            WorkoutSignal(SignalKind.REST_END, "a", t0 + 60.seconds),
+            schedule.next(w, t0, enabled = true),
+        )
+    }
+
+    @Test
     fun trackNewRestOrTimerKeepsThePreviousWorkoutAcrossRestarts() {
         val schedule = SignalSchedule()
         val base = workout(listOf(item("a")), lastLoggedItemId = "a")

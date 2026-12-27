@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -99,6 +100,7 @@ fun HomeScreen(
     onCreate: () -> Unit,
     onRestore: () -> Unit,
     onProgram: (String) -> Unit,
+    restoreBusy: Boolean = false,
     onStart: (String) -> Unit,
     onHistory: () -> Unit,
     modifier: Modifier = Modifier,
@@ -154,6 +156,7 @@ fun HomeScreen(
                     FirstLaunchCard(
                         onCreate = onCreate,
                         onRestore = onRestore,
+                        restoreBusy = restoreBusy,
                         modifier = Modifier
                             .widthIn(max = 600.dp)
                             .fillMaxWidth(),
@@ -258,6 +261,7 @@ private fun RunningCard(workout: RunningWorkout, onResume: () -> Unit) {
 private fun FirstLaunchCard(
     onCreate: () -> Unit,
     onRestore: () -> Unit,
+    restoreBusy: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
@@ -296,7 +300,7 @@ private fun FirstLaunchCard(
                     FirstLaunchTitle()
                     FirstLaunchBody()
                     FirstLaunchCreateButton(onCreate)
-                    FirstLaunchRestoreButton(onRestore)
+                    FirstLaunchRestoreButton(onRestore, restoreBusy)
                 }
             }
         } else {
@@ -322,7 +326,7 @@ private fun FirstLaunchCard(
                 FirstLaunchTitle()
                 FirstLaunchBody()
                 FirstLaunchCreateButton(onCreate)
-                FirstLaunchRestoreButton(onRestore)
+                FirstLaunchRestoreButton(onRestore, restoreBusy)
             }
         }
     }
@@ -389,7 +393,7 @@ private fun FirstLaunchCreateButton(onCreate: () -> Unit) {
 }
 
 @Composable
-private fun FirstLaunchRestoreButton(onRestore: () -> Unit) {
+private fun FirstLaunchRestoreButton(onRestore: () -> Unit, busy: Boolean) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     Box(
@@ -397,21 +401,33 @@ private fun FirstLaunchRestoreButton(onRestore: () -> Unit) {
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(14.dp))
-            .clickable(role = Role.Button, onClick = onRestore),
+            .clickable(enabled = !busy, role = Role.Button, onClick = onRestore),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = stringResource(Res.string.restore_file),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = colors.primaryText,
-            textAlign = TextAlign.Center,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (busy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = colors.primaryText,
+                    strokeWidth = 2.5.dp,
+                )
+            }
+            Text(
+                text = stringResource(Res.string.restore_file),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W700,
+                    fontSize = 16.sp,
+                    lineHeight = 21.6.sp,
+                ),
+                color = colors.primaryText,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 

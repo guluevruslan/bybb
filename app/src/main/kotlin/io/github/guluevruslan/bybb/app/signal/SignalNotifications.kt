@@ -2,6 +2,7 @@ package io.github.guluevruslan.bybb.app.signal
 
 import android.app.Notification
 import android.app.NotificationChannel
+import android.app.NotificationChannelGroup
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -31,11 +32,13 @@ object SignalNotifications {
     const val PROGRESS_ID = 1
     const val ALERT_ID = 2
 
+    const val CHANNEL_GROUP_WORKOUTS = "workouts"
+    const val CHANNEL_GROUP_INTAKES = "intakes"
     const val CHANNEL_PROGRESS = "workout_progress"
-    const val CHANNEL_REST_END = "rest_end"
-    const val CHANNEL_TIMER_GOAL = "timer_goal"
-    const val CHANNEL_ACTIVITY_PLAN = "activity_plan"
+    const val CHANNEL_WORKOUT_SIGNAL = "workout_signal"
     const val CHANNEL_WORKOUT_REMINDER = "workout_reminder"
+    const val CHANNEL_INTAKE_REMINDER = "intake_reminder"
+    const val CHANNEL_INTAKE_COURSE = "intake_course"
 
     const val ACTION_EXTEND = "io.github.guluevruslan.bybb.action.EXTEND_REST"
     const val ACTION_SKIP = "io.github.guluevruslan.bybb.action.SKIP_REST"
@@ -51,24 +54,75 @@ object SignalNotifications {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         // Calling create again updates the name in the current language and
         // keeps the choices of the user (sound, importance, vibration).
+        manager.createNotificationChannelGroup(
+            NotificationChannelGroup(
+                CHANNEL_GROUP_WORKOUTS,
+                localized.getString(R.string.channel_group_workouts),
+            ),
+        )
+        manager.createNotificationChannelGroup(
+            NotificationChannelGroup(
+                CHANNEL_GROUP_INTAKES,
+                localized.getString(R.string.channel_group_intakes),
+            ),
+        )
+        for (old in listOf("rest_end", "timer_goal", "activity_plan")) {
+            manager.deleteNotificationChannel(old)
+        }
         val progress = NotificationChannel(
             CHANNEL_PROGRESS,
             localized.getString(R.string.channel_progress),
             NotificationManager.IMPORTANCE_LOW,
         )
+        progress.group = CHANNEL_GROUP_WORKOUTS
         progress.setSound(null, null)
         progress.enableVibration(false)
         progress.setShowBadge(false)
         manager.createNotificationChannel(progress)
-        createAlertChannel(manager, localized, CHANNEL_REST_END, R.string.channel_rest_end)
-        createAlertChannel(manager, localized, CHANNEL_TIMER_GOAL, R.string.channel_timer_goal)
-        createAlertChannel(manager, localized, CHANNEL_ACTIVITY_PLAN, R.string.channel_activity_plan)
+        createAlertChannel(
+            manager,
+            localized,
+            CHANNEL_WORKOUT_SIGNAL,
+            R.string.channel_workout_signal,
+            CHANNEL_GROUP_WORKOUTS,
+        )
         createAlertChannel(
             manager,
             localized,
             CHANNEL_WORKOUT_REMINDER,
             R.string.channel_workout_reminder,
+            CHANNEL_GROUP_WORKOUTS,
         )
+        createIntakeChannel(
+            manager,
+            localized,
+            CHANNEL_INTAKE_REMINDER,
+            R.string.channel_intake_reminder,
+            NotificationManager.IMPORTANCE_HIGH,
+            CHANNEL_GROUP_INTAKES,
+        )
+        createIntakeChannel(
+            manager,
+            localized,
+            CHANNEL_INTAKE_COURSE,
+            R.string.channel_intake_course,
+            NotificationManager.IMPORTANCE_DEFAULT,
+            CHANNEL_GROUP_INTAKES,
+        )
+    }
+
+    private fun createIntakeChannel(
+        manager: NotificationManager,
+        context: Context,
+        id: String,
+        @StringRes name: Int,
+        importance: Int,
+        group: String,
+    ) {
+        val channel = NotificationChannel(id, context.getString(name), importance)
+        channel.group = group
+        channel.enableVibration(true)
+        manager.createNotificationChannel(channel)
     }
 
     private fun createAlertChannel(
@@ -76,12 +130,14 @@ object SignalNotifications {
         context: Context,
         id: String,
         @StringRes name: Int,
+        group: String,
     ) {
         val channel = NotificationChannel(
             id,
             context.getString(name),
             NotificationManager.IMPORTANCE_HIGH,
         )
+        channel.group = group
         val attributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_NOTIFICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -152,7 +208,7 @@ object SignalNotifications {
                 val entry = entryOf(library, item)
                 builder.setContentTitle(
                     entry?.name(language(localized))
-                        ?: localized.getString(R.string.channel_timer_goal),
+                        ?: localized.getString(R.string.notification_timer_goal_title),
                 )
                 item?.timer?.goalSeconds?.let { goal ->
                     builder.setContentText(
@@ -167,7 +223,7 @@ object SignalNotifications {
                 val entry = entryOf(library, item)
                 builder.setContentTitle(
                     entry?.name(language(localized))
-                        ?: localized.getString(R.string.channel_activity_plan),
+                        ?: localized.getString(R.string.notification_activity_plan_title),
                 )
                 item?.plannedMinutes?.let { minutes ->
                     builder.setContentText(
@@ -218,7 +274,7 @@ object SignalNotifications {
             SignalKind.TIMER_GOAL -> {
                 builder.setContentTitle(
                     entry?.name(language(localized))
-                        ?: localized.getString(R.string.channel_timer_goal),
+                        ?: localized.getString(R.string.notification_timer_goal_title),
                 )
                 item?.timer?.goalSeconds?.let { goal ->
                     builder.setContentText(
@@ -232,7 +288,7 @@ object SignalNotifications {
             SignalKind.ACTIVITY_PLAN -> {
                 builder.setContentTitle(
                     entry?.name(language(localized))
-                        ?: localized.getString(R.string.channel_activity_plan),
+                        ?: localized.getString(R.string.notification_activity_plan_title),
                 )
                 item?.plannedMinutes?.let { minutes ->
                     builder.setContentText(
@@ -326,11 +382,8 @@ object SignalNotifications {
     private fun plural(context: Context, @PluralsRes id: Int, quantity: Int): String =
         context.resources.getQuantityString(id, quantity, quantity)
 
-    private fun channelOf(kind: SignalKind): String = when (kind) {
-        SignalKind.REST_END -> CHANNEL_REST_END
-        SignalKind.TIMER_GOAL -> CHANNEL_TIMER_GOAL
-        SignalKind.ACTIVITY_PLAN -> CHANNEL_ACTIVITY_PLAN
-    }
+    private fun channelOf(@Suppress("UNUSED_PARAMETER") kind: SignalKind): String =
+        CHANNEL_WORKOUT_SIGNAL
 
     private fun openApp(context: Context, requestCode: Int): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {

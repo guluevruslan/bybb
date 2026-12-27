@@ -43,8 +43,9 @@ object ReminderPlanner {
         now: Instant,
         zone: TimeZone,
         workoutRunning: Boolean,
+        enabled: Boolean = true,
     ): List<WorkoutReminder> {
-        if (checkedAt == null || workoutRunning) return emptyList()
+        if (!enabled || checkedAt == null || workoutRunning) return emptyList()
         val after = maxOf(checkedAt, now - maxWindow)
         val due = programs.remindersDue(after, now, zone)
         if (known == null) return due

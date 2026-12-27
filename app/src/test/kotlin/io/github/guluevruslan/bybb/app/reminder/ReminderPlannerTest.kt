@@ -265,6 +265,21 @@ class ReminderPlannerTest {
     }
 
     @Test
+    fun switchedOffWorkoutRemindersGiveNothing() {
+        val training = program("p", daily(LocalTime(20, 0)))
+        val due = ReminderPlanner.due(
+            programs = listOf(training),
+            known = null,
+            checkedAt = instant("2026-01-02T19:00:00Z"),
+            now = instant("2026-01-02T20:05:00Z"),
+            zone = utc,
+            workoutRunning = false,
+            enabled = false,
+        )
+        assertTrue(due.isEmpty())
+    }
+
+    @Test
     fun titleKindsForTodayTomorrowOverdueAndPassedTime() {
         val now = instant("2026-01-02T12:00:00Z")
         val today = date(2026, 1, 2)

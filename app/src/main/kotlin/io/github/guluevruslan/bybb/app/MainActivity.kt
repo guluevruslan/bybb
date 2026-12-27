@@ -27,6 +27,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import io.github.guluevruslan.bybb.app.backup.AndroidBackupActions
+import io.github.guluevruslan.bybb.app.reminder.IntakeNotifications
 import io.github.guluevruslan.bybb.app.reminder.ReminderNotifications
 import io.github.guluevruslan.bybb.app.signal.SignalNotifications
 import io.github.guluevruslan.bybb.app.signal.SignalService
@@ -36,6 +38,7 @@ import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Schedule
+import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.LanguageChoice
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
@@ -73,7 +76,12 @@ class MainActivity : ComponentActivity() {
     private var notificationsEnabled by mutableStateOf(false)
     private var language by mutableStateOf(LanguageChoice.SYSTEM)
     private var startProgramId by mutableStateOf<String?>(null)
+    private var openIntakesDay by mutableStateOf<LocalDate?>(null)
+    private var askIntakeNotifications by mutableStateOf(false)
     private var signalJob: Job? = null
+    private val backupActions: AndroidBackupActions by lazy {
+        AndroidBackupActions(this, application as BybbApplication)
+    }
 
     private val notificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -94,10 +102,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val backupBridge = backupActions
         AppLanguage.applyDefaultLocale(this)
         language = AppLanguage.choice(this)
         if (savedInstanceState == null) {
             readStartProgram(intent)
+            readOpenIntakes(intent)
         }
         notificationsPermission = hasNotificationsPermission()
         notificationsEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
@@ -330,6 +340,34 @@ class MainActivity : ComponentActivity() {
                         app.settings.setPrepSeconds(seconds)
                     }
 
+                    override suspend fun setNotifyWorkouts(on: Boolean) {
+                        app.settings.setNotifyWorkouts(on)
+                    }
+
+                    override suspend fun setNotifyWorkoutReminders(on: Boolean) {
+                        app.settings.setNotifyWorkoutReminders(on)
+                    }
+
+                    override suspend fun setNotifyDuringWorkout(on: Boolean) {
+                        app.settings.setNotifyDuringWorkout(on)
+                    }
+
+                    override suspend fun setNotifyIntakes(on: Boolean) {
+                        app.settings.setNotifyIntakes(on)
+                    }
+
+                    override suspend fun setIntakeRemindersOn(on: Boolean) {
+                        app.settings.setIntakeRemindersOn(on)
+                    }
+
+                    override suspend fun setIntakeReminderMode(mode: ReminderMode) {
+                        app.settings.setIntakeReminderMode(mode)
+                    }
+
+                    override suspend fun setCourseNoticesOn(on: Boolean) {
+                        app.settings.setCourseNoticesOn(on)
+                    }
+
                     override suspend fun setTheme(theme: ThemeChoice) {
                         app.settings.setTheme(theme)
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -450,7 +488,22 @@ class MainActivity : ComponentActivity() {
                     mark = app.intakes::mark,
                     markAll = app.intakes::markAll,
                     clearMark = app.intakes::clearMark,
-                    saveItem = app.intakes::saveItem,
+                    saveItem = { item ->
+                        val hadReminder = app.intakes.items.first().any { it.reminder.on }
+                        val savedId = app.intakes.saveItem(item)
+                        val asked = app.settings.notificationsAsked.first()
+                        if (
+                            !hadReminder &&
+                            item.reminder.on &&
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            !hasNotificationsPermission() &&
+                            !asked
+                        ) {
+                            notificationsAsked = false
+                            askIntakeNotifications = true
+                        }
+                        savedId
+                    },
                     deleteItem = app.intakes::deleteItem,
                 )
             }
@@ -487,6 +540,7 @@ class MainActivity : ComponentActivity() {
                 language = language,
                 notificationsEnabled = notificationsEnabled,
                 onNotificationSettings = ::openNotificationSettings,
+                onSystemNotificationSettings = ::openSystemNotificationSettings,
                 workout = app.workouts.running,
                 exerciseNotes = app.workouts.exerciseNotes,
                 workoutActions = workoutActions,
@@ -503,6 +557,7 @@ class MainActivity : ComponentActivity() {
                     !notificationsAsked,
                 onNotificationsAnswer = { enable ->
                     notificationsAsked = true
+                    askIntakeNotifications = false
                     lifecycleScope.launch {
                         app.settings.setNotificationsAsked()
                     }
@@ -510,22 +565,30 @@ class MainActivity : ComponentActivity() {
                         notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 },
+                askIntakeNotifications = askIntakeNotifications,
                 startProgramId = startProgramId,
                 onStartProgramHandled = {
                     startProgramId = null
                     intent?.removeExtra(ReminderNotifications.EXTRA_START_PROGRAM_ID)
+                },
+                openIntakesDay = openIntakesDay,
+                onOpenIntakesHandled = {
+                    openIntakesDay = null
+                    intent?.removeExtra(IntakeNotifications.EXTRA_INTAKE_DAY)
                 },
                 finishedWorkout = app.workouts::finishedWorkout,
                 bestBefore = app.workouts::bestBefore,
                 bestSets = app.workouts::bestSets,
                 history = app.workouts.history,
                 settings = app.settings.settings,
+                notifications = app.settings.notifications,
                 settingActions = settingActions,
                 bodyProfile = app.body.profile,
                 bodyRecords = app.body.records,
                 bodyActions = bodyActions,
                 foodSource = foodSource,
                 intakeSource = intakeSource,
+                backupActions = backupBridge,
             )
         }
     }
@@ -534,6 +597,17 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         readStartProgram(intent)
+        readOpenIntakes(intent)
+    }
+
+    private fun readOpenIntakes(intent: Intent?) {
+        if (intent == null) return
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (intent.action != IntakeNotifications.ACTION_OPEN_INTAKES) return
+        val day = intent.getStringExtra(IntakeNotifications.EXTRA_INTAKE_DAY)
+            ?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() } ?: return
+        openIntakesDay = day
+        intent.removeExtra(IntakeNotifications.EXTRA_INTAKE_DAY)
     }
 
     private fun readStartProgram(intent: Intent?) {
@@ -551,7 +625,12 @@ class MainActivity : ComponentActivity() {
         app.onActivityStarted()
         signalJob?.cancel()
         signalJob = lifecycleScope.launch {
-            app.workouts.running.collect { workout ->
+            combine(
+                app.workouts.running,
+                app.settings.notifications,
+            ) { workout, notifications ->
+                if (workout != null && notifications.duringWorkoutOn) workout else null
+            }.collect { workout ->
                 startServiceIfSignals(app, workout)
             }
         }
@@ -593,6 +672,10 @@ class MainActivity : ComponentActivity() {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             return
         }
+        openSystemNotificationSettings()
+    }
+
+    private fun openSystemNotificationSettings() {
         val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
         startActivity(intent)

@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.app
 
 import android.app.Application
+import io.github.guluevruslan.bybb.app.reminder.IntakeReminders
 import io.github.guluevruslan.bybb.app.reminder.ReminderNotifications
 import io.github.guluevruslan.bybb.app.reminder.Reminders
 import io.github.guluevruslan.bybb.app.signal.SignalNotifications
@@ -14,16 +15,27 @@ import io.github.guluevruslan.bybb.data.NormRepository
 import io.github.guluevruslan.bybb.data.ProgramRepository
 import io.github.guluevruslan.bybb.data.SettingRepository
 import io.github.guluevruslan.bybb.data.WorkoutRepository
+import io.github.guluevruslan.bybb.data.backup.BackupRepository
+import io.github.guluevruslan.bybb.data.backup.JcaBackupCrypto
+import io.github.guluevruslan.bybb.data.backup.JcaBackupFiles
 import io.github.guluevruslan.bybb.data.openDatabase
+import io.github.guluevruslan.bybb.data.openDatabaseFile
 import io.github.guluevruslan.bybb.ui.food.trainingDaysRule
+import java.io.File
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
 class BybbApplication : Application() {
@@ -53,6 +65,17 @@ class BybbApplication : Application() {
         NormRepository(database, today = { todayDate() }, trainingDays = { trainingDays() })
     }
 
+    val backups: BackupRepository by lazy {
+        BackupRepository(
+            database = database,
+            crypto = JcaBackupCrypto(),
+            files = JcaBackupFiles(File(cacheDir, "backup")),
+            now = { Clock.System.now().toEpochMilliseconds() },
+            openSnapshot = { path -> openDatabaseFile(this, path) },
+            dispatcher = Dispatchers.IO,
+        )
+    }
+
     internal fun todayDate(): LocalDate =
         Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
 
@@ -72,6 +95,8 @@ class BybbApplication : Application() {
 
     val reminders: Reminders by lazy { Reminders(this) }
 
+    val intakeReminders: IntakeReminders by lazy { IntakeReminders(this) }
+
     /** One schedule for the whole process, so a signal fires once across service restarts. */
     val signals = SignalSchedule()
 
@@ -79,14 +104,33 @@ class BybbApplication : Application() {
     var activityStarted: Boolean = false
         private set
 
+    @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
         AppLanguage.applyDefaultLocale(this)
         SignalNotifications.createChannels(this)
         scope.launch {
-            programs.programs.collect {
+            combine(
+                programs.programs,
+                settings.notifications,
+            ) { programList, _ -> programList }.collect {
                 reminders.check()
             }
+        }
+        scope.launch {
+            val today = todayDate()
+            combine(
+                intakes.items,
+                intakes.records(
+                    today.minus(DatePeriod(days = 1)),
+                    today.plus(DatePeriod(years = 1)),
+                ),
+                settings.intakeReminders,
+            ) { _, _, _ -> Unit }
+                .debounce(INTAKE_CHECK_DEBOUNCE_MILLIS)
+                .collect {
+                    intakeReminders.check()
+                }
         }
         scope.launch {
             workouts.running.collect { workout ->
@@ -105,5 +149,9 @@ class BybbApplication : Application() {
 
     fun onActivityStopped() {
         activityStarted = false
+    }
+
+    private companion object {
+        const val INTAKE_CHECK_DEBOUNCE_MILLIS = 500L
     }
 }

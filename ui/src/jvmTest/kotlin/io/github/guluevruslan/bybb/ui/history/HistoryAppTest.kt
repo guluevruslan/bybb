@@ -392,7 +392,7 @@ class HistoryAppTest {
     }
 
     @Test
-    fun calendarShowsExportAtTheEndOnlyWithFinishedWorkouts() = withLocale(ru) {
+    fun calendarHasNoExportAction() = withLocale(ru) {
         val withWorkouts = Harness(
             state = AppState().apply { openHistory() },
             history = MutableStateFlow(listOf(historyWorkout("w1"))),
@@ -404,39 +404,9 @@ class HistoryAppTest {
                 withWorkouts.scene.nodes().any { it.text() == "Спина 58 минут" }
             }
             withWorkouts.clock.settle(withWorkouts.scene)
-            val nodes = withWorkouts.scene.nodes()
-            val row = nodes.first { it.text() == "Спина 58 минут" }
-            val export = nodes.first { it.text() == "Выгрузить" }
-            assertTrue(
-                export.boundsInRoot.top >= row.boundsInRoot.bottom,
-                "The export action stands at the end of the workout calendar",
-            )
-            withWorkouts.clock.settle(withWorkouts.scene)
-            withWorkouts.clickNode(export)
-            withWorkouts.waitUntil {
-                withWorkouts.scene.nodes().any { it.text() == "Этот экран ещё не готов" }
-            }
+            assertFalse(withWorkouts.scene.nodes().any { it.text() == "Выгрузить" })
         } finally {
             withWorkouts.close()
-        }
-
-        val empty = Harness(
-            state = AppState().apply { openHistory() },
-            history = MutableStateFlow(emptyList()),
-            height = 1400,
-        )
-        try {
-            empty.waitForContent()
-            empty.waitUntil {
-                empty.scene.nodes().any {
-                    it.text() ==
-                        "Здесь появятся завершённые тренировки, а их дни в календаре окрасятся в цвет программы."
-                }
-            }
-            empty.clock.settle(empty.scene)
-            assertFalse(empty.scene.nodes().any { it.text() == "Выгрузить" })
-        } finally {
-            empty.close()
         }
     }
 
@@ -1142,7 +1112,7 @@ class HistoryAppTest {
     }
 
     @Test
-    fun deletingTheOnlyWorkoutShowsEmptyHistoryWithoutExport() = withLocale(ru) {
+    fun deletingTheOnlyWorkoutShowsEmptyHistory() = withLocale(ru) {
         val historyFlow = MutableStateFlow(listOf(historyWorkout("w1", name = "Спина")))
         val finishedFlow = MutableStateFlow<FinishedWorkout?>(finished("w1", "Спина"))
         val actions = RecordingWorkoutActions()

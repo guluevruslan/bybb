@@ -60,6 +60,20 @@ class IntakeDaysTest {
     }
 
     @Test
+    fun nextPackStartSeesAnEarlierPlannedPack() {
+        val start = LocalDate(2026, 12, 1)
+        val today = LocalDate(2026, 12, 24)
+        val first = plan(start, repeat = IntakeRepeat.Pack.P28)
+        val planned = plan(LocalDate(2026, 12, 25), repeat = IntakeRepeat.Pack.P28)
+        val item = item(listOf(first, planned))
+        assertEquals(LocalDate(2026, 12, 25), item.nextPackStart(today))
+        assertEquals(LocalDate(2026, 12, 25), item.nextPackStart(LocalDate(2026, 12, 23)))
+        val started = item(listOf(first)).startNewPack(LocalDate(2026, 12, 25))
+        assertEquals(LocalDate(2026, 12, 25), started.nextPackStart(today))
+        assertEquals(LocalDate(2027, 1, 22), started.nextPackStart(LocalDate(2026, 12, 25)))
+    }
+
+    @Test
     fun pack21With7EmptyOverTwoPacks() {
         val start = LocalDate(2026, 1, 1)
         val item = item(listOf(plan(start, repeat = IntakeRepeat.Pack.P21_7_EMPTY)))

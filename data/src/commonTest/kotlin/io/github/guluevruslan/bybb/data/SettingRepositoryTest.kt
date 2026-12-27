@@ -7,6 +7,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeSnooze
 import io.github.guluevruslan.bybb.core.intake.IntakeSlot
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.settings.AppSettings
+import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -324,6 +325,123 @@ class SettingRepositoryTest {
             assertNull(repository.intakeCheckedAt())
             db.settingDao().put(SettingEntity("intake_checked_at", ""))
             assertNull(repository.intakeCheckedAt())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun notificationSettingsDefaultsAndRoundTrip() = runTest {
+        val db = open()
+        try {
+            val repository = SettingRepository(db)
+            assertEquals(NotificationSettings(), repository.notifications.first())
+
+            repository.setNotifyWorkouts(false)
+            repository.setNotifyWorkoutReminders(false)
+            repository.setNotifyDuringWorkout(false)
+            repository.setNotifyIntakes(false)
+            repository.setIntakeRemindersOn(false)
+            repository.setIntakeReminderMode(ReminderMode.Repeat(45))
+            repository.setCourseNoticesOn(false)
+            assertEquals(
+                NotificationSettings(
+                    workouts = false,
+                    workoutReminders = false,
+                    duringWorkout = false,
+                    intakes = false,
+                    takeOn = false,
+                    mode = ReminderMode.Repeat(45),
+                    course = false,
+                ),
+                repository.notifications.first(),
+            )
+            assertEquals("0", db.settingDao().value("notify_workouts"))
+            assertEquals("0", db.settingDao().value("notify_workout_reminders"))
+            assertEquals("0", db.settingDao().value("notify_during_workout"))
+            assertEquals("0", db.settingDao().value("notify_intakes"))
+            assertEquals("0", db.settingDao().value("intake_reminders"))
+            assertEquals("45", db.settingDao().value("intake_reminder_mode"))
+            assertEquals("0", db.settingDao().value("intake_course"))
+            assertEquals(
+                IntakeReminderSettings(
+                    on = false,
+                    mode = ReminderMode.Repeat(45),
+                    course = false,
+                ),
+                repository.intakeReminders.first(),
+            )
+
+            repository.setNotifyWorkouts(true)
+            repository.setNotifyWorkoutReminders(true)
+            repository.setNotifyDuringWorkout(true)
+            repository.setNotifyIntakes(true)
+            repository.setIntakeRemindersOn(true)
+            repository.setIntakeReminderMode(ReminderMode.Once)
+            repository.setCourseNoticesOn(true)
+            assertEquals(NotificationSettings(), repository.notifications.first())
+            assertEquals(IntakeReminderSettings(), repository.intakeReminders.first())
+
+            for (key in SettingKeys.DEVICE_KEYS) {
+                assertEquals(
+                    false,
+                    key.startsWith("notify_") || key in setOf(
+                        "intake_reminders",
+                        "intake_reminder_mode",
+                        "intake_course",
+                    ),
+                    "Notification key $key must travel with a backup",
+                )
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun notificationSettingsEffectiveValuesAndBrokenFlags() = runTest {
+        val db = open()
+        try {
+            val repository = SettingRepository(db)
+            val dao = db.settingDao()
+            repository.setNotifyIntakes(false)
+            repository.setIntakeRemindersOn(true)
+            repository.setCourseNoticesOn(true)
+            assertEquals(
+                IntakeReminderSettings(on = false, mode = ReminderMode.Once, course = false),
+                repository.intakeReminders.first(),
+            )
+
+            for (key in listOf(
+                "notify_workouts",
+                "notify_workout_reminders",
+                "notify_during_workout",
+                "notify_intakes",
+                "intake_reminders",
+                "intake_course",
+            )) {
+                dao.put(SettingEntity(key, "broken"))
+                dao.put(SettingEntity(key, ""))
+            }
+            dao.put(SettingEntity("intake_reminder_mode", "broken"))
+            assertEquals(NotificationSettings(), repository.notifications.first())
+            assertEquals(IntakeReminderSettings(), repository.intakeReminders.first())
+
+            dao.put(SettingEntity("notify_intakes", "0"))
+            dao.put(SettingEntity("intake_reminder_mode", "60"))
+            assertEquals(
+                NotificationSettings(
+                    intakes = false,
+                    takeOn = true,
+                    mode = ReminderMode.Repeat(60),
+                    course = true,
+                ),
+                repository.notifications.first(),
+            )
+            assertEquals(
+                IntakeReminderSettings(on = false, mode = ReminderMode.Repeat(60), course = false),
+                repository.intakeReminders.first(),
+            )
         } finally {
             db.close()
         }

@@ -2,10 +2,10 @@
 <resources>
     <string name="app_name">bybb</string>
     <string name="decimal_separator">.</string>
-    <string name="channel_progress">Rest or timer running</string>
-    <string name="channel_rest_end">End of rest</string>
-    <string name="channel_timer_goal">Timer goal</string>
-    <string name="channel_activity_plan">Activity plan</string>
+    <string name="channel_group_workouts">Workouts</string>
+    <string name="channel_group_intakes">Supplements and medicines</string>
+    <string name="channel_progress">Countdown</string>
+    <string name="channel_workout_signal">Signals during a workout</string>
     <string name="channel_workout_reminder">Workout reminders</string>
     <string name="notification_reminder_today_at">Workout at %1$s</string>
     <string name="notification_reminder_today">Workout today</string>
@@ -20,6 +20,8 @@
     <string name="notification_rest_text">%1$s, set %2$d</string>
     <string name="notification_extend">+%1$d s</string>
     <string name="notification_skip">Continue</string>
+    <string name="notification_timer_goal_title">Timer goal</string>
+    <string name="notification_activity_plan_title">Activity plan</string>
     <string name="notification_timer_progress">Goal %1$s</string>
     <string name="notification_activity_progress">Plan: %1$s</string>
     <string name="notification_time_for_set">Time for set %1$d</string>
@@ -43,5 +45,36 @@
     <plurals name="notification_exercises">
         <item quantity="one">%1$d exercise</item>
         <item quantity="other">%1$d exercises</item>
+    </plurals>
+    <string name="channel_intake_reminder">Supplements and medicines</string>
+    <string name="channel_intake_course">Course and new pack</string>
+    <string name="notification_intake_title">Time to take</string>
+    <string name="notification_intake_late">Not marked yet, planned for %1$s</string>
+    <string name="notification_intake_taken">Taken</string>
+    <string name="notification_intake_take_all">Take all</string>
+    <string name="notification_intake_snooze">In 30 minutes</string>
+    <string name="notification_intake_skip">Skip</string>
+    <string name="notification_intake_meal_before">before food</string>
+    <string name="notification_intake_meal_with">with food</string>
+    <string name="notification_intake_meal_after">after food</string>
+    <string name="notification_intake_empty_pill">empty</string>
+    <string name="notification_intake_course_last">The last intake of the course is today</string>
+    <string name="notification_intake_course_pack">A new pack starts today</string>
+    <string name="notification_intake_course_public">Course and new pack</string>
+    <string name="notification_intake_unit_mg">mg</string>
+    <string name="notification_intake_unit_g">g</string>
+    <string name="notification_intake_unit_ml">ml</string>
+    <string name="notification_intake_unit_iu">IU</string>
+    <plurals name="notification_intake_capsule">
+        <item quantity="one">%1$s\u00A0capsule</item>
+        <item quantity="other">%1$s\u00A0capsules</item>
+    </plurals>
+    <plurals name="notification_intake_tablet">
+        <item quantity="one">%1$s\u00A0tablet</item>
+        <item quantity="other">%1$s\u00A0tablets</item>
+    </plurals>
+    <plurals name="notification_intake_drop">
+        <item quantity="one">%1$s\u00A0drop</item>
+        <item quantity="other">%1$s\u00A0drops</item>
     </plurals>
 </resources>

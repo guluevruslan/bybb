@@ -32,14 +32,23 @@ class SignalSchedule(
      * Signals still worth acting on at [now]: the ones ahead and the ones at
      * most [lateAfter] behind, without the signals that already fired.
      */
-    fun pending(workout: Workout, now: Instant): List<WorkoutSignal> {
+    fun pending(
+        workout: Workout,
+        now: Instant,
+        enabled: Boolean = true,
+    ): List<WorkoutSignal> {
+        if (!enabled) return emptyList()
         val windowStart = now - lateAfter
         fired.removeAll { it.at < windowStart }
         return workout.signals(windowStart).filterNot { it in fired }
     }
 
     /** The next signal to wait for or fire, or null when nothing is left. */
-    fun next(workout: Workout, now: Instant): WorkoutSignal? = pending(workout, now).firstOrNull()
+    fun next(
+        workout: Workout,
+        now: Instant,
+        enabled: Boolean = true,
+    ): WorkoutSignal? = pending(workout, now, enabled).firstOrNull()
 
     /**
      * Remembers [workout] as the previous one for the next call and tells

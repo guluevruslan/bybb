@@ -18,12 +18,12 @@ import kotlinx.datetime.LocalTime
 /** The largest dose in thousandths of the item unit: 100000 units. */
 const val MAX_INTAKE_AMOUNT_MILLI = 100_000_000
 
-private val RU_MONTHS_FULL = listOf(
+internal val RU_MONTHS_FULL = listOf(
     "января", "февраля", "марта", "апреля", "мая", "июня",
     "июля", "августа", "сентября", "октября", "ноября", "декабря",
 )
 
-private val EN_MONTHS_FULL = listOf(
+internal val EN_MONTHS_FULL = listOf(
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
 )
@@ -291,9 +291,10 @@ data class IntakeSheetView(
     val hasMark: Boolean,
     val skipAmountMilli: Int,
     val pill: PillOfPack?,
+    val missedCard: Boolean = false,
 )
 
-private fun formatLongDate(day: LocalDate, language: String): String =
+internal fun formatLongDate(day: LocalDate, language: String): String =
     if (language == "ru") {
         "${day.day} ${RU_MONTHS_FULL[day.month.ordinal]}"
     } else {
@@ -437,5 +438,6 @@ fun intakeSheetView(
         hasMark = hasMark,
         skipAmountMilli = skipAmount,
         pill = pill,
+        missedCard = pill != null && line?.mark == IntakeMark.SKIPPED,
     )
 }

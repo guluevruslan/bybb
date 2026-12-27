@@ -114,7 +114,11 @@ fun IntakeItem.courseDay(day: LocalDate): CourseProgress? {
     return CourseProgress(day = number, total = total)
 }
 
-/** The first day of the next pack after [day]; null for other repeats or when the course ends before it. */
+/**
+ * The first day of the next pack after [day]; null for other repeats or when the course
+ * ends before it. A pack of a later plan that is already planned starts earlier when its
+ * start is before the computed day.
+ */
 fun IntakeItem.nextPackStart(day: LocalDate): LocalDate? {
     val plan = planOn(day) ?: return null
     val pack = plan.repeat as? IntakeRepeat.Pack ?: return null
@@ -125,7 +129,15 @@ fun IntakeItem.nextPackStart(day: LocalDate): LocalDate? {
         plan.start.plus(DatePeriod(days = (daysBetween(plan.start, day) / length + 1) * length))
     }
     val last = effectiveLastDay(plan)
-    return if (last == null || next <= last) next else null
+    val computed = if (last == null || next <= last) next else null
+    val later = plans
+        .filter { it.from > day && it.repeat is IntakeRepeat.Pack }
+        .minOfOrNull { it.start }
+    return when {
+        computed == null -> later
+        later == null -> computed
+        else -> minOf(computed, later)
+    }
 }
 
 /** The calendar day number of the course and its total calendar days (null for an endless course). */

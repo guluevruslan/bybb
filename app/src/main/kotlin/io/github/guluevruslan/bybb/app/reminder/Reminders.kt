@@ -26,6 +26,8 @@ class Reminders(private val app: BybbApplication) {
             try {
                 val programs = app.programs.programs.first()
                 val workoutRunning = app.workouts.running.first() != null
+                val notifications = app.settings.notifications.first()
+                val enabled = notifications.workoutRemindersOn
                 val checkedAt = app.settings.remindersCheckedAt()
                 val now = Clock.System.now()
                 val zone = TimeZone.currentSystemDefault()
@@ -36,13 +38,14 @@ class Reminders(private val app: BybbApplication) {
                     now = now,
                     zone = zone,
                     workoutRunning = workoutRunning,
+                    enabled = enabled,
                 )
                 for (reminder in due) {
                     ReminderNotifications.show(app, reminder)
                 }
                 app.settings.setRemindersCheckedAt(now)
                 known = programs
-                val next = programs.nextReminderAt(now, zone)
+                val next = if (enabled) programs.nextReminderAt(now, zone) else null
                 if (next != null) {
                     ReminderAlarms.setCheck(app, next)
                 } else {
@@ -60,7 +63,9 @@ class Reminders(private val app: BybbApplication) {
         mutex.withLock {
             try {
                 ReminderNotifications.cancel(app, programId)
-                ReminderAlarms.setSnooze(app, programId, day, Clock.System.now() + 30.minutes)
+                if (app.settings.notifications.first().workoutRemindersOn) {
+                    ReminderAlarms.setSnooze(app, programId, day, Clock.System.now() + 30.minutes)
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -72,6 +77,7 @@ class Reminders(private val app: BybbApplication) {
     suspend fun showSnoozed(programId: String, day: LocalDate) {
         mutex.withLock {
             try {
+                if (!app.settings.notifications.first().workoutRemindersOn) return@withLock
                 val programs = app.programs.programs.first()
                 val workoutRunning = app.workouts.running.first() != null
                 val reminder = ReminderPlanner.snoozed(

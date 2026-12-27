@@ -43,16 +43,20 @@ jobs:
       - name: Report compiler errors and failed tests
         if: failure()
         run: |
-          if [ -f build.log ]; then
-            { grep -E '^(e: |w: .*error)|FAILED|Execution failed|error:|ERROR' build.log || true
+          {
+            if [ -f app/build/reports/lint-results-debug.txt ]; then
+              grep -F ': Error: ' app/build/reports/lint-results-debug.txt | head -n 20 || true
+            fi
+            if [ -f build.log ]; then
+              grep -E '^(e: |w: .*error)|FAILED|Execution failed|error:|ERROR' build.log || true
               grep -F -A 25 '* What went wrong:' build.log || true
-            } | head -n 100 | while IFS= read -r line; do
-              line="${line//%/%25}"
-              line="${line//$'\r'/%0D}"
-              line="${line//$'\n'/%0A}"
-              echo "::error::$line"
-            done
-          fi
+            fi
+          } | head -n 100 | while IFS= read -r line; do
+            line="${line//%/%25}"
+            line="${line//$'\r'/%0D}"
+            line="${line//$'\n'/%0A}"
+            echo "::error::$line"
+          done
 
       - name: Check bundled fonts in APK
         shell: bash

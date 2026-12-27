@@ -35,6 +35,9 @@
             android:name=".reminder.ReminderReceiver"
             android:exported="false" />
         <receiver
+            android:name=".reminder.IntakeReminderReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".reminder.SystemReceiver"
             android:exported="false">
             <intent-filter>
