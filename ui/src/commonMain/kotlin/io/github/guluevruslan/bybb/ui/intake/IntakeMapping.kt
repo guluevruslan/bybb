@@ -239,18 +239,16 @@ fun intakeTimesMealText(times: List<IntakeTime>, language: String): String? {
     }.joinToString(", ").ifEmpty { null }
 }
 
-/** The second line of an intake row: dose, relation to food and the mark. */
-fun intakeLineSubtitle(line: IntakeLine, day: LocalDate, language: String): String {
+/** The mark of an intake as text: "Принято в 08:12", "Пропущено", "Не отмечено" or null while waiting. */
+fun intakeMarkText(
+    mark: IntakeMark,
+    takenAt: LocalDateTime?,
+    day: LocalDate,
+    language: String,
+): String? {
     val ru = language == "ru"
-    val parts = mutableListOf<String>()
-    parts += doseText(line.item.unit, line.amountMilli, language)
-    val marked = line.mark == IntakeMark.TAKEN || line.mark == IntakeMark.SKIPPED
-    if (!marked) {
-        mealRelationText(line.meal, language)?.let { parts += it }
-    }
-    val markText = when (line.mark) {
+    return when (mark) {
         IntakeMark.TAKEN -> {
-            val takenAt = line.takenAt
             if (takenAt != null) {
                 val time = formatIntakeTime(takenAt.time)
                 val date = if (takenAt.date != day) {
@@ -273,8 +271,37 @@ fun intakeLineSubtitle(line: IntakeLine, day: LocalDate, language: String): Stri
         IntakeMark.UNMARKED -> if (ru) "Не отмечено" else "Not marked"
         IntakeMark.WAITING -> null
     }
+}
+
+/** The dose and the relation to food of an intake: "1 таблетка, до еды". */
+fun intakeLineDetails(line: IntakeLine, language: String): String {
+    val parts = mutableListOf<String>()
+    parts += doseText(line.item.unit, line.amountMilli, language)
+    mealRelationText(line.meal, language)?.let { parts += it }
+    return parts.joinToString(", ")
+}
+
+/** The second line of an intake row: dose, relation to food and the mark. */
+fun intakeLineSubtitle(line: IntakeLine, day: LocalDate, language: String): String {
+    val parts = mutableListOf<String>()
+    parts += doseText(line.item.unit, line.amountMilli, language)
+    val marked = line.mark == IntakeMark.TAKEN || line.mark == IntakeMark.SKIPPED
+    if (!marked) {
+        mealRelationText(line.meal, language)?.let { parts += it }
+    }
+    val markText = intakeMarkText(line.mark, line.takenAt, day, language)
     val head = parts.joinToString(", ")
     return if (markText != null) "$head. $markText" else head
+}
+
+/** The text of a day without intakes: today or any other day. */
+fun intakeEmptyDayText(day: LocalDate, today: LocalDate, language: String): String {
+    val ru = language == "ru"
+    return if (day == today) {
+        if (ru) "Сегодня приёмов нет" else "No intakes today"
+    } else {
+        if (ru) "В этот день приёмов нет" else "There are no intakes on this day"
+    }
 }
 
 /** One intake row of the day. */
@@ -432,11 +459,7 @@ fun intakeDayView(
         null
     }
     val emptyDay = if (lines.isEmpty()) {
-        val text = if (day == today) {
-            if (ru) "Сегодня приёмов нет" else "No intakes today"
-        } else {
-            if (ru) "В этот день приёмов нет" else "There are no intakes on this day"
-        }
+        val text = intakeEmptyDayText(day, today, language)
         val nextText = if (day == today) {
             val tomorrow = LocalDate.fromEpochDays(today.toEpochDays() + 1)
             val next = items.mapNotNull { it.nextIntakeDay(tomorrow) }.minOrNull()

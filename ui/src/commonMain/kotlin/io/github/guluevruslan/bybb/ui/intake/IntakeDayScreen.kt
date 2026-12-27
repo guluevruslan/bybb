@@ -58,7 +58,7 @@ import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
 import org.jetbrains.compose.resources.stringResource
 
-private val TakenGreen = Color(0xFF0B7A53)
+internal val IntakeTakenGreen = Color(0xFF0B7A53)
 private val DisabledArrowLight = Color(0xFFB4B5B8)
 private val DisabledArrowDark = Color(0xFF74767C)
 
@@ -434,7 +434,7 @@ private fun SummaryCard(summary: IntakeSummaryView) {
                                 .fillMaxWidth(share)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(4.dp))
-                                .background(TakenGreen),
+                                .background(IntakeTakenGreen),
                         )
                     }
                 }
@@ -613,7 +613,7 @@ private fun RoundMarkButton(
         .size(48.dp)
         .clip(shape)
     val styled = when (row.mark) {
-        IntakeMark.TAKEN -> base.background(TakenGreen)
+        IntakeMark.TAKEN -> base.background(IntakeTakenGreen)
         IntakeMark.SKIPPED -> base.background(colors.buttonOnCard)
         IntakeMark.WAITING, IntakeMark.UNMARKED -> base.border(2.dp, colors.secondaryText, shape)
     }

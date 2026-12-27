@@ -1,7 +1,11 @@
 package io.github.guluevruslan.bybb.ui.intake
 
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -156,18 +160,21 @@ class IntakeCalendarAppTest {
         height: Int = 1400,
         fontScale: Float = 1f,
         language: String = "ru",
+        val todayState: MutableState<LocalDate>? = null,
     ) {
         val clock = Clock()
         val messages = mutableListOf<String>()
         val openedDays = mutableListOf<LocalDate>()
+        val openedItems = mutableListOf<String>()
         val scene = testScene(width = width, height = height, density = Density(1f, fontScale)) {
             BybbTheme(dark = false) {
+                val currentToday = todayState?.value ?: today
                 val controller = rememberCalendarKind(fake.kindSource) { messages += it }
                 HistoryScreen(
                     state = historyState(
                         history = emptyList(),
-                        month = YearMonth.of(today),
-                        today = today,
+                        month = YearMonth.of(currentToday),
+                        today = currentToday,
                     ),
                     backTitle = "Тренировки",
                     onBack = {},
@@ -181,9 +188,10 @@ class IntakeCalendarAppTest {
                             state = state,
                             source = fake.source,
                             language = language,
-                            today = today,
+                            today = currentToday,
                             onMessage = { messages += it },
                             onOpenDay = { openedDays += it },
+                            onOpenItem = { openedItems += it },
                         )
                     },
                 )
@@ -343,7 +351,7 @@ class IntakeCalendarAppTest {
     }
 
     @Test
-    fun monthShowsCellsCardAndDisablesDaysThatCannotOpen(): Unit = withLocale(ru) {
+    fun monthShowsCellsAndTodayListAndSelectsDays(): Unit = withLocale(ru) {
         val items = listOf(item(from = LocalDate(2026, 12, 10)))
         val records = listOf(
             record(LocalDate(2026, 12, 21)),
@@ -365,20 +373,33 @@ class IntakeCalendarAppTest {
             h.waitForDesc("24 декабря, принято 1 из 2")
             h.waitForDesc("25 декабря, по плану 2 приёма")
             h.waitForText("по плану")
-            assertFalse(h.scene.hasText("Открыть день"))
 
-            // A future day with planned intakes is selectable and shows a read-only card.
+            // Today is listed without a tap; its first intake is taken, the second still ahead.
+            h.waitForText("Сегодня, 24 декабря")
+            h.waitForText("Принято 1 из 2")
+            h.waitForText("08:00 Железо", prefix = true)
+            h.waitForText("20:00 Железо", prefix = true)
+            h.waitForTextContaining("1\u00A0таблетка")
+            assertTrue(h.scene.hasText("Открыть день"))
+
+            // A future day with planned intakes is selectable and has no open button.
             h.clickDesc("25 декабря, по плану 2 приёма")
             assertEquals(LocalDate(2026, 12, 25), state.calendarDay)
             h.clock.settle(h.scene)
             h.waitForText("25 декабря")
             h.waitForText("По плану: 2 приёма")
-            h.waitForText("08:00 Железо, 1\u00A0таблетка")
+            h.waitForText("08:00 Железо", prefix = true)
             assertFalse(h.scene.hasText("Открыть день"))
             h.clickDesc("25 декабря, по плану 2 приёма")
             assertNull(state.calendarDay)
+            h.clock.settle(h.scene)
+            h.waitForText("Сегодня, 24 декабря")
+            assertTrue(h.scene.hasText("Открыть день"))
 
-            // Before-plan days are not clickable.
+            // A past day without intakes is clickable and shows the empty text.
+            h.clickDesc("9 декабря")
+            assertEquals(LocalDate(2026, 12, 9), state.calendarDay)
+            h.waitForText("В этот день приёмов нет")
             h.clickDesc("9 декабря")
             assertNull(state.calendarDay)
 
@@ -386,25 +407,30 @@ class IntakeCalendarAppTest {
             assertEquals(LocalDate(2026, 12, 22), state.calendarDay)
             h.waitForText("22 декабря")
             h.waitForText("Принято 1 из 2, пропущено 1")
+            h.waitForTextContaining("Пропущено")
+            h.waitForDesc("Принято в 08:00")
             h.clickText("Открыть день")
             assertEquals(listOf(LocalDate(2026, 12, 22)), h.openedDays)
 
-            // A second tap clears the selection and the card.
+            // A second tap clears the selection and today is shown again.
             h.clickDesc("22 декабря, принято 1 из 2")
             assertNull(state.calendarDay)
             h.clock.settle(h.scene)
-            assertFalse(h.scene.hasText("Открыть день"))
+            h.waitForText("Сегодня, 24 декабря")
+            assertTrue(h.scene.hasText("Открыть день"))
 
-            // Today gets its prefix in the card.
+            // Today gets its prefix in the list.
             h.clickDesc("24 декабря, принято 1 из 2")
             h.waitForText("Сегодня, 24 декабря")
             assertEquals(LocalDate(2026, 12, 24), state.calendarDay)
 
-            // The next arrow goes up to 12 months ahead.
+            // The next arrow goes up to 12 months ahead and another month has no list.
             h.clickDesc("Следующий месяц")
             h.waitForText("Январь 2027")
             assertEquals(YearMonth(2027, 1), state.calendarMonth)
             assertNull(state.calendarDay)
+            assertFalse(h.scene.hasText("Открыть день"))
+            assertFalse(h.scene.hasText("Сегодня"))
         } finally {
             h.close()
         }
@@ -702,9 +728,10 @@ class IntakeCalendarAppTest {
         val state: AppState,
         private val intakeSource: IntakeSource,
         private val foodSource: FoodSource,
+        height: Int = 1400,
     ) {
         val clock = Clock()
-        val scene = testScene(width = 390, height = 1400, density = Density(1f)) {
+        val scene = testScene(width = 390, height = height, density = Density(1f)) {
             BybbApp(
                 state = state,
                 programs = MutableStateFlow(emptyList<Program>()),
@@ -763,6 +790,30 @@ class IntakeCalendarAppTest {
             clock.settle(scene)
         }
 
+        fun clickTextContaining(text: String) {
+            waitUntil { scene.nodeByTextContaining(text) != null }
+            clock.settle(scene)
+            clickNode(scene.nodeByTextContaining(text)!!)
+            clock.settle(scene)
+        }
+
+        fun scrollDown(times: Int = 30) {
+            repeat(times) {
+                scene.sendPointerEvent(
+                    eventType = PointerEventType.Scroll,
+                    position = Offset(195f, 250f),
+                    scrollDelta = Offset(0f, 10f),
+                )
+                clock.render(scene)
+            }
+            clock.settle(scene)
+        }
+
+        fun topOfText(text: String): Float =
+            scene.nodeByTextContaining(text)?.boundsInRoot?.top
+                ?: error("Node with text containing '$text' was not found")
+
+
         fun clickTab(label: String) {
             waitUntil {
                 scene.dnodes().any {
@@ -794,6 +845,11 @@ class IntakeCalendarAppTest {
     private fun ImageComposeScene.nodeByText(text: String): SemanticsNode? =
         dnodes().firstOrNull {
             it.dtext() == text && it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f
+        }
+
+    private fun ImageComposeScene.nodeByTextContaining(text: String): SemanticsNode? =
+        dnodes().firstOrNull {
+            it.dtext().contains(text) && it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f
         }
 
     private fun ImageComposeScene.nodeByDescription(description: String): SemanticsNode? =
@@ -896,6 +952,287 @@ class IntakeCalendarAppTest {
             h.waitUntil { state.screen == AppScreen.History }
             h.waitUntil { h.chip("Приёмы") != null }
             assertTrue(h.chip("Приёмы")!!.config[SemanticsProperties.Selected])
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun midnightWithNoSelectionShowsTheNewTodayList(): Unit = withLocale(ru) {
+        val items = listOf(item(times = listOf(LocalTime(8, 0), LocalTime(20, 0))))
+        val records = listOf(
+            record(LocalDate(2026, 12, 24), LocalTime(8, 0)),
+        )
+        val fake = FakeCalendar(items, records, initialKind = CalendarKind.INTAKES)
+        val state = IntakeState()
+        val todayState = mutableStateOf(today)
+        val h = HostHarness(fake, state, todayState = todayState)
+        try {
+            h.waitForText("Сегодня, 24 декабря")
+            h.waitForText("Принято 1 из 2")
+
+            todayState.value = LocalDate(2026, 12, 25)
+            h.clock.settle(h.scene)
+            h.waitForText("Сегодня, 25 декабря")
+            h.waitForText("Принято 0 из 2")
+            assertFalse(h.scene.hasText("Сегодня, 24 декабря"))
+            assertFalse(h.scene.hasText("Не отмечено"))
+            assertNull(state.calendarDay)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun rowOpensItemPageAndBackKeepsPlaceAndScroll(): Unit = withLocale(ru) {
+        val items = (1..10).map { index ->
+            item(
+                id = "i$index",
+                name = "Витамин $index",
+                times = listOf(LocalTime(8, 0)),
+            )
+        }
+        val records = items.map { item ->
+            record(today, LocalTime(8, 0), itemId = item.id)
+        }
+        val intakeSource = IntakeSource(
+            items = MutableStateFlow(items),
+            records = { from, to ->
+                MutableStateFlow(records).map { list ->
+                    list.filter { it.day >= from && it.day <= to }
+                }
+            },
+        )
+        val kindFlow = MutableStateFlow(CalendarKind.INTAKES)
+        val foodSource = FoodSource(
+            calendarKind = kindFlow,
+            setCalendarKind = { kind -> kindFlow.value = kind },
+        )
+        val state = AppState().apply { openHistory() }
+        val h = AppHarness(state, intakeSource, foodSource, height = 500)
+        try {
+            h.waitUntil { h.scene.nodeByText("Декабрь 2026") != null }
+            h.clock.settle(h.scene)
+            h.scrollDown(times = 80)
+            h.waitUntil { h.scene.nodeByTextContaining("Витамин 10 ") != null }
+            val beforeTop = h.topOfText("Витамин 10 ")
+            assertTrue(beforeTop in 1f..500f, "The row is not in view: $beforeTop")
+
+            h.clickTextContaining("Витамин 10 ")
+            h.waitUntil { state.screen == AppScreen.Intakes }
+            assertEquals(IntakePage.ITEM("i10"), state.intake.page)
+
+            state.back()
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.History, state.screen)
+            assertNull(state.intake.calendarMonth)
+            assertNull(state.intake.calendarDay)
+            h.waitUntil { h.scene.nodeByTextContaining("Витамин 10 ") != null }
+            val afterTop = h.topOfText("Витамин 10 ")
+            assertTrue(
+                kotlin.math.abs(beforeTop - afterTop) <= 1f,
+                "Calendar scroll moved: $beforeTop -> $afterTop",
+            )
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun restoredStateKeepsCalendarSelectionAndItemOpenedFromIt(): Unit = withLocale(ru) {
+        val state = AppState()
+        state.openHistory()
+        state.intake.changeCalendarMonth(YearMonth(2026, 11), today)
+        state.intake.selectCalendarDay(LocalDate(2026, 11, 18))
+        assertEquals(AppScreen.History, state.screen)
+
+        state.openIntakesItem("i1")
+        assertEquals(AppScreen.Intakes, state.screen)
+        assertEquals(IntakePage.ITEM("i1"), state.intake.page)
+        assertTrue(state.intake.itemFromCalendar)
+
+        val restored = roundTrip(state)
+        assertEquals(AppScreen.Intakes, restored.screen)
+        assertEquals(IntakePage.ITEM("i1"), restored.intake.page)
+        assertTrue(restored.intake.itemFromCalendar)
+        assertEquals(YearMonth(2026, 11), restored.intake.calendarMonth)
+        assertEquals(LocalDate(2026, 11, 18), restored.intake.calendarDay)
+
+        restored.back()
+        assertEquals(AppScreen.History, restored.screen)
+        assertEquals(YearMonth(2026, 11), restored.intake.calendarMonth)
+        assertEquals(LocalDate(2026, 11, 18), restored.intake.calendarDay)
+        assertEquals(listOf(IntakePage.DAY), restored.intake.pages)
+        assertFalse(restored.intake.itemFromCalendar)
+    }
+
+    @Test
+    fun itemFromCalendarBackStackAndSavedFlag() {
+        val state = IntakeState()
+        state.openItemFromCalendar("i1")
+        assertTrue(state.itemFromCalendar)
+        assertEquals(listOf(IntakePage.DAY, IntakePage.ITEM("i1")), state.pages)
+        assertFalse(state.back())
+        assertFalse(state.itemFromCalendar)
+
+        state.openDayFromCalendar(today, today)
+        assertFalse(state.itemFromCalendar)
+        state.openItem("i1")
+        assertEquals(listOf(IntakePage.DAY, IntakePage.ITEM("i1")), state.pages)
+        assertFalse(state.itemFromCalendar)
+        assertTrue(state.back())
+        assertEquals(listOf(IntakePage.DAY), state.pages)
+        assertFalse(state.itemFromCalendar)
+
+        state.openItemFromCalendar("i1")
+        state.finishItemDeleted("i1")
+        assertFalse(state.itemFromCalendar)
+        assertEquals(listOf(IntakePage.DAY), state.pages)
+
+        state.openItemFromCalendar("i1")
+        val values = state.saveValues()
+        assertEquals(true, values[23])
+        val restored = IntakeState.restore(values)
+        assertTrue(restored.itemFromCalendar)
+        assertFalse(restored.back())
+
+        val old = IntakeState.restore(values.dropLast(1))
+        assertFalse(old.itemFromCalendar)
+        assertTrue(old.back())
+        assertEquals(listOf(IntakePage.DAY), old.pages)
+
+        val dayOnly = IntakeState.restore(IntakeState(itemFromCalendar = true).saveValues())
+        assertFalse(dayOnly.itemFromCalendar)
+
+        val noItem = IntakeState.restore(
+            IntakeState(
+                pages = listOf(IntakePage.DAY, IntakePage.LIST),
+                itemFromCalendar = true,
+            ).saveValues(),
+        )
+        assertFalse(noItem.itemFromCalendar)
+    }
+
+    @Test
+    fun daySheetItemBackReturnsToDayThenCalendar() = withLocale(ru) {
+        val items = listOf(item())
+        val intakeSource = IntakeSource(
+            items = MutableStateFlow(items),
+            records = { from, to ->
+                flowOf(emptyList<IntakeRecord>()).map { list ->
+                    list.filter { it.day >= from && it.day <= to }
+                }
+            },
+        )
+        val kindFlow = MutableStateFlow(CalendarKind.INTAKES)
+        val foodSource = FoodSource(
+            calendarKind = kindFlow,
+            setCalendarKind = { kind -> kindFlow.value = kind },
+        )
+        val state = AppState().apply { openHistory() }
+        val h = AppHarness(state, intakeSource, foodSource)
+        try {
+            h.waitUntil { h.scene.nodeByText("Открыть день") != null }
+            h.clickText("Открыть день")
+            h.waitUntil { state.screen == AppScreen.Intakes }
+            assertEquals(IntakePage.DAY, state.intake.page)
+            h.clock.settle(h.scene)
+
+            h.clickRowPrefix("Железо")
+            h.waitUntil { state.intake.sheet != null }
+            h.clickDesc("Открыть Железо")
+            h.waitUntil { state.intake.page == IntakePage.ITEM("i1") }
+            assertEquals(listOf(IntakePage.DAY, IntakePage.ITEM("i1")), state.intake.pages)
+            assertFalse(state.intake.itemFromCalendar)
+            h.clock.settle(h.scene)
+            h.waitUntil { h.scene.nodeByText("БАДы и витамины") != null }
+
+            state.back()
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.Intakes, state.screen)
+            assertEquals(IntakePage.DAY, state.intake.page)
+            assertEquals(listOf(IntakePage.DAY), state.intake.pages)
+
+            state.back()
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.History, state.screen)
+            assertNull(state.intake.calendarMonth)
+            assertNull(state.intake.calendarDay)
+            assertEquals(listOf(IntakePage.DAY), state.intake.pages)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun itemOpenedFromCalendarHasCalendarHeaderAndBackReturnsToCalendar() = withLocale(ru) {
+        val items = listOf(item())
+        val intakeSource = IntakeSource(
+            items = MutableStateFlow(items),
+            records = { _, _ -> flowOf(emptyList<IntakeRecord>()) },
+        )
+        val kindFlow = MutableStateFlow(CalendarKind.INTAKES)
+        val foodSource = FoodSource(
+            calendarKind = kindFlow,
+            setCalendarKind = { kind -> kindFlow.value = kind },
+        )
+        val state = AppState().apply { openHistory() }
+        val h = AppHarness(state, intakeSource, foodSource)
+        try {
+            h.waitUntil { h.scene.nodeByText("Открыть день") != null }
+            h.clickRowPrefix("08:00 Железо")
+            h.waitUntil { state.screen == AppScreen.Intakes }
+            assertEquals(IntakePage.ITEM("i1"), state.intake.page)
+            assertTrue(state.intake.itemFromCalendar)
+            assertEquals(listOf(IntakePage.DAY, IntakePage.ITEM("i1")), state.intake.pages)
+            h.clock.settle(h.scene)
+            h.waitUntil { h.scene.nodeByText("Календарь") != null }
+            assertNull(h.scene.nodeByText("БАДы и витамины"))
+
+            state.back()
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.History, state.screen)
+            assertFalse(state.intake.itemFromCalendar)
+            assertEquals(listOf(IntakePage.DAY), state.intake.pages)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun deletingItemOpenedFromCalendarReturnsToCalendar() = withLocale(ru) {
+        val itemsFlow = MutableStateFlow(listOf(item()))
+        val intakeSource = IntakeSource(
+            items = itemsFlow,
+            records = { _, _ -> flowOf(emptyList<IntakeRecord>()) },
+            deleteItem = { id ->
+                itemsFlow.value = itemsFlow.value.filterNot { it.id == id }
+            },
+        )
+        val kindFlow = MutableStateFlow(CalendarKind.INTAKES)
+        val foodSource = FoodSource(
+            calendarKind = kindFlow,
+            setCalendarKind = { kind -> kindFlow.value = kind },
+        )
+        val state = AppState().apply { openHistory() }
+        val h = AppHarness(state, intakeSource, foodSource)
+        try {
+            h.waitUntil { h.scene.nodeByText("Открыть день") != null }
+            h.clickRowPrefix("08:00 Железо")
+            h.waitUntil { state.intake.page == IntakePage.ITEM("i1") }
+            h.clock.settle(h.scene)
+            h.waitUntil { h.scene.nodeByText("Удалить") != null }
+            h.clickText("Удалить")
+            h.waitUntil { state.intake.itemAsk != null }
+            h.clock.settle(h.scene)
+            h.clickText("Удалить")
+            h.waitUntil { itemsFlow.value.isEmpty() }
+            h.waitUntil { state.screen == AppScreen.History }
+            h.clock.settle(h.scene)
+            assertEquals(IntakePage.DAY, state.intake.page)
+            assertFalse(state.intake.itemFromCalendar)
+            assertEquals(listOf(IntakePage.DAY), state.intake.pages)
+            h.waitUntil { h.scene.nodeByText("Здесь появятся дни приёмов.") != null }
         } finally {
             h.close()
         }

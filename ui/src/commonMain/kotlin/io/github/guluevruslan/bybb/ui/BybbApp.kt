@@ -2237,6 +2237,7 @@ fun BybbApp(
                                     today = today,
                                     onMessage = showMessage,
                                     onOpenDay = { day -> state.openIntakesDay(day, today) },
+                                    onOpenItem = { itemId -> state.openIntakesItem(itemId) },
                                 )
                             },
                         )
@@ -2277,6 +2278,7 @@ fun BybbApp(
                                 calendarKindController.select(CalendarKind.INTAKES)
                                 state.openHistory()
                             },
+                            onBackToCalendar = state::back,
                             notifications = shownNotifications,
                             onOpenNotificationSettings = state::openSettingsNotifications,
                         )

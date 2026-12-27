@@ -24,6 +24,7 @@ import io.github.guluevruslan.bybb.core.intake.resumeOn
 import io.github.guluevruslan.bybb.core.intake.takenMoment
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_add_title
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_my_list
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_supplements
@@ -74,6 +75,7 @@ fun IntakeHost(
     currentTime: () -> LocalTime,
     onMessage: (String) -> Unit,
     onCalendar: () -> Unit,
+    onBackToCalendar: () -> Unit = {},
     notifications: NotificationSettings = NotificationSettings(),
     onOpenNotificationSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -84,6 +86,7 @@ fun IntakeHost(
     val addTitle = stringResource(Res.string.intake_add_title)
     val menuTitle = stringResource(Res.string.menu_supplements)
     val myListTitle = stringResource(Res.string.intake_my_list)
+    val calendarTitle = stringResource(Res.string.history)
 
     val itemsFlow = remember(source) {
         source.items.map<List<IntakeItem>, List<IntakeItem>?> { it }
@@ -364,9 +367,12 @@ fun IntakeHost(
     }
 
     fun confirmDelete(target: IntakeItem) {
+        val fromCalendar = state.itemFromCalendar &&
+            state.pages == listOf(IntakePage.DAY, IntakePage.ITEM(target.id))
         runWrite {
             source.deleteItem(target.id)
             state.finishItemDeleted(target.id)
+            if (fromCalendar) onBackToCalendar()
         }
     }
 
@@ -385,7 +391,8 @@ fun IntakeHost(
     val itemBackLabel = when (state.pages.dropLast(1).lastOrNull()) {
         IntakePage.LIST -> myListTitle
         IntakePage.ADD -> addTitle
-        IntakePage.DAY -> menuTitle
+        IntakePage.DAY ->
+            if (state.itemFromCalendar && state.pages.size == 2) calendarTitle else menuTitle
         is IntakePage.ITEM -> {
             val previous = state.pages.dropLast(1).lastOrNull() as? IntakePage.ITEM
             items.firstOrNull { it.id == previous?.itemId }?.name ?: menuTitle

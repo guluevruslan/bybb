@@ -11,13 +11,24 @@ import io.github.guluevruslan.bybb.core.intake.dayResult
 import io.github.guluevruslan.bybb.core.intake.intakeDay
 import kotlinx.datetime.LocalDate
 
-/** The card of the selected day of the intakes calendar. */
-data class IntakeCalendarCardView(
+/** One planned intake row under the intakes calendar. */
+data class IntakeCalendarRowView(
+    val itemId: String,
+    val time: String,
+    val name: String,
+    val subtitle: String,
+    val mark: IntakeMark,
+    val stateText: String?,
+)
+
+/** The list of intakes of the shown calendar day. */
+data class IntakeCalendarDayView(
     val day: LocalDate,
     val title: String,
-    val subtitle: String,
-    val lines: List<String> = emptyList(),
-    val canOpen: Boolean = true,
+    val summary: String?,
+    val canOpen: Boolean,
+    val emptyText: String?,
+    val rows: List<IntakeCalendarRowView>,
 )
 
 /** Everything the intakes calendar month shows. */
@@ -26,18 +37,18 @@ data class IntakeCalendarView(
     val title: String,
     val leadingEmpty: Int,
     val cells: List<IntakeMonthCellView>,
-    val card: IntakeCalendarCardView?,
+    val day: IntakeCalendarDayView?,
     val canPrevious: Boolean,
     val canNext: Boolean,
 )
 
-private fun calendarCardTitle(date: LocalDate, today: LocalDate, language: String): String {
+private fun calendarDayTitle(date: LocalDate, today: LocalDate, language: String): String {
     val longDate = formatLongDate(date, language)
     if (date != today) return longDate
     return if (language == "ru") "Сегодня, $longDate" else "Today, $longDate"
 }
 
-private fun calendarCardSubtitle(
+private fun calendarDaySummary(
     taken: Int,
     total: Int,
     skipped: Int,
@@ -53,37 +64,56 @@ private fun calendarCardSubtitle(
     return "$base, $suffix"
 }
 
-private fun calendarCardView(
+private fun calendarDayView(
     date: LocalDate,
     lines: List<IntakeLine>,
     today: LocalDate,
     language: String,
-): IntakeCalendarCardView {
-    if (date > today) {
-        return IntakeCalendarCardView(
-            day = date,
-            title = calendarCardTitle(date, today, language),
-            subtitle = intakePlannedText(lines.size, language),
-            lines = lines.map { line ->
-                "${formatIntakeTime(line.time)} ${line.item.name}, " +
-                    doseText(line.item.unit, line.amountMilli, language)
-            },
-            canOpen = false,
+): IntakeCalendarDayView {
+    val future = date > today
+    val title = calendarDayTitle(date, today, language)
+    val rows = lines.map { line ->
+        IntakeCalendarRowView(
+            itemId = line.item.id,
+            time = formatIntakeTime(line.time),
+            name = line.item.name,
+            subtitle = intakeLineDetails(line, language),
+            mark = line.mark,
+            stateText = intakeMarkText(line.mark, line.takenAt, date, language),
         )
     }
-    val taken = lines.count { it.mark == IntakeMark.TAKEN }
-    val skipped = lines.count { it.mark == IntakeMark.SKIPPED }
-    return IntakeCalendarCardView(
+    if (lines.isEmpty()) {
+        return IntakeCalendarDayView(
+            day = date,
+            title = title,
+            summary = null,
+            canOpen = !future,
+            emptyText = intakeEmptyDayText(date, today, language),
+            rows = emptyList(),
+        )
+    }
+    val summary = if (future) {
+        intakePlannedText(lines.size, language)
+    } else {
+        val taken = lines.count { it.mark == IntakeMark.TAKEN }
+        val skipped = lines.count { it.mark == IntakeMark.SKIPPED }
+        calendarDaySummary(taken, lines.size, skipped, language)
+    }
+    return IntakeCalendarDayView(
         day = date,
-        title = calendarCardTitle(date, today, language),
-        subtitle = calendarCardSubtitle(taken, lines.size, skipped, language),
+        title = title,
+        summary = summary,
+        canOpen = !future,
+        emptyText = null,
+        rows = rows,
     )
 }
 
 /**
  * Builds the intakes calendar of [month] over all [items] from the [records] of that
  * month. A day is coloured when its planned lines were all taken or not; a future day
- * and a day without lines stay neutral and cannot be opened.
+ * without intakes stays neutral and cannot be opened. The list under the legend shows
+ * the selected day, or today while no day is selected and the month of today is shown.
  */
 fun intakeCalendarView(
     items: List<IntakeItem>,
@@ -125,16 +155,23 @@ fun intakeCalendarView(
             description = cellDescription(date, taken, total, language, future = date > today),
             future = date > today,
             isToday = date == today && selected == null,
-            enabled = total > 0,
+            enabled = items.isNotEmpty() && (total > 0 || date <= today),
             selected = date == selected,
         )
     }
-    val card = selected?.let { date ->
+    val shownDay = when {
+        items.isEmpty() -> null
+        selected != null -> selected
+        selectedDay != null -> null
+        month == YearMonth.of(today) -> today
+        else -> null
+    }
+    val day = shownDay?.let { date ->
         val cell = cells.getOrNull(date.day - 1)
         if (cell == null || !cell.enabled) {
             null
         } else {
-            calendarCardView(date, linesByDate[date].orEmpty(), today, language)
+            calendarDayView(date, linesByDate[date].orEmpty(), today, language)
         }
     }
     val earliest = items.minOfOrNull { it.plans.first().from }
@@ -145,7 +182,7 @@ fun intakeCalendarView(
         title = intakeMonthTitle(month.year, month.month, language),
         leadingEmpty = grid.leadingEmpty,
         cells = cells,
-        card = card,
+        day = day,
         canPrevious = canPrevious,
         canNext = canNext,
     )

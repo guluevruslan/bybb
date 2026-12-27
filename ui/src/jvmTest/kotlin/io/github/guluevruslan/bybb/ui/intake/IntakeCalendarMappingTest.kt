@@ -4,6 +4,7 @@ import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
+import io.github.guluevruslan.bybb.core.intake.IntakeMark
 import io.github.guluevruslan.bybb.core.intake.IntakePlan
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
 import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
@@ -29,6 +30,7 @@ class IntakeCalendarMappingTest {
         name: String = "Железо",
         from: LocalDate = LocalDate(2026, 12, 1),
         times: List<LocalTime> = listOf(LocalTime(8, 0)),
+        meal: MealRelation = MealRelation.ANY,
     ): IntakeItem = IntakeItem(
         id = id,
         name = name,
@@ -39,7 +41,7 @@ class IntakeCalendarMappingTest {
                 start = from,
                 repeat = IntakeRepeat.EveryDay,
                 end = CourseEnd.Never,
-                times = times.map { IntakeTime(it, 1000) },
+                times = times.map { IntakeTime(it, 1000, meal) },
             ),
         ),
     )
@@ -49,14 +51,15 @@ class IntakeCalendarMappingTest {
         time: LocalTime = LocalTime(8, 0),
         status: IntakeStatus = IntakeStatus.TAKEN,
         itemId: String = "i1",
+        month: Int = 12,
     ): IntakeRecord = IntakeRecord(
         itemId = itemId,
-        day = LocalDate(2026, 12, day),
+        day = LocalDate(2026, month, day),
         time = time,
         status = status,
         amountMilli = 1000,
         takenAt = if (status == IntakeStatus.TAKEN) {
-            LocalDateTime(LocalDate(2026, 12, day), time)
+            LocalDateTime(LocalDate(2026, month, day), time)
         } else {
             null
         },
@@ -94,14 +97,38 @@ class IntakeCalendarMappingTest {
         assertTrue(cell.enabled)
         assertTrue(cell.selected)
         assertFalse(cell.future)
-        assertEquals("21 декабря", result.card?.title)
-        assertEquals("Принято 2 из 2", result.card?.subtitle)
+        val day = assertNotNull(result.day)
+        assertEquals(LocalDate(2026, 12, 21), day.day)
+        assertEquals("21 декабря", day.title)
+        assertEquals("Принято 2 из 2", day.summary)
+        assertTrue(day.canOpen)
+        assertEquals(
+            listOf(
+                IntakeCalendarRowView(
+                    itemId = "i1",
+                    time = "08:00",
+                    name = "Железо",
+                    subtitle = "1\u00A0таблетка",
+                    mark = IntakeMark.TAKEN,
+                    stateText = "Принято в 08:00",
+                ),
+                IntakeCalendarRowView(
+                    itemId = "i1",
+                    time = "20:00",
+                    name = "Железо",
+                    subtitle = "1\u00A0таблетка",
+                    mark = IntakeMark.TAKEN,
+                    stateText = "Принято в 20:00",
+                ),
+            ),
+            day.rows,
+        )
     }
 
     @Test
-    fun partTakenDayHasCountAndSkippedSuffix() {
+    fun pastDayShowsTakenSkippedAndUnmarkedRowsWithRelation() {
         val result = view(
-            items = listOf(item(times = listOf(LocalTime(8, 0), LocalTime(20, 0)))),
+            items = listOf(item(meal = MealRelation.BEFORE, times = listOf(LocalTime(8, 0), LocalTime(20, 0)))),
             records = listOf(
                 record(22, LocalTime(8, 0)),
                 record(22, LocalTime(20, 0), IntakeStatus.SKIPPED),
@@ -112,8 +139,35 @@ class IntakeCalendarMappingTest {
         assertEquals(IntakeMonthTone.MISSED, cell.tone)
         assertEquals("1/2", cell.label)
         assertEquals("22 декабря, принято 1 из 2", cell.description)
-        assertEquals("22 декабря", result.card?.title)
-        assertEquals("Принято 1 из 2, пропущено 1", result.card?.subtitle)
+        val day = assertNotNull(result.day)
+        assertEquals("22 декабря", day.title)
+        assertEquals("Принято 1 из 2, пропущено 1", day.summary)
+        assertEquals(listOf("08:00", "20:00"), day.rows.map { it.time })
+        assertEquals(
+            listOf(IntakeMark.TAKEN, IntakeMark.SKIPPED),
+            day.rows.map { it.mark },
+        )
+        assertEquals(
+            listOf("Принято в 08:00", "Пропущено"),
+            day.rows.map { it.stateText },
+        )
+        assertEquals(
+            listOf("1\u00A0таблетка, до еды", "1\u00A0таблетка, до еды"),
+            day.rows.map { it.subtitle },
+        )
+
+        val unmarked = view(
+            items = listOf(item(meal = MealRelation.BEFORE, times = listOf(LocalTime(8, 0), LocalTime(20, 0)))),
+            records = emptyList(),
+            selected = LocalDate(2026, 12, 22),
+        )
+        val unmarkedDay = assertNotNull(unmarked.day)
+        assertEquals("Принято 0 из 2", unmarkedDay.summary)
+        assertEquals(
+            listOf("Не отмечено", "Не отмечено"),
+            unmarkedDay.rows.map { it.stateText },
+        )
+        assertTrue(unmarkedDay.canOpen)
     }
 
     @Test
@@ -128,7 +182,7 @@ class IntakeCalendarMappingTest {
         assertEquals("×", cell.label)
         assertEquals("23 декабря, принято 0 из 2", cell.description)
         assertTrue(cell.enabled)
-        assertEquals("Принято 0 из 2", result.card?.subtitle)
+        assertEquals("Принято 0 из 2", result.day?.summary)
     }
 
     @Test
@@ -145,8 +199,15 @@ class IntakeCalendarMappingTest {
         assertTrue(cell.enabled)
         assertFalse(cell.isToday)
         assertTrue(cell.selected)
-        assertEquals("Сегодня, 24 декабря", result.card?.title)
-        assertEquals("Принято 1 из 2", result.card?.subtitle)
+        val day = assertNotNull(result.day)
+        assertEquals("Сегодня, 24 декабря", day.title)
+        assertEquals("Принято 1 из 2", day.summary)
+        assertEquals(
+            listOf("Принято в 08:00", null),
+            day.rows.map { it.stateText },
+        )
+        assertEquals(listOf(IntakeMark.TAKEN, IntakeMark.WAITING), day.rows.map { it.mark })
+        assertTrue(day.canOpen)
 
         val english = view(
             items = listOf(item(times = listOf(LocalTime(8, 0), LocalTime(20, 0)))),
@@ -157,12 +218,16 @@ class IntakeCalendarMappingTest {
             selected = today,
             language = "en",
         )
-        assertEquals("Today, December 24", english.card?.title)
-        assertEquals("Taken 1 of 2, 1 skipped", english.card?.subtitle)
+        assertEquals("Today, December 24", english.day?.title)
+        assertEquals("Taken 1 of 2, 1 skipped", english.day?.summary)
+        assertEquals(
+            listOf("Taken at 08:00", "Skipped"),
+            english.day?.rows?.map { it.stateText },
+        )
     }
 
     @Test
-    fun todayWithAllTakenIsGreen() {
+    fun todayIsShownByDefaultWithoutSelection() {
         val result = view(
             items = listOf(item()),
             records = listOf(record(24)),
@@ -171,11 +236,40 @@ class IntakeCalendarMappingTest {
         val cell = result.cells[23]
         assertEquals(IntakeMonthTone.TAKEN, cell.tone)
         assertTrue(cell.enabled)
-        assertNull(result.card)
+        assertTrue(cell.isToday)
+        assertFalse(cell.selected)
+        val day = assertNotNull(result.day)
+        assertEquals(today, day.day)
+        assertEquals("Сегодня, 24 декабря", day.title)
+        assertEquals("Принято 1 из 1", day.summary)
+        assertEquals(listOf("08:00"), day.rows.map { it.time })
+        assertTrue(day.canOpen)
     }
 
     @Test
-    fun futureDayWithPlannedIntakesIsSelectableAndHasPlannedCard() {
+    fun otherMonthWithoutSelectionHasNoDayList() {
+        val result = view(
+            items = listOf(item(from = LocalDate(2026, 11, 1))),
+            records = emptyList(),
+            selected = null,
+            shownMonth = YearMonth(2026, 11),
+        )
+        assertNull(result.day)
+        assertTrue(result.cells.none { it.isToday })
+        assertTrue(result.cells.none { it.selected })
+
+        val selected = view(
+            items = listOf(item(from = LocalDate(2026, 11, 1))),
+            records = listOf(record(18, month = 11)),
+            selected = LocalDate(2026, 11, 18),
+            shownMonth = YearMonth(2026, 11),
+        )
+        assertEquals("18 ноября", selected.day?.title)
+        assertEquals("Принято 1 из 1", selected.day?.summary)
+    }
+
+    @Test
+    fun futureDayShowsPlannedSummaryAndNoState() {
         val result = view(
             items = listOf(item(times = listOf(LocalTime(8, 0), LocalTime(20, 0)))),
             records = emptyList(),
@@ -188,34 +282,38 @@ class IntakeCalendarMappingTest {
         assertTrue(cell.enabled)
         assertTrue(cell.selected)
         assertEquals("25 декабря, по плану 2 приёма", cell.description)
-        val card = assertNotNull(result.card)
-        assertEquals("25 декабря", card.title)
-        assertEquals("По плану: 2 приёма", card.subtitle)
-        assertEquals(
-            listOf("08:00 Железо, 1\u00A0таблетка", "20:00 Железо, 1\u00A0таблетка"),
-            card.lines,
-        )
-        assertFalse(card.canOpen)
+        val day = assertNotNull(result.day)
+        assertEquals("25 декабря", day.title)
+        assertEquals("По плану: 2 приёма", day.summary)
+        assertNull(day.emptyText)
+        assertFalse(day.canOpen)
+        assertEquals(listOf("08:00", "20:00"), day.rows.map { it.time })
+        assertEquals(listOf("Железо", "Железо"), day.rows.map { it.name })
+        assertEquals(listOf("1\u00A0таблетка", "1\u00A0таблетка"), day.rows.map { it.subtitle })
+        assertTrue(day.rows.all { it.mark == IntakeMark.WAITING })
+        assertTrue(day.rows.all { it.stateText == null })
     }
 
     @Test
     fun futurePlannedTextUsesPluralFormsAndEnglish() {
         val one = view(listOf(item()), emptyList(), selected = LocalDate(2026, 12, 25), language = "en")
         assertEquals(IntakeMonthTone.PLANNED, one.cells[24].tone)
-        assertEquals("Planned: 1 intake", one.card?.subtitle)
+        assertEquals("December 25", one.day?.title)
+        assertEquals("Planned: 1 intake", one.day?.summary)
         assertEquals("December 25, 1 intake planned", one.cells[24].description)
+        assertFalse(one.day?.canOpen ?: true)
         val two = view(
             listOf(item(times = listOf(LocalTime(8, 0), LocalTime(20, 0)))),
             emptyList(),
             selected = LocalDate(2026, 12, 25),
         )
-        assertEquals("По плану: 2 приёма", two.card?.subtitle)
+        assertEquals("По плану: 2 приёма", two.day?.summary)
         val five = view(
             listOf(item(times = (8..12).map { hour -> LocalTime(hour, 0) })),
             emptyList(),
             selected = LocalDate(2026, 12, 25),
         )
-        assertEquals("По плану: 5 приёмов", five.card?.subtitle)
+        assertEquals("По плану: 5 приёмов", five.day?.summary)
     }
 
     @Test
@@ -245,7 +343,7 @@ class IntakeCalendarMappingTest {
         assertEquals(IntakeMonthTone.NONE, pausedCell.tone)
         assertFalse(pausedCell.enabled)
         assertEquals("25 декабря", pausedCell.description)
-        assertNull(result.card)
+        assertNull(result.day)
         val afterEnd = result.cells[26]
         assertEquals(IntakeMonthTone.NONE, afterEnd.tone)
         assertFalse(afterEnd.enabled)
@@ -256,7 +354,7 @@ class IntakeCalendarMappingTest {
     }
 
     @Test
-    fun dayWithoutLinesIsDisabledAndNeutral() {
+    fun pastDayWithoutLinesIsSelectableAndShowsEmptyText() {
         val result = view(
             items = listOf(item(from = LocalDate(2026, 12, 10))),
             records = emptyList(),
@@ -266,9 +364,38 @@ class IntakeCalendarMappingTest {
         assertEquals(IntakeMonthTone.NONE, cell.tone)
         assertEquals("", cell.label)
         assertEquals("9 декабря", cell.description)
-        assertFalse(cell.enabled)
+        assertTrue(cell.enabled)
         assertFalse(cell.isToday)
-        assertNull(result.card)
+        val day = assertNotNull(result.day)
+        assertEquals(LocalDate(2026, 12, 9), day.day)
+        assertEquals("9 декабря", day.title)
+        assertNull(day.summary)
+        assertTrue(day.canOpen)
+        assertEquals("В этот день приёмов нет", day.emptyText)
+        assertTrue(day.rows.isEmpty())
+    }
+
+    @Test
+    fun todayWithoutLinesShowsTodayEmptyText() {
+        val result = view(
+            items = listOf(item(from = LocalDate(2026, 12, 25))),
+            records = emptyList(),
+            selected = null,
+        )
+        val day = assertNotNull(result.day)
+        assertEquals(today, day.day)
+        assertEquals("Сегодня, 24 декабря", day.title)
+        assertNull(day.summary)
+        assertTrue(day.canOpen)
+        assertEquals("Сегодня приёмов нет", day.emptyText)
+
+        val english = view(
+            items = listOf(item(from = LocalDate(2026, 12, 25))),
+            records = emptyList(),
+            selected = null,
+            language = "en",
+        )
+        assertEquals("No intakes today", english.day?.emptyText)
     }
 
     @Test
@@ -287,7 +414,12 @@ class IntakeCalendarMappingTest {
         assertEquals(IntakeMonthTone.MISSED, cell.tone)
         assertEquals("2/3", cell.label)
         assertEquals("21 декабря, принято 2 из 3", cell.description)
-        assertEquals("Принято 2 из 3, пропущено 1", result.card?.subtitle)
+        assertEquals("Принято 2 из 3, пропущено 1", result.day?.summary)
+        assertEquals(
+            listOf("i1", "i2", "i1"),
+            result.day?.rows?.map { it.itemId },
+        )
+        assertEquals(listOf("08:00", "09:00", "20:00"), result.day?.rows?.map { it.time })
     }
 
     @Test
@@ -300,7 +432,7 @@ class IntakeCalendarMappingTest {
         val cell = result.cells[23]
         assertEquals(IntakeMonthTone.MISSED, cell.tone)
         assertEquals("×", cell.label)
-        assertEquals("Принято 0 из 1, пропущено 1", result.card?.subtitle)
+        assertEquals("Принято 0 из 1, пропущено 1", result.day?.summary)
     }
 
     @Test
@@ -333,7 +465,7 @@ class IntakeCalendarMappingTest {
     }
 
     @Test
-    fun noItemsHaveNoTonesNoLimitsAndNoCard() {
+    fun noItemsHaveNoTonesNoLimitsAndNoDayList() {
         val result = view(
             items = emptyList(),
             records = emptyList(),
@@ -345,7 +477,7 @@ class IntakeCalendarMappingTest {
         assertFalse(result.canPrevious)
         assertFalse(result.canNext)
         assertTrue(result.cells.all { it.description == formatLongDate(it.date, "ru") })
-        assertNull(result.card)
+        assertNull(result.day)
         assertEquals("Январь 2025", result.title)
     }
 
@@ -370,13 +502,13 @@ class IntakeCalendarMappingTest {
     }
 
     @Test
-    fun selectedDayOutsideShownMonthHasNoCard() {
+    fun selectedDayOutsideShownMonthHasNoDayList() {
         val result = view(
             items = listOf(item()),
             records = listOf(record(21)),
             selected = LocalDate(2026, 11, 21),
         )
-        assertNull(result.card)
+        assertNull(result.day)
         assertTrue(result.cells.none { it.selected })
     }
 }
