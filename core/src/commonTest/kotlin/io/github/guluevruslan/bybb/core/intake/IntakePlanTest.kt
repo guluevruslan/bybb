@@ -27,7 +27,6 @@ class IntakePlanTest {
             id = "a",
             name = "A",
             unit = DoseUnit.TABLET,
-            meal = MealRelation.ANY,
             plans = listOf(first, second),
         )
         assertEquals(null, item.planOn(LocalDate(2025, 12, 31)))
@@ -102,21 +101,20 @@ class IntakePlanTest {
                 id = "a",
                 name = "A",
                 unit = DoseUnit.TABLET,
-                meal = MealRelation.ANY,
-                plans = emptyList(),
+                    plans = emptyList(),
             )
         }
         val first = plan(from = LocalDate(2026, 1, 1))
         val same = plan(from = LocalDate(2026, 1, 1), repeat = IntakeRepeat.EveryDays(2))
         assertFailsWith<IllegalArgumentException> {
-            IntakeItem("a", "A", DoseUnit.TABLET, MealRelation.ANY, listOf(first, same))
+            IntakeItem("a", "A", DoseUnit.TABLET, listOf(first, same))
         }
         val later = plan(from = LocalDate(2026, 1, 5))
         assertFailsWith<IllegalArgumentException> {
-            IntakeItem("a", "A", DoseUnit.TABLET, MealRelation.ANY, listOf(later, first))
+            IntakeItem("a", "A", DoseUnit.TABLET, listOf(later, first))
         }
         val item = IntakeItem(
-            "a", "A", DoseUnit.TABLET, MealRelation.ANY, listOf(first, later),
+            "a", "A", DoseUnit.TABLET, listOf(first, later),
         )
         assertEquals(2, item.plans.size)
         assertEquals(listOf<IntakePause>(), item.pauses)

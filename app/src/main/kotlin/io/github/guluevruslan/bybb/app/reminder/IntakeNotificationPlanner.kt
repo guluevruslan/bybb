@@ -300,7 +300,7 @@ object IntakeNotificationPlanner {
         amountText = formatAmount(line.amountMilli, language),
         unit = line.item.unit,
         quantity = pluralQuantity(line.amountMilli),
-        meal = line.item.meal,
+        meal = line.meal,
     )
 
     private fun slotUnmarkedLines(

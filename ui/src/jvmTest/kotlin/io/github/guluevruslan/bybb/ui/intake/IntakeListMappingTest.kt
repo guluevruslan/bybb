@@ -44,7 +44,6 @@ class IntakeListMappingTest {
         id = id,
         name = name,
         unit = unit,
-        meal = MealRelation.ANY,
         plans = plans,
         pauses = pauses,
         finishedOn = finishedOn,
@@ -122,6 +121,53 @@ class IntakeListMappingTest {
         assertEquals(
             "1\u00A0capsule at 08:00, 10 days on, 5 off",
             intakeListActiveSubtitle(breaks, breaks.phaseOn(today), today, "en"),
+        )
+    }
+
+    @Test
+    fun activeSubtitleShowsMealRelationOfTimes() {
+        val one = item(
+            plans = listOf(
+                plan(times = listOf(IntakeTime(LocalTime(8, 0), 1000, MealRelation.BEFORE))),
+            ),
+        )
+        assertEquals(
+            "1\u00A0капсула в 08:00, до еды, каждый день",
+            intakeListActiveSubtitle(one, one.phaseOn(today), today, "ru"),
+        )
+        assertEquals(
+            "1\u00A0capsule at 08:00, before food, every day",
+            intakeListActiveSubtitle(one, one.phaseOn(today), today, "en"),
+        )
+
+        val same = item(
+            plans = listOf(
+                plan(
+                    times = listOf(
+                        IntakeTime(LocalTime(8, 0), 1000, MealRelation.AFTER),
+                        IntakeTime(LocalTime(20, 0), 1000, MealRelation.AFTER),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
+            "2\u00A0раза в день, после еды, каждый день",
+            intakeListActiveSubtitle(same, same.phaseOn(today), today, "ru"),
+        )
+
+        val different = item(
+            plans = listOf(
+                plan(
+                    times = listOf(
+                        IntakeTime(LocalTime(8, 0), 1000, MealRelation.BEFORE),
+                        IntakeTime(LocalTime(14, 0), 1000, MealRelation.AFTER),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
+            "2\u00A0раза в день, 08:00 до еды, 14:00 после еды, каждый день",
+            intakeListActiveSubtitle(different, different.phaseOn(today), today, "ru"),
         )
     }
 

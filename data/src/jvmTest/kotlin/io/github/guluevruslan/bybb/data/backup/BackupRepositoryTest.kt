@@ -11,6 +11,7 @@ import androidx.sqlite.SQLITE_DATA_NULL
 import androidx.sqlite.SQLITE_DATA_TEXT
 import androidx.sqlite.execSQL
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.data.BodyRepository
 import io.github.guluevruslan.bybb.data.BybbDatabase
@@ -184,9 +185,9 @@ class BackupRepositoryTest {
                 "INSERT INTO food_norm_date (norm_id, day) VALUES ('norm1', 20500)",
             )
             conn.exec(
-                "INSERT INTO intake_item (id, name, unit, meal, finished_on, position, remind, " +
+                "INSERT INTO intake_item (id, name, unit, finished_on, position, remind, " +
                     "remind_every, remind_mode, night_repeats, show_name) " +
-                    "VALUES ('in1', 'Backup Supplement', 'TABLET', 'ANY', NULL, 0, 1, " +
+                    "VALUES ('in1', 'Backup Supplement', 'TABLET', NULL, 0, 1, " +
                     "480, 'REPEAT', 0, 1)",
             )
             conn.exec(
@@ -195,8 +196,8 @@ class BackupRepositoryTest {
                     "VALUES ('in1', 20500, 20500, 'EVERY_DAY', 0, 0, 0, NULL, 'NEVER', NULL, NULL, NULL)",
             )
             conn.exec(
-                "INSERT INTO intake_time (item_id, from_day, minutes, amount) " +
-                    "VALUES ('in1', 20500, 480, 1000)",
+                "INSERT INTO intake_time (item_id, from_day, minutes, amount, meal) " +
+                    "VALUES ('in1', 20500, 480, 1000, 'AFTER')",
             )
             conn.exec(
                 "INSERT INTO intake_pause (item_id, from_day, to_day) VALUES ('in1', 20501, NULL)",
@@ -338,9 +339,13 @@ class BackupRepositoryTest {
                 norms.await { list -> list.any { it.id == "norm1" && it.name == "Backup Norm" } }
                     .any { it.id == "norm1" && it.name == "Backup Norm" },
             )
-            assertTrue(
-                intakeItems.await { list -> list.any { it.id == "in1" && it.name == "Backup Supplement" } }
-                    .any { it.id == "in1" && it.name == "Backup Supplement" },
+            val restoredIntake = intakeItems.await { list ->
+                list.any { it.id == "in1" && it.name == "Backup Supplement" }
+            }.single { it.id == "in1" }
+            assertEquals("Backup Supplement", restoredIntake.name)
+            assertEquals(
+                MealRelation.AFTER,
+                restoredIntake.plans.single().times.single().meal,
             )
         } finally {
             stops.forEach { it() }

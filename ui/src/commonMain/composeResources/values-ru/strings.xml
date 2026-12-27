@@ -829,8 +829,10 @@
     <string name="intake_food">Еда</string>
     <string name="intake_meal_any">Не важно</string>
     <string name="intake_meal_before">До еды</string>
-    <string name="intake_meal_with">Во время</string>
-    <string name="intake_meal_after">После</string>
+    <string name="intake_meal_with">Во время еды</string>
+    <string name="intake_meal_after">После еды</string>
+    <string name="intake_meal_title">Приём в %1$s</string>
+    <string name="intake_meal_row_description">Еда, приём в %1$s, %2$s</string>
     <string name="intake_how_long">Как долго принимать</string>
     <string name="intake_check_dose">Проверьте дозу</string>
     <string name="intake_repeat_week">По дням недели</string>

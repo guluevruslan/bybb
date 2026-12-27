@@ -51,7 +51,6 @@ class IntakeRepository(
             id = id,
             name = cleanName(item.name),
             unit = item.unit.name,
-            meal = item.meal.name,
             finishedOn = item.finishedOn?.toEpochDays()?.toInt(),
             position = 0,
             remind = reminder.on,

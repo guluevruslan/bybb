@@ -86,7 +86,6 @@ class IntakeCalendarAppTest {
         id = id,
         name = name,
         unit = DoseUnit.TABLET,
-        meal = MealRelation.ANY,
         plans = listOf(plan(from = from, times = times)),
     )
 

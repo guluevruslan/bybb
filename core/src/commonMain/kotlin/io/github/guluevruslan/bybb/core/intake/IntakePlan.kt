@@ -13,8 +13,12 @@ enum class MealRelation { ANY, BEFORE, WITH, AFTER }
 /** The unit of a repeat cycle and of a course length. */
 enum class PeriodUnit { DAY, WEEK, MONTH }
 
-/** A time of day with the dose in thousandths of the item unit (500 is half a tablet). */
-data class IntakeTime(val time: LocalTime, val amountMilli: Int) {
+/** A time of day with the dose in thousandths of the item unit (500 is half a tablet) and its relation to food. */
+data class IntakeTime(
+    val time: LocalTime,
+    val amountMilli: Int,
+    val meal: MealRelation = MealRelation.ANY,
+) {
     init {
         require(amountMilli in 1..100_000_000) {
             "amountMilli must be between 1 and 100000000, was $amountMilli"
@@ -102,7 +106,6 @@ data class IntakeItem(
     val id: String,
     val name: String,
     val unit: DoseUnit,
-    val meal: MealRelation,
     val plans: List<IntakePlan>,
     val pauses: List<IntakePause> = emptyList(),
     val finishedOn: LocalDate? = null,

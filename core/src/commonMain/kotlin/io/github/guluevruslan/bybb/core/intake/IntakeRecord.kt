@@ -33,13 +33,17 @@ data class IntakeRecord(
 /** How a line of the day is marked. */
 enum class IntakeMark { TAKEN, SKIPPED, WAITING, UNMARKED }
 
-/** One intake of a day: planned or only recorded. */
+/**
+ * One intake of a day: planned or only recorded. [meal] is the relation to food of the
+ * line's own planned time; a line of an extra record without a planned time has ANY.
+ */
 data class IntakeLine(
     val item: IntakeItem,
     val time: LocalTime,
     val amountMilli: Int,
     val mark: IntakeMark,
     val takenAt: LocalDateTime?,
+    val meal: MealRelation,
 )
 
 /**
@@ -98,6 +102,7 @@ fun intakeDay(
                     amountMilli = record.amountMilli,
                     mark = markOf(record.status),
                     takenAt = record.takenAt,
+                    meal = plannedTime.meal,
                 )
             } else {
                 IntakeLine(
@@ -106,6 +111,7 @@ fun intakeDay(
                     amountMilli = plannedTime.amountMilli,
                     mark = if (day < today) IntakeMark.UNMARKED else IntakeMark.WAITING,
                     takenAt = null,
+                    meal = plannedTime.meal,
                 )
             }
             lines.add(Positioned(index, line))
@@ -121,6 +127,7 @@ fun intakeDay(
                         amountMilli = record.amountMilli,
                         mark = markOf(record.status),
                         takenAt = record.takenAt,
+                        meal = MealRelation.ANY,
                     ),
                 ),
             )

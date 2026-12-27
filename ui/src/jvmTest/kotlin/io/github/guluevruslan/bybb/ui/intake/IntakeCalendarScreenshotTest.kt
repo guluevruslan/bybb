@@ -39,7 +39,6 @@ class IntakeCalendarScreenshotTest {
         id = id,
         name = name,
         unit = DoseUnit.TABLET,
-        meal = MealRelation.ANY,
         plans = listOf(
             IntakePlan(
                 from = LocalDate(2026, 12, 1),

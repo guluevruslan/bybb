@@ -43,7 +43,6 @@ class IntakeItemMappingTest {
         id = id,
         name = name,
         unit = unit,
-        meal = MealRelation.ANY,
         plans = plans,
         pauses = pauses,
     )
@@ -82,6 +81,52 @@ class IntakeItemMappingTest {
                 "2\u00A0tablets at 20:00, until January 11",
             ),
             english.lines,
+        )
+    }
+
+    @Test
+    fun cardShowsSameRelationOnceAndDifferentRelationsNextToTimes() {
+        val same = item(
+            plans = listOf(
+                plan(
+                    times = listOf(
+                        IntakeTime(LocalTime(8, 0), 1000, MealRelation.BEFORE),
+                        IntakeTime(LocalTime(20, 0), 2000, MealRelation.BEFORE),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
+            listOf(
+                "1\u00A0таблетка в 08:00",
+                "2\u00A0таблетки в 20:00, до еды, каждый день",
+            ),
+            intakeItemCardView(same, emptyList(), today, "ru").lines,
+        )
+        assertEquals(
+            listOf(
+                "1\u00A0tablet at 08:00",
+                "2\u00A0tablets at 20:00, before food, every day",
+            ),
+            intakeItemCardView(same, emptyList(), today, "en").lines,
+        )
+
+        val different = item(
+            plans = listOf(
+                plan(
+                    times = listOf(
+                        IntakeTime(LocalTime(8, 0), 1000, MealRelation.BEFORE),
+                        IntakeTime(LocalTime(20, 0), 2000, MealRelation.AFTER),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
+            listOf(
+                "1\u00A0таблетка в 08:00 до еды",
+                "2\u00A0таблетки в 20:00 после еды, каждый день",
+            ),
+            intakeItemCardView(different, emptyList(), today, "ru").lines,
         )
     }
 

@@ -50,8 +50,9 @@ class IntakeScreensTest {
         id = id,
         name = name,
         unit = unit,
-        meal = meal,
-        plans = plans,
+        plans = plans.map { plan ->
+            plan.copy(times = plan.times.map { time -> time.copy(meal = meal) })
+        },
     )
 
     private fun dayItems(english: Boolean = false): List<IntakeItem> = listOf(
@@ -238,9 +239,14 @@ class IntakeScreensTest {
         val draft = newIntakeDraft(name, today)
         val twoTimes = addDraftTime(draft)!!
         val edited = changeDraftAmount(twoTimes, twoTimes.times.last().id, secondAmount)
+        val withMeals = changeDraftMeal(
+            changeDraftMeal(edited, edited.times.first().id, MealRelation.BEFORE),
+            edited.times.last().id,
+            MealRelation.AFTER,
+        )
         return IntakeState().apply {
             openAdd()
-            openEditor(edited)
+            openEditor(withMeals)
         }
     }
 

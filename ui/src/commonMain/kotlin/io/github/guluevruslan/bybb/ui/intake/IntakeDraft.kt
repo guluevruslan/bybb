@@ -24,11 +24,12 @@ const val INTAKE_NAME_LIMIT = 40
 /** The largest number of times a day. */
 const val INTAKE_MAX_TIMES = 12
 
-/** One planned time of the editor with the typed dose. */
+/** One planned time of the editor with the typed dose and its relation to food. */
 data class DraftTime(
     val id: Int,
     val time: LocalTime,
     val amount: String,
+    val meal: MealRelation = MealRelation.ANY,
 )
 
 /**
@@ -40,7 +41,6 @@ data class IntakeDraft(
     val name: String,
     val unit: DoseUnit,
     val times: List<DraftTime>,
-    val meal: MealRelation,
     val repeat: IntakeRepeat,
     val start: LocalDate,
     val end: CourseEnd,
@@ -92,7 +92,6 @@ fun newIntakeDraft(
         name = name.take(INTAKE_NAME_LIMIT),
         unit = unit,
         times = listOf(DraftTime(id = 1, time = LocalTime(8, 0), amount = startingDose(unit))),
-        meal = MealRelation.ANY,
         repeat = IntakeRepeat.EveryDay,
         start = today,
         end = CourseEnd.Never,
@@ -108,6 +107,7 @@ fun intakeDraftFromItem(item: IntakeItem, today: LocalDate, language: String): I
             id = index + 1,
             time = entry.time,
             amount = formatIntakeAmount(entry.amountMilli, language),
+            meal = entry.meal,
         )
     }
     val base = IntakeDraft(
@@ -115,7 +115,6 @@ fun intakeDraftFromItem(item: IntakeItem, today: LocalDate, language: String): I
         name = item.name,
         unit = item.unit,
         times = times,
-        meal = item.meal,
         repeat = plan.repeat,
         start = plan.start,
         end = plan.end,
@@ -163,6 +162,14 @@ fun changeDraftAmount(draft: IntakeDraft, id: Int, text: String): IntakeDraft =
         editedTimes = draft.editedTimes + id,
     )
 
+/** Changes the relation to food of one time. */
+fun changeDraftMeal(draft: IntakeDraft, id: Int, meal: MealRelation): IntakeDraft =
+    draft.copy(
+        times = draft.times.map { time ->
+            if (time.id == id) time.copy(meal = meal) else time
+        },
+    )
+
 /** True when another time already sits at [time]. */
 fun draftHasTime(draft: IntakeDraft, id: Int, time: LocalTime): Boolean =
     draft.times.any { it.id != id && it.time == time }
@@ -187,8 +194,8 @@ fun removeDraftTime(draft: IntakeDraft, id: Int): IntakeDraft? {
 
 /**
  * The time of a new row: the last time plus 6 hours, or when that is past 23:59 or
- * taken, the next free full hour from 08:00. The dose is the dose of the last time.
- * Null when the day already has [INTAKE_MAX_TIMES] times.
+ * taken, the next free full hour from 08:00. The dose and the relation to food are
+ * those of the last time. Null when the day already has [INTAKE_MAX_TIMES] times.
  */
 fun addDraftTime(draft: IntakeDraft): IntakeDraft? {
     if (draft.times.size >= INTAKE_MAX_TIMES) return null
@@ -210,6 +217,7 @@ fun addDraftTime(draft: IntakeDraft): IntakeDraft? {
         id = nextId,
         time = LocalTime(minutes / 60, minutes % 60),
         amount = last.amount,
+        meal = last.meal,
     )
     return draft.copy(
         times = (draft.times + added).sortedWith(compareBy<DraftTime> { it.time }.thenBy { it.id }),
@@ -225,14 +233,16 @@ private fun draftTimes(draft: IntakeDraft): List<IntakeTime> =
                 amountMilli = requireNotNull(parseIntakeAmount(entry.amount)) {
                     "Invalid dose '${entry.amount}' at ${entry.time}"
                 },
+                meal = entry.meal,
             )
         }
 
 /**
  * Builds the item to save. A new item has one plan from [IntakeDraft.start]. A stored
- * item keeps its past plans: its name and meal change in place, and a new plan from
- * today (or the day of a plan that has not begun yet) is written only when times,
- * repeat, start or end changed. A finished or paused item restarts from today.
+ * item keeps its past plans: its name changes in place, and a new plan from today (or
+ * the day of a plan that has not begun yet) is written only when the times (dose or
+ * relation to food), repeat, start or end changed. A finished or paused item restarts
+ * from today.
  */
 fun toItem(draft: IntakeDraft, stored: IntakeItem?, today: LocalDate): IntakeItem {
     val name = draft.name.trim()
@@ -249,20 +259,17 @@ fun toItem(draft: IntakeDraft, stored: IntakeItem?, today: LocalDate): IntakeIte
             id = draft.itemId.orEmpty(),
             name = name,
             unit = draft.unit,
-            meal = draft.meal,
             plans = listOf(plan),
             reminder = draft.reminder,
         )
     }
     val base = stored.planOn(today) ?: stored.plans.first()
-    val baseTimes = base.times.map { it.time to it.amountMilli }
-    val draftPlanned = times.map { it.time to it.amountMilli }
-    val scheduleChanged = draftPlanned != baseTimes ||
+    val scheduleChanged = times != base.times ||
         draft.repeat != base.repeat ||
         draft.start != base.start ||
         draft.end != base.end
     if (!scheduleChanged && !draft.restartOnSave) {
-        return stored.copy(name = name, meal = draft.meal, reminder = draft.reminder)
+        return stored.copy(name = name, reminder = draft.reminder)
     }
     val from = if (base.from > today) base.from else today
     val plan = IntakePlan(
@@ -276,7 +283,7 @@ fun toItem(draft: IntakeDraft, stored: IntakeItem?, today: LocalDate): IntakeIte
     val needsRestart = draft.restartOnSave ||
         phase is DayPhase.Finished || phase is DayPhase.Paused
     val updated = if (needsRestart) stored.restart(plan) else stored.withPlan(plan)
-    return updated.copy(name = name, meal = draft.meal, reminder = draft.reminder)
+    return updated.copy(name = name, reminder = draft.reminder)
 }
 
 private fun ruPlural(n: Int, one: String, few: String, many: String): String {

@@ -122,11 +122,13 @@ fun intakeListActiveSubtitle(
     val plan = item.planOn(today) ?: item.plans.first()
     val repeat = plan.repeat
     val times = plan.times
-    val timePart = if (times.size == 1) {
+    val baseTime = if (times.size == 1) {
         doseAtTime(item.unit, times[0].amountMilli, times[0].time, language)
     } else {
         timesCount(times.size, language)
     }
+    val mealText = intakeTimesMealText(times, language)
+    val timePart = if (mealText != null) "$baseTime, $mealText" else baseTime
     val progress = if (plan.end != CourseEnd.Never) item.courseDay(today) else null
     val suffix = if (progress != null) {
         if (language == "ru") {

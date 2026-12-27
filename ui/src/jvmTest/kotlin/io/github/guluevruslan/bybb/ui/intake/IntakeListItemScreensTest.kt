@@ -42,7 +42,6 @@ class IntakeListItemScreensTest {
         id = id,
         name = name,
         unit = unit,
-        meal = MealRelation.ANY,
         plans = plans,
         pauses = pauses,
     )

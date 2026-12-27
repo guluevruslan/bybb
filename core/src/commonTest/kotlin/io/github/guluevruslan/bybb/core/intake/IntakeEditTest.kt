@@ -25,7 +25,6 @@ class IntakeEditTest {
         id = "a",
         name = "A",
         unit = DoseUnit.TABLET,
-        meal = MealRelation.ANY,
         plans = plans,
     )
 

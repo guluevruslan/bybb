@@ -50,7 +50,6 @@ class IntakeNotificationPlannerTest {
         id: String = "a",
         name: String = "Омега-3",
         unit: DoseUnit = DoseUnit.CAPSULE,
-        meal: MealRelation = MealRelation.ANY,
         plans: List<IntakePlan> = listOf(plan()),
         pauses: List<IntakePause> = emptyList(),
         reminder: IntakeReminder = IntakeReminder(),
@@ -58,7 +57,6 @@ class IntakeNotificationPlannerTest {
         id = id,
         name = name,
         unit = unit,
-        meal = meal,
         plans = plans,
         pauses = pauses,
         reminder = reminder,
@@ -189,11 +187,12 @@ class IntakeNotificationPlannerTest {
             slot = slot,
             lines = listOf(
                 IntakeLine(
-                    item = item(name = "Омега-3", meal = MealRelation.WITH),
+                    item = item(name = "Омега-3"),
                     time = LocalTime(8, 0),
                     amountMilli = 2000,
                     mark = IntakeMark.WAITING,
                     takenAt = null,
+                    meal = MealRelation.WITH,
                 ),
             ),
             at = instant("2026-01-10T08:00:00Z"),
@@ -252,6 +251,7 @@ class IntakeNotificationPlannerTest {
                 amountMilli = 500,
                 mark = IntakeMark.WAITING,
                 takenAt = null,
+                meal = MealRelation.ANY,
             ),
         )
         val two = IntakeNotificationPlanner.slotNotification(
@@ -286,11 +286,12 @@ class IntakeNotificationPlannerTest {
     @Test
     fun lineTextShowsFractionAndRussianSeparator() {
         val line = IntakeLine(
-            item = item(meal = MealRelation.WITH),
+            item = item(),
             time = LocalTime(8, 0),
             amountMilli = 1500,
             mark = IntakeMark.WAITING,
             takenAt = null,
+            meal = MealRelation.WITH,
         )
         val ru = IntakeNotificationPlanner.lineText(line, "ru")
         assertEquals("1,5", ru.amountText)
