@@ -2,6 +2,9 @@ name: iOS
 
 on:
   push:
+    branches:
+      - main
+      - "ios/**"
   workflow_dispatch:
 
 permissions:
@@ -13,7 +16,7 @@ concurrency:
 
 jobs:
   ios:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -32,6 +35,12 @@ jobs:
           key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: |
             konan-${{ runner.os }}-
+
+      - name: Show Xcode version
+        shell: bash
+        run: |
+          xcodebuild -version
+          ls -d /Applications/Xcode*.app || true
 
       - name: Compile and test for iOS
         id: ios

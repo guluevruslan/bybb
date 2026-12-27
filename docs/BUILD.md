@@ -5,7 +5,8 @@ CI builds every push and produces `app-debug.apk` as an artifact.
 ## iOS check
 
 The workflow `iOS` runs separately from the Android build, on a macOS runner. It
-compiles `core`, `data` and `ui` for `iosArm64` and `iosSimulatorArm64` and runs
+runs on pushes to `main` and to branches named `ios/**`, and on manual
+`workflow_dispatch`. It compiles `core`, `data` and `ui` for `iosArm64` and `iosSimulatorArm64` and runs
 the common tests of `core` and `data` on the iOS simulator. It needs no signing,
 no Apple account and no app shell yet.
 
