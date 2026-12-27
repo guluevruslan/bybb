@@ -36,7 +36,6 @@ class IntakeDraftTest {
         id: String = "i1",
         name: String = "Железо",
         unit: DoseUnit = DoseUnit.TABLET,
-        meal: MealRelation = MealRelation.ANY,
         plans: List<IntakePlan> = listOf(plan()),
         pauses: List<IntakePause> = emptyList(),
         finishedOn: LocalDate? = null,
@@ -44,7 +43,6 @@ class IntakeDraftTest {
         id = id,
         name = name,
         unit = unit,
-        meal = meal,
         plans = plans,
         pauses = pauses,
         finishedOn = finishedOn,
@@ -59,7 +57,7 @@ class IntakeDraftTest {
         val time = own.times.single()
         assertEquals(LocalTime(8, 0), time.time)
         assertEquals("1", time.amount)
-        assertEquals(MealRelation.ANY, own.meal)
+        assertEquals(MealRelation.ANY, time.meal)
         assertEquals(IntakeRepeat.EveryDay, own.repeat)
         assertEquals(today, own.start)
         assertEquals(CourseEnd.Never, own.end)
@@ -129,19 +127,18 @@ class IntakeDraftTest {
             repeat = IntakeRepeat.EveryDays(3),
             end = CourseEnd.Length(30, PeriodUnit.DAY),
             times = listOf(
-                IntakeTime(LocalTime(8, 0), 500),
-                IntakeTime(LocalTime(20, 0), 1500),
+                IntakeTime(LocalTime(8, 0), 500, MealRelation.BEFORE),
+                IntakeTime(LocalTime(20, 0), 1500, MealRelation.AFTER),
             ),
         )
         val stored = item(
             name = "Железо",
-            meal = MealRelation.AFTER,
             plans = listOf(past, current),
         )
         val draft = intakeDraftFromItem(stored, today, "ru")
         assertEquals("i1", draft.itemId)
         assertEquals("Железо", draft.name)
-        assertEquals(MealRelation.AFTER, draft.meal)
+        assertEquals(listOf(MealRelation.BEFORE, MealRelation.AFTER), draft.times.map { it.meal })
         assertEquals(IntakeRepeat.EveryDays(3), draft.repeat)
         assertEquals(LocalDate(2026, 12, 10), draft.start)
         assertEquals(CourseEnd.Length(30, PeriodUnit.DAY), draft.end)
@@ -155,6 +152,7 @@ class IntakeDraftTest {
 
     @Test
     fun timesAddSortCheckDuplicatesAndRemove() {
+        // Adding a time copies the relation of the last one.
         val start = newIntakeDraft("Тест", today)
         assertEquals(listOf(LocalTime(8, 0)), start.times.map { it.time })
 
@@ -218,7 +216,7 @@ class IntakeDraftTest {
         assertEquals("", saved.id)
         assertEquals("Аспирин", saved.name)
         assertEquals(DoseUnit.CAPSULE, saved.unit)
-        assertEquals(MealRelation.ANY, saved.meal)
+        assertEquals(MealRelation.ANY, saved.plans.single().times.single().meal)
         val plan = saved.plans.single()
         assertEquals(today, plan.from)
         assertEquals(today, plan.start)
@@ -232,11 +230,11 @@ class IntakeDraftTest {
             base.times.single().id,
             "1,5",
         )
-        val edited = twoTimes.copy(
+        val withMeal = changeDraftMeal(twoTimes, twoTimes.times.first().id, MealRelation.BEFORE)
+        val edited = withMeal.copy(
             start = future,
             repeat = IntakeRepeat.Weekdays(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)),
             end = CourseEnd.Until(LocalDate(2027, 1, 10)),
-            meal = MealRelation.BEFORE,
         )
         val withRepeat = toItem(edited, null, today)
         val custom = withRepeat.plans.single()
@@ -244,15 +242,17 @@ class IntakeDraftTest {
         assertEquals(future, custom.start)
         assertEquals(IntakeRepeat.Weekdays(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)), custom.repeat)
         assertEquals(CourseEnd.Until(LocalDate(2027, 1, 10)), custom.end)
-        assertEquals(MealRelation.BEFORE, withRepeat.meal)
         assertEquals(
-            listOf(IntakeTime(LocalTime(8, 0), 1500), IntakeTime(LocalTime(14, 0), 1000)),
+            listOf(
+                IntakeTime(LocalTime(8, 0), 1500, MealRelation.BEFORE),
+                IntakeTime(LocalTime(14, 0), 1000),
+            ),
             custom.times,
         )
     }
 
     @Test
-    fun storedOnlyNameOrMealChangedKeepsPlans() {
+    fun storedOnlyNameChangedKeepsPlans() {
         val first = plan(from = starter, start = starter)
         val second = plan(
             from = LocalDate(2026, 12, 10),
@@ -261,22 +261,60 @@ class IntakeDraftTest {
         )
         val stored = item(
             name = "Железо",
-            meal = MealRelation.ANY,
             plans = listOf(first, second),
             finishedOn = LocalDate(2027, 1, 1),
         )
         val draft = intakeDraftFromItem(stored, today, "ru").copy(
             name = "  Железо новое  ",
-            meal = MealRelation.AFTER,
         )
         assertTrue(draft.changed)
         val saved = toItem(draft, stored, today)
         assertEquals("Железо новое", saved.name)
-        assertEquals(MealRelation.AFTER, saved.meal)
         assertEquals(stored.plans, saved.plans)
         assertEquals(stored.pauses, saved.pauses)
         assertEquals(stored.finishedOn, saved.finishedOn)
         assertEquals(stored.unit, saved.unit)
+    }
+
+    @Test
+    fun addDraftTimeCopiesMealOfTheLastTime() {
+        val base = newIntakeDraft("Тест", today)
+        val two = assertNotNull(addDraftTime(base))
+        val withMeal = changeDraftMeal(two, two.times.last().id, MealRelation.AFTER)
+        val three = assertNotNull(addDraftTime(withMeal))
+        assertEquals(
+            listOf(MealRelation.ANY, MealRelation.AFTER, MealRelation.AFTER),
+            three.times.map { it.meal },
+        )
+    }
+
+    @Test
+    fun changedRelationStartsNewPlanAndNoChangeGivesNoNewPlan() {
+        val original = plan(
+            from = starter,
+            start = starter,
+            times = listOf(IntakeTime(LocalTime(8, 0), 1000, MealRelation.ANY)),
+        )
+        val stored = item(plans = listOf(original))
+        val unchanged = intakeDraftFromItem(stored, today, "ru")
+        assertFalse(unchanged.changed)
+        val same = toItem(unchanged, stored, today)
+        assertEquals(stored, same)
+
+        val draft = intakeDraftFromItem(stored, today, "ru")
+        val changed = changeDraftMeal(draft, draft.times.single().id, MealRelation.BEFORE)
+        assertTrue(changed.changed)
+        val saved = toItem(changed, stored, today)
+        assertEquals(2, saved.plans.size)
+        assertEquals(original, saved.plans.first())
+        val newPlan = saved.plans.last()
+        assertEquals(today, newPlan.from)
+        assertEquals(starter, newPlan.start)
+        assertEquals(
+            listOf(IntakeTime(LocalTime(8, 0), 1000, MealRelation.BEFORE)),
+            newPlan.times,
+        )
+        assertEquals(listOf(IntakeTime(LocalTime(8, 0), 1000)), stored.plans.first().times)
     }
 
     @Test

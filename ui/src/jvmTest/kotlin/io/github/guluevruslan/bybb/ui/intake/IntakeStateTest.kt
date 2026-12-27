@@ -221,7 +221,6 @@ class IntakeStateTest {
         id = "i1",
         name = "Железо",
         unit = DoseUnit.TABLET,
-        meal = MealRelation.ANY,
         plans = listOf(
             IntakePlan(
                 from = today,
@@ -377,6 +376,56 @@ class IntakeStateTest {
     }
 
     @Test
+    fun editorMealSheetSurvivesStateAndOldShapeFallsBackToAny() {
+        val state = IntakeState()
+        state.openAdd()
+        state.openEditor(newIntakeDraft("Омега-3", today))
+        state.addEditorTime()
+        val first = state.editor!!.times.first().id
+        val second = state.editor!!.times.last().id
+
+        state.openEditorMeal(first)
+        assertEquals(first, state.editorMealId)
+        assertTrue(state.canGoBack())
+        val restored = IntakeState.Saver.restore(savedValues(state))
+        assertNotNull(restored)
+        assertEquals(first, restored.editorMealId)
+        restored.setEditorMeal(MealRelation.BEFORE)
+        assertNull(restored.editorMealId)
+        assertEquals(MealRelation.BEFORE, restored.editor?.times?.first()?.meal)
+        assertEquals(MealRelation.ANY, restored.editor?.times?.last()?.meal)
+
+        // Back closes the sheet without changing the draft.
+        restored.openEditorMeal(second)
+        assertTrue(restored.back())
+        assertNull(restored.editorMealId)
+        assertEquals(MealRelation.ANY, restored.editor?.times?.last()?.meal)
+        // The time sheet does not open over the meal sheet and vice versa.
+        restored.openEditorMeal(second)
+        restored.openEditorTime(first)
+        assertNull(restored.editorTimeId)
+        restored.closeEditorMeal()
+        restored.openEditorTime(first)
+        restored.openEditorMeal(second)
+        assertNull(restored.editorMealId)
+        restored.closeEditorTime()
+
+        // The old saved shape had one meal name instead of a list and no open meal sheet.
+        val saved = savedValues(state).toMutableList()
+        val oldDraft = (saved[5] as List<*>).toMutableList().also { it[3] = "AFTER" }
+        val oldInitial = (saved[6] as List<*>).toMutableList().also { it[3] = "BEFORE" }
+        saved[5] = oldDraft
+        saved[6] = oldInitial
+        val fallback = IntakeState.Saver.restore(saved.take(22))
+        assertNotNull(fallback)
+        assertNull(fallback.editorMealId)
+        assertEquals(
+            listOf(MealRelation.ANY, MealRelation.ANY),
+            fallback.editor?.times?.map { it.meal },
+        )
+    }
+
+    @Test
     fun saveAndRestorePagesQueryAndEditorDraft() {
         val state = IntakeState()
         state.openAdd()
@@ -385,8 +434,9 @@ class IntakeStateTest {
         val two = assertNotNull(addDraftTime(draft))
         val edited = changeDraftAmount(two, two.times.first().id, "2,5")
         val changed = changeIntakeUnit(edited, DoseUnit.MG)
-        state.openEditor(changed.copy(meal = MealRelation.AFTER))
+        state.openEditor(changed)
         val firstId = state.editor!!.times.first().id
+        state.changeEditorMeal(firstId, MealRelation.AFTER)
         state.changeEditorAmount(firstId, "3,25")
         state.addEditorTime()
         state.openEditorTime(firstId)
@@ -400,7 +450,10 @@ class IntakeStateTest {
         val editor = assertNotNull(restored.editor)
         assertEquals("Витамин D3", editor.name)
         assertEquals(DoseUnit.MG, editor.unit)
-        assertEquals(MealRelation.AFTER, editor.meal)
+        assertEquals(
+            listOf(MealRelation.AFTER, MealRelation.ANY, MealRelation.ANY),
+            editor.times.map { it.meal },
+        )
         assertEquals(listOf("3,25", "100", "100"), editor.times.map { it.amount })
         assertEquals(setOf(firstId), editor.editedTimes)
         assertTrue(editor.changed)

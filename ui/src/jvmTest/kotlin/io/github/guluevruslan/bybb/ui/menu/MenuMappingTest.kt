@@ -314,7 +314,6 @@ class MenuMappingTest {
         id = id,
         name = "Железо $id",
         unit = DoseUnit.TABLET,
-        meal = MealRelation.ANY,
         plans = listOf(
             IntakePlan(
                 from = from,

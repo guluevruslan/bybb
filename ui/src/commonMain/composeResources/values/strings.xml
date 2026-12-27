@@ -801,10 +801,12 @@
     <string name="intake_remove_time">Remove this time</string>
     <string name="intake_dose_at">Dose at %1$s</string>
     <string name="intake_food">Food</string>
-    <string name="intake_meal_any">Any</string>
-    <string name="intake_meal_before">Before</string>
-    <string name="intake_meal_with">With</string>
-    <string name="intake_meal_after">After</string>
+    <string name="intake_meal_any">Any time</string>
+    <string name="intake_meal_before">Before food</string>
+    <string name="intake_meal_with">With food</string>
+    <string name="intake_meal_after">After food</string>
+    <string name="intake_meal_title">Intake at %1$s</string>
+    <string name="intake_meal_row_description">Food, intake at %1$s, %2$s</string>
     <string name="intake_how_long">How long to take</string>
     <string name="intake_check_dose">Check the dose</string>
     <string name="intake_repeat_week">By weekdays</string>

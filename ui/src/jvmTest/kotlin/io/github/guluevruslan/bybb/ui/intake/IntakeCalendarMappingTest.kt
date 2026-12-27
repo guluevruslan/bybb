@@ -33,7 +33,6 @@ class IntakeCalendarMappingTest {
         id = id,
         name = name,
         unit = DoseUnit.TABLET,
-        meal = MealRelation.ANY,
         plans = listOf(
             IntakePlan(
                 from = from,
@@ -225,7 +224,6 @@ class IntakeCalendarMappingTest {
             id = "i1",
             name = "Железо",
             unit = DoseUnit.TABLET,
-            meal = MealRelation.ANY,
             plans = listOf(
                 IntakePlan(
                     from = LocalDate(2026, 12, 1),

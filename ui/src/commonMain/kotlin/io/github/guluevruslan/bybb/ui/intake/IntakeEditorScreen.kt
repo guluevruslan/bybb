@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -68,6 +69,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.intake_how_long
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_meal_after
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_meal_any
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_meal_before
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_meal_row_description
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_meal_title
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_meal_with
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_remove_time
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_time_exists
@@ -87,6 +90,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.repeat_label
 import io.github.guluevruslan.bybb.ui.generated.resources.save
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_notifications_off
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_notifications_on
+import io.github.guluevruslan.bybb.ui.settings.SettingsChoiceSheet
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -114,7 +118,7 @@ private fun unitChipLabel(unit: DoseUnit): String = when (unit) {
 }
 
 @Composable
-private fun mealChipLabel(meal: MealRelation): String = when (meal) {
+private fun mealValueLabel(meal: MealRelation): String = when (meal) {
     MealRelation.ANY -> stringResource(Res.string.intake_meal_any)
     MealRelation.BEFORE -> stringResource(Res.string.intake_meal_before)
     MealRelation.WITH -> stringResource(Res.string.intake_meal_with)
@@ -138,6 +142,7 @@ internal fun IntakeEditorScreen(
     saving: Boolean,
     timeOpenId: Int?,
     timeError: Boolean,
+    mealOpenId: Int?,
     askOpen: Boolean,
     repeatSheet: RepeatSheetDraft?,
     courseSheet: CourseSheetDraft?,
@@ -150,6 +155,8 @@ internal fun IntakeEditorScreen(
     onRemoveTime: (Int) -> Unit,
     onCloseTime: () -> Unit,
     onSetTime: (Int, Int) -> Unit,
+    onOpenMeal: (Int) -> Unit,
+    onCloseMeal: () -> Unit,
     onMeal: (MealRelation) -> Unit,
     onOpenRepeat: () -> Unit,
     onCloseRepeat: () -> Unit,
@@ -184,7 +191,8 @@ internal fun IntakeEditorScreen(
     val typography = BybbTheme.typography
     val scroll = rememberScrollState()
     val locked = draft.itemId != null
-    val covered = timeOpenId != null || askOpen || repeatSheet != null || courseSheet != null
+    val covered = timeOpenId != null || mealOpenId != null || askOpen ||
+        repeatSheet != null || courseSheet != null
     val sortedTimes = draft.times.sortedBy { it.time }
     Box(
         modifier = modifier
@@ -291,6 +299,7 @@ internal fun IntakeEditorScreen(
                                     language = language,
                                     onAmount = { text -> onAmount(entry.id, text) },
                                     onOpenTime = { onOpenTime(entry.id) },
+                                    onOpenMeal = { onOpenMeal(entry.id) },
                                 )
                             }
                         }
@@ -318,26 +327,6 @@ internal fun IntakeEditorScreen(
                                         lineHeight = 21.6.sp,
                                     ),
                                     color = colors.primaryText,
-                                )
-                            }
-                        }
-                    }
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        SectionHeading(stringResource(Res.string.intake_food))
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            for (meal in MEAL_ORDER) {
-                                EditorChip(
-                                    text = mealChipLabel(meal),
-                                    selected = draft.meal == meal,
-                                    enabled = true,
-                                    onClick = { onMeal(meal) },
                                 )
                             }
                         }
@@ -475,6 +464,21 @@ internal fun IntakeEditorScreen(
                 onDone = onFinishCourse,
             )
         }
+        val openMeal = mealOpenId?.let { id -> draft.times.firstOrNull { it.id == id } }
+        if (openMeal != null) {
+            key(openMeal.id) {
+                SettingsChoiceSheet(
+                    title = stringResource(
+                        Res.string.intake_meal_title,
+                        formatIntakeTime(openMeal.time),
+                    ),
+                    options = MEAL_ORDER.map { meal -> mealValueLabel(meal) },
+                    selectedIndex = MEAL_ORDER.indexOf(openMeal.meal),
+                    onSelect = { index -> onMeal(MEAL_ORDER[index]) },
+                    onClose = onCloseMeal,
+                )
+            }
+        }
     }
 }
 
@@ -485,6 +489,7 @@ private fun TimeRow(
     language: String,
     onAmount: (String) -> Unit,
     onOpenTime: () -> Unit,
+    onOpenMeal: () -> Unit,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -512,6 +517,7 @@ private fun TimeRow(
             ).size.width.toDp()
         }
     }
+    Column(modifier = Modifier.fillMaxWidth()) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val stepperWidth = smallStepperControlsWidth(suffix, fontScale)
         val stacked = maxWidth < timeWidth + stepperWidth + 12.dp
@@ -574,6 +580,68 @@ private fun TimeRow(
                 )
             }
         }
+    }
+    MealRow(
+        meal = entry.meal,
+        timeText = timeText,
+        language = language,
+        onClick = onOpenMeal,
+    )
+    }
+}
+
+@Composable
+private fun MealRow(
+    meal: MealRelation,
+    timeText: String,
+    language: String,
+    onClick: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    val label = stringResource(Res.string.intake_food)
+    val description = stringResource(
+        Res.string.intake_meal_row_description,
+        timeText,
+        mealRelationSpoken(meal, language),
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W600,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = colors.text,
+        )
+        Text(
+            text = mealValueLabel(meal),
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W600,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = colors.text,
+        )
+        BybbIcon(
+            icon = BybbIconKind.NEXT,
+            contentDescription = null,
+            size = 20.dp,
+            color = colors.secondaryText,
+        )
     }
 }
 

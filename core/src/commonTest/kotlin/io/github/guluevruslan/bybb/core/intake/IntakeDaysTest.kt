@@ -29,7 +29,6 @@ class IntakeDaysTest {
         id = "a",
         name = "A",
         unit = DoseUnit.TABLET,
-        meal = MealRelation.ANY,
         plans = plans,
         pauses = pauses,
         finishedOn = finishedOn,

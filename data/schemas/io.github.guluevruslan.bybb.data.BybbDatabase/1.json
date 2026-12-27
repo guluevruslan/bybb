@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "2928b2a3a271b5c3bcf31fd7356e1710",
+    "identityHash": "55a84d74dab5edca4265257a576b3ae9",
     "entities": [
       {
         "tableName": "exercise",
@@ -1244,7 +1244,7 @@
       },
       {
         "tableName": "intake_item",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `unit` TEXT NOT NULL, `meal` TEXT NOT NULL, `finished_on` INTEGER, `position` INTEGER NOT NULL, `remind` INTEGER NOT NULL, `remind_every` INTEGER, `remind_mode` TEXT, `night_repeats` INTEGER NOT NULL, `show_name` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `unit` TEXT NOT NULL, `finished_on` INTEGER, `position` INTEGER NOT NULL, `remind` INTEGER NOT NULL, `remind_every` INTEGER, `remind_mode` TEXT, `night_repeats` INTEGER NOT NULL, `show_name` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -1261,12 +1261,6 @@
           {
             "fieldPath": "unit",
             "columnName": "unit",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "meal",
-            "columnName": "meal",
             "affinity": "TEXT",
             "notNull": true
           },
@@ -1413,7 +1407,7 @@
       },
       {
         "tableName": "intake_time",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`item_id` TEXT NOT NULL, `from_day` INTEGER NOT NULL, `minutes` INTEGER NOT NULL, `amount` INTEGER NOT NULL, PRIMARY KEY(`item_id`, `from_day`, `minutes`), FOREIGN KEY(`item_id`, `from_day`) REFERENCES `intake_plan`(`item_id`, `from_day`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`item_id` TEXT NOT NULL, `from_day` INTEGER NOT NULL, `minutes` INTEGER NOT NULL, `amount` INTEGER NOT NULL, `meal` TEXT NOT NULL, PRIMARY KEY(`item_id`, `from_day`, `minutes`), FOREIGN KEY(`item_id`, `from_day`) REFERENCES `intake_plan`(`item_id`, `from_day`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "itemId",
@@ -1437,6 +1431,12 @@
             "fieldPath": "amount",
             "columnName": "amount",
             "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meal",
+            "columnName": "meal",
+            "affinity": "TEXT",
             "notNull": true
           }
         ],
@@ -1588,7 +1588,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2928b2a3a271b5c3bcf31fd7356e1710')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '55a84d74dab5edca4265257a576b3ae9')"
     ]
   }
 }

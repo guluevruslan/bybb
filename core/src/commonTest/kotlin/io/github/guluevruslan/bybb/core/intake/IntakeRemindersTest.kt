@@ -39,7 +39,6 @@ class IntakeRemindersTest {
         id = id,
         name = id,
         unit = DoseUnit.TABLET,
-        meal = MealRelation.ANY,
         plans = listOf(
             IntakePlan(
                 from = from,

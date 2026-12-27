@@ -96,13 +96,11 @@ class IntakeAppTest {
         id: String = "i1",
         name: String = "Железо",
         unit: DoseUnit = DoseUnit.TABLET,
-        meal: MealRelation = MealRelation.ANY,
         plans: List<IntakePlan> = listOf(plan()),
     ) = IntakeItem(
         id = id,
         name = name,
         unit = unit,
-        meal = meal,
         plans = plans,
     )
 

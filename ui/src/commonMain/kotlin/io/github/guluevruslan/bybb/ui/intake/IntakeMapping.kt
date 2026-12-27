@@ -6,6 +6,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeItem
 import io.github.guluevruslan.bybb.core.intake.IntakeLine
 import io.github.guluevruslan.bybb.core.intake.IntakeMark
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
+import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.intakeDay
 import io.github.guluevruslan.bybb.core.intake.nextIntakeDay
@@ -205,15 +206,35 @@ fun doseWord(unit: DoseUnit, amountMilli: Int, language: String): String {
 fun doseText(unit: DoseUnit, amountMilli: Int, language: String): String =
     "${formatIntakeAmount(amountMilli, language)}\u00A0${doseWord(unit, amountMilli, language)}"
 
-/** The relation to food, or null when it is not shown. */
-fun mealRelationText(relation: MealRelation, language: String): String? {
+/** The relation to food as a spoken phrase: "до еды" / "before food"; ANY is "не важно" / "any time". */
+fun mealRelationSpoken(relation: MealRelation, language: String): String {
     val ru = language == "ru"
     return when (relation) {
-        MealRelation.ANY -> null
+        MealRelation.ANY -> if (ru) "не важно" else "any time"
         MealRelation.BEFORE -> if (ru) "до еды" else "before food"
         MealRelation.WITH -> if (ru) "во время еды" else "with food"
         MealRelation.AFTER -> if (ru) "после еды" else "after food"
     }
+}
+
+/** The relation to food, or null when it is not shown. */
+fun mealRelationText(relation: MealRelation, language: String): String? =
+    if (relation == MealRelation.ANY) null else mealRelationSpoken(relation, language)
+
+/**
+ * The relation to food of planned [times] as one phrase. One relation for all times is
+ * shown once; different relations are shown next to their times:
+ * "08:00 до еды, 14:00 после еды". Null when no time has a relation.
+ */
+fun intakeTimesMealText(times: List<IntakeTime>, language: String): String? {
+    val relations = times.map { it.meal }.distinct()
+    if (relations.all { it == MealRelation.ANY }) return null
+    if (relations.size == 1) return mealRelationSpoken(relations.single(), language)
+    return times.mapNotNull { time ->
+        mealRelationText(time.meal, language)?.let { relation ->
+            "${formatIntakeTime(time.time)} $relation"
+        }
+    }.joinToString(", ").ifEmpty { null }
 }
 
 /** The second line of an intake row: dose, relation to food and the mark. */
@@ -223,7 +244,7 @@ fun intakeLineSubtitle(line: IntakeLine, day: LocalDate, language: String): Stri
     parts += doseText(line.item.unit, line.amountMilli, language)
     val marked = line.mark == IntakeMark.TAKEN || line.mark == IntakeMark.SKIPPED
     if (!marked) {
-        mealRelationText(line.item.meal, language)?.let { parts += it }
+        mealRelationText(line.meal, language)?.let { parts += it }
     }
     val markText = when (line.mark) {
         IntakeMark.TAKEN -> {
@@ -458,7 +479,9 @@ fun intakeSheetView(
     val hasMark = line?.mark == IntakeMark.TAKEN || line?.mark == IntakeMark.SKIPPED
     val skipAmount = line?.amountMilli ?: parsed ?: 1
     val timeText = formatIntakeTime(draft.takenAt ?: draft.time)
-    val whenText = "${dayTitle(draft.day, today, language)}, ${formatIntakeTime(draft.time)}"
+    val baseWhen = "${dayTitle(draft.day, today, language)}, ${formatIntakeTime(draft.time)}"
+    val relation = line?.let { mealRelationText(it.meal, language) }
+    val whenText = if (relation != null) "$baseWhen, $relation" else baseWhen
     return IntakeSheetView(
         itemId = item.id,
         name = item.name,

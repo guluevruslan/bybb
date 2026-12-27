@@ -672,7 +672,6 @@ class DatabaseTest {
                     id = "i1",
                     name = "Magnesium",
                     unit = "TABLET",
-                    meal = "ANY",
                     position = 0,
                     remind = true,
                     nightRepeats = false,
@@ -697,7 +696,7 @@ class DatabaseTest {
                     ),
                 ),
             )
-            dao.insertTimes(listOf(IntakeTimeEntity("i1", fromDay = 100, minutes = 480, amount = 1000)))
+            dao.insertTimes(listOf(IntakeTimeEntity("i1", fromDay = 100, minutes = 480, amount = 1000, meal = "ANY")))
             dao.insertPauses(listOf(IntakePauseEntity("i1", fromDay = 101, toDay = null)))
             dao.putRecord(
                 IntakeRecordEntity(

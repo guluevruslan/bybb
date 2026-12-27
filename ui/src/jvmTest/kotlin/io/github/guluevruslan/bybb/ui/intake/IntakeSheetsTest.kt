@@ -243,7 +243,6 @@ class IntakeSheetsTest {
             id = "i1",
             name = "Омега-3",
             unit = DoseUnit.CAPSULE,
-            meal = MealRelation.ANY,
             plans = listOf(
                 IntakePlan(
                     from = start,

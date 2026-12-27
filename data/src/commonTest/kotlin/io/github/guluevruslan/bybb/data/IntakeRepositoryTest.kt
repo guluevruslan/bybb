@@ -50,12 +50,11 @@ class IntakeRepositoryTest {
         id: String = "",
         name: String = "Item",
         unit: DoseUnit = DoseUnit.TABLET,
-        meal: MealRelation = MealRelation.ANY,
         plans: List<IntakePlan>,
         pauses: List<IntakePause> = emptyList(),
         finishedOn: LocalDate? = null,
         reminder: IntakeReminder = IntakeReminder(),
-    ) = IntakeItem(id, name, unit, meal, plans, pauses, finishedOn, reminder)
+    ) = IntakeItem(id, name, unit, plans, pauses, finishedOn, reminder)
 
     private fun record(
         itemId: String,
@@ -75,15 +74,14 @@ class IntakeRepositoryTest {
                 id = "a",
                 name = "Magnesium",
                 unit = DoseUnit.ML,
-                meal = MealRelation.AFTER,
                 plans = listOf(
                     plan(
                         from = LocalDate(2026, 1, 1),
                         repeat = IntakeRepeat.EveryDay,
                         end = CourseEnd.Never,
                         times = listOf(
-                            IntakeTime(LocalTime(8, 0), 500),
-                            IntakeTime(LocalTime(20, 0), 1000),
+                            IntakeTime(LocalTime(8, 0), 500, MealRelation.BEFORE),
+                            IntakeTime(LocalTime(20, 0), 1000, MealRelation.AFTER),
                         ),
                     ),
                     plan(
@@ -140,16 +138,24 @@ class IntakeRepositoryTest {
                 id = "b",
                 name = "Zinc",
                 unit = DoseUnit.TABLET,
-                meal = MealRelation.BEFORE,
-                plans = listOf(plan(LocalDate(2026, 1, 1))),
+                plans = listOf(
+                    plan(
+                        LocalDate(2026, 1, 1),
+                        times = listOf(IntakeTime(LocalTime(8, 0), 1000, MealRelation.BEFORE)),
+                    ),
+                ),
                 reminder = IntakeReminder(on = false, mode = null),
             )
             val third = item(
                 id = "c",
                 name = "Drops",
                 unit = DoseUnit.DROP,
-                meal = MealRelation.WITH,
-                plans = listOf(plan(LocalDate(2026, 2, 2))),
+                plans = listOf(
+                    plan(
+                        LocalDate(2026, 2, 2),
+                        times = listOf(IntakeTime(LocalTime(8, 0), 1000, MealRelation.WITH)),
+                    ),
+                ),
                 reminder = IntakeReminder(on = true, mode = ReminderMode.Once),
             )
             assertEquals("a", repo.saveItem(first))
@@ -371,11 +377,11 @@ class IntakeRepositoryTest {
             )
             dao.insertTimes(
                 listOf(
-                    IntakeTimeEntity("ok", fromDay, minutes = 8 * 60, amount = 1000),
-                    IntakeTimeEntity("ok", fromDay, minutes = 9 * 60, amount = 0),
-                    IntakeTimeEntity("bad-repeat", fromDay, minutes = 8 * 60, amount = 1000),
-                    IntakeTimeEntity("bad-end", fromDay, minutes = 8 * 60, amount = 1000),
-                    IntakeTimeEntity("bad-unit-plan", fromDay, minutes = 8 * 60, amount = 1000),
+                    IntakeTimeEntity("ok", fromDay, minutes = 8 * 60, amount = 1000, meal = "ANY"),
+                    IntakeTimeEntity("ok", fromDay, minutes = 9 * 60, amount = 0, meal = "ANY"),
+                    IntakeTimeEntity("bad-repeat", fromDay, minutes = 8 * 60, amount = 1000, meal = "ANY"),
+                    IntakeTimeEntity("bad-end", fromDay, minutes = 8 * 60, amount = 1000, meal = "ANY"),
+                    IntakeTimeEntity("bad-unit-plan", fromDay, minutes = 8 * 60, amount = 1000, meal = "ANY"),
                 ),
             )
             dao.insertPauses(
@@ -386,23 +392,34 @@ class IntakeRepositoryTest {
             )
             dao.insertItem(validItemRow("bad-unit", fromDay, position = 2).copy(unit = "NOPE"))
             dao.insertPlans(listOf(validPlanRow("bad-unit", fromDay)))
-            dao.insertItem(validItemRow("bad-meal", fromDay, position = 3).copy(meal = "NOPE"))
+            // An unknown stored relation reads as ANY and does not hide the item.
+            dao.insertItem(validItemRow("bad-meal", fromDay, position = 3))
             dao.insertPlans(listOf(validPlanRow("bad-meal", fromDay)))
+            dao.insertTimes(
+                listOf(IntakeTimeEntity("bad-meal", fromDay, minutes = 8 * 60, amount = 1000, meal = "NOPE")),
+            )
             dao.insertItem(validItemRow("no-plan", fromDay, position = 4))
             dao.insertItem(validItemRow("bad-plan", fromDay, position = 5))
             dao.insertPlans(listOf(validPlanRow("bad-plan", fromDay)))
-            dao.insertTimes(listOf(IntakeTimeEntity("bad-plan", fromDay, minutes = 8 * 60, amount = 0)))
+            dao.insertTimes(listOf(IntakeTimeEntity("bad-plan", fromDay, minutes = 8 * 60, amount = 0, meal = "ANY")))
             dao.insertItem(validItemRow("bad-hours", fromDay, position = 6))
             dao.insertPlans(listOf(validPlanRow("bad-hours", fromDay)))
-            dao.insertTimes(listOf(IntakeTimeEntity("bad-hours", fromDay, minutes = 2000, amount = 1000)))
+            dao.insertTimes(
+                listOf(IntakeTimeEntity("bad-hours", fromDay, minutes = 2000, amount = 1000, meal = "ANY")),
+            )
 
             val items = repo.items.first()
-            assertEquals(listOf("ok"), items.map { it.id })
-            val ok = items.single()
+            assertEquals(listOf("ok", "bad-meal"), items.map { it.id })
+            val ok = items.first()
             assertEquals("Ok", ok.name)
             assertEquals(1, ok.plans.single().times.size)
             assertEquals(IntakeTime(LocalTime(8, 0), 1000), ok.plans.single().times.single())
             assertEquals(listOf(IntakePause(day2, day3)), ok.pauses)
+            val badMeal = items.last()
+            assertEquals(
+                IntakeTime(LocalTime(8, 0), 1000, MealRelation.ANY),
+                badMeal.plans.single().times.single(),
+            )
 
             dao.putRecord(
                 IntakeRecordEntity(
@@ -524,7 +541,6 @@ class IntakeRepositoryTest {
         id = id,
         name = "Ok",
         unit = DoseUnit.TABLET.name,
-        meal = MealRelation.ANY.name,
         finishedOn = null,
         position = position,
         remind = true,

@@ -59,15 +59,24 @@ data class IntakeItemView(
     val finished: Boolean,
 )
 
-private fun doseTimeLines(item: IntakeItem, plan: io.github.guluevruslan.bybb.core.intake.IntakePlan, language: String): List<String> =
-    plan.times.map { entry ->
+private fun doseTimeLines(
+    item: IntakeItem,
+    plan: io.github.guluevruslan.bybb.core.intake.IntakePlan,
+    language: String,
+): List<String> {
+    val relations = plan.times.map { it.meal }.distinct()
+    val sameRelation = relations.size == 1
+    return plan.times.map { entry ->
         val at = if (language == "ru") {
             "в ${formatIntakeTime(entry.time)}"
         } else {
             "at ${formatIntakeTime(entry.time)}"
         }
-        "${doseText(item.unit, entry.amountMilli, language)} $at"
+        val base = "${doseText(item.unit, entry.amountMilli, language)} $at"
+        val relation = if (sameRelation) null else mealRelationText(entry.meal, language)
+        if (relation != null) "$base $relation" else base
     }
+}
 
 private fun withSuffix(lines: List<String>, suffix: String): List<String> {
     if (lines.isEmpty()) return listOf(suffix.trimStart(',', ' '))
@@ -98,6 +107,8 @@ fun intakeItemCardView(
     }
     val plan = item.planOn(today) ?: item.plans.first()
     val repeat = plan.repeat
+    val oneRelation = plan.times.map { it.meal }.distinct().singleOrNull()
+    val mealText = oneRelation?.let { mealRelationText(it, language) }
     if (plan.end != CourseEnd.Never) {
         val progress = item.courseDay(today)
         val total = progress?.total
@@ -108,11 +119,12 @@ fun intakeItemCardView(
             } else {
                 "until ${formatLongDate(last, language)}"
             }
+            val suffix = listOfNotNull(mealText, endText).joinToString(", ")
             return IntakeItemCardView(
                 heading = if (ru) "День приёма" else "Day of intake",
                 big = if (ru) "${progress.day} из $total" else "${progress.day} of $total",
                 progress = progress.day.toFloat() / total,
-                lines = withSuffix(doseTimeLines(item, plan, language), ", $endText"),
+                lines = withSuffix(doseTimeLines(item, plan, language), ", $suffix"),
             )
         }
     }
@@ -120,11 +132,12 @@ fun intakeItemCardView(
     val big = if (ru) "с $start" else "since $start"
     val heading = if (ru) "Принимаете" else "Taking"
     val repeatText = intakeListRepeatText(repeat, language)
+    val suffix = listOfNotNull(mealText, repeatText).joinToString(", ")
     return IntakeItemCardView(
         heading = heading,
         big = big,
         progress = null,
-        lines = withSuffix(doseTimeLines(item, plan, language), ", $repeatText"),
+        lines = withSuffix(doseTimeLines(item, plan, language), ", $suffix"),
     )
 }
 

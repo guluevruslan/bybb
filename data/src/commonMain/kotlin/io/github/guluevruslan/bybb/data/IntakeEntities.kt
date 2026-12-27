@@ -40,7 +40,6 @@ data class IntakeItemEntity(
     @PrimaryKey val id: String,
     val name: String,
     val unit: String,
-    val meal: String,
     @ColumnInfo(name = "finished_on") val finishedOn: Int? = null,
     val position: Int,
     val remind: Boolean,
@@ -78,7 +77,7 @@ data class IntakePlanEntity(
     @ColumnInfo(name = "end_day") val endDay: Int?,
 )
 
-/** A planned time of a plan with its dose in thousandths of the item unit. */
+/** A planned time of a plan with its dose in thousandths of the item unit and its relation to food. */
 @Entity(
     tableName = "intake_time",
     primaryKeys = ["item_id", "from_day", "minutes"],
@@ -96,6 +95,7 @@ data class IntakeTimeEntity(
     @ColumnInfo(name = "from_day") val fromDay: Int,
     val minutes: Int,
     val amount: Int,
+    val meal: String,
 )
 
 /** A pause of an item; [toDay] null means still paused. */
@@ -211,12 +211,18 @@ internal fun IntakePlan.toTimeEntities(itemId: String): List<IntakeTimeEntity> {
             fromDay = fromDay,
             minutes = minutesOf(time.time),
             amount = time.amountMilli,
+            meal = time.meal.name,
         )
     }
 }
 
-internal fun IntakeTimeEntity.toIntakeTime(): IntakeTime? =
-    runCatching { IntakeTime(timeFromMinutes(minutes), amount) }.getOrNull()
+/** An unknown stored relation reads as ANY and does not hide the time. */
+internal fun IntakeTimeEntity.toIntakeTime(): IntakeTime? {
+    val relation = MealRelation.entries.firstOrNull { it.name == meal } ?: MealRelation.ANY
+    return runCatching {
+        IntakeTime(timeFromMinutes(minutes), amount, relation)
+    }.getOrNull()
+}
 
 internal fun IntakePause.toEntity(itemId: String): IntakePauseEntity = IntakePauseEntity(
     itemId = itemId,
@@ -342,7 +348,6 @@ internal fun IntakeItemEntity.toIntakeItem(
     pauseRows: List<IntakePauseEntity>,
 ): IntakeItem? {
     val unitValue = DoseUnit.entries.firstOrNull { it.name == unit } ?: return null
-    val mealValue = MealRelation.entries.firstOrNull { it.name == meal } ?: return null
     val reminder = toReminder() ?: return null
     val plans = planRows.mapNotNull { row ->
         val times = timeRows
@@ -361,7 +366,6 @@ internal fun IntakeItemEntity.toIntakeItem(
             id = id,
             name = name,
             unit = unitValue,
-            meal = mealValue,
             plans = plans.sortedBy { it.from },
             pauses = pauses.sortedBy { it.from },
             finishedOn = finish,

@@ -38,14 +38,12 @@ class IntakeMappingTest {
         id: String = "i1",
         name: String = "Железо",
         unit: DoseUnit = DoseUnit.TABLET,
-        meal: MealRelation = MealRelation.ANY,
         plans: List<IntakePlan> = listOf(plan()),
         finishedOn: LocalDate? = null,
     ) = IntakeItem(
         id = id,
         name = name,
         unit = unit,
-        meal = meal,
         plans = plans,
         finishedOn = finishedOn,
     )
@@ -126,8 +124,9 @@ class IntakeMappingTest {
         val taken = item(
             id = "taken",
             name = "Железо",
-            meal = MealRelation.BEFORE,
-            plans = listOf(plan(times = listOf(IntakeTime(LocalTime(8, 0), 1000)))),
+            plans = listOf(
+                plan(times = listOf(IntakeTime(LocalTime(8, 0), 1000, MealRelation.BEFORE))),
+            ),
         )
         val records = listOf(
             IntakeRecord(
@@ -191,6 +190,40 @@ class IntakeMappingTest {
             englishUnmarked.groups.single().rows.single().subtitle,
         )
         assertEquals("Mark: Железо", englishUnmarked.groups.single().rows.single().markDescription)
+    }
+
+    @Test
+    fun dayPageShowsRelationOfEachTimesOwnLine() {
+        val two = item(
+            id = "two",
+            name = "Железо",
+            plans = listOf(
+                plan(
+                    times = listOf(
+                        IntakeTime(LocalTime(8, 0), 1000, MealRelation.BEFORE),
+                        IntakeTime(LocalTime(14, 0), 1000, MealRelation.AFTER),
+                    ),
+                ),
+            ),
+        )
+        val view = intakeDayView(listOf(two), emptyList(), today, today, "ru")
+        assertEquals(
+            listOf("1\u00A0таблетка, до еды", "1\u00A0таблетка, после еды"),
+            view.groups.flatMap { it.rows }.map { it.subtitle },
+        )
+        val english = intakeDayView(listOf(two), emptyList(), today, today, "en")
+        assertEquals(
+            listOf("1\u00A0tablet, before food", "1\u00A0tablet, after food"),
+            english.groups.flatMap { it.rows }.map { it.subtitle },
+        )
+
+        // An extra record without a planned time has no relation.
+        val extra = listOf(
+            IntakeRecord("two", today, LocalTime(12, 0), IntakeStatus.TAKEN, 1000),
+        )
+        val withExtra = intakeDayView(listOf(two), extra, today, today, "ru")
+        val extraRow = withExtra.groups.flatMap { it.rows }.first { it.time == LocalTime(12, 0) }
+        assertEquals("1\u00A0таблетка. Принято", extraRow.subtitle)
     }
 
     @Test
@@ -494,5 +527,19 @@ class IntakeMappingTest {
             intakeSheetView(draft, listOf(tablet), marked, today, "ru"),
         )
         assertTrue(markedView.hasMark)
+
+        // The mark sheet shows the relation of the line's own time.
+        val withMeal = item(
+            id = "i1",
+            name = "Железо",
+            unit = DoseUnit.TABLET,
+            plans = listOf(
+                plan(times = listOf(IntakeTime(LocalTime(8, 0), 1000, MealRelation.BEFORE))),
+            ),
+        )
+        val mealView = assertNotNull(intakeSheetView(draft, listOf(withMeal), emptyList(), today, "ru"))
+        assertEquals("Сегодня, 08:00, до еды", mealView.whenText)
+        val mealEnglish = assertNotNull(intakeSheetView(draft, listOf(withMeal), emptyList(), today, "en"))
+        assertEquals("Today, 08:00, before food", mealEnglish.whenText)
     }
 }

@@ -77,7 +77,6 @@ class IntakeRemarksTest {
         id = id,
         name = name,
         unit = DoseUnit.TABLET,
-        meal = MealRelation.ANY,
         plans = plans,
         pauses = pauses,
     )

@@ -20,14 +20,13 @@ class IntakeRecordTest {
         id = id,
         name = id,
         unit = DoseUnit.TABLET,
-        meal = MealRelation.ANY,
         plans = listOf(
             IntakePlan(LocalDate(2026, 1, 1), LocalDate(2026, 1, 1), IntakeRepeat.EveryDay, CourseEnd.Never, times),
         ),
     )
 
     private fun line(item: IntakeItem, mark: IntakeMark) =
-        IntakeLine(item, LocalTime(8, 0), 1000, mark, null)
+        IntakeLine(item, LocalTime(8, 0), 1000, mark, null, MealRelation.ANY)
 
     @Test
     fun recordValidation() {
@@ -164,6 +163,29 @@ class IntakeRecordTest {
         assertEquals(
             listOf("b" to LocalTime(8, 0), "a" to LocalTime(9, 0), "b" to LocalTime(9, 0), "a" to LocalTime(18, 0)),
             lines.map { it.item.id to it.time },
+        )
+    }
+
+    @Test
+    fun lineCarriesRelationOfItsOwnTime() {
+        val a = item(
+            "a",
+            times = listOf(
+                IntakeTime(LocalTime(8, 0), 1000, MealRelation.BEFORE),
+                IntakeTime(LocalTime(20, 0), 500, MealRelation.AFTER),
+            ),
+        )
+        val records = listOf(
+            IntakeRecord("a", day, LocalTime(12, 0), IntakeStatus.TAKEN, 300),
+        )
+        val lines = intakeDay(listOf(a), records, day, today)
+        assertEquals(
+            listOf(LocalTime(8, 0), LocalTime(12, 0), LocalTime(20, 0)),
+            lines.map { it.time },
+        )
+        assertEquals(
+            listOf(MealRelation.BEFORE, MealRelation.ANY, MealRelation.AFTER),
+            lines.map { it.meal },
         )
     }
 

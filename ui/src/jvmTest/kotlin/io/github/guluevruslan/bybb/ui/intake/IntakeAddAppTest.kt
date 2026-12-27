@@ -79,13 +79,11 @@ class IntakeAddAppTest {
         id: String = "i1",
         name: String = "Железо",
         unit: DoseUnit = DoseUnit.TABLET,
-        meal: MealRelation = MealRelation.ANY,
         plans: List<IntakePlan> = listOf(plan()),
     ) = IntakeItem(
         id = id,
         name = name,
         unit = unit,
-        meal = meal,
         plans = plans,
     )
 
@@ -477,7 +475,7 @@ class IntakeAddAppTest {
             val saved = h.intake.itemsFlow.value.single()
             assertEquals("Омега-3", saved.name)
             assertEquals(DoseUnit.CAPSULE, saved.unit)
-            assertEquals(MealRelation.ANY, saved.meal)
+            assertEquals(listOf(MealRelation.ANY), saved.plans.single().times.map { it.meal })
             val savedPlan = saved.plans.single()
             assertEquals(today, savedPlan.from)
             assertEquals(today, savedPlan.start)
@@ -884,6 +882,75 @@ class IntakeAddAppTest {
             assertEquals(
                 listOf(LocalTime(14, 0)),
                 h.state.intake.editor?.times?.map { it.time },
+            )
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun editorMealRowOpensSheetAndCopyByAddTime(): Unit = withLocale(ru) {
+        val h = Harness()
+        try {
+            h.openFromMenu()
+            h.waitForContent()
+            h.clickText("Добавить")
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+            h.clickRowPrefix("Омега-3")
+            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
+            h.settle()
+
+            // Every intake has its own Food row with the spoken description.
+            h.clickDescription("Еда, приём в 08:00, не важно")
+            h.waitUntil { h.state.intake.editorMealId != null }
+            h.settle()
+            assertTrue(h.scene.hasText("Приём в 08:00"))
+            assertTrue(h.scene.hasText("Не важно"))
+            assertTrue(h.scene.hasText("До еды"))
+            assertTrue(h.scene.hasText("Во время еды"))
+            assertTrue(h.scene.hasText("После еды"))
+
+            // An option tap saves it in the draft and closes the sheet.
+            h.clickText("До еды")
+            h.waitUntil { h.state.intake.editorMealId == null }
+            h.settle()
+            assertEquals(
+                MealRelation.BEFORE,
+                h.state.intake.editor?.times?.single()?.meal,
+            )
+            assertTrue(h.scene.hasText("До еды"))
+            assertTrue(h.scene.hasText("Еда"))
+
+            // A new time copies the relation of the last one.
+            h.clickText("Ещё приём")
+            h.waitUntil { h.state.intake.editor?.times?.size == 2 }
+            h.settle()
+            assertEquals(
+                listOf(MealRelation.BEFORE, MealRelation.BEFORE),
+                h.state.intake.editor?.times?.map { it.meal },
+            )
+
+            h.clickDescription("Еда, приём в 14:00, до еды")
+            h.waitUntil { h.state.intake.editorMealId != null }
+            h.settle()
+            assertTrue(h.scene.hasText("Приём в 14:00"))
+            h.clickText("После еды")
+            h.waitUntil { h.state.intake.editorMealId == null }
+            h.settle()
+            assertEquals(
+                listOf(MealRelation.BEFORE, MealRelation.AFTER),
+                h.state.intake.editor?.times?.map { it.meal },
+            )
+
+            h.clickText("Сохранить")
+            h.waitUntil { h.intake.calls.size == 1 }
+            h.waitUntil { h.state.intake.page == IntakePage.DAY }
+            h.settle()
+            val saved = h.intake.itemsFlow.value.single()
+            assertEquals(
+                listOf(MealRelation.BEFORE, MealRelation.AFTER),
+                saved.plans.single().times.map { it.meal },
             )
         } finally {
             h.close()

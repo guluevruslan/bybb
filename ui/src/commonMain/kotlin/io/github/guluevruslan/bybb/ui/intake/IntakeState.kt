@@ -72,6 +72,7 @@ class IntakeState(
     editor: IntakeDraft? = null,
     editorTimeId: Int? = null,
     editorTimeError: Boolean = false,
+    editorMealId: Int? = null,
     editorAsk: Boolean = false,
     repeatSheet: RepeatSheetDraft? = null,
     courseSheet: CourseSheetDraft? = null,
@@ -112,6 +113,10 @@ class IntakeState(
 
     /** True when the last chosen time in the editor was already there. */
     var editorTimeError: Boolean by mutableStateOf(editorTimeError)
+        private set
+
+    /** The time whose relation to food sheet is open in the editor, or null. */
+    var editorMealId: Int? by mutableStateOf(editorMealId)
         private set
 
     /** True when the unsaved changes sheet of the editor is open. */
@@ -271,6 +276,7 @@ class IntakeState(
         editor = draft
         editorTimeId = null
         editorTimeError = false
+        editorMealId = null
         editorAsk = false
         repeatSheet = null
         courseSheet = null
@@ -312,9 +318,34 @@ class IntakeState(
         changeEditor(changeIntakeUnit(current, unit))
     }
 
-    fun changeEditorMeal(meal: MealRelation) {
+    /** Changes the relation to food of the time [id] of the editor draft. */
+    fun changeEditorMeal(id: Int, meal: MealRelation) {
         val current = editor ?: return
-        changeEditor(current.copy(meal = meal))
+        changeEditor(changeDraftMeal(current, id, meal))
+    }
+
+    /** Opens the relation to food sheet of the time [id] of the editor. */
+    fun openEditorMeal(id: Int) {
+        val current = editor ?: return
+        if (page != IntakePage.EDITOR) return
+        if (editorMealId != null || editorTimeId != null || repeatSheet != null || courseSheet != null) return
+        if (current.times.none { it.id == id }) return
+        editorMealId = id
+    }
+
+    /** Closes the relation to food sheet without changing the draft. */
+    fun closeEditorMeal() {
+        editorMealId = null
+    }
+
+    /** Saves [meal] into the time whose relation sheet is open and closes the sheet. */
+    fun setEditorMeal(meal: MealRelation) {
+        val current = editor ?: return
+        val id = editorMealId ?: return
+        if (page != IntakePage.EDITOR) return
+        editorMealId = null
+        if (current.times.none { it.id == id }) return
+        changeEditor(changeDraftMeal(current, id, meal))
     }
 
     fun changeEditorAmount(id: Int, text: String) {
@@ -330,7 +361,7 @@ class IntakeState(
 
     fun openEditorTime(id: Int) {
         val current = editor ?: return
-        if (editorTimeId != null || repeatSheet != null || courseSheet != null) return
+        if (editorTimeId != null || editorMealId != null || repeatSheet != null || courseSheet != null) return
         if (current.times.none { it.id == id }) return
         editorTimeId = id
         editorTimeError = false
@@ -370,7 +401,7 @@ class IntakeState(
     fun openRepeatSheet() {
         val current = editor ?: return
         if (page != IntakePage.EDITOR) return
-        if (repeatSheet != null || courseSheet != null || editorTimeId != null) return
+        if (repeatSheet != null || courseSheet != null || editorTimeId != null || editorMealId != null) return
         repeatSheet = newRepeatSheetDraft(current.repeat)
     }
 
@@ -447,7 +478,7 @@ class IntakeState(
     fun openCourseSheet() {
         val current = editor ?: return
         if (page != IntakePage.EDITOR) return
-        if (repeatSheet != null || courseSheet != null || editorTimeId != null) return
+        if (repeatSheet != null || courseSheet != null || editorTimeId != null || editorMealId != null) return
         courseSheet = newCourseSheetDraft(current.start, current.end)
     }
 
@@ -547,6 +578,7 @@ class IntakeState(
         editor = null
         editorTimeId = null
         editorTimeError = false
+        editorMealId = null
         repeatSheet = null
         courseSheet = null
         editorReminders = false
@@ -606,6 +638,7 @@ class IntakeState(
         editor = null
         editorTimeId = null
         editorTimeError = false
+        editorMealId = null
         editorAsk = false
         repeatSheet = null
         courseSheet = null
@@ -662,7 +695,7 @@ class IntakeState(
     /** True when Back would close a sheet or leave the current page. */
     fun canGoBack(): Boolean =
         sheet != null || repeatSheet != null || courseSheet != null ||
-            editorTimeId != null || editorAsk || itemAsk != null || pages.size > 1
+            editorTimeId != null || editorMealId != null || editorAsk || itemAsk != null || pages.size > 1
 
     /**
      * Closes the time sheet of an intake, then the intake sheet, then the editor sheets
@@ -694,6 +727,10 @@ class IntakeState(
         }
         if (editorTimeId != null) {
             closeEditorTime()
+            return true
+        }
+        if (editorMealId != null) {
+            closeEditorMeal()
             return true
         }
         if (editorAsk) {
@@ -785,6 +822,7 @@ class IntakeState(
         editor = null
         editorTimeId = null
         editorTimeError = false
+        editorMealId = null
         editorAsk = false
         repeatSheet = null
         courseSheet = null
@@ -839,6 +877,7 @@ class IntakeState(
         returnSelectedDay?.toString() ?: "",
         ArrayList(returnPages.map { page -> encodeIntakePage(page) }),
         returnRootDay?.toString() ?: "",
+        editorMealId ?: -1,
     )
 
     companion object {
@@ -960,6 +999,17 @@ class IntakeState(
                 .orEmpty()
                 .ifEmpty { listOf(IntakePage.DAY) }
             val savedReturnRootDay = parseLocalDate(values.getOrNull(21))
+            val savedMealId = (values.getOrNull(22) as? Int)?.takeIf { it >= 0 }
+            val mealId = if (
+                page == IntakePage.EDITOR &&
+                restoredEditor != null &&
+                savedMealId != null &&
+                restoredEditor.times.any { it.id == savedMealId }
+            ) {
+                savedMealId
+            } else {
+                null
+            }
             return IntakeState(
                 selectedDay = selectedDay,
                 sheet = sheet,
@@ -968,6 +1018,7 @@ class IntakeState(
                 editor = if (page == IntakePage.EDITOR) restoredEditor else null,
                 editorTimeId = timeId,
                 editorTimeError = timeError,
+                editorMealId = mealId,
                 editorAsk = ask,
                 repeatSheet = restoredRepeat,
                 courseSheet = restoredCourse,
@@ -988,6 +1039,9 @@ class IntakeState(
 
         private fun parseLocalDate(value: Any?): LocalDate? =
             (value as? String)?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() }
+
+        private fun decodeMealRelation(name: String): MealRelation =
+            MealRelation.entries.firstOrNull { it.name == name } ?: MealRelation.ANY
 
         private fun parseYearMonth(text: String): YearMonth? {
             val parts = text.split("-")
@@ -1061,7 +1115,7 @@ class IntakeState(
             draft.itemId.orEmpty(),
             draft.name,
             draft.unit.name,
-            draft.meal.name,
+            ArrayList(draft.times.map { it.meal.name }),
             encodeRepeat(draft.repeat),
             draft.start.toString(),
             encodeCourseEnd(draft.end),
@@ -1097,9 +1151,10 @@ class IntakeState(
             val unit = (raw[2] as? String)
                 ?.let { name -> DoseUnit.entries.firstOrNull { it.name == name } }
                 ?: return null
-            val meal = (raw[3] as? String)
-                ?.let { name -> MealRelation.entries.firstOrNull { it.name == name } }
-                ?: MealRelation.ANY
+            // Old saved states keep one meal name here instead of the list; it reads as ANY.
+            val meals = (raw[3] as? List<*>)
+                ?.map { value -> (value as? String)?.let(::decodeMealRelation) ?: MealRelation.ANY }
+                .orEmpty()
             val repeat = decodeRepeat(raw[4] as? String ?: "")
             val start = (raw[5] as? String)
                 ?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() }
@@ -1116,6 +1171,7 @@ class IntakeState(
                     id = ids[index],
                     time = LocalTime(minuteOfDay / 60, minuteOfDay % 60),
                     amount = amounts[index],
+                    meal = meals.getOrElse(index) { MealRelation.ANY },
                 )
             }
             val edited = (raw[10] as? List<*>)
@@ -1127,7 +1183,6 @@ class IntakeState(
                 name = name,
                 unit = unit,
                 times = times,
-                meal = meal,
                 repeat = repeat,
                 start = start,
                 end = end,
