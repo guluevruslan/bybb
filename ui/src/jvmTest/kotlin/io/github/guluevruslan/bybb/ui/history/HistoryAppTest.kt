@@ -367,7 +367,8 @@ class HistoryAppTest {
             assertTrue(
                 h.scene.nodes().none {
                     SemanticsProperties.Role in it.config &&
-                        it.config[SemanticsProperties.Role] == Role.Tab
+                        it.config[SemanticsProperties.Role] == Role.Tab &&
+                        it.text() == "Меню"
                 },
             )
             assertTrue(h.scene.nodes().none { it.description() == "Настройки" })

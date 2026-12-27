@@ -8,12 +8,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -25,7 +30,6 @@ import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.SecondaryButton
-import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.components.TimeSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheetKind
@@ -34,6 +38,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.body_step_less
 import io.github.guluevruslan.bybb.ui.generated.resources.body_step_more
 import io.github.guluevruslan.bybb.ui.generated.resources.food_skip_label
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_dose
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_edit_item
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_open_item
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_taken
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_time_taken
@@ -63,6 +68,7 @@ internal fun IntakeMarkSheet(
     onSkip: () -> Unit,
     onUnmark: () -> Unit,
     onOpenItem: () -> Unit,
+    onEditItem: () -> Unit,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -95,7 +101,37 @@ internal fun IntakeMarkSheet(
                 ),
                 spacing = 12.dp,
             ) {
-                SheetTitle(view.name)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = view.name,
+                        modifier = Modifier.weight(1f),
+                        style = TextStyle(
+                            fontFamily = typography.bodyFont,
+                            fontWeight = FontWeight.W700,
+                            fontSize = 20.sp,
+                            lineHeight = 27.sp,
+                        ),
+                        color = colors.text,
+                    )
+                    if (view.canEdit) {
+                        SheetIconButton(
+                            icon = BybbIconKind.PEN,
+                            description = stringResource(Res.string.intake_edit_item, view.name),
+                            onClick = onEditItem,
+                        )
+                    }
+                    if (view.canOpen) {
+                        SheetIconButton(
+                            icon = BybbIconKind.NEXT,
+                            description = stringResource(Res.string.intake_open_item, view.name),
+                            onClick = onOpenItem,
+                        )
+                    }
+                }
                 Text(
                     text = view.whenText,
                     style = TextStyle(
@@ -167,11 +203,6 @@ internal fun IntakeMarkSheet(
                     enabled = !saving,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextAction(
-                    text = stringResource(Res.string.intake_open_item, view.name),
-                    icon = BybbIconKind.NEXT,
-                    onClick = onOpenItem,
-                )
                 if (view.hasMark) {
                     TextAction(
                         text = unmarkLabel,
@@ -191,6 +222,30 @@ internal fun IntakeMarkSheet(
                 onDone = onTime,
             )
         }
+    }
+}
+
+@Composable
+private fun SheetIconButton(
+    icon: BybbIconKind,
+    description: String,
+    onClick: () -> Unit,
+) {
+    val colors = BybbTheme.colors
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        BybbIcon(
+            icon = icon,
+            contentDescription = null,
+            size = 24.dp,
+            color = colors.text,
+        )
     }
 }
 

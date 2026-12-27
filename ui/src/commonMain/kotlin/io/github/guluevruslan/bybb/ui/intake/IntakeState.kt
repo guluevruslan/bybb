@@ -270,9 +270,15 @@ class IntakeState(
         if (page == IntakePage.ADD) addQuery = text
     }
 
-    /** Opens the editor with a new or stored draft from the add page or an item page. */
+    /** Opens the editor with a new or stored draft from the add, day or item page. */
     fun openEditor(draft: IntakeDraft) {
-        if ((page != IntakePage.ADD && page !is IntakePage.ITEM) || editor != null) return
+        if (editor != null) return
+        val allowed = when (page) {
+            IntakePage.ADD, is IntakePage.ITEM -> true
+            IntakePage.DAY -> sheet == null
+            else -> false
+        }
+        if (!allowed) return
         editor = draft
         editorTimeId = null
         editorTimeError = false

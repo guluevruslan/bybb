@@ -295,6 +295,7 @@ class FoodStatsScreenshotTest {
             TestScreen.NORMAL,
             TestScreen.NORMAL_DARK,
             TestScreen.NARROW,
+            TestScreen.PHONE360,
             TestScreen.BIG_FONT,
         ),
     ) {

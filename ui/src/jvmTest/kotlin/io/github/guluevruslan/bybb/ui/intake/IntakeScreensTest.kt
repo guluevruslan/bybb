@@ -181,6 +181,7 @@ class IntakeScreensTest {
             TestScreen.NORMAL,
             TestScreen.NORMAL_DARK,
             TestScreen.NARROW,
+            TestScreen.PHONE360,
             TestScreen.BIG_FONT,
             TestScreen.LANDSCAPE,
         ),
@@ -188,6 +189,35 @@ class IntakeScreensTest {
         DayContent(
             items = dayItems(),
             records = dayRecords(),
+            stateFactory = {
+                IntakeState().apply {
+                    openSheet(
+                        itemId = "i1",
+                        day = today,
+                        time = LocalTime(8, 0),
+                        amount = "1",
+                        takenAt = LocalTime(8, 12),
+                    )
+                }
+            },
+        )
+    }
+
+    @Test
+    fun intakeSheetLongName() = screenshots(
+        name = "intake-sheet-long-name",
+        screens = listOf(TestScreen.PHONE360),
+    ) {
+        DayContent(
+            items = listOf(
+                item(
+                    id = "i1",
+                    name = "Омега-3 с витамином E и магнием",
+                    unit = DoseUnit.CAPSULE,
+                    meal = MealRelation.ANY,
+                    plans = listOf(plan(time = LocalTime(8, 0), amountMilli = 1000)),
+                ),
+            ),
             stateFactory = {
                 IntakeState().apply {
                     openSheet(

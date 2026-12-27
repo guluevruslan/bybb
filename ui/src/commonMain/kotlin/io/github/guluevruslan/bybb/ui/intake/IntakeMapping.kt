@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.ui.intake
 
 import io.github.guluevruslan.bybb.core.history.YearMonth
+import io.github.guluevruslan.bybb.core.intake.DayPhase
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
 import io.github.guluevruslan.bybb.core.intake.IntakeLine
@@ -10,6 +11,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.intakeDay
 import io.github.guluevruslan.bybb.core.intake.nextIntakeDay
+import io.github.guluevruslan.bybb.core.intake.phaseOn
 import io.github.guluevruslan.bybb.ui.food.FIRST_FOOD_DAY
 import io.github.guluevruslan.bybb.ui.food.dayTitle
 import kotlinx.datetime.DatePeriod
@@ -336,6 +338,8 @@ data class IntakeSheetView(
     val showTime: Boolean,
     val hasMark: Boolean,
     val skipAmountMilli: Int,
+    val canEdit: Boolean = true,
+    val canOpen: Boolean = true,
 )
 
 internal fun formatLongDate(day: LocalDate, language: String): String =
@@ -492,5 +496,7 @@ fun intakeSheetView(
         showTime = draft.day <= today,
         hasMark = hasMark,
         skipAmountMilli = skipAmount,
+        canEdit = item.phaseOn(today) !is DayPhase.Finished,
+        canOpen = true,
     )
 }

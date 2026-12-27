@@ -444,6 +444,14 @@ fun IntakeHost(
                             state.closeSheet()
                             state.openItem(itemId)
                         },
+                        onEditItem = {
+                            val itemId = sheet.itemId
+                            val current = items.firstOrNull { it.id == itemId }
+                            state.closeSheet()
+                            if (current != null) {
+                                state.openEditor(intakeDraftFromItem(current, today, language))
+                            }
+                        },
                     )
                 }
             }
@@ -542,6 +550,7 @@ fun IntakeHost(
                         previous is IntakePage.ITEM -> {
                             items.firstOrNull { it.id == draft.itemId }?.name ?: draft.name
                         }
+                        previous == IntakePage.DAY -> menuTitle
                         else -> menuTitle
                     }
                     if (state.editorReminders) {
