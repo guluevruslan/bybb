@@ -369,7 +369,8 @@ Proposed, to be confirmed on the mockups:
   app adds its own "Save to phone" item to the sheet. With no workouts in the period there is no button. The FitBot
   history is not imported (user's decision).
 - App lock is off by default: at every entry, or 5 minutes after leaving. It uses the fingerprint, face or phone code.
-  With the lock on, notifications on the phone's lock screen do not show names of exercises and programs.
+  With the lock on, notifications on the phone's lock screen do not show names of exercises and programs, and the picture in the list of
+  recent apps is hidden. The setting stays on the phone and is not part of a backup file. The lock hides the diary, it does not encrypt it.
 - Notifications are asked for with our own explanation when the first workout starts or the first reminder is switched on,
   then with the system request. A refusal is not repeated; they can be switched on in the settings. During rest a
   notification shows the time left with +10 s and continue; at the end it signals the next set; a reminder offers to start or
@@ -390,7 +391,9 @@ Proposed, to be confirmed on the mockups:
   scrolls when a row is dragged to its edge. For screen readers the handle has "move up" and "move down" actions. During
   a workout an exercise that already has sets cannot be removed. The remove icon is red.
 - The start time of the current workout can be corrected on the time wheels, but not into the future.
-- Units of weight: kilograms or pounds. The database always stores grams, only the display changes.
+- Units of weight: kilograms or pounds, one setting in the section App for workouts, my body and the calculator. The database always
+  stores grams, only input and display change; a typed number of pounds is always shown again exactly. Weight steps have their own round
+  presets in pounds. Food stays in grams, heights and girths in centimetres.
 - Backup screen. The first release has only the file. Later the system backup is only described: Android runs it by itself about once a day on Wi-Fi while the phone
   is idle, and an app cannot start it. The time shown is when our backup agent last ran. A file holds the whole diary. By
   default it is saved at once without a password, and the screen says that anyone who gets it can open it. A switch
@@ -408,8 +411,8 @@ Later: supersets, planned sets and reps, RPE, estimated one-rep maximum, weight 
 Workouts, Program, Workout in progress, Set logging, Workout summary, Exercise picker, Exercise card, New
 exercise, New program, Schedule, History, Settings.
 
-Settings open three sections, each on its own screen: Exercises (default rest, time added to a rest, default weight step, default preparation before the timer, units), Data (backup,
-export) and App (lock, notifications, language, theme).
+Settings open three sections, each on its own screen: Exercises (default rest, time added to a rest, default weight step, default preparation before the timer), Data (backup,
+export) and App (lock, notifications, language, units of weight, theme).
 
 ### Navigation
 
