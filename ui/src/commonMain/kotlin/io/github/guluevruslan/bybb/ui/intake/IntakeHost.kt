@@ -29,12 +29,12 @@ import io.github.guluevruslan.bybb.ui.generated.resources.intake_my_list
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_supplements
 import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
+import io.github.guluevruslan.bybb.ui.common.launchWrite
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -211,17 +211,11 @@ fun IntakeHost(
 
     fun runWrite(block: suspend () -> Unit) {
         if (!state.beginWrite()) return
-        scope.launch {
-            try {
-                block()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                onMessage(saveFailed)
-            } finally {
-                state.endWrite()
-            }
-        }
+        scope.launchWrite(
+            onFailed = { onMessage(saveFailed) },
+            onEnd = { state.endWrite() },
+            block = block,
+        )
     }
 
     fun toggleMark(row: IntakeRowView) {
@@ -361,7 +355,7 @@ fun IntakeHost(
         runWrite {
             source.deleteItem(target.id)
             state.finishItemDeleted(target.id)
-            if (fromCalendar) onBackToCalendar()
+            if (fromCalendar && scope.isActive) onBackToCalendar()
         }
     }
 
