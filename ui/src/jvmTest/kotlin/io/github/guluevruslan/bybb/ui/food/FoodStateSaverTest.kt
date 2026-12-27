@@ -387,13 +387,15 @@ class FoodStateSaverTest {
         val withWrongUnit = HashMap(saved).also { it["amount"] = wrongUnit }
         assertEquals(FoodUnitKind.GRAM, assertNotNull(FoodState.restore(withWrongUnit).amount).unitKind)
 
-        val own = HashMap(saved["own"] as Map<*, *>)
+        val ownDish = HashMap(saved["ownDish"] as Map<*, *>)
+        val dishParts = ownDish["parts"] as List<*>
         val badParts = listOf(
-            HashMap((own["parts"] as List<*>).first() as Map<*, *>).also { it["kcal"] = -1 },
+            HashMap(dishParts.first() as Map<*, *>).also { it["kcal"] = -1 },
+            HashMap(dishParts.last() as Map<*, *>),
         )
-        own["parts"] = badParts
-        val withBadPart = HashMap(saved).also { it["own"] = own }
-        assertTrue(assertNotNull(FoodState.restore(withBadPart).own).parts.isEmpty())
+        ownDish["parts"] = badParts
+        val withBadPart = HashMap(saved).also { it["ownDish"] = ownDish }
+        assertTrue(assertNotNull(FoodState.restore(withBadPart).ownDish).parts.isEmpty())
 
         val ownBroken = HashMap(saved["own"] as Map<*, *>)
         val original = HashMap(ownBroken["original"] as Map<*, *>).also { it.remove("name") }
