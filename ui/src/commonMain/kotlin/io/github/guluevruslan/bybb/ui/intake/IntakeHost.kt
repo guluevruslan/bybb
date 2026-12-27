@@ -330,24 +330,11 @@ fun IntakeHost(
     fun saveEditor() {
         val draft = state.editor ?: return
         if (!draft.canSave) return
-        if (!state.beginWrite()) return
         val stored = draft.itemId?.let { id -> items.firstOrNull { it.id == id } }
-        val item = runCatching { toItem(draft, stored, today) }.getOrNull()
-        if (item == null) {
-            state.endWrite()
-            return
-        }
-        scope.launch {
-            try {
-                source.saveItem(item)
-                state.finishEditor()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                onMessage(saveFailed)
-            } finally {
-                state.endWrite()
-            }
+        val item = runCatching { toItem(draft, stored, today) }.getOrNull() ?: return
+        runWrite {
+            source.saveItem(item)
+            state.finishEditor()
         }
     }
 
