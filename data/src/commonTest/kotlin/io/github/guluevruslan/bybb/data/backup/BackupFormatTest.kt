@@ -232,6 +232,21 @@ class BackupFormatTest {
     }
 
     @Test
+    fun unknownFlagBitIsTooNewNotDamaged() {
+        val plain = BackupFormat.encode(42, payload, null, crypto)
+        plain[5] = 2
+        assertEquals(BackupFormat.DecodeResult.TooNew, decode(plain))
+
+        val other = BackupFormat.encode(42, payload, null, crypto)
+        other[5] = 0x80.toByte()
+        assertEquals(BackupFormat.DecodeResult.TooNew, decode(other))
+
+        val encrypted = BackupFormat.encode(42, payload, "secret1", crypto)
+        encrypted[5] = (BackupFormat.FLAG_ENCRYPTED or 2).toByte()
+        assertEquals(BackupFormat.DecodeResult.TooNew, decode(encrypted, "secret1"))
+    }
+
+    @Test
     fun tooShortPasswordIsRejectedOnEncode() {
         var failed = false
         try {

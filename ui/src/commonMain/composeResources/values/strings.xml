@@ -188,6 +188,7 @@
     <string name="delete_program_note">Past workouts stay in the history.</string>
     <string name="delete_confirm">Delete</string>
     <string name="menu_finished_workout_title">%1$s, %2$s</string>
+    <string name="unknown_exercise">Unknown exercise</string>
     <string name="delete_workout">Delete workout</string>
     <string name="delete_workout_question">Delete the workout?</string>
     <string name="delete_workout_note">It will disappear from the history and statistics.</string>

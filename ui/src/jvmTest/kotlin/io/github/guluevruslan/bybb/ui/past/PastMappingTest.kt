@@ -121,7 +121,7 @@ class PastMappingTest {
         assertEquals("Длительность", state.durationTitle)
         assertEquals("61 минута", state.durationText)
         assertEquals(
-            listOf("i-row", "i-pullup", "i-yoga", "i-stretch"),
+            listOf("i-row", "i-pullup", "i-yoga", "i-stretch", "i-missing"),
             state.items.map { it.itemId },
         )
         val row = state.items[0]
@@ -169,6 +169,47 @@ class PastMappingTest {
         assertTrue(stretch.addSet)
         assertEquals("Время", stretch.addText)
         assertEquals("Растяжка: добавить время", stretch.addDescription)
+
+        val unknown = state.items[4]
+        assertEquals("Неизвестное упражнение", unknown.name)
+        assertEquals("missing", unknown.exerciseId)
+        assertFalse(unknown.activity)
+        assertFalse(unknown.addSet)
+        assertEquals(listOf("10×5"), unknown.sets.map { it.text })
+        assertEquals(listOf(""), unknown.sets.map { it.description })
+    }
+
+    @Test
+    fun unknownExerciseKindFollowsItsSets() {
+        val onlyUnknown = finished(
+            listOf(
+                item("i-weight", "missing-weight", listOf(set("sw", weightGrams = 60_000, reps = 8))),
+                item("i-reps", "missing-reps", listOf(set("sr", reps = 12))),
+                item("i-time", "missing-time", listOf(set("st", seconds = 45))),
+                item("i-dist", "missing-dist", listOf(set("sd", meters = 500, seconds = 130))),
+                item("i-empty", "missing-empty"),
+            ),
+        )
+        val state = collect {
+            editPastState(onlyUnknown, library, language = "ru", today = today)
+        }
+        assertEquals(
+            listOf(
+                "60×8",
+                "12",
+                "0:45",
+                "500 м за 2:10",
+            ),
+            state.items.take(4).map { row -> row.sets.single().text },
+        )
+        assertEquals(
+            listOf("Неизвестное упражнение"),
+            state.items.map { it.name }.distinct(),
+        )
+        assertTrue(state.items.all { !it.activity })
+        assertTrue(state.items.all { !it.addSet })
+        assertTrue(state.items.all { row -> row.sets.all { it.description.isEmpty() } })
+        assertTrue(state.items.last().sets.isEmpty())
     }
 
     @Test

@@ -661,6 +661,29 @@ class BackupRepositoryTest {
     }
 
     @Test
+    fun snapshotUserVersionBelowOneIsDamaged() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val db = openDatabase()
+        try {
+            seedAllTables(db)
+            val before = dumpAllTables(db)
+            val repo = repository(db, dispatcher)
+            val plain = repo.create(null)
+            val decoded = assertIs<BackupFormat.DecodeResult.Decoded>(
+                BackupFormat.decode(plain, null, crypto),
+            )
+            val zeroVersion = decoded.payload.copyOf()
+            zeroVersion.writeInt(60, 0)
+            val zeroSnapshot = BackupFormat.encode(now, zeroVersion, null, crypto)
+            assertEquals(BackupOpen.Damaged, repo.open(zeroSnapshot, null))
+            assertEquals(before, dumpAllTables(db))
+            assertTrue(files.list().isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun higherFormatVersionAndHigherUserVersionAreTooNew() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val db = openDatabase()
@@ -675,6 +698,8 @@ class BackupRepositoryTest {
             val futureEncrypted = encrypted.copyOf().also { it[4] = 2 }
             assertEquals(BackupOpen.TooNew, repo.open(futurePlain, null))
             assertEquals(BackupOpen.TooNew, repo.open(futureEncrypted, "secret1"))
+            val futureFlag = plain.copyOf().also { it[5] = 2 }
+            assertEquals(BackupOpen.TooNew, repo.open(futureFlag, null))
             assertEquals(before, dumpAllTables(db))
             assertTrue(files.list().isEmpty())
 

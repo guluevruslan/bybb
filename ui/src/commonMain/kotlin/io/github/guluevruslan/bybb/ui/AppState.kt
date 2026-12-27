@@ -1825,7 +1825,7 @@ class AppState internal constructor(
                 val screens = (values[0] as String)
                     .split(",")
                     .filter { it.isNotEmpty() }
-                    .map(AppScreen::valueOf)
+                    .mapNotNull { name -> storedEnum<AppScreen>(name) }
                     .ifEmpty { listOf(AppScreen.Home) }
                 val ids = values[8] as List<*>
                 val kinds = values[9] as List<*>
@@ -1841,7 +1841,7 @@ class AppState internal constructor(
                 val items = ids.indices.map { index ->
                     ItemDraft(
                         exerciseId = ids[index] as String,
-                        kind = ItemKind.valueOf(kinds[index] as String),
+                        kind = storedEnum<ItemKind>(kinds[index] as String) ?: ItemKind.WEIGHT,
                         restSeconds = rests[index] as Int,
                         stepGrams = steps[index] as Int,
                         ownStep = if (ownPresent[index] as Boolean) owns[index] as String else null,
@@ -1856,7 +1856,7 @@ class AppState internal constructor(
                 val sheet = if (hasSheet) {
                     ItemDraft(
                         exerciseId = values[17] as String,
-                        kind = ItemKind.valueOf(values[18] as String),
+                        kind = storedEnum<ItemKind>(values[18] as String) ?: ItemKind.WEIGHT,
                         restSeconds = values[19] as Int,
                         stepGrams = values[20] as Int,
                         ownStep = if (values[21] as Boolean) values[22] as String else null,
@@ -2044,17 +2044,17 @@ class AppState internal constructor(
                         }
                     },
                     query = values[5] as String,
-                    section = CatalogSection.valueOf(values[6] as String),
-                    group = PickerGroup.valueOf(values[7] as String),
+                    section = storedEnum<CatalogSection>(values[6] as String) ?: CatalogSection.EXERCISE,
+                    group = storedEnum<PickerGroup>(values[7] as String) ?: PickerGroup.ALL,
                     items = items,
                     sheet = sheet,
                     programId = savedProgramId.ifEmpty { null },
-                    menu = ProgramMenu.valueOf(values[26] as String),
+                    menu = storedEnum<ProgramMenu>(values[26] as String) ?: ProgramMenu.NONE,
                     sheetIsNew = values[27] as Boolean,
                     schedule = draftAt(values, 28),
                     scheduleEdit = draftAt(values, 41),
                     scheduleSheet = ScheduleSheetState(
-                        sheet = ScheduleSheet.valueOf(values[54] as String),
+                        sheet = storedEnum<ScheduleSheet>(values[54] as String) ?: ScheduleSheet.NONE,
                         timeDay = (values[55] as Int).let { index ->
                             if (index < 0) null else weekDays[index]
                         },
@@ -2067,8 +2067,8 @@ class AppState internal constructor(
                         activity = values[60] as Boolean,
                         name = values[61] as String,
                         move = (values[62] as String).ifEmpty { null },
-                        group = (values[63] as String).ifEmpty { null }?.let(MuscleGroup::valueOf),
-                        kind = SetKind.valueOf(values[64] as String),
+                        group = (values[63] as String).ifEmpty { null }?.let { storedEnum<MuscleGroup>(it) },
+                        kind = storedEnum<SetKind>(values[64] as String) ?: SetKind.WEIGHT_REPS,
                         color = ProgramColor(values[65] as Int),
                     ),
                     ownId = values[66] as Int,
@@ -2282,11 +2282,12 @@ class AppState internal constructor(
             }
             return LogDraft(
                 itemId = values[start + 1] as String,
-                kind = SetKind.valueOf(values[start + 2] as String),
+                kind = storedEnum<SetKind>(values[start + 2] as String) ?: SetKind.WEIGHT_REPS,
                 weightStepGrams = (values[start + 3] as Int).takeIf { it >= 0 },
                 values = setValuesAt(values, start + 4),
                 warmUp = values[start + 8] as Boolean,
-                field = (values[start + 9] as String).ifEmpty { null }?.let(LogField::valueOf),
+                field = (values[start + 9] as String).ifEmpty { null }
+                    ?.let { storedEnum<LogField>(it) },
                 input = null,
                 correction = correction,
             )
@@ -2328,7 +2329,7 @@ class AppState internal constructor(
                 weekDays[minuteDays[index] as Int] to (minuteValues[index] as Int)
             }
             return ScheduleDraft(
-                mode = ScheduleMode.valueOf(values[start] as String),
+                mode = storedEnum<ScheduleMode>(values[start] as String) ?: ScheduleMode.NONE,
                 days = days.map { weekDays[it as Int] }.toSet(),
                 everyDays = values[start + 2] as Int,
                 dates = dates.map { it as Int }.toSet(),
@@ -2336,7 +2337,7 @@ class AppState internal constructor(
                 minutes = values[start + 5] as Int,
                 perDay = values[start + 6] as Boolean,
                 dayMinutes = dayMinutes,
-                reminder = ReminderChoice.valueOf(values[start + 9] as String),
+                reminder = storedEnum<ReminderChoice>(values[start + 9] as String) ?: ReminderChoice.OFF,
                 ownLead = values[start + 10] as Int,
                 ownTime = values[start + 11] as Int,
             )
@@ -2346,3 +2347,7 @@ class AppState internal constructor(
 
 @Composable
 fun rememberAppState(): AppState = rememberSaveable(saver = AppState.Saver) { AppState() }
+
+/** An enum read from saved state; an unknown or old name gives null instead of throwing. */
+private inline fun <reified T : Enum<T>> storedEnum(name: String): T? =
+    enumValues<T>().firstOrNull { it.name == name }

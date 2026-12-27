@@ -342,6 +342,19 @@ class ItemMappingTest {
         assertEquals(emptyList<ProgramItem>(), items.without("row").without("squat"))
     }
 
+    @Test
+    fun unknownDraftRoundTripsAndKeepsStoredSettings() {
+        val stored = ProgramItem("id-ghost", "missing-a", 30, 1234, 15, 20)
+        val draft = stored.toDraftOrUnknown(library, ',')
+        assertEquals("missing-a", draft.exerciseId)
+        assertEquals(ItemKind.WEIGHT, draft.kind)
+        assertEquals(listOf(stored), listOf(stored).withDrafts(listOf(draft), library))
+        assertEquals(
+            listOf(stored),
+            listOf(stored).withDrafts(listOf(draft.copy(restSeconds = 999)), library),
+        )
+    }
+
     private val own = CatalogExercise(
         id = "own:1",
         section = CatalogSection.EXERCISE,

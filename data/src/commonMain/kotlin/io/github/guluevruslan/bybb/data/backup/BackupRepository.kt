@@ -115,6 +115,7 @@ class BackupRepository(
         try {
             files.write(path, decoded.payload)
             val snapshotVersion = readSnapshotVersion(path) ?: return BackupOpen.Damaged
+            if (snapshotVersion < 1L) return BackupOpen.Damaged
             if (snapshotVersion > currentDatabaseVersion()) return BackupOpen.TooNew
             val snapshotDb = try {
                 openSnapshot(path)

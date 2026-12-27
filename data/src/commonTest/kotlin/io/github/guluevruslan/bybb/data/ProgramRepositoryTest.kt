@@ -275,23 +275,23 @@ class ProgramRepositoryTest {
             val dao = db.programDao()
             val repository = ProgramRepository(db)
             val broken = listOf(
-                ProgramEntity(id = "weekly-no-days", name = "A", color = 1, position = 0, repeatKind = RepeatKind.WEEKLY),
-                ProgramEntity(id = "monthly-no-days", name = "B", color = 1, position = 1, repeatKind = RepeatKind.MONTHLY),
-                ProgramEntity(id = "every-no-count", name = "C", color = 1, position = 2, repeatKind = RepeatKind.EVERY_DAYS),
+                ProgramEntity(id = "weekly-no-days", name = "A", color = 1, position = 0, repeatKindText = "WEEKLY"),
+                ProgramEntity(id = "monthly-no-days", name = "B", color = 1, position = 1, repeatKindText = "MONTHLY"),
+                ProgramEntity(id = "every-no-count", name = "C", color = 1, position = 2, repeatKindText = "EVERY_DAYS"),
                 ProgramEntity(
                     id = "weekly-mixed-time",
                     name = "D",
                     color = 1,
                     position = 3,
-                    repeatKind = RepeatKind.WEEKLY,
+                    repeatKindText = "WEEKLY",
                 ),
                 ProgramEntity(
                     id = "before-day-only",
                     name = "E",
                     color = 1,
                     position = 4,
-                    repeatKind = RepeatKind.MONTHLY,
-                    reminderKind = ReminderKind.BEFORE,
+                    repeatKindText = "MONTHLY",
+                    reminderKindText = "BEFORE",
                     reminderBeforeMinutes = 30,
                 ),
                 ProgramEntity(
@@ -299,9 +299,9 @@ class ProgramRepositoryTest {
                     name = "F",
                     color = 1,
                     position = 5,
-                    repeatKind = RepeatKind.EVERY_DAYS,
+                    repeatKindText = "EVERY_DAYS",
                     everyDays = 2,
-                    reminderKind = ReminderKind.AT,
+                    reminderKindText = "AT",
                 ),
             )
             broken.forEach { dao.insert(it) }

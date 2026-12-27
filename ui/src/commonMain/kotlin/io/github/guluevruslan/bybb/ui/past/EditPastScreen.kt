@@ -287,6 +287,7 @@ private fun PastSetButtonView(
     val shape = RoundedCornerShape(14.dp)
     val background = if (button.warmUp) colors.background else colors.field
     val border = if (button.warmUp) colors.line else colors.field
+    val editable = button.description.isNotEmpty()
     Box(
         modifier = Modifier
             .heightIn(min = 46.dp)
@@ -294,8 +295,15 @@ private fun PastSetButtonView(
             .clip(shape)
             .background(background)
             .border(2.dp, border, shape)
-            .semantics { contentDescription = button.description }
-            .clickable(role = Role.Button, onClick = onClick)
+            .then(
+                if (editable) {
+                    Modifier
+                        .semantics { contentDescription = button.description }
+                        .clickable(role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = 11.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {

@@ -3,6 +3,7 @@ package io.github.guluevruslan.bybb.ui
 import androidx.compose.runtime.saveable.SaverScope
 import io.github.guluevruslan.bybb.core.catalog.Catalog
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
+import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
@@ -10,10 +11,13 @@ import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.data.LastResult
+import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
+import io.github.guluevruslan.bybb.ui.item.toDraftOrUnknown
+import io.github.guluevruslan.bybb.ui.item.withDrafts
 import io.github.guluevruslan.bybb.ui.log.LogField
 import io.github.guluevruslan.bybb.ui.own.OwnDraft
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
@@ -2420,6 +2424,26 @@ class AppStateTest {
         assertNull(restored.repeatProgramId)
         assertEquals(AppScreen.Home, restored.screen)
         assertFalse(restored.canGoBack)
+    }
+
+    @Test
+    fun unknownProgramDraftSurvivesRestoreAndKeepsStoredItem() {
+        val stored = ProgramItem("id-ghost", "missing-a", 30, 1234, 15, 20)
+        val state = AppState()
+        state.openProgram("p1")
+        state.openEditProgram(
+            "Push",
+            ProgramColor.MAIN[1],
+            listOf(stored.toDraftOrUnknown(ExerciseLibrary(), ',')),
+        )
+
+        val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
+        val draft = restored.items.single()
+        assertEquals("missing-a", draft.exerciseId)
+        assertEquals(
+            listOf(stored),
+            listOf(stored).withDrafts(listOf(draft), ExerciseLibrary()),
+        )
     }
 
     private fun entry(id: String): CatalogExercise = requireNotNull(Catalog.byId(id))

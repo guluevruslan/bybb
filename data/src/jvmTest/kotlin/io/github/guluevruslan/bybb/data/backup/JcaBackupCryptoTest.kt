@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -58,6 +59,25 @@ class JcaBackupCryptoTest {
         assertEquals(16, second.size)
         assertFalse(first.contentEquals(second))
         assertTrue(first.any { it.toInt() != 0 } || second.any { it.toInt() != 0 })
+    }
+
+    @Test
+    fun nfcPasswordsInBothFormsOpenTheSameFile() {
+        val precomposed = "secret\u0439"
+        val decomposed = "secret\u0438\u0306"
+        val salt = "salt".encodeToByteArray()
+        assertContentEquals(
+            crypto.deriveKey(precomposed, salt, 1),
+            crypto.deriveKey(decomposed, salt, 1),
+        )
+
+        val payload = "payload".encodeToByteArray()
+        val encoded = BackupFormat.encode(42, payload, decomposed, crypto, BackupFormat.MIN_ITERATIONS)
+        val decoded = assertIs<BackupFormat.DecodeResult.Decoded>(
+            BackupFormat.decode(encoded, precomposed, crypto),
+        )
+        assertEquals(42L, decoded.createdAt)
+        assertContentEquals(payload, decoded.payload)
     }
 
     private fun ByteArray.toHex(): String =

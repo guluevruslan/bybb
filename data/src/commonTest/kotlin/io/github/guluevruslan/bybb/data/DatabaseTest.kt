@@ -77,9 +77,9 @@ class DatabaseTest {
             val exercise = ExerciseEntity(
                 id = "e1",
                 name = "Bench press",
-                section = CatalogSection.EXERCISE,
-                muscleGroup = MuscleGroup.CHEST,
-                kind = SetKind.WEIGHT_REPS,
+                sectionText = CatalogSection.EXERCISE.name,
+                muscleGroupText = MuscleGroup.CHEST.name,
+                kindText = SetKind.WEIGHT_REPS.name,
                 figure = "bench",
                 color = 0x1F3FD6,
                 archived = false,

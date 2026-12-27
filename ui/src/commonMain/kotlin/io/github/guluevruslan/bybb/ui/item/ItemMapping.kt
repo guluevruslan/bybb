@@ -73,6 +73,22 @@ fun ProgramItem.toDraft(
     )
 }
 
+/** The draft of a stored item; an id unknown to the library keeps its stored item untouched on save. */
+fun ProgramItem.toDraftOrUnknown(
+    library: ExerciseLibrary,
+    decimalSeparator: Char,
+    unit: WeightUnit = WeightUnit.KG,
+): ItemDraft = toDraft(library, decimalSeparator, unit) ?: ItemDraft(
+    exerciseId = exerciseId,
+    kind = ItemKind.WEIGHT,
+    restSeconds = restSeconds ?: AppSettings.DEFAULT_REST_SECONDS,
+    stepGrams = AppSettings.DEFAULT_WEIGHT_STEP_GRAMS,
+    prepSeconds = prepSeconds ?: AppSettings.DEFAULT_PREP_SECONDS,
+    minutes = plannedMinutes ?: 30,
+    unit = unit,
+    storedStepGrams = weightStepGrams,
+)
+
 fun List<ProgramItem>.withDraft(draft: ItemDraft): List<ProgramItem> {
     val index = indexOfFirst { it.exerciseId == draft.exerciseId }
     val item = draft.toProgramItem()
@@ -85,11 +101,18 @@ fun List<ProgramItem>.withDraft(draft: ItemDraft): List<ProgramItem> {
 
 fun List<ProgramItem>.withDrafts(drafts: List<ItemDraft>, library: ExerciseLibrary): List<ProgramItem> {
     val ids = mutableMapOf<String, String>()
+    val storedById = mutableMapOf<String, ProgramItem>()
     forEach { item ->
         if (item.exerciseId !in ids) ids[item.exerciseId] = item.id
+        if (item.exerciseId !in storedById) storedById[item.exerciseId] = item
     }
     val known = drafts.map { draft ->
-        draft.toProgramItem().copy(id = ids[draft.exerciseId] ?: "")
+        val stored = storedById[draft.exerciseId]
+        if (library.byId(draft.exerciseId) == null && stored != null) {
+            stored.copy(id = ids[draft.exerciseId] ?: stored.id)
+        } else {
+            draft.toProgramItem().copy(id = ids[draft.exerciseId] ?: "")
+        }
     }
     val draftIds = drafts.map { it.exerciseId }.toSet()
     val unknown = filter { it.exerciseId !in draftIds && library.byId(it.exerciseId) == null }
