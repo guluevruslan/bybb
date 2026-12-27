@@ -949,6 +949,9 @@
     <string name="notify_now_once">Сейчас: один раз</string>
     <string name="notify_now_repeat">Сейчас: каждые %1$s</string>
     <string name="notify_repeats_stop">Повторы остановит «Принято», «Пропустить» или следующий приём.</string>
+    <string name="notify_exact_time">Точно по времени</string>
+    <string name="notify_exact_time_sub">Без этого Android может задержать напоминание на несколько минут или дольше.</string>
+    <string name="notify_exact_time_permission">Нужно разрешение «Будильники и напоминания» в настройках телефона.</string>
     <string name="notify_quiet_night">Не беспокоить ночью</string>
     <string name="notify_quiet_night_sub">С 23:00 до 08:00</string>
     <string name="notify_show_name">Показывать название</string>

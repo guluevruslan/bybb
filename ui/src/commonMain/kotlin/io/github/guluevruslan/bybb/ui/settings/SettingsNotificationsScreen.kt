@@ -36,6 +36,7 @@ import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.CardAction
+import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_supplements
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_collapsed
@@ -43,11 +44,15 @@ import io.github.guluevruslan.bybb.ui.generated.resources.notify_course
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_course_sub
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_during_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_during_workout_sub
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_exact_time
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_exact_time_permission
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_exact_time_sub
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_expanded
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_group_all
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_group_count
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_group_off
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_off_in_phone
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_open_settings
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_repeats_stop
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_sound
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_sound_sub
@@ -78,6 +83,9 @@ fun SettingsNotificationsScreen(
     onTakeOn: (Boolean) -> Unit,
     onCourse: (Boolean) -> Unit,
     onMode: (ReminderMode) -> Unit,
+    exactAlarmsAllowed: Boolean,
+    onExactTime: (Boolean) -> Unit,
+    onExactAlarmSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     SettingsScaffold(
@@ -158,6 +166,32 @@ fun SettingsNotificationsScreen(
                         style = bodyStyle(14, FontWeight.W400, 19f),
                         color = BybbTheme.colors.secondaryText,
                     )
+                }
+            }
+            if (notifications.takeOnEffective) {
+                NotificationSwitchRow(
+                    title = stringResource(Res.string.notify_exact_time),
+                    subtitle = stringResource(Res.string.notify_exact_time_sub),
+                    checked = notifications.exactTime,
+                    enabled = true,
+                    onCheckedChange = onExactTime,
+                )
+                if (notifications.exactTime && !exactAlarmsAllowed) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.notify_exact_time_permission),
+                            style = bodyStyle(14, FontWeight.W400, 19f),
+                            color = BybbTheme.colors.secondaryText,
+                        )
+                        TextAction(
+                            text = stringResource(Res.string.notify_open_settings),
+                            icon = BybbIconKind.GEAR,
+                            onClick = onExactAlarmSettings,
+                        )
+                    }
                 }
             }
             NotificationSwitchRow(

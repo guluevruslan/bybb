@@ -18,6 +18,7 @@ class NotificationSettingsTest {
         assertTrue(settings.takeOn)
         assertEquals(ReminderMode.Once, settings.mode)
         assertTrue(settings.course)
+        assertFalse(settings.exactTime)
         assertFalse(settings.workoutRemindersOn)
         assertFalse(settings.duringWorkoutOn)
         assertFalse(settings.takeOnEffective)

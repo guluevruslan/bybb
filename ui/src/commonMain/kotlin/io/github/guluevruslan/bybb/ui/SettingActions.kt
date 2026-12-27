@@ -21,6 +21,7 @@ interface SettingActions {
     suspend fun setIntakeRemindersOn(on: Boolean)
     suspend fun setIntakeReminderMode(mode: ReminderMode)
     suspend fun setCourseNoticesOn(on: Boolean)
+    suspend fun setIntakeExactTime(on: Boolean)
 }
 
 /** The default actions for previews and tests: writes do nothing. */
@@ -52,4 +53,6 @@ object NoSettingActions : SettingActions {
     override suspend fun setIntakeReminderMode(mode: ReminderMode) = Unit
 
     override suspend fun setCourseNoticesOn(on: Boolean) = Unit
+
+    override suspend fun setIntakeExactTime(on: Boolean) = Unit
 }

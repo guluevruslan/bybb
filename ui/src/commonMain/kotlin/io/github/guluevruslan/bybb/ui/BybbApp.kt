@@ -267,6 +267,8 @@ fun BybbApp(
     notificationsEnabled: Boolean = false,
     onNotificationSettings: () -> Unit = {},
     onSystemNotificationSettings: () -> Unit = {},
+    exactAlarmsAllowed: Boolean = true,
+    onExactAlarmSettings: () -> Unit = {},
     now: () -> Instant,
     onTimerGoal: () -> Unit = {},
     onKeepScreenOn: (Boolean) -> Unit = {},
@@ -999,7 +1001,11 @@ fun BybbApp(
             }
         }
 
-        fun writeNotification(next: NotificationSettings, write: suspend () -> Unit) {
+        fun writeNotification(
+            next: NotificationSettings,
+            onSuccess: () -> Unit = {},
+            write: suspend () -> Unit,
+        ) {
             if (notificationsBusy) return
             notificationsBusy = true
             notificationShownState.value = next
@@ -1010,6 +1016,7 @@ fun BybbApp(
                             write()
                         }
                     }
+                    onSuccess()
                 } catch (error: CancellationException) {
                     notificationShownState.value = notificationConfirmedState.value
                     throw error
@@ -1047,12 +1054,22 @@ fun BybbApp(
             if (before.mode != next.mode) {
                 settingActions.setIntakeReminderMode(next.mode)
             }
+            if (before.exactTime != next.exactTime) {
+                settingActions.setIntakeExactTime(next.exactTime)
+            }
         }
 
+        val currentOnExactAlarmSettings by rememberUpdatedState(onExactAlarmSettings)
         fun notificationsChange(next: NotificationSettings) {
             val before = notificationShownState.value
             if (next == before) return
-            writeNotification(next) { writeNotificationDiff(before, next) }
+            val askExactAlarmPermission = next.exactTime && !before.exactTime && !exactAlarmsAllowed
+            writeNotification(
+                next = next,
+                onSuccess = {
+                    if (askExactAlarmPermission) currentOnExactAlarmSettings()
+                },
+            ) { writeNotificationDiff(before, next) }
         }
 
         val pendingNotificationsAnswer = state.notificationsAnswer
@@ -1695,6 +1712,8 @@ fun BybbApp(
                             shownNotifications = shownNotifications,
                             onNotificationSettings = onNotificationSettings,
                             onSystemNotificationSettings = onSystemNotificationSettings,
+                            exactAlarmsAllowed = exactAlarmsAllowed,
+                            onExactAlarmSettings = onExactAlarmSettings,
                             onChange = { next -> notificationsChange(next) },
                             onMode = { mode ->
                                 when (mode) {

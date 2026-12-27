@@ -188,6 +188,9 @@ class SettingsAppTest {
 
         override suspend fun setCourseNoticesOn(on: Boolean) =
             recordNotification("intake_course:$on") { it.copy(course = on) }
+
+        override suspend fun setIntakeExactTime(on: Boolean) =
+            recordNotification("intake_exact_time:$on") { it.copy(exactTime = on) }
     }
 
     private class FakeProgramActions : ProgramActions {
@@ -446,6 +449,8 @@ class SettingsAppTest {
         language: LanguageChoice = LanguageChoice.SYSTEM,
         notificationsEnabled: () -> Boolean = { false },
         onNotificationSettings: () -> Unit = {},
+        exactAlarmsAllowed: () -> Boolean = { true },
+        onExactAlarmSettings: () -> Unit = {},
         askNotifications: Boolean = false,
     ): Harness {
         val actions = settingActions ?: FakeSettingActions(settingsFlow, notificationsFlow)
@@ -465,6 +470,8 @@ class SettingsAppTest {
                 language = language,
                 notificationsEnabled = notificationsEnabled(),
                 onNotificationSettings = onNotificationSettings,
+                exactAlarmsAllowed = exactAlarmsAllowed(),
+                onExactAlarmSettings = onExactAlarmSettings,
                 askNotifications = askNotifications,
                 workout = workoutActions.workoutFlow,
                 exerciseNotes = workoutActions.notesFlow,
@@ -1365,6 +1372,80 @@ class SettingsAppTest {
             val written = h.settingActions.calls.drop(before)
             assertEquals(listOf("intake_reminder_mode:75"), written)
             assertTrue(h.scene.nodes().any { it.text() == "1 ч 15 мин" })
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun exactTimeSwitchSavesFirstThenOpensSettingsWhenPermissionMissing() = withLocale(ru) {
+        val notificationsFlow = MutableStateFlow(
+            NotificationSettings(workouts = true, intakes = true),
+        )
+        var opened = 0
+        val h = openHarness(
+            notificationsFlow = notificationsFlow,
+            exactAlarmsAllowed = { false },
+            onExactAlarmSettings = { opened += 1 },
+        )
+        try {
+            openNotifications(h)
+            h.clickRow("БАДы и витамины")
+            h.settle()
+            val hint = "Нужно разрешение «Будильники и напоминания» в настройках телефона."
+            assertTrue(h.scene.nodes().none { it.text() == hint })
+            assertTrue(
+                h.scene.nodes().any {
+                    it.text() == "Точно по времени Без этого Android может задержать " +
+                        "напоминание на несколько минут или дольше."
+                },
+            )
+
+            val gate = CompletableDeferred<Unit>()
+            h.settingActions.gate = gate
+            h.clickRow("Точно по времени")
+            h.waitUntil { "intake_exact_time:true" in h.settingActions.calls }
+            h.settle()
+            assertEquals(0, opened)
+            gate.complete(Unit)
+            h.waitUntil { opened == 1 }
+            h.settle()
+            assertTrue(h.scene.nodes().any { it.text() == hint })
+
+            h.clickText("Открыть настройки")
+            h.settle()
+            assertEquals(2, opened)
+        } finally {
+            h.scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun exactTimeFailedSaveOpensNothingAndSwitchIsHiddenWithTakeOff() = withLocale(ru) {
+        val notificationsFlow = MutableStateFlow(
+            NotificationSettings(workouts = true, intakes = true, takeOn = false),
+        )
+        var opened = 0
+        val h = openHarness(
+            notificationsFlow = notificationsFlow,
+            exactAlarmsAllowed = { false },
+            onExactAlarmSettings = { opened += 1 },
+        )
+        try {
+            openNotifications(h)
+            h.clickRow("БАДы и витамины")
+            h.settle()
+            assertTrue(h.scene.nodes().none { it.text().startsWith("Точно по времени") })
+
+            notificationsFlow.value = notificationsFlow.value.copy(takeOn = true)
+            h.settle()
+            h.settingActions.failNext = 1
+            h.clickRow("Точно по времени")
+            h.waitUntil { "intake_exact_time:true" in h.settingActions.calls }
+            h.settle()
+            assertEquals(0, opened)
+            assertFalse(notificationsFlow.value.exactTime)
+            assertTrue(h.scene.nodes().any { it.text() == "Не удалось сохранить изменения" })
         } finally {
             h.scene.closeFrames()
         }

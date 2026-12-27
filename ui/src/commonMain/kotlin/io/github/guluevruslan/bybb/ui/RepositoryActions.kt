@@ -305,6 +305,10 @@ class RepositorySettingActions(
         settings.setCourseNoticesOn(on)
     }
 
+    override suspend fun setIntakeExactTime(on: Boolean) {
+        settings.setIntakeExactTime(on)
+    }
+
     override suspend fun setTheme(theme: ThemeChoice) {
         settings.setTheme(theme)
         onTheme(theme)
