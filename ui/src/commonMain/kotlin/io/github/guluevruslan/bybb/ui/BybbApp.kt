@@ -99,6 +99,7 @@ import io.github.guluevruslan.bybb.ui.body.NoBodyActions
 import io.github.guluevruslan.bybb.ui.common.BusyFlag
 import io.github.guluevruslan.bybb.ui.common.WriteRunner
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
+import io.github.guluevruslan.bybb.ui.common.settleWait
 import io.github.guluevruslan.bybb.ui.components.InfoSheet
 import io.github.guluevruslan.bybb.ui.components.TextSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheet
@@ -1161,13 +1162,7 @@ fun BybbApp(
             scope.launch {
                 try {
                     while (true) {
-                        var start: Long? = null
-                        var elapsed = false
-                        while (!elapsed) {
-                            val frame = withFrameNanos { it }
-                            if (start == null) start = frame
-                            if (frame - start >= 300_000_000L) elapsed = true
-                        }
+                        settleWait(300_000_000L)
                         val next = intervalPending ?: break
                         intervalPending = null
                         try {
