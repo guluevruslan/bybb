@@ -919,6 +919,9 @@
     <string name="notify_now_once">Now: once</string>
     <string name="notify_now_repeat">Now: every %1$s</string>
     <string name="notify_repeats_stop">Taken, Skip or the next intake stops the repeats.</string>
+    <string name="notify_exact_time">On time</string>
+    <string name="notify_exact_time_sub">Without this Android may delay a reminder by minutes or more.</string>
+    <string name="notify_exact_time_permission">Allow &quot;Alarms &amp; reminders&quot; in the phone settings.</string>
     <string name="notify_quiet_night">Quiet at night</string>
     <string name="notify_quiet_night_sub">From 23:00 to 08:00</string>
     <string name="notify_show_name">Show the name</string>

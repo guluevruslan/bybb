@@ -5,6 +5,7 @@ import android.app.UiModeManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -29,6 +30,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import io.github.guluevruslan.bybb.app.backup.AndroidBackupActions
 import io.github.guluevruslan.bybb.app.lock.AndroidLock
+import io.github.guluevruslan.bybb.app.reminder.ExactAlarms
 import io.github.guluevruslan.bybb.app.reminder.IntakeNotifications
 import io.github.guluevruslan.bybb.app.reminder.ReminderNotifications
 import io.github.guluevruslan.bybb.app.signal.SignalNotifications
@@ -66,6 +68,7 @@ class MainActivity : ComponentActivity() {
     private var today by mutableStateOf(currentDate())
     private var notificationsAsked by mutableStateOf(true)
     private var notificationsEnabled by mutableStateOf(false)
+    private var exactAlarmsAllowed by mutableStateOf(true)
     private var language by mutableStateOf(LanguageChoice.SYSTEM)
     private var startProgramId by mutableStateOf<String?>(null)
     private var openIntakesDay by mutableStateOf<LocalDate?>(null)
@@ -113,6 +116,7 @@ class MainActivity : ComponentActivity() {
             readOpenIntakes(intent)
         }
         notificationsEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
+        exactAlarmsAllowed = ExactAlarms.allowed(this)
         SignalNotifications.createChannels(this)
         enableEdgeToEdge()
         applyRecentsProtection(lockController.choice != AppLockChoice.OFF)
@@ -267,6 +271,8 @@ class MainActivity : ComponentActivity() {
                 notificationsEnabled = notificationsEnabled,
                 onNotificationSettings = ::openNotificationSettings,
                 onSystemNotificationSettings = ::openSystemNotificationSettings,
+                exactAlarmsAllowed = exactAlarmsAllowed,
+                onExactAlarmSettings = ::openExactAlarmSettings,
                 workout = app.workouts.running,
                 exerciseNotes = app.workouts.exerciseNotes,
                 workoutActions = workoutActions,
@@ -406,6 +412,12 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         today = currentDate()
         notificationsEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
+        val allowed = ExactAlarms.allowed(this)
+        if (allowed != exactAlarmsAllowed) {
+            exactAlarmsAllowed = allowed
+            val app = application as BybbApplication
+            lifecycleScope.launch { app.intakeReminders.check() }
+        }
     }
 
     override fun onDestroy() {
@@ -463,6 +475,30 @@ class MainActivity : ComponentActivity() {
             startActivity(intent)
         } catch (_: Exception) {
             lockController.clearOwnWindow()
+        }
+    }
+
+    private fun openExactAlarmSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        openExactAlarmSettingsS()
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun openExactAlarmSettingsS() {
+        val packageUri = Uri.parse("package:$packageName")
+        lockController.markOwnWindow()
+        try {
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).setData(packageUri),
+            )
+        } catch (_: Exception) {
+            try {
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(packageUri),
+                )
+            } catch (_: Exception) {
+                lockController.clearOwnWindow()
+            }
         }
     }
 

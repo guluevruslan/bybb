@@ -27,6 +27,7 @@ class NotificationsScreenshotTest {
         notifications: NotificationSettings = sample,
         enabled: Boolean = true,
         expanded: Set<NotificationGroup> = emptySet(),
+        exactAlarmsAllowed: Boolean = true,
     ) {
         Box(
             modifier = Modifier
@@ -49,6 +50,9 @@ class NotificationsScreenshotTest {
                 onTakeOn = {},
                 onCourse = {},
                 onMode = {},
+                exactAlarmsAllowed = exactAlarmsAllowed,
+                onExactTime = {},
+                onExactAlarmSettings = {},
             )
         }
     }
@@ -80,6 +84,16 @@ class NotificationsScreenshotTest {
     fun notificationsNotAllowedRu() = screenshots("notifications-not-allowed-ru") {
         SettingsContent(enabled = false)
     }
+
+    @Test
+    fun notificationsExactTimeMissingPermissionRu() =
+        screenshots("notifications-exact-time-permission-ru") {
+            SettingsContent(
+                notifications = sample.copy(exactTime = true),
+                expanded = setOf(NotificationGroup.INTAKES),
+                exactAlarmsAllowed = false,
+            )
+        }
 
     @Test
     fun itemRemindersOwnIntervalRu() = screenshots("item-reminders-own-ru") {

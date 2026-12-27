@@ -21,6 +21,7 @@ internal object SettingKeys {
     const val INTAKE_REMINDERS = "intake_reminders"
     const val INTAKE_REMINDER_MODE = "intake_reminder_mode"
     const val INTAKE_COURSE = "intake_course"
+    const val INTAKE_EXACT_TIME = "intake_exact_time"
     const val INTAKE_SNOOZES = "intake_snoozes"
     const val INTAKE_CHECKED_AT = "intake_checked_at"
     const val NOTIFY_WORKOUTS = "notify_workouts"
@@ -190,6 +191,10 @@ class SettingRepository(database: BybbDatabase) {
         settingDao.put(SettingEntity(SettingKeys.INTAKE_COURSE, flagText(on)))
     }
 
+    suspend fun setIntakeExactTime(on: Boolean) {
+        settingDao.put(SettingEntity(SettingKeys.INTAKE_EXACT_TIME, flagText(on)))
+    }
+
     suspend fun intakeSnoozes(): List<IntakeSnooze> {
         val raw = deviceSettingDao.value(SettingKeys.INTAKE_SNOOZES) ?: return emptyList()
         return raw.split('\n').mapNotNull { line -> parseSnooze(line) }
@@ -239,6 +244,7 @@ class SettingRepository(database: BybbDatabase) {
             takeOn = flagOr(values[SettingKeys.INTAKE_REMINDERS], default = true),
             mode = reminderModeOr(values[SettingKeys.INTAKE_REMINDER_MODE]),
             course = flagOr(values[SettingKeys.INTAKE_COURSE], default = true),
+            exactTime = flagOr(values[SettingKeys.INTAKE_EXACT_TIME], default = false),
         )
 
     private fun flagOr(value: String?, default: Boolean): Boolean = when (value) {

@@ -9,6 +9,7 @@ setting|extend_seconds
 setting|food_mode
 setting|height_mm
 setting|intake_course
+setting|intake_exact_time
 setting|intake_reminder_mode
 setting|intake_reminders
 setting|notify_during_workout

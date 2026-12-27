@@ -31,7 +31,9 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -144,7 +146,8 @@ class BybbApplication : Application() {
                         today.plus(DatePeriod(years = 1)),
                     ),
                     settings.intakeReminders,
-                ) { _, _, _ -> Unit }
+                    settings.notifications.map { it.exactTime }.distinctUntilChanged(),
+                ) { _, _, _, _ -> Unit }
                     .debounce(INTAKE_CHECK_DEBOUNCE_MILLIS)
                     .collect {
                         intakeReminders.check()

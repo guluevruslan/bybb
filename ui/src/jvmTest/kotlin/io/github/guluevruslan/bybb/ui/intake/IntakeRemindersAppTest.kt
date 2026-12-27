@@ -235,6 +235,11 @@ class IntakeRemindersAppTest {
             calls += "intake_course:$on"
             flow.value = flow.value.copy(course = on)
         }
+
+        override suspend fun setIntakeExactTime(on: Boolean) {
+            calls += "intake_exact_time:$on"
+            flow.value = flow.value.copy(exactTime = on)
+        }
     }
 
     private fun ImageComposeScene.fieldText(description: String): String {

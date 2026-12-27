@@ -41,6 +41,7 @@ data class NotificationSettings(
     val takeOn: Boolean = true,
     val mode: ReminderMode = ReminderMode.Once,
     val course: Boolean = true,
+    val exactTime: Boolean = false,
 ) {
     val workoutRemindersOn: Boolean get() = workouts && workoutReminders
 

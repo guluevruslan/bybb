@@ -38,6 +38,10 @@ class SystemReceiver : BroadcastReceiver() {
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_TIME_CHANGED,
+            ACTION_EXACT_ALARM_PERMISSION,
         )
+
+        const val ACTION_EXACT_ALARM_PERMISSION =
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"
     }
 }

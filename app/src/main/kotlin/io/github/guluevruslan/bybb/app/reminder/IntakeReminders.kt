@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.app.reminder
 
+import android.os.Build
 import io.github.guluevruslan.bybb.app.AppLanguage
 import io.github.guluevruslan.bybb.app.BybbApplication
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
@@ -64,6 +65,7 @@ class IntakeReminders(private val app: BybbApplication) {
                     ReminderAlarms.setIntakeCheck(
                         app,
                         Clock.System.now() + RetrySchedule.alarmDelay(),
+                        exact = false,
                     )
                 }
             }
@@ -114,7 +116,8 @@ class IntakeReminders(private val app: BybbApplication) {
         val zone = TimeZone.currentSystemDefault()
         val today = now.toLocalDateTime(zone).date
         val items = app.intakes.items.first()
-        val settings = app.settings.intakeReminders.first()
+        val notifications = app.settings.notifications.first()
+        val settings = notifications.intakeReminders
         val snoozes = app.settings.intakeSnoozes()
         val checkedAt = app.settings.intakeCheckedAt()
         val language = AppLanguage.localized(app).resources.configuration.locales[0].language
@@ -182,7 +185,12 @@ class IntakeReminders(private val app: BybbApplication) {
             nextCourseNoticeAt(items, settings, now, zone),
         ).minOrNull()
         if (next != null) {
-            ReminderAlarms.setIntakeCheck(app, next)
+            val exact = intakeAlarmExact(
+                exactTime = notifications.exactTime,
+                sdkInt = Build.VERSION.SDK_INT,
+                permission = ExactAlarms.allowed(app),
+            )
+            ReminderAlarms.setIntakeCheck(app, next, exact)
         } else {
             ReminderAlarms.cancelIntakeCheck(app)
         }

@@ -27,13 +27,19 @@ object ReminderAlarms {
         manager.cancel(checkIntent(context))
     }
 
-    fun setIntakeCheck(context: Context, at: Instant) {
+    fun setIntakeCheck(context: Context, at: Instant, exact: Boolean) {
         val manager = context.getSystemService(AlarmManager::class.java) ?: return
-        manager.setAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,
-            at.toEpochMilliseconds(),
-            intakeCheckIntent(context),
-        )
+        val triggerAt = at.toEpochMilliseconds()
+        val intent = intakeCheckIntent(context)
+        if (exact) {
+            try {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, intent)
+                return
+            } catch (_: SecurityException) {
+                // The permission was taken away between the check and this call.
+            }
+        }
+        manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, intent)
     }
 
     fun cancelIntakeCheck(context: Context) {

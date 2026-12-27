@@ -431,6 +431,32 @@ class SettingRepositoryTest {
     }
 
     @Test
+    fun intakeExactTimeRoundTripAndBrokenValue() = runTest {
+        val db = open()
+        try {
+            val repository = SettingRepository(db)
+            assertEquals(false, repository.notifications.first().exactTime)
+
+            repository.setIntakeExactTime(true)
+            assertEquals(true, repository.notifications.first().exactTime)
+            assertEquals("1", db.settingDao().value("intake_exact_time"))
+
+            repository.setIntakeExactTime(false)
+            assertEquals(false, repository.notifications.first().exactTime)
+            assertEquals("0", db.settingDao().value("intake_exact_time"))
+
+            repository.setIntakeExactTime(true)
+            val dao = db.settingDao()
+            dao.put(SettingEntity("intake_exact_time", "broken"))
+            assertEquals(false, repository.notifications.first().exactTime)
+            dao.put(SettingEntity("intake_exact_time", ""))
+            assertEquals(false, repository.notifications.first().exactTime)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun deviceSettingsLiveInDeviceTable() = runTest {
         val db = open()
         try {

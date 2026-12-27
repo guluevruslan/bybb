@@ -148,6 +148,8 @@ A group that is off remembers its kinds.
 - Workouts have only two kinds (user): workout reminders, and during a workout (rest, timer, activity plan). Supplements and vitamins: time to take, start and end of a course.
 - "Time to take" is on by default. "Repeat until marked" is not a notification of its own but a mode of it (user): once, or repeated with an
   interval. The mode in the settings applies to all items; an item can have its own mode on its reminders page.
+- "On time" (user, 27 December 2026) stands under "Time to take", off by default. It makes the alarms of intakes exact and needs the phone permission
+  "Alarms & reminders"; without the permission the reminders come as usual, and the page says what is missing. Workout reminders stay ordinary.
 - "During a workout" switched off removes both the countdown notification and the signals; the countdown on the screen stays.
 - Sound and vibration stay in the phone settings. The channels are grouped there in the same way.
 
