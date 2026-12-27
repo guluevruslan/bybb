@@ -693,8 +693,9 @@ class DatabaseTest {
                         startDay = 100,
                         repeatKind = "EVERY_DAY",
                         weekdays = 0,
-                        repeatA = 0,
-                        repeatB = 0,
+                        everyDays = null,
+                        breaksOn = null,
+                        breaksOff = null,
                         repeatUnit = null,
                         endKind = "NEVER",
                         endCount = null,
@@ -703,28 +704,28 @@ class DatabaseTest {
                     ),
                 ),
             )
-            dao.insertTimes(listOf(IntakeTimeEntity("i1", fromDay = 100, minutes = 480, amount = 1000, meal = "ANY")))
+            dao.insertTimes(listOf(IntakeTimeEntity("i1", fromDay = 100, timeMinutes = 480, amountMilli = 1000, meal = "ANY")))
             dao.insertPauses(listOf(IntakePauseEntity("i1", fromDay = 101, toDay = null)))
             dao.putRecord(
                 IntakeRecordEntity(
                     itemId = "i1",
                     day = 100,
-                    minutes = 480,
+                    timeMinutes = 480,
                     status = "TAKEN",
-                    amount = 1000,
+                    amountMilli = 1000,
                 ),
             )
             assertEquals(1, dao.recordsBetween(100, 100).first().size)
-            assertEquals(1, dao.plans().first().size)
-            assertEquals(1, dao.times().first().size)
-            assertEquals(1, dao.pauses().first().size)
+            assertEquals(1, dao.plansNow().size)
+            assertEquals(1, dao.timesNow().size)
+            assertEquals(1, dao.pausesNow().size)
 
             dao.deleteItemRow("i1")
 
-            assertTrue(dao.items().first().isEmpty())
-            assertTrue(dao.plans().first().isEmpty())
-            assertTrue(dao.times().first().isEmpty())
-            assertTrue(dao.pauses().first().isEmpty())
+            assertTrue(dao.itemsNow().isEmpty())
+            assertTrue(dao.plansNow().isEmpty())
+            assertTrue(dao.timesNow().isEmpty())
+            assertTrue(dao.pausesNow().isEmpty())
             assertTrue(dao.recordsBetween(100, 100).first().isEmpty())
         } finally {
             db.close()

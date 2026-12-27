@@ -20,7 +20,6 @@ import io.github.guluevruslan.bybb.core.food.eaten as eatenOf
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
@@ -167,15 +166,22 @@ class FoodRepository(
         "food_day_meal",
         "food_day_skipped_meal",
     )
+    private val dishInvalidations = database.invalidationTracker.createFlow(
+        "food_dish",
+        "food_dish_part",
+    )
 
     val products: Flow<List<OwnProduct>> = foodDao.products()
         .map { rows -> rows.mapNotNull { it.toOwnProductOrNull() } }
         .distinctUntilChanged()
 
-    val dishes: Flow<List<Dish>> = combine(foodDao.dishes(), foodDao.allParts()) { dishRows, parts ->
-        val byDish = parts.groupBy { it.dishId }
-        dishRows.mapNotNull { dish -> dish.toDishOrNull(byDish[dish.id].orEmpty()) }
-    }.distinctUntilChanged()
+    val dishes: Flow<List<Dish>> = dishInvalidations
+        .map {
+            val snapshot = foodDao.dishesSnapshot()
+            val byDish = snapshot.parts.groupBy { it.dishId }
+            snapshot.dishes.mapNotNull { dish -> dish.toDishOrNull(byDish[dish.id].orEmpty()) }
+        }
+        .distinctUntilChanged()
 
     /** Foods logged on [since] and later days, newest first, for frequent food. */
     fun history(since: LocalDate): Flow<List<UsedFood>> =
@@ -223,21 +229,25 @@ class FoodRepository(
         require(from <= to) { "Range $from..$to is reversed" }
         val fromEpoch = from.toEpochDays().toInt()
         val toEpoch = to.toEpochDays().toInt()
-        return combine(
-            foodDao.entriesBetween(fromEpoch, toEpoch),
-            foodDao.savedDaysBetween(fromEpoch, toEpoch),
-        ) { entries, days ->
-            val entriesByDay = entries.mapNotNull { it.toLogEntryOrNull() }.groupBy { it.day }
-            val savedByDay = days.associate { LocalDate.fromEpochDays(it.day) to it.toSavedDay() }
-            val allDays = (entriesByDay.keys + savedByDay.keys).sorted()
-            allDays.map { day ->
-                FoodDaySum(
-                    day = day,
-                    eaten = Eaten.sum(entriesByDay[day].orEmpty().map { it.eaten }),
-                    saved = savedByDay[day],
-                )
+        return dayInvalidations
+            .map {
+                val snapshot = foodDao.rangeSnapshot(fromEpoch, toEpoch)
+                val entriesByDay = snapshot.entries
+                    .mapNotNull { it.toLogEntryOrNull() }
+                    .groupBy { it.day }
+                val savedByDay = snapshot.days.associate {
+                    LocalDate.fromEpochDays(it.day) to it.toSavedDay()
+                }
+                val allDays = (entriesByDay.keys + savedByDay.keys).sorted()
+                allDays.map { day ->
+                    FoodDaySum(
+                        day = day,
+                        eaten = Eaten.sum(entriesByDay[day].orEmpty().map { it.eaten }),
+                        saved = savedByDay[day],
+                    )
+                }
             }
-        }.distinctUntilChanged()
+            .distinctUntilChanged()
     }
 
     suspend fun previousDay(day: LocalDate): LocalDate? =

@@ -24,13 +24,7 @@ data class MealListSnapshot(
 @Dao
 interface NormDao {
     @Query("SELECT * FROM food_norm ORDER BY position, id")
-    fun allNorms(): Flow<List<FoodNormEntity>>
-
-    @Query("SELECT * FROM food_norm ORDER BY position, id")
     suspend fun allNormsNow(): List<FoodNormEntity>
-
-    @Query("SELECT * FROM food_norm_date ORDER BY norm_id, day")
-    fun allDates(): Flow<List<FoodNormDateEntity>>
 
     @Query("SELECT * FROM food_norm_date ORDER BY norm_id, day")
     suspend fun allDatesNow(): List<FoodNormDateEntity>
@@ -120,13 +114,7 @@ interface NormDao {
     suspend fun clearNormChoice(normId: String, todayEpoch: Int)
 
     @Query("SELECT * FROM meal_list WHERE id != 'plain' ORDER BY position, id")
-    fun allMealLists(): Flow<List<MealListEntity>>
-
-    @Query("SELECT * FROM meal_list WHERE id != 'plain' ORDER BY position, id")
     suspend fun allMealListsNow(): List<MealListEntity>
-
-    @Query("SELECT * FROM meal_list_item ORDER BY meal_list_id, position")
-    fun allMealItems(): Flow<List<MealListItemEntity>>
 
     @Query("SELECT * FROM meal_list_item ORDER BY meal_list_id, position")
     suspend fun allMealItemsNow(): List<MealListItemEntity>

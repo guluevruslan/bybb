@@ -24,6 +24,8 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 
 class IntakeRepositoryTest {
     private val day1 = LocalDate(2026, 1, 1)
@@ -370,18 +372,23 @@ class IntakeRepositoryTest {
             dao.insertPlans(
                 listOf(
                     validPlanRow("ok", fromDay),
-                    validPlanRow("bad-repeat", fromDay).copy(repeatKind = REPEAT_EVERY_DAYS, repeatA = 1),
+                    validPlanRow("bad-repeat", fromDay).copy(repeatKind = REPEAT_EVERY_DAYS, everyDays = 1),
                     validPlanRow("bad-end", fromDay).copy(endKind = END_LENGTH, endUnit = null),
-                    validPlanRow("bad-unit-plan", fromDay).copy(repeatKind = REPEAT_BREAKS, repeatUnit = "NOPE"),
+                    validPlanRow("bad-unit-plan", fromDay).copy(
+                        repeatKind = REPEAT_BREAKS,
+                        breaksOn = 1,
+                        breaksOff = 1,
+                        repeatUnit = "NOPE",
+                    ),
                 ),
             )
             dao.insertTimes(
                 listOf(
-                    IntakeTimeEntity("ok", fromDay, minutes = 8 * 60, amount = 1000, meal = "ANY"),
-                    IntakeTimeEntity("ok", fromDay, minutes = 9 * 60, amount = 0, meal = "ANY"),
-                    IntakeTimeEntity("bad-repeat", fromDay, minutes = 8 * 60, amount = 1000, meal = "ANY"),
-                    IntakeTimeEntity("bad-end", fromDay, minutes = 8 * 60, amount = 1000, meal = "ANY"),
-                    IntakeTimeEntity("bad-unit-plan", fromDay, minutes = 8 * 60, amount = 1000, meal = "ANY"),
+                    IntakeTimeEntity("ok", fromDay, timeMinutes = 8 * 60, amountMilli = 1000, meal = "ANY"),
+                    IntakeTimeEntity("ok", fromDay, timeMinutes = 9 * 60, amountMilli = 0, meal = "ANY"),
+                    IntakeTimeEntity("bad-repeat", fromDay, timeMinutes = 8 * 60, amountMilli = 1000, meal = "ANY"),
+                    IntakeTimeEntity("bad-end", fromDay, timeMinutes = 8 * 60, amountMilli = 1000, meal = "ANY"),
+                    IntakeTimeEntity("bad-unit-plan", fromDay, timeMinutes = 8 * 60, amountMilli = 1000, meal = "ANY"),
                 ),
             )
             dao.insertPauses(
@@ -396,16 +403,16 @@ class IntakeRepositoryTest {
             dao.insertItem(validItemRow("bad-meal", fromDay, position = 3))
             dao.insertPlans(listOf(validPlanRow("bad-meal", fromDay)))
             dao.insertTimes(
-                listOf(IntakeTimeEntity("bad-meal", fromDay, minutes = 8 * 60, amount = 1000, meal = "NOPE")),
+                listOf(IntakeTimeEntity("bad-meal", fromDay, timeMinutes = 8 * 60, amountMilli = 1000, meal = "NOPE")),
             )
             dao.insertItem(validItemRow("no-plan", fromDay, position = 4))
             dao.insertItem(validItemRow("bad-plan", fromDay, position = 5))
             dao.insertPlans(listOf(validPlanRow("bad-plan", fromDay)))
-            dao.insertTimes(listOf(IntakeTimeEntity("bad-plan", fromDay, minutes = 8 * 60, amount = 0, meal = "ANY")))
+            dao.insertTimes(listOf(IntakeTimeEntity("bad-plan", fromDay, timeMinutes = 8 * 60, amountMilli = 0, meal = "ANY")))
             dao.insertItem(validItemRow("bad-hours", fromDay, position = 6))
             dao.insertPlans(listOf(validPlanRow("bad-hours", fromDay)))
             dao.insertTimes(
-                listOf(IntakeTimeEntity("bad-hours", fromDay, minutes = 2000, amount = 1000, meal = "ANY")),
+                listOf(IntakeTimeEntity("bad-hours", fromDay, timeMinutes = 2000, amountMilli = 1000, meal = "ANY")),
             )
 
             val items = repo.items.first()
@@ -425,27 +432,27 @@ class IntakeRepositoryTest {
                 IntakeRecordEntity(
                     itemId = "ok",
                     day = fromDay,
-                    minutes = 8 * 60,
+                    timeMinutes = 8 * 60,
                     status = IntakeStatus.TAKEN.name,
-                    amount = 1000,
+                    amountMilli = 1000,
                 ),
             )
             dao.putRecord(
                 IntakeRecordEntity(
                     itemId = "ok",
                     day = fromDay,
-                    minutes = 9 * 60,
+                    timeMinutes = 9 * 60,
                     status = "NOPE",
-                    amount = 1000,
+                    amountMilli = 1000,
                 ),
             )
             dao.putRecord(
                 IntakeRecordEntity(
                     itemId = "ok",
                     day = fromDay,
-                    minutes = 10 * 60,
+                    timeMinutes = 10 * 60,
                     status = IntakeStatus.TAKEN.name,
-                    amount = 0,
+                    amountMilli = 0,
                 ),
             )
             val records = repo.records(day1, day1).first()
@@ -478,10 +485,11 @@ class IntakeRepositoryTest {
     }
 
     @Test
-    fun roundTripKeepsTakenDayAndMinutesAcrossMidnight() = runTest {
+    fun roundTripKeepsTakenMomentWithOffsetAcrossMidnight() = runTest {
         val db = open()
         try {
-            val repo = IntakeRepository(db)
+            val zone = TimeZone.of("Europe/Moscow")
+            val repo = IntakeRepository(db, zone = { zone })
             repo.saveItem(item(id = "a", plans = listOf(plan(day1, times = listOf(IntakeTime(LocalTime(23, 0), 1000))))))
             val takenAt = LocalDateTime(day2, LocalTime(0, 30))
             repo.mark(record("a", day1, time = LocalTime(23, 0), takenAt = takenAt))
@@ -489,9 +497,127 @@ class IntakeRepositoryTest {
                 day1.toEpochDays().toInt(),
                 day1.toEpochDays().toInt(),
             ).first().single()
-            assertEquals(day2.toEpochDays().toInt(), row.takenDay)
-            assertEquals(30, row.takenMinutes)
+            assertEquals(takenAt.toInstant(zone).toEpochMilliseconds(), row.takenAt)
+            assertEquals(zone.offsetAt(takenAt.toInstant(zone)).totalSeconds, row.takenOffsetSeconds)
             assertEquals(takenAt, repo.records(day1, day1).first().single().takenAt)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun readingUsesStoredOffsetAndRewritingKeepsIt() = runTest {
+        val db = open()
+        try {
+            val moscow = TimeZone.of("Europe/Moscow")
+            val newYork = TimeZone.of("America/New_York")
+            val repoMoscow = IntakeRepository(db, zone = { moscow })
+            repoMoscow.saveItem(item(id = "a", plans = listOf(plan(day1))))
+            val takenAt = LocalDateTime(day1, LocalTime(8, 5))
+            repoMoscow.mark(record("a", day1, takenAt = takenAt))
+
+            // A journey must not change the shown time: the stored offset is used.
+            val repoNewYork = IntakeRepository(db, zone = { newYork })
+            assertEquals(takenAt, repoNewYork.records(day1, day1).first().single().takenAt)
+            val before = db.intakeDao().record("a", day1.toEpochDays().toInt(), 8 * 60)!!
+            assertEquals(3 * 3600, before.takenOffsetSeconds)
+
+            // Writing the same moment again keeps the stored offset.
+            repoNewYork.mark(record("a", day1, takenAt = takenAt))
+            val kept = db.intakeDao().record("a", day1.toEpochDays().toInt(), 8 * 60)!!
+            assertEquals(before.takenAt, kept.takenAt)
+            assertEquals(before.takenOffsetSeconds, kept.takenOffsetSeconds)
+
+            // A changed moment uses the repository's time zone.
+            val changed = LocalDateTime(day1, LocalTime(9, 0))
+            repoNewYork.mark(record("a", day1, takenAt = changed))
+            val rewritten = db.intakeDao().record("a", day1.toEpochDays().toInt(), 8 * 60)!!
+            assertEquals(-5 * 3600, rewritten.takenOffsetSeconds)
+            assertEquals(changed, repoNewYork.records(day1, day1).first().single().takenAt)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun zoneIsReadAtEveryWrite() = runTest {
+        val db = open()
+        try {
+            var zone = TimeZone.of("Europe/Moscow")
+            val repo = IntakeRepository(db, zone = { zone })
+            repo.saveItem(
+                item(
+                    id = "a",
+                    plans = listOf(
+                        plan(
+                            day1,
+                            times = listOf(
+                                IntakeTime(LocalTime(8, 0), 1000),
+                                IntakeTime(LocalTime(9, 0), 1000),
+                            ),
+                        ),
+                    ),
+                ),
+            )
+            val morning = LocalDateTime(day1, LocalTime(8, 5))
+            repo.mark(record("a", day1, time = LocalTime(8, 0), takenAt = morning))
+
+            // The phone travels between two marks of the same repository.
+            zone = TimeZone.of("America/New_York")
+            val later = LocalDateTime(day1, LocalTime(9, 5))
+            repo.mark(record("a", day1, time = LocalTime(9, 0), takenAt = later))
+
+            val day = day1.toEpochDays().toInt()
+            assertEquals(3 * 3600, db.intakeDao().record("a", day, 8 * 60)!!.takenOffsetSeconds)
+            assertEquals(-5 * 3600, db.intakeDao().record("a", day, 9 * 60)!!.takenOffsetSeconds)
+            assertEquals(listOf(morning, later), repo.records(day1, day1).first().map { it.takenAt })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun nonexistentLocalTimeAtSummerTimeStartDoesNotThrow() = runTest {
+        val db = open()
+        try {
+            val zone = TimeZone.of("America/New_York")
+            val repo = IntakeRepository(db, zone = { zone })
+            repo.saveItem(item(id = "a", plans = listOf(plan(LocalDate(2026, 3, 8)))))
+            val gap = LocalDateTime(LocalDate(2026, 3, 8), LocalTime(2, 30))
+            val marked = record("a", LocalDate(2026, 3, 8), takenAt = gap)
+            repo.mark(marked)
+            val row = db.intakeDao().recordsBetween(
+                LocalDate(2026, 3, 8).toEpochDays().toInt(),
+                LocalDate(2026, 3, 8).toEpochDays().toInt(),
+            ).first().single()
+            assertTrue(row.takenAt != null && row.takenOffsetSeconds != null)
+            assertEquals(1, repo.records(LocalDate(2026, 3, 8), LocalDate(2026, 3, 8)).first().size)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun skippedRecordWithStoredMomentReadsWithoutMoment() = runTest {
+        val db = open()
+        try {
+            val repo = IntakeRepository(db)
+            repo.saveItem(item(id = "a", plans = listOf(plan(day1))))
+            val dayEpoch = day1.toEpochDays().toInt()
+            db.intakeDao().putRecord(
+                IntakeRecordEntity(
+                    itemId = "a",
+                    day = dayEpoch,
+                    timeMinutes = 8 * 60,
+                    status = IntakeStatus.SKIPPED.name,
+                    amountMilli = 1000,
+                    takenAt = 1_700_000_000_000L,
+                    takenOffsetSeconds = 3_600,
+                ),
+            )
+            val skipped = repo.records(day1, day1).first().single()
+            assertEquals(IntakeStatus.SKIPPED, skipped.status)
+            assertTrue(skipped.takenAt == null)
         } finally {
             db.close()
         }
@@ -520,10 +646,10 @@ class IntakeRepositoryTest {
             )
             val dayEpoch = day1.toEpochDays().toInt()
             val rows = listOf(
-                IntakeRecordEntity("a", dayEpoch, 8 * 60, "TAKEN", 1000, takenDay = dayEpoch, takenMinutes = null),
-                IntakeRecordEntity("a", dayEpoch, 9 * 60, "TAKEN", 1000, takenDay = null, takenMinutes = 30),
-                IntakeRecordEntity("a", dayEpoch, 10 * 60, "TAKEN", 1000, takenDay = dayEpoch, takenMinutes = 1440),
-                IntakeRecordEntity("a", dayEpoch, 11 * 60, "TAKEN", 1000, takenDay = null, takenMinutes = null),
+                IntakeRecordEntity("a", dayEpoch, 8 * 60, "TAKEN", 1000, takenAt = 1_700_000_000_000L, takenOffsetSeconds = null),
+                IntakeRecordEntity("a", dayEpoch, 9 * 60, "TAKEN", 1000, takenAt = null, takenOffsetSeconds = 30),
+                IntakeRecordEntity("a", dayEpoch, 10 * 60, "TAKEN", 1000, takenAt = 1_700_000_000_000L, takenOffsetSeconds = 100_000),
+                IntakeRecordEntity("a", dayEpoch, 11 * 60, "TAKEN", 1000, takenAt = null, takenOffsetSeconds = null),
             )
             for (row in rows) db.intakeDao().putRecord(row)
 
@@ -537,11 +663,61 @@ class IntakeRepositoryTest {
         }
     }
 
+    @Test
+    fun itemsFlowNeverShowsAnItemWithoutItsPlanWhileSavedRepeatedly() = runTest {
+        val db = open()
+        try {
+            val repo = IntakeRepository(db)
+            repo.saveItem(
+                item(
+                    id = "a",
+                    plans = listOf(plan(day1, times = listOf(IntakeTime(LocalTime(8, 0), 1000)))),
+                ),
+            )
+            val collected = collectInBackground(repo.items)
+            try {
+                val seen = mutableListOf<List<IntakeItem>>()
+                for (version in 1..8) {
+                    repo.saveItem(
+                        item(
+                            id = "a",
+                            name = "Item $version",
+                            plans = listOf(
+                                plan(
+                                    day1,
+                                    times = listOf(IntakeTime(LocalTime(8, version), 1000)),
+                                ),
+                            ),
+                            pauses = if (version % 2 == 0) listOf(IntakePause(day2, day3)) else emptyList(),
+                        ),
+                    )
+                }
+                val first = collected.channel.receive()
+                seen.add(first)
+                while (true) {
+                    val next = collected.channel.tryReceive().getOrNull() ?: break
+                    seen.add(next)
+                }
+                assertTrue(seen.isNotEmpty())
+                for (emission in seen) {
+                    val saved = emission.singleOrNull() ?: if (emission.isEmpty()) continue else error("Unexpected items")
+                    val plan = saved.plans.singleOrNull() ?: error("Item without its plan")
+                    assertEquals(1, plan.times.size)
+                    assertEquals(saved.name.removePrefix("Item ").toInt(), plan.times.single().time.minute)
+                }
+            } finally {
+                collected.stop()
+            }
+        } finally {
+            db.close()
+        }
+    }
+
     private fun validItemRow(id: String, fromDay: Int, position: Int) = IntakeItemEntity(
         id = id,
         name = "Ok",
         unit = DoseUnit.TABLET.name,
-        finishedOn = null,
+        finishedFromDay = null,
         position = position,
         remind = true,
         remindEvery = null,
@@ -556,8 +732,9 @@ class IntakeRepositoryTest {
         startDay = fromDay,
         repeatKind = REPEAT_EVERY_DAY,
         weekdays = 0,
-        repeatA = 0,
-        repeatB = 0,
+        everyDays = null,
+        breaksOn = null,
+        breaksOff = null,
         repeatUnit = null,
         endKind = END_NEVER,
         endCount = null,

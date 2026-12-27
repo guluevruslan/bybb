@@ -18,9 +18,15 @@ import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.UtcOffset
+import kotlinx.datetime.asTimeZone
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 
 internal const val REMIND_MODE_ONCE = "ONCE"
 internal const val REMIND_MODE_REPEAT = "REPEAT"
@@ -40,7 +46,7 @@ data class IntakeItemEntity(
     @PrimaryKey val id: String,
     val name: String,
     val unit: String,
-    @ColumnInfo(name = "finished_on") val finishedOn: Int? = null,
+    @ColumnInfo(name = "finished_from_day") val finishedFromDay: Int? = null,
     val position: Int,
     val remind: Boolean,
     @ColumnInfo(name = "remind_every") val remindEvery: Int? = null,
@@ -68,8 +74,9 @@ data class IntakePlanEntity(
     @ColumnInfo(name = "start_day") val startDay: Int,
     @ColumnInfo(name = "repeat_kind") val repeatKind: String,
     val weekdays: Int,
-    @ColumnInfo(name = "repeat_a") val repeatA: Int,
-    @ColumnInfo(name = "repeat_b") val repeatB: Int,
+    @ColumnInfo(name = "every_days") val everyDays: Int?,
+    @ColumnInfo(name = "breaks_on") val breaksOn: Int?,
+    @ColumnInfo(name = "breaks_off") val breaksOff: Int?,
     @ColumnInfo(name = "repeat_unit") val repeatUnit: String?,
     @ColumnInfo(name = "end_kind") val endKind: String,
     @ColumnInfo(name = "end_count") val endCount: Int?,
@@ -80,7 +87,7 @@ data class IntakePlanEntity(
 /** A planned time of a plan with its dose in thousandths of the item unit and its relation to food. */
 @Entity(
     tableName = "intake_time",
-    primaryKeys = ["item_id", "from_day", "minutes"],
+    primaryKeys = ["item_id", "from_day", "time_minutes"],
     foreignKeys = [
         ForeignKey(
             entity = IntakePlanEntity::class,
@@ -93,8 +100,8 @@ data class IntakePlanEntity(
 data class IntakeTimeEntity(
     @ColumnInfo(name = "item_id") val itemId: String,
     @ColumnInfo(name = "from_day") val fromDay: Int,
-    val minutes: Int,
-    val amount: Int,
+    @ColumnInfo(name = "time_minutes") val timeMinutes: Int,
+    @ColumnInfo(name = "amount_milli") val amountMilli: Int,
     val meal: String,
 )
 
@@ -120,7 +127,7 @@ data class IntakePauseEntity(
 /** A marked intake. */
 @Entity(
     tableName = "intake_record",
-    primaryKeys = ["item_id", "day", "minutes"],
+    primaryKeys = ["item_id", "day", "time_minutes"],
     foreignKeys = [
         ForeignKey(
             entity = IntakeItemEntity::class,
@@ -134,11 +141,11 @@ data class IntakePauseEntity(
 data class IntakeRecordEntity(
     @ColumnInfo(name = "item_id") val itemId: String,
     val day: Int,
-    val minutes: Int,
+    @ColumnInfo(name = "time_minutes") val timeMinutes: Int,
     val status: String,
-    val amount: Int,
-    @ColumnInfo(name = "taken_day") val takenDay: Int? = null,
-    @ColumnInfo(name = "taken_minutes") val takenMinutes: Int? = null,
+    @ColumnInfo(name = "amount_milli") val amountMilli: Int,
+    @ColumnInfo(name = "taken_at") val takenAt: Long? = null,
+    @ColumnInfo(name = "taken_offset_seconds") val takenOffsetSeconds: Int? = null,
 )
 
 internal fun minutesOf(time: LocalTime): Int = time.toSecondOfDay() / 60
@@ -151,8 +158,9 @@ internal fun timeFromMinutes(minutes: Int): LocalTime {
 internal fun IntakePlan.toEntity(itemId: String): IntakePlanEntity {
     var repeatKind = REPEAT_EVERY_DAY
     var weekdays = 0
-    var repeatA = 0
-    var repeatB = 0
+    var everyDays: Int? = null
+    var breaksOn: Int? = null
+    var breaksOff: Int? = null
     var repeatUnit: String? = null
     when (val value = repeat) {
         IntakeRepeat.EveryDay -> repeatKind = REPEAT_EVERY_DAY
@@ -162,12 +170,12 @@ internal fun IntakePlan.toEntity(itemId: String): IntakePlanEntity {
         }
         is IntakeRepeat.EveryDays -> {
             repeatKind = REPEAT_EVERY_DAYS
-            repeatA = value.n
+            everyDays = value.n
         }
         is IntakeRepeat.Breaks -> {
             repeatKind = REPEAT_BREAKS
-            repeatA = value.on
-            repeatB = value.off
+            breaksOn = value.on
+            breaksOff = value.off
             repeatUnit = value.unit.name
         }
     }
@@ -193,8 +201,9 @@ internal fun IntakePlan.toEntity(itemId: String): IntakePlanEntity {
         startDay = start.toEpochDays().toInt(),
         repeatKind = repeatKind,
         weekdays = weekdays,
-        repeatA = repeatA,
-        repeatB = repeatB,
+        everyDays = everyDays,
+        breaksOn = breaksOn,
+        breaksOff = breaksOff,
         repeatUnit = repeatUnit,
         endKind = endKind,
         endCount = endCount,
@@ -209,8 +218,8 @@ internal fun IntakePlan.toTimeEntities(itemId: String): List<IntakeTimeEntity> {
         IntakeTimeEntity(
             itemId = itemId,
             fromDay = fromDay,
-            minutes = minutesOf(time.time),
-            amount = time.amountMilli,
+            timeMinutes = minutesOf(time.time),
+            amountMilli = time.amountMilli,
             meal = time.meal.name,
         )
     }
@@ -220,7 +229,7 @@ internal fun IntakePlan.toTimeEntities(itemId: String): List<IntakeTimeEntity> {
 internal fun IntakeTimeEntity.toIntakeTime(): IntakeTime? {
     val relation = MealRelation.entries.firstOrNull { it.name == meal } ?: MealRelation.ANY
     return runCatching {
-        IntakeTime(timeFromMinutes(minutes), amount, relation)
+        IntakeTime(timeFromMinutes(timeMinutes), amountMilli, relation)
     }.getOrNull()
 }
 
@@ -237,15 +246,53 @@ internal fun IntakePauseEntity.toIntakePause(): IntakePause? = runCatching {
     )
 }.getOrNull()
 
-internal fun IntakeRecord.toEntity(): IntakeRecordEntity = IntakeRecordEntity(
-    itemId = itemId,
-    day = day.toEpochDays().toInt(),
-    minutes = minutesOf(time),
-    status = status.name,
-    amount = amountMilli,
-    takenDay = takenAt?.date?.toEpochDays()?.toInt(),
-    takenMinutes = takenAt?.time?.let(::minutesOf),
-)
+/**
+ * Builds the stored row of [record]. A stored row with the same taken moment keeps its
+ * epoch milliseconds and offset; a new moment is resolved in [zone], and a local time
+ * that does not exist does not throw. A skipped record never stores a moment.
+ */
+internal suspend fun IntakeRecord.toEntity(
+    existing: IntakeRecordEntity?,
+    zone: TimeZone,
+): IntakeRecordEntity {
+    val takenAtMillis: Long?
+    val offsetSeconds: Int?
+    val moment = takenAt?.takeIf { status == IntakeStatus.TAKEN }?.let {
+        LocalDateTime(it.date, LocalTime(it.hour, it.minute))
+    }
+    val kept = existing?.let { row ->
+        if (row.takenAt != null && row.takenOffsetSeconds != null &&
+            takenMomentFrom(row.takenAt, row.takenOffsetSeconds) == moment
+        ) {
+            row.takenAt to row.takenOffsetSeconds
+        } else {
+            null
+        }
+    }
+    if (moment == null) {
+        takenAtMillis = null
+        offsetSeconds = null
+    } else if (kept != null) {
+        takenAtMillis = kept.first
+        offsetSeconds = kept.second
+    } else {
+        val millis = instantMillis(moment, zone)
+        takenAtMillis = millis
+        offsetSeconds = zone.offsetAt(Instant.fromEpochMilliseconds(millis)).totalSeconds
+    }
+    return IntakeRecordEntity(
+        itemId = itemId,
+        day = day.toEpochDays().toInt(),
+        timeMinutes = minutesOf(time),
+        status = status.name,
+        amountMilli = amountMilli,
+        takenAt = takenAtMillis,
+        takenOffsetSeconds = offsetSeconds,
+    )
+}
+
+private fun instantMillis(local: LocalDateTime, zone: TimeZone): Long =
+    local.toInstant(zone).toEpochMilliseconds()
 
 internal fun IntakeRecordEntity.toIntakeRecord(): IntakeRecord? {
     val statusValue = IntakeStatus.entries.firstOrNull { it.name == status } ?: return null
@@ -253,23 +300,24 @@ internal fun IntakeRecordEntity.toIntakeRecord(): IntakeRecord? {
         IntakeRecord(
             itemId = itemId,
             day = LocalDate.fromEpochDays(day),
-            time = timeFromMinutes(minutes),
+            time = timeFromMinutes(timeMinutes),
             status = statusValue,
-            amountMilli = amount,
-            takenAt = takenAtFrom(takenDay, takenMinutes),
+            amountMilli = amountMilli,
+            takenAt = if (statusValue == IntakeStatus.TAKEN) {
+                takenMomentFrom(takenAt, takenOffsetSeconds)
+            } else {
+                null
+            },
         )
     }.getOrNull()
 }
 
 /** Both columns or none; a broken pair reads as no time without hiding the record. */
-private fun takenAtFrom(takenDay: Int?, takenMinutes: Int?): LocalDateTime? {
-    if (takenDay == null || takenMinutes == null) return null
-    if (takenMinutes !in 0..1439) return null
+internal fun takenMomentFrom(takenAt: Long?, offsetSeconds: Int?): LocalDateTime? {
+    if (takenAt == null || offsetSeconds == null) return null
     return runCatching {
-        LocalDateTime(
-            date = LocalDate.fromEpochDays(takenDay),
-            time = LocalTime(takenMinutes / 60, takenMinutes % 60),
-        )
+        Instant.fromEpochMilliseconds(takenAt)
+            .toLocalDateTime(UtcOffset(seconds = offsetSeconds).asTimeZone())
     }.getOrNull()
 }
 
@@ -303,11 +351,17 @@ private fun IntakePlanEntity.toRepeat(): IntakeRepeat? = runCatching {
     when (repeatKind) {
         REPEAT_EVERY_DAY -> IntakeRepeat.EveryDay
         REPEAT_WEEKDAYS -> IntakeRepeat.Weekdays(daysFromMask(weekdays))
-        REPEAT_EVERY_DAYS -> IntakeRepeat.EveryDays(repeatA)
+        REPEAT_EVERY_DAYS -> IntakeRepeat.EveryDays(
+            everyDays ?: throw IllegalArgumentException("Every days without a count"),
+        )
         REPEAT_BREAKS -> {
             val unit = repeatUnit?.let { name -> PeriodUnit.entries.firstOrNull { it.name == name } }
                 ?: throw IllegalArgumentException("Unknown repeat unit $repeatUnit")
-            IntakeRepeat.Breaks(repeatA, repeatB, unit)
+            IntakeRepeat.Breaks(
+                on = breaksOn ?: throw IllegalArgumentException("Breaks without an on count"),
+                off = breaksOff ?: throw IllegalArgumentException("Breaks without an off count"),
+                unit = unit,
+            )
         }
         else -> throw IllegalArgumentException("Unknown repeat kind $repeatKind")
     }
@@ -352,13 +406,13 @@ internal fun IntakeItemEntity.toIntakeItem(
     val plans = planRows.mapNotNull { row ->
         val times = timeRows
             .filter { it.fromDay == row.fromDay }
-            .sortedBy { it.minutes }
+            .sortedBy { it.timeMinutes }
             .mapNotNull { it.toIntakeTime() }
         row.toIntakePlan(times)
     }
     if (plans.isEmpty()) return null
     val pauses = pauseRows.mapNotNull { it.toIntakePause() }
-    val finish = finishedOn?.let { day ->
+    val finish = finishedFromDay?.let { day ->
         runCatching { LocalDate.fromEpochDays(day) }.getOrNull() ?: return null
     }
     return runCatching {

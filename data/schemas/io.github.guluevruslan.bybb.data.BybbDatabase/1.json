@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "2b89a3ae858406c54e0adee188a364af",
+    "identityHash": "02ddae37184201ca62a3d5a3a5c53f7e",
     "entities": [
       {
         "tableName": "exercise",
@@ -1481,7 +1481,7 @@
       },
       {
         "tableName": "intake_item",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `unit` TEXT NOT NULL, `finished_on` INTEGER, `position` INTEGER NOT NULL, `remind` INTEGER NOT NULL, `remind_every` INTEGER, `remind_mode` TEXT, `night_repeats` INTEGER NOT NULL, `show_name` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `unit` TEXT NOT NULL, `finished_from_day` INTEGER, `position` INTEGER NOT NULL, `remind` INTEGER NOT NULL, `remind_every` INTEGER, `remind_mode` TEXT, `night_repeats` INTEGER NOT NULL, `show_name` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -1502,8 +1502,8 @@
             "notNull": true
           },
           {
-            "fieldPath": "finishedOn",
-            "columnName": "finished_on",
+            "fieldPath": "finishedFromDay",
+            "columnName": "finished_from_day",
             "affinity": "INTEGER"
           },
           {
@@ -1550,7 +1550,7 @@
       },
       {
         "tableName": "intake_plan",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`item_id` TEXT NOT NULL, `from_day` INTEGER NOT NULL, `start_day` INTEGER NOT NULL, `repeat_kind` TEXT NOT NULL, `weekdays` INTEGER NOT NULL, `repeat_a` INTEGER NOT NULL, `repeat_b` INTEGER NOT NULL, `repeat_unit` TEXT, `end_kind` TEXT NOT NULL, `end_count` INTEGER, `end_unit` TEXT, `end_day` INTEGER, PRIMARY KEY(`item_id`, `from_day`), FOREIGN KEY(`item_id`) REFERENCES `intake_item`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`item_id` TEXT NOT NULL, `from_day` INTEGER NOT NULL, `start_day` INTEGER NOT NULL, `repeat_kind` TEXT NOT NULL, `weekdays` INTEGER NOT NULL, `every_days` INTEGER, `breaks_on` INTEGER, `breaks_off` INTEGER, `repeat_unit` TEXT, `end_kind` TEXT NOT NULL, `end_count` INTEGER, `end_unit` TEXT, `end_day` INTEGER, PRIMARY KEY(`item_id`, `from_day`), FOREIGN KEY(`item_id`) REFERENCES `intake_item`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "itemId",
@@ -1583,16 +1583,19 @@
             "notNull": true
           },
           {
-            "fieldPath": "repeatA",
-            "columnName": "repeat_a",
-            "affinity": "INTEGER",
-            "notNull": true
+            "fieldPath": "everyDays",
+            "columnName": "every_days",
+            "affinity": "INTEGER"
           },
           {
-            "fieldPath": "repeatB",
-            "columnName": "repeat_b",
-            "affinity": "INTEGER",
-            "notNull": true
+            "fieldPath": "breaksOn",
+            "columnName": "breaks_on",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "breaksOff",
+            "columnName": "breaks_off",
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "repeatUnit",
@@ -1644,7 +1647,7 @@
       },
       {
         "tableName": "intake_time",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`item_id` TEXT NOT NULL, `from_day` INTEGER NOT NULL, `minutes` INTEGER NOT NULL, `amount` INTEGER NOT NULL, `meal` TEXT NOT NULL, PRIMARY KEY(`item_id`, `from_day`, `minutes`), FOREIGN KEY(`item_id`, `from_day`) REFERENCES `intake_plan`(`item_id`, `from_day`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`item_id` TEXT NOT NULL, `from_day` INTEGER NOT NULL, `time_minutes` INTEGER NOT NULL, `amount_milli` INTEGER NOT NULL, `meal` TEXT NOT NULL, PRIMARY KEY(`item_id`, `from_day`, `time_minutes`), FOREIGN KEY(`item_id`, `from_day`) REFERENCES `intake_plan`(`item_id`, `from_day`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "itemId",
@@ -1659,14 +1662,14 @@
             "notNull": true
           },
           {
-            "fieldPath": "minutes",
-            "columnName": "minutes",
+            "fieldPath": "timeMinutes",
+            "columnName": "time_minutes",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "amount",
-            "columnName": "amount",
+            "fieldPath": "amountMilli",
+            "columnName": "amount_milli",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -1682,7 +1685,7 @@
           "columnNames": [
             "item_id",
             "from_day",
-            "minutes"
+            "time_minutes"
           ]
         },
         "foreignKeys": [
@@ -1746,7 +1749,7 @@
       },
       {
         "tableName": "intake_record",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`item_id` TEXT NOT NULL, `day` INTEGER NOT NULL, `minutes` INTEGER NOT NULL, `status` TEXT NOT NULL, `amount` INTEGER NOT NULL, `taken_day` INTEGER, `taken_minutes` INTEGER, PRIMARY KEY(`item_id`, `day`, `minutes`), FOREIGN KEY(`item_id`) REFERENCES `intake_item`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`item_id` TEXT NOT NULL, `day` INTEGER NOT NULL, `time_minutes` INTEGER NOT NULL, `status` TEXT NOT NULL, `amount_milli` INTEGER NOT NULL, `taken_at` INTEGER, `taken_offset_seconds` INTEGER, PRIMARY KEY(`item_id`, `day`, `time_minutes`), FOREIGN KEY(`item_id`) REFERENCES `intake_item`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "itemId",
@@ -1761,8 +1764,8 @@
             "notNull": true
           },
           {
-            "fieldPath": "minutes",
-            "columnName": "minutes",
+            "fieldPath": "timeMinutes",
+            "columnName": "time_minutes",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -1773,19 +1776,19 @@
             "notNull": true
           },
           {
-            "fieldPath": "amount",
-            "columnName": "amount",
+            "fieldPath": "amountMilli",
+            "columnName": "amount_milli",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "takenDay",
-            "columnName": "taken_day",
+            "fieldPath": "takenAt",
+            "columnName": "taken_at",
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "takenMinutes",
-            "columnName": "taken_minutes",
+            "fieldPath": "takenOffsetSeconds",
+            "columnName": "taken_offset_seconds",
             "affinity": "INTEGER"
           }
         ],
@@ -1794,7 +1797,7 @@
           "columnNames": [
             "item_id",
             "day",
-            "minutes"
+            "time_minutes"
           ]
         },
         "indices": [
@@ -1825,7 +1828,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2b89a3ae858406c54e0adee188a364af')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '02ddae37184201ca62a3d5a3a5c53f7e')"
     ]
   }
 }

@@ -60,10 +60,10 @@ class NormRepositoryTest {
             val lists = repo.mealLists.first()
             assertEquals(listOf("Main 2", "Light"), lists.map { it.name })
             assertEquals(listOf("Breakfast", "Dinner"), lists.first().meals)
-            val items = db.normDao().allMealItems().first().filter { it.mealListId == first }
+            val items = db.normDao().allMealItemsNow().filter { it.mealListId == first }
             assertEquals(listOf("BREAKFAST", "DINNER"), items.map { it.kind })
             val typed = repo.saveMealList(MealList(id = "", name = "Typed", meals = listOf("Brunch")))
-            val typedItems = db.normDao().allMealItems().first().filter { it.mealListId == typed }
+            val typedItems = db.normDao().allMealItemsNow().filter { it.mealListId == typed }
             assertEquals(listOf<String?>(null), typedItems.map { it.kind })
             assertFailsWith<IllegalArgumentException> {
                 repo.saveMealList(MealList(id = "", name = "Bad", meals = listOf("A", "a")))
@@ -299,7 +299,7 @@ class NormRepositoryTest {
 
             assertTrue(repo.deleteMealList(other).isEmpty())
             assertEquals(listOf("Main"), repo.mealLists.first().map { it.name })
-            assertTrue(db.normDao().allMealItems().first().none { it.mealListId == other })
+            assertTrue(db.normDao().allMealItemsNow().none { it.mealListId == other })
         } finally {
             db.close()
         }
