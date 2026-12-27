@@ -1580,7 +1580,7 @@ class AppState internal constructor(
                     sheetIsNew = false
                     restSheet = false
                     resetCard()
-                } else if (leaving == AppScreen.EditProgram) {
+                } else if (leaving == AppScreen.EditProgram || leaving == AppScreen.NewProgram) {
                     name = ""
                     color = ProgramColor.MAIN.first()
                     colorSheet = false

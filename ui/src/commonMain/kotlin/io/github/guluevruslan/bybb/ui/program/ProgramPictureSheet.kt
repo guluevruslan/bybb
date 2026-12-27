@@ -312,12 +312,12 @@ private fun FigureTile(
             style = TextStyle(
                 fontFamily = typography.bodyFont,
                 fontWeight = FontWeight.W500,
-                fontSize = 13.sp,
-                lineHeight = 16.sp,
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
             ),
             color = colors.text,
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
     }
