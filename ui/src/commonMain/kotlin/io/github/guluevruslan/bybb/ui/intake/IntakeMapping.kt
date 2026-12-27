@@ -366,7 +366,6 @@ data class IntakeSheetView(
     val hasMark: Boolean,
     val skipAmountMilli: Int,
     val canEdit: Boolean = true,
-    val canOpen: Boolean = true,
 )
 
 internal fun formatLongDate(day: LocalDate, language: String): String =
@@ -520,6 +519,5 @@ fun intakeSheetView(
         hasMark = hasMark,
         skipAmountMilli = skipAmount,
         canEdit = item.phaseOn(today) !is DayPhase.Finished,
-        canOpen = true,
     )
 }
