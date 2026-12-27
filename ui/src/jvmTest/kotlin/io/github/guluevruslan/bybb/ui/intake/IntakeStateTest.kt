@@ -23,6 +23,9 @@ class IntakeStateTest {
     private val today = LocalDate(2026, 12, 24)
     private val yesterday = LocalDate(2026, 12, 23)
 
+    /** The position of the intake value in the saved AppState list. */
+    private val intakeSavedIndex = 182
+
     @Test
     fun dayFollowsTodayAndMovesByDays() {
         val state = IntakeState()
@@ -150,7 +153,7 @@ class IntakeStateTest {
         assertEquals("i1", restored.intake.sheet?.itemId)
         assertEquals(true, restored.intake.sheet?.timeOpen)
 
-        val older = assertNotNull(AppState.Saver.restore(savedList.dropLast(2)))
+        val older = assertNotNull(AppState.Saver.restore(savedList.take(intakeSavedIndex)))
         assertEquals(AppScreen.Intakes, older.screen)
         assertNull(older.intake.selectedDay)
         assertNull(older.intake.sheet)
@@ -446,7 +449,7 @@ class IntakeStateTest {
         }
         val savedList = assertNotNull(saved) as List<*>
         val olderList = savedList.toMutableList().also { values ->
-            values[savedList.size - 2] = app.intake.saveValues().take(2)
+            values[intakeSavedIndex] = app.intake.saveValues().take(2)
         }
         val older = assertNotNull(AppState.Saver.restore(olderList))
         assertEquals(AppScreen.Intakes, older.screen)

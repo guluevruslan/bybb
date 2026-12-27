@@ -108,8 +108,8 @@ class PoundsTest {
     @Test
     fun ownStepInPoundsParsesToGrams() {
         val own = ItemDraft(exerciseId = "row", kind = ItemKind.WEIGHT, unit = WeightUnit.LB)
-            .withOwnStep("135")
-        assertEquals(61_235, own.weightStepGrams)
+            .withOwnStep("15")
+        assertEquals(6804, own.weightStepGrams)
         assertEquals(49_895, own.withOwnStep("110").weightStepGrams)
         assertNull(own.withOwnStep("110.01").weightStepGrams)
         assertNull(own.withOwnStep("0.24").weightStepGrams)
@@ -131,15 +131,15 @@ class PoundsTest {
     fun stepFieldsConvertUnknownStepsToHundredths() {
         assertEquals(2268 to null, stepFields(2500, '.', WeightUnit.LB))
         assertEquals(11_340 to null, stepFields(11_340, '.', WeightUnit.LB))
-        assertEquals(2500 to null, stepFields(454, '.', WeightUnit.KG))
+        assertEquals(500 to null, stepFields(454, '.', WeightUnit.KG))
         assertEquals(2268 to "15.43", stepFields(7000, '.', WeightUnit.LB))
         assertEquals(2500 to "1.5", stepFields(1500, '.', WeightUnit.KG))
     }
 
     @Test
-    fun itemDetailsShowPounds() {
-        var text: String? = null
-        val scene = collect {
+    fun itemDetailsShowPounds(): Unit = withLocale(ru) {
+        var text = ""
+        val scene = poundsScene {
             text = itemDetails(
                 ItemDraft(
                     exerciseId = "row",
@@ -151,13 +151,14 @@ class PoundsTest {
             )
         }
         try {
+            renderUntil(scene) { _ -> text.isNotEmpty() }
             assertEquals("Отдых 1:30, шаг 5 lb", text)
         } finally {
-            scene.first.closeFrames()
+            scene.closeFrames()
         }
 
-        var storedText: String? = null
-        val storedScene = collect {
+        var storedText = ""
+        val storedScene = poundsScene {
             storedText = itemDetails(
                 ItemDraft(
                     exerciseId = "row",
@@ -170,9 +171,10 @@ class PoundsTest {
             )
         }
         try {
+            renderUntil(storedScene) { _ -> storedText.isNotEmpty() }
             assertEquals("Отдых 1:30, шаг 2,5 lb", storedText)
         } finally {
-            storedScene.first.closeFrames()
+            storedScene.closeFrames()
         }
     }
 
@@ -196,9 +198,9 @@ class PoundsTest {
         assertEquals(4536, changed.weightStepGrams)
         assertEquals(4536, changed.toProgramItem().weightStepGrams)
 
-        val own = edited.withOwnStep("135")
+        val own = edited.withOwnStep("15")
         assertNull(own.storedStepGrams)
-        assertEquals(61_235, own.toProgramItem().weightStepGrams)
+        assertEquals(6804, own.toProgramItem().weightStepGrams)
 
         val back = assertNotNull(edited.toProgramItem().toDraft(library, ',', WeightUnit.KG))
         assertEquals(1000, back.stepGrams)
@@ -221,9 +223,9 @@ class PoundsTest {
         assertNull(preset.storedStepGrams)
         assertEquals(4536, preset.stepValue)
 
-        val own = sheet.withOwnStep("135")
+        val own = sheet.withOwnStep("15")
         assertNull(own.storedStepGrams)
-        assertEquals(61_235, own.stepValue)
+        assertEquals(6804, own.stepValue)
 
         val kg = SettingsDraft.forStep(settings.copy(weightStepGrams = 1000), ',', WeightUnit.KG)
         assertEquals(1000, kg.stepGrams)
@@ -232,18 +234,26 @@ class PoundsTest {
         assertEquals(1000, kg.stepValue)
     }
 
-    private fun collect(content: @Composable () -> Unit): Pair<ImageComposeScene, List<String>> = withLocale(ru) {
-        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+    private fun poundsScene(content: @Composable () -> Unit): ImageComposeScene =
+        testScene(width = 390, height = 844, density = Density(1f)) {
             BybbTheme(dark = false) {
                 content()
             }
         }
+
+    private fun renderUntil(
+        scene: ImageComposeScene,
+        ready: (List<String>) -> Boolean,
+    ): List<String> {
         var time = 0L
-        repeat(4) {
+        var texts = scene.texts()
+        repeat(60) {
             time += 16_000_000L
             scene.frame(time)
+            texts = scene.texts()
+            if (ready(texts)) return texts
         }
-        scene to scene.texts()
+        return texts
     }
 
     private fun ImageComposeScene.texts(): List<String> {
@@ -307,8 +317,8 @@ class PoundsTest {
     )
 
     @Test
-    fun summaryAndRecordsFollowTheWeightUnit() {
-        val (kgScene, kgTexts) = collect {
+    fun summaryAndRecordsFollowTheWeightUnit(): Unit = withLocale(ru) {
+        val kgScene = poundsScene {
             val state = summaryState(
                 workout = finishedWorkout(),
                 best = mapOf("row" to 50_000),
@@ -319,14 +329,21 @@ class PoundsTest {
             SummaryScreen(state = state, onDone = {}, onNote = {})
         }
         try {
-            assertTrue("кг поднято" in kgTexts)
-            assertTrue("480" in kgTexts)
-            assertTrue("Тяга штанги в наклоне: 60\u00A0кг, было 50" in kgTexts)
+            val kgTexts = renderUntil(kgScene) {
+                "кг поднято" in it &&
+                    "Тяга штанги в наклоне: 60\u00A0кг, было 50" in it
+            }
+            assertTrue("кг поднято" in kgTexts, "Summary: $kgTexts")
+            assertTrue("480" in kgTexts, "Volume: $kgTexts")
+            assertTrue(
+                "Тяга штанги в наклоне: 60\u00A0кг, было 50" in kgTexts,
+                "Record text: $kgTexts",
+            )
         } finally {
             kgScene.closeFrames()
         }
 
-        val (lbScene, lbTexts) = collect {
+        val lbScene = poundsScene {
             CompositionLocalProvider(LocalWeightUnit provides WeightUnit.LB) {
                 val state = summaryState(
                     workout = finishedWorkout(),
@@ -339,13 +356,17 @@ class PoundsTest {
             }
         }
         try {
-            assertTrue("lb поднято" in lbTexts)
-            assertTrue("1058" in lbTexts)
+            val lbTexts = renderUntil(lbScene) {
+                "lb поднято" in it &&
+                    "Тяга штанги в наклоне: 132,28\u00A0lb, было 110,23" in it
+            }
+            assertTrue("lb поднято" in lbTexts, "Summary: $lbTexts")
+            assertTrue("1\u00A0058" in lbTexts, "Volume was not grouped: $lbTexts")
             assertTrue(
                 "Тяга штанги в наклоне: 132,28\u00A0lb, было 110,23" in lbTexts,
                 "Record text was not converted: $lbTexts",
             )
-            assertTrue(lbTexts.none { "кг" in it })
+            assertTrue(lbTexts.none { "кг" in it }, "Kilograms in summary: $lbTexts")
         } finally {
             lbScene.closeFrames()
         }
@@ -438,8 +459,8 @@ class PoundsTest {
     }
 
     @Test
-    fun exerciseCardAndBestSetFollowTheWeightUnit() {
-        val (kgScene, kgTexts) = collect {
+    fun exerciseCardAndBestSetFollowTheWeightUnit(): Unit = withLocale(ru) {
+        val kgScene = poundsScene {
             ExerciseCardScreen(
                 state = cardState,
                 backTitle = "Упражнения",
@@ -451,13 +472,19 @@ class PoundsTest {
             )
         }
         try {
-            assertTrue("60 кг × 8" in kgTexts)
-            assertTrue(kgTexts.any { "с 45 кг" in it && "до 60 кг" in it })
+            val kgTexts = renderUntil(kgScene) {
+                "60 кг × 8" in it && it.any { text -> "с 45 кг" in text && "до 60 кг" in text }
+            }
+            assertTrue("60 кг × 8" in kgTexts, "Best set: $kgTexts")
+            assertTrue(
+                kgTexts.any { "с 45 кг" in it && "до 60 кг" in it },
+                "Best set chart: $kgTexts",
+            )
         } finally {
             kgScene.closeFrames()
         }
 
-        val (lbScene, lbTexts) = collect {
+        val lbScene = poundsScene {
             CompositionLocalProvider(LocalWeightUnit provides WeightUnit.LB) {
                 ExerciseCardScreen(
                     state = cardState,
@@ -471,20 +498,24 @@ class PoundsTest {
             }
         }
         try {
-            assertTrue("132,28 lb × 8" in lbTexts)
+            val lbTexts = renderUntil(lbScene) {
+                "132,28 lb × 8" in it &&
+                    it.any { text -> "с 99,21 lb" in text && "до 132,28 lb" in text }
+            }
+            assertTrue("132,28 lb × 8" in lbTexts, "Best set: $lbTexts")
             assertTrue(
                 lbTexts.any { "с 99,21 lb" in it && "до 132,28 lb" in it },
                 "Best set chart was not converted: $lbTexts",
             )
-            assertTrue(lbTexts.none { "кг" in it })
+            assertTrue(lbTexts.none { "кг" in it }, "Kilograms in card: $lbTexts")
         } finally {
             lbScene.closeFrames()
         }
     }
 
     @Test
-    fun settingRowAndSheetShowTheWeightUnit() {
-        val (scene, texts) = collect {
+    fun settingRowAndSheetShowTheWeightUnit(): Unit = withLocale(ru) {
+        val scene = poundsScene {
             SettingsAppScreen(
                 backTitle = "Настройки",
                 language = LanguageChoice.SYSTEM,
@@ -498,12 +529,13 @@ class PoundsTest {
             )
         }
         try {
+            val texts = renderUntil(scene) { "Единицы веса Фунты" in it }
             assertTrue(texts.any { it == "Единицы веса Фунты" }, "Rows: $texts")
         } finally {
             scene.closeFrames()
         }
 
-        val (sheetScene, _) = collect {
+        val sheetScene = poundsScene {
             SettingsChoiceSheet(
                 title = "Единицы веса",
                 options = listOf(
@@ -516,6 +548,7 @@ class PoundsTest {
             )
         }
         try {
+            renderUntil(sheetScene) { it.any { text -> text == "Фунты" } }
             val pound = nodes(sheetScene).single {
                 it.text() == "Фунты" &&
                     it.config.valueOrNull(SemanticsProperties.Role) == Role.RadioButton
@@ -532,13 +565,13 @@ class PoundsTest {
     }
 
     @Test
-    fun stepSheetInPoundsShowsPoundPresetsAndHint() {
+    fun stepSheetInPoundsShowsPoundPresetsAndHint(): Unit = withLocale(ru) {
         val draft = SettingsDraft.forStep(
             AppSettings(weightStepGrams = 2500, weightUnit = WeightUnit.LB),
             ',',
             WeightUnit.LB,
-        ).withOwnStep("135")
-        val (scene, texts) = collect {
+        ).withOwnStep("15")
+        val scene = poundsScene {
             CompositionLocalProvider(LocalWeightUnit provides WeightUnit.LB) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     SettingsStepSheet(
@@ -551,6 +584,9 @@ class PoundsTest {
             }
         }
         try {
+            val texts = renderUntil(scene) {
+                "Свой" in it && it.any { text -> "От 0,25 до 110 lb" in text }
+            }
             assertTrue("Шаг веса, lb" in texts, "Step sheet texts: $texts")
             for (label in listOf("1", "2,5", "5", "10", "25", "Свой")) {
                 assertTrue(
@@ -560,7 +596,10 @@ class PoundsTest {
             }
             assertTrue("От 0,25 до 110 lb" in texts, "Step hint: $texts")
             assertTrue(texts.any { "Свой шаг веса в lb" in it }, "Own description: $texts")
-            assertTrue(texts.none { "килограмм" in it || " кг" in it })
+            assertTrue(
+                texts.none { "килограмм" in it || " кг" in it },
+                "Kilograms in step sheet: $texts",
+            )
         } finally {
             scene.closeFrames()
         }

@@ -51,7 +51,8 @@ class PoundsScreenshotTest {
 
     private val screenList = listOf(TestScreen.NORMAL, TestScreen.BIG_FONT)
 
-    private fun withPounds(content: @Composable () -> Unit): @Composable () -> Unit = {
+    @Composable
+    private fun WithPounds(content: @Composable () -> Unit) {
         CompositionLocalProvider(LocalWeightUnit provides WeightUnit.LB) {
             content()
         }
@@ -175,7 +176,7 @@ class PoundsScreenshotTest {
         name = "log-pounds-ru",
         screens = screenList,
     ) {
-        withPounds { LogPounds() }
+        WithPounds { LogPounds() }
     }
 
     @Test
@@ -183,7 +184,7 @@ class PoundsScreenshotTest {
         name = "summary-pounds-ru",
         screens = screenList,
     ) {
-        withPounds { SummaryPounds() }
+        WithPounds { SummaryPounds() }
     }
 
     @Test
@@ -191,7 +192,7 @@ class PoundsScreenshotTest {
         name = "card-pounds-ru",
         screens = screenList,
     ) {
-        withPounds {
+        WithPounds {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -215,7 +216,7 @@ class PoundsScreenshotTest {
         name = "settings-step-pounds-ru",
         screens = screenList,
     ) {
-        withPounds {
+        WithPounds {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -236,7 +237,7 @@ class PoundsScreenshotTest {
         name = "settings-app-pounds-ru",
         screens = screenList,
     ) {
-        withPounds {
+        WithPounds {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
