@@ -8,6 +8,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeStatus
 import io.github.guluevruslan.bybb.core.intake.nextCourseNoticeAt
 import io.github.guluevruslan.bybb.core.intake.nextIntakeReminderAt
 import io.github.guluevruslan.bybb.core.intake.pendingSnoozes
+import io.github.guluevruslan.bybb.core.retry.RetrySchedule
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CancellationException
@@ -57,9 +58,25 @@ class IntakeReminders(private val app: BybbApplication) {
                 block()
             } catch (error: CancellationException) {
                 throw error
-            } catch (_: Exception) {
-                // A broadcast must never crash the process.
+            } catch (_: Throwable) {
+                // A broadcast must never crash the process; check again later.
+                runCatching {
+                    ReminderAlarms.setIntakeCheck(
+                        app,
+                        Clock.System.now() + RetrySchedule.alarmDelay(),
+                    )
+                }
             }
+        }
+    }
+
+    private fun safely(block: () -> Unit) {
+        try {
+            block()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            // One failed notification must not stop the others.
         }
     }
 
@@ -132,12 +149,14 @@ class IntakeReminders(private val app: BybbApplication) {
             zone = zone,
             language = language,
         )
-        for (slot in refresh.cancel) IntakeNotifications.cancelSlot(app, slot)
-        for (update in refresh.update) IntakeNotifications.showSlot(app, update, silent = true)
+        for (slot in refresh.cancel) safely { IntakeNotifications.cancelSlot(app, slot) }
+        for (update in refresh.update) {
+            safely { IntakeNotifications.showSlot(app, update, silent = true) }
+        }
 
         val notifications = IntakeNotificationPlanner.notifications(due, now, zone, language)
         for (notification in notifications) {
-            IntakeNotifications.showSlot(app, notification, silent = false)
+            safely { IntakeNotifications.showSlot(app, notification, silent = false) }
         }
 
         val course = IntakeNotificationPlanner.courseDue(
@@ -148,10 +167,10 @@ class IntakeReminders(private val app: BybbApplication) {
             now = now,
             zone = zone,
         )
-        for (notice in course) IntakeNotifications.showCourse(app, notice)
+        for (notice in course) safely { IntakeNotifications.showCourse(app, notice) }
         val activeCourse = IntakeNotifications.activeCourseTags(app)
         val staleCourse = IntakeNotificationPlanner.staleCourseTags(activeCourse, items, settings)
-        for (tag in staleCourse) IntakeNotifications.cancelCourse(app, tag)
+        for (tag in staleCourse) safely { IntakeNotifications.cancelCourse(app, tag) }
 
         val keptSnoozes = pendingSnoozes(snoozes, records, items, now)
         app.settings.setIntakeSnoozes(keptSnoozes)

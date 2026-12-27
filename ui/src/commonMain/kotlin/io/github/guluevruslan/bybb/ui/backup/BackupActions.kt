@@ -26,6 +26,7 @@ sealed interface BackupPickResult {
  * so there is no call waiting for it anymore.
  */
 sealed interface BackupOrphan {
+    data object Saved : BackupOrphan
     data object SaveFailed : BackupOrphan
     data class PickResult(val result: BackupPickResult) : BackupOrphan
 }

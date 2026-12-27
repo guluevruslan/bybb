@@ -1011,13 +1011,11 @@ fun BybbApp(
                 workoutRunning = { backupWorkoutRunning },
             )
         }
-        val backupMessagesNow by rememberUpdatedState(backupMessages)
         LaunchedEffect(backupActions) {
             backupActions.orphans.collect { orphan ->
                 when (orphan) {
-                    BackupOrphan.SaveFailed -> {
-                        backupShowMessage(backupMessagesNow.saveFailed)
-                    }
+                    BackupOrphan.Saved -> backupFlow.resumeSave(saved = true)
+                    BackupOrphan.SaveFailed -> backupFlow.resumeSave(saved = false)
                     is BackupOrphan.PickResult -> backupFlow.resumePick(orphan.result)
                 }
             }

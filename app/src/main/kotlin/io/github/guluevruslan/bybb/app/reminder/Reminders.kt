@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.app.reminder
 
 import io.github.guluevruslan.bybb.app.BybbApplication
+import io.github.guluevruslan.bybb.core.retry.RetrySchedule
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.nextReminderAt
 import kotlin.time.Clock
@@ -41,7 +42,7 @@ class Reminders(private val app: BybbApplication) {
                     enabled = enabled,
                 )
                 for (reminder in due) {
-                    ReminderNotifications.show(app, reminder)
+                    safely { ReminderNotifications.show(app, reminder) }
                 }
                 app.settings.setRemindersCheckedAt(now)
                 known = programs
@@ -53,9 +54,22 @@ class Reminders(private val app: BybbApplication) {
                 }
             } catch (error: CancellationException) {
                 throw error
-            } catch (_: Exception) {
-                // A broadcast must never crash the process.
+            } catch (_: Throwable) {
+                // A broadcast must never crash the process; check again later.
+                runCatching {
+                    ReminderAlarms.setCheck(app, Clock.System.now() + RetrySchedule.alarmDelay())
+                }
             }
+        }
+    }
+
+    private fun safely(block: () -> Unit) {
+        try {
+            block()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            // One failed notification must not stop the others.
         }
     }
 
@@ -68,7 +82,7 @@ class Reminders(private val app: BybbApplication) {
                 }
             } catch (error: CancellationException) {
                 throw error
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 // A broadcast must never crash the process.
             }
         }
@@ -90,7 +104,7 @@ class Reminders(private val app: BybbApplication) {
                 ReminderNotifications.show(app, reminder)
             } catch (error: CancellationException) {
                 throw error
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 // A broadcast must never crash the process.
             }
         }

@@ -22,9 +22,11 @@ import io.github.guluevruslan.bybb.core.settings.duringWorkoutAllowed
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSignal
+import io.github.guluevruslan.bybb.data.retry.retryOnFailure
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -95,6 +97,10 @@ class SignalService : Service() {
                             }
                         }
                     }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Throwable) {
+                    // One try only; the workout may have ended in between.
                 } finally {
                     activeActions--
                     if (activeActions == 0) {
@@ -132,48 +138,64 @@ class SignalService : Service() {
     private fun restartLoop() {
         loopJob?.cancel()
         loopJob = scope.launch {
-            val app = application as BybbApplication
-            library = ExerciseLibrary(app.exercises.own.first())
+            library = try {
+                val app = application as BybbApplication
+                ExerciseLibrary(app.exercises.own.first())
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                ExerciseLibrary()
+            }
             launch {
-                app.exercises.own.collect { own ->
-                    library = ExerciseLibrary(own)
+                retryOnFailure { succeeded ->
+                    val app = application as BybbApplication
+                    app.exercises.own.collect { own ->
+                        library = ExerciseLibrary(own)
+                        succeeded()
+                    }
                 }
             }
-            combine(
-                app.workouts.running,
-                app.settings.settings,
-                app.settings.notifications,
-            ) { workout, settings, notifications ->
-                Triple(workout, settings, notifications)
-            }.collectLatest { (workout, settings, notifications) ->
-                val duringWorkoutOn = workout?.let {
-                    duringWorkoutAllowed(notifications, it.notifyDuring)
-                } ?: notifications.duringWorkoutOn
-                if (workout == null || (!duringWorkoutOn && !app.activityStarted)) {
-                    schedule.forgetWorkout()
+            retryOnFailure { succeeded ->
+                val app = application as BybbApplication
+                combine(
+                    app.workouts.running,
+                    app.settings.settings,
+                    app.settings.notifications,
+                ) { workout, settings, notifications ->
+                    Triple(workout, settings, notifications)
+                }.collectLatest { (workout, settings, notifications) ->
+                    val duringWorkoutOn = workout?.let {
+                        duringWorkoutAllowed(notifications, it.notifyDuring)
+                    } ?: notifications.duringWorkoutOn
+                    if (workout == null || (!duringWorkoutOn && !app.activityStarted)) {
+                        schedule.forgetWorkout()
+                        if (!duringWorkoutOn) {
+                            lastShown = null
+                            SignalNotifications.cancelAlert(this@SignalService)
+                            ServiceCompat.stopForeground(
+                                this@SignalService,
+                                ServiceCompat.STOP_FOREGROUND_REMOVE,
+                            )
+                        }
+                        stopWhenIdle()
+                        succeeded()
+                        return@collectLatest
+                    }
                     if (!duringWorkoutOn) {
-                        lastShown = null
-                        SignalNotifications.cancelAlert(this@SignalService)
                         ServiceCompat.stopForeground(
                             this@SignalService,
                             ServiceCompat.STOP_FOREGROUND_REMOVE,
                         )
+                        runWorkout(app, workout, settings, duringWorkoutOn = false)
+                        succeeded()
+                        return@collectLatest
                     }
-                    stopWhenIdle()
-                    return@collectLatest
+                    if (schedule.trackNewRestOrTimer(workout, Clock.System.now())) {
+                        SignalNotifications.cancelAlert(this@SignalService)
+                    }
+                    runWorkout(app, workout, settings, duringWorkoutOn = true)
+                    succeeded()
                 }
-                if (!duringWorkoutOn) {
-                    ServiceCompat.stopForeground(
-                        this@SignalService,
-                        ServiceCompat.STOP_FOREGROUND_REMOVE,
-                    )
-                    runWorkout(app, workout, settings, duringWorkoutOn = false)
-                    return@collectLatest
-                }
-                if (schedule.trackNewRestOrTimer(workout, Clock.System.now())) {
-                    SignalNotifications.cancelAlert(this@SignalService)
-                }
-                runWorkout(app, workout, settings, duringWorkoutOn = true)
             }
         }
     }
