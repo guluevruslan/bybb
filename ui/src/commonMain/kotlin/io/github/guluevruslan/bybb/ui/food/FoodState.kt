@@ -8,26 +8,17 @@ import androidx.compose.runtime.setValue
 import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.food.Activity
 import io.github.guluevruslan.bybb.core.food.DayChoice
-import io.github.guluevruslan.bybb.core.food.FoodLimits
 import io.github.guluevruslan.bybb.core.food.FoodTotals
 import io.github.guluevruslan.bybb.core.food.Formula
-import io.github.guluevruslan.bybb.core.food.FoodUnit
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
-import io.github.guluevruslan.bybb.core.food.countOf
-import io.github.guluevruslan.bybb.core.food.startAmount
 import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.NormDays
-import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.core.food.PeriodKind
 import io.github.guluevruslan.bybb.core.food.period
 import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.history.YearMonth
-import io.github.guluevruslan.bybb.data.Dish
-import io.github.guluevruslan.bybb.data.EntryCounts
-import io.github.guluevruslan.bybb.data.OwnProduct
-import io.github.guluevruslan.bybb.data.Recalculate
 import io.github.guluevruslan.bybb.ui.components.moved
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -77,8 +68,7 @@ class FoodState(
     addQuery: String = "",
     amount: AmountSheet? = null,
     numbers: NumbersSheet? = null,
-    own: OwnEditor? = null,
-    ownDish: OwnEditor? = null,
+    own: OwnFoodState = OwnFoodState(),
     normUi: NormUi = NormUi(),
     calc: CalcUi? = null,
     daySheet: DaySheetState? = null,
@@ -151,13 +141,8 @@ class FoodState(
     var numbers: NumbersSheet? by mutableStateOf(numbers)
         private set
 
-    /** The open screen of an own product or dish, or null when it is closed. */
-    var own: OwnEditor? by mutableStateOf(own)
-        private set
-
-    /** The dish editor waiting below a product created from its search sheet, or null. */
-    var ownDish: OwnEditor? by mutableStateOf(ownDish)
-        private set
+    /** The state of the own product and dish editor. */
+    val own: OwnFoodState = own
 
     /** The state of the norms, meal lists, setup and the norm picker sheet. */
     var normUi: NormUi by mutableStateOf(normUi)
@@ -446,7 +431,7 @@ class FoodState(
         if (current != null && current != FoodScreen.FIRST && current != FoodScreen.DIARY) {
             return false
         }
-        return calc == null && own == null && !mealSheetOpen && !addMealSheetOpen &&
+        return calc == null && own.editor == null && !mealSheetOpen && !addMealSheetOpen &&
             amount == null && numbers == null && addTarget == null && daySheet == null &&
             normUi.editor == null && normUi.mealEditor == null
     }
@@ -572,74 +557,21 @@ class FoodState(
 
     /** Opens a new product editor from a meal ([target]) or from the settings (null). */
     fun openOwnProduct(target: FoodAddTarget?, name: String) {
-        if (own != null) return
-        addMealSheetOpen = false
-        own = newOwnProductEditor(target, name)
-    }
-
-    /**
-     * Opens a new product editor above the dish that waits with its open search sheet.
-     * The name is prefilled with the trimmed query as typed, and the product has no meal target.
-     */
-    fun openOwnProductFromDish() {
-        val dish = own ?: return
-        if (ownDish != null || dish.kind != OwnKind.DISH || !dish.searchOpen) return
-        val name = dish.searchQuery.trim().take(OWN_NAME_MAX)
-        ownDish = dish
-        own = newOwnProductEditor(target = null, name = name)
-    }
-
-    /** Opens an existing product for correction from the settings. */
-    fun openOwnProductEdit(product: OwnProduct, language: String) {
-        if (own != null) return
-        own = ownProductEditor(product, language)
+        if (own.openProduct(newOwnProductEditor(target, name))) {
+            addMealSheetOpen = false
+        }
     }
 
     /** Opens a new dish editor from a meal ([target]) or from the settings (null). */
     fun openOwnDish(target: FoodAddTarget?, name: String) {
-        if (own != null) return
-        addMealSheetOpen = false
-        own = newOwnDishEditor(target, name)
-    }
-
-    /** Opens an existing dish for correction from the settings. */
-    fun openOwnDishEdit(
-        dish: Dish,
-        language: String,
-        unitsByRef: Map<String, List<FoodUnit>> = emptyMap(),
-    ) {
-        if (own != null) return
-        own = ownDishEditor(dish, language, unitsByRef)
-    }
-
-    /**
-     * Remembers the product just saved by the editor. If adding it to the meal fails,
-     * the next save updates this product instead of creating a second one.
-     */
-    fun ownProductCreated(id: String, product: OwnProduct) {
-        updateOwn { editor ->
-            if (editor.kind != OwnKind.PRODUCT || (editor.editId != null && editor.editId != id)) {
-                editor
-            } else {
-                editor.copy(editId = id, original = ownProductOriginal(product))
-            }
-        }
-    }
-
-    /** Remembers the dish just saved by the editor, for a retry after a failed add. */
-    fun ownDishCreated(id: String, dish: Dish) {
-        updateOwn { editor ->
-            if (editor.kind != OwnKind.DISH || (editor.editId != null && editor.editId != id)) {
-                editor
-            } else {
-                editor.copy(editId = id, original = ownDishOriginal(dish))
-            }
+        if (own.openDish(newOwnDishEditor(target, name))) {
+            addMealSheetOpen = false
         }
     }
 
     /** Opens the list "Own products and dishes" from the nutrition settings. */
     fun openMine() {
-        if (screen != FoodScreen.SETTINGS || own != null) return
+        if (screen != FoodScreen.SETTINGS || own.editor != null) return
         mineQuery = ""
         mineProductsOpen = false
         mineDishesOpen = false
@@ -665,285 +597,6 @@ class FoodState(
             OwnKind.PRODUCT -> mineProductsOpen = true
             OwnKind.DISH -> mineDishesOpen = true
         }
-    }
-
-    /** Closes the open editor; a product above a dish returns to that dish instead. */
-    fun closeOwn() {
-        val waiting = ownDish
-        if (waiting != null) {
-            own = waiting
-            ownDish = null
-        } else {
-            own = null
-        }
-    }
-
-    /**
-     * Adds the product just created from the search sheet of [ownDish] as its last part
-     * and returns to the dish with the search sheet closed. Nothing goes to the meal.
-     */
-    fun finishDishProduct(id: String, title: String, nutrients: Nutrients) {
-        val dish = ownDish ?: return
-        if (dish.kind != OwnKind.DISH) return
-        val part = OwnPart(
-            ref = id,
-            title = title,
-            nutrients = nutrients,
-            amountText = "",
-            unit = null,
-            units = listOf(FoodUnit.GRAM),
-        )
-        ownDish = null
-        own = dish.copy(
-            parts = dish.parts + part,
-            focusPart = dish.parts.size,
-            searchOpen = false,
-            searchQuery = "",
-        )
-    }
-
-    private fun updateOwn(block: (OwnEditor) -> OwnEditor) {
-        val editor = own ?: return
-        own = block(editor)
-    }
-
-    fun changeOwnName(text: String) {
-        updateOwn { it.copy(name = text.take(OWN_NAME_MAX)) }
-    }
-
-    fun changeOwnBrand(text: String) {
-        updateOwn { it.copy(brand = text.take(OWN_BRAND_MAX)) }
-    }
-
-    fun changeOwnKcal(text: String) {
-        updateOwn { it.copy(kcalText = cleanOwnInput(text)) }
-    }
-
-    fun changeOwnProtein(text: String) {
-        updateOwn { it.copy(proteinText = cleanOwnInput(text)) }
-    }
-
-    fun changeOwnFat(text: String) {
-        updateOwn { it.copy(fatText = cleanOwnInput(text)) }
-    }
-
-    fun changeOwnCarbs(text: String) {
-        updateOwn { it.copy(carbsText = cleanOwnInput(text)) }
-    }
-
-    fun changeOwnWeight(text: String) {
-        updateOwn { it.copy(weightText = cleanOwnInput(text)) }
-    }
-
-    fun changeOwnServings(text: String) {
-        updateOwn { it.copy(servingsText = cleanServingsInput(text)) }
-    }
-
-    fun stepOwnServings(direction: Int) {
-        updateOwn { it.copy(servingsText = stepServingsText(it.servingsText, direction)) }
-    }
-
-    fun changeOwnPartAmount(index: Int, text: String) {
-        updateOwn { editor ->
-            if (index !in editor.parts.indices) return@updateOwn editor
-            editor.copy(
-                parts = editor.parts.mapIndexed { i, part ->
-                    if (i == index) part.copy(amountText = cleanOwnPartInput(part, text)) else part
-                },
-            )
-        }
-    }
-
-    fun stepOwnKcal(direction: Int, language: String) {
-        updateOwn { it.copy(kcalText = stepKcalText(it.kcalText, direction, language)) }
-    }
-
-    fun stepOwnProtein(direction: Int, language: String) {
-        updateOwn { it.copy(proteinText = stepMacro100Text(it.proteinText, direction, language)) }
-    }
-
-    fun stepOwnFat(direction: Int, language: String) {
-        updateOwn { it.copy(fatText = stepMacro100Text(it.fatText, direction, language)) }
-    }
-
-    fun stepOwnCarbs(direction: Int, language: String) {
-        updateOwn { it.copy(carbsText = stepMacro100Text(it.carbsText, direction, language)) }
-    }
-
-    fun stepOwnWeight(direction: Int, language: String) {
-        updateOwn { editor ->
-            val current = editor.weightText.ifBlank {
-                ownPartsSum(editor.parts)?.let { formatTenths(it, language) }.orEmpty()
-            }
-            editor.copy(weightText = stepGramText(current, direction, language))
-        }
-    }
-
-    fun stepOwnPartAmount(index: Int, direction: Int, language: String) {
-        updateOwn { editor ->
-            if (index !in editor.parts.indices) return@updateOwn editor
-            editor.copy(
-                parts = editor.parts.mapIndexed { i, part ->
-                    if (i == index) {
-                        val next = if (ownPartUnitKind(part) == FoodUnitKind.GRAM) {
-                            stepGramText(part.amountText, direction, language)
-                        } else {
-                            stepFoodCount(ownPartUnit(part), part.amountText, direction, language)
-                        }
-                        part.copy(amountText = next)
-                    } else {
-                        part
-                    }
-                },
-            )
-        }
-    }
-
-    /** Switches a part between grams and a natural unit, keeping its weight. */
-    fun selectOwnPartUnit(index: Int, kind: FoodUnitKind, language: String) {
-        updateOwn { editor ->
-            if (index !in editor.parts.indices) return@updateOwn editor
-            editor.copy(
-                parts = editor.parts.mapIndexed { i, part ->
-                    if (i != index) return@mapIndexed part
-                    val from = ownPartUnitKind(part)
-                    val next = if (kind == FoodUnitKind.GRAM || part.units.any { it.kind == kind }) {
-                        kind
-                    } else {
-                        FoodUnitKind.GRAM
-                    }
-                    if (from == next) return@mapIndexed part
-                    val converted = changeFoodUnit(part.units, from, part.amountText, next, language)
-                    part.copy(
-                        unit = next.takeIf { it != FoodUnitKind.GRAM },
-                        amountText = converted,
-                    )
-                },
-            )
-        }
-    }
-
-    /** Clears the one-time focus request of a part once its field got the focus. */
-    fun clearOwnPartFocus(index: Int) {
-        updateOwn { editor ->
-            if (editor.focusPart == index) editor.copy(focusPart = null) else editor
-        }
-    }
-
-    fun removeOwnPart(index: Int) {
-        updateOwn { editor ->
-            if (index !in editor.parts.indices) {
-                editor
-            } else {
-                editor.copy(parts = editor.parts.filterIndexed { i, _ -> i != index })
-            }
-        }
-    }
-
-    fun showOwnPartSearch() {
-        updateOwn { editor ->
-            if (editor.kind != OwnKind.DISH) editor else editor.copy(searchOpen = true, searchQuery = "")
-        }
-    }
-
-    fun changeOwnPartQuery(text: String) {
-        updateOwn { editor ->
-            if (!editor.searchOpen) editor else editor.copy(searchQuery = text.take(SEARCH_MAX_LENGTH))
-        }
-    }
-
-    fun closeOwnPartSearch() {
-        updateOwn { it.copy(searchOpen = false, searchQuery = "") }
-    }
-
-    /** Adds a product as a new part of the dish; the same product can be added again. */
-    fun addOwnPart(
-        ref: String,
-        title: String,
-        nutrients: Nutrients,
-        units: List<FoodUnit>,
-        language: String,
-    ) {
-        updateOwn { editor ->
-            if (!editor.searchOpen || editor.kind != OwnKind.DISH) return@updateOwn editor
-            val safeUnits = units.ifEmpty { listOf(FoodUnit.GRAM) }
-            val natural = safeUnits.firstOrNull { it.kind != FoodUnitKind.GRAM }
-            val count = natural?.let { countOf(it, startAmount(safeUnits)) }
-            val part = OwnPart(
-                ref = ref,
-                title = title,
-                nutrients = nutrients,
-                amountText = if (count == null) "" else formatFoodCount(count, language),
-                unit = natural?.kind,
-                units = safeUnits,
-            )
-            editor.copy(
-                parts = editor.parts + part,
-                focusPart = if (natural == null) editor.parts.size else null,
-                searchOpen = false,
-                searchQuery = "",
-            )
-        }
-    }
-
-    /** Shows the calories side of the product editor, offering the calculated calories when empty. */
-    fun showOwnCalories() {
-        updateOwn { editor ->
-            if (editor.kind != OwnKind.PRODUCT || editor.plain) {
-                editor
-            } else {
-                val kcal = if (editor.kcalText.isEmpty()) ownCalculatedKcalText(editor) else editor.kcalText
-                editor.copy(plain = true, kcalText = kcal)
-            }
-        }
-    }
-
-    /** Shows the macros side of the product editor without changing the typed numbers. */
-    fun showOwnMacros() {
-        updateOwn { editor ->
-            if (editor.kind != OwnKind.PRODUCT || !editor.plain) editor else editor.copy(plain = false)
-        }
-    }
-
-    fun askOwnDelete() {
-        updateOwn { editor -> if (editor.editId == null) editor else editor.copy(deleteAsk = true) }
-    }
-
-    fun cancelOwnDelete() {
-        updateOwn { it.copy(deleteAsk = false) }
-    }
-
-    fun openOwnUnsaved() {
-        updateOwn { editor -> if (editor.unsavedAsk) editor else editor.copy(unsavedAsk = true) }
-    }
-
-    fun closeOwnUnsaved() {
-        updateOwn { it.copy(unsavedAsk = false) }
-    }
-
-    /** Opens the recalculate sheet after a correction changed the nutrients. */
-    fun openRecalc(counts: EntryCounts) {
-        updateOwn { editor ->
-            if (editor.editId == null) {
-                editor
-            } else {
-                editor.copy(
-                    unsavedAsk = false,
-                    recalc = RecalcSheet(counts = counts, choice = defaultRecalc(counts)),
-                )
-            }
-        }
-    }
-
-    fun selectRecalc(choice: Recalculate) {
-        updateOwn { editor ->
-            val sheet = editor.recalc ?: return@updateOwn editor
-            editor.copy(recalc = sheet.copy(choice = choice))
-        }
-    }
-
-    fun closeRecalc() {
-        updateOwn { it.copy(recalc = null) }
     }
 
     /** Opens the checklist with [saved] meals (or the default choice) in [language]. */
@@ -1038,7 +691,7 @@ class FoodState(
     /** True when Back would close something inside the Food tab. */
     fun canGoBack(): Boolean {
         if (
-            calc != null || own != null || addMealSheetOpen || amount != null || numbers != null ||
+            calc != null || own.editor != null || addMealSheetOpen || amount != null || numbers != null ||
             addTarget != null || mealSheetOpen || normUi.mealEditor != null || normUi.editor != null ||
             daySheet != null
         ) {
@@ -1059,18 +712,7 @@ class FoodState(
             closeCalc()
             return true
         }
-        val editor = own
-        if (editor != null) {
-            when {
-                editor.searchOpen -> closeOwnPartSearch()
-                editor.deleteAsk -> cancelOwnDelete()
-                editor.recalc != null -> closeRecalc()
-                editor.unsavedAsk -> closeOwnUnsaved()
-                ownDirty(editor, ownDish) -> openOwnUnsaved()
-                else -> closeOwn()
-            }
-            return true
-        }
+        if (own.back()) return true
         if (addMealSheetOpen) {
             closeAddMealSheet()
             return true

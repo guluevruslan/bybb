@@ -752,7 +752,7 @@ class FoodAddAppTest {
             assertEquals("кимчи", h.fieldText("Название продукта"))
             // The back label is the meal the product is created for.
             h.waitForText("Обед")
-            assertEquals(FoodAddTarget(today, "Обед"), state.own?.target)
+            assertEquals(FoodAddTarget(today, "Обед"), state.own.editor?.target)
         } finally {
             h.close()
         }
@@ -1021,7 +1021,7 @@ class FoodAddAppTest {
             assertNull(state.amount)
             h.setField("На сколько частей, число", "4")
             h.clickText("Сохранить блюдо")
-            h.waitUntil { state.own == null }
+            h.waitUntil { state.own.editor == null }
             assertEquals(listOf("updateDish:dish:2:NOT:Салат"), food.calls)
             h.waitForTextContaining("1\u00A0часть")
             h.clickClickableContaining("Салат")

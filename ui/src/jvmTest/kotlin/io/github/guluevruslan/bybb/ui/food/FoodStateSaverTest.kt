@@ -187,8 +187,7 @@ class FoodStateSaverTest {
         addQuery = "яйцо",
         amount = amountWithNutrients(),
         numbers = NumbersSheet(day, "Обед", "Омлет", "20", "10,5", "30"),
-        own = productEditor(),
-        ownDish = dishEditor(),
+        own = OwnFoodState(editor = productEditor(), waitingDish = dishEditor()),
         normUi = NormUi(
             setupFromSettings = true,
             editor = normEditor(
@@ -254,8 +253,8 @@ class FoodStateSaverTest {
         assertEquals(expected.addQuery, actual.addQuery)
         assertEquals(expected.amount, actual.amount)
         assertEquals(expected.numbers, actual.numbers)
-        assertEquals(expected.own, actual.own)
-        assertEquals(expected.ownDish, actual.ownDish)
+        assertEquals(expected.own.editor, actual.own.editor)
+        assertEquals(expected.own.waitingDish, actual.own.waitingDish)
         assertEquals(expected.normUi, actual.normUi)
         assertEquals(expected.calc, actual.calc)
         assertEquals(expected.daySheet, actual.daySheet)
@@ -285,7 +284,7 @@ class FoodStateSaverTest {
                 meals = listOf(MealChoice("Завтрак", true)),
                 amount = amountWithTotalsOnly(),
                 numbers = NumbersSheet(day, "Обед", "Омлет", "20", "10,5", "30"),
-                own = productEditor(),
+                own = OwnFoodState(editor = productEditor()),
                 stats = StatsUi(PeriodKind.WEEK, day),
                 foodCalendar = FoodCalendarUi(YearMonth(2026, 12), day),
             ),
@@ -302,7 +301,7 @@ class FoodStateSaverTest {
                         ),
                     ),
                 ),
-                ownDish = dishEditor(),
+                own = OwnFoodState(waitingDish = dishEditor()),
             ),
         )
         roundTrip(
@@ -395,13 +394,13 @@ class FoodStateSaverTest {
         )
         ownDish["parts"] = badParts
         val withBadPart = HashMap(saved).also { it["ownDish"] = ownDish }
-        assertTrue(assertNotNull(FoodState.restore(withBadPart).ownDish).parts.isEmpty())
+        assertTrue(assertNotNull(FoodState.restore(withBadPart).own.waitingDish).parts.isEmpty())
 
         val ownBroken = HashMap(saved["own"] as Map<*, *>)
         val original = HashMap(ownBroken["original"] as Map<*, *>).also { it.remove("name") }
         ownBroken["original"] = original
         val withBadOriginal = HashMap(saved).also { it["own"] = ownBroken }
-        assertNull(FoodState.restore(withBadOriginal).own)
+        assertNull(FoodState.restore(withBadOriginal).own.editor)
 
         val normUi = HashMap(saved["normUi"] as Map<*, *>)
         val mealEditor = HashMap(normUi["mealEditor"] as Map<*, *>).also { it["nextRowId"] = 1 }

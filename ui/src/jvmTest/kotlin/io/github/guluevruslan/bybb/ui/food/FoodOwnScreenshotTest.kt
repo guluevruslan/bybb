@@ -81,17 +81,17 @@ class FoodOwnScreenshotTest {
     }
 
     private fun FoodState.addPart(product: FoodProduct, language: String, grams: String) {
-        showOwnPartSearch()
-        addOwnPart(
+        own.showPartSearch()
+        own.addPart(
             ref = product.key,
             title = foodDisplayName(product.nameRu, product.stateRu, language),
             nutrients = product.nutrients,
             units = product.units,
             language = language,
         )
-        val index = assertNotNull(own).parts.lastIndex
-        selectOwnPartUnit(index, FoodUnitKind.GRAM, language)
-        changeOwnPartAmount(index, grams)
+        val index = assertNotNull(own.editor).parts.lastIndex
+        own.selectPartUnit(index, FoodUnitKind.GRAM, language)
+        own.changePartAmount(index, grams)
     }
 
     @Composable
@@ -138,8 +138,8 @@ class FoodOwnScreenshotTest {
     ) {
         val state = remember {
             FoodState().apply {
-                openOwnProductEdit(curd, "ru")
-                changeOwnProtein("17")
+                own.openProductEdit(curd, "ru")
+                own.changeProtein("17")
             }
         }
         OwnContent(state = state, products = listOf(curd))
@@ -157,7 +157,7 @@ class FoodOwnScreenshotTest {
             brand = "Heinz",
         )
         val state = remember {
-            FoodState().apply { openOwnProductEdit(branded, "ru") }
+            FoodState().apply { own.openProductEdit(branded, "ru") }
         }
         OwnContent(state = state, products = listOf(branded))
     }
@@ -173,7 +173,7 @@ class FoodOwnScreenshotTest {
             nutrients = Nutrients(1145, 10, 1, 274),
         )
         val state = remember {
-            FoodState().apply { openOwnProductEdit(longProduct, "ru") }
+            FoodState().apply { own.openProductEdit(longProduct, "ru") }
         }
         OwnContent(state = state, products = listOf(longProduct))
     }
@@ -184,7 +184,7 @@ class FoodOwnScreenshotTest {
         screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.BIG_FONT),
     ) {
         val state = remember {
-            FoodState().apply { openOwnProductEdit(kefir, "ru") }
+            FoodState().apply { own.openProductEdit(kefir, "ru") }
         }
         OwnContent(state = state, products = listOf(kefir))
     }
@@ -197,8 +197,8 @@ class FoodOwnScreenshotTest {
     ) {
         val state = remember {
             FoodState().apply {
-                openOwnProductEdit(englishCurd, "en")
-                changeOwnProtein("17")
+                own.openProductEdit(englishCurd, "en")
+                own.changeProtein("17")
             }
         }
         OwnContent(state = state, products = listOf(englishCurd), language = "en")
@@ -221,7 +221,7 @@ class FoodOwnScreenshotTest {
                 addPart(rice, "ru", "300")
                 addPart(carrot, "ru", "200")
                 addPart(oil, "ru", "50")
-                changeOwnWeight("1500")
+                own.changeWeight("1500")
             }
         }
         OwnContent(state = state)
@@ -242,24 +242,24 @@ class FoodOwnScreenshotTest {
             FoodState().apply {
                 openAdd(today, "Завтрак")
                 openOwnDish(addTarget, "Соус")
-                showOwnPartSearch()
-                addOwnPart(
+                own.showPartSearch()
+                own.addPart(
                     ref = "own:3",
                     title = "Кетчуп Heinz",
                     nutrients = Nutrients(1145, 10, 1, 274),
                     units = emptyList(),
                     language = "ru",
                 )
-                changeOwnPartAmount(0, "100")
-                showOwnPartSearch()
-                addOwnPart(
+                own.changePartAmount(0, "100")
+                own.showPartSearch()
+                own.addPart(
                     ref = "ketchup",
                     title = "Кетчуп",
                     nutrients = Nutrients(1010, 10, 1, 274),
                     units = emptyList(),
                     language = "ru",
                 )
-                changeOwnPartAmount(1, "50")
+                own.changePartAmount(1, "50")
             }
         }
         OwnContent(state = state, products = listOf(branded))
@@ -276,16 +276,16 @@ class FoodOwnScreenshotTest {
             FoodState().apply {
                 openAdd(today, "Завтрак")
                 openOwnDish(addTarget, "Салат")
-                showOwnPartSearch()
-                addOwnPart(
+                own.showPartSearch()
+                own.addPart(
                     ref = beef.key,
                     title = foodDisplayName(beef.nameRu, beef.stateRu, "ru"),
                     nutrients = beef.nutrients,
                     units = beef.units,
                     language = "ru",
                 )
-                showOwnPartSearch()
-                addOwnPart(
+                own.showPartSearch()
+                own.addPart(
                     ref = egg.key,
                     title = foodDisplayName(egg.nameRu, egg.stateRu, "ru"),
                     nutrients = egg.nutrients,
@@ -307,16 +307,16 @@ class FoodOwnScreenshotTest {
             FoodState().apply {
                 openAdd(today, "Завтрак")
                 openOwnDish(addTarget, "Соус")
-                showOwnPartSearch()
-                addOwnPart(
+                own.showPartSearch()
+                own.addPart(
                     ref = paste.key,
                     title = foodDisplayName(paste.nameRu, paste.stateRu, "ru"),
                     nutrients = paste.nutrients,
                     units = paste.units,
                     language = "ru",
                 )
-                selectOwnPartUnit(0, FoodUnitKind.TABLESPOON, "ru")
-                changeOwnPartAmount(0, "0,25")
+                own.selectPartUnit(0, FoodUnitKind.TABLESPOON, "ru")
+                own.changePartAmount(0, "0,25")
             }
         }
         OwnContent(state = state)
@@ -329,9 +329,9 @@ class FoodOwnScreenshotTest {
     ) {
         val state = remember {
             FoodState().apply {
-                openOwnProductEdit(curd, "ru")
-                changeOwnProtein("17")
-                openRecalc(EntryCounts(sevenDays = 3, thirtyDays = 11, allTime = 26))
+                own.openProductEdit(curd, "ru")
+                own.changeProtein("17")
+                own.openRecalc(EntryCounts(sevenDays = 3, thirtyDays = 11, allTime = 26))
             }
         }
         OwnContent(state = state, products = listOf(curd))
@@ -345,8 +345,8 @@ class FoodOwnScreenshotTest {
         val state = remember {
             FoodState().apply {
                 openOwnDish(null, "Борщ")
-                showOwnPartSearch()
-                changeOwnPartQuery("кимчи")
+                own.showPartSearch()
+                own.changePartQuery("кимчи")
             }
         }
         OwnContent(state = state)
@@ -453,9 +453,9 @@ class FoodOwnScreenshotTest {
     ) {
         val state = remember {
             FoodState().apply {
-                openOwnProductEdit(curd, "ru")
-                changeOwnProtein("17")
-                openOwnUnsaved()
+                own.openProductEdit(curd, "ru")
+                own.changeProtein("17")
+                own.openUnsaved()
             }
         }
         OwnContent(state = state, products = listOf(curd))
