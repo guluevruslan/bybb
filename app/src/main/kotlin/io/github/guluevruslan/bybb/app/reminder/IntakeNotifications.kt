@@ -71,14 +71,8 @@ object IntakeNotifications {
         }
 
     fun showSlot(context: Context, slot: IntakeSlotNotification, silent: Boolean) {
-        if (!canNotify(context)) return
         val localized = AppLanguage.localized(context)
-        val manager = NotificationManagerCompat.from(localized)
-        manager.notify(
-            slotTag(slot.slot),
-            SLOT_ID,
-            buildSlot(localized, slot, silent),
-        )
+        show(localized, slotTag(slot.slot), SLOT_ID, buildSlot(localized, slot, silent))
     }
 
     fun cancelSlot(context: Context, slot: IntakeSlot) {
@@ -86,7 +80,6 @@ object IntakeNotifications {
     }
 
     fun showCourse(context: Context, notice: IntakeCourseNotification) {
-        if (!canNotify(context)) return
         val localized = AppLanguage.localized(context)
         val title = when (notice.kind) {
             IntakeCourseTitle.LAST_DAY ->
@@ -103,7 +96,7 @@ object IntakeNotifications {
             .setContentText(notice.itemName)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publicCourse(localized, notice.day))
-        NotificationManagerCompat.from(localized).notify(notice.itemId, COURSE_ID, builder.build())
+        show(localized, notice.itemId, COURSE_ID, builder.build())
     }
 
     fun cancelCourse(context: Context, itemId: String) {
@@ -165,24 +158,40 @@ object IntakeNotifications {
     }
 
     private fun lineText(context: Context, line: IntakeLineText): String {
-        val dose = "${line.amountText}\u00A0${unitWord(context, line)}"
+        val dose = doseText(context, line)
         val parts = mutableListOf(line.name, dose)
         mealText(context, line.meal)?.let { meal -> parts.add(meal) }
         if (line.emptyPill) parts.add(context.getString(R.string.notification_intake_empty_pill))
         return parts.joinToString(", ")
     }
 
-    private fun unitWord(context: Context, line: IntakeLineText): String = when (line.unit) {
+    private fun doseText(context: Context, line: IntakeLineText): String = when (line.unit) {
         DoseUnit.CAPSULE ->
-            context.resources.getQuantityString(R.plurals.notification_intake_capsule, line.quantity)
+            context.resources.getQuantityString(
+                R.plurals.notification_intake_capsule,
+                line.quantity,
+                line.amountText,
+            )
         DoseUnit.TABLET ->
-            context.resources.getQuantityString(R.plurals.notification_intake_tablet, line.quantity)
+            context.resources.getQuantityString(
+                R.plurals.notification_intake_tablet,
+                line.quantity,
+                line.amountText,
+            )
         DoseUnit.DROP ->
-            context.resources.getQuantityString(R.plurals.notification_intake_drop, line.quantity)
-        DoseUnit.MG -> context.getString(R.string.notification_intake_unit_mg)
-        DoseUnit.G -> context.getString(R.string.notification_intake_unit_g)
-        DoseUnit.ML -> context.getString(R.string.notification_intake_unit_ml)
-        DoseUnit.IU -> context.getString(R.string.notification_intake_unit_iu)
+            context.resources.getQuantityString(
+                R.plurals.notification_intake_drop,
+                line.quantity,
+                line.amountText,
+            )
+        DoseUnit.MG ->
+            "${line.amountText}\u00A0${context.getString(R.string.notification_intake_unit_mg)}"
+        DoseUnit.G ->
+            "${line.amountText}\u00A0${context.getString(R.string.notification_intake_unit_g)}"
+        DoseUnit.ML ->
+            "${line.amountText}\u00A0${context.getString(R.string.notification_intake_unit_ml)}"
+        DoseUnit.IU ->
+            "${line.amountText}\u00A0${context.getString(R.string.notification_intake_unit_iu)}"
     }
 
     private fun mealText(context: Context, meal: MealRelation): String? = when (meal) {
@@ -236,16 +245,16 @@ object IntakeNotifications {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .build()
 
-    private fun canNotify(context: Context): Boolean {
+    private fun show(context: Context, tag: String, id: Int, notification: Notification) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
                 PackageManager.PERMISSION_GRANTED
             ) {
-                return false
+                return
             }
         }
-        return true
+        NotificationManagerCompat.from(context).notify(tag, id, notification)
     }
 
     private fun openIntakes(context: Context, day: LocalDate): PendingIntent {

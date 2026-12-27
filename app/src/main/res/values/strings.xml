@@ -66,15 +66,15 @@
     <string name="notification_intake_unit_ml">ml</string>
     <string name="notification_intake_unit_iu">IU</string>
     <plurals name="notification_intake_capsule">
-        <item quantity="one">capsule</item>
-        <item quantity="other">capsules</item>
+        <item quantity="one">%1$s\u00A0capsule</item>
+        <item quantity="other">%1$s\u00A0capsules</item>
     </plurals>
     <plurals name="notification_intake_tablet">
-        <item quantity="one">tablet</item>
-        <item quantity="other">tablets</item>
+        <item quantity="one">%1$s\u00A0tablet</item>
+        <item quantity="other">%1$s\u00A0tablets</item>
     </plurals>
     <plurals name="notification_intake_drop">
-        <item quantity="one">drop</item>
-        <item quantity="other">drops</item>
+        <item quantity="one">%1$s\u00A0drop</item>
+        <item quantity="other">%1$s\u00A0drops</item>
     </plurals>
 </resources>

@@ -62,6 +62,10 @@ android {
             enableSplit = false
         }
     }
+
+    lint {
+        textReport = true
+    }
 }
 
 kotlin {

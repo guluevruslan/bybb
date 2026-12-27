@@ -72,21 +72,21 @@
     <string name="notification_intake_unit_ml">мл</string>
     <string name="notification_intake_unit_iu">МЕ</string>
     <plurals name="notification_intake_capsule">
-        <item quantity="one">капсула</item>
-        <item quantity="few">капсулы</item>
-        <item quantity="many">капсул</item>
-        <item quantity="other">капсулы</item>
+        <item quantity="one">%1$s\u00A0капсула</item>
+        <item quantity="few">%1$s\u00A0капсулы</item>
+        <item quantity="many">%1$s\u00A0капсул</item>
+        <item quantity="other">%1$s\u00A0капсулы</item>
     </plurals>
     <plurals name="notification_intake_tablet">
-        <item quantity="one">таблетка</item>
-        <item quantity="few">таблетки</item>
-        <item quantity="many">таблеток</item>
-        <item quantity="other">таблетки</item>
+        <item quantity="one">%1$s\u00A0таблетка</item>
+        <item quantity="few">%1$s\u00A0таблетки</item>
+        <item quantity="many">%1$s\u00A0таблеток</item>
+        <item quantity="other">%1$s\u00A0таблетки</item>
     </plurals>
     <plurals name="notification_intake_drop">
-        <item quantity="one">капля</item>
-        <item quantity="few">капли</item>
-        <item quantity="many">капель</item>
-        <item quantity="other">капли</item>
+        <item quantity="one">%1$s\u00A0капля</item>
+        <item quantity="few">%1$s\u00A0капли</item>
+        <item quantity="many">%1$s\u00A0капель</item>
+        <item quantity="other">%1$s\u00A0капли</item>
     </plurals>
 </resources>
