@@ -61,7 +61,6 @@ import io.github.guluevruslan.bybb.core.settings.NotificationKind
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
-import io.github.guluevruslan.bybb.core.workout.correctedStart
 import io.github.guluevruslan.bybb.data.BestSet
 import io.github.guluevruslan.bybb.data.FinishedWorkout
 import io.github.guluevruslan.bybb.data.HistoryWorkout
@@ -101,8 +100,6 @@ import io.github.guluevruslan.bybb.ui.common.BusyFlag
 import io.github.guluevruslan.bybb.ui.common.WriteRunner
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.InfoSheet
-import io.github.guluevruslan.bybb.ui.components.MenuAction
-import io.github.guluevruslan.bybb.ui.components.MenuSheet
 import io.github.guluevruslan.bybb.ui.components.TextSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheetKind
@@ -121,19 +118,11 @@ import io.github.guluevruslan.bybb.ui.generated.resources.body_saved
 import io.github.guluevruslan.bybb.ui.generated.resources.body_title
 import io.github.guluevruslan.bybb.ui.generated.resources.body_value_check
 import io.github.guluevruslan.bybb.ui.generated.resources.body_value_number
-import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout
-import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout_confirm
-import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout_note
-import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout_question
 import io.github.guluevruslan.bybb.ui.generated.resources.card_activities
 import io.github.guluevruslan.bybb.ui.generated.resources.card_exercises
 import io.github.guluevruslan.bybb.ui.generated.resources.card_note_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.daily_workout_limit
 import io.github.guluevruslan.bybb.ui.generated.resources.decimal_separator
-import io.github.guluevruslan.bybb.ui.generated.resources.delete_confirm
-import io.github.guluevruslan.bybb.ui.generated.resources.delete_workout
-import io.github.guluevruslan.bybb.ui.generated.resources.delete_workout_note
-import io.github.guluevruslan.bybb.ui.generated.resources.delete_workout_question
 import io.github.guluevruslan.bybb.ui.generated.resources.edit_program
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_ab_wheel
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_barbell
@@ -152,8 +141,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.generated.resources.log_note
 import io.github.guluevruslan.bybb.ui.generated.resources.menu
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_supplements
-import io.github.guluevruslan.bybb.ui.generated.resources.menu_finished_workout_title
-import io.github.guluevruslan.bybb.ui.generated.resources.menu_workout_title
 import io.github.guluevruslan.bybb.ui.generated.resources.new_program
 import io.github.guluevruslan.bybb.ui.generated.resources.past_last_entry
 import io.github.guluevruslan.bybb.ui.generated.resources.remove_from_program
@@ -169,10 +156,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.settings_backup
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_data
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_lock_no_screen_lock
 import io.github.guluevruslan.bybb.ui.generated.resources.start_workout_failed
-import io.github.guluevruslan.bybb.ui.generated.resources.summary_note_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_cancelled
-import io.github.guluevruslan.bybb.ui.generated.resources.workout_note_title
 import io.github.guluevruslan.bybb.ui.components.AppSection
 import io.github.guluevruslan.bybb.ui.components.BottomNavigation
 import io.github.guluevruslan.bybb.ui.components.DEFAULT_QUICK_SECTIONS
@@ -192,8 +177,6 @@ import io.github.guluevruslan.bybb.ui.food.foodActionsFor
 import io.github.guluevruslan.bybb.ui.food.rememberCalendarKind
 import io.github.guluevruslan.bybb.ui.home.HomeScreen
 import io.github.guluevruslan.bybb.ui.home.figureMove
-import io.github.guluevruslan.bybb.core.figure.programFigure
-import io.github.guluevruslan.bybb.ui.home.formatDate
 import io.github.guluevruslan.bybb.ui.home.homeState
 import io.github.guluevruslan.bybb.ui.history.HistoryScreen
 import io.github.guluevruslan.bybb.ui.history.historyState
@@ -239,18 +222,15 @@ import io.github.guluevruslan.bybb.ui.schedule.ReminderChoice
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
 import io.github.guluevruslan.bybb.ui.settings.SettingsPages
 import io.github.guluevruslan.bybb.ui.settings.SettingsSheetsHost
-import io.github.guluevruslan.bybb.ui.summary.SummaryScreen
-import io.github.guluevruslan.bybb.ui.summary.summaryState
+import io.github.guluevruslan.bybb.ui.summary.SummaryPage
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.workout.AskNotificationsSheet
-import io.github.guluevruslan.bybb.ui.workout.EditWorkoutScreen
+import io.github.guluevruslan.bybb.ui.workout.EditWorkoutPage
 import io.github.guluevruslan.bybb.ui.workout.LocalWeightUnit
 import io.github.guluevruslan.bybb.ui.workout.RepeatWorkoutSheet
-import io.github.guluevruslan.bybb.ui.workout.WorkoutScreen
-import io.github.guluevruslan.bybb.ui.workout.editWorkoutState
+import io.github.guluevruslan.bybb.ui.workout.WorkoutPage
 import io.github.guluevruslan.bybb.ui.workout.setText
 import io.github.guluevruslan.bybb.ui.workout.toItemDraft
-import io.github.guluevruslan.bybb.ui.workout.workoutState
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -1447,6 +1427,26 @@ fun BybbApp(
             }
         }
 
+        fun finishWorkout(id: String) {
+            if (!finishingWorkout) {
+                finishingWorkout = true
+                finishingWorkoutId = id
+                scope.launch {
+                    try {
+                        workoutActions.finish(id)
+                        state.openSummary(id)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        showMessage(saveChangesFailed)
+                    } finally {
+                        finishingWorkout = false
+                        finishingWorkoutId = null
+                    }
+                }
+            }
+        }
+
         fun deleteFinishedWorkout(id: String) {
             if (deletingSummary) return
             deletingSummary = true
@@ -1922,224 +1922,43 @@ fun BybbApp(
                             it.id == state.workoutId && finishingWorkoutId == state.workoutId
                         }
                         if (workout != null) {
-                            val screenState = workoutState(
+                            WorkoutPage(
                                 workout = workout,
-                                backTitle = titleWorkouts,
+                                state = state,
                                 library = library,
-                                language = localeLanguage,
+                                localeLanguage = localeLanguage,
+                                weightUnit = weightUnit,
+                                titleWorkouts = titleWorkouts,
                                 pendingSets = pendingSets,
                                 writing = logBusy.on,
                                 hiddenSetIds = hiddenSets.keys,
                                 now = now,
+                                focusManager = focusManager,
+                                onFinish = ::finishWorkout,
+                                onCancel = { guardSets -> cancelWorkout(workout.id, guardSets = guardSets) },
                             )
-                            WorkoutScreen(
-                                state = screenState,
-                                onBack = state::back,
-                                onMenu = state::openProgramMenu,
-                                onEdit = state::openEditWorkout,
-                                onRow = row@{ itemId ->
-                                    val item = workout.items.firstOrNull { it.id == itemId } ?: return@row
-                                    val entry = library.byId(item.exerciseId) ?: return@row
-                                    if (entry.section == CatalogSection.ACTIVITY) {
-                                        state.openActivity(item.id)
-                                    } else {
-                                        state.openLog(item, entry.kind, weightUnit)
-                                    }
-                                },
-                                onAdd = {
-                                    focusManager.clearFocus()
-                                    state.openPicker()
-                                },
-                                onFinish = {
-                                    if (!finishingWorkout) {
-                                        finishingWorkout = true
-                                        val id = workout.id
-                                        finishingWorkoutId = id
-                                        scope.launch {
-                                            try {
-                                                workoutActions.finish(id)
-                                                state.openSummary(id)
-                                            } catch (error: CancellationException) {
-                                                throw error
-                                            } catch (_: Exception) {
-                                                showMessage(saveChangesFailed)
-                                            } finally {
-                                                finishingWorkout = false
-                                                finishingWorkoutId = null
-                                            }
-                                        }
-                                    }
-                                },
-                                onCancel = { cancelWorkout(workout.id, guardSets = true) },
-                                now = now,
-                                modifier = Modifier.hiddenWhen(
-                                    state.menu != ProgramMenu.NONE || state.notificationsSheet,
-                                ),
-                            )
-                            if (state.menu != ProgramMenu.NONE) {
-                                val menuTitle = stringResource(Res.string.menu_workout_title, workout.name)
-                                val dangerText = stringResource(Res.string.cancel_workout)
-                                val question = stringResource(Res.string.cancel_workout_question)
-                                val note = stringResource(Res.string.cancel_workout_note)
-                                val confirm = stringResource(Res.string.cancel_workout_confirm)
-                                MenuSheet(
-                                    title = menuTitle,
-                                    actions = emptyList(),
-                                    danger = dangerText,
-                                    question = question,
-                                    note = note,
-                                    confirm = confirm,
-                                    asking = state.menu == ProgramMenu.ASK_DELETE,
-                                    onAsk = {
-                                        if (screenState.canFinish) {
-                                            state.askDelete()
-                                        } else {
-                                            cancelWorkout(workout.id, guardSets = true)
-                                        }
-                                    },
-                                    onConfirm = {
-                                        cancelWorkout(workout.id, guardSets = false)
-                                    },
-                                    onClose = state::closeMenu,
-                                )
-                            }
                         }
                     }
 
                     AppScreen.EditWorkout -> {
                         val workout = currentWorkout?.takeIf { it.id == state.workoutId }
                         if (workout != null) {
-                            val storedIds = workout.items.map { it.id }
-                            var order by remember(workout.id) { mutableStateOf<List<String>?>(null) }
-                            val removedLocally = remember(workout.id) { mutableStateMapOf<String, Boolean>() }
-                            LaunchedEffect(storedIds) {
-                                removedLocally.keys
-                                    .filterNot { it in storedIds }
-                                    .forEach(removedLocally::remove)
-                            }
-                            var startError by remember(workout.id) { mutableStateOf(false) }
-                            var noteWasOpen by remember(workout.id) {
-                                mutableStateOf(state.editNoteOpen)
-                            }
-                            fun currentOrder(): List<String> {
-                                val base = order ?: storedIds
-                                val known = base.filter { it in storedIds }
-                                val knownIds = known.toSet()
-                                val appended = storedIds.filterNot {
-                                    it in knownIds || it in removedLocally
-                                }
-                                return (known + appended).filterNot { it in removedLocally }
-                            }
-                            val itemIds = currentOrder()
-                            val visibleWorkout = workout.copy(
-                                items = workout.items.filterNot { it.id in removedLocally },
-                            )
-                            val baseState = editWorkoutState(
-                                workout = visibleWorkout,
+                            EditWorkoutPage(
+                                workout = workout,
+                                state = state,
                                 library = library,
-                                language = localeLanguage,
+                                localeLanguage = localeLanguage,
                                 pendingSets = pendingSets,
                                 hiddenSetIds = hiddenSets.keys,
-                                order = itemIds,
                                 zone = zone,
-                            )
-                            val editState = baseState.copy(
-                                startSheet = state.editStartSheet,
-                                startError = startError,
-                                noteOpen = state.editNoteOpen,
-                                noteDraft = state.editNoteDraft,
-                            )
-                            LaunchedEffect(state.editNoteOpen) {
-                                if (state.editNoteOpen) {
-                                    noteWasOpen = true
-                                } else if (noteWasOpen) {
-                                    noteWasOpen = false
-                                    val draft = state.editNoteDraft.trim()
-                                    if (draft != workout.note) {
-                                        val workoutId = workout.id
-                                        writeRunner.launch(write = { workoutActions.setNote(workoutId, draft) })
-                                    }
-                                }
-                            }
-                            EditWorkoutScreen(
-                                state = editState,
-                                onBack = state::back,
-                                onStart = {
-                                    startError = false
-                                    state.openEditStart()
-                                },
-                                onStartDone = { hour, minute ->
-                                    val at = correctedStart(LocalTime(hour, minute), now(), zone)
-                                    if (at == null) {
-                                        startError = true
-                                    } else {
-                                        startError = false
-                                        state.closeEditStart()
-                                        val workoutId = workout.id
-                                        writeRunner.launch(write = { workoutActions.setStart(workoutId, at) })
-                                    }
-                                },
-                                onStartCancel = state::closeEditStart,
-                                onNote = {
-                                    noteWasOpen = true
-                                    state.openEditNote(workout.note)
-                                },
-                                onNoteDraft = { state.editNoteDraft = it },
-                                onNoteClose = state::closeEditNote,
-                                onMoveItem = { itemId, delta ->
-                                    val ids = currentOrder()
-                                    val current = ids.indexOf(itemId)
-                                    if (current >= 0) {
-                                        val target = (current + delta).coerceIn(0, ids.lastIndex)
-                                        if (target != current) {
-                                            val moved = ids.toMutableList().also {
-                                                it.removeAt(current)
-                                                it.add(target, itemId)
-                                            }
-                                            order = moved
-                                            scope.launch {
-                                                try {
-                                                    writes.withLock {
-                                                        withContext(NonCancellable) {
-                                                            workoutActions.moveItem(itemId, target)
-                                                        }
-                                                    }
-                                                } catch (error: CancellationException) {
-                                                    throw error
-                                                } catch (_: Exception) {
-                                                    order = null
-                                                    showMessage(saveChangesFailed)
-                                                }
-                                            }
-                                        }
-                                    }
-                                },
-                                onRemove = { itemId ->
-                                    val ids = currentOrder()
-                                    if (itemId in ids) {
-                                        order = ids.filterNot { it == itemId }
-                                        removedLocally[itemId] = true
-                                        scope.launch {
-                                            try {
-                                                writes.withLock {
-                                                    withContext(NonCancellable) {
-                                                        workoutActions.removeItem(itemId)
-                                                    }
-                                                }
-                                            } catch (error: CancellationException) {
-                                                throw error
-                                            } catch (_: Exception) {
-                                                order = null
-                                                removedLocally.remove(itemId)
-                                                showMessage(saveChangesFailed)
-                                            }
-                                        }
-                                    }
-                                },
-                                onAdd = {
-                                    focusManager.clearFocus()
-                                    state.openPicker()
-                                },
+                                now = now,
+                                saveChangesFailed = saveChangesFailed,
+                                focusManager = focusManager,
+                                scope = scope,
+                                writes = writes,
+                                workoutActions = workoutActions,
+                                showMessage = showMessage,
+                                writeRunner = writeRunner,
                             )
                         }
                     }
@@ -2151,85 +1970,18 @@ fun BybbApp(
                             ?: lastSummary.value?.takeIf { it.id == summaryId && deletingSummary }
                         val best = summaryBest.value
                         if (finished != null && best != null) {
-                            var summaryNoteWasOpen by remember(finished.id) {
-                                mutableStateOf(state.summaryNoteOpen)
-                            }
-                            LaunchedEffect(state.summaryNoteOpen, finished.id) {
-                                if (state.summaryNoteOpen) {
-                                    summaryNoteWasOpen = true
-                                } else if (summaryNoteWasOpen) {
-                                    summaryNoteWasOpen = false
-                                    val draft = state.summaryNoteDraft.trim()
-                                    if (draft != finished.note) {
-                                        val workoutId = finished.id
-                                        writeRunner.launch(write = { workoutActions.setNote(workoutId, draft) })
-                                    }
-                                }
-                            }
-                            val fromHistory = state.summaryFromHistory
-                            val menuOpen = state.menu != ProgramMenu.NONE
-                            val summaryProgram = finished.programId?.let { id ->
-                                programList?.firstOrNull { it.id == id }
-                            }
-                            val summaryProgramMove = summaryProgram?.let { source ->
-                                programFigure(
-                                    source.figure,
-                                    source.items.map { item ->
-                                        library.byId(item.exerciseId)?.let { figureMove(it.move) }
-                                    },
-                                )
-                            }
-                            SummaryScreen(
-                                state = summaryState(
-                                    workout = finished,
-                                    best = best,
-                                    library = library,
-                                    language = localeLanguage,
-                                    today = today,
-                                    fromHistory = fromHistory,
-                                    programMove = summaryProgramMove,
-                                ),
-                                onDone = state::goHome,
-                                onNote = { state.openSummaryNote(finished.note) },
-                                modifier = Modifier.hiddenWhen(state.summaryNoteOpen || menuOpen),
-                                onBack = if (fromHistory) state::back else null,
-                                onMenu = if (fromHistory) state::openProgramMenu else null,
-                                onEdit = if (fromHistory) state::openEditPast else null,
+                            SummaryPage(
+                                finished = finished,
+                                best = best,
+                                state = state,
+                                library = library,
+                                localeLanguage = localeLanguage,
+                                today = today,
+                                programList = programList,
+                                writeRunner = writeRunner,
+                                workoutActions = workoutActions,
+                                onDelete = ::deleteFinishedWorkout,
                             )
-                            if (state.summaryNoteOpen) {
-                                TextSheet(
-                                    title = stringResource(Res.string.workout_note_title),
-                                    placeholder = stringResource(Res.string.summary_note_placeholder),
-                                    text = state.summaryNoteDraft,
-                                    limit = 1000,
-                                    onText = { state.summaryNoteDraft = it },
-                                    onClose = state::closeSummaryNote,
-                                    onSave = state::closeSummaryNote,
-                                )
-                            }
-                            if (fromHistory && menuOpen) {
-                                val menuTitle = stringResource(
-                                    Res.string.menu_finished_workout_title,
-                                    finished.name,
-                                    formatDate(finished.date, today),
-                                )
-                                val dangerText = stringResource(Res.string.delete_workout)
-                                val question = stringResource(Res.string.delete_workout_question)
-                                val note = stringResource(Res.string.delete_workout_note)
-                                val confirm = stringResource(Res.string.delete_confirm)
-                                MenuSheet(
-                                    title = menuTitle,
-                                    actions = emptyList(),
-                                    danger = dangerText,
-                                    question = question,
-                                    note = note,
-                                    confirm = confirm,
-                                    asking = state.menu == ProgramMenu.ASK_DELETE,
-                                    onAsk = state::askDelete,
-                                    onConfirm = { deleteFinishedWorkout(finished.id) },
-                                    onClose = state::closeMenu,
-                                )
-                            }
                         }
                     }
 
