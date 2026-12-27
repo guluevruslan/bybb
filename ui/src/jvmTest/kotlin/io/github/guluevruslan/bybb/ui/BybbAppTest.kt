@@ -12277,8 +12277,9 @@ class BybbAppTest {
                 },
             )
 
+            clock.settle(scene)
             clickNode(scene, clock, scene.nodeByText("Не сейчас"))
-            repeat(10) { clock.render(scene) }
+            clock.settle(scene)
             assertFalse(state.notificationsSheet)
             assertEquals(true, state.notifyDuring)
             assertEquals(ToggleableState.On, scene.notifySwitchState())
@@ -12315,7 +12316,9 @@ class BybbAppTest {
             clock.render(scene)
             clickNode(scene, clock, scene.notifySwitchNode())
             repeat(10) { clock.render(scene) }
+            clock.settle(scene)
             clickNode(scene, clock, scene.nodeByText("Включить"))
+            clock.settle(scene)
             waitUntil(clock, scene) {
                 "notify_during_workout:true" in settingActions.calls && enabledAsked
             }
@@ -12380,11 +12383,12 @@ class BybbAppTest {
             assertEquals(true, flow.value.single().notifyDuring)
 
             clickNode(scene, clock, scene.nodeByText("Сохранить"))
-            repeat(10) { clock.render(scene) }
+            clock.settle(scene)
             assertEquals(1, actions.notifyCalls)
             assertEquals("id-Спина" to false, actions.notifies.single())
             assertEquals(false, flow.value.single().notifyDuring)
             assertEquals(AppScreen.Program, state.screen)
+            clock.settle(scene)
 
             clickNode(scene, clock, scene.nodeByText("Изменить"))
             clock.settle(scene)

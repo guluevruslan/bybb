@@ -495,7 +495,7 @@ internal fun ProgramNotifyRow(
     val typography = BybbTheme.typography
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
             modifier = Modifier
