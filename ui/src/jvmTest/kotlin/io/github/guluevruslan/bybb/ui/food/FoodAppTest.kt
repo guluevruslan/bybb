@@ -763,7 +763,9 @@ class FoodAppTest {
             h.clickNode(h.scene.nodeByDescription("Календарь"))
             h.clock.settle(h.scene)
             assertEquals(AppScreen.History, h.state.screen)
-            assertTrue(h.scene.nodes().none { it.role() == Role.Tab })
+            assertTrue(
+                h.scene.nodes().none { it.role() == Role.Tab && it.text() == "Меню" },
+            )
             h.clickNode(h.scene.backRow("Питание"))
             h.clock.settle(h.scene)
             assertEquals(AppScreen.Food, h.state.screen)

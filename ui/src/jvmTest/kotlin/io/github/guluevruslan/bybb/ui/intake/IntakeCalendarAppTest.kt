@@ -247,7 +247,7 @@ class IntakeCalendarAppTest {
                 }
                 return node.dtext() == text &&
                     SemanticsProperties.Selected in node.config &&
-                    role != Role.Tab &&
+                    role == Role.Tab &&
                     visible(node)
             }
             waitUntil { scene.dnodes().any(::matches) }
@@ -786,7 +786,7 @@ class IntakeCalendarAppTest {
         fun chip(label: String): SemanticsNode? = scene.dnodes().firstOrNull {
             it.dtext() == label &&
                 SemanticsProperties.Selected in it.config &&
-                it.config[SemanticsProperties.Role] != Role.Tab &&
+                it.config[SemanticsProperties.Role] == Role.Tab &&
                 visible(it)
         }
     }

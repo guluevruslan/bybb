@@ -837,6 +837,7 @@
     <string name="intake_calendar_empty">Days with intakes will appear here.</string>
     <string name="calendar_intakes">Intakes</string>
     <string name="intake_open_item">Open %1$s</string>
+    <string name="intake_edit_item">Edit: %1$s</string>
     <string name="backup_title">Backup</string>
     <string name="backup_to_file">To a file</string>
     <string name="backup_plain_note">The whole diary in one file. Without a password anyone who gets it can open it.</string>

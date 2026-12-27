@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,8 +60,8 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.color.fill
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
-import io.github.guluevruslan.bybb.ui.components.PillChip
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.SegmentedSwitch
 import io.github.guluevruslan.bybb.ui.settings.SettingsTitle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_intakes
@@ -219,7 +217,6 @@ private fun HistoryTitle() {
     SettingsTitle(stringResource(Res.string.history))
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HistoryContent(
     state: HistoryState,
@@ -242,30 +239,28 @@ private fun HistoryContent(
             .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FlowRow(
+        SegmentedSwitch(
+            options = listOf(
+                stringResource(Res.string.title_workouts),
+                stringResource(Res.string.food_title),
+                stringResource(Res.string.calendar_intakes),
+            ),
+            selectedIndex = when (calendarKind) {
+                CalendarKind.WORKOUTS -> 0
+                CalendarKind.NUTRITION -> 1
+                CalendarKind.INTAKES -> 2
+            },
+            onSelect = { index ->
+                onCalendarKind(
+                    when (index) {
+                        0 -> CalendarKind.WORKOUTS
+                        1 -> CalendarKind.NUTRITION
+                        else -> CalendarKind.INTAKES
+                    },
+                )
+            },
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            PillChip(
-                text = stringResource(Res.string.title_workouts),
-                selected = calendarKind == CalendarKind.WORKOUTS,
-                onClick = { onCalendarKind(CalendarKind.WORKOUTS) },
-                horizontalPadding = 14.dp,
-            )
-            PillChip(
-                text = stringResource(Res.string.food_title),
-                selected = calendarKind == CalendarKind.NUTRITION,
-                onClick = { onCalendarKind(CalendarKind.NUTRITION) },
-                horizontalPadding = 14.dp,
-            )
-            PillChip(
-                text = stringResource(Res.string.calendar_intakes),
-                selected = calendarKind == CalendarKind.INTAKES,
-                onClick = { onCalendarKind(CalendarKind.INTAKES) },
-                horizontalPadding = 14.dp,
-            )
-        }
+        )
         when (calendarKind) {
             CalendarKind.NUTRITION -> nutrition?.invoke()
             CalendarKind.INTAKES -> intakes?.invoke()

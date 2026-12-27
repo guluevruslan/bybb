@@ -1366,9 +1366,9 @@ class IntakeAppTest {
             h.clickRowPrefix("Омега-3")
             h.waitUntil { h.state.intake.sheet != null }
             h.settle()
-            assertTrue(h.scene.hasText("Открыть Омега-3"))
+            assertTrue(h.scene.nodes().any { it.description() == "Открыть Омега-3" })
 
-            h.clickText("Открыть Омега-3")
+            h.clickDescription("Открыть Омега-3")
             h.waitUntil { h.state.intake.page == IntakePage.ITEM("i1") }
             h.waitUntil { h.state.intake.sheet == null }
             h.settle()

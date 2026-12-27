@@ -221,7 +221,7 @@ class FoodCalendarAppTest {
                 }
                 return node.dtext() == text &&
                     SemanticsProperties.Selected in node.config &&
-                    role != Role.Tab &&
+                    role == Role.Tab &&
                     visible(node)
             }
             waitUntil { scene.dnodes().any(::matches) }
