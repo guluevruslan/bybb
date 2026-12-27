@@ -463,7 +463,7 @@ class IntakeAddAppTest {
             assertTrue(h.scene.hasText("08:00"))
             assertTrue(h.scene.hasTextPrefix("Повторять Каждый день"))
             assertTrue(h.scene.hasTextPrefix("Как долго принимать Без конца"))
-            assertTrue(h.scene.hasText("Еда"))
+            assertTrue(h.scene.hasText("Еда Не важно"))
             assertFalse(h.scene.nodes().any { it.role() == Role.Tab })
 
             h.clickText("Сохранить")
@@ -919,8 +919,7 @@ class IntakeAddAppTest {
                 MealRelation.BEFORE,
                 h.state.intake.editor?.times?.single()?.meal,
             )
-            assertTrue(h.scene.hasText("До еды"))
-            assertTrue(h.scene.hasText("Еда"))
+            assertTrue(h.scene.hasText("Еда До еды"))
 
             // A new time copies the relation of the last one.
             h.clickText("Ещё приём")
