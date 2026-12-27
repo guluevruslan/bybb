@@ -105,11 +105,12 @@ import io.github.guluevruslan.bybb.ui.card.CardAction
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardScreen
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
 import io.github.guluevruslan.bybb.ui.body.BodyActions
+import io.github.guluevruslan.bybb.ui.body.BodyController
 import io.github.guluevruslan.bybb.ui.body.BodyEntryAskSheet
 import io.github.guluevruslan.bybb.ui.body.BodyEntryDraft
 import io.github.guluevruslan.bybb.ui.body.BodyEntryScreen
-import io.github.guluevruslan.bybb.ui.body.BodyMeasureDraft
 import io.github.guluevruslan.bybb.ui.body.BodyMeasureSheet
+import io.github.guluevruslan.bybb.ui.body.BodyMessages
 import io.github.guluevruslan.bybb.ui.body.BodyMetricScreen
 import io.github.guluevruslan.bybb.ui.body.BodyNumberSheet
 import io.github.guluevruslan.bybb.ui.body.BodyPartScreen
@@ -118,14 +119,9 @@ import io.github.guluevruslan.bybb.ui.body.BodySexSheet
 import io.github.guluevruslan.bybb.ui.body.BodySheet
 import io.github.guluevruslan.bybb.ui.body.BodySheetState
 import io.github.guluevruslan.bybb.ui.body.NoBodyActions
-import io.github.guluevruslan.bybb.ui.body.bodyEntryHasErrors
-import io.github.guluevruslan.bybb.ui.body.bodyEntrySaveValues
 import io.github.guluevruslan.bybb.ui.body.bodyEntrySetText
 import io.github.guluevruslan.bybb.ui.body.bodyMarkedDays
-import io.github.guluevruslan.bybb.ui.body.bodyMeasureFilledTexts
-import io.github.guluevruslan.bybb.ui.body.bodyMeasureHasErrors
 import io.github.guluevruslan.bybb.ui.body.bodyMeasureMarkedDays
-import io.github.guluevruslan.bybb.ui.body.bodyMeasureSaveValues
 import io.github.guluevruslan.bybb.ui.body.bodyMetricHasRecords
 import io.github.guluevruslan.bybb.ui.body.bodyState
 import io.github.guluevruslan.bybb.ui.body.changeBodyEntryDay
@@ -494,12 +490,14 @@ fun BybbApp(
         val saveChangesFailed = stringResource(Res.string.save_changes_failed)
         val saveExerciseFailed = stringResource(Res.string.save_exercise_failed)
         val saveActivityFailed = stringResource(Res.string.save_activity_failed)
-        val enterNumber = stringResource(Res.string.body_enter_number)
-        val checkMarked = stringResource(Res.string.body_check_marked)
-        val measurementSaved = stringResource(Res.string.body_saved)
-        val measurementDeleted = stringResource(Res.string.body_measurement_deleted)
-        val measureNumberNeeded = stringResource(Res.string.body_value_number)
-        val measureNumberInvalid = stringResource(Res.string.body_value_check)
+        val bodyMessages = BodyMessages(
+            checkMarked = stringResource(Res.string.body_check_marked),
+            enterNumber = stringResource(Res.string.body_enter_number),
+            saved = stringResource(Res.string.body_saved),
+            measureNumberNeeded = stringResource(Res.string.body_value_number),
+            measureNumberInvalid = stringResource(Res.string.body_value_check),
+            deleted = stringResource(Res.string.body_measurement_deleted),
+        )
         val exerciseHasSets = stringResource(Res.string.exercise_has_sets)
         val startFailed = stringResource(Res.string.start_workout_failed)
         val dailyLimitReached = stringResource(Res.string.daily_workout_limit)
@@ -1053,7 +1051,6 @@ fun BybbApp(
         var notificationsBusy by remember { mutableStateOf(false) }
         var intervalPending by remember { mutableStateOf<Int?>(null) }
         var intervalRunning by remember { mutableStateOf(false) }
-        var bodyBusy by remember { mutableStateOf(false) }
         val writes = remember { Mutex() }
         val currentShowMessage by rememberUpdatedState(showMessage)
         val currentSaveChangesFailed by rememberUpdatedState(saveChangesFailed)
@@ -1062,6 +1059,24 @@ fun BybbApp(
                 scope = scope,
                 writes = writes,
                 onFailed = { currentShowMessage(currentSaveChangesFailed) },
+            )
+        }
+        val currentBodyToday by rememberUpdatedState(today)
+        val currentBodyUnit by rememberUpdatedState(weightUnit)
+        val currentBodyMessages by rememberUpdatedState(bodyMessages)
+        val currentBodyActions by rememberUpdatedState(bodyActions)
+        val currentBodyRecords by rememberUpdatedState(bodyRecordsState)
+        val currentBodyShowMessage by rememberUpdatedState(showMessage)
+        val body = remember(state, writeRunner) {
+            BodyController(
+                state = state,
+                actions = { currentBodyActions },
+                writer = writeRunner,
+                messages = { currentBodyMessages },
+                showMessage = { text -> currentBodyShowMessage(text) },
+                today = { currentBodyToday },
+                unit = { currentBodyUnit },
+                records = { currentBodyRecords.value },
             )
         }
 
@@ -1284,124 +1299,6 @@ fun BybbApp(
                     }
                 } finally {
                     intervalRunning = false
-                }
-            }
-        }
-
-        fun saveBodyEntry(draft: BodyEntryDraft) {
-            if (bodyBusy) return
-            if (bodyEntryHasErrors(draft, weightUnit)) {
-                showMessage(checkMarked)
-                return
-            }
-            val values = bodyEntrySaveValues(draft, weightUnit)
-            if (values.isEmpty()) {
-                showMessage(enterNumber)
-                return
-            }
-            bodyBusy = true
-            scope.launch {
-                try {
-                    writes.withLock {
-                        withContext(NonCancellable) {
-                            bodyActions.save(draft.day, values, today)
-                        }
-                    }
-                    if (state.screen == AppScreen.BodyEntry && state.bodyEntry != null) {
-                        state.closeBodyEntry()
-                    }
-                    showMessage(measurementSaved)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    showMessage(saveChangesFailed)
-                } finally {
-                    bodyBusy = false
-                }
-            }
-        }
-
-        fun saveBodyMeasure(draft: BodyMeasureDraft) {
-            if (bodyBusy) return
-            if (bodyMeasureFilledTexts(draft).isEmpty()) {
-                showMessage(measureNumberNeeded)
-                return
-            }
-            if (bodyMeasureHasErrors(draft, weightUnit)) {
-                showMessage(measureNumberInvalid)
-                return
-            }
-            val values = bodyMeasureSaveValues(draft, weightUnit)
-            if (values.isEmpty()) {
-                showMessage(measureNumberInvalid)
-                return
-            }
-            bodyBusy = true
-            scope.launch {
-                try {
-                    writes.withLock {
-                        withContext(NonCancellable) {
-                            bodyActions.save(draft.day, values, today)
-                        }
-                    }
-                    val current = state.bodyMeasure
-                    if (
-                        current != null &&
-                        current.metric == draft.metric &&
-                        current.editing == draft.editing &&
-                        current.day == draft.day
-                    ) {
-                        state.closeBodyMeasure()
-                    }
-                    showMessage(measurementSaved)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    showMessage(saveChangesFailed)
-                } finally {
-                    bodyBusy = false
-                }
-            }
-        }
-
-        fun deleteBodyMeasure(draft: BodyMeasureDraft) {
-            if (bodyBusy) return
-            if (!draft.editing) return
-            val metric = draft.metric
-            val day = draft.day
-            bodyBusy = true
-            scope.launch {
-                try {
-                    writes.withLock {
-                        withContext(NonCancellable) {
-                            bodyActions.delete(metric, day)
-                        }
-                    }
-                    val current = state.bodyMeasure
-                    if (
-                        current != null &&
-                        current.metric == metric &&
-                        current.editing &&
-                        current.day == day
-                    ) {
-                        state.closeBodyMeasure()
-                    }
-                    val pageMetric = state.bodyMetric
-                    if (state.screen == AppScreen.BodyMetric && pageMetric != null) {
-                        val remaining = bodyRecordsState.value.filterNot {
-                            it.metric == metric && it.day == day
-                        }
-                        if (!bodyMetricHasRecords(remaining, pageMetric)) {
-                            state.closeBodyMetric()
-                        }
-                    }
-                    showMessage(measurementDeleted)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    showMessage(saveChangesFailed)
-                } finally {
-                    bodyBusy = false
                 }
             }
         }
@@ -1962,7 +1859,7 @@ fun BybbApp(
                                     }
                                 },
                                 onSave = {
-                                    state.bodyEntry?.let { current -> saveBodyEntry(current) }
+                                    state.bodyEntry?.let { current -> body.saveEntry(current) }
                                 },
                                 modifier = Modifier.hiddenWhen(draft.ask || draft.calendarOpen),
                                 unit = weightUnit,
@@ -4576,8 +4473,8 @@ fun BybbApp(
                             )
                         }
                     },
-                    onSave = { saveBodyMeasure(bodyMeasureDraft) },
-                    onDelete = { deleteBodyMeasure(bodyMeasureDraft) },
+                    onSave = { body.saveMeasure(bodyMeasureDraft) },
+                    onDelete = { body.deleteMeasure(bodyMeasureDraft) },
                     onClose = state::back,
                     modifier = Modifier.hiddenWhen(bodyMeasureDraft.calendarOpen),
                     unit = weightUnit,
@@ -4653,7 +4550,7 @@ fun BybbApp(
                         val current = state.bodyEntry
                         if (current != null) {
                             state.changeBodyEntry(current.copy(ask = false))
-                            saveBodyEntry(current)
+                            body.saveEntry(current)
                         }
                     },
                     onDiscard = { state.closeBodyEntry() },
