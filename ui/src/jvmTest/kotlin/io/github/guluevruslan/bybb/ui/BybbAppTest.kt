@@ -30,6 +30,8 @@ import io.github.guluevruslan.bybb.core.schedule.Reminder
 import io.github.guluevruslan.bybb.core.schedule.Repeat
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.core.format.WeightUnit
+import io.github.guluevruslan.bybb.core.figure.programFigureGroups
+import io.github.guluevruslan.bybb.ui.home.homeState
 import io.github.guluevruslan.bybb.core.intake.IntakeReminder
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.settings.AppSettings
@@ -185,6 +187,7 @@ class BybbAppTest {
                 items = new.items,
                 lastWorkout = null,
                 notifyDuring = new.notifyDuring,
+                figure = new.figure,
             )
             createGate?.await()
             createError?.let { throw it }
@@ -226,6 +229,16 @@ class BybbAppTest {
             stored = stored.map {
                 if (it.id == id) it.copy(name = name, color = color, items = items) else it
             }
+            publish()
+        }
+
+        val figures = mutableListOf<Pair<String, String?>>()
+
+        override suspend fun setFigure(id: String, figure: String?) {
+            val program = stored.firstOrNull { it.id == id }
+                ?: throw IllegalArgumentException("Program $id does not exist")
+            figures += id to figure
+            stored = stored.map { if (it.id == id) it.copy(figure = figure) else it }
             publish()
         }
 
@@ -12443,6 +12456,151 @@ class BybbAppTest {
             assertFalse(state.notificationsSheet)
             assertFalse(scene.nodes().any { it.text() == "Включить уведомления?" })
             assertFalse(state.notificationsAnswered)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun newProgramPictureIsUnsavedThenSavedAndShownOnHomeCard() = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
+                workoutActions = noWorkoutActions,
+                now = noNow,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            val option = programFigureGroups().first().options.first()
+            val figureName = option.exercise.nameRu
+
+            val createCard = scene.nodeByText("Создать программу")
+            clock.click(scene, createCard.center().x, createCard.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.NewProgram, state.screen)
+
+            // Choose a picture, then leave the form: the choice is only a draft.
+            val picture = scene.nodeByDescription("Выбрать картинку")
+            clock.click(scene, picture.center().x, picture.center().y)
+            clock.settle(scene)
+            assertTrue(state.pictureOpen)
+            val tile = scene.nodeByDescription(figureName)
+            clock.click(scene, tile.center().x, tile.center().y)
+            clock.settle(scene)
+            assertFalse(state.pictureOpen)
+            assertEquals(option.move.key, state.figure)
+            assertTrue(scene.nodes().all { it.description() != figureName }, "Grid did not close")
+
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Home, state.screen)
+            assertNull(state.figure)
+
+            val createAgain = scene.nodeByText("Создать программу")
+            clock.click(scene, createAgain.center().x, createAgain.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.NewProgram, state.screen)
+            assertNull(state.figure)
+            state.name = "Ноги"
+            clock.render(scene)
+
+            val pictureAgain = scene.nodeByDescription("Выбрать картинку")
+            clock.click(scene, pictureAgain.center().x, pictureAgain.center().y)
+            clock.settle(scene)
+            val tileAgain = scene.nodeByDescription(figureName)
+            clock.click(scene, tileAgain.center().x, tileAgain.center().y)
+            clock.settle(scene)
+            val create = scene.nodeByText("Создать программу")
+            clock.click(scene, create.center().x, create.center().y)
+            repeat(10) { clock.render(scene) }
+
+            assertEquals(1, actions.created.size)
+            assertEquals(option.move.key, actions.created.single().figure)
+            assertEquals(AppScreen.Program, state.screen)
+            val saved = flow.value.single()
+            assertEquals(option.move.key, saved.figure)
+            assertEquals(option.move, homeState(flow.value, today, ExerciseLibrary()).programs.single().move)
+
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Home, state.screen)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun editProgramPictureCanBeChosenAndSetBackToAutomatic() = withLocale(ru) {
+        val item = ProgramItem("i-row", "row", 90, 2500, null, null)
+        val flow = MutableStateFlow(
+            listOf(program("Спина", items = listOf(item)).copy(figure = "curl")),
+        )
+        val actions = FakeActions(flow)
+        val state = AppState()
+        val clock = Clock()
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbApp(
+                state = state,
+                programs = flow,
+                ownExercises = noOwn,
+                actions = actions,
+                createExercise = noCreateExercise,
+                today = today,
+                dark = false,
+                workout = noWorkout,
+                exerciseNotes = noWorkoutActions.notesFlow,
+                workoutActions = noWorkoutActions,
+                now = noNow,
+            )
+        }
+        try {
+            waitForContent(scene, clock)
+            clock.click(scene, 100f, 250f)
+            clock.settle(scene)
+            val edit = scene.nodeByText("Изменить")
+            clock.click(scene, edit.center().x, edit.center().y)
+            clock.settle(scene)
+            assertEquals(AppScreen.EditProgram, state.screen)
+            assertEquals("curl", state.figure)
+
+            val picture = scene.nodeByDescription("Выбрать картинку")
+            clock.click(scene, picture.center().x, picture.center().y)
+            clock.settle(scene)
+            // Leaving the grid with back keeps the old choice.
+            val title = scene.nodeByText("Картинка")
+            clock.click(scene, title.boundsInRoot.left + 20f, title.center().y)
+            clock.settle(scene)
+            assertEquals("curl", state.figure)
+            assertFalse(state.pictureOpen)
+
+            val pictureAgain = scene.nodeByDescription("Выбрать картинку")
+            clock.click(scene, pictureAgain.center().x, pictureAgain.center().y)
+            clock.settle(scene)
+            val automatic = scene.nodeByDescription("Автоматически. По первому упражнению")
+            clock.click(scene, automatic.center().x, automatic.center().y)
+            clock.settle(scene)
+            assertNull(state.figure)
+
+            val save = scene.nodeByText("Сохранить")
+            clock.click(scene, save.center().x, save.center().y)
+            repeat(10) { clock.render(scene) }
+            assertEquals(AppScreen.Program, state.screen)
+            assertTrue(actions.figures.isNotEmpty())
+            assertNull(actions.figures.last().second)
+            assertNull(flow.value.single().figure)
         } finally {
             scene.closeFrames()
         }

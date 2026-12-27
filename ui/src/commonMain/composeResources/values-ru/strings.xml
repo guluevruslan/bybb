@@ -54,6 +54,10 @@
     <string name="untitled">Без названия</string>
     <string name="name">Название</string>
     <string name="program_name">Название программы</string>
+    <string name="choose_picture">Выбрать картинку</string>
+    <string name="picture_title">Картинка</string>
+    <string name="picture_auto">Автоматически</string>
+    <string name="picture_auto_sub">По первому упражнению</string>
     <string name="color_label">Цвет</string>
     <string name="another_color">Другой цвет</string>
     <string name="color_number">Цвет %1$d</string>

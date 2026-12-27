@@ -64,6 +64,7 @@ fun summaryState(
     language: String,
     today: LocalDate,
     fromHistory: Boolean = false,
+    programMove: FigureMove? = null,
 ): SummaryState {
     val separator = stringResource(Res.string.decimal_separator).first()
     val thousands = stringResource(Res.string.thousands_separator)
@@ -118,7 +119,9 @@ fun summaryState(
         name = workout.name,
         color = workout.color,
         whenText = if (fromHistory) dateText else stringResource(Res.string.summary_finished, dateText),
-        figure = if (figureEntries.isEmpty()) {
+        figure = if (programMove != null) {
+            programMove
+        } else if (figureEntries.isEmpty()) {
             null
         } else {
             firstFigureMove(figureEntries.map { (entry, _) -> figureMove(entry.move) })

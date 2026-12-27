@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
@@ -77,6 +79,7 @@ import io.github.guluevruslan.bybb.ui.figure.FigureColors
 import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.choose_exercise
+import io.github.guluevruslan.bybb.ui.generated.resources.choose_picture
 import io.github.guluevruslan.bybb.ui.generated.resources.color_hint
 import io.github.guluevruslan.bybb.ui.generated.resources.name
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_during_workout_sub
@@ -100,6 +103,8 @@ internal fun ProgramFormScaffold(
     selectedColor: ProgramColor,
     onColor: (ProgramColor) -> Unit,
     onColorSheet: (Boolean) -> Unit,
+    pictureOpen: Boolean = false,
+    pictureContent: (@Composable () -> Unit)? = null,
     button: (@Composable () -> Unit)? = null,
     onViewport: ((LayoutCoordinates) -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -115,7 +120,7 @@ internal fun ProgramFormScaffold(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
-                .then(if (colorSheet) Modifier.clearAndSetSemantics {} else Modifier),
+                .then(if (colorSheet || pictureOpen) Modifier.clearAndSetSemantics {} else Modifier),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             ScreenHeader(
@@ -175,6 +180,15 @@ internal fun ProgramFormScaffold(
                 onClose = { onColorSheet(false) },
             )
         }
+        if (pictureOpen && pictureContent != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(colors.background),
+            ) {
+                pictureContent()
+            }
+        }
     }
 }
 
@@ -220,6 +234,7 @@ internal fun ProgramNameCard(
     onName: (String) -> Unit,
     color: ProgramColor,
     move: FigureMove,
+    onPicture: () -> Unit,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -234,6 +249,7 @@ internal fun ProgramNameCard(
     )
     val placeholder = stringResource(Res.string.name)
     val description = stringResource(Res.string.program_name)
+    val choosePicture = stringResource(Res.string.choose_picture)
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
@@ -351,14 +367,40 @@ internal fun ProgramNameCard(
                 )
             }
         }
-        Figure(
-            move = move,
-            colors = figureColors,
-            animated = false,
+        Box(
             modifier = Modifier
                 .width(110.dp)
-                .height(100.dp),
-        )
+                .height(100.dp)
+                .clickable(role = Role.Button) {
+                    keyboardController?.hide()
+                    focusManager.clearFocus()
+                    onPicture()
+                }
+                .semantics { contentDescription = choosePicture },
+            contentAlignment = Alignment.Center,
+        ) {
+            Figure(
+                move = move,
+                colors = figureColors,
+                animated = false,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(palette.text.toFormColor()),
+                contentAlignment = Alignment.Center,
+            ) {
+                BybbIcon(
+                    icon = BybbIconKind.PEN,
+                    contentDescription = null,
+                    size = 14.dp,
+                    color = color.fill(dark).toFormColor(),
+                )
+            }
+        }
     }
 }
 

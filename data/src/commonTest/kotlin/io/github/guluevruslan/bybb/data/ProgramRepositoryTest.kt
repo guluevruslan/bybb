@@ -1093,4 +1093,62 @@ class ProgramRepositoryTest {
             db.close()
         }
     }
+
+    @Test
+    fun figureRoundTripsCopiesAndKeepsUnknownKey() = runTest {
+        val db = open()
+        try {
+            val repository = ProgramRepository(db)
+            val color = ProgramColor(0x1F3FD6)
+            val plainId = repository.create(
+                NewProgram(name = "Plain", color = color, schedule = null, items = emptyList()),
+            )
+            assertNull(repository.program(plainId).first()?.figure)
+
+            val chosenId = repository.create(
+                NewProgram(
+                    name = "Chosen",
+                    color = color,
+                    schedule = null,
+                    items = listOf(item(exerciseId = "squat")),
+                    figure = "curl",
+                ),
+            )
+            assertEquals("curl", repository.program(chosenId).first()?.figure)
+
+            val copyId = repository.copy(chosenId, "Copy")
+            assertEquals("curl", repository.program(copyId).first()?.figure)
+
+            repository.setFigure(chosenId, "row")
+            assertEquals("row", repository.program(chosenId).first()?.figure)
+            repository.change(chosenId, "Chosen", color) { it }
+            assertEquals("row", repository.program(chosenId).first()?.figure)
+            repository.changeItems(chosenId) { it }
+            assertEquals("row", repository.program(chosenId).first()?.figure)
+
+            repository.setFigure(chosenId, null)
+            assertNull(repository.program(chosenId).first()?.figure)
+
+            // An unknown key from a newer version reads as automatic and stays
+            // until another picture is chosen.
+            repository.edit(
+                chosenId,
+                "Chosen",
+                color,
+                repository.program(chosenId).first()!!.items,
+                figure = "future_move",
+            )
+            assertEquals("future_move", repository.program(chosenId).first()?.figure)
+            repository.rename(chosenId, "Renamed", color)
+            assertEquals("future_move", repository.program(chosenId).first()?.figure)
+            repository.change(chosenId, "Renamed", color) { it }
+            assertEquals("future_move", repository.program(chosenId).first()?.figure)
+            repository.changeItems(chosenId) { it }
+            assertEquals("future_move", repository.program(chosenId).first()?.figure)
+            repository.setFigure(chosenId, "squat")
+            assertEquals("squat", repository.program(chosenId).first()?.figure)
+        } finally {
+            db.close()
+        }
+    }
 }

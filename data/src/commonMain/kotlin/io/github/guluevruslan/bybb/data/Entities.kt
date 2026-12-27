@@ -83,6 +83,7 @@ data class ProgramEntity(
     @ColumnInfo(name = "reminder_kind") val reminderKind: ReminderKind? = null,
     @ColumnInfo(name = "reminder_minutes") val reminderMinutes: Int? = null,
     @ColumnInfo(name = "notify_during") val notifyDuring: Boolean? = null,
+    val figure: String? = null,
 )
 
 @Entity(

@@ -27,6 +27,7 @@ import io.github.guluevruslan.bybb.ui.components.ReorderItem
 import io.github.guluevruslan.bybb.ui.components.ReorderList
 import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.core.figure.FigureMove
+import io.github.guluevruslan.bybb.core.figure.programFigure
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.add_more
 import io.github.guluevruslan.bybb.ui.generated.resources.edit_program
@@ -44,6 +45,8 @@ data class EditProgramState(
     val items: List<ReorderItem>,
     val colorSheet: Boolean = false,
     val notifyDuring: Boolean? = null,
+    val figure: String? = null,
+    val pictureOpen: Boolean = false,
 )
 
 val EditProgramState.canSave: Boolean
@@ -66,6 +69,8 @@ fun EditProgramScreen(
     notificationsEnabled: Boolean = true,
     onNotifyDuring: (Boolean) -> Unit = {},
     onOpenNotificationSettings: () -> Unit = {},
+    onPictureOpen: (Boolean) -> Unit = {},
+    onFigure: (String?) -> Unit = {},
 ) {
     val scrollState = rememberScrollState()
     var viewport by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -77,6 +82,19 @@ fun EditProgramScreen(
         selectedColor = state.color,
         onColor = onColor,
         onColorSheet = onColorSheet,
+        pictureOpen = state.pictureOpen,
+        pictureContent = {
+            ProgramPictureSheet(
+                selected = state.figure,
+                automatic = state.move,
+                color = state.color,
+                onSelect = { figure ->
+                    onFigure(figure)
+                    onPictureOpen(false)
+                },
+                onBack = { onPictureOpen(false) },
+            )
+        },
         button = {
             PrimaryButton(
                 text = stringResource(Res.string.save),
@@ -97,7 +115,8 @@ fun EditProgramScreen(
                 name = state.name,
                 onName = onName,
                 color = state.color,
-                move = state.move,
+                move = programFigure(state.figure, listOf(state.move)),
+                onPicture = { onPictureOpen(true) },
             )
             ProgramColorBlock(
                 selected = state.color,

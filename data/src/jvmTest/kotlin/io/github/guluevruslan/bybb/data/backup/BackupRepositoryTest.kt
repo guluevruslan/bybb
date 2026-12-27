@@ -11,6 +11,7 @@ import androidx.sqlite.SQLITE_DATA_NULL
 import androidx.sqlite.SQLITE_DATA_TEXT
 import androidx.sqlite.execSQL
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.data.BodyRepository
@@ -20,6 +21,7 @@ import io.github.guluevruslan.bybb.data.ExerciseRepository
 import io.github.guluevruslan.bybb.data.FoodRepository
 import io.github.guluevruslan.bybb.data.IntakeRepository
 import io.github.guluevruslan.bybb.data.NormRepository
+import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.ProgramRepository
 import io.github.guluevruslan.bybb.data.SettingRepository
 import io.github.guluevruslan.bybb.data.WorkoutRepository
@@ -239,6 +241,31 @@ class BackupRepositoryTest {
             assertEquals(true, db.workoutDao().byId("w1")?.notifyDuring)
             repo.discard(opened.handle)
             assertTrue(files.list().isEmpty(), "Leftover files: ${files.list()}")
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun backupKeepsProgramFigure() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val db = openDatabase()
+        try {
+            val programs = ProgramRepository(db)
+            val color = ProgramColor(0x1F3FD6)
+            val id = programs.create(
+                NewProgram("Figure", color, null, emptyList(), figure = "curl"),
+            )
+            val repo = repository(db, dispatcher)
+            val bytes = repo.create(null)
+            programs.setFigure(id, "row")
+            assertEquals("row", programs.program(id).first()?.figure)
+
+            val ready = assertIs<BackupOpen.Ready>(repo.open(bytes, null))
+            repo.restore(ready.handle)
+            repo.discard(ready.handle)
+
+            assertEquals("curl", programs.program(id).first()?.figure)
         } finally {
             db.close()
         }

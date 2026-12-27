@@ -159,6 +159,10 @@ class MainActivity : ComponentActivity() {
                         app.programs.change(id, name, color, change)
                     }
 
+                    override suspend fun setFigure(id: String, figure: String?) {
+                        app.programs.setFigure(id, figure)
+                    }
+
                     override suspend fun setSchedule(id: String, schedule: Schedule?) {
                         app.programs.setSchedule(id, schedule)
                     }

@@ -9,6 +9,8 @@ data class NewProgramState(
     val scheduleText: String?,
     val items: List<NewProgramItem>,
     val colorSheet: Boolean = false,
+    val figure: String? = null,
+    val pictureOpen: Boolean = false,
 )
 
 data class NewProgramItem(

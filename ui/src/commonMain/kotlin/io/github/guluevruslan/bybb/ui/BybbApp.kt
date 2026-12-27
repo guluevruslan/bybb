@@ -260,6 +260,7 @@ import io.github.guluevruslan.bybb.ui.food.rememberCalendarKind
 import io.github.guluevruslan.bybb.ui.home.HomeScreen
 import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.home.firstFigureMove
+import io.github.guluevruslan.bybb.core.figure.programFigure
 import io.github.guluevruslan.bybb.ui.home.formatDate
 import io.github.guluevruslan.bybb.ui.home.homeState
 import io.github.guluevruslan.bybb.ui.history.HistoryScreen
@@ -562,6 +563,7 @@ fun BybbApp(
             state.sheet?.exerciseId,
             state.restSheet,
             state.colorSheet,
+            state.pictureOpen,
             state.scheduleSheet,
             state.cardId,
             state.ownId,
@@ -2377,6 +2379,8 @@ fun BybbApp(
                                 )
                             },
                             colorSheet = state.colorSheet,
+                            figure = state.figure,
+                            pictureOpen = state.pictureOpen,
                         )
                         NewProgramScreen(
                             state = formState,
@@ -2387,6 +2391,11 @@ fun BybbApp(
                                 if (open) focusManager.clearFocus()
                                 state.colorSheet = open
                             },
+                            onPictureOpen = { open ->
+                                if (open) focusManager.clearFocus()
+                                state.pictureOpen = open
+                            },
+                            onFigure = { state.figure = it },
                             onSchedule = {
                                 focusManager.clearFocus()
                                 state.openSchedule(state.schedule)
@@ -2411,6 +2420,7 @@ fun BybbApp(
                                         schedule = state.schedule.toSchedule(),
                                         items = state.items.map { it.toProgramItem() },
                                         notifyDuring = state.notifyDuring,
+                                        figure = state.figure,
                                     )
                                     scope.launch {
                                         try {
@@ -2432,7 +2442,7 @@ fun BybbApp(
                             notificationsEnabled = notificationsEnabled,
                             onNotifyDuring = ::changeNotifyDuring,
                             onOpenNotificationSettings = state::openSettingsNotifications,
-                            modifier = if (state.sheet != null || state.notificationsSheet) {
+                            modifier = if (state.sheet != null || state.notificationsSheet || state.pictureOpen) {
                                 Modifier.clearAndSetSemantics {}
                             } else {
                                 Modifier
@@ -2445,21 +2455,19 @@ fun BybbApp(
                             val editState = EditProgramState(
                                 name = state.name,
                                 color = state.color,
-                                move = if (state.items.isEmpty()) {
-                                    FigureMove.PRESS
-                                } else {
-                                    firstFigureMove(
-                                        state.items.map { draft ->
-                                            library.byId(draft.exerciseId)?.let { figureMove(it.move) }
-                                        },
-                                    )
-                                },
+                                move = firstFigureMove(
+                                    state.items.map { draft ->
+                                        library.byId(draft.exerciseId)?.let { figureMove(it.move) }
+                                    },
+                                ),
                                 items = state.items.mapNotNull { draft ->
                                     val entry = library.byId(draft.exerciseId) ?: return@mapNotNull null
                                     ReorderItem(id = draft.exerciseId, name = entry.name(localeLanguage))
                                 },
                                 colorSheet = state.colorSheet,
                                 notifyDuring = state.notifyDuring,
+                                figure = state.figure,
+                                pictureOpen = state.pictureOpen,
                             )
                             EditProgramScreen(
                                 state = editState,
@@ -2471,6 +2479,11 @@ fun BybbApp(
                                     if (open) focusManager.clearFocus()
                                     state.colorSheet = open
                                 },
+                                onPictureOpen = { open ->
+                                    if (open) focusManager.clearFocus()
+                                    state.pictureOpen = open
+                                },
+                                onFigure = { state.figure = it },
                                 onMove = state::moveItem,
                                 onRemove = state::removeItem,
                                 onAddItem = {
@@ -2487,10 +2500,12 @@ fun BybbApp(
                                         val color = state.color
                                         val drafts = state.items
                                         val notifyDuring = state.notifyDuring
+                                        val figure = state.figure
                                         scope.launch {
                                             try {
                                                 writes.withLock {
                                                     actions.change(id, name, color) { it.withDrafts(drafts, library) }
+                                                    actions.setFigure(id, figure)
                                                     actions.setNotifyDuring(id, notifyDuring)
                                                 }
                                                 state.finishEditProgram(draftId)
@@ -2508,7 +2523,7 @@ fun BybbApp(
                                 notificationsEnabled = notificationsEnabled,
                                 onNotifyDuring = ::changeNotifyDuring,
                                 onOpenNotificationSettings = state::openSettingsNotifications,
-                                modifier = if (state.sheet != null || state.notificationsSheet) {
+                                modifier = if (state.sheet != null || state.notificationsSheet || state.pictureOpen) {
                                     Modifier.clearAndSetSemantics {}
                                 } else {
                                     Modifier
@@ -2536,6 +2551,7 @@ fun BybbApp(
                                             it.toDraft(library, separator, weightUnit)
                                         },
                                         notifyDuring = program.notifyDuring,
+                                        figure = program.figure,
                                     )
                                 },
                                 onSchedule = { state.openSchedule(program.schedule.toDraft()) },
@@ -2845,6 +2861,17 @@ fun BybbApp(
                             }
                             val fromHistory = state.summaryFromHistory
                             val menuOpen = state.menu != ProgramMenu.NONE
+                            val summaryProgram = finished.programId?.let { id ->
+                                programList?.firstOrNull { it.id == id }
+                            }
+                            val summaryProgramMove = summaryProgram?.let { source ->
+                                programFigure(
+                                    source.figure,
+                                    source.items.map { item ->
+                                        library.byId(item.exerciseId)?.let { figureMove(it.move) }
+                                    },
+                                )
+                            }
                             SummaryScreen(
                                 state = summaryState(
                                     workout = finished,
@@ -2853,6 +2880,7 @@ fun BybbApp(
                                     language = localeLanguage,
                                     today = today,
                                     fromHistory = fromHistory,
+                                    programMove = summaryProgramMove,
                                 ),
                                 onDone = state::goHome,
                                 onNote = { state.openSummaryNote(finished.note) },

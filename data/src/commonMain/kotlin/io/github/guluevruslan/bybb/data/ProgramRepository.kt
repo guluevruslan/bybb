@@ -30,6 +30,7 @@ data class Program(
     val lastWorkout: LocalDate?,
     val skippedDays: Set<LocalDate> = emptySet(),
     val notifyDuring: Boolean? = null,
+    val figure: String? = null,
 )
 
 data class NewProgram(
@@ -38,6 +39,7 @@ data class NewProgram(
     val schedule: Schedule?,
     val items: List<ProgramItem>,
     val notifyDuring: Boolean? = null,
+    val figure: String? = null,
 )
 
 class ProgramRepository(
@@ -75,6 +77,7 @@ class ProgramRepository(
             reminderKind = columns.reminderKind,
             reminderMinutes = columns.reminderMinutes,
             notifyDuring = new.notifyDuring,
+            figure = new.figure,
         )
         val days = scheduleDays(id, new.schedule)
         val items = new.items.mapIndexed { index, item ->
@@ -97,10 +100,16 @@ class ProgramRepository(
         programDao.rename(id, cleanName(name), color.rgb)
     }
 
-    suspend fun edit(id: String, name: String, color: ProgramColor, items: List<ProgramItem>) {
+    suspend fun edit(
+        id: String,
+        name: String,
+        color: ProgramColor,
+        items: List<ProgramItem>,
+        figure: String? = null,
+    ) {
         val cleaned = cleanName(name)
         val entities = items.map { it.toEntity(id) }
-        programDao.edit(id, cleaned, color.rgb, entities) { newId() }
+        programDao.edit(id, cleaned, color.rgb, entities, figure) { newId() }
     }
 
     suspend fun changeItems(id: String, change: (List<ProgramItem>) -> List<ProgramItem>) {
@@ -123,6 +132,10 @@ class ProgramRepository(
 
     suspend fun setNotifyDuring(id: String, notifyDuring: Boolean?) {
         programDao.setNotifyDuring(id, notifyDuring)
+    }
+
+    suspend fun setFigure(id: String, figure: String?) {
+        programDao.setFigure(id, figure)
     }
 
     suspend fun setSchedule(id: String, schedule: Schedule?) {
@@ -185,6 +198,7 @@ private fun ProgramSnapshot.toPrograms(): List<Program> {
                 .map { LocalDate.fromEpochDays(it.day) }
                 .toSet(),
             notifyDuring = entity.notifyDuring,
+            figure = entity.figure,
         )
     }
 }

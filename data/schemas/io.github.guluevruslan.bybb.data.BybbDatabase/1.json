@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "2a08696c50b842e2beb9b1940800e0b4",
+    "identityHash": "5b1a63c1929fb1cb9c3d530905f38ad9",
     "entities": [
       {
         "tableName": "exercise",
@@ -86,7 +86,7 @@
       },
       {
         "tableName": "program",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `color` INTEGER NOT NULL, `position` INTEGER NOT NULL, `repeat_kind` TEXT, `every_days` INTEGER, `time_minutes` INTEGER, `reminder_kind` TEXT, `reminder_minutes` INTEGER, `notify_during` INTEGER, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `color` INTEGER NOT NULL, `position` INTEGER NOT NULL, `repeat_kind` TEXT, `every_days` INTEGER, `time_minutes` INTEGER, `reminder_kind` TEXT, `reminder_minutes` INTEGER, `notify_during` INTEGER, `figure` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -141,6 +141,11 @@
             "fieldPath": "notifyDuring",
             "columnName": "notify_during",
             "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "figure",
+            "columnName": "figure",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -1598,7 +1603,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2a08696c50b842e2beb9b1940800e0b4')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5b1a63c1929fb1cb9c3d530905f38ad9')"
     ]
   }
 }

@@ -52,6 +52,10 @@
     <string name="untitled">Untitled</string>
     <string name="name">Name</string>
     <string name="program_name">Program name</string>
+    <string name="choose_picture">Choose a picture</string>
+    <string name="picture_title">Picture</string>
+    <string name="picture_auto">Automatic</string>
+    <string name="picture_auto_sub">From the first exercise</string>
     <string name="color_label">Color</string>
     <string name="another_color">Another color</string>
     <string name="color_number">Color %1$d</string>

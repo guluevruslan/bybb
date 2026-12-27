@@ -57,6 +57,7 @@ class ProgramNameCardTest {
         onName: (String) -> Unit,
         onCreate: () -> Unit,
         color: ProgramColor = ProgramColor(0x1F3FD6),
+        onPictureOpen: (Boolean) -> Unit = {},
     ) {
         var name by remember { mutableStateOf(initialName) }
         BybbTheme(dark = false) {
@@ -79,6 +80,7 @@ class ProgramNameCardTest {
                 onAddItem = {},
                 onItem = {},
                 onCreate = onCreate,
+                onPictureOpen = onPictureOpen,
             )
         }
     }
@@ -115,62 +117,63 @@ class ProgramNameCardTest {
     }
 
     @Test
-    fun tapOnTheFigureFocusesTheFieldAndPutsTheCursorAtTheEnd() = withLocale(ru) {
+    fun tapOnTheFigureOpensThePictureChooserAndDoesNotFocusTheName() = withLocale(ru) {
         val fired = mutableListOf<String>()
         val scene = testScene(390, 844, Density(1f)) {
-            NewProgramHost(initialName = "Ноги дома", onName = { fired += it }, onCreate = {})
+            NewProgramHost(
+                initialName = "Ноги дома",
+                onName = { fired += it },
+                onCreate = {},
+                onPictureOpen = { fired += "picture:$it" },
+            )
         }
         try {
             renderFrames(scene)
             val field = scene.nodeByDescription(description)
             val editable = scene.nodes().filter { it.hasProperty(SemanticsProperties.EditableText) }
             assertEquals(1, editable.size, "Expected one editable node in the card: $editable")
-            val bounds = field.boundsInRoot
-            val figureX = bounds.right + 60f
-            val figureY = bounds.center.y
-            scene.click(figureX, figureY)
+            val picture = scene.nodeByDescription("Выбрать картинку")
+            assertTrue(picture.boundsInRoot.width >= 48f, "Picture button is too narrow: ${picture.boundsInRoot}")
+            assertTrue(picture.boundsInRoot.height >= 48f, "Picture button is too short: ${picture.boundsInRoot}")
+            scene.click(picture.boundsInRoot.center.x, picture.boundsInRoot.center.y)
             renderFrames(scene)
 
+            assertEquals(listOf("picture:true"), fired)
             val focused = scene.nodeByDescription(description)
-            assertEquals(
-                true,
-                focused.valueOrNull(SemanticsProperties.Focused),
-                "Tap on the figure did not focus the name field",
+            assertFalse(
+                focused.valueOrNull(SemanticsProperties.Focused) == true,
+                "Tap on the figure focused the name field",
             )
-            val insert = focused.action(SemanticsActions.InsertTextAtCursor)
-            assertTrue(insert.action!!.invoke(AnnotatedString("!")) == true)
-            renderFrames(scene)
-            assertEquals(listOf("Ноги дома!"), fired)
+            // The name field keeps its place next to the picture.
+            val after = scene.nodeByDescription(description).boundsInRoot
+            assertTrue(field.boundsInRoot.left == after.left, "Name field moved after the picture change")
         } finally {
             scene.closeFrames()
         }
     }
 
     @Test
-    fun tapOnTheFigureWhenAlreadyFocusedShowsTheKeyboard() = withLocale(ru) {
+    fun tapOnTheFigureHidesTheKeyboard() = withLocale(ru) {
         val keyboard = FakeKeyboardController()
+        val fired = mutableListOf<String>()
         val scene = testScene(390, 844, Density(1f)) {
             CompositionLocalProvider(LocalSoftwareKeyboardController provides keyboard) {
-                NewProgramHost(initialName = "Ноги дома", onName = {}, onCreate = {})
+                NewProgramHost(
+                    initialName = "Ноги дома",
+                    onName = {},
+                    onCreate = {},
+                    onPictureOpen = { fired += "picture:$it" },
+                )
             }
         }
         try {
             renderFrames(scene)
-            val first = scene.nodeByDescription(description).boundsInRoot
-            val figureX = first.right + 60f
-            scene.click(figureX, first.center.y)
+            val picture = scene.nodeByDescription("Выбрать картинку")
+            scene.click(picture.boundsInRoot.center.x, picture.boundsInRoot.center.y)
             renderFrames(scene)
-            assertTrue(keyboard.showCalls >= 1, "Tap on the figure did not show the keyboard")
-            val afterFirst = keyboard.showCalls
-
-            // The field is focused now; the user hid the keyboard and taps the figure again.
-            val second = scene.nodeByDescription(description).boundsInRoot
-            scene.click(figureX, second.center.y)
-            renderFrames(scene)
-            assertTrue(
-                keyboard.showCalls > afterFirst,
-                "Tap on the figure with the field focused did not show the keyboard",
-            )
+            assertTrue(keyboard.hideCalls >= 1, "Tap on the figure did not hide the keyboard")
+            assertEquals(0, keyboard.showCalls, "Tap on the figure showed the keyboard")
+            assertEquals(listOf("picture:true"), fired)
         } finally {
             scene.closeFrames()
         }

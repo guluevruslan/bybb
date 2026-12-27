@@ -49,6 +49,7 @@ interface ProgramDao {
         name: String,
         color: Int,
         items: List<ProgramItemEntity>,
+        figure: String? = null,
         newItemId: () -> String,
     ) {
         val existing = byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
@@ -75,7 +76,7 @@ interface ProgramDao {
         }
         val keptIds = items.map { it.id }.toSet()
         stored.values.filter { it.id !in keptIds }.forEach { deleteItem(it) }
-        update(existing.copy(name = name, color = color))
+        update(existing.copy(name = name, color = color, figure = figure))
         if (toUpdate.isNotEmpty()) {
             updateItems(toUpdate)
         }
@@ -92,8 +93,8 @@ interface ProgramDao {
         newItemId: () -> String,
         change: (List<ProgramItemEntity>) -> List<ProgramItemEntity>,
     ) {
-        byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
-        edit(id, name, color, change(itemsNow(id)), newItemId)
+        val existing = byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
+        edit(id, name, color, change(itemsNow(id)), existing.figure, newItemId)
     }
 
     @Transaction
@@ -168,6 +169,9 @@ interface ProgramDao {
 
     @Query("UPDATE program SET notify_during = :notifyDuring WHERE id = :id")
     suspend fun setNotifyDuring(id: String, notifyDuring: Boolean?)
+
+    @Query("UPDATE program SET figure = :figure WHERE id = :id")
+    suspend fun setFigure(id: String, figure: String?)
 
     @Query("SELECT * FROM program WHERE id = :id")
     suspend fun byId(id: String): ProgramEntity?

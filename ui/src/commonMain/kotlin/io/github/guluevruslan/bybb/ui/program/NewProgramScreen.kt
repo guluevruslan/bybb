@@ -38,7 +38,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.new_program
 import io.github.guluevruslan.bybb.ui.generated.resources.reorder_tap_hint
 import io.github.guluevruslan.bybb.ui.generated.resources.schedule_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
-import io.github.guluevruslan.bybb.ui.home.firstFigureMove
+import io.github.guluevruslan.bybb.core.figure.firstFigureMove
+import io.github.guluevruslan.bybb.core.figure.programFigure
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -60,9 +61,12 @@ fun NewProgramScreen(
     notificationsEnabled: Boolean = true,
     onNotifyDuring: (Boolean) -> Unit = {},
     onOpenNotificationSettings: () -> Unit = {},
+    onPictureOpen: (Boolean) -> Unit = {},
+    onFigure: (String?) -> Unit = {},
 ) {
     val scrollState = rememberScrollState()
     var viewport by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val automatic = firstFigureMove(state.items.map { it.move })
     ProgramFormScaffold(
         headerTitle = stringResource(Res.string.title_workouts),
         onBack = onBack,
@@ -71,6 +75,19 @@ fun NewProgramScreen(
         selectedColor = state.color,
         onColor = onColor,
         onColorSheet = onColorSheet,
+        pictureOpen = state.pictureOpen,
+        pictureContent = {
+            ProgramPictureSheet(
+                selected = state.figure,
+                automatic = automatic,
+                color = state.color,
+                onSelect = { figure ->
+                    onFigure(figure)
+                    onPictureOpen(false)
+                },
+                onBack = { onPictureOpen(false) },
+            )
+        },
         button = {
             PrimaryButton(
                 text = stringResource(Res.string.create_program),
@@ -91,11 +108,8 @@ fun NewProgramScreen(
                 name = state.name,
                 onName = onName,
                 color = state.color,
-                move = if (state.items.isEmpty()) {
-                    FigureMove.PRESS
-                } else {
-                    firstFigureMove(state.items.map { it.move })
-                },
+                move = programFigure(state.figure, state.items.map { it.move }),
+                onPicture = { onPictureOpen(true) },
             )
             ProgramColorBlock(
                 selected = state.color,

@@ -120,6 +120,8 @@ class AppState internal constructor(
     name: String,
     color: ProgramColor,
     colorSheet: Boolean,
+    figure: String? = null,
+    pictureOpen: Boolean = false,
     draftId: Int,
     notifyDuring: Boolean? = null,
     query: String,
@@ -211,6 +213,10 @@ class AppState internal constructor(
     var color by mutableStateOf(color)
 
     var colorSheet by mutableStateOf(colorSheet)
+
+    var figure by mutableStateOf(figure)
+
+    var pictureOpen by mutableStateOf(pictureOpen)
 
     var notifyDuring: Boolean? by mutableStateOf(notifyDuring)
 
@@ -499,6 +505,8 @@ class AppState internal constructor(
         name = ""
         color = ProgramColor.MAIN.first()
         colorSheet = false
+        figure = null
+        pictureOpen = false
         notifyDuring = null
         query = ""
         section = CatalogSection.EXERCISE
@@ -531,12 +539,15 @@ class AppState internal constructor(
         color: ProgramColor,
         items: List<ItemDraft>,
         notifyDuring: Boolean? = null,
+        figure: String? = null,
     ) {
         if (screen != AppScreen.Program || menu != ProgramMenu.NONE || sheet != null) return
         draftId += 1
         this.name = name
         this.color = color
         colorSheet = false
+        this.figure = figure
+        pictureOpen = false
         this.notifyDuring = notifyDuring
         query = ""
         section = CatalogSection.EXERCISE
@@ -585,6 +596,8 @@ class AppState internal constructor(
     fun finishEditProgram(draftId: Int) {
         if (screen != AppScreen.EditProgram || this.draftId != draftId) return
         colorSheet = false
+        figure = null
+        pictureOpen = false
         sheet = null
         sheetIsNew = false
         restSheet = false
@@ -1455,6 +1468,8 @@ class AppState internal constructor(
         sheetIsNew = false
         restSheet = false
         colorSheet = false
+        figure = null
+        pictureOpen = false
         resetCard()
         own = OwnDraft()
         name = ""
@@ -1515,6 +1530,7 @@ class AppState internal constructor(
                 sheet = null
                 sheetIsNew = false
             }
+            pictureOpen -> pictureOpen = false
             colorSheet -> colorSheet = false
             menu != ProgramMenu.NONE -> menu = ProgramMenu.NONE
             prepDraft != null -> prepDraft = null
@@ -1568,6 +1584,8 @@ class AppState internal constructor(
                     name = ""
                     color = ProgramColor.MAIN.first()
                     colorSheet = false
+                    figure = null
+                    pictureOpen = false
                     notifyDuring = null
                     items = emptyList()
                     sheet = null
@@ -1626,6 +1644,8 @@ class AppState internal constructor(
     fun finishNewProgram(draftId: Int, programId: String) {
         if (screen != AppScreen.NewProgram || this.draftId != draftId) return
         colorSheet = false
+        figure = null
+        pictureOpen = false
         sheet = null
         sheetIsNew = false
         restSheet = false
@@ -1797,6 +1817,8 @@ class AppState internal constructor(
                         measureOriginKeys.map { measureOrigin.getValue(it) },
                         state.notificationsReason?.name ?: "",
                         state.notifyDuring?.let { if (it) 1 else 0 } ?: -1,
+                        state.figure ?: "",
+                        state.pictureOpen,
                     )
             },
             restore = { values ->
@@ -2146,6 +2168,8 @@ class AppState internal constructor(
                         ?.let { name ->
                             NotificationAsk.entries.firstOrNull { it.name == name }
                         },
+                    figure = (values.getOrNull(200) as? String)?.ifEmpty { null },
+                    pictureOpen = values.getOrNull(201) as? Boolean ?: false,
                 )
             },
         )
