@@ -14,6 +14,7 @@ import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.EntryCounts
 import io.github.guluevruslan.bybb.data.OwnProduct
 import io.github.guluevruslan.bybb.data.Recalculate
+import io.github.guluevruslan.bybb.ui.common.russianPlural
 
 /** One number row of an own food screen: the label, its hint and the step descriptions. */
 data class StepField(
@@ -754,15 +755,7 @@ fun ownFoodSummary(products: List<OwnProduct>, dishes: List<Dish>, language: Str
 /** The number of entries with the Russian plural of "запись". */
 fun recordsText(count: Int, language: String): String {
     if (isRussian(language)) {
-        val lastTwo = count % 100
-        val last = count % 10
-        val word = when {
-            lastTwo in 11..14 -> "записей"
-            last == 1 -> "запись"
-            last in 2..4 -> "записи"
-            else -> "записей"
-        }
-        return "$count $word"
+        return "$count ${russianPlural(count, "запись", "записи", "записей")}"
     }
     return if (count == 1) "1 entry" else "$count entries"
 }

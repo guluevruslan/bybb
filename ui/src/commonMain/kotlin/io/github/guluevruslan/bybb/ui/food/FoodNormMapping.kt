@@ -15,6 +15,7 @@ import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.history.monthGrid
 import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.OwnProduct
+import io.github.guluevruslan.bybb.ui.common.russianPlural
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -106,7 +107,7 @@ fun weekdayListText(days: Set<DayOfWeek>, language: String): String {
 
 private fun datesExceptText(count: Int, language: String): String {
     if (isRussian(language)) {
-        val word = if (count % 10 == 1 && count % 100 != 11) "даты" else "дат"
+        val word = russianPlural(count, "даты", "дат", "дат")
         return "$count $word"
     }
     return if (count == 1) "1 date" else "$count dates"

@@ -15,6 +15,7 @@ import io.github.guluevruslan.bybb.core.food.CalculatorInput
 import io.github.guluevruslan.bybb.core.food.Formula
 import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.format.WeightUnit
+import io.github.guluevruslan.bybb.ui.common.russianPlural
 import kotlinx.datetime.LocalDate
 
 /** The body values the calculator reads from My body. */
@@ -331,20 +332,9 @@ private fun calcStepField(
     )
 }
 
-private fun russianForms(count: Int, one: String, few: String, many: String): String {
-    val lastTwo = count % 100
-    val last = count % 10
-    return when {
-        lastTwo in 11..14 -> many
-        last == 1 -> one
-        last in 2..4 -> few
-        else -> many
-    }
-}
-
 private fun ageYearsText(age: Int, language: String): String =
     if (isRussian(language)) {
-        "$age ${russianForms(age, "год", "года", "лет")}"
+        "$age ${russianPlural(age, "год", "года", "лет")}"
     } else if (age == 1) {
         "1 year"
     } else {
@@ -353,7 +343,7 @@ private fun ageYearsText(age: Int, language: String): String =
 
 private fun weeksText(weeks: Int, language: String): String =
     if (isRussian(language)) {
-        "$weeks ${russianForms(weeks, "неделя", "недели", "недель")}"
+        "$weeks ${russianPlural(weeks, "неделя", "недели", "недель")}"
     } else if (weeks == 1) {
         "1 week"
     } else {

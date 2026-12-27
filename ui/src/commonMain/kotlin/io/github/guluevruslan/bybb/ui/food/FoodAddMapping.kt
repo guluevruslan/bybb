@@ -22,6 +22,7 @@ import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.FoodDay
 import io.github.guluevruslan.bybb.data.FoodLogEntry
 import io.github.guluevruslan.bybb.data.OwnProduct
+import io.github.guluevruslan.bybb.ui.common.russianPlural
 import kotlinx.datetime.LocalDate
 
 /** One suggested food in the frequent or search list. */
@@ -654,7 +655,7 @@ private fun partChipLabel(sheet: AmountSheet, language: String): String {
 
 private fun partCountWord(servings: Int, language: String): String {
     if (!isRussian(language)) return if (servings == 1) "part" else "parts"
-    return if (servings % 10 == 1 && servings % 100 != 11) "части" else "частей"
+    return russianPlural(servings, "части", "частей", "частей")
 }
 
 private fun partHint(sheet: AmountSheet, amount: Int, language: String): String {
