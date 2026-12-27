@@ -140,6 +140,9 @@ mailbox made by the user, never a personal one.
   at least 15. "Taken", "Skip" or the next intake stops the repeats. Every item can override the mode of the settings.
 - At night, 23:00 to 08:00, repeats are silent unless the person chooses otherwise for the item. The reminder at the planned time itself comes.
 - The lock screen shows "Time to take" without a name by default; an item can be set to show its name.
+- "On time" (user, 27 December 2026): an optional switch of "Time to take", off by default, because Android may delay an ordinary
+  reminder. It uses exact alarms, which the person allows in the phone settings. Without the permission reminders keep coming as
+  ordinary ones and the switch says what is missing. Workout reminders stay ordinary.
 - A break is silent; a notification comes on the first day after it and on the last day of a course.
 
 **Notification settings** (user, 26 December 2026): the page Settings, App, Notifications groups all notifications, so that a person can switch off
