@@ -253,7 +253,7 @@ import io.github.guluevruslan.bybb.ui.intake.IntakeCalendarHost
 import io.github.guluevruslan.bybb.ui.intake.IntakeHost
 import io.github.guluevruslan.bybb.ui.intake.IntakePage
 import io.github.guluevruslan.bybb.ui.intake.IntakeSource
-import io.github.guluevruslan.bybb.ui.menu.MenuScreen
+import io.github.guluevruslan.bybb.ui.menu.MenuHost
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemSheet
 import io.github.guluevruslan.bybb.ui.item.catalogDetails
@@ -1738,7 +1738,7 @@ fun BybbApp(
                     }
 
                     AppScreen.Menu -> {
-                        MenuScreen(
+                        MenuHost(
                             onCalendar = state::openHistory,
                             onBody = state::openBody,
                             onWorkouts = state::goHome,
@@ -1746,6 +1746,14 @@ fun BybbApp(
                             onSupplements = state::openIntakes,
                             onSettings = state::openSettings,
                             onFeedback = { showMessage(notReady) },
+                            programs = programs,
+                            ownExercises = ownExercises,
+                            workout = workout,
+                            foodSource = foodSource,
+                            intakeSource = intakeSource,
+                            today = today,
+                            language = localeLanguage,
+                            now = now,
                         )
                     }
 
@@ -4797,7 +4805,7 @@ private fun ActivityGoalEffect(
 }
 
 @Composable
-private fun rememberRunningMinutes(startedAt: Instant?, now: () -> Instant): Int {
+internal fun rememberRunningMinutes(startedAt: Instant?, now: () -> Instant): Int {
     var minutes by remember(startedAt) {
         mutableStateOf(if (startedAt == null) 0 else minutesSince(startedAt, now()))
     }

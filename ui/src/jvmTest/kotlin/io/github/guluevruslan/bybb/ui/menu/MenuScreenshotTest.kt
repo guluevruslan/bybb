@@ -7,7 +7,11 @@ import kotlin.test.Test
 
 class MenuScreenshotTest {
     @Composable
-    private fun MenuContent() {
+    private fun MenuContent(
+        workouts: MenuSubtitle = MenuSubtitle.Live("Сегодня: Спина в 19:00"),
+        nutrition: MenuSubtitle = MenuSubtitle.Live("Осталось 987\u00A0ккал"),
+        supplements: MenuSubtitle = MenuSubtitle.Live("Сегодня принято 2 из 5"),
+    ) {
         MenuScreen(
             onCalendar = {},
             onBody = {},
@@ -16,6 +20,9 @@ class MenuScreenshotTest {
             onSupplements = {},
             onSettings = {},
             onFeedback = {},
+            workoutsSubtitle = workouts,
+            nutritionSubtitle = nutrition,
+            supplementsSubtitle = supplements,
         )
     }
 
@@ -31,5 +38,17 @@ class MenuScreenshotTest {
         ),
     ) {
         MenuContent()
+    }
+
+    @Test
+    fun menuWithoutDataRu() = screenshots(
+        name = "menu-no-data-ru",
+        screens = listOf(TestScreen.NORMAL),
+    ) {
+        MenuContent(
+            workouts = MenuSubtitle.Fixed,
+            nutrition = MenuSubtitle.Fixed,
+            supplements = MenuSubtitle.Fixed,
+        )
     }
 }

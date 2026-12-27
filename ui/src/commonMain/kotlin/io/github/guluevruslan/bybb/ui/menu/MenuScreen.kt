@@ -23,8 +23,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.components.BottomBar
@@ -56,6 +58,9 @@ fun MenuScreen(
     onSupplements: () -> Unit,
     onSettings: () -> Unit,
     onFeedback: () -> Unit,
+    workoutsSubtitle: MenuSubtitle = MenuSubtitle.Fixed,
+    nutritionSubtitle: MenuSubtitle = MenuSubtitle.Fixed,
+    supplementsSubtitle: MenuSubtitle = MenuSubtitle.Fixed,
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
@@ -65,6 +70,18 @@ fun MenuScreen(
         fontWeight = FontWeight.W800,
         fontSize = 42.sp,
         lineHeight = 42.sp,
+    )
+    val workouts = subtitleDisplay(
+        workoutsSubtitle,
+        stringResource(Res.string.menu_workouts_sub),
+    )
+    val nutrition = subtitleDisplay(
+        nutritionSubtitle,
+        stringResource(Res.string.menu_food_sub),
+    )
+    val supplements = subtitleDisplay(
+        supplementsSubtitle,
+        stringResource(Res.string.menu_supplements_sub),
     )
     Column(
         modifier = modifier
@@ -114,19 +131,22 @@ fun MenuScreen(
                     MenuBigRow(
                         icon = BybbIconKind.BARBELL,
                         title = stringResource(Res.string.title_workouts),
-                        subtitle = stringResource(Res.string.menu_workouts_sub),
+                        subtitle = workouts.text,
+                        hideSubtitle = workouts.hidden,
                         onClick = onWorkouts,
                     )
                     MenuBigRow(
                         icon = BybbIconKind.FOOD,
                         title = stringResource(Res.string.food_title),
-                        subtitle = stringResource(Res.string.menu_food_sub),
+                        subtitle = nutrition.text,
+                        hideSubtitle = nutrition.hidden,
                         onClick = onNutrition,
                     )
                     MenuBigRow(
                         icon = BybbIconKind.PILL,
                         title = stringResource(Res.string.menu_supplements),
-                        subtitle = stringResource(Res.string.menu_supplements_sub),
+                        subtitle = supplements.text,
+                        hideSubtitle = supplements.hidden,
                         onClick = onSupplements,
                     )
                 }
@@ -159,12 +179,24 @@ fun MenuScreen(
     }
 }
 
+private data class RowSubtitle(
+    val text: String,
+    val hidden: Boolean,
+)
+
+private fun subtitleDisplay(status: MenuSubtitle, fixed: String): RowSubtitle = when (status) {
+    MenuSubtitle.Loading -> RowSubtitle("\u00A0", hidden = true)
+    MenuSubtitle.Fixed -> RowSubtitle(fixed, hidden = false)
+    is MenuSubtitle.Live -> RowSubtitle(status.text, hidden = false)
+}
+
 @Composable
 private fun MenuBigRow(
     icon: BybbIconKind,
     title: String,
     subtitle: String,
     onClick: () -> Unit,
+    hideSubtitle: Boolean = false,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -201,6 +233,9 @@ private fun MenuBigRow(
             )
             Text(
                 text = subtitle,
+                modifier = if (hideSubtitle) Modifier.clearAndSetSemantics {} else Modifier,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
                 style = TextStyle(
                     fontFamily = typography.bodyFont,
                     fontWeight = FontWeight.W400,
