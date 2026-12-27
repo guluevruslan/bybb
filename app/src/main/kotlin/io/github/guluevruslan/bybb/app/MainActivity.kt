@@ -630,18 +630,25 @@ class MainActivity : ComponentActivity() {
             combine(
                 app.workouts.running,
                 app.settings.notifications,
-            ) { workout, _ -> workout }.collect { workout ->
-                startServiceIfSignals(app, workout)
+            ) { workout, notifications -> workout to notifications }.collect { (workout, notifications) ->
+                startServiceIfSignals(app, workout, notifications.duringWorkoutOn)
             }
         }
     }
 
-    private fun startServiceIfSignals(app: BybbApplication, workout: Workout?) {
+    private fun startServiceIfSignals(
+        app: BybbApplication,
+        workout: Workout?,
+        duringWorkoutOn: Boolean,
+    ) {
         if (workout != null && workout.signals(Clock.System.now()).isNotEmpty()) {
-            ContextCompat.startForegroundService(
-                this,
-                Intent(this, SignalService::class.java),
-            )
+            val intent = Intent(this, SignalService::class.java)
+            if (duringWorkoutOn) {
+                ContextCompat.startForegroundService(this, intent)
+            } else {
+                intent.putExtra(SignalService.EXTRA_QUIET, true)
+                startService(intent)
+            }
         }
     }
 
@@ -652,7 +659,8 @@ class MainActivity : ComponentActivity() {
         val app = application as BybbApplication
         app.onActivityStopped()
         app.scope.launch {
-            if (!app.settings.notifications.first().duringWorkoutOn) {
+            val duringWorkoutOn = app.settings.notifications.first().duringWorkoutOn
+            if (!app.activityStarted && !duringWorkoutOn) {
                 stopService(Intent(this@MainActivity, SignalService::class.java))
             }
         }

@@ -68,10 +68,13 @@ class SignalService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
-        val notification = lastShown ?: SignalNotifications.placeholder(this)
-        if (!showForeground(notification)) {
-            stopSelf()
-            return START_STICKY
+        val quiet = intent?.getBooleanExtra(EXTRA_QUIET, false) == true
+        if (!quiet) {
+            val notification = lastShown ?: SignalNotifications.placeholder(this)
+            if (!showForeground(notification)) {
+                stopSelf()
+                return START_STICKY
+            }
         }
         val action = intent?.action
         val extend = action == SignalNotifications.ACTION_EXTEND
@@ -101,7 +104,7 @@ class SignalService : Service() {
         } else {
             restartLoop()
         }
-        return START_STICKY
+        return if (quiet) START_NOT_STICKY else START_STICKY
     }
 
     override fun onDestroy() {
@@ -160,13 +163,13 @@ class SignalService : Service() {
                         this@SignalService,
                         ServiceCompat.STOP_FOREGROUND_REMOVE,
                     )
-                    runWorkout(app, workout, settings, showProgress = false)
+                    runWorkout(app, workout, settings, duringWorkoutOn = false)
                     return@collectLatest
                 }
                 if (schedule.trackNewRestOrTimer(workout, Clock.System.now())) {
                     SignalNotifications.cancelAlert(this@SignalService)
                 }
-                runWorkout(app, workout, settings, showProgress = true)
+                runWorkout(app, workout, settings, duringWorkoutOn = true)
             }
         }
     }
@@ -175,7 +178,7 @@ class SignalService : Service() {
         app: BybbApplication,
         workout: Workout,
         settings: AppSettings,
-        showProgress: Boolean,
+        duringWorkoutOn: Boolean,
     ) {
         while (true) {
             val now = Clock.System.now()
@@ -185,7 +188,7 @@ class SignalService : Service() {
                 continue
             }
             val item = signal.itemId?.let { id -> workout.items.firstOrNull { it.id == id } }
-            if (showProgress) {
+            if (duringWorkoutOn) {
                 val progress = SignalNotifications.progress(
                     this,
                     library,
@@ -204,7 +207,7 @@ class SignalService : Service() {
                 val firedAt = Clock.System.now()
                 schedule.markFired(signal)
                 if (!schedule.isLate(signal, firedAt)) {
-                    fire(app, workout, signal, item, settings.weightUnit)
+                    fire(app, workout, signal, item, settings.weightUnit, duringWorkoutOn)
                 }
             } finally {
                 releaseWakeLock(lock)
@@ -226,11 +229,12 @@ class SignalService : Service() {
         signal: WorkoutSignal,
         item: WorkoutItem?,
         weightUnit: WeightUnit,
+        duringWorkoutOn: Boolean,
     ) {
         when (
             signalDelivery(
                 activityStarted = app.activityStarted,
-                duringWorkoutOn = true,
+                duringWorkoutOn = duringWorkoutOn,
                 canNotify = canNotify(),
             )
         ) {
@@ -303,8 +307,10 @@ class SignalService : Service() {
         }
     }
 
-    private companion object {
-        const val WAKE_LOCK_TAG = "bybb:signal"
-        const val WAKE_LOCK_EXTRA_MILLIS = 10_000L
+    companion object {
+        const val EXTRA_QUIET = "quiet"
+
+        private const val WAKE_LOCK_TAG = "bybb:signal"
+        private const val WAKE_LOCK_EXTRA_MILLIS = 10_000L
     }
 }

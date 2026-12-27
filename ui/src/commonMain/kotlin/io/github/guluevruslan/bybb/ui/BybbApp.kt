@@ -1194,28 +1194,26 @@ fun BybbApp(
                 if (reason == NotificationAsk.WORKOUT) currentOnNotificationsAnswer(false)
                 return@LaunchedEffect
             }
-            val before = notificationShownState.value
-            val next = when (reason) {
-                NotificationAsk.INTAKE -> before.withKind(NotificationKind.TIME_TO_TAKE, true)
-                NotificationAsk.PROGRAM ->
-                    before.withKind(NotificationKind.WORKOUT_REMINDERS, true)
-                NotificationAsk.WORKOUT -> before
-                    .withGroup(NotificationGroup.WORKOUTS, true)
-                    .withKind(NotificationKind.WORKOUT_REMINDERS, true)
-                    .withKind(NotificationKind.DURING_WORKOUT, true)
-            }
-            if (next == before || notificationsBusy) {
-                if (reason == NotificationAsk.WORKOUT) currentOnNotificationsAnswer(true)
-                else currentOnEnableNotifications()
-                return@LaunchedEffect
-            }
             notificationsBusy = true
-            notificationShownState.value = next
             scope.launch {
                 try {
                     writes.withLock {
-                        withContext(NonCancellable) {
-                            writeNotificationDiff(before, next)
+                        val before = notificationConfirmedState.value
+                        val next = when (reason) {
+                            NotificationAsk.INTAKE ->
+                                before.withKind(NotificationKind.TIME_TO_TAKE, true)
+                            NotificationAsk.PROGRAM ->
+                                before.withKind(NotificationKind.WORKOUT_REMINDERS, true)
+                            NotificationAsk.WORKOUT -> before
+                                .withGroup(NotificationGroup.WORKOUTS, true)
+                                .withKind(NotificationKind.WORKOUT_REMINDERS, true)
+                                .withKind(NotificationKind.DURING_WORKOUT, true)
+                        }
+                        if (next != before) {
+                            notificationShownState.value = next
+                            withContext(NonCancellable) {
+                                writeNotificationDiff(before, next)
+                            }
                         }
                     }
                     if (reason == NotificationAsk.WORKOUT) currentOnNotificationsAnswer(true)

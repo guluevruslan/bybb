@@ -21,8 +21,8 @@ fun signalDelivery(
     duringWorkoutOn: Boolean,
     canNotify: Boolean,
 ): SignalDelivery = when {
-    activityStarted -> SOUND
-    !duringWorkoutOn -> SILENT
-    canNotify -> NOTIFICATION
-    else -> SILENT
+    activityStarted -> SignalDelivery.SOUND
+    !duringWorkoutOn -> SignalDelivery.SILENT
+    canNotify -> SignalDelivery.NOTIFICATION
+    else -> SignalDelivery.SILENT
 }

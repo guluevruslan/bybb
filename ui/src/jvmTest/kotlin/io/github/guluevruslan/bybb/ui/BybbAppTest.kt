@@ -28,6 +28,7 @@ import io.github.guluevruslan.bybb.core.schedule.Reminder
 import io.github.guluevruslan.bybb.core.schedule.Repeat
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.core.format.WeightUnit
+import io.github.guluevruslan.bybb.core.intake.IntakeReminder
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.LanguageChoice
@@ -54,6 +55,8 @@ import io.github.guluevruslan.bybb.ui.testing.saveStableScreenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
+import io.github.guluevruslan.bybb.ui.intake.DraftTime
+import io.github.guluevruslan.bybb.ui.intake.newIntakeDraft
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
 import io.github.guluevruslan.bybb.ui.item.catalogDetails
@@ -10908,6 +10911,7 @@ class BybbAppTest {
             clock.settle(scene)
             clickNode(scene, clock, scene.nodeByText("Готово"))
             waitUntil(clock, scene) { state.notificationsSheet }
+            clock.settle(scene)
             clickNode(scene, clock, scene.nodeByText("Включить"))
             waitUntil(clock, scene) { enables == 1 }
             clock.settle(scene)
@@ -11148,34 +11152,42 @@ class BybbAppTest {
     }
 
     @Test
-    fun appAskNotifyHomeRu() = screenshots(
-        name = "ask-notify-home-ru",
-        screens = listOf(TestScreen.NORMAL, TestScreen.NARROW),
+    fun appAskNotifyScheduleRu() = screenshots(
+        name = "ask-notify-schedule",
+        screens = listOf(TestScreen.PHONE360, TestScreen.NARROW),
     ) {
-        AskNotifyHomeContent()
+        AskNotifyScheduleContent(ask = true)
+    }
+
+    @Test
+    fun appAskNotifyScheduleNoteRu() = screenshots(
+        name = "ask-notify-schedule-note",
+        screens = listOf(TestScreen.PHONE360, TestScreen.NARROW),
+    ) {
+        AskNotifyScheduleContent(ask = false)
     }
 
     @Composable
-    private fun AskNotifyHomeContent() {
+    private fun AskNotifyScheduleContent(ask: Boolean) {
         val dark = BybbTheme.colors == DarkBybbColors
-        val flow = remember {
-            MutableStateFlow(
-                listOf(
-                    program(
-                        "Ноги",
-                        items = listOf(ProgramItem("i-row", "row", null, null, null, null)),
-                    ).copy(
-                        schedule = Schedule(
-                            Repeat.EveryDays(3, LocalTime(10, 0)),
-                            Reminder.Before(30),
-                        ),
-                    ),
-                ),
-            )
-        }
+        val flow = remember { MutableStateFlow(listOf(program("Ноги"))) }
         val actions = remember { FakeActions(flow) }
         val workoutActions = remember { FakeWorkoutActions() }
-        val state = remember { AppState() }
+        val state = remember(ask) {
+            AppState().apply {
+                openNewProgram()
+                name = "Ноги"
+                openSchedule(
+                    ScheduleDraft(
+                        mode = ScheduleMode.EVERY,
+                        everyDays = 3,
+                        timed = true,
+                        reminder = ReminderChoice.AT,
+                    ),
+                )
+                if (ask) showNotifications(NotificationAsk.PROGRAM)
+            }
+        }
         BybbApp(
             state = state,
             programs = flow,
@@ -11188,7 +11200,63 @@ class BybbAppTest {
             workout = workoutActions.workoutFlow,
             workoutActions = workoutActions,
             now = { Instant.parse("2026-12-24T18:24:00Z") },
-            askNotifications = true,
+            notificationsEnabled = false,
+        )
+    }
+
+    @Test
+    fun appAskNotifyIntakeRu() = screenshots(
+        name = "ask-notify-intake",
+        screens = listOf(TestScreen.PHONE360, TestScreen.NARROW),
+    ) {
+        AskNotifyIntakeContent(ask = true)
+    }
+
+    @Test
+    fun appAskNotifyIntakeNoteRu() = screenshots(
+        name = "ask-notify-intake-note",
+        screens = listOf(TestScreen.PHONE360, TestScreen.NARROW),
+    ) {
+        AskNotifyIntakeContent(ask = false)
+    }
+
+    @Composable
+    private fun AskNotifyIntakeContent(ask: Boolean) {
+        val dark = BybbTheme.colors == DarkBybbColors
+        val flow = remember { MutableStateFlow(emptyList<Program>()) }
+        val actions = remember { FakeActions(flow) }
+        val workoutActions = remember { FakeWorkoutActions() }
+        val state = remember(ask) {
+            AppState().apply {
+                openIntakes()
+                intake.openAdd()
+                val fresh = newIntakeDraft("Омега-3", today)
+                val base = fresh.copy(
+                    times = listOf(
+                        DraftTime(1, LocalTime(8, 0), "1"),
+                        DraftTime(2, LocalTime(20, 0), "1"),
+                    ),
+                    reminder = IntakeReminder(on = true),
+                    initial = null,
+                )
+                intake.openEditor(base.copy(initial = base))
+                intake.openEditorReminders()
+                if (ask) showNotifications(NotificationAsk.INTAKE)
+            }
+        }
+        BybbApp(
+            state = state,
+            programs = flow,
+            ownExercises = noOwn,
+            exerciseNotes = workoutActions.notesFlow,
+            actions = actions,
+            createExercise = noCreateExercise,
+            today = today,
+            dark = dark,
+            workout = workoutActions.workoutFlow,
+            workoutActions = workoutActions,
+            now = { Instant.parse("2026-12-24T18:24:00Z") },
+            notificationsEnabled = false,
         )
     }
 
