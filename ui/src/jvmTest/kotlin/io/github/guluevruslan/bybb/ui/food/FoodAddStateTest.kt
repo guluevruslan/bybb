@@ -60,40 +60,17 @@ class FoodAddStateTest {
     }
 
     @Test
-    fun oldAmountSheetWithOldUnitRestoresWithoutCrash(): Unit {
+    fun missingOrBrokenAmountSheetGivesNull(): Unit {
         val state = FoodState()
         state.openAdd(today, "Завтрак")
         state.showAmount(eggSheet())
-        val saved = with(FoodState.Saver) {
-            with(SaverScope { true }) { save(state) }
-        }
-        val values = assertNotNull(saved as? List<*>).toMutableList()
-        values[17] = arrayListOf(
-            "",
-            today.toString(),
-            "Завтрак",
-            "egg-boiled",
-            "Яйцо",
-            "варёное",
-            1550,
-            126,
-            106,
-            11,
-            -1,
-            -1,
-            -1,
-            -1,
-            arrayListOf("PORTION:600", "GRAM:10"),
-            "PORTION",
-            "1",
-        )
-        val restored = assertNotNull(FoodState.Saver.restore(values))
-        // Either grams with the same weight or a closed sheet is fine; it never crashes.
-        val amount = restored.amount
-        if (amount != null) {
-            assertEquals(FoodUnitKind.GRAM, amount.unitKind)
-            assertEquals(600, amount.amount())
-        }
+        val saved = state.saveValues()
+
+        val missing = HashMap(saved).also { it.remove("amount") }
+        assertNull(FoodState.restore(missing).amount)
+
+        val broken = HashMap(saved).also { it["amount"] = "broken" }
+        assertNull(FoodState.restore(broken).amount)
     }
 
     @Test

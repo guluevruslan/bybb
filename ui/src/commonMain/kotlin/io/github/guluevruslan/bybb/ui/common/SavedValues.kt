@@ -18,6 +18,9 @@ internal class SavedValues(private val map: Map<*, *>?) {
 
     fun list(name: String): List<*>? = raw(name) as? List<*>
 
+    /** A child map as saved, or null when the key is missing or is not a map. */
+    fun map(name: String): Map<*, *>? = raw(name) as? Map<*, *>
+
     fun child(name: String): SavedValues = SavedValues(raw(name) as? Map<*, *>)
 
     /** A child map, or null when the key is missing or is not a map. */
@@ -39,7 +42,7 @@ internal class SavedValues(private val map: Map<*, *>?) {
         if (parts.size != 2) return null
         val year = parts[0].toIntOrNull() ?: return null
         val month = parts[1].toIntOrNull() ?: return null
-        if (month !in 1..12) return null
+        if (year !in 1..9999 || month !in 1..12) return null
         return YearMonth(year, month)
     }
 

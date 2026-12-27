@@ -4,7 +4,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
@@ -13,7 +12,6 @@ import io.github.guluevruslan.bybb.core.intake.IntakeRecord
 import io.github.guluevruslan.bybb.core.intake.IntakeReminder
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
-import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.ui.food.FIRST_FOOD_DAY
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -165,13 +163,17 @@ class IntakeState(
     internal var calendarRecordsMonth: YearMonth? = null
 
     /** True when the day page was opened from the calendar and a return state is kept. */
-    private var hasCalendarReturn: Boolean = hasCalendarReturn
+    internal var hasCalendarReturn: Boolean = hasCalendarReturn
+        private set
 
-    private var returnSelectedDay: LocalDate? = returnSelectedDay
+    internal var returnSelectedDay: LocalDate? = returnSelectedDay
+        private set
 
-    private var returnPages: List<IntakePage> = returnPages
+    internal var returnPages: List<IntakePage> = returnPages
+        private set
 
-    private var returnRootDay: LocalDate? = returnRootDay
+    internal var returnRootDay: LocalDate? = returnRootDay
+        private set
 
     /** True when the item page on top of the day was opened from the calendar. */
     internal var itemFromCalendar: Boolean by mutableStateOf(itemFromCalendar)
@@ -884,365 +886,12 @@ class IntakeState(
         saving = false
     }
 
-    /** The state as one saveable list. */
-    fun saveValues(): List<Any> = listOf(
-        selectedDay?.toString() ?: "",
-        sheet?.let { draft ->
-            arrayListOf<Any>(
-                draft.itemId,
-                draft.day.toString(),
-                draft.time.hour,
-                draft.time.minute,
-                draft.amount,
-                draft.takenAt?.hour ?: -1,
-                draft.takenAt?.minute ?: -1,
-                draft.timeOpen,
-            )
-        } ?: arrayListOf<Any>(),
-        ArrayList(pages.map { page -> encodeIntakePage(page) }),
-        addQuery,
-        editor != null,
-        editor?.let { draftValues(it) } ?: emptyList<Any>(),
-        editor?.initial?.let { draftValues(it) } ?: emptyList<Any>(),
-        editorTimeId ?: -1,
-        editorTimeError,
-        editorAsk,
-        repeatSheet?.let { sheet -> repeatSheetValues(sheet) } ?: emptyList<Any>(),
-        courseSheet?.let { sheet -> courseSheetValues(sheet) } ?: emptyList<Any>(),
-        itemMonth?.let { month -> "${month.year}-${month.month}" } ?: "",
-        itemAsk?.name ?: "",
-        rootDay?.toString() ?: "",
-        editorReminders,
-        calendarMonth?.let { month -> "${month.year}-${month.month}" } ?: "",
-        calendarDay?.toString() ?: "",
-        hasCalendarReturn,
-        returnSelectedDay?.toString() ?: "",
-        ArrayList(returnPages.map { page -> encodeIntakePage(page) }),
-        returnRootDay?.toString() ?: "",
-        editorMealId ?: -1,
-        itemFromCalendar,
-    )
+    /** The state as named maps. */
+    fun saveValues(): HashMap<String, Any> = saveIntakeState(this)
 
     companion object {
-        val Saver: Saver<IntakeState, Any> = listSaver(
-            save = { it.saveValues() },
-            restore = { values -> restore(values) },
-        )
+        val Saver: Saver<IntakeState, Any> = IntakeStateSaver
 
-        fun restore(values: List<*>): IntakeState {
-            val selectedText = values.getOrNull(0) as? String ?: ""
-            val selectedDay = selectedText
-                .takeIf { it.isNotEmpty() }
-                ?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() }
-            val raw = values.getOrNull(1) as? List<*>
-            val sheet = if (raw != null && raw.size >= 8) {
-                val itemId = raw[0] as? String ?: ""
-                val day = (raw[1] as? String)
-                    ?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() }
-                val hour = raw[2] as? Int
-                val minute = raw[3] as? Int
-                val amount = raw[4] as? String ?: ""
-                val takenHour = raw[5] as? Int ?: -1
-                val takenMinute = raw[6] as? Int ?: -1
-                val timeOpen = raw[7] as? Boolean ?: false
-                if (
-                    itemId.isNotEmpty() && day != null && hour != null && minute != null &&
-                    hour in 0..23 && minute in 0..59
-                ) {
-                    val takenAt = if (takenHour in 0..23 && takenMinute in 0..59) {
-                        LocalTime(takenHour, takenMinute)
-                    } else {
-                        null
-                    }
-                    IntakeSheetDraft(
-                        itemId = itemId,
-                        day = day,
-                        time = LocalTime(hour, minute),
-                        amount = amount,
-                        takenAt = takenAt,
-                        timeOpen = timeOpen,
-                    )
-                } else {
-                    null
-                }
-            } else {
-                null
-            }
-            val pageNames = (values.getOrNull(2) as? List<*>)
-                ?.mapNotNull { name -> name as? String }
-                .orEmpty()
-            val savedPages = pageNames.mapNotNull { name -> decodeIntakePage(name) }
-            val addQuery = values.getOrNull(3) as? String ?: ""
-            val hasEditor = values.getOrNull(4) as? Boolean ?: false
-            val editorRaw = values.getOrNull(5) as? List<*>
-            val initialRaw = values.getOrNull(6) as? List<*>
-            val restoredEditor = if (hasEditor && editorRaw != null) {
-                val base = draftFromValues(editorRaw)
-                if (base != null) {
-                    base.copy(initial = initialRaw?.let { draftFromValues(it) })
-                } else {
-                    null
-                }
-            } else {
-                null
-            }
-            var restoredPages = savedPages.ifEmpty { listOf(IntakePage.DAY) }
-            if (restoredPages.first() != IntakePage.DAY) {
-                restoredPages = listOf(IntakePage.DAY) + restoredPages
-            }
-            if (restoredPages.last() == IntakePage.EDITOR && restoredEditor == null) {
-                restoredPages = restoredPages.dropLast(1).ifEmpty { listOf(IntakePage.DAY) }
-            }
-            val page = restoredPages.last()
-            val hasItem = restoredPages.any { it is IntakePage.ITEM }
-            val itemMonth = if (hasItem) {
-                (values.getOrNull(12) as? String)?.let { text -> parseYearMonth(text) }
-            } else {
-                null
-            }
-            val itemAsk = if (page is IntakePage.ITEM) {
-                (values.getOrNull(13) as? String)
-                    ?.let { name -> IntakeItemAsk.entries.firstOrNull { it.name == name } }
-            } else {
-                null
-            }
-            val savedTimeId = (values.getOrNull(7) as? Int)?.takeIf { it >= 0 }
-            val timeId = if (
-                page == IntakePage.EDITOR &&
-                restoredEditor != null &&
-                savedTimeId != null &&
-                restoredEditor.times.any { it.id == savedTimeId }
-            ) {
-                savedTimeId
-            } else {
-                null
-            }
-            val timeError = timeId != null && (values.getOrNull(8) as? Boolean ?: false)
-            val ask = page == IntakePage.EDITOR && restoredEditor != null &&
-                (values.getOrNull(9) as? Boolean ?: false)
-            val sheetAllowed = page == IntakePage.EDITOR && restoredEditor != null
-            val restoredRepeat = if (sheetAllowed) {
-                (values.getOrNull(10) as? List<*>)?.let { repeatSheetFromValues(it) }
-            } else {
-                null
-            }
-            val restoredCourse = if (sheetAllowed && restoredRepeat == null) {
-                (values.getOrNull(11) as? List<*>)?.let { courseSheetFromValues(it) }
-            } else {
-                null
-            }
-            val savedCalendarMonth = (values.getOrNull(16) as? String)
-                ?.takeIf { it.isNotEmpty() }
-                ?.let { text -> parseYearMonth(text) }
-            val savedCalendarDay = parseLocalDate(values.getOrNull(17))
-            val savedHasReturn = values.getOrNull(18) as? Boolean ?: false
-            val savedReturnDay = parseLocalDate(values.getOrNull(19))
-            val savedReturnPages = (values.getOrNull(20) as? List<*>)
-                ?.mapNotNull { name -> (name as? String)?.let(::decodeIntakePage) }
-                .orEmpty()
-                .ifEmpty { listOf(IntakePage.DAY) }
-            val savedReturnRootDay = parseLocalDate(values.getOrNull(21))
-            val savedMealId = (values.getOrNull(22) as? Int)?.takeIf { it >= 0 }
-            val savedItemFromCalendar = values.getOrNull(23) as? Boolean ?: false
-            val mealId = if (
-                page == IntakePage.EDITOR &&
-                restoredEditor != null &&
-                savedMealId != null &&
-                restoredEditor.times.any { it.id == savedMealId }
-            ) {
-                savedMealId
-            } else {
-                null
-            }
-            return IntakeState(
-                selectedDay = selectedDay,
-                sheet = sheet,
-                pages = restoredPages,
-                addQuery = if (page == IntakePage.ADD || page == IntakePage.EDITOR) addQuery else "",
-                editor = if (page == IntakePage.EDITOR) restoredEditor else null,
-                editorTimeId = timeId,
-                editorTimeError = timeError,
-                editorMealId = mealId,
-                editorAsk = ask,
-                repeatSheet = restoredRepeat,
-                courseSheet = restoredCourse,
-                itemMonth = itemMonth,
-                itemAsk = itemAsk,
-                rootDay = parseLocalDate(values.getOrNull(14)),
-                editorReminders = page == IntakePage.EDITOR &&
-                    restoredEditor != null &&
-                    (values.getOrNull(15) as? Boolean ?: false),
-                calendarMonth = savedCalendarMonth,
-                calendarDay = savedCalendarDay,
-                hasCalendarReturn = savedHasReturn,
-                returnSelectedDay = savedReturnDay,
-                returnPages = savedReturnPages,
-                returnRootDay = savedReturnRootDay,
-                itemFromCalendar = savedItemFromCalendar &&
-                    restoredPages.size >= 2 &&
-                    restoredPages[1] is IntakePage.ITEM,
-            )
-        }
-
-        private fun parseLocalDate(value: Any?): LocalDate? =
-            (value as? String)?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() }
-
-        private fun decodeMealRelation(name: String): MealRelation =
-            MealRelation.entries.firstOrNull { it.name == name } ?: MealRelation.ANY
-
-        private fun parseYearMonth(text: String): YearMonth? {
-            val parts = text.split("-")
-            if (parts.size != 2) return null
-            val year = parts[0].toIntOrNull() ?: return null
-            val month = parts[1].toIntOrNull() ?: return null
-            if (month !in 1..12 || year !in 1..9999) return null
-            return YearMonth(year, month)
-        }
-
-        private fun repeatSheetValues(sheet: RepeatSheetDraft): ArrayList<Any> = arrayListOf(
-            sheet.kind.name,
-            ArrayList(sheet.weekdays.sortedBy { it.ordinal }.map { it.ordinal }),
-            sheet.everyDays,
-            sheet.breakOn,
-            sheet.breakOff,
-            sheet.breakUnit.name,
-        )
-
-        private fun repeatSheetFromValues(raw: List<*>): RepeatSheetDraft? {
-            if (raw.size < 6) return null
-            val kind = RepeatKind.entries.firstOrNull { it.name == raw[0] as? String } ?: return null
-            val dayValues: List<*> = (raw[1] as? List<*>) ?: emptyList<Any?>()
-            val days = dayValues
-                .mapNotNull { value ->
-                    val ordinal = value as? Int ?: return@mapNotNull null
-                    DayOfWeek.entries.getOrNull(ordinal)
-                }
-                .toSet()
-            val unit = PeriodUnit.entries.firstOrNull { it.name == raw[5] as? String }
-                ?: PeriodUnit.DAY
-            return RepeatSheetDraft(
-                kind = kind,
-                weekdays = days,
-                everyDays = raw[2] as? String ?: "2",
-                breakOn = raw[3] as? String ?: "10",
-                breakOff = raw[4] as? String ?: "5",
-                breakUnit = unit,
-            )
-        }
-
-        private fun courseSheetValues(sheet: CourseSheetDraft): ArrayList<Any> = arrayListOf(
-            sheet.kind.name,
-            sheet.start.toString(),
-            sheet.length,
-            sheet.unit.name,
-            sheet.until.toString(),
-            sheet.calendar?.name.orEmpty(),
-        )
-
-        private fun courseSheetFromValues(raw: List<*>): CourseSheetDraft? {
-            if (raw.size < 6) return null
-            val kind = CourseKind.entries.firstOrNull { it.name == raw[0] as? String } ?: return null
-            val start = parseLocalDate(raw[1]) ?: return null
-            val unit = PeriodUnit.entries.firstOrNull { it.name == raw[3] as? String }
-                ?: PeriodUnit.DAY
-            val until = parseLocalDate(raw[4]) ?: return null
-            val calendar = (raw[5] as? String)?.takeIf { it.isNotEmpty() }
-                ?.let { name -> CourseCalendar.entries.firstOrNull { it.name == name } }
-            return CourseSheetDraft(
-                kind = kind,
-                start = start,
-                length = raw[2] as? String ?: "30",
-                unit = unit,
-                until = if (until < start) start else until,
-                calendar = calendar,
-            )
-        }
-
-        private fun draftValues(draft: IntakeDraft): ArrayList<Any> = arrayListOf(
-            draft.itemId.orEmpty(),
-            draft.name,
-            draft.unit.name,
-            ArrayList(draft.times.map { it.meal.name }),
-            encodeRepeat(draft.repeat),
-            draft.start.toString(),
-            encodeCourseEnd(draft.end),
-            ArrayList(draft.times.map { it.id }),
-            ArrayList(draft.times.map { it.time.hour * 60 + it.time.minute }),
-            ArrayList(draft.times.map { it.amount }),
-            ArrayList(draft.editedTimes.sorted()),
-            draft.restartOnSave,
-            draft.reminder.on,
-            encodeDraftReminderMode(draft.reminder.mode),
-            draft.reminder.nightRepeats,
-            draft.reminder.showName,
-        )
-
-        private fun encodeDraftReminderMode(mode: ReminderMode?): String = when (mode) {
-            null -> ""
-            ReminderMode.Once -> "once"
-            is ReminderMode.Repeat -> mode.minutes.toString()
-        }
-
-        private fun decodeDraftReminderMode(text: String?): ReminderMode? = when {
-            text.isNullOrEmpty() -> null
-            text == "once" -> ReminderMode.Once
-            else -> text.toIntOrNull()?.let { minutes ->
-                runCatching { ReminderMode.Repeat(minutes) }.getOrNull()
-            }
-        }
-
-        private fun draftFromValues(raw: List<*>): IntakeDraft? {
-            if (raw.size < 12) return null
-            val itemId = (raw[0] as? String)?.ifEmpty { null }
-            val name = raw[1] as? String ?: ""
-            val unit = (raw[2] as? String)
-                ?.let { name -> DoseUnit.entries.firstOrNull { it.name == name } }
-                ?: return null
-            // Old saved states keep one meal name here instead of the list; it reads as ANY.
-            val meals = (raw[3] as? List<*>)
-                ?.map { value -> (value as? String)?.let(::decodeMealRelation) ?: MealRelation.ANY }
-                .orEmpty()
-            val repeat = decodeRepeat(raw[4] as? String ?: "")
-            val start = (raw[5] as? String)
-                ?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() }
-                ?: return null
-            val end = decodeCourseEnd(raw[6] as? String ?: "") ?: return null
-            val ids = (raw[7] as? List<*>)?.mapNotNull { it as? Int }.orEmpty()
-            val minutes = (raw[8] as? List<*>)?.mapNotNull { it as? Int }.orEmpty()
-            val amounts = (raw[9] as? List<*>)?.mapNotNull { it as? String }.orEmpty()
-            if (ids.isEmpty() || ids.size != minutes.size || ids.size != amounts.size) return null
-            val times = ids.indices.map { index ->
-                val minuteOfDay = minutes[index]
-                if (minuteOfDay !in 0..1439) return null
-                DraftTime(
-                    id = ids[index],
-                    time = LocalTime(minuteOfDay / 60, minuteOfDay % 60),
-                    amount = amounts[index],
-                    meal = meals.getOrElse(index) { MealRelation.ANY },
-                )
-            }
-            val edited = (raw[10] as? List<*>)
-                ?.mapNotNull { it as? Int }
-                ?.toSet()
-                .orEmpty()
-            return IntakeDraft(
-                itemId = itemId,
-                name = name,
-                unit = unit,
-                times = times,
-                repeat = repeat,
-                start = start,
-                end = end,
-                initial = null,
-                editedTimes = edited,
-                restartOnSave = raw.getOrNull(11) as? Boolean ?: false,
-                reminder = IntakeReminder(
-                    on = raw.getOrNull(12) as? Boolean ?: true,
-                    mode = decodeDraftReminderMode(raw.getOrNull(13) as? String),
-                    nightRepeats = raw.getOrNull(14) as? Boolean ?: false,
-                    showName = raw.getOrNull(15) as? Boolean ?: false,
-                ),
-            )
-        }
+        fun restore(values: Map<*, *>?): IntakeState = restoreIntakeState(values)
     }
 }

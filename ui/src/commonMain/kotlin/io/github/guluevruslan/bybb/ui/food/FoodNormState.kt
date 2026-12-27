@@ -6,6 +6,8 @@ import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.NormDays
 import io.github.guluevruslan.bybb.core.food.defaultMeals
 import io.github.guluevruslan.bybb.core.history.YearMonth
+import io.github.guluevruslan.bybb.ui.common.SavedValues
+import io.github.guluevruslan.bybb.ui.common.savedMap
 import io.github.guluevruslan.bybb.ui.components.moved
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -333,33 +335,43 @@ fun mealListWithMovedRowById(editor: MealListEditorState, id: String, delta: Int
 fun mealRowLabels(editor: MealListEditorState, fallback: String): List<String> =
     editor.rows.map { row -> row.text.trim().ifEmpty { fallback } }
 
-internal fun saveNormDays(days: NormDays): ArrayList<Any> = when (days) {
-    NormDays.EveryDay -> arrayListOf("EVERY_DAY")
-    NormDays.None -> arrayListOf("NONE")
-    is NormDays.Weekdays -> arrayListOf("WEEKDAYS", ArrayList(days.days.map { it.isoDayNumber }))
-    is NormDays.ByTraining -> arrayListOf("BY_TRAINING", days.training, days.rest)
-    is NormDays.Dates -> arrayListOf("DATES", ArrayList(days.dates.map { it.toString() }))
+internal fun saveNormDays(days: NormDays): HashMap<String, Any> = when (days) {
+    NormDays.EveryDay -> savedMap("kind" to "EVERY_DAY")
+    NormDays.None -> savedMap("kind" to "NONE")
+    is NormDays.Weekdays -> savedMap(
+        "kind" to "WEEKDAYS",
+        "days" to days.days.map { it.isoDayNumber }.sorted(),
+    )
+    is NormDays.ByTraining -> savedMap(
+        "kind" to "BY_TRAINING",
+        "training" to days.training,
+        "rest" to days.rest,
+    )
+    is NormDays.Dates -> savedMap(
+        "kind" to "DATES",
+        "dates" to days.dates.map { it.toString() }.sorted(),
+    )
 }
 
 internal fun restoreNormDays(value: Any?): NormDays? {
-    val list = value as? List<*> ?: return null
-    return when (list.getOrNull(0) as? String) {
+    val values = SavedValues(value as? Map<*, *>)
+    return when (values.string("kind")) {
         "EVERY_DAY" -> NormDays.EveryDay
         "NONE" -> NormDays.None
         "WEEKDAYS" -> {
-            val numbers = (list.getOrNull(1) as? List<*>)?.mapNotNull { it as? Int }.orEmpty()
+            val numbers = values.list("days")?.mapNotNull { it as? Int }.orEmpty()
             val days = numbers.mapNotNull { number ->
                 DayOfWeek.entries.firstOrNull { it.isoDayNumber == number }
             }.toSet()
             if (days.isEmpty()) null else NormDays.Weekdays(days)
         }
         "BY_TRAINING" -> {
-            val training = list.getOrNull(1) as? Boolean ?: false
-            val rest = list.getOrNull(2) as? Boolean ?: false
+            val training = values.boolean("training") ?: false
+            val rest = values.boolean("rest") ?: false
             if (!training && !rest) null else NormDays.ByTraining(training = training, rest = rest)
         }
         "DATES" -> {
-            val dates = (list.getOrNull(1) as? List<*>)?.mapNotNull { raw ->
+            val dates = values.list("dates")?.mapNotNull { raw ->
                 (raw as? String)?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() }
             }.orEmpty().toSet()
             if (dates.isEmpty()) null else NormDays.Dates(dates)
@@ -368,118 +380,6 @@ internal fun restoreNormDays(value: Any?): NormDays? {
     }
 }
 
-private fun saveBaseline(baseline: NormBaseline): ArrayList<Any> = arrayListOf(
-    baseline.name,
-    baseline.color,
-    baseline.macros.protein,
-    baseline.macros.fat,
-    baseline.macros.carbs,
-    baseline.mealListId ?: "",
-    saveNormDays(baseline.days),
-)
-
-private fun restoreBaseline(value: Any?): NormBaseline? {
-    val raw = value as? List<*> ?: return null
-    if (raw.size < 7) return null
-    val name = raw[0] as? String ?: return null
-    val color = raw[1] as? Int ?: return null
-    val protein = raw[2] as? Int ?: return null
-    val fat = raw[3] as? Int ?: return null
-    val carbs = raw[4] as? Int ?: return null
-    val macros = runCatching { Macros(protein, fat, carbs) }.getOrNull() ?: return null
-    val mealListId = (raw[5] as? String)?.takeIf { it.isNotEmpty() }
-    val days = restoreNormDays(raw[6]) ?: return null
-    return NormBaseline(name, color, macros, mealListId, days)
-}
-
-private fun saveScheduleDraft(draft: ScheduleDraft?): ArrayList<Any> {
-    if (draft == null) return ArrayList()
-    return arrayListOf(
-        draft.kind.name,
-        ArrayList(draft.weekdays.map { it.isoDayNumber }),
-        draft.training,
-        draft.rest,
-        ArrayList(draft.dates.map { it.toString() }),
-    )
-}
-
-private fun restoreScheduleDraft(value: Any?): ScheduleDraft? {
-    val raw = value as? List<*> ?: return null
-    if (raw.isEmpty()) return null
-    val kind = ScheduleOptionKind.entries.firstOrNull { it.name == raw.getOrNull(0) as? String }
-        ?: return null
-    val weekdays = (raw.getOrNull(1) as? List<*>)?.mapNotNull { it as? Int }.orEmpty()
-        .mapNotNull { number -> DayOfWeek.entries.firstOrNull { it.isoDayNumber == number } }
-        .toSet()
-    val training = raw.getOrNull(2) as? Boolean ?: false
-    val rest = raw.getOrNull(3) as? Boolean ?: false
-    val dates = (raw.getOrNull(4) as? List<*>)?.mapNotNull { rawDate ->
-        (rawDate as? String)?.let { text -> runCatching { LocalDate.parse(text) }.getOrNull() }
-    }.orEmpty().toSet()
-    return ScheduleDraft(
-        kind = kind,
-        weekdays = weekdays,
-        training = training,
-        rest = rest,
-        dates = dates,
-    )
-}
-
-private fun saveNormEditor(editor: NormEditorState?): ArrayList<Any> {
-    if (editor == null) return ArrayList()
-    return arrayListOf(
-        editor.editId ?: "",
-        editor.origin.name,
-        editor.name,
-        editor.color,
-        editor.proteinText,
-        editor.fatText,
-        editor.carbsText,
-        editor.mealListId ?: "",
-        saveNormDays(editor.days),
-        saveBaseline(editor.baseline),
-        editor.scheduleSheet,
-        editor.deleteAsk,
-        editor.unsavedAsk,
-        saveScheduleDraft(editor.scheduleDraft),
-        editor.scheduleMonth,
-        editor.clashAsk,
-    )
-}
-
-private fun restoreNormEditor(value: Any?): NormEditorState? {
-    val raw = value as? List<*> ?: return null
-    if (raw.size < 13) return null
-    val origin = when (raw[1] as? String) {
-        // An editor opened from the removed norm picker returns to the settings.
-        "PICK" -> NormOrigin.SETTINGS
-        else -> NormOrigin.entries.firstOrNull { it.name == raw[1] as? String } ?: return null
-    }
-    val color = raw[3] as? Int ?: return null
-    val days = restoreNormDays(raw[8]) ?: return null
-    val baseline = restoreBaseline(raw[9]) ?: return null
-    val scheduleSheet = raw[10] as? Boolean ?: false
-    val scheduleDraft = restoreScheduleDraft(raw.getOrNull(13))
-        ?: if (scheduleSheet) scheduleDraftOf(days) else null
-    return NormEditorState(
-        editId = (raw[0] as? String)?.takeIf { it.isNotEmpty() },
-        origin = origin,
-        name = raw[2] as? String ?: "",
-        color = color,
-        proteinText = raw[4] as? String ?: "",
-        fatText = raw[5] as? String ?: "",
-        carbsText = raw[6] as? String ?: "",
-        mealListId = (raw[7] as? String)?.takeIf { it.isNotEmpty() },
-        days = days,
-        baseline = baseline,
-        scheduleSheet = scheduleSheet,
-        deleteAsk = raw[11] as? Boolean ?: false,
-        unsavedAsk = raw[12] as? Boolean ?: false,
-        scheduleDraft = scheduleDraft,
-        scheduleMonth = raw.getOrNull(14) as? String ?: "",
-        clashAsk = raw.getOrNull(15) as? Boolean ?: false,
-    )
-}
 
 private fun parseScheduleMonth(text: String): YearMonth? {
     val parts = text.split("-")
@@ -509,65 +409,3 @@ fun scheduleMonthShift(month: YearMonth, delta: Int, today: LocalDate): YearMont
     return if (result < current) current else result
 }
 
-private fun saveMealEditor(editor: MealListEditorState?): ArrayList<Any> {
-    if (editor == null) return ArrayList()
-    return arrayListOf(
-        editor.editId ?: "",
-        editor.origin.name,
-        editor.name,
-        ArrayList(editor.rows.map { it.id }),
-        ArrayList(editor.rows.map { it.text }),
-        editor.nextRowId,
-        editor.baseline.name,
-        ArrayList(editor.baseline.meals),
-        editor.deleteAsk,
-        editor.unsavedAsk,
-    )
-}
-
-private fun restoreMealEditor(value: Any?): MealListEditorState? {
-    val raw = value as? List<*> ?: return null
-    if (raw.size < 10) return null
-    val origin = MealListOrigin.entries.firstOrNull { it.name == raw[1] as? String } ?: return null
-    val ids = (raw[3] as? List<*>)?.mapNotNull { it as? String }.orEmpty()
-    val texts = (raw[4] as? List<*>)?.mapNotNull { it as? String }.orEmpty()
-    if (ids.size != texts.size) return null
-    if (texts.size !in MealList.MIN_MEALS..MealList.MAX_MEALS) return null
-    val rows = ids.indices.map { index -> MealDraftRow(ids[index], texts[index]) }
-    val baselineMeals = (raw[7] as? List<*>)?.mapNotNull { it as? String }.orEmpty()
-    return MealListEditorState(
-        editId = (raw[0] as? String)?.takeIf { it.isNotEmpty() },
-        origin = origin,
-        name = raw[2] as? String ?: "",
-        rows = rows,
-        nextRowId = (raw[5] as? Int)?.coerceAtLeast(rows.size) ?: rows.size,
-        baseline = MealListBaseline(
-            name = raw[6] as? String ?: "",
-            meals = baselineMeals,
-        ),
-        deleteAsk = raw[8] as? Boolean ?: false,
-        unsavedAsk = raw[9] as? Boolean ?: false,
-    )
-}
-
-internal fun saveNormUi(ui: NormUi): ArrayList<Any> = arrayListOf(
-    // The four places of the removed norm picker sheet stay as placeholders.
-    false,
-    "",
-    "",
-    false,
-    ui.setupFromSettings,
-    saveNormEditor(ui.editor),
-    saveMealEditor(ui.mealEditor),
-)
-
-internal fun restoreNormUi(value: Any?): NormUi {
-    val raw = value as? List<*> ?: return NormUi()
-    if (raw.size < 7) return NormUi()
-    // An older list with an open norm picker sheet restores as closed.
-    return NormUi(
-        setupFromSettings = raw[4] as? Boolean ?: false,
-        editor = restoreNormEditor(raw[5]),
-        mealEditor = restoreMealEditor(raw[6]),
-    )
-}

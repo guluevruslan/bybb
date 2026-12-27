@@ -186,9 +186,9 @@ class FoodDiaryStateTest {
         val state = FoodState(screen = FoodScreen.DIARY)
         state.goPrevious(today)
         state.openAdd(today, "Обед")
-        val values = state.saveValues().toMutableList()
-        values[8] = 12345
-        values[13] = "not-a-date"
+        val values = state.saveValues().toMutableMap()
+        values["selectedDay"] = 12345
+        values["addTarget"] = mapOf("day" to "not-a-date", "meal" to "Обед")
         val restored = FoodState.restore(values)
         assertNull(restored.selectedDay)
         assertNull(restored.addTarget)

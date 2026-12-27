@@ -28,7 +28,7 @@ class FoodCalcStateTest {
     )
 
     @Test
-    fun calculatorStateIsSavedAtTheEndOfFoodStateAndRestored() {
+    fun calculatorStateIsSavedInFoodStateAndRestored() {
         val state = FoodState(screen = FoodScreen.SETUP)
         state.openCalc(CalcOrigin.SETUP, CalcSeed(Sex.FEMALE, "30", "168", "68"))
         assertEquals(FoodScreen.CALC, state.screen)
@@ -45,8 +45,8 @@ class FoodCalcStateTest {
         val saved = with(FoodState.Saver) {
             with(SaverScope { true }) { save(state) }
         }
-        val values = assertNotNull(saved) as List<*>
-        assertTrue(values.last() is List<*>)
+        val values = assertNotNull(saved) as Map<*, *>
+        assertTrue(values["calc"] is Map<*, *>)
         val restored = assertNotNull(FoodState.Saver.restore(saved))
         assertEquals(FoodScreen.CALC, restored.screen)
         val calc = assertNotNull(restored.calc)
@@ -68,7 +68,7 @@ class FoodCalcStateTest {
     }
 
     @Test
-    fun appStateSaverKeepsTheCalculatorAsTheLastFoodElement() {
+    fun appStateSaverKeepsTheCalculator() {
         val state = AppState()
         state.openFood()
         state.food.openCalc(CalcOrigin.NORM, null)
@@ -78,8 +78,8 @@ class FoodCalcStateTest {
             with(SaverScope { true }) { save(state) }
         }
         val values = assertNotNull(saved) as Map<*, *>
-        val foodValues = values["food"] as List<*>
-        assertTrue(foodValues.last() is List<*>)
+        val foodValues = values["food"] as Map<*, *>
+        assertTrue(foodValues["calc"] is Map<*, *>)
         val restored = assertNotNull(AppState.Saver.restore(saved))
         assertEquals(AppScreen.Food, restored.screen)
         assertEquals(state.food.calc, restored.food.calc)
@@ -167,16 +167,16 @@ class FoodCalcStateTest {
     }
 
     @Test
-    fun unknownSexStaysUnselectedAndIsSavedAsEmpty() {
+    fun unknownSexStaysUnselectedAndIsNotSaved() {
         val state = FoodState(screen = FoodScreen.SETUP)
         state.openCalc(CalcOrigin.SETUP, CalcSeed(ageText = "30", heightText = "168", weightText = "68"))
         assertNull(assertNotNull(state.calc).sex)
         val saved = with(FoodState.Saver) {
             with(SaverScope { true }) { save(state) }
         }
-        val values = assertNotNull(saved) as List<*>
-        val calcValues = values[21] as List<*>
-        assertEquals("", calcValues[2])
+        val foodValues = assertNotNull(saved) as Map<*, *>
+        val calcValues = assertNotNull(foodValues["calc"] as? Map<*, *>)
+        assertNull(calcValues["sex"])
         val restored = assertNotNull(FoodState.Saver.restore(saved))
         assertNull(assertNotNull(restored.calc).sex)
     }
