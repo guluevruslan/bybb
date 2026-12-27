@@ -68,6 +68,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 
@@ -131,7 +132,7 @@ class IntakeAppTest {
 
         private fun recordText(record: IntakeRecord): String =
             "${record.itemId}:${record.status.name}:${record.amountMilli}:" +
-                (record.takenAt?.let(::formatIntakeTime) ?: "null")
+                (record.takenAt?.let { formatIntakeTime(it.time) } ?: "null")
 
         val source = IntakeSource(
             items = itemsFlow,
@@ -576,7 +577,7 @@ class IntakeAppTest {
             val record = h.intake.recordsFlow.value.single()
             assertEquals(IntakeStatus.TAKEN, record.status)
             assertEquals(1000, record.amountMilli)
-            assertEquals(LocalTime(10, 15), record.takenAt)
+            assertEquals(LocalDateTime(today, LocalTime(10, 15)), record.takenAt)
             assertEquals(listOf("mark:i1:TAKEN:1000:10:15"), h.intake.calls)
             h.waitUntil { h.scene.nodes().any { it.description() == "Снять отметку: Железо" } }
 
@@ -728,7 +729,7 @@ class IntakeAppTest {
             time = LocalTime(8, 0),
             status = IntakeStatus.TAKEN,
             amountMilli = 1000,
-            takenAt = LocalTime(8, 5),
+            takenAt = LocalDateTime(today, LocalTime(8, 5)),
         )
         val cleared = Harness(
             state = AppState().apply { openMenu() },
@@ -907,7 +908,7 @@ class IntakeAppTest {
             time = LocalTime(8, 0),
             status = IntakeStatus.TAKEN,
             amountMilli = 1000,
-            takenAt = LocalTime(8, 12),
+            takenAt = LocalDateTime(today, LocalTime(8, 12)),
         )
         val yesterdayRecords = MutableStateFlow<List<IntakeRecord>?>(null)
         val source = IntakeSource(
@@ -1115,7 +1116,7 @@ class IntakeAppTest {
             time = LocalTime(8, 0),
             status = IntakeStatus.TAKEN,
             amountMilli = 1000,
-            takenAt = LocalTime(8, 5),
+            takenAt = LocalDateTime(today, LocalTime(8, 5)),
         )
         val h = Harness(
             state = AppState().apply { openMenu() },
@@ -1240,7 +1241,7 @@ class IntakeAppTest {
             time = LocalTime(8, 0),
             status = IntakeStatus.TAKEN,
             amountMilli = 1000,
-            takenAt = LocalTime(8, 5),
+            takenAt = LocalDateTime(day, LocalTime(8, 5)),
         )
         val h = Harness(
             state = AppState().apply { openMenu() },

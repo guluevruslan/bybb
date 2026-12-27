@@ -23,6 +23,7 @@ import java.util.Locale
 import kotlin.test.Test
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import org.jetbrains.compose.resources.stringResource
 
@@ -74,7 +75,11 @@ class IntakeCalendarScreenshotTest {
             time = time,
             status = status,
             amountMilli = 1000,
-            takenAt = if (status == IntakeStatus.TAKEN) time else null,
+            takenAt = if (status == IntakeStatus.TAKEN) {
+                LocalDateTime(LocalDate(2026, 12, day), time)
+            } else {
+                null
+            },
         )
     }
 

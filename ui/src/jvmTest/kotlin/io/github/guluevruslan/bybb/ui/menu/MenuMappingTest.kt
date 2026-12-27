@@ -23,6 +23,7 @@ import io.github.guluevruslan.bybb.ui.home.ProgramCard
 import io.github.guluevruslan.bybb.ui.home.ProgramStatus
 import io.github.guluevruslan.bybb.ui.home.RunningWorkout
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -336,7 +337,7 @@ class MenuMappingTest {
         time = time,
         status = status,
         amountMilli = 1000,
-        takenAt = if (status == IntakeStatus.TAKEN) time else null,
+        takenAt = if (status == IntakeStatus.TAKEN) LocalDateTime(day, time) else null,
     )
 
     @Test

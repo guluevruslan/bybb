@@ -50,7 +50,7 @@ data class FoodDishEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["dish_id"]), Index(value = ["food_ref"])],
+    indices = [Index(value = ["food_ref"])],
 )
 data class FoodDishPartEntity(
     @ColumnInfo(name = "dish_id") val dishId: String,

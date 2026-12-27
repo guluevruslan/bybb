@@ -64,6 +64,9 @@ interface NormDao {
         todayEpoch: Int,
         isTraining: (LocalDate) -> Boolean,
     ): String {
+        require(mealListById(norm.mealListId) != null) {
+            "Meal list ${norm.mealListId} does not exist"
+        }
         freezePastDays(todayEpoch, isTraining)
         val existing = normById(norm.id)
         if (existing == null) {

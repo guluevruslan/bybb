@@ -62,6 +62,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import java.util.Locale
 import kotlin.test.Test
@@ -556,7 +557,7 @@ class MenuAppTest {
         time = time,
         status = status,
         amountMilli = 1000,
-        takenAt = if (status == IntakeStatus.TAKEN) time else null,
+        takenAt = if (status == IntakeStatus.TAKEN) LocalDateTime(today, time) else null,
     )
 
     private fun ImageComposeScene.row(title: String): SemanticsNode =

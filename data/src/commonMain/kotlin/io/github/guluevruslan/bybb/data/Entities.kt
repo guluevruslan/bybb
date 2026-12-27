@@ -95,7 +95,6 @@ data class ProgramEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["program_id"])],
 )
 data class ProgramDayEntity(
     @ColumnInfo(name = "program_id") val programId: String,
@@ -114,7 +113,6 @@ data class ProgramDayEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["program_id"])],
 )
 data class ProgramSkipEntity(
     @ColumnInfo(name = "program_id") val programId: String,
@@ -154,7 +152,11 @@ data class ProgramItemEntity(
             onDelete = ForeignKey.SET_NULL,
         ),
     ],
-    indices = [Index(value = ["program_id"])],
+    indices = [
+        Index(value = ["program_id"]),
+        Index(value = ["started_at"]),
+        Index(value = ["finished_at"]),
+    ],
 )
 data class WorkoutEntity(
     @PrimaryKey val id: String,
@@ -178,7 +180,7 @@ data class WorkoutEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["workout_id"])],
+    indices = [Index(value = ["workout_id"]), Index(value = ["exercise_id"])],
 )
 data class WorkoutItemEntity(
     @PrimaryKey val id: String,

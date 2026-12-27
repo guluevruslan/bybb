@@ -2,6 +2,7 @@ package io.github.guluevruslan.bybb.core.intake
 
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
@@ -31,14 +32,55 @@ class IntakeRecordTest {
     @Test
     fun recordValidation() {
         assertFailsWith<IllegalArgumentException> {
-            IntakeRecord("a", day, LocalTime(8, 0), IntakeStatus.SKIPPED, 1000, LocalTime(8, 5))
+            IntakeRecord(
+                "a",
+                day,
+                LocalTime(8, 0),
+                IntakeStatus.SKIPPED,
+                1000,
+                LocalDateTime(day, LocalTime(8, 5)),
+            )
         }
         assertFailsWith<IllegalArgumentException> {
             IntakeRecord("a", day, LocalTime(8, 0), IntakeStatus.TAKEN, 0)
         }
-        val record = IntakeRecord("a", day, LocalTime(8, 0), IntakeStatus.TAKEN, 1000, LocalTime(8, 5))
-        assertEquals(LocalTime(8, 5), record.takenAt)
+        val record = IntakeRecord(
+            "a",
+            day,
+            LocalTime(8, 0),
+            IntakeStatus.TAKEN,
+            1000,
+            LocalDateTime(day, LocalTime(8, 5)),
+        )
+        assertEquals(LocalDateTime(day, LocalTime(8, 5)), record.takenAt)
         assertEquals(null, IntakeRecord("a", day, LocalTime(8, 0), IntakeStatus.SKIPPED, 1000).takenAt)
+    }
+
+    @Test
+    fun takenMomentPicksTheNearestDayAndKeepsTiesOnTheSameDay() {
+        val nextDay = LocalDate(2026, 1, 13)
+        val previousDay = LocalDate(2026, 1, 11)
+        assertEquals(
+            LocalDateTime(nextDay, LocalTime(0, 30)),
+            takenMoment(day, LocalTime(23, 0), LocalTime(0, 30)),
+        )
+        assertEquals(
+            LocalDateTime(previousDay, LocalTime(23, 50)),
+            takenMoment(day, LocalTime(0, 15), LocalTime(23, 50)),
+        )
+        assertEquals(
+            LocalDateTime(day, LocalTime(9, 10)),
+            takenMoment(day, LocalTime(8, 0), LocalTime(9, 10)),
+        )
+        // Exactly twelve hours away is the same day.
+        assertEquals(
+            LocalDateTime(day, LocalTime(20, 0)),
+            takenMoment(day, LocalTime(8, 0), LocalTime(20, 0)),
+        )
+        assertEquals(
+            LocalDateTime(day, LocalTime(8, 0)),
+            takenMoment(day, LocalTime(20, 0), LocalTime(8, 0)),
+        )
     }
 
     @Test
@@ -59,14 +101,21 @@ class IntakeRecordTest {
     fun recordWinsAmountAndTakenAt() {
         val a = item("a")
         val records = listOf(
-            IntakeRecord("a", day, LocalTime(8, 0), IntakeStatus.TAKEN, 750, LocalTime(8, 5)),
+            IntakeRecord(
+                "a",
+                day,
+                LocalTime(8, 0),
+                IntakeStatus.TAKEN,
+                750,
+                LocalDateTime(day, LocalTime(8, 5)),
+            ),
             IntakeRecord("a", day, LocalTime(20, 0), IntakeStatus.SKIPPED, 500),
         )
         val lines = intakeDay(listOf(a), records, day, today)
         assertEquals(2, lines.size)
         assertEquals(IntakeMark.TAKEN, lines[0].mark)
         assertEquals(750, lines[0].amountMilli)
-        assertEquals(LocalTime(8, 5), lines[0].takenAt)
+        assertEquals(LocalDateTime(day, LocalTime(8, 5)), lines[0].takenAt)
         assertEquals(IntakeMark.SKIPPED, lines[1].mark)
         assertEquals(500, lines[1].amountMilli)
         assertEquals(null, lines[1].takenAt)
@@ -75,12 +124,19 @@ class IntakeRecordTest {
     @Test
     fun recordOfRemovedTimeIsKept() {
         val a = item("a", times = listOf(evening))
-        val record = IntakeRecord("a", day, LocalTime(8, 0), IntakeStatus.TAKEN, 700, LocalTime(8, 30))
+        val record = IntakeRecord(
+            "a",
+            day,
+            LocalTime(8, 0),
+            IntakeStatus.TAKEN,
+            700,
+            LocalDateTime(day, LocalTime(8, 30)),
+        )
         val lines = intakeDay(listOf(a), listOf(record), day, today)
         assertEquals(listOf(LocalTime(8, 0), LocalTime(20, 0)), lines.map { it.time })
         assertEquals(IntakeMark.TAKEN, lines[0].mark)
         assertEquals(700, lines[0].amountMilli)
-        assertEquals(LocalTime(8, 30), lines[0].takenAt)
+        assertEquals(LocalDateTime(day, LocalTime(8, 30)), lines[0].takenAt)
         assertEquals(IntakeMark.WAITING, lines[1].mark)
 
         val paused = a.copy(pauses = listOf(IntakePause(day, null)))

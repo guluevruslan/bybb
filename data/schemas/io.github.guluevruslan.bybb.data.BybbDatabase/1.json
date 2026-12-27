@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "22580e9793074ced9bb10d9f6289d851",
+    "identityHash": "2928b2a3a271b5c3bcf31fd7356e1710",
     "entities": [
       {
         "tableName": "exercise",
@@ -174,17 +174,6 @@
             "day"
           ]
         },
-        "indices": [
-          {
-            "name": "index_program_day_program_id",
-            "unique": false,
-            "columnNames": [
-              "program_id"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_program_day_program_id` ON `${TABLE_NAME}` (`program_id`)"
-          }
-        ],
         "foreignKeys": [
           {
             "table": "program",
@@ -223,17 +212,6 @@
             "day"
           ]
         },
-        "indices": [
-          {
-            "name": "index_program_skip_program_id",
-            "unique": false,
-            "columnNames": [
-              "program_id"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_program_skip_program_id` ON `${TABLE_NAME}` (`program_id`)"
-          }
-        ],
         "foreignKeys": [
           {
             "table": "program",
@@ -399,6 +377,24 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_workout_program_id` ON `${TABLE_NAME}` (`program_id`)"
+          },
+          {
+            "name": "index_workout_started_at",
+            "unique": false,
+            "columnNames": [
+              "started_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_workout_started_at` ON `${TABLE_NAME}` (`started_at`)"
+          },
+          {
+            "name": "index_workout_finished_at",
+            "unique": false,
+            "columnNames": [
+              "finished_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_workout_finished_at` ON `${TABLE_NAME}` (`finished_at`)"
           }
         ],
         "foreignKeys": [
@@ -512,6 +508,15 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_workout_item_workout_id` ON `${TABLE_NAME}` (`workout_id`)"
+          },
+          {
+            "name": "index_workout_item_exercise_id",
+            "unique": false,
+            "columnNames": [
+              "exercise_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_workout_item_exercise_id` ON `${TABLE_NAME}` (`exercise_id`)"
           }
         ],
         "foreignKeys": [
@@ -835,15 +840,6 @@
         },
         "indices": [
           {
-            "name": "index_food_dish_part_dish_id",
-            "unique": false,
-            "columnNames": [
-              "dish_id"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_food_dish_part_dish_id` ON `${TABLE_NAME}` (`dish_id`)"
-          },
-          {
             "name": "index_food_dish_part_food_ref",
             "unique": false,
             "columnNames": [
@@ -1060,7 +1056,7 @@
       },
       {
         "tableName": "food_norm",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `color` INTEGER NOT NULL, `protein` INTEGER NOT NULL, `fat` INTEGER NOT NULL, `carbs` INTEGER NOT NULL, `meal_list_id` TEXT NOT NULL, `rule` TEXT NOT NULL, `weekdays` INTEGER NOT NULL, `training` INTEGER NOT NULL, `rest` INTEGER NOT NULL, `taken` INTEGER NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `color` INTEGER NOT NULL, `protein` INTEGER NOT NULL, `fat` INTEGER NOT NULL, `carbs` INTEGER NOT NULL, `meal_list_id` TEXT NOT NULL, `rule` TEXT NOT NULL, `weekdays` INTEGER NOT NULL, `training` INTEGER NOT NULL, `rest` INTEGER NOT NULL, `taken` INTEGER NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`meal_list_id`) REFERENCES `meal_list`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED)",
         "fields": [
           {
             "fieldPath": "id",
@@ -1146,7 +1142,31 @@
           "columnNames": [
             "id"
           ]
-        }
+        },
+        "indices": [
+          {
+            "name": "index_food_norm_meal_list_id",
+            "unique": false,
+            "columnNames": [
+              "meal_list_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_food_norm_meal_list_id` ON `${TABLE_NAME}` (`meal_list_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "meal_list",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "meal_list_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
       },
       {
         "tableName": "food_norm_date",
@@ -1172,17 +1192,6 @@
             "day"
           ]
         },
-        "indices": [
-          {
-            "name": "index_food_norm_date_norm_id",
-            "unique": false,
-            "columnNames": [
-              "norm_id"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_food_norm_date_norm_id` ON `${TABLE_NAME}` (`norm_id`)"
-          }
-        ],
         "foreignKeys": [
           {
             "table": "food_norm",
@@ -1388,17 +1397,6 @@
             "from_day"
           ]
         },
-        "indices": [
-          {
-            "name": "index_intake_plan_item_id",
-            "unique": false,
-            "columnNames": [
-              "item_id"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_intake_plan_item_id` ON `${TABLE_NAME}` (`item_id`)"
-          }
-        ],
         "foreignKeys": [
           {
             "table": "intake_item",
@@ -1450,18 +1448,6 @@
             "minutes"
           ]
         },
-        "indices": [
-          {
-            "name": "index_intake_time_item_id_from_day",
-            "unique": false,
-            "columnNames": [
-              "item_id",
-              "from_day"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_intake_time_item_id_from_day` ON `${TABLE_NAME}` (`item_id`, `from_day`)"
-          }
-        ],
         "foreignKeys": [
           {
             "table": "intake_plan",
@@ -1507,17 +1493,6 @@
             "from_day"
           ]
         },
-        "indices": [
-          {
-            "name": "index_intake_pause_item_id",
-            "unique": false,
-            "columnNames": [
-              "item_id"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_intake_pause_item_id` ON `${TABLE_NAME}` (`item_id`)"
-          }
-        ],
         "foreignKeys": [
           {
             "table": "intake_item",
@@ -1534,7 +1509,7 @@
       },
       {
         "tableName": "intake_record",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`item_id` TEXT NOT NULL, `day` INTEGER NOT NULL, `minutes` INTEGER NOT NULL, `status` TEXT NOT NULL, `amount` INTEGER NOT NULL, `taken_minutes` INTEGER, PRIMARY KEY(`item_id`, `day`, `minutes`), FOREIGN KEY(`item_id`) REFERENCES `intake_item`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`item_id` TEXT NOT NULL, `day` INTEGER NOT NULL, `minutes` INTEGER NOT NULL, `status` TEXT NOT NULL, `amount` INTEGER NOT NULL, `taken_day` INTEGER, `taken_minutes` INTEGER, PRIMARY KEY(`item_id`, `day`, `minutes`), FOREIGN KEY(`item_id`) REFERENCES `intake_item`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "itemId",
@@ -1567,6 +1542,11 @@
             "notNull": true
           },
           {
+            "fieldPath": "takenDay",
+            "columnName": "taken_day",
+            "affinity": "INTEGER"
+          },
+          {
             "fieldPath": "takenMinutes",
             "columnName": "taken_minutes",
             "affinity": "INTEGER"
@@ -1581,15 +1561,6 @@
           ]
         },
         "indices": [
-          {
-            "name": "index_intake_record_item_id",
-            "unique": false,
-            "columnNames": [
-              "item_id"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_intake_record_item_id` ON `${TABLE_NAME}` (`item_id`)"
-          },
           {
             "name": "index_intake_record_day",
             "unique": false,
@@ -1617,7 +1588,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '22580e9793074ced9bb10d9f6289d851')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2928b2a3a271b5c3bcf31fd7356e1710')"
     ]
   }
 }

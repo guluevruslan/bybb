@@ -29,7 +29,19 @@ internal enum class NormRule {
     NONE,
 }
 
-@Entity(tableName = "food_norm")
+@Entity(
+    tableName = "food_norm",
+    foreignKeys = [
+        ForeignKey(
+            entity = MealListEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["meal_list_id"],
+            onDelete = ForeignKey.NO_ACTION,
+            deferred = true,
+        ),
+    ],
+    indices = [Index(value = ["meal_list_id"])],
+)
 data class FoodNormEntity(
     @PrimaryKey val id: String,
     val name: String,
@@ -57,7 +69,6 @@ data class FoodNormEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["norm_id"])],
 )
 data class FoodNormDateEntity(
     @ColumnInfo(name = "norm_id") val normId: String,

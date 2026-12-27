@@ -25,6 +25,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 
@@ -72,7 +73,7 @@ class IntakeNotificationPlannerTest {
         time = at,
         status = IntakeStatus.TAKEN,
         amountMilli = 2000,
-        takenAt = at,
+        takenAt = LocalDateTime(day, at),
     )
 
     @Test
@@ -495,7 +496,7 @@ class IntakeNotificationPlannerTest {
         assertEquals(LocalTime(8, 0), record.time)
         assertEquals(IntakeStatus.TAKEN, record.status)
         assertEquals(500, record.amountMilli)
-        assertEquals(LocalTime(10, 15), record.takenAt)
+        assertEquals(LocalDateTime(day, LocalTime(10, 15)), record.takenAt)
 
         // Only the item ids shown by the notification are written, even when the
         // slot has more unmarked items.
@@ -510,7 +511,7 @@ class IntakeNotificationPlannerTest {
         )
         assertEquals(listOf("a"), shownOnly.map { it.itemId })
 
-        // A past slot takes the planned time and skipping has no time.
+        // A past slot takes the current local date and time and skipping has no time.
         val pastSlot = IntakeSlot(day.minusDays(1), LocalTime(8, 0))
         val pastTaken = IntakeNotificationPlanner.actionRecords(
             slot = pastSlot,
@@ -521,7 +522,23 @@ class IntakeNotificationPlannerTest {
             status = IntakeStatus.TAKEN,
             itemIds = setOf("a"),
         )
-        assertEquals(LocalTime(8, 0), pastTaken.single().takenAt)
+        assertEquals(LocalDateTime(day, LocalTime(10, 15)), pastTaken.single().takenAt)
+
+        // Taken after midnight for a slot of the previous day keeps the current moment.
+        val beforeMidnight = IntakeSlot(day, LocalTime(23, 0))
+        val afterMidnight = IntakeNotificationPlanner.actionRecords(
+            slot = beforeMidnight,
+            items = listOf(item(plans = listOf(plan(times = listOf(IntakeTime(LocalTime(23, 0), 2000)))))),
+            records = emptyList(),
+            now = instant("2026-01-11T00:30:00Z"),
+            zone = utc,
+            status = IntakeStatus.TAKEN,
+            itemIds = setOf("a"),
+        )
+        assertEquals(
+            LocalDateTime(LocalDate(2026, 1, 11), LocalTime(0, 30)),
+            afterMidnight.single().takenAt,
+        )
 
         val skipped = IntakeNotificationPlanner.actionRecords(
             slot = slot,

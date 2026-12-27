@@ -1,6 +1,8 @@
 package io.github.guluevruslan.bybb.core.intake
 
+import kotlin.math.abs
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 
 /** Whether a planned intake was taken or skipped. */
@@ -16,7 +18,7 @@ data class IntakeRecord(
     val time: LocalTime,
     val status: IntakeStatus,
     val amountMilli: Int,
-    val takenAt: LocalTime? = null,
+    val takenAt: LocalDateTime? = null,
 ) {
     init {
         require(amountMilli in 1..100_000_000) {
@@ -37,8 +39,30 @@ data class IntakeLine(
     val time: LocalTime,
     val amountMilli: Int,
     val mark: IntakeMark,
-    val takenAt: LocalTime?,
+    val takenAt: LocalDateTime?,
 )
+
+/**
+ * The moment of a typed intake time nearest to the [planned] time among the previous
+ * day, the [day] and the next day. The distance is in minutes from the planned time;
+ * exactly twelve hours away goes to the same [day].
+ */
+fun takenMoment(day: LocalDate, planned: LocalTime, typed: LocalTime): LocalDateTime {
+    val plannedMinutes = planned.hour * 60 + planned.minute
+    val typedMinutes = typed.hour * 60 + typed.minute
+    var bestOffset = 0
+    var bestDistance = abs(typedMinutes - plannedMinutes)
+    for (offset in listOf(-1, 1)) {
+        val distance = abs(offset * MINUTES_OF_DAY + typedMinutes - plannedMinutes)
+        if (distance < bestDistance) {
+            bestDistance = distance
+            bestOffset = offset
+        }
+    }
+    return LocalDateTime(LocalDate.fromEpochDays(day.toEpochDays() + bestOffset), typed)
+}
+
+private const val MINUTES_OF_DAY = 24 * 60
 
 private class Positioned(val index: Int, val line: IntakeLine)
 

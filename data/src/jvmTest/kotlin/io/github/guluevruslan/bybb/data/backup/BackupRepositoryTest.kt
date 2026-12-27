@@ -171,6 +171,10 @@ class BackupRepositoryTest {
                     "VALUES (20500, NULL, 'Breakfast\nLunch', 'Snack', NULL, NULL, NULL, NULL, NULL, 0)",
             )
             conn.exec(
+                "INSERT INTO meal_list (id, name, meals, position) " +
+                    "VALUES ('ml1', 'Backup Meals', 'Breakfast\nLunch', 0)",
+            )
+            conn.exec(
                 "INSERT INTO food_norm (id, name, color, protein, fat, carbs, meal_list_id, rule, " +
                     "weekdays, training, rest, taken, position) " +
                     "VALUES ('norm1', 'Backup Norm', 2047958, 100, 50, 200, 'ml1', 'EVERY_DAY', " +
@@ -178,10 +182,6 @@ class BackupRepositoryTest {
             )
             conn.exec(
                 "INSERT INTO food_norm_date (norm_id, day) VALUES ('norm1', 20500)",
-            )
-            conn.exec(
-                "INSERT INTO meal_list (id, name, meals, position) " +
-                    "VALUES ('ml1', 'Backup Meals', 'Breakfast\nLunch', 0)",
             )
             conn.exec(
                 "INSERT INTO intake_item (id, name, unit, meal, finished_on, position, remind, " +
@@ -202,8 +202,8 @@ class BackupRepositoryTest {
                 "INSERT INTO intake_pause (item_id, from_day, to_day) VALUES ('in1', 20501, NULL)",
             )
             conn.exec(
-                "INSERT INTO intake_record (item_id, day, minutes, status, amount, taken_minutes) " +
-                    "VALUES ('in1', 20500, 480, 'TAKEN', 1000, 481)",
+                "INSERT INTO intake_record (item_id, day, minutes, status, amount, taken_day, taken_minutes) " +
+                    "VALUES ('in1', 20500, 480, 'TAKEN', 1000, 20501, 30)",
             )
         }
     }

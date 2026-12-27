@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 
 class IntakeRepositoryTest {
@@ -62,7 +63,7 @@ class IntakeRepositoryTest {
         time: LocalTime = LocalTime(8, 0),
         status: IntakeStatus = IntakeStatus.TAKEN,
         amount: Int = 1000,
-        takenAt: LocalTime? = LocalTime(8, 5),
+        takenAt: LocalDateTime? = LocalDateTime(day, LocalTime(8, 5)),
     ) = IntakeRecord(itemId, day, time, status, amount, takenAt)
 
     @Test
@@ -179,10 +180,17 @@ class IntakeRepositoryTest {
             val read = repo.items.first().single()
             assertEquals(LocalTime(8, 15), read.plans.single().times.single().time)
 
-            repo.mark(record("a", day1, time = LocalTime(8, 15, 30), takenAt = LocalTime(9, 30, 50)))
+            repo.mark(
+                record(
+                    "a",
+                    day1,
+                    time = LocalTime(8, 15, 30),
+                    takenAt = LocalDateTime(day1, LocalTime(9, 30, 50)),
+                ),
+            )
             val mark = repo.records(day1, day1).first().single()
             assertEquals(LocalTime(8, 15), mark.time)
-            assertEquals(LocalTime(9, 30), mark.takenAt)
+            assertEquals(LocalDateTime(day1, LocalTime(9, 30)), mark.takenAt)
 
             repo.clearMark("a", day1, LocalTime(8, 15, 59))
             assertTrue(repo.records(day1, day1).first().isEmpty())
@@ -255,7 +263,15 @@ class IntakeRepositoryTest {
         try {
             val repo = IntakeRepository(db)
             repo.saveItem(item(id = "a", plans = listOf(plan(day1))))
-            repo.mark(record("a", day1, status = IntakeStatus.TAKEN, amount = 1000, takenAt = LocalTime(8, 5)))
+            repo.mark(
+                record(
+                    "a",
+                    day1,
+                    status = IntakeStatus.TAKEN,
+                    amount = 1000,
+                    takenAt = LocalDateTime(day1, LocalTime(8, 5)),
+                ),
+            )
             val last = record("a", day1, status = IntakeStatus.SKIPPED, amount = 500, takenAt = null)
             repo.mark(last)
             assertEquals(listOf(last), repo.records(day1, day1).first())
@@ -439,6 +455,66 @@ class IntakeRepositoryTest {
             } finally {
                 collected.stop()
             }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun roundTripKeepsTakenDayAndMinutesAcrossMidnight() = runTest {
+        val db = open()
+        try {
+            val repo = IntakeRepository(db)
+            repo.saveItem(item(id = "a", plans = listOf(plan(day1, times = listOf(IntakeTime(LocalTime(23, 0), 1000))))))
+            val takenAt = LocalDateTime(day2, LocalTime(0, 30))
+            repo.mark(record("a", day1, time = LocalTime(23, 0), takenAt = takenAt))
+            val row = db.intakeDao().recordsBetween(
+                day1.toEpochDays().toInt(),
+                day1.toEpochDays().toInt(),
+            ).first().single()
+            assertEquals(day2.toEpochDays().toInt(), row.takenDay)
+            assertEquals(30, row.takenMinutes)
+            assertEquals(takenAt, repo.records(day1, day1).first().single().takenAt)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun brokenTakenPairReadsAsNoTimeAndKeepsTheRecord() = runTest {
+        val db = open()
+        try {
+            val repo = IntakeRepository(db)
+            repo.saveItem(
+                item(
+                    id = "a",
+                    plans = listOf(
+                        plan(
+                            day1,
+                            times = listOf(
+                                IntakeTime(LocalTime(8, 0), 1000),
+                                IntakeTime(LocalTime(9, 0), 1000),
+                                IntakeTime(LocalTime(10, 0), 1000),
+                                IntakeTime(LocalTime(11, 0), 1000),
+                            ),
+                        ),
+                    ),
+                ),
+            )
+            val dayEpoch = day1.toEpochDays().toInt()
+            val rows = listOf(
+                IntakeRecordEntity("a", dayEpoch, 8 * 60, "TAKEN", 1000, takenDay = dayEpoch, takenMinutes = null),
+                IntakeRecordEntity("a", dayEpoch, 9 * 60, "TAKEN", 1000, takenDay = null, takenMinutes = 30),
+                IntakeRecordEntity("a", dayEpoch, 10 * 60, "TAKEN", 1000, takenDay = dayEpoch, takenMinutes = 1440),
+                IntakeRecordEntity("a", dayEpoch, 11 * 60, "TAKEN", 1000, takenDay = null, takenMinutes = null),
+            )
+            for (row in rows) db.intakeDao().putRecord(row)
+
+            val records = repo.records(day1, day1).first()
+            assertEquals(4, records.size)
+            assertTrue(records.all { it.takenAt == null })
+            assertEquals(listOf(8, 9, 10, 11), records.map { it.time.hour })
+            assertEquals(listOf(IntakeStatus.TAKEN), records.map { it.status }.distinct())
         } finally {
             db.close()
         }

@@ -21,6 +21,7 @@ import io.github.guluevruslan.bybb.core.intake.finishOn
 import io.github.guluevruslan.bybb.core.intake.pauseFrom
 import io.github.guluevruslan.bybb.core.intake.phaseOn
 import io.github.guluevruslan.bybb.core.intake.resumeOn
+import io.github.guluevruslan.bybb.core.intake.takenMoment
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_add_title
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.plus
 import org.jetbrains.compose.resources.stringResource
@@ -221,7 +223,11 @@ fun IntakeHost(
         if (row.mark == IntakeMark.TAKEN) {
             runWrite { source.clearMark(row.itemId, currentDay, row.time) }
         } else {
-            val takenAt = if (currentDay == today) currentTime() else null
+            val takenAt = if (currentDay == today) {
+                LocalDateTime(currentDay, currentTime())
+            } else {
+                null
+            }
             val record = IntakeRecord(
                 itemId = row.itemId,
                 day = currentDay,
@@ -237,7 +243,11 @@ fun IntakeHost(
     fun takeAll(group: IntakeGroupView) {
         if (!group.canTakeAll) return
         val currentDay = day
-        val takenAt = if (currentDay == today) currentTime() else null
+        val takenAt = if (currentDay == today) {
+            LocalDateTime(currentDay, currentTime())
+        } else {
+            null
+        }
         val recordsToMark = group.rows
             .filter { it.mark == IntakeMark.UNMARKED || it.mark == IntakeMark.WAITING }
             .map { row ->
@@ -255,7 +265,7 @@ fun IntakeHost(
     }
 
     fun openSheet(row: IntakeRowView) {
-        val start = row.takenAt ?: if (day == today) currentTime() else row.time
+        val start = row.takenAt?.time ?: if (day == today) currentTime() else row.time
         state.openSheet(
             itemId = row.itemId,
             day = day,
@@ -267,13 +277,14 @@ fun IntakeHost(
 
     fun confirmTaken(draft: IntakeSheetDraft) {
         val amount = parseIntakeAmount(draft.amount) ?: return
+        val takenAt = draft.takenAt?.let { typed -> takenMoment(draft.day, draft.time, typed) }
         val record = IntakeRecord(
             itemId = draft.itemId,
             day = draft.day,
             time = draft.time,
             status = IntakeStatus.TAKEN,
             amountMilli = amount,
-            takenAt = draft.takenAt,
+            takenAt = takenAt,
         )
         runWrite {
             source.mark(record)

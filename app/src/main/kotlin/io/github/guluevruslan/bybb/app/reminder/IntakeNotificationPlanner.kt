@@ -238,9 +238,9 @@ object IntakeNotificationPlanner {
 
     /**
      * The records an action of [slot] writes: the still unmarked lines of the slot whose
-     * item id is in [itemIds] (the ids the notification showed). A taken line of today
-     * gets the current time as [IntakeRecord.takenAt], otherwise the planned time of the
-     * slot; a skipped line has no time.
+     * item id is in [itemIds] (the ids the notification showed). A taken line gets the
+     * current local date and time as [IntakeRecord.takenAt], also when the slot belongs
+     * to the previous day; a skipped line has no time.
      */
     fun actionRecords(
         slot: IntakeSlot,
@@ -255,11 +255,7 @@ object IntakeNotificationPlanner {
         val lines = slotUnmarkedLines(slot, items, records, local.date)
             .filter { line -> line.item.id in itemIds }
         val takenAt = if (status == IntakeStatus.TAKEN) {
-            if (slot.day == local.date) {
-                LocalTime(local.time.hour, local.time.minute)
-            } else {
-                slot.time
-            }
+            LocalDateTime(local.date, LocalTime(local.time.hour, local.time.minute))
         } else {
             null
         }

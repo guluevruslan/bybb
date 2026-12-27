@@ -11,6 +11,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeStatus
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -54,7 +55,11 @@ class IntakeCalendarMappingTest {
         time = time,
         status = status,
         amountMilli = 1000,
-        takenAt = if (status == IntakeStatus.TAKEN) time else null,
+        takenAt = if (status == IntakeStatus.TAKEN) {
+            LocalDateTime(LocalDate(2026, 12, day), time)
+        } else {
+            null
+        },
     )
 
     private fun view(

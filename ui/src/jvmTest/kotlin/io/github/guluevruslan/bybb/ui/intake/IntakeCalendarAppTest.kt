@@ -57,6 +57,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 
@@ -100,7 +101,7 @@ class IntakeCalendarAppTest {
         time = time,
         status = status,
         amountMilli = 1000,
-        takenAt = if (status == IntakeStatus.TAKEN) time else null,
+        takenAt = if (status == IntakeStatus.TAKEN) LocalDateTime(day, time) else null,
     )
 
     private class FakeCalendar(

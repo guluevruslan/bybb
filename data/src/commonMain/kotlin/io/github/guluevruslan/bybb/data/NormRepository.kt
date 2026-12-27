@@ -68,7 +68,6 @@ class NormRepository(
         daysGiven: Boolean = true,
     ): String {
         val cleaned = cleanName(name)
-        require(normDao.mealListById(mealListId) != null) { "Meal list $mealListId does not exist" }
         val normId = id ?: newId()
         val entity = FoodNormEntity(
             id = normId,
