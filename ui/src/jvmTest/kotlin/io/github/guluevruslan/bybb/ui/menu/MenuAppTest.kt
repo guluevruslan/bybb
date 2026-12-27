@@ -604,7 +604,7 @@ class MenuAppTest {
             h.waitUntil { h.scene.hasClickableText("Питание Осталось 987\u00A0ккал") }
             h.waitUntil { h.scene.hasClickableText("БАДы и витамины Сегодня принято 2 из 5") }
             assertTrue(h.scene.hasClickableText("Календарь Тренировки, питание, приёмы"))
-            assertTrue(h.scene.hasClickableText("Состояние тела Рост"))
+            assertTrue(h.scene.hasClickableText("Состояние тела Рост, вес, состав тела, обхваты"))
         } finally {
             h.close()
         }
