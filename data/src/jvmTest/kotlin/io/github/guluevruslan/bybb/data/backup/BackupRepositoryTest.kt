@@ -214,7 +214,7 @@ class BackupRepositoryTest {
             )
             conn.exec(
                 "INSERT INTO intake_item (id, name, unit, finished_from_day, position, remind, " +
-                    "remind_every, remind_mode, night_repeats, show_name) " +
+                    "remind_every_minutes, remind_mode, night_repeats, show_name) " +
                     "VALUES ('in1', 'Backup Supplement', 'TABLET', NULL, 0, 1, " +
                     "480, 'REPEAT', 0, 1)",
             )

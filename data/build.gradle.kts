@@ -53,6 +53,22 @@ kotlin {
     }
 }
 
+tasks.named<org.gradle.api.tasks.testing.Test>("jvmTest") {
+    val writeGolden = providers.gradleProperty("writeGolden").orElse("false")
+    systemProperty("bybb.writeGolden", writeGolden.get())
+    systemProperty("bybb.schemaDir", layout.projectDirectory.dir("schemas").asFile.absolutePath)
+    systemProperty(
+        "bybb.goldenDir",
+        layout.projectDirectory.dir("src/jvmTest/resources/golden").asFile.absolutePath,
+    )
+    systemProperty(
+        "bybb.contractDir",
+        layout.projectDirectory.dir("src/jvmTest/resources/contract").asFile.absolutePath,
+    )
+    inputs.property("bybb.writeGolden", writeGolden.get())
+    outputs.upToDateWhen { writeGolden.get() != "true" }
+}
+
 dependencies {
     add("kspJvm", libs.androidx.room3.compiler)
     if (hasAndroid) {

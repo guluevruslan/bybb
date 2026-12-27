@@ -49,7 +49,7 @@ data class IntakeItemEntity(
     @ColumnInfo(name = "finished_from_day") val finishedFromDay: Int? = null,
     val position: Int,
     val remind: Boolean,
-    @ColumnInfo(name = "remind_every") val remindEvery: Int? = null,
+    @ColumnInfo(name = "remind_every_minutes") val remindEveryMinutes: Int? = null,
     @ColumnInfo(name = "remind_mode") val remindMode: String? = null,
     @ColumnInfo(name = "night_repeats") val nightRepeats: Boolean,
     @ColumnInfo(name = "show_name") val showName: Boolean,
@@ -326,7 +326,7 @@ internal fun IntakeItemEntity.toReminder(): IntakeReminder? {
         null -> null
         REMIND_MODE_ONCE -> ReminderMode.Once
         REMIND_MODE_REPEAT -> {
-            val minutes = remindEvery ?: return null
+            val minutes = remindEveryMinutes ?: return null
             runCatching { ReminderMode.Repeat(minutes) }.getOrNull() ?: return null
         }
         else -> return null

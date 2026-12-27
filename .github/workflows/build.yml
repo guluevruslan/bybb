@@ -31,6 +31,18 @@ jobs:
           set -o pipefail
           ./gradlew build :app:testDebugUnitTest :app:lintDebug :app:assembleDebug 2>&1 | tee build.log
 
+      - name: Check released database schema
+        if: always()
+        shell: bash
+        run: |
+          git diff --exit-code -- data/schemas
+          untracked="$(git ls-files --others --exclude-standard -- data/schemas)"
+          if [ -n "$untracked" ]; then
+            echo "::error::Untracked files in data/schemas:"
+            echo "$untracked"
+            exit 1
+          fi
+
       - name: Report UI test memory
         if: always()
         shell: bash
