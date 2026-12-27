@@ -25,8 +25,13 @@ import io.github.guluevruslan.bybb.data.OwnProduct
 import io.github.guluevruslan.bybb.data.Recalculate
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.nodeByDescription
+import io.github.guluevruslan.bybb.ui.testing.nodeByText
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import java.util.Locale
@@ -241,13 +246,13 @@ class FoodOwnAppTest {
         }
 
         fun hasText(text: String): Boolean =
-            scene.dnodes().any { it.dtext() == text && visible(it) }
+            scene.nodes().any { it.text() == text && visible(it) }
 
         fun hasTextContaining(text: String): Boolean =
-            scene.dnodes().any { it.dtext().contains(text) && visible(it) }
+            scene.nodes().any { it.text().contains(text) && visible(it) }
 
         fun hasDesc(description: String): Boolean =
-            scene.dnodes().any { it.ddesc() == description && visible(it) }
+            scene.nodes().any { it.description() == description && visible(it) }
 
         fun waitForText(text: String) = waitUntil { hasText(text) }
 
@@ -265,21 +270,21 @@ class FoodOwnAppTest {
         fun clickText(text: String) {
             waitForText(text)
             clock.settle(scene)
-            clickNode(scene.dnodeByText(text))
+            clickNode(scene.nodeByText(text))
             clock.settle(scene)
         }
 
         fun clickClickableContaining(text: String) {
             waitUntil {
-                scene.dnodes().any {
-                    it.dtext().contains(text) &&
+                scene.nodes().any {
+                    it.text().contains(text) &&
                         SemanticsActions.OnClick in it.config &&
                         visible(it)
                 }
             }
             clock.settle(scene)
-            val node = scene.dnodes().first {
-                it.dtext().contains(text) &&
+            val node = scene.nodes().first {
+                it.text().contains(text) &&
                     SemanticsActions.OnClick in it.config &&
                     visible(it)
             }
@@ -293,15 +298,15 @@ class FoodOwnAppTest {
         /** Taps the side chip whose merged node carries exactly this label. */
         fun clickChip(text: String) {
             waitUntil {
-                scene.dnodes().any {
-                    it.dtext() == text &&
+                scene.nodes().any {
+                    it.text() == text &&
                         SemanticsActions.OnClick in it.config &&
                         visible(it)
                 }
             }
             clock.settle(scene)
-            val node = scene.dnodes().first {
-                it.dtext() == text && SemanticsActions.OnClick in it.config && visible(it)
+            val node = scene.nodes().first {
+                it.text() == text && SemanticsActions.OnClick in it.config && visible(it)
             }
             clickNode(node)
             clock.settle(scene)
@@ -310,34 +315,34 @@ class FoodOwnAppTest {
         fun clickDesc(description: String) {
             waitForDesc(description)
             clock.settle(scene)
-            clickNode(scene.dnodeByDesc(description))
+            clickNode(scene.nodeByDescription(description))
             clock.settle(scene)
         }
 
         fun setField(description: String, text: String) {
             waitForDesc(description)
-            val node = scene.dnodeByDesc(description)
+            val node = scene.nodeByDescription(description)
             val result = node.config[SemanticsActions.SetText].action?.invoke(AnnotatedString(text))
             assertTrue(result == true, "Could not set the field '$description'")
             clock.settle(scene)
         }
 
         fun fieldText(description: String): String =
-            scene.dnodeByDesc(description).config[SemanticsProperties.EditableText].text
+            scene.nodeByDescription(description).config[SemanticsProperties.EditableText].text
 
         fun countDesc(description: String): Int =
-            scene.dnodes().count { it.ddesc() == description && visible(it) }
+            scene.nodes().count { it.description() == description && visible(it) }
 
         fun isFocused(description: String): Boolean =
-            scene.dnodes().any { node ->
-                node.ddesc() == description &&
+            scene.nodes().any { node ->
+                node.description() == description &&
                     visible(node) &&
                     SemanticsProperties.Focused in node.config &&
                     node.config[SemanticsProperties.Focused]
             }
 
         fun isDisabled(text: String): Boolean {
-            val node = scene.dnodes().firstOrNull { it.dtext() == text && visible(it) }
+            val node = scene.nodes().firstOrNull { it.text() == text && visible(it) }
                 ?: error("Node '$text' was not found")
             return SemanticsProperties.Disabled in node.config
         }
@@ -1026,7 +1031,7 @@ class FoodOwnAppTest {
             h.setField("Поиск продукта", "куриная грудка сырая")
             h.clickClickableContaining("Куриная грудка сырая")
             h.waitUntil { h.countDesc("Куриная грудка сырая, число") == 2 }
-            val fields = h.scene.dnodes().filter { it.ddesc() == "Куриная грудка сырая, число" }
+            val fields = h.scene.nodes().filter { it.description() == "Куриная грудка сырая, число" }
             assertEquals("", fields.last().config[SemanticsProperties.EditableText].text)
             assertEquals("", h.fieldText("Готовый вес, число"))
             val result = fields.last().config[SemanticsActions.SetText].action?.invoke(AnnotatedString("100"))
@@ -1700,9 +1705,9 @@ class FoodOwnAppTest {
             h.waitForText("Уже записано")
             h.waitForTextContaining("Кетчуп Heinz")
             h.waitUntil {
-                h.scene.dnodes().any {
-                    it.dtext().contains("Кетчуп Heinz") &&
-                        it.ddesc() == "свой продукт" &&
+                h.scene.nodes().any {
+                    it.text().contains("Кетчуп Heinz") &&
+                        it.description() == "свой продукт" &&
                         visible(it)
                 }
             }
@@ -1715,7 +1720,7 @@ class FoodOwnAppTest {
             h.waitForTextContaining("Кетчуп Heinz")
             h.waitForTextContaining("Кетчуп Heinz, 100\u00A0г")
             assertTrue(
-                h.scene.dnodes().none { it.ddesc() == "свой продукт" && visible(it) },
+                h.scene.nodes().none { it.description() == "свой продукт" && visible(it) },
                 "The diary line itself has no own mark",
             )
 
@@ -1725,9 +1730,9 @@ class FoodOwnAppTest {
             h.setField("Поиск еды", "heinz")
             h.waitForTextContaining("Кетчуп Heinz")
             assertTrue(
-                h.scene.dnodes().any {
-                    it.dtext().contains("Кетчуп Heinz") &&
-                        it.ddesc() == "свой продукт" &&
+                h.scene.nodes().any {
+                    it.text().contains("Кетчуп Heinz") &&
+                        it.description() == "свой продукт" &&
                         visible(it)
                 },
             )
@@ -1736,7 +1741,7 @@ class FoodOwnAppTest {
             h.setField("Поиск еды", "яйцо")
             h.waitForTextContaining("Яйцо варёное")
             assertTrue(
-                h.scene.dnodes().none { it.ddesc() == "свой продукт" && visible(it) },
+                h.scene.nodes().none { it.description() == "свой продукт" && visible(it) },
                 "Built-in rows have no own mark",
             )
 
@@ -1753,7 +1758,7 @@ class FoodOwnAppTest {
             h.clickClickableContaining("Кетчуп Heinz")
             h.waitForDesc("Кетчуп Heinz, число")
             h.waitUntil {
-                h.scene.dnodes().any { it.ddesc() == "свой продукт" && visible(it) }
+                h.scene.nodes().any { it.description() == "свой продукт" && visible(it) }
             }
             assertEquals("Кетчуп Heinz", state.own.editor?.parts?.single()?.title)
         } finally {
@@ -1880,8 +1885,8 @@ class FoodOwnAppTest {
             h.waitForTextContaining("Кетчуп Heinz")
             h.waitForTextContaining("Соус с кетчупом")
             assertTrue(
-                h.scene.dnodes().none {
-                    it.dtext() == "Продукты 1" && SemanticsActions.OnClick in it.config && visible(it)
+                h.scene.nodes().none {
+                    it.text() == "Продукты 1" && SemanticsActions.OnClick in it.config && visible(it)
                 },
                 "A searching heading is not clickable",
             )
@@ -1928,36 +1933,4 @@ class FoodOwnAppTest {
         }
     }
 
-    private fun ImageComposeScene.dnodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
-    private fun SemanticsNode.dtext(): String =
-        if (SemanticsProperties.Text in config) {
-            config[SemanticsProperties.Text].joinToString(" ") { it.text }
-        } else {
-            ""
-        }
-
-    private fun SemanticsNode.ddesc(): String =
-        if (SemanticsProperties.ContentDescription in config) {
-            config[SemanticsProperties.ContentDescription].joinToString(" ")
-        } else {
-            ""
-        }
-
-    private fun ImageComposeScene.dnodeByText(text: String): SemanticsNode =
-        dnodes().firstOrNull { node ->
-            node.dtext() == text && visible(node)
-        } ?: error("Node '$text' was not found")
-
-    private fun ImageComposeScene.dnodeByDesc(description: String): SemanticsNode =
-        dnodes().firstOrNull { node -> node.ddesc() == description && visible(node) }
-            ?: error("Node with description '$description' was not found")
 }

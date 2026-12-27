@@ -7,14 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
@@ -56,10 +53,23 @@ import io.github.guluevruslan.bybb.ui.settings.SettingsSheet
 import io.github.guluevruslan.bybb.ui.settings.SettingsStepSheet
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.center
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.hasClickableText
+import io.github.guluevruslan.bybb.ui.testing.hasText
+import io.github.guluevruslan.bybb.ui.testing.nodeByClickableTextPrefix
+import io.github.guluevruslan.bybb.ui.testing.nodeByDescription
+import io.github.guluevruslan.bybb.ui.testing.nodeByText
+import io.github.guluevruslan.bybb.ui.testing.nodeContaining
+import io.github.guluevruslan.bybb.ui.testing.nodes
+import io.github.guluevruslan.bybb.ui.testing.setTextFieldText
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
+import io.github.guluevruslan.bybb.ui.testing.textFieldText
+import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import java.util.Locale
@@ -1945,79 +1955,6 @@ class SettingsAppTest {
                 save(state)
             }
         }
-
-    private fun ImageComposeScene.nodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
-    private fun <T> SemanticsConfiguration.valueOrNull(key: SemanticsPropertyKey<T>): T? =
-        if (key in this) this[key] else null
-
-    private fun SemanticsNode.description(): String =
-        config.valueOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ") ?: ""
-
-    private fun SemanticsNode.text(): String =
-        config.valueOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: ""
-
-    private fun SemanticsNode.center(): Offset {
-        val rect = boundsInRoot
-        return Offset(rect.center.x, rect.center.y)
-    }
-
-    private fun ImageComposeScene.hasText(text: String): Boolean =
-        nodes().any { node ->
-            node.text() == text && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
-        }
-
-    private fun ImageComposeScene.hasClickableText(text: String): Boolean =
-        nodes().any { node ->
-            node.text() == text &&
-                SemanticsActions.OnClick in node.config &&
-                node.boundsInRoot.width > 0f &&
-                node.boundsInRoot.height > 0f
-        }
-
-    private fun ImageComposeScene.nodeContaining(text: String): SemanticsNode =
-        nodes().firstOrNull { node ->
-            text in node.text() && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
-        } ?: error("Node containing '$text' was not found")
-
-    private fun ImageComposeScene.nodeByText(text: String): SemanticsNode =
-        nodes().firstOrNull { node ->
-            node.text() == text && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
-        } ?: error("Node '$text' was not found")
-
-    private fun ImageComposeScene.nodeByClickableTextPrefix(title: String): SemanticsNode =
-        nodes().firstOrNull { node ->
-            SemanticsActions.OnClick in node.config &&
-                node.text().startsWith(title) &&
-                node.boundsInRoot.width > 0f &&
-                node.boundsInRoot.height > 0f
-        } ?: error("Clickable node '$title' was not found")
-
-    private fun ImageComposeScene.nodeByDescription(description: String): SemanticsNode =
-        nodes().firstOrNull { node ->
-            node.description() == description &&
-                node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
-        } ?: error("Node with description '$description' was not found")
-
-    private fun ImageComposeScene.textFieldText(description: String): String {
-        val node = nodeByDescription(description)
-        return node.config.valueOrNull(SemanticsProperties.EditableText)?.text ?: ""
-    }
-
-    private fun ImageComposeScene.setTextFieldText(description: String, text: String) {
-        val node = nodeByDescription(description)
-        val action = node.config[SemanticsActions.SetText]
-        val result = action.action?.invoke(AnnotatedString(text))
-        assertTrue(result == true, "Could not set the text field $description")
-    }
 
     private companion object {
         const val FRAME_NANOS = 16_000_000L

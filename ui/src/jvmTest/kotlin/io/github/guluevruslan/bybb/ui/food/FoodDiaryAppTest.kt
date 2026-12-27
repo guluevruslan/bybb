@@ -31,8 +31,13 @@ import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.nodeByDescription
+import io.github.guluevruslan.bybb.ui.testing.nodeByText
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import java.util.Locale
@@ -342,31 +347,31 @@ class FoodDiaryAppTest {
         }
 
         fun waitForText(text: String, prefix: Boolean = false) = waitUntil {
-            scene.dnodes().any { node ->
-                val value = node.dtext()
+            scene.nodes().any { node ->
+                val value = node.text()
                 (if (prefix) value.startsWith(text) else value == text) && visible(node)
             }
         }
 
         fun waitForDesc(description: String) = waitUntil {
-            scene.dnodes().any { node -> node.ddesc() == description && visible(node) }
+            scene.nodes().any { node -> node.description() == description && visible(node) }
         }
 
         fun waitForTextContaining(text: String) = waitUntil {
-            scene.dnodes().any { node -> node.dtext().contains(text) && visible(node) }
+            scene.nodes().any { node -> node.text().contains(text) && visible(node) }
         }
 
         fun clickClickableContaining(text: String) {
             waitUntil {
-                scene.dnodes().any { node ->
-                    node.dtext().contains(text) &&
+                scene.nodes().any { node ->
+                    node.text().contains(text) &&
                         SemanticsActions.OnClick in node.config &&
                         visible(node)
                 }
             }
             clock.settle(scene)
-            val node = scene.dnodes().first { node ->
-                node.dtext().contains(text) &&
+            val node = scene.nodes().first { node ->
+                node.text().contains(text) &&
                     SemanticsActions.OnClick in node.config &&
                     visible(node)
             }
@@ -382,26 +387,26 @@ class FoodDiaryAppTest {
         fun clickText(text: String, prefix: Boolean = false) {
             waitForText(text, prefix)
             clock.settle(scene)
-            clickNode(scene.dnodeByText(text, prefix))
+            clickNode(scene.nodeByText(text, prefix))
             clock.settle(scene)
         }
 
         fun clickDesc(description: String) {
             waitForDesc(description)
             clock.settle(scene)
-            clickNode(scene.dnodeByDesc(description))
+            clickNode(scene.nodeByDescription(description))
             clock.settle(scene)
         }
 
         fun setField(description: String, text: String) {
-            val node = scene.dnodeByDesc(description)
+            val node = scene.nodeByDescription(description)
             val result = node.config[SemanticsActions.SetText].action?.invoke(AnnotatedString(text))
             assertTrue(result == true, "Could not set the field '$description'")
             clock.render(scene)
         }
 
         fun fieldText(description: String): String =
-            scene.dnodeByDesc(description).config[SemanticsProperties.EditableText].text
+            scene.nodeByDescription(description).config[SemanticsProperties.EditableText].text
     }
 
     private fun visible(node: SemanticsNode): Boolean =
@@ -418,13 +423,13 @@ class FoodDiaryAppTest {
             h.waitForText("Сегодня")
             h.waitForText("Сегодняшняя еда")
             h.clickDesc("Следующий день")
-            assertTrue(h.scene.dnodes().any { it.dtext() == "Сегодня" })
+            assertTrue(h.scene.nodes().any { it.text() == "Сегодня" })
             assertEquals(today, h.state.currentDay(today))
 
             h.clickDesc("Предыдущий день")
             h.waitForText("Вчера")
             assertEquals(yesterday, h.state.currentDay(today))
-            assertTrue(h.scene.dnodes().any { it.ddesc() == "Следующий день" })
+            assertTrue(h.scene.nodes().any { it.description() == "Следующий день" })
 
             h.clickDesc("Следующий день")
             h.waitForText("Сегодняшняя еда")
@@ -452,7 +457,7 @@ class FoodDiaryAppTest {
         try {
             start.waitForText("Сегодня")
             start.clickDesc("Предыдущий день")
-            assertTrue(start.scene.dnodes().any { it.dtext() == "Сегодня" })
+            assertTrue(start.scene.nodes().any { it.text() == "Сегодня" })
             assertEquals(first, start.state.currentDay(first))
             assertFalse(start.state.canPrevious(first))
         } finally {
@@ -480,12 +485,12 @@ class FoodDiaryAppTest {
             h.waitForText("Отменить")
             h.waitUntil { food.flowFor(today).value.entries.size == 2 }
             assertEquals(2, food.copied.size)
-            h.waitUntil { h.scene.dnodes().any { it.dtext().startsWith("Обед") } }
+            h.waitUntil { h.scene.nodes().any { it.text().startsWith("Обед") } }
 
             h.clock.settle(h.scene)
             h.clickText("Отменить")
             h.waitUntil { food.flowFor(today).value.entries.isEmpty() }
-            h.waitUntil { h.scene.dnodes().none { it.dtext() == "Отменить" } }
+            h.waitUntil { h.scene.nodes().none { it.text() == "Отменить" } }
             h.waitForText("Как вчера: суп, хлеб", prefix = true)
             assertEquals(listOf("copy:Обед", "remove:${food.copied.first()}", "remove:${food.copied.last()}"), food.calls)
         } finally {
@@ -504,7 +509,7 @@ class FoodDiaryAppTest {
             h.clock.settle(h.scene)
             h.clickDesc("Обед: вернуть")
             h.waitUntil { h.food.flowFor(today).value.skippedMeals.isEmpty() }
-            h.waitUntil { h.scene.dnodes().none { it.dtext() == "Пропущен" } }
+            h.waitUntil { h.scene.nodes().none { it.text() == "Пропущен" } }
             h.waitForDesc("Обед: добавить еду")
             assertEquals(listOf("skipped:Обед", "skipped:"), h.food.calls)
         } finally {
@@ -519,17 +524,17 @@ class FoodDiaryAppTest {
         val h = Harness(food)
         try {
             h.waitForText("Завтрак", prefix = true)
-            assertTrue(h.scene.dnodes().none { node -> node.dtext().startsWith("Каша") })
-            assertTrue(h.scene.dnodes().none { node -> node.ddesc() == "Завтрак: раскрыть" })
-            val row = h.scene.dnodeByText("Завтрак", prefix = true)
-            assertTrue(row.dtext().contains("200\u00A0ккал"))
+            assertTrue(h.scene.nodes().none { node -> node.text().startsWith("Каша") })
+            assertTrue(h.scene.nodes().none { node -> node.description() == "Завтрак: раскрыть" })
+            val row = h.scene.nodeByText("Завтрак", prefix = true)
+            assertTrue(row.text().contains("200\u00A0ккал"))
             h.clock.settle(h.scene)
             h.clickText("Завтрак", prefix = true)
             h.waitForText("Каша", prefix = true)
             assertTrue(h.state.isMealOpen("Завтрак"))
             h.clock.settle(h.scene)
             h.clickText("Завтрак", prefix = true)
-            h.waitUntil { h.scene.dnodes().none { node -> node.dtext().startsWith("Каша") } }
+            h.waitUntil { h.scene.nodes().none { node -> node.text().startsWith("Каша") } }
             assertFalse(h.state.isMealOpen("Завтрак"))
 
             h.clock.settle(h.scene)
@@ -598,7 +603,7 @@ class FoodDiaryAppTest {
             h.waitForText("Второй завтрак")
             h.waitForText("Завтрак")
             h.waitForText("Ужин")
-            assertTrue(h.scene.dnodes().none { it.dtext() == "Обед" && visible(it) })
+            assertTrue(h.scene.nodes().none { it.text() == "Обед" && visible(it) })
         } finally {
             h.close()
         }
@@ -625,7 +630,7 @@ class FoodDiaryAppTest {
             }
             assertEquals(listOf("Завтрак", "Обед", "Ужин", "Перекус"), h.food.plainMealsFlow.value)
             h.waitForText("Полдник")
-            h.waitUntil { h.scene.dnodes().any { it.ddesc() == "Полдник: добавить еду" } }
+            h.waitUntil { h.scene.nodes().any { it.description() == "Полдник: добавить еду" } }
 
             h.clock.settle(h.scene)
             h.clickText("Приём пищи")
@@ -654,7 +659,7 @@ class FoodDiaryAppTest {
                 h.food.flowFor(today).value.meals ==
                     listOf("Завтрак", "Обед", "Ужин", "Перекус", "Полдник", "Второй ужин")
             }
-            h.waitUntil { h.scene.dnodes().any { it.ddesc() == "Второй ужин: добавить еду" } }
+            h.waitUntil { h.scene.nodes().any { it.description() == "Второй ужин: добавить еду" } }
         } finally {
             h.close()
         }
@@ -680,17 +685,17 @@ class FoodDiaryAppTest {
         try {
             h.waitForText("Сегодня")
             h.waitForText("Тренировочная")
-            assertTrue(h.scene.dnodes().none { it.dtext() == "Обычная" })
+            assertTrue(h.scene.nodes().none { it.text() == "Обычная" })
 
             h.clickDesc("Предыдущий день")
             h.waitForText("Вчера")
             h.waitForText("Обычная")
-            assertTrue(h.scene.dnodes().none { it.dtext() == "Тренировочная" })
+            assertTrue(h.scene.nodes().none { it.text() == "Тренировочная" })
 
             h.clock.settle(h.scene)
             food.trainingDaysFlow.value = { day -> day == yesterday }
             h.waitForText("Тренировочная")
-            assertTrue(h.scene.dnodes().none { it.dtext() == "Обычная" })
+            assertTrue(h.scene.nodes().none { it.text() == "Обычная" })
 
             h.clock.settle(h.scene)
             h.clickDesc("Следующий день")
@@ -710,10 +715,10 @@ class FoodDiaryAppTest {
         try {
             h.waitForText("Сегодня")
             h.clock.settle(h.scene)
-            assertTrue(h.scene.dnodes().any { it.ddesc() == "Предыдущий день" })
-            assertTrue(h.scene.dnodes().none { it.dtext() == "Съедено" })
-            assertTrue(h.scene.dnodes().none { it.dtext() == "Ещё не записан" })
-            assertTrue(h.scene.dnodes().none { it.dtext() == "Приём пищи" })
+            assertTrue(h.scene.nodes().any { it.description() == "Предыдущий день" })
+            assertTrue(h.scene.nodes().none { it.text() == "Съедено" })
+            assertTrue(h.scene.nodes().none { it.text() == "Ещё не записан" })
+            assertTrue(h.scene.nodes().none { it.text() == "Приём пищи" })
 
             food.releaseDay(today)
             h.waitForText("Съедено")
@@ -733,9 +738,9 @@ class FoodDiaryAppTest {
             h2.clickDesc("Предыдущий день")
             h2.waitForText("Вчера")
             h2.clock.settle(h2.scene)
-            assertTrue(h2.scene.dnodes().none { it.dtext() == "Съедено" })
-            assertTrue(h2.scene.dnodes().none { it.dtext().startsWith("Завтрак") })
-            assertTrue(h2.scene.dnodes().none { it.dtext().startsWith("Обед") })
+            assertTrue(h2.scene.nodes().none { it.text() == "Съедено" })
+            assertTrue(h2.scene.nodes().none { it.text().startsWith("Завтрак") })
+            assertTrue(h2.scene.nodes().none { it.text().startsWith("Обед") })
 
             food2.releaseDay(yesterday)
             h2.waitForText("Съедено")
@@ -755,8 +760,8 @@ class FoodDiaryAppTest {
             h.waitUntil { h.messages.isNotEmpty() }
             h.clock.settle(h.scene)
             assertEquals(listOf("Не удалось сохранить изменения"), h.messages)
-            assertTrue(h.scene.dnodes().none { it.dtext() == "Съедено" })
-            assertTrue(h.scene.dnodes().none { it.dtext() == "Ещё не записан" })
+            assertTrue(h.scene.nodes().none { it.text() == "Съедено" })
+            assertTrue(h.scene.nodes().none { it.text() == "Ещё не записан" })
         } finally {
             h.close()
         }
@@ -897,8 +902,8 @@ class FoodDiaryAppTest {
             h2.waitForTextContaining("Только сколько съедено")
             h2.clock.settle(h2.scene)
             assertTrue(
-                h2.scene.dnodes().none { node ->
-                    node.dtext().contains("по расписанию") && visible(node)
+                h2.scene.nodes().none { node ->
+                    node.text().contains("по расписанию") && visible(node)
                 },
             )
             h2.clickClickableContaining("Обычная")
@@ -932,7 +937,7 @@ class FoodDiaryAppTest {
             h3.waitForTextContaining("Без нормы")
             h3.waitForText("Создать норму")
             h3.clock.settle(h3.scene)
-            assertTrue(h3.scene.dnodes().none { it.dtext() == "Новая норма" && visible(it) })
+            assertTrue(h3.scene.nodes().none { it.text() == "Новая норма" && visible(it) })
         } finally {
             h3.close()
         }
@@ -1067,9 +1072,9 @@ class FoodDiaryAppTest {
             h.waitForText("Ноги, поэтому такая норма")
             h.waitForTextContaining("по расписанию")
             h.waitForText("Убрать")
-            val trainingRow = h.scene.dnodes().first {
+            val trainingRow = h.scene.nodes().first {
                 SemanticsProperties.Selected in it.config &&
-                    it.dtext().contains("Тренировочная") && visible(it)
+                    it.text().contains("Тренировочная") && visible(it)
             }
             assertEquals(true, trainingRow.config[SemanticsProperties.Selected])
 
@@ -1080,9 +1085,9 @@ class FoodDiaryAppTest {
             h.waitForText("Вернуть")
             h.waitForTextContaining("Обычная")
             h.clock.settle(h.scene)
-            val usualRow = h.scene.dnodes().first {
+            val usualRow = h.scene.nodes().first {
                 SemanticsProperties.Selected in it.config &&
-                    it.dtext().contains("Обычная") && visible(it)
+                    it.text().contains("Обычная") && visible(it)
             }
             assertEquals(true, usualRow.config[SemanticsProperties.Selected])
 
@@ -1091,9 +1096,9 @@ class FoodDiaryAppTest {
             h.waitForText("Тренировка по плану")
             h.waitForText("Убрать")
             h.clock.settle(h.scene)
-            val backToTraining = h.scene.dnodes().first {
+            val backToTraining = h.scene.nodes().first {
                 SemanticsProperties.Selected in it.config &&
-                    it.dtext().contains("Тренировочная") && visible(it)
+                    it.text().contains("Тренировочная") && visible(it)
             }
             assertEquals(true, backToTraining.config[SemanticsProperties.Selected])
             assertEquals(listOf("skip:p1:$today", "restore:p1:$today"), actions.calls)
@@ -1174,9 +1179,9 @@ class FoodDiaryAppTest {
             h.waitForText("Сегодня")
             h.waitForTextContaining("Высокие углеводы")
             h.clock.settle(h.scene)
-            val carbsRow = h.scene.dnodes().first {
+            val carbsRow = h.scene.nodes().first {
                 SemanticsProperties.Selected in it.config &&
-                    it.dtext().contains("Высокие углеводы") && visible(it)
+                    it.text().contains("Высокие углеводы") && visible(it)
             }
             assertEquals(true, carbsRow.config[SemanticsProperties.Selected])
             h.clickText("Готово")
@@ -1236,13 +1241,13 @@ class FoodDiaryAppTest {
             h.waitForTextContaining("2\u00A0110\u00A0ккал, останется 2\u00A0110")
             h.clock.settle(h.scene)
             assertTrue(
-                h.scene.dnodes().none { node ->
-                    node.dtext().contains("по расписанию") && visible(node)
+                h.scene.nodes().none { node ->
+                    node.text().contains("по расписанию") && visible(node)
                 },
             )
-            val noneRow = h.scene.dnodes().first {
+            val noneRow = h.scene.nodes().first {
                 SemanticsProperties.Selected in it.config &&
-                    it.dtext().contains("Без нормы") && visible(it)
+                    it.text().contains("Без нормы") && visible(it)
             }
             assertEquals(true, noneRow.config[SemanticsProperties.Selected])
 
@@ -1275,13 +1280,13 @@ class FoodDiaryAppTest {
             h2.waitForTextContaining("1\u00A0250\u00A0ккал, останется 1\u00A0250")
             h2.clock.settle(h2.scene)
             assertTrue(
-                h2.scene.dnodes().none { node ->
-                    node.dtext().contains("по расписанию") && visible(node)
+                h2.scene.nodes().none { node ->
+                    node.text().contains("по расписанию") && visible(node)
                 },
             )
-            val savedRow = h2.scene.dnodes().first {
+            val savedRow = h2.scene.nodes().first {
                 SemanticsProperties.Selected in it.config &&
-                    it.dtext().contains("Своя") && visible(it)
+                    it.text().contains("Своя") && visible(it)
             }
             assertEquals(true, savedRow.config[SemanticsProperties.Selected])
             h2.clickText("Готово")
@@ -1323,9 +1328,9 @@ class FoodDiaryAppTest {
             h.waitForTextContaining("2\u00A0110")
             h.waitForTextContaining("2\u00A0150")
             h.clock.settle(h.scene)
-            val savedRow = h.scene.dnodes().first {
+            val savedRow = h.scene.nodes().first {
                 SemanticsProperties.Selected in it.config &&
-                    it.dtext().contains("2\u00A0110") && visible(it)
+                    it.text().contains("2\u00A0110") && visible(it)
             }
             assertEquals(true, savedRow.config[SemanticsProperties.Selected])
             h.clickClickableContaining("2\u00A0150")
@@ -1392,12 +1397,12 @@ class FoodDiaryAppTest {
             h.clock.settle(h.scene)
             assertEquals(
                 true,
-                h.scene.dnodes().first { it.dtext() == "Обычный" && visible(it) }
+                h.scene.nodes().first { it.text() == "Обычный" && visible(it) }
                     .config[SemanticsProperties.Selected],
             )
             assertEquals(
                 false,
-                h.scene.dnodes().first { it.dtext() == "Два обеда" && visible(it) }
+                h.scene.nodes().first { it.text() == "Два обеда" && visible(it) }
                     .config[SemanticsProperties.Selected],
             )
 
@@ -1405,12 +1410,12 @@ class FoodDiaryAppTest {
             h.clock.settle(h.scene)
             assertEquals(
                 false,
-                h.scene.dnodes().first { it.dtext() == "Обычный" && visible(it) }
+                h.scene.nodes().first { it.text() == "Обычный" && visible(it) }
                     .config[SemanticsProperties.Selected],
             )
             assertEquals(
                 true,
-                h.scene.dnodes().first { it.dtext() == "Два обеда" && visible(it) }
+                h.scene.nodes().first { it.text() == "Два обеда" && visible(it) }
                     .config[SemanticsProperties.Selected],
             )
 
@@ -1420,7 +1425,7 @@ class FoodDiaryAppTest {
             assertEquals(usualList.meals, h.state.daySheet?.meals)
             assertEquals(
                 true,
-                h.scene.dnodes().first { it.dtext() == "Обычный" && visible(it) }
+                h.scene.nodes().first { it.text() == "Обычный" && visible(it) }
                     .config[SemanticsProperties.Selected],
             )
             h.clickText("Два обеда")
@@ -1428,7 +1433,7 @@ class FoodDiaryAppTest {
             assertNull(h.state.daySheet?.meals)
             assertEquals(
                 true,
-                h.scene.dnodes().first { it.dtext() == "Два обеда" && visible(it) }
+                h.scene.nodes().first { it.text() == "Два обеда" && visible(it) }
                     .config[SemanticsProperties.Selected],
             )
 
@@ -1441,39 +1446,6 @@ class FoodDiaryAppTest {
         }
     }
 
-    private fun ImageComposeScene.dnodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
-    private fun SemanticsNode.dtext(): String =
-        if (SemanticsProperties.Text in config) {
-            config[SemanticsProperties.Text].joinToString(" ") { it.text }
-        } else {
-            ""
-        }
-
-    private fun SemanticsNode.ddesc(): String =
-        if (SemanticsProperties.ContentDescription in config) {
-            config[SemanticsProperties.ContentDescription].joinToString(" ")
-        } else {
-            ""
-        }
-
-    private fun ImageComposeScene.dnodeByText(text: String, prefix: Boolean = false): SemanticsNode =
-        dnodes().firstOrNull { node ->
-            val value = node.dtext()
-            (if (prefix) value.startsWith(text) else value == text) && visible(node)
-        } ?: error("Node '$text' was not found")
-
-    private fun ImageComposeScene.dnodeByDesc(description: String): SemanticsNode =
-        dnodes().firstOrNull { node -> node.ddesc() == description && visible(node) }
-            ?: error("Node with description '$description' was not found")
 }
 
 private fun choiceCode(choice: DayChoice?): String = when (choice) {

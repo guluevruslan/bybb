@@ -4,14 +4,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.datetime.DayOfWeek
@@ -122,19 +122,19 @@ class ScheduleScreenTest {
         }
 
         fun nodeWithText(text: String): SemanticsNode? =
-            scene.allNodes().firstOrNull { node ->
+            scene.nodes().firstOrNull { node ->
                 node.config.valueOrNull(SemanticsProperties.Text)
                     ?.any { it.text == text } == true
             }
 
         fun nodeWithDescription(description: String): SemanticsNode? =
-            scene.allNodes().firstOrNull { node ->
+            scene.nodes().firstOrNull { node ->
                 node.config.valueOrNull(SemanticsProperties.ContentDescription)
                     ?.any { it == description } == true
             }
 
         fun nodeContainingText(text: String): SemanticsNode? =
-            scene.allNodes().firstOrNull { node ->
+            scene.nodes().firstOrNull { node ->
                 node.config.valueOrNull(SemanticsProperties.Text)
                     ?.any { it.text.contains(text) } == true
             }
@@ -147,19 +147,6 @@ class ScheduleScreenTest {
 
         fun close() = scene.closeFrames()
     }
-
-    private fun ImageComposeScene.allNodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
-    private fun <T> SemanticsConfiguration.valueOrNull(key: SemanticsPropertyKey<T>): T? =
-        if (key in this) this[key] else null
 
     @Test
     fun choosingModesUpdatesDraftAndSelection(): Unit = withLocale(english) {

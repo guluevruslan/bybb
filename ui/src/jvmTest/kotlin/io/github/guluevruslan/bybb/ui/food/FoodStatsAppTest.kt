@@ -2,9 +2,7 @@ package io.github.guluevruslan.bybb.ui.food
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.food.DayChoice
 import io.github.guluevruslan.bybb.core.food.Eaten
@@ -19,8 +17,13 @@ import io.github.guluevruslan.bybb.data.FoodDaySum
 import io.github.guluevruslan.bybb.data.FoodMode
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.nodeByDescription
+import io.github.guluevruslan.bybb.ui.testing.nodeByText
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import java.util.Locale
@@ -166,18 +169,18 @@ class FoodStatsAppTest {
         }
 
         fun waitForText(text: String, prefix: Boolean = false) = waitUntil {
-            scene.dnodes().any { node ->
-                val value = node.dtext()
+            scene.nodes().any { node ->
+                val value = node.text()
                 (if (prefix) value.startsWith(text) else value == text) && visible(node)
             }
         }
 
         fun waitForTextContaining(text: String) = waitUntil {
-            scene.dnodes().any { node -> node.dtext().contains(text) && visible(node) }
+            scene.nodes().any { node -> node.text().contains(text) && visible(node) }
         }
 
         fun waitForDesc(description: String) = waitUntil {
-            scene.dnodes().any { node -> node.ddesc() == description && visible(node) }
+            scene.nodes().any { node -> node.description() == description && visible(node) }
         }
 
         fun clickNode(node: SemanticsNode) {
@@ -188,14 +191,14 @@ class FoodStatsAppTest {
         fun clickText(text: String, prefix: Boolean = false) {
             waitForText(text, prefix)
             clock.settle(scene)
-            clickNode(scene.dnodeByText(text, prefix))
+            clickNode(scene.nodeByText(text, prefix))
             clock.settle(scene)
         }
 
         fun clickDesc(description: String) {
             waitForDesc(description)
             clock.settle(scene)
-            clickNode(scene.dnodeByDesc(description))
+            clickNode(scene.nodeByDescription(description))
             clock.settle(scene)
         }
     }
@@ -218,41 +221,8 @@ class FoodStatsAppTest {
     private fun visible(node: SemanticsNode): Boolean =
         node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
 
-    private fun ImageComposeScene.dnodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
-    private fun SemanticsNode.dtext(): String =
-        if (SemanticsProperties.Text in config) {
-            config[SemanticsProperties.Text].joinToString(" ") { it.text }
-        } else {
-            ""
-        }
-
-    private fun SemanticsNode.ddesc(): String =
-        if (SemanticsProperties.ContentDescription in config) {
-            config[SemanticsProperties.ContentDescription].joinToString(" ")
-        } else {
-            ""
-        }
-
-    private fun ImageComposeScene.dnodeByText(text: String, prefix: Boolean): SemanticsNode =
-        dnodes().first { node ->
-            val value = node.dtext()
-            (if (prefix) value.startsWith(text) else value == text) && visible(node)
-        }
-
-    private fun ImageComposeScene.dnodeByDesc(description: String): SemanticsNode =
-        dnodes().first { node -> node.ddesc() == description && visible(node) }
-
     private fun ImageComposeScene.hasText(text: String): Boolean =
-        dnodes().any { node -> node.dtext().contains(text) && visible(node) }
+        nodes().any { node -> node.text().contains(text) && visible(node) }
 
     @Test
     fun statsFromDiaryTapsBarOpensDayAndTogglesPeriods(): Unit = withLocale(ru) {

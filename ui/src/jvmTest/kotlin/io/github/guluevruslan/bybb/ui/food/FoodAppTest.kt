@@ -23,10 +23,18 @@ import io.github.guluevruslan.bybb.ui.AppState
 import io.github.guluevruslan.bybb.ui.BybbApp
 import io.github.guluevruslan.bybb.ui.testing.NoProgramActions
 import io.github.guluevruslan.bybb.ui.testing.NoWorkoutActions
+import io.github.guluevruslan.bybb.ui.testing.backRow
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.nodeByDescription
+import io.github.guluevruslan.bybb.ui.testing.nodeByText
+import io.github.guluevruslan.bybb.ui.testing.nodes
+import io.github.guluevruslan.bybb.ui.testing.role
+import io.github.guluevruslan.bybb.ui.testing.tab
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import java.util.Locale
 import kotlin.test.Test
@@ -691,64 +699,3 @@ class FoodAppTest {
 
 private fun LocalDate.plusDays(days: Int): LocalDate =
     kotlinx.datetime.LocalDate.fromEpochDays(toEpochDays() + days)
-
-private fun ImageComposeScene.nodes(): List<SemanticsNode> {
-    val result = mutableListOf<SemanticsNode>()
-    fun visit(node: SemanticsNode) {
-        result += node
-        node.children.forEach(::visit)
-    }
-    semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-    return result
-}
-
-private fun SemanticsNode.text(): String =
-    if (SemanticsProperties.Text in config) {
-        config[SemanticsProperties.Text].joinToString(" ") { it.text }
-    } else {
-        ""
-    }
-
-private fun SemanticsNode.description(): String =
-    if (SemanticsProperties.ContentDescription in config) {
-        config[SemanticsProperties.ContentDescription].joinToString(" ")
-    } else {
-        ""
-    }
-
-private fun SemanticsNode.role(): Role? =
-    if (SemanticsProperties.Role in config) config[SemanticsProperties.Role] else null
-
-private fun ImageComposeScene.tab(label: String): SemanticsNode =
-    nodes().firstOrNull { node ->
-        node.text() == label &&
-            SemanticsProperties.Selected in node.config &&
-            SemanticsProperties.Role in node.config &&
-            node.config[SemanticsProperties.Role] == Role.Tab &&
-            node.boundsInRoot.width > 0f &&
-            node.boundsInRoot.height > 0f
-    } ?: error("Tab '$label' was not found")
-
-private fun ImageComposeScene.backRow(label: String): SemanticsNode =
-    nodes().firstOrNull { node ->
-        node.text() == label &&
-            SemanticsProperties.Selected !in node.config &&
-            SemanticsActions.OnClick in node.config &&
-            node.boundsInRoot.width > 0f &&
-            node.boundsInRoot.height > 0f
-    } ?: error("Back row '$label' was not found")
-
-private fun ImageComposeScene.nodeByText(text: String, prefix: Boolean = false): SemanticsNode =
-    nodes().firstOrNull { node ->
-        val value = node.text()
-        (if (prefix) value.startsWith(text) else value == text) &&
-            node.boundsInRoot.width > 0f &&
-            node.boundsInRoot.height > 0f
-    } ?: error("Node '$text' was not found")
-
-private fun ImageComposeScene.nodeByDescription(description: String): SemanticsNode =
-    nodes().firstOrNull { node ->
-        node.description() == description &&
-            node.boundsInRoot.width > 0f &&
-            node.boundsInRoot.height > 0f
-    } ?: error("Node with description '$description' was not found")

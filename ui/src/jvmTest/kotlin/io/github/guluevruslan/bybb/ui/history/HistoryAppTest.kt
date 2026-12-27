@@ -7,7 +7,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.color.ProgramColor
@@ -31,10 +30,19 @@ import io.github.guluevruslan.bybb.ui.ProgramActions
 import io.github.guluevruslan.bybb.ui.ProgramMenu
 import io.github.guluevruslan.bybb.ui.WorkoutActions
 import io.github.guluevruslan.bybb.ui.testing.NoProgramActions
+import io.github.guluevruslan.bybb.ui.testing.backRow
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.nodeByDescription
+import io.github.guluevruslan.bybb.ui.testing.nodeByText
+import io.github.guluevruslan.bybb.ui.testing.nodes
+import io.github.guluevruslan.bybb.ui.testing.setTextFieldText
+import io.github.guluevruslan.bybb.ui.testing.tab
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
+import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -1525,68 +1533,4 @@ class HistoryAppTest {
             h.close()
         }
     }
-}
-
-private fun ImageComposeScene.nodes(): List<SemanticsNode> {
-    val result = mutableListOf<SemanticsNode>()
-    fun visit(node: SemanticsNode) {
-        result += node
-        node.children.forEach(::visit)
-    }
-    semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-    return result
-}
-
-private fun SemanticsNode.text(): String =
-    if (SemanticsProperties.Text in config) {
-        config[SemanticsProperties.Text].joinToString(" ") { it.text }
-    } else {
-        ""
-    }
-
-private fun SemanticsNode.description(): String =
-    if (SemanticsProperties.ContentDescription in config) {
-        config[SemanticsProperties.ContentDescription].joinToString(" ")
-    } else {
-        ""
-    }
-
-private fun ImageComposeScene.tab(label: String): SemanticsNode =
-    nodes().firstOrNull { node ->
-        node.text() == label &&
-            SemanticsProperties.Selected in node.config &&
-            SemanticsProperties.Role in node.config &&
-            node.config[SemanticsProperties.Role] == Role.Tab &&
-            node.boundsInRoot.width > 0f &&
-            node.boundsInRoot.height > 0f
-    } ?: error("Tab '$label' was not found")
-
-private fun ImageComposeScene.backRow(label: String): SemanticsNode =
-    nodes().firstOrNull { node ->
-        node.text() == label &&
-            SemanticsProperties.Selected !in node.config &&
-            SemanticsActions.OnClick in node.config &&
-            node.boundsInRoot.width > 0f &&
-            node.boundsInRoot.height > 0f
-    } ?: error("Back row '$label' was not found")
-
-private fun ImageComposeScene.nodeByText(text: String, prefix: Boolean = false): SemanticsNode =
-    nodes().firstOrNull { node ->
-        val value = node.text()
-        (if (prefix) value.startsWith(text) else value == text) &&
-            node.boundsInRoot.width > 0f &&
-            node.boundsInRoot.height > 0f
-    } ?: error("Node '$text' was not found")
-
-private fun ImageComposeScene.nodeByDescription(description: String): SemanticsNode =
-    nodes().firstOrNull { node ->
-        node.description() == description &&
-            node.boundsInRoot.width > 0f &&
-            node.boundsInRoot.height > 0f
-    } ?: error("Node with description '$description' was not found")
-
-private fun ImageComposeScene.setTextFieldText(description: String, text: String) {
-    val node = nodeByDescription(description)
-    val result = node.config[SemanticsActions.SetText].action?.invoke(AnnotatedString(text))
-    assertTrue(result == true, "Could not set the text field $description")
 }

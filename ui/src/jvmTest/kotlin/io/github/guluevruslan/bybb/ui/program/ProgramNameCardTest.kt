@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.SemanticsActions
@@ -20,11 +19,17 @@ import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.center
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.nodeByDescription
+import io.github.guluevruslan.bybb.ui.testing.nodeByText
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import java.util.Locale
@@ -340,24 +345,6 @@ class ProgramNameCardTest {
         false
     }
 
-    private fun ImageComposeScene.nodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
-    private fun SemanticsNode.description(): String =
-        valueOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ") ?: ""
-
-    private fun SemanticsNode.text(): String =
-        valueOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: ""
-
-    private fun SemanticsNode.center(): Offset = boundsInRoot.center
-
     private fun <T> SemanticsNode.valueOrNull(key: SemanticsPropertyKey<T>): T? =
         if (key in config) config[key] else null
 
@@ -365,16 +352,6 @@ class ProgramNameCardTest {
 
     private fun <T> SemanticsNode.action(key: SemanticsPropertyKey<T>): T =
         assertNotNull(valueOrNull(key), "Semantics action $key is missing")
-
-    private fun ImageComposeScene.nodeByDescription(description: String): SemanticsNode =
-        nodes().firstOrNull { node ->
-            node.description() == description && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
-        } ?: error("Node with description '$description' was not found")
-
-    private fun ImageComposeScene.nodeByText(text: String): SemanticsNode =
-        nodes().firstOrNull { node ->
-            node.text() == text && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
-        } ?: error("Node '$text' was not found")
 
     private companion object {
         const val CARD_BLUE = 0xFF1F3FD6.toInt()

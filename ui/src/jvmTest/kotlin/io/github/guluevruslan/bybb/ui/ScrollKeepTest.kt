@@ -16,7 +16,9 @@ import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -256,16 +258,6 @@ class ScrollKeepTest {
         }
     }
 
-    private fun ImageComposeScene.nodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
     private fun SemanticsNode.hasText(text: String): Boolean {
         val values = if (SemanticsProperties.Text in config) {
             config[SemanticsProperties.Text]
@@ -273,15 +265,6 @@ class ScrollKeepTest {
             null
         }
         return values?.any { it.text == text } == true
-    }
-
-    private fun SemanticsNode.description(): String {
-        val values = if (SemanticsProperties.ContentDescription in config) {
-            config[SemanticsProperties.ContentDescription]
-        } else {
-            null
-        }
-        return values?.joinToString(" ") ?: ""
     }
 
     private fun ImageComposeScene.topOfText(text: String): Float =

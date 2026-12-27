@@ -48,7 +48,10 @@ import io.github.guluevruslan.bybb.ui.summary.SummaryScreen
 import io.github.guluevruslan.bybb.ui.summary.summaryState
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
+import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.workout.LocalWeightUnit
@@ -273,23 +276,6 @@ class PoundsTest {
         semanticsOwners.forEach { visit(it.rootSemanticsNode) }
         return result
     }
-
-    private fun nodes(scene: ImageComposeScene): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        scene.semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
-    private fun SemanticsNode.text(): String =
-        if (SemanticsProperties.Text in config) {
-            config[SemanticsProperties.Text].joinToString(" ") { it.text }
-        } else {
-            ""
-        }
 
     private fun finishedWorkout() = FinishedWorkout(
         id = "w1",
@@ -550,12 +536,12 @@ class PoundsTest {
         }
         try {
             renderUntil(sheetScene) { it.any { text -> text == "Фунты (lb)" } }
-            val pound = nodes(sheetScene).single {
+            val pound = sheetScene.nodes().single {
                 it.text() == "Фунты (lb)" &&
                     it.config.valueOrNull(SemanticsProperties.Role) == Role.RadioButton
             }
             assertEquals(true, pound.config.valueOrNull(SemanticsProperties.Selected))
-            val kilogram = nodes(sheetScene).single {
+            val kilogram = sheetScene.nodes().single {
                 it.text() == "Килограммы (кг)" &&
                     it.config.valueOrNull(SemanticsProperties.Role) == Role.RadioButton
             }
@@ -591,7 +577,7 @@ class PoundsTest {
             assertTrue("Шаг веса, lb" in texts, "Step sheet texts: $texts")
             for (label in listOf("1", "2,5", "5", "10", "25", "Свой")) {
                 assertTrue(
-                    nodes(scene).any { it.text() == label },
+                    scene.nodes().any { it.text() == label },
                     "Missing step preset $label in $texts",
                 )
             }
@@ -605,10 +591,6 @@ class PoundsTest {
             scene.closeFrames()
         }
     }
-
-    private fun <T> androidx.compose.ui.semantics.SemanticsConfiguration.valueOrNull(
-        key: androidx.compose.ui.semantics.SemanticsPropertyKey<T>,
-    ): T? = getOrElseNullable(key) { null }
 
     private fun save(state: AppState): Any? =
         with(AppState.Saver) {

@@ -22,8 +22,13 @@ import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.AppState
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
+import io.github.guluevruslan.bybb.ui.testing.nodeByDescription
+import io.github.guluevruslan.bybb.ui.testing.nodeByText
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import java.util.Locale
@@ -252,13 +257,13 @@ class FoodNormAppTest {
         }
 
         fun hasText(text: String): Boolean =
-            scene.dnodes().any { it.dtext() == text && visible(it) }
+            scene.nodes().any { it.text() == text && visible(it) }
 
         fun hasTextContaining(text: String): Boolean =
-            scene.dnodes().any { it.dtext().contains(text) && visible(it) }
+            scene.nodes().any { it.text().contains(text) && visible(it) }
 
         fun hasDesc(description: String): Boolean =
-            scene.dnodes().any { it.ddesc() == description && visible(it) }
+            scene.nodes().any { it.description() == description && visible(it) }
 
         fun waitForText(text: String) = waitUntil { hasText(text) }
 
@@ -276,21 +281,21 @@ class FoodNormAppTest {
         fun clickText(text: String) {
             waitForText(text)
             clock.settle(scene)
-            clickNode(scene.dnodeByText(text))
+            clickNode(scene.nodeByText(text))
             clock.settle(scene)
         }
 
         fun clickClickableContaining(text: String) {
             waitUntil {
-                scene.dnodes().any {
-                    it.dtext().contains(text) &&
+                scene.nodes().any {
+                    it.text().contains(text) &&
                         SemanticsActions.OnClick in it.config &&
                         visible(it)
                 }
             }
             clock.settle(scene)
-            val node = scene.dnodes().first {
-                it.dtext().contains(text) &&
+            val node = scene.nodes().first {
+                it.text().contains(text) &&
                     SemanticsActions.OnClick in it.config &&
                     visible(it)
             }
@@ -301,7 +306,7 @@ class FoodNormAppTest {
         fun clickDesc(description: String) {
             waitForDesc(description)
             clock.settle(scene)
-            clickNode(scene.dnodeByDesc(description))
+            clickNode(scene.nodeByDescription(description))
             clock.settle(scene)
         }
 
@@ -310,7 +315,7 @@ class FoodNormAppTest {
         fun setFieldAt(description: String, index: Int, text: String) {
             waitForDesc(description)
             clock.settle(scene)
-            val node = scene.dnodes().filter { it.ddesc() == description && visible(it) }[index]
+            val node = scene.nodes().filter { it.description() == description && visible(it) }[index]
             val result = node.config[SemanticsActions.SetText].action?.invoke(AnnotatedString(text))
             assertTrue(result == true, "Could not set the field '$description'")
             clock.settle(scene)
@@ -319,15 +324,15 @@ class FoodNormAppTest {
         fun fieldText(description: String): String = fieldTexts(description).first()
 
         fun fieldTexts(description: String): List<String> =
-            scene.dnodes()
-                .filter { it.ddesc() == description && visible(it) && SemanticsProperties.EditableText in it.config }
+            scene.nodes()
+                .filter { it.description() == description && visible(it) && SemanticsProperties.EditableText in it.config }
                 .map { it.config[SemanticsProperties.EditableText].text }
 
         fun countDesc(description: String): Int =
-            scene.dnodes().count { it.ddesc() == description && visible(it) }
+            scene.nodes().count { it.description() == description && visible(it) }
 
         fun isDisabled(text: String): Boolean {
-            val node = scene.dnodes().firstOrNull { it.dtext() == text && visible(it) }
+            val node = scene.nodes().firstOrNull { it.text() == text && visible(it) }
                 ?: error("Node '$text' was not found")
             return SemanticsProperties.Disabled in node.config
         }
@@ -335,39 +340,6 @@ class FoodNormAppTest {
 
     private fun visible(node: SemanticsNode): Boolean =
         node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
-
-    private fun ImageComposeScene.dnodes(): List<SemanticsNode> {
-        val result = mutableListOf<SemanticsNode>()
-        fun visit(node: SemanticsNode) {
-            result += node
-            node.children.forEach(::visit)
-        }
-        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
-        return result
-    }
-
-    private fun SemanticsNode.dtext(): String =
-        if (SemanticsProperties.Text in config) {
-            config[SemanticsProperties.Text].joinToString(" ") { it.text }
-        } else {
-            ""
-        }
-
-    private fun SemanticsNode.ddesc(): String =
-        if (SemanticsProperties.ContentDescription in config) {
-            config[SemanticsProperties.ContentDescription].joinToString(" ")
-        } else {
-            ""
-        }
-
-    private fun ImageComposeScene.dnodeByText(text: String): SemanticsNode =
-        dnodes().firstOrNull { node ->
-            node.dtext() == text && visible(node)
-        } ?: error("Node '$text' was not found")
-
-    private fun ImageComposeScene.dnodeByDesc(description: String): SemanticsNode =
-        dnodes().firstOrNull { node -> node.ddesc() == description && visible(node) }
-            ?: error("Node with description '$description' was not found")
 
     private fun fillNorm(
         h: Harness,
@@ -767,7 +739,7 @@ class FoodNormAppTest {
 
             // Move by the handle action and remove a row.
             h.clock.settle(h.scene)
-            val handle = h.scene.dnodeByDesc("Ужин: место 3 из 5")
+            val handle = h.scene.nodeByDescription("Ужин: место 3 из 5")
             val up = handle.config[SemanticsActions.CustomActions].first { it.label == "Переместить выше" }
             assertTrue(up.action())
             h.clock.settle(h.scene)
@@ -1236,7 +1208,7 @@ class FoodNormAppTest {
             h2.waitForText("Когда действует норма")
             h2.clickText("Свои даты")
             h2.waitForText("Декабрь 2026")
-            val previous = h2.scene.dnodeByDesc("Предыдущий месяц")
+            val previous = h2.scene.nodeByDescription("Предыдущий месяц")
             assertTrue(SemanticsProperties.Disabled in previous.config)
             h2.clickDesc("23 декабря")
             assertTrue(assertNotNull(dateState.norm.editor?.scheduleDraft).dates.isEmpty())
