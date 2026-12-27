@@ -97,6 +97,7 @@ enum class AppScreen {
     Food,
     Intakes,
     SettingsBackup,
+    Feedback,
 }
 
 /** The page of one part of My body. */
@@ -474,6 +475,7 @@ class AppState internal constructor(
                     AppScreen.Food -> "Food"
                     AppScreen.Intakes -> "Intakes"
                     AppScreen.SettingsBackup -> "SettingsBackup"
+                    AppScreen.Feedback -> "Feedback"
                 }
             }
             var path = ""
@@ -985,6 +987,12 @@ class AppState internal constructor(
         settingsDraft = SettingsDraft()
         settingsAppSheet = SettingsAppSheet.NONE
         stack.add(AppScreen.Settings)
+    }
+
+    /** Opens Feedback from the menu; a double tap keeps one screen. */
+    fun openFeedback() {
+        if (screen != AppScreen.Menu) return
+        stack.add(AppScreen.Feedback)
     }
 
     fun openSettingsExercises() {

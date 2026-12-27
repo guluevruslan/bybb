@@ -82,6 +82,9 @@ class MainActivity : ComponentActivity() {
     private val backupActions: AndroidBackupActions by lazy {
         AndroidBackupActions(this, application as BybbApplication)
     }
+    private val feedbackActions: AndroidFeedback by lazy {
+        AndroidFeedback(this)
+    }
 
     private val notificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -589,6 +592,7 @@ class MainActivity : ComponentActivity() {
                 foodSource = foodSource,
                 intakeSource = intakeSource,
                 backupActions = backupBridge,
+                feedbackActions = feedbackActions,
             )
         }
     }

@@ -295,16 +295,22 @@ class MenuAppTest {
     }
 
     @Test
-    fun unfinishedRowsShowMessageAndStayOnTheMenu(): Unit = withLocale(ru) {
+    fun feedbackRowOpensScreenAndBackReturnsToMenu(): Unit = withLocale(ru) {
         val h = Harness(AppState().apply { openMenu() })
         try {
             h.waitUntil { h.scene.hasClickableTextPrefix("Обратная связь") }
             h.settle()
             h.clickRow("Обратная связь")
-            h.waitUntil { h.scene.hasText("Этот экран ещё не готов") }
+            h.settle()
+            assertEquals(AppScreen.Feedback, h.state.screen)
+            assertEquals(
+                listOf("Home", "Home/Menu", "Home/Menu/Feedback"),
+                h.state.screenPaths,
+            )
+            assertTrue(h.scene.hasClickableText("Меню"))
+            h.clickText("Меню")
             h.settle()
             assertEquals(AppScreen.Menu, h.state.screen)
-            assertEquals(listOf("Home", "Home/Menu"), h.state.screenPaths)
         } finally {
             h.close()
         }

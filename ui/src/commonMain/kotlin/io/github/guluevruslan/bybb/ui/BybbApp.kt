@@ -198,6 +198,9 @@ import io.github.guluevruslan.bybb.ui.generated.resources.equipment_kettlebell
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_machine
 import io.github.guluevruslan.bybb.ui.generated.resources.equipment_pullup_bar
 import io.github.guluevruslan.bybb.ui.generated.resources.exercise_has_sets
+import io.github.guluevruslan.bybb.ui.generated.resources.feedback_copied
+import io.github.guluevruslan.bybb.ui.generated.resources.feedback_link_failed
+import io.github.guluevruslan.bybb.ui.generated.resources.feedback_no_mail
 import io.github.guluevruslan.bybb.ui.generated.resources.food_title
 import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.generated.resources.log_note
@@ -220,7 +223,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.save_activity_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.save_exercise_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.save_program_failed
-import io.github.guluevruslan.bybb.ui.generated.resources.screen_not_ready
 import io.github.guluevruslan.bybb.ui.generated.resources.settings
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_app
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_backup
@@ -236,6 +238,13 @@ import io.github.guluevruslan.bybb.ui.components.AppSection
 import io.github.guluevruslan.bybb.ui.components.BottomNavigation
 import io.github.guluevruslan.bybb.ui.components.DEFAULT_QUICK_SECTIONS
 import io.github.guluevruslan.bybb.ui.components.LocalBottomNavigation
+import io.github.guluevruslan.bybb.ui.feedback.FEEDBACK_ADDRESS
+import io.github.guluevruslan.bybb.ui.feedback.FEEDBACK_GITHUB_URL
+import io.github.guluevruslan.bybb.ui.feedback.FeedbackActions
+import io.github.guluevruslan.bybb.ui.feedback.FeedbackScreen
+import io.github.guluevruslan.bybb.ui.feedback.NoFeedbackActions
+import io.github.guluevruslan.bybb.ui.feedback.feedbackBody
+import io.github.guluevruslan.bybb.ui.feedback.feedbackSubject
 import io.github.guluevruslan.bybb.ui.food.CalendarKind
 import io.github.guluevruslan.bybb.ui.food.FoodCalendarHost
 import io.github.guluevruslan.bybb.ui.food.FoodHost
@@ -396,6 +405,7 @@ fun BybbApp(
     foodSource: FoodSource = FoodSource(),
     intakeSource: IntakeSource = IntakeSource(),
     backupActions: BackupActions = NoBackupActions,
+    feedbackActions: FeedbackActions = NoFeedbackActions,
 ) {
     var message by remember { mutableStateOf<String?>(null) }
     var messageToken by remember { mutableStateOf(0) }
@@ -405,7 +415,6 @@ fun BybbApp(
         messageToken += 1
     }
 
-    val notReady = stringResource(Res.string.screen_not_ready)
     val navigation = remember(state) {
         BottomNavigation(
             quick = DEFAULT_QUICK_SECTIONS,
@@ -462,6 +471,9 @@ fun BybbApp(
         val dailyLimitReached = stringResource(Res.string.daily_workout_limit)
         val workoutCancelled = stringResource(Res.string.workout_cancelled)
         val titleWorkouts = stringResource(Res.string.title_workouts)
+        val feedbackNoMail = stringResource(Res.string.feedback_no_mail)
+        val feedbackLinkFailed = stringResource(Res.string.feedback_link_failed)
+        val feedbackCopied = stringResource(Res.string.feedback_copied)
         val localeLanguage = Locale.current.language
         val separator = stringResource(Res.string.decimal_separator).first()
         val backupMessages = BackupMessages(
@@ -1745,7 +1757,7 @@ fun BybbApp(
                             onNutrition = state::openFood,
                             onSupplements = state::openIntakes,
                             onSettings = state::openSettings,
-                            onFeedback = { showMessage(notReady) },
+                            onFeedback = state::openFeedback,
                             programs = programs,
                             ownExercises = ownExercises,
                             workout = workout,
@@ -1754,6 +1766,34 @@ fun BybbApp(
                             today = today,
                             language = localeLanguage,
                             now = now,
+                        )
+                    }
+
+                    AppScreen.Feedback -> {
+                        FeedbackScreen(
+                            backTitle = originTitle(state.originOf(AppScreen.Feedback)),
+                            info = feedbackActions.appInfo,
+                            onBack = state::back,
+                            onWriteLetter = {
+                                val sent = feedbackActions.sendMail(
+                                    to = FEEDBACK_ADDRESS,
+                                    subject = feedbackSubject(localeLanguage),
+                                    body = feedbackBody(feedbackActions.appInfo, localeLanguage),
+                                )
+                                if (!sent) showMessage(feedbackNoMail)
+                                sent
+                            },
+                            onGitHub = {
+                                val opened = feedbackActions.openLink(FEEDBACK_GITHUB_URL)
+                                if (!opened) showMessage(feedbackLinkFailed)
+                                opened
+                            },
+                            onCopy = {
+                                if (feedbackActions.copy(FEEDBACK_ADDRESS)) {
+                                    showMessage(feedbackCopied)
+                                }
+                                true
+                            },
                         )
                     }
 

@@ -938,4 +938,19 @@
     <string name="notify_times_comma">%1$s, в %2$s</string>
     <string name="notify_interval_less">%1$s: на 15 минут меньше</string>
     <string name="notify_interval_more">%1$s: на 15 минут больше</string>
+    <string name="feedback_intro">Нашли ошибку или есть идея? Напишите, мы читаем все письма.</string>
+    <string name="feedback_write">Написать письмо</string>
+    <string name="feedback_write_sub">Откроется ваша почта</string>
+    <string name="feedback_github">Сообщить на GitHub</string>
+    <string name="feedback_github_sub">Нужен аккаунт, сообщение увидят все</string>
+    <string name="feedback_what">Что будет в письме</string>
+    <string name="feedback_version">Версия приложения</string>
+    <string name="feedback_phone">Телефон</string>
+    <string name="feedback_android">Android</string>
+    <string name="feedback_note">Эти строки уже будут в тексте, их можно стереть. Ваши записи не отправляются.</string>
+    <string name="feedback_address">Адрес</string>
+    <string name="feedback_copy">Копировать адрес</string>
+    <string name="feedback_copied">Адрес скопирован</string>
+    <string name="feedback_no_mail">Почта не найдена. Адрес можно скопировать ниже.</string>
+    <string name="feedback_link_failed">Не получилось открыть ссылку</string>
 </resources>

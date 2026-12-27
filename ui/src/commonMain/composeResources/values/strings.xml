@@ -908,4 +908,19 @@
     <string name="notify_times_comma">%1$s, %2$s</string>
     <string name="notify_interval_less">%1$s: 15 minutes less</string>
     <string name="notify_interval_more">%1$s: 15 minutes more</string>
+    <string name="feedback_intro">Found a mistake or have an idea? Write to us, we read every letter.</string>
+    <string name="feedback_write">Write a letter</string>
+    <string name="feedback_write_sub">Opens your mail app</string>
+    <string name="feedback_github">Report on GitHub</string>
+    <string name="feedback_github_sub">Needs an account, everyone will see it</string>
+    <string name="feedback_what">What the letter contains</string>
+    <string name="feedback_version">App version</string>
+    <string name="feedback_phone">Phone</string>
+    <string name="feedback_android">Android</string>
+    <string name="feedback_note">These lines are already in the text and can be deleted. Your records are not sent.</string>
+    <string name="feedback_address">Address</string>
+    <string name="feedback_copy">Copy address</string>
+    <string name="feedback_copied">Address copied</string>
+    <string name="feedback_no_mail">No mail app found. You can copy the address below.</string>
+    <string name="feedback_link_failed">Could not open the link</string>
 </resources>
