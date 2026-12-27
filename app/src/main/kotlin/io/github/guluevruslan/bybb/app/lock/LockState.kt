@@ -90,6 +90,11 @@ class LockState(private val app: BybbApplication) {
         refresh()
     }
 
+    fun onPromptEnded(stoppedAt: Long?, stillStopped: Boolean) {
+        core.onPromptEnded(stoppedAt, stillStopped)
+        refresh()
+    }
+
     /** Refreshes the screen lock and clears the mark of an own window on resume. */
     fun onResume() {
         expectedReturn = false
