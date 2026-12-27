@@ -9,10 +9,12 @@ import io.github.guluevruslan.bybb.core.intake.IntakeMark
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
+import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.core.intake.intakeDay
 import io.github.guluevruslan.bybb.core.intake.nextIntakeDay
 import io.github.guluevruslan.bybb.core.intake.phaseOn
 import io.github.guluevruslan.bybb.ui.food.FIRST_FOOD_DAY
+import io.github.guluevruslan.bybb.ui.common.russianPlural
 import io.github.guluevruslan.bybb.ui.food.dayTitle
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -33,27 +35,28 @@ fun intakeFutureDayLimit(today: LocalDate): LocalDate = today.plus(DatePeriod(mo
 fun intakeFutureMonthLimit(today: LocalDate): YearMonth =
     YearMonth.of(intakeFutureDayLimit(today))
 
-internal fun ruChoose(n: Int, one: String, few: String, many: String): String {
-    val lastTwo = n % 100
-    val last = n % 10
-    return when {
-        lastTwo in 11..14 -> many
-        last == 1 -> one
-        last in 2..4 -> few
-        else -> many
-    }
+internal fun ruPeriod(count: Int, unit: PeriodUnit): String = when (unit) {
+    PeriodUnit.DAY -> "$count ${russianPlural(count, "день", "дня", "дней")}"
+    PeriodUnit.WEEK -> "$count ${russianPlural(count, "неделя", "недели", "недель")}"
+    PeriodUnit.MONTH -> "$count ${russianPlural(count, "месяц", "месяца", "месяцев")}"
+}
+
+internal fun enPeriod(count: Int, unit: PeriodUnit): String = when (unit) {
+    PeriodUnit.DAY -> if (count == 1) "1 day" else "$count days"
+    PeriodUnit.WEEK -> if (count == 1) "1 week" else "$count weeks"
+    PeriodUnit.MONTH -> if (count == 1) "1 month" else "$count months"
 }
 
 /** The count of planned intakes of a future day: "По плану: 2 приёма" / "Planned: 2 intakes". */
 fun intakePlannedText(count: Int, language: String): String = if (language == "ru") {
-    "По плану: $count ${ruChoose(count, "приём", "приёма", "приёмов")}"
+    "По плану: $count ${russianPlural(count, "приём", "приёма", "приёмов")}"
 } else {
     "Planned: $count ${if (count == 1) "intake" else "intakes"}"
 }
 
 /** The spoken part of a future cell: "по плану 2 приёма" / "2 intakes planned". */
 fun intakePlannedPhrase(count: Int, language: String): String = if (language == "ru") {
-    "по плану $count ${ruChoose(count, "приём", "приёма", "приёмов")}"
+    "по плану $count ${russianPlural(count, "приём", "приёма", "приёмов")}"
 } else {
     "$count ${if (count == 1) "intake" else "intakes"} planned"
 }
@@ -167,14 +170,7 @@ private data class DoseForms(
 private fun russianDoseForm(amountMilli: Int, forms: DoseForms): String {
     if (amountMilli % 1000 != 0) return forms.fraction
     val count = amountMilli / 1000
-    val lastTwo = count % 100
-    val last = count % 10
-    return when {
-        lastTwo in 11..14 -> forms.many
-        last == 1 -> forms.one
-        last in 2..4 -> forms.few
-        else -> forms.many
-    }
+    return russianPlural(count, forms.one, forms.few, forms.many)
 }
 
 /** The word of a dose unit for a value in thousandths: "1 капсула", "2 капсулы", "0,5 таблетки". */

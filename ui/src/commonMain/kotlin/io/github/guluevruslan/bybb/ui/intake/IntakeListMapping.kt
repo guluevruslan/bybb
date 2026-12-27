@@ -12,6 +12,7 @@ import io.github.guluevruslan.bybb.core.intake.courseDay
 import io.github.guluevruslan.bybb.core.intake.intakeDay
 import io.github.guluevruslan.bybb.core.intake.lastDay
 import io.github.guluevruslan.bybb.core.intake.phaseOn
+import io.github.guluevruslan.bybb.ui.common.russianPlural
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -45,29 +46,6 @@ private val RU_MONTHS_NOMINATIVE = listOf(
 
 private val RU_WEEKDAYS = listOf("пн", "вт", "ср", "чт", "пт", "сб", "вс")
 private val EN_WEEKDAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-
-private fun ruPlural(n: Int, one: String, few: String, many: String): String {
-    val lastTwo = n % 100
-    val last = n % 10
-    return when {
-        lastTwo in 11..14 -> many
-        last == 1 -> one
-        last in 2..4 -> few
-        else -> many
-    }
-}
-
-private fun ruPeriod(count: Int, unit: PeriodUnit): String = when (unit) {
-    PeriodUnit.DAY -> "$count ${ruPlural(count, "день", "дня", "дней")}"
-    PeriodUnit.WEEK -> "$count ${ruPlural(count, "неделя", "недели", "недель")}"
-    PeriodUnit.MONTH -> "$count ${ruPlural(count, "месяц", "месяца", "месяцев")}"
-}
-
-private fun enPeriod(count: Int, unit: PeriodUnit): String = when (unit) {
-    PeriodUnit.DAY -> if (count == 1) "1 day" else "$count days"
-    PeriodUnit.WEEK -> if (count == 1) "1 week" else "$count weeks"
-    PeriodUnit.MONTH -> if (count == 1) "1 month" else "$count months"
-}
 
 private fun orderedWeekdays(days: Set<DayOfWeek>): List<DayOfWeek> =
     DayOfWeek.values().filter { it in days }
@@ -103,7 +81,7 @@ private fun doseAtTime(unit: DoseUnit, amountMilli: Int, time: LocalTime, langua
 
 private fun timesCount(count: Int, language: String): String =
     if (language == "ru") {
-        "$count\u00A0${ruPlural(count, "раз", "раза", "раз")} в день"
+        "$count\u00A0${russianPlural(count, "раз", "раза", "раз")} в день"
     } else {
         "$count\u00A0times a day"
     }

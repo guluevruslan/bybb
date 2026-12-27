@@ -16,6 +16,7 @@ import io.github.guluevruslan.bybb.core.food.periodTotals
 import io.github.guluevruslan.bybb.core.food.resolveDay
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.data.FoodDaySum
+import io.github.guluevruslan.bybb.ui.common.russianPlural
 import kotlin.math.roundToInt
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -241,10 +242,7 @@ internal fun recordedDaysCaption(count: Int, language: String): String {
             "Over $count days with records, today excluded"
         }
     }
-    val word = when {
-        count % 10 == 1 && count % 100 != 11 -> "дню"
-        else -> "дням"
-    }
+    val word = russianPlural(count, "дню", "дням", "дням")
     return "По $count $word с записями, без сегодняшнего"
 }
 

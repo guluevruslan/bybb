@@ -20,6 +20,7 @@ import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.FoodDay
 import io.github.guluevruslan.bybb.data.FoodLogEntry
 import io.github.guluevruslan.bybb.data.OwnProduct
+import io.github.guluevruslan.bybb.ui.common.russianPlural
 import kotlinx.datetime.LocalDate
 
 /** The first day that can be opened in the diary. */
@@ -131,17 +132,6 @@ private data class UnitForms(
     val fraction: String,
 )
 
-private fun russianPlural(count: Int, forms: UnitForms): String {
-    val lastTwo = count % 100
-    val last = count % 10
-    return when {
-        lastTwo in 11..14 -> forms.many
-        last == 1 -> forms.one
-        last in 2..4 -> forms.few
-        else -> forms.many
-    }
-}
-
 private fun unitForms(kind: FoodUnitKind, language: String): UnitForms =
     if (isRussian(language)) {
         when (kind) {
@@ -173,7 +163,11 @@ private fun unitForms(kind: FoodUnitKind, language: String): UnitForms =
 internal fun foodUnitWord(kind: FoodUnitKind, count: Int, language: String): String {
     val forms = unitForms(kind, language)
     if (isRussian(language)) {
-        return if (count % 100 == 0) russianPlural(count / 100, forms) else forms.fraction
+        return if (count % 100 == 0) {
+            russianPlural(count / 100, forms.one, forms.few, forms.many)
+        } else {
+            forms.fraction
+        }
     }
     return if (count == 100) forms.one else forms.many
 }
@@ -325,7 +319,7 @@ private fun entryLine(
 private fun productCountText(count: Int, language: String): String {
     if (isRussian(language)) {
         val forms = UnitForms("продукт", "продукта", "продуктов", "продуктов")
-        return "Без БЖУ: $count ${russianPlural(count, forms)}"
+        return "Без БЖУ: $count ${russianPlural(count, forms.one, forms.few, forms.many)}"
     }
     val word = if (count == 1) "product" else "products"
     return "Without macros: $count $word"
