@@ -978,4 +978,49 @@ class BackupAppTest {
         }
     }
 
+    @Test
+    fun orphanRestoredShowsMessageAndReturnsHome() = withLocale(ru) {
+        val h = Harness(pageState())
+        try {
+            h.waitForContent()
+            h.clock.settle(h.scene)
+            assertEquals(AppScreen.SettingsBackup, h.state.screen)
+
+            h.backup.emitOrphan(BackupOrphan.Restored)
+            h.waitUntil {
+                h.scene.nodes().any { it.text() == "Данные восстановлены" }
+            }
+            assertEquals(AppScreen.Home, h.state.screen)
+            assertEquals(listOf("Home"), h.state.screenPaths)
+            assertFalse(h.state.canGoBack)
+            assertEquals(BackupSheet.NONE, h.state.backup.sheet)
+            assertEquals(BackupBusy.NONE, h.state.backup.busy)
+            assertFalse(h.scene.nodes().any { it.text() == "Заменить данные?" })
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun orphanRestoreFailedShowsDamagedMessageAndStays() = withLocale(ru) {
+        val h = Harness(pageState())
+        try {
+            h.waitForContent()
+            h.clock.settle(h.scene)
+
+            h.backup.emitOrphan(BackupOrphan.RestoreFailed)
+            h.waitUntil {
+                h.scene.nodes().any {
+                    it.text() == "Этот файл повреждён или создан не в bybb"
+                }
+            }
+            assertEquals(AppScreen.SettingsBackup, h.state.screen)
+            assertEquals(BackupSheet.NONE, h.state.backup.sheet)
+            assertEquals(BackupBusy.NONE, h.state.backup.busy)
+            assertFalse(h.scene.nodes().any { it.text() == "Данные восстановлены" })
+        } finally {
+            h.close()
+        }
+    }
+
 }

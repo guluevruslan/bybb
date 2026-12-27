@@ -287,6 +287,30 @@ class BackupFlow(
         } catch (_: Exception) {
             // The private snapshot folder is cleaned up on the next backup run.
         }
+        finishRestore()
+    }
+
+    /**
+     * Finishes a restore that ended while no screen was waiting for its result,
+     * for example after the activity was recreated.
+     */
+    fun resumeRestore(restored: Boolean) {
+        if (restored) {
+            finishRestore()
+            return
+        }
+        backup.busy = BackupBusy.NONE
+        backup.releaseHandle()
+        backup.preview = null
+        backup.currentCounts = null
+        backup.pendingBytes = null
+        backup.returnToPreview = false
+        backup.sheet = BackupSheet.NONE
+        backup.clearPassword()
+        showMessage(messages.damaged)
+    }
+
+    private fun finishRestore() {
         backup.preview = null
         backup.currentCounts = null
         backup.pendingBytes = null

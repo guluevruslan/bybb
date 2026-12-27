@@ -29,6 +29,8 @@ sealed interface BackupOrphan {
     data object Saved : BackupOrphan
     data object SaveFailed : BackupOrphan
     data class PickResult(val result: BackupPickResult) : BackupOrphan
+    data object Restored : BackupOrphan
+    data object RestoreFailed : BackupOrphan
 }
 
 /**
