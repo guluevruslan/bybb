@@ -60,7 +60,6 @@ import io.github.guluevruslan.bybb.core.settings.LanguageChoice
 import io.github.guluevruslan.bybb.core.settings.NotificationGroup
 import io.github.guluevruslan.bybb.core.settings.NotificationKind
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
-import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.core.workout.correctedStart
@@ -75,7 +74,6 @@ import io.github.guluevruslan.bybb.data.StartWorkoutDecision
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
-import io.github.guluevruslan.bybb.data.backup.BackupFormat
 import io.github.guluevruslan.bybb.data.latestWorkoutToday
 import io.github.guluevruslan.bybb.data.startWorkoutDecision
 import io.github.guluevruslan.bybb.data.workoutsToday
@@ -87,10 +85,9 @@ import io.github.guluevruslan.bybb.ui.backup.BackupBusy
 import io.github.guluevruslan.bybb.ui.backup.BackupFlow
 import io.github.guluevruslan.bybb.ui.backup.BackupMessages
 import io.github.guluevruslan.bybb.ui.backup.BackupOrphan
-import io.github.guluevruslan.bybb.ui.backup.BackupPasswordSheet
-import io.github.guluevruslan.bybb.ui.backup.BackupPreviewSheet
-import io.github.guluevruslan.bybb.ui.backup.BackupScreen
+import io.github.guluevruslan.bybb.ui.backup.BackupPage
 import io.github.guluevruslan.bybb.ui.backup.BackupSheet
+import io.github.guluevruslan.bybb.ui.backup.BackupSheets
 import io.github.guluevruslan.bybb.ui.backup.NoBackupActions
 import io.github.guluevruslan.bybb.ui.card.CardAction
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardScreen
@@ -116,14 +113,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_program
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_damaged
-import io.github.guluevruslan.bybb.ui.generated.resources.backup_open_confirm
-import io.github.guluevruslan.bybb.ui.generated.resources.backup_open_title
-import io.github.guluevruslan.bybb.ui.generated.resources.backup_password_title
-import io.github.guluevruslan.bybb.ui.generated.resources.backup_password_warning
-import io.github.guluevruslan.bybb.ui.generated.resources.backup_password_wrong
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_restored
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_save_failed
-import io.github.guluevruslan.bybb.ui.generated.resources.backup_save_file
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_saved
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_too_new
 import io.github.guluevruslan.bybb.ui.generated.resources.body_check_marked
@@ -185,10 +176,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.settings
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_app
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_backup
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_data
-import io.github.guluevruslan.bybb.ui.generated.resources.settings_language
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_lock_no_screen_lock
-import io.github.guluevruslan.bybb.ui.generated.resources.settings_theme
-import io.github.guluevruslan.bybb.ui.generated.resources.settings_weight_unit
 import io.github.guluevruslan.bybb.ui.generated.resources.start_workout_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.summary_note_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
@@ -272,23 +260,8 @@ import io.github.guluevruslan.bybb.ui.schedule.ReminderChoice
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleScreen
 import io.github.guluevruslan.bybb.ui.schedule.toDraft
-import io.github.guluevruslan.bybb.ui.settings.SettingsAppScreen
-import io.github.guluevruslan.bybb.ui.settings.SettingsAppSheet
-import io.github.guluevruslan.bybb.ui.settings.SettingsChoiceSheet
-import io.github.guluevruslan.bybb.ui.settings.SettingsDataScreen
-import io.github.guluevruslan.bybb.ui.settings.SettingsDraft
-import io.github.guluevruslan.bybb.ui.settings.SettingsExercisesScreen
-import io.github.guluevruslan.bybb.ui.settings.SettingsExtendSheet
-import io.github.guluevruslan.bybb.ui.settings.SettingsLockSheet
-import io.github.guluevruslan.bybb.ui.settings.SettingsNotificationsScreen
-import io.github.guluevruslan.bybb.ui.settings.SettingsPrepSheet
-import io.github.guluevruslan.bybb.ui.settings.SettingsRestSheet
-import io.github.guluevruslan.bybb.ui.settings.SettingsScreen
-import io.github.guluevruslan.bybb.ui.settings.SettingsSheet
-import io.github.guluevruslan.bybb.ui.settings.SettingsStepSheet
-import io.github.guluevruslan.bybb.ui.settings.languageChoiceText
-import io.github.guluevruslan.bybb.ui.settings.themeChoiceText
-import io.github.guluevruslan.bybb.ui.settings.weightUnitChoiceText
+import io.github.guluevruslan.bybb.ui.settings.SettingsPages
+import io.github.guluevruslan.bybb.ui.settings.SettingsSheetsHost
 import io.github.guluevruslan.bybb.ui.summary.SummaryScreen
 import io.github.guluevruslan.bybb.ui.summary.summaryState
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -1676,13 +1649,35 @@ fun BybbApp(
                         )
                     }
 
-                    AppScreen.Settings -> {
-                        SettingsScreen(
-                            backTitle = originTitle(state.originOf(AppScreen.Settings)),
-                            onBack = state::back,
-                            onExercises = state::openSettingsExercises,
-                            onData = state::openSettingsData,
-                            onApp = state::openSettingsApp,
+                    AppScreen.Settings,
+                    AppScreen.SettingsExercises,
+                    AppScreen.SettingsData,
+                    AppScreen.SettingsApp,
+                    AppScreen.SettingsNotifications -> {
+                        SettingsPages(
+                            state = state,
+                            appSettings = appSettings,
+                            separator = separator,
+                            language = language,
+                            lockChoice = lock.choice,
+                            notificationsEnabled = notificationsEnabled,
+                            shownNotifications = shownNotifications,
+                            onNotificationSettings = onNotificationSettings,
+                            onSystemNotificationSettings = onSystemNotificationSettings,
+                            onChange = { next -> notificationsChange(next) },
+                            onMode = { mode ->
+                                when (mode) {
+                                    ReminderMode.Once -> {
+                                        intervalPending = null
+                                        notificationsChange(
+                                            shownNotifications.copy(mode = ReminderMode.Once),
+                                        )
+                                    }
+                                    is ReminderMode.Repeat -> queueNotificationInterval(
+                                        mode.minutes,
+                                    )
+                                }
+                            },
                         )
                     }
 
@@ -1703,151 +1698,13 @@ fun BybbApp(
                         )
                     }
 
-                    AppScreen.SettingsExercises -> {
-                        SettingsExercisesScreen(
-                            settings = appSettings,
-                            backTitle = stringResource(Res.string.settings),
-                            onBack = state::back,
-                            onRest = {
-                                state.openSettingsSheet(SettingsDraft.forRest(appSettings))
-                            },
-                            onExtend = {
-                                state.openSettingsSheet(SettingsDraft.forExtend(appSettings))
-                            },
-                            onStep = {
-                                state.openSettingsSheet(
-                                    SettingsDraft.forStep(appSettings, separator),
-                                )
-                            },
-                            onPrep = {
-                                state.openSettingsSheet(SettingsDraft.forPrep(appSettings))
-                            },
-                            modifier = Modifier.hiddenWhen(state.settingsDraft.sheet != SettingsSheet.NONE),
-                        )
-                    }
-
-                    AppScreen.SettingsData -> {
-                        SettingsDataScreen(
-                            backTitle = stringResource(Res.string.settings),
-                            onBack = state::back,
-                            onBackup = state::openSettingsBackup,
-                        )
-                    }
-
                     AppScreen.SettingsBackup -> {
-                        BackupScreen(
-                            backTitle = originTitle(state.originOf(AppScreen.SettingsBackup)),
-                            protect = state.backup.protect,
-                            busy = state.backup.busy,
+                        BackupPage(
+                            state = state,
+                            backupFlow = backupFlow,
                             workoutRunning = currentWorkout != null,
-                            onBack = state::back,
-                            onProtect = backupFlow::setProtect,
                             onSave = { scope.launch { backupFlow.saveFromPage() } },
                             onRestore = { scope.launch { backupFlow.startRestore() } },
-                            modifier = Modifier.hiddenWhen(state.backup.sheet != BackupSheet.NONE),
-                        )
-                    }
-
-                    AppScreen.SettingsApp -> {
-                        SettingsAppScreen(
-                            backTitle = stringResource(Res.string.settings),
-                            language = language,
-                            theme = appSettings.theme,
-                            notificationsEnabled = notificationsEnabled,
-                            notifications = shownNotifications,
-                            onBack = state::back,
-                            onNotifications = state::openSettingsNotifications,
-                            onLanguage = {
-                                state.openSettingsAppSheet(SettingsAppSheet.LANGUAGE)
-                            },
-                            onWeightUnit = {
-                                state.openSettingsAppSheet(SettingsAppSheet.WEIGHT_UNIT)
-                            },
-                            onTheme = {
-                                state.openSettingsAppSheet(SettingsAppSheet.THEME)
-                            },
-                            weightUnit = appSettings.weightUnit,
-                            lockChoice = lock.choice,
-                            onLock = {
-                                state.openSettingsAppSheet(SettingsAppSheet.LOCK)
-                            },
-                            modifier = Modifier.hiddenWhen(state.settingsAppSheet != SettingsAppSheet.NONE),
-                        )
-                    }
-
-                    AppScreen.SettingsNotifications -> {
-                        SettingsNotificationsScreen(
-                            backTitle = originTitle(
-                                state.originOf(AppScreen.SettingsNotifications),
-                            ),
-                            notifications = shownNotifications,
-                            notificationsEnabled = notificationsEnabled,
-                            expanded = state.notificationExpanded,
-                            onToggleExpanded = state::toggleNotificationGroup,
-                            onBack = state::back,
-                            onTurnOn = onNotificationSettings,
-                            onSoundVibration = onSystemNotificationSettings,
-                            onNotifyWorkouts = { on ->
-                                notificationsChange(
-                                    shownNotifications.withGroup(
-                                        NotificationGroup.WORKOUTS,
-                                        on,
-                                    ),
-                                )
-                            },
-                            onWorkoutReminders = { on ->
-                                notificationsChange(
-                                    shownNotifications.withKind(
-                                        NotificationKind.WORKOUT_REMINDERS,
-                                        on,
-                                    ),
-                                )
-                            },
-                            onDuringWorkout = { on ->
-                                notificationsChange(
-                                    shownNotifications.withKind(
-                                        NotificationKind.DURING_WORKOUT,
-                                        on,
-                                    ),
-                                )
-                            },
-                            onNotifyIntakes = { on ->
-                                notificationsChange(
-                                    shownNotifications.withGroup(
-                                        NotificationGroup.INTAKES,
-                                        on,
-                                    ),
-                                )
-                            },
-                            onTakeOn = { on ->
-                                notificationsChange(
-                                    shownNotifications.withKind(
-                                        NotificationKind.TIME_TO_TAKE,
-                                        on,
-                                    ),
-                                )
-                            },
-                            onCourse = { on ->
-                                notificationsChange(
-                                    shownNotifications.withKind(
-                                        NotificationKind.COURSE,
-                                        on,
-                                    ),
-                                )
-                            },
-                            onMode = { mode ->
-                                when (mode) {
-                                    ReminderMode.Once -> {
-                                        intervalPending = null
-                                        notificationsChange(
-                                            shownNotifications.copy(mode = ReminderMode.Once),
-                                        )
-                                    }
-                                    is ReminderMode.Repeat -> queueNotificationInterval(
-                                        mode.minutes,
-                                    )
-                                }
-                            },
                         )
                     }
 
@@ -3570,169 +3427,22 @@ fun BybbApp(
                 )
             }
 
-            val settingsSheetDraft = state.settingsDraft
-            if (
-                state.screen == AppScreen.SettingsExercises &&
-                settingsSheetDraft.sheet != SettingsSheet.NONE
-            ) {
-                when (settingsSheetDraft.sheet) {
-                    SettingsSheet.REST -> {
-                        if (settingsSheetDraft.wheel) {
-                            TimeSheet(
-                                title = stringResource(Res.string.rest_between_sets),
-                                first = settingsSheetDraft.restSeconds / 60,
-                                second = settingsSheetDraft.restSeconds % 60,
-                                kind = TimeSheetKind.MINUTES,
-                                onCancel = state::closeSettingsWheel,
-                                onDone = { first, second ->
-                                    state.changeSettingsDraft(
-                                        state.settingsDraft
-                                            .withRest(first * 60 + second)
-                                            .copy(wheel = false),
-                                    )
-                                },
-                            )
-                        } else {
-                            SettingsRestSheet(
-                                draft = settingsSheetDraft,
-                                onDraft = state::changeSettingsDraft,
-                                onWheel = state::openSettingsWheel,
-                                onSave = {
-                                    val value = settingsSheetDraft.restSeconds
-                                    writeSetting(
-                                        write = { settingActions.setRestSeconds(value) },
-                                        close = state::closeSettingsSheet,
-                                    )
-                                },
-                                onClose = state::back,
-                            )
-                        }
+            SettingsSheetsHost(
+                state = state,
+                settingActions = settingActions,
+                appSettings = appSettings,
+                language = language,
+                lockChoice = lock.choice,
+                writeSetting = { write, close -> writeSetting(write, close) },
+                onLock = { next ->
+                    when {
+                        next == lock.choice -> state.closeSettingsAppSheet()
+                        next != AppLockChoice.OFF && !lock.deviceSecure ->
+                            showMessage(lockNoScreenLock)
+                        else -> changeLock(next)
                     }
-
-                    SettingsSheet.EXTEND -> {
-                        SettingsExtendSheet(
-                            draft = settingsSheetDraft,
-                            onDraft = state::changeSettingsDraft,
-                            onSave = {
-                                val value = settingsSheetDraft.extendValue
-                                if (value != null) {
-                                    writeSetting(
-                                        write = { settingActions.setExtendSeconds(value) },
-                                        close = state::closeSettingsSheet,
-                                    )
-                                }
-                            },
-                            onClose = state::back,
-                        )
-                    }
-
-                    SettingsSheet.STEP -> {
-                        SettingsStepSheet(
-                            draft = settingsSheetDraft,
-                            onDraft = state::changeSettingsDraft,
-                            onSave = {
-                                val value = settingsSheetDraft.stepValue
-                                if (value != null) {
-                                    writeSetting(
-                                        write = { settingActions.setWeightStepGrams(value) },
-                                        close = state::closeSettingsSheet,
-                                    )
-                                }
-                            },
-                            onClose = state::back,
-                        )
-                    }
-
-                    SettingsSheet.PREP -> {
-                        SettingsPrepSheet(
-                            draft = settingsSheetDraft,
-                            onDraft = state::changeSettingsDraft,
-                            onSave = {
-                                val value = settingsSheetDraft.prepSeconds
-                                writeSetting(
-                                    write = { settingActions.setPrepSeconds(value) },
-                                    close = state::closeSettingsSheet,
-                                )
-                            },
-                            onClose = state::back,
-                        )
-                    }
-
-                    SettingsSheet.NONE -> Unit
-                }
-            }
-
-            if (state.screen == AppScreen.SettingsApp) {
-                when (state.settingsAppSheet) {
-                    SettingsAppSheet.LOCK -> {
-                        SettingsLockSheet(
-                            choice = lock.choice,
-                            onSelect = { next ->
-                                when {
-                                    next == lock.choice -> state.closeSettingsAppSheet()
-                                    next != AppLockChoice.OFF && !lock.deviceSecure ->
-                                        showMessage(lockNoScreenLock)
-                                    else -> changeLock(next)
-                                }
-                            },
-                            onClose = state::back,
-                        )
-                    }
-
-                    SettingsAppSheet.LANGUAGE -> {
-                        val choices = LanguageChoice.entries
-                        SettingsChoiceSheet(
-                            title = stringResource(Res.string.settings_language),
-                            options = choices.map { languageChoiceText(it) },
-                            selectedIndex = choices.indexOf(language),
-                            onSelect = { index ->
-                                val choice = choices[index]
-                                writeSetting(
-                                    write = { settingActions.setLanguage(choice) },
-                                    close = state::closeSettingsAppSheet,
-                                )
-                            },
-                            onClose = state::back,
-                        )
-                    }
-
-                    SettingsAppSheet.WEIGHT_UNIT -> {
-                        val choices = WeightUnit.entries
-                        SettingsChoiceSheet(
-                            title = stringResource(Res.string.settings_weight_unit),
-                            options = choices.map { weightUnitChoiceText(it) },
-                            selectedIndex = choices.indexOf(appSettings.weightUnit),
-                            onSelect = { index ->
-                                val choice = choices[index]
-                                writeSetting(
-                                    write = { settingActions.setWeightUnit(choice) },
-                                    close = state::closeSettingsAppSheet,
-                                )
-                            },
-                            onClose = state::back,
-                        )
-                    }
-
-                    SettingsAppSheet.THEME -> {
-                        val choices = ThemeChoice.entries
-                        SettingsChoiceSheet(
-                            title = stringResource(Res.string.settings_theme),
-                            options = choices.map { themeChoiceText(it) },
-                            selectedIndex = choices.indexOf(appSettings.theme),
-                            onSelect = { index ->
-                                val choice = choices[index]
-                                writeSetting(
-                                    write = { settingActions.setTheme(choice) },
-                                    close = state::closeSettingsAppSheet,
-                                )
-                            },
-                            onClose = state::back,
-                        )
-                    }
-
-                    SettingsAppSheet.NONE -> Unit
-                }
-            }
+                },
+            )
 
             BodySheets(
                 state = state,
@@ -3746,73 +3456,15 @@ fun BybbApp(
                 settingsBusy = { settingsBusy.on },
             )
 
-            when (state.backup.sheet) {
-                BackupSheet.SAVE_PASSWORD -> BackupPasswordSheet(
-                    title = stringResource(Res.string.backup_password_title),
-                    note = stringResource(Res.string.backup_password_warning),
-                    password = state.backup.password,
-                    error = null,
-                    confirmText = stringResource(Res.string.backup_save_file),
-                    confirmEnabled = state.backup.password.length >=
-                        BackupFormat.MIN_PASSWORD_LENGTH,
-                    loading = state.backup.busy == BackupBusy.SAVING ||
-                        state.backup.busy == BackupBusy.SAVING_CURRENT,
-                    onPassword = { text ->
-                        if (state.backup.busy == BackupBusy.NONE) {
-                            state.backup.updatePassword(text)
-                        }
-                    },
-                    onConfirm = { scope.launch { backupFlow.confirmSavePassword() } },
-                    onClose = {
-                        if (state.backup.busy == BackupBusy.NONE) state.back()
-                    },
-                )
-
-                BackupSheet.OPEN_PASSWORD -> BackupPasswordSheet(
-                    title = stringResource(Res.string.backup_open_title),
-                    note = null,
-                    password = state.backup.password,
-                    error = if (state.backup.error) {
-                        stringResource(Res.string.backup_password_wrong)
-                    } else {
-                        null
-                    },
-                    confirmText = stringResource(Res.string.backup_open_confirm),
-                    confirmEnabled = state.backup.password.isNotEmpty(),
-                    loading = state.backup.busy == BackupBusy.OPENING,
-                    onPassword = { text ->
-                        if (state.backup.busy == BackupBusy.NONE) {
-                            state.backup.updatePassword(text)
-                        }
-                    },
-                    onConfirm = { scope.launch { backupFlow.confirmOpenPassword() } },
-                    onClose = {
-                        if (state.backup.busy == BackupBusy.NONE) state.back()
-                    },
-                )
-
-                BackupSheet.PREVIEW -> {
-                    val preview = state.backup.preview
-                    if (preview != null) {
-                        BackupPreviewSheet(
-                            preview = preview,
-                            current = state.backup.currentCounts,
-                            busy = state.backup.busy != BackupBusy.NONE,
-                            loadingReplace = state.backup.busy == BackupBusy.RESTORING,
-                            loadingSaveFirst = state.backup.busy == BackupBusy.SAVING_CURRENT,
-                            onReplace = { scope.launch { backupFlow.replace() } },
-                            onSaveFirst = { scope.launch { backupFlow.saveCurrentFirst() } },
-                            onClose = {
-                                if (state.backup.busy == BackupBusy.NONE) state.back()
-                            },
-                            today = today,
-                            zone = zone,
-                        )
-                    }
-                }
-
-                BackupSheet.NONE -> Unit
-            }
+            BackupSheets(
+                state = state,
+                onConfirmSavePassword = { scope.launch { backupFlow.confirmSavePassword() } },
+                onConfirmOpenPassword = { scope.launch { backupFlow.confirmOpenPassword() } },
+                onReplace = { scope.launch { backupFlow.replace() } },
+                onSaveFirst = { scope.launch { backupFlow.saveCurrentFirst() } },
+                today = today,
+                zone = zone,
+            )
 
             val infoTopic = state.info
             if (infoTopic != null) {
