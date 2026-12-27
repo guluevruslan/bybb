@@ -437,8 +437,8 @@ fun BybbApp(
             state.itemSheet.draft?.exerciseId,
             state.itemSheet.restOpen,
             state.colorSheet,
-            state.pictureOpen,
-            state.scheduleSheet,
+            state.program.pictureOpen,
+            state.scheduleEdit.sheet,
             state.card.id,
             state.ownId,
             state.log?.itemId,
@@ -1118,15 +1118,15 @@ fun BybbApp(
         }
 
         fun changeNotifyDuring(value: Boolean) {
-            state.notifyDuring = value
+            state.program.notifyDuring = value
             if (value && (!shownNotifications.duringWorkoutOn || !notificationsEnabled)) {
                 state.showNotifications(NotificationAsk.DURING_WORKOUT)
             }
         }
 
         fun changeScheduleDraft(next: ScheduleDraft) {
-            val before = state.scheduleEdit.reminder
-            state.scheduleEdit = next
+            val before = state.scheduleEdit.draft.reminder
+            state.scheduleEdit.draft = next
             if (before == ReminderChoice.OFF && next.reminder != ReminderChoice.OFF) {
                 askForScheduleNotifications()
             }
@@ -1523,14 +1523,14 @@ fun BybbApp(
                 fun createProgram() {
                     if (!creating) {
                         creating = true
-                        val draftId = state.draftId
+                        val draftId = state.program.id
                         val draft = NewProgram(
-                            name = state.name.trim(),
-                            color = state.color,
-                            schedule = state.schedule.toSchedule(),
-                            items = state.items.map { it.toProgramItem() },
-                            notifyDuring = state.notifyDuring,
-                            figure = state.figure,
+                            name = state.program.name.trim(),
+                            color = state.program.color,
+                            schedule = state.program.schedule.toSchedule(),
+                            items = state.program.items.map { it.toProgramItem() },
+                            notifyDuring = state.program.notifyDuring,
+                            figure = state.program.figure,
                         )
                         scope.launch {
                             try {
@@ -1551,13 +1551,13 @@ fun BybbApp(
                 fun saveProgram(program: Program) {
                     if (!savingEdit) {
                         savingEdit = true
-                        val draftId = state.draftId
+                        val draftId = state.program.id
                         val id = program.id
-                        val name = state.name.trim()
-                        val color = state.color
-                        val drafts = state.items
-                        val notifyDuring = state.notifyDuring
-                        val figure = state.figure
+                        val name = state.program.name.trim()
+                        val color = state.program.color
+                        val drafts = state.program.items
+                        val notifyDuring = state.program.notifyDuring
+                        val figure = state.program.figure
                         scope.launch {
                             try {
                                 writes.withLock {
@@ -1580,9 +1580,9 @@ fun BybbApp(
                 fun saveSchedule(program: Program) {
                     if (!savingSchedule) {
                         savingSchedule = true
-                        val token = state.scheduleId
+                        val token = state.scheduleEdit.id
                         val id = program.id
-                        val schedule = state.scheduleEdit.toSchedule()
+                        val schedule = state.scheduleEdit.draft.toSchedule()
                         scope.launch {
                             try {
                                 writes.withLock {
@@ -2117,7 +2117,7 @@ fun BybbApp(
                                         }
                                     }
                                 } else {
-                                    val saved = state.items.firstOrNull { it.exerciseId == entry.id }
+                                    val saved = state.program.items.firstOrNull { it.exerciseId == entry.id }
                                     if (saved != null) {
                                         action = CardAction.Added(itemDetails(saved))
                                         onEdit = {
@@ -2331,11 +2331,11 @@ fun BybbApp(
                                 val editing = state.screens.dropLast(1).lastOrNull() ==
                                     AppScreen.EditProgram
                                 val savedName = program?.name ?: ""
-                                val draftName = state.name.ifBlank { savedName }
+                                val draftName = state.program.name.ifBlank { savedName }
                                 PickerHost(
                                     owner = PickerOwner.DraftProgram(
                                         name = draftName,
-                                        chosen = state.items.map { it.exerciseId },
+                                        chosen = state.program.items.map { it.exerciseId },
                                         editing = editing,
                                     ),
                                     state = state,

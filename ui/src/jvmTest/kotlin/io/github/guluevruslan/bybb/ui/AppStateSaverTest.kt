@@ -31,6 +31,8 @@ import io.github.guluevruslan.bybb.ui.past.PastEdit
 import io.github.guluevruslan.bybb.ui.past.PastTarget
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
 import io.github.guluevruslan.bybb.ui.program.ItemSheetState
+import io.github.guluevruslan.bybb.ui.program.ProgramDraftState
+import io.github.guluevruslan.bybb.ui.program.ScheduleEditState
 import io.github.guluevruslan.bybb.ui.schedule.ReminderChoice
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleMode
@@ -69,38 +71,53 @@ class AppStateSaverTest {
     private fun richState(target: PastTarget): AppState {
         val state = AppState(
             screens = listOf(AppScreen.Home, AppScreen.Menu, AppScreen.Body, AppScreen.BodyEntry),
-            name = "Ноги",
-            color = ProgramColor.MAIN[2],
             colorSheet = true,
-            figure = "curl",
-            pictureOpen = true,
-            draftId = 7,
-            notifyDuring = true,
             query = "жим",
             section = CatalogSection.ACTIVITY,
             group = PickerGroup.LEGS,
-            items = listOf(
-                ItemDraft(
-                    exerciseId = "i1",
-                    kind = ItemKind.WEIGHT,
-                    restSeconds = 45,
-                    stepGrams = 2500,
-                    ownStep = "1,5",
-                    prepSeconds = 15,
-                    minutes = 40,
-                    unit = WeightUnit.LB,
-                    storedStepGrams = 1250,
+            program = ProgramDraftState(
+                id = 7,
+                name = "Ноги",
+                color = ProgramColor.MAIN[2],
+                figure = "curl",
+                pictureOpen = true,
+                notifyDuring = true,
+                items = listOf(
+                    ItemDraft(
+                        exerciseId = "i1",
+                        kind = ItemKind.WEIGHT,
+                        restSeconds = 45,
+                        stepGrams = 2500,
+                        ownStep = "1,5",
+                        prepSeconds = 15,
+                        minutes = 40,
+                        unit = WeightUnit.LB,
+                        storedStepGrams = 1250,
+                    ),
+                    ItemDraft(
+                        exerciseId = "i2",
+                        kind = ItemKind.WEIGHT,
+                        restSeconds = 60,
+                        stepGrams = 5000,
+                        ownStep = "2,5",
+                        prepSeconds = 20,
+                        minutes = 50,
+                        unit = WeightUnit.KG,
+                        storedStepGrams = 2500,
+                    ),
                 ),
-                ItemDraft(
-                    exerciseId = "i2",
-                    kind = ItemKind.WEIGHT,
-                    restSeconds = 60,
-                    stepGrams = 5000,
-                    ownStep = "2,5",
-                    prepSeconds = 20,
-                    minutes = 50,
-                    unit = WeightUnit.KG,
-                    storedStepGrams = 2500,
+                schedule = ScheduleDraft(
+                    mode = ScheduleMode.WEEK,
+                    days = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY),
+                    everyDays = 5,
+                    dates = setOf(1, 15),
+                    timed = true,
+                    minutes = 600,
+                    perDay = true,
+                    dayMinutes = mapOf(DayOfWeek.MONDAY to 600, DayOfWeek.WEDNESDAY to 700),
+                    reminder = ReminderChoice.AT,
+                    ownLead = 15,
+                    ownTime = 360,
                 ),
             ),
             itemSheet = ItemSheetState(
@@ -120,34 +137,23 @@ class AppStateSaverTest {
             ),
             programId = "p1",
             menu = ProgramMenu.ASK_DELETE,
-            schedule = ScheduleDraft(
-                mode = ScheduleMode.WEEK,
-                days = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY),
-                everyDays = 5,
-                dates = setOf(1, 15),
-                timed = true,
-                minutes = 600,
-                perDay = true,
-                dayMinutes = mapOf(DayOfWeek.MONDAY to 600, DayOfWeek.WEDNESDAY to 700),
-                reminder = ReminderChoice.AT,
-                ownLead = 15,
-                ownTime = 360,
+            scheduleEdit = ScheduleEditState(
+                draft = ScheduleDraft(
+                    mode = ScheduleMode.MONTH,
+                    days = setOf(DayOfWeek.SATURDAY),
+                    everyDays = 2,
+                    dates = setOf(3),
+                    timed = true,
+                    minutes = 700,
+                    perDay = false,
+                    dayMinutes = mapOf(DayOfWeek.SATURDAY to 800),
+                    reminder = ReminderChoice.LEAD,
+                    ownLead = 30,
+                    ownTime = 420,
+                ),
+                sheet = ScheduleSheetState(ScheduleSheet.TIME, DayOfWeek.FRIDAY),
+                id = 13,
             ),
-            scheduleEdit = ScheduleDraft(
-                mode = ScheduleMode.MONTH,
-                days = setOf(DayOfWeek.SATURDAY),
-                everyDays = 2,
-                dates = setOf(3),
-                timed = true,
-                minutes = 700,
-                perDay = false,
-                dayMinutes = mapOf(DayOfWeek.SATURDAY to 800),
-                reminder = ReminderChoice.LEAD,
-                ownLead = 30,
-                ownTime = 420,
-            ),
-            scheduleSheet = ScheduleSheetState(ScheduleSheet.TIME, DayOfWeek.FRIDAY),
-            scheduleId = 13,
             card = CardState(
                 id = "i2",
                 fromSheet = true,
@@ -272,25 +278,25 @@ class AppStateSaverTest {
 
     private fun assertSameFields(expected: AppState, actual: AppState) {
         assertEquals(expected.screens.toList(), actual.screens.toList())
-        assertEquals(expected.draftId, actual.draftId)
-        assertEquals(expected.name, actual.name)
-        assertEquals(expected.color, actual.color)
+        assertEquals(expected.program.id, actual.program.id)
+        assertEquals(expected.program.name, actual.program.name)
+        assertEquals(expected.program.color, actual.program.color)
         assertEquals(expected.colorSheet, actual.colorSheet)
-        assertEquals(expected.figure, actual.figure)
-        assertEquals(expected.pictureOpen, actual.pictureOpen)
-        assertEquals(expected.notifyDuring, actual.notifyDuring)
+        assertEquals(expected.program.figure, actual.program.figure)
+        assertEquals(expected.program.pictureOpen, actual.program.pictureOpen)
+        assertEquals(expected.program.notifyDuring, actual.program.notifyDuring)
         assertEquals(expected.query, actual.query)
         assertEquals(expected.section, actual.section)
         assertEquals(expected.group, actual.group)
-        assertEquals(expected.items, actual.items)
+        assertEquals(expected.program.items, actual.program.items)
         assertEquals(expected.itemSheet.draft, actual.itemSheet.draft)
         assertEquals(expected.programId, actual.programId)
         assertEquals(expected.menu, actual.menu)
         assertEquals(expected.itemSheet.isNew, actual.itemSheet.isNew)
-        assertEquals(expected.schedule, actual.schedule)
-        assertEquals(expected.scheduleEdit, actual.scheduleEdit)
-        assertEquals(expected.scheduleSheet, actual.scheduleSheet)
-        assertEquals(expected.scheduleId, actual.scheduleId)
+        assertEquals(expected.program.schedule, actual.program.schedule)
+        assertEquals(expected.scheduleEdit.draft, actual.scheduleEdit.draft)
+        assertEquals(expected.scheduleEdit.sheet, actual.scheduleEdit.sheet)
+        assertEquals(expected.scheduleEdit.id, actual.scheduleEdit.id)
         assertEquals(expected.card.id, actual.card.id)
         assertEquals(expected.card.fromSheet, actual.card.fromSheet)
         assertEquals(expected.card.noteOpen, actual.card.noteOpen)
@@ -423,8 +429,8 @@ class AppStateSaverTest {
         assertEquals(AppScreen.Home, restored.screen)
         assertEquals(listOf("Home"), restored.screenPaths)
         assertFalse(restored.canGoBack)
-        assertEquals("", restored.name)
-        assertTrue(restored.items.isEmpty())
+        assertEquals("", restored.program.name)
+        assertTrue(restored.program.items.isEmpty())
         assertEquals(AppState().food.saveValues(), restored.food.saveValues())
         assertEquals(AppState().intake.saveValues(), restored.intake.saveValues())
     }
@@ -433,14 +439,10 @@ class AppStateSaverTest {
     fun erasedMinutesDraftStaysPresentWithNullValue() {
         val state = AppState(
             screens = listOf(AppScreen.Home),
-            name = "",
-            color = ProgramColor.MAIN.first(),
             colorSheet = false,
-            draftId = 0,
             query = "",
             section = CatalogSection.EXERCISE,
             group = PickerGroup.ALL,
-            items = emptyList(),
             pastEdit = PastEdit(
                 target = PastTarget.Duration,
                 draft = LogDraft(

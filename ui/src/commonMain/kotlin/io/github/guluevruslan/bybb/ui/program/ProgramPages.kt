@@ -56,13 +56,13 @@ internal fun ProgramPages(
 ) {
     when (state.screen) {
         AppScreen.NewProgram -> {
-            val chosenSchedule = state.schedule.toSchedule()
+            val chosenSchedule = state.program.schedule.toSchedule()
             val unknownName = stringResource(Res.string.unknown_exercise)
             val formState = NewProgramState(
-                name = state.name,
-                color = state.color,
+                name = state.program.name,
+                color = state.program.color,
                 scheduleText = if (chosenSchedule != null) scheduleText(chosenSchedule) else null,
-                items = state.items.map { draft ->
+                items = state.program.items.map { draft ->
                     val entry = library.display(draft.exerciseId, localeLanguage, unknownName)
                     NewProgramItem(
                         id = draft.exerciseId,
@@ -72,28 +72,28 @@ internal fun ProgramPages(
                     )
                 },
                 colorSheet = state.colorSheet,
-                figure = state.figure,
-                pictureOpen = state.pictureOpen,
+                figure = state.program.figure,
+                pictureOpen = state.program.pictureOpen,
             )
             NewProgramScreen(
                 state = formState,
                 onBack = state::back,
-                onName = { state.name = it },
-                onColor = { state.color = it },
+                onName = { state.program.name = it },
+                onColor = { state.program.color = it },
                 onColorSheet = { open ->
                     if (open) focusManager.clearFocus()
                     state.colorSheet = open
                 },
                 onPictureOpen = { open ->
                     if (open) focusManager.clearFocus()
-                    state.pictureOpen = open
+                    state.program.pictureOpen = open
                 },
-                onFigure = { state.figure = it },
+                onFigure = { state.program.figure = it },
                 onSchedule = {
                     focusManager.clearFocus()
-                    state.openSchedule(state.schedule)
+                    state.openSchedule(state.program.schedule)
                 },
-                onMove = state::moveItem,
+                onMove = state.program::moveItem,
                 onAddItem = {
                     focusManager.clearFocus()
                     state.openPicker()
@@ -106,7 +106,7 @@ internal fun ProgramPages(
                     focusManager.clearFocus()
                     onCreate()
                 },
-                notifyDuring = state.notifyDuring,
+                notifyDuring = state.program.notifyDuring,
                 notifications = shownNotifications,
                 notificationsEnabled = notificationsEnabled,
                 onNotifyDuring = onNotifyDuring,
@@ -119,17 +119,17 @@ internal fun ProgramPages(
             if (program != null) {
                 val unknownName = stringResource(Res.string.unknown_exercise)
                 val editState = EditProgramState(
-                    name = state.name,
-                    color = state.color,
+                    name = state.program.name,
+                    color = state.program.color,
                     move = programFigure(
                         null,
-                        state.items.map { draft ->
+                        state.program.items.map { draft ->
                             library.display(draft.exerciseId, localeLanguage, unknownName)
                                 .let { figureMove(it.move) }
                         },
                         whenEmpty = FigureMove.PRESS,
                     ),
-                    items = state.items.map { draft ->
+                    items = state.program.items.map { draft ->
                         val entry = library.display(draft.exerciseId, localeLanguage, unknownName)
                         ReorderItem(
                             id = draft.exerciseId,
@@ -138,27 +138,27 @@ internal fun ProgramPages(
                         )
                     },
                     colorSheet = state.colorSheet,
-                    notifyDuring = state.notifyDuring,
-                    figure = state.figure,
-                    pictureOpen = state.pictureOpen,
+                    notifyDuring = state.program.notifyDuring,
+                    figure = state.program.figure,
+                    pictureOpen = state.program.pictureOpen,
                 )
                 EditProgramScreen(
                     state = editState,
                     backTitle = program.name,
                     onBack = state::back,
-                    onName = { state.name = it },
-                    onColor = { state.color = it },
+                    onName = { state.program.name = it },
+                    onColor = { state.program.color = it },
                     onColorSheet = { open ->
                         if (open) focusManager.clearFocus()
                         state.colorSheet = open
                     },
                     onPictureOpen = { open ->
                         if (open) focusManager.clearFocus()
-                        state.pictureOpen = open
+                        state.program.pictureOpen = open
                     },
-                    onFigure = { state.figure = it },
-                    onMove = state::moveItem,
-                    onRemove = state::removeItem,
+                    onFigure = { state.program.figure = it },
+                    onMove = state.program::moveItem,
+                    onRemove = state.program::removeItem,
                     onAddItem = {
                         focusManager.clearFocus()
                         state.openPicker()
@@ -217,13 +217,13 @@ internal fun ProgramPages(
             if (state.scheduleForProgram) {
                 if (program != null) {
                     ScheduleScreen(
-                        draft = state.scheduleEdit,
-                        sheet = state.scheduleSheet,
+                        draft = state.scheduleEdit.draft,
+                        sheet = state.scheduleEdit.sheet,
                         backTitle = program.name,
                         programName = program.name,
                         onBack = state::back,
                         onDraft = onChangeScheduleDraft,
-                        onSheet = { state.scheduleSheet = it },
+                        onSheet = { state.scheduleEdit.sheet = it },
                         showNotificationsNote =
                             !shownNotifications.workoutRemindersOn ||
                                 !notificationsEnabled,
@@ -238,13 +238,13 @@ internal fun ProgramPages(
                 }
             } else {
                 ScheduleScreen(
-                    draft = state.scheduleEdit,
-                    sheet = state.scheduleSheet,
+                    draft = state.scheduleEdit.draft,
+                    sheet = state.scheduleEdit.sheet,
                     backTitle = stringResource(Res.string.new_program),
-                    programName = state.name,
+                    programName = state.program.name,
                     onBack = state::back,
                     onDraft = onChangeScheduleDraft,
-                    onSheet = { state.scheduleSheet = it },
+                    onSheet = { state.scheduleEdit.sheet = it },
                     showNotificationsNote =
                         !shownNotifications.workoutRemindersOn ||
                             !notificationsEnabled,

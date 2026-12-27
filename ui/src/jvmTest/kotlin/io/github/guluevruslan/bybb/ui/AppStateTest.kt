@@ -49,16 +49,16 @@ class AppStateTest {
     @Test
     fun openNewProgramPushesScreenWithEmptyDraft() {
         val state = AppState()
-        state.name = "Old"
-        state.color = ProgramColor.MAIN[2]
+        state.program.name = "Old"
+        state.program.color = ProgramColor.MAIN[2]
         state.colorSheet = true
 
         state.openNewProgram()
 
         assertEquals(AppScreen.NewProgram, state.screen)
         assertTrue(state.canGoBack)
-        assertEquals("", state.name)
-        assertEquals(ProgramColor.MAIN.first(), state.color)
+        assertEquals("", state.program.name)
+        assertEquals(ProgramColor.MAIN.first(), state.program.color)
         assertFalse(state.colorSheet)
     }
 
@@ -66,16 +66,16 @@ class AppStateTest {
     fun everyOpenStartsWithAnEmptyDraft() {
         val state = AppState()
         state.openNewProgram()
-        state.name = "Legs"
-        state.color = ProgramColor.MAIN[3]
+        state.program.name = "Legs"
+        state.program.color = ProgramColor.MAIN[3]
         state.back()
         assertEquals(AppScreen.Home, state.screen)
 
         state.openNewProgram()
 
         assertEquals(AppScreen.NewProgram, state.screen)
-        assertEquals("", state.name)
-        assertEquals(ProgramColor.MAIN.first(), state.color)
+        assertEquals("", state.program.name)
+        assertEquals(ProgramColor.MAIN.first(), state.program.color)
         assertFalse(state.colorSheet)
     }
 
@@ -102,14 +102,14 @@ class AppStateTest {
     fun openNewProgramTwiceKeepsOneFormAndDraftId() {
         val state = AppState()
         state.openNewProgram()
-        val draftId = state.draftId
-        state.name = "Ноги"
+        val draftId = state.program.id
+        state.program.name = "Ноги"
 
         state.openNewProgram()
 
         assertEquals(AppScreen.NewProgram, state.screen)
-        assertEquals(draftId, state.draftId)
-        assertEquals("Ноги", state.name)
+        assertEquals(draftId, state.program.id)
+        assertEquals("Ноги", state.program.name)
         state.back()
         assertEquals(AppScreen.Home, state.screen)
     }
@@ -118,11 +118,11 @@ class AppStateTest {
     fun finishNewProgramClosesOnlyItsOwnDraft() {
         val state = AppState()
         state.openNewProgram()
-        val firstDraftId = state.draftId
+        val firstDraftId = state.program.id
         state.back()
 
         state.openNewProgram()
-        val secondDraftId = state.draftId
+        val secondDraftId = state.program.id
         assertTrue(secondDraftId != firstDraftId)
         state.colorSheet = true
 
@@ -153,11 +153,11 @@ class AppStateTest {
     fun saverKeepsDraftId() {
         val state = AppState()
         state.openNewProgram()
-        val draftId = state.draftId
+        val draftId = state.program.id
 
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
 
-        assertEquals(draftId, restored.draftId)
+        assertEquals(draftId, restored.program.id)
         restored.finishNewProgram(draftId, "p1")
         assertEquals(AppScreen.Program, restored.screen)
         assertEquals("p1", restored.programId)
@@ -169,8 +169,8 @@ class AppStateTest {
     fun saverKeepsScreenDraftAndColorSheet() {
         val state = AppState()
         state.openNewProgram()
-        state.name = "Ноги"
-        state.color = ProgramColor.MAIN[4]
+        state.program.name = "Ноги"
+        state.program.color = ProgramColor.MAIN[4]
         state.colorSheet = true
 
         val saved = save(state)
@@ -178,8 +178,8 @@ class AppStateTest {
 
         assertEquals(AppScreen.NewProgram, restored.screen)
         assertTrue(restored.canGoBack)
-        assertEquals("Ноги", restored.name)
-        assertEquals(ProgramColor.MAIN[4], restored.color)
+        assertEquals("Ноги", restored.program.name)
+        assertEquals(ProgramColor.MAIN[4], restored.program.color)
         assertTrue(restored.colorSheet)
 
         restored.back()
@@ -193,35 +193,35 @@ class AppStateTest {
     fun saverKeepsFigureAndOpenPictureSheet() {
         val state = AppState()
         state.openNewProgram()
-        state.name = "Ноги"
-        state.figure = "curl"
-        state.pictureOpen = true
+        state.program.name = "Ноги"
+        state.program.figure = "curl"
+        state.program.pictureOpen = true
 
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
 
         assertEquals(AppScreen.NewProgram, restored.screen)
-        assertEquals("curl", restored.figure)
-        assertTrue(restored.pictureOpen)
+        assertEquals("curl", restored.program.figure)
+        assertTrue(restored.program.pictureOpen)
 
         restored.back()
         assertEquals(AppScreen.NewProgram, restored.screen)
-        assertFalse(restored.pictureOpen)
-        assertEquals("curl", restored.figure)
+        assertFalse(restored.program.pictureOpen)
+        assertEquals("curl", restored.program.figure)
 
         restored.back()
         assertEquals(AppScreen.Home, restored.screen)
-        assertNull(restored.figure)
-        assertFalse(restored.pictureOpen)
+        assertNull(restored.program.figure)
+        assertFalse(restored.program.pictureOpen)
     }
 
     @Test
     fun figureChoiceBelongsToTheDraftAndUnknownKeyIsKept() {
         val state = AppState()
         state.openNewProgram()
-        state.figure = "curl"
+        state.program.figure = "curl"
         state.back()
         state.openNewProgram()
-        assertNull(state.figure)
+        assertNull(state.program.figure)
 
         state.back()
         state.openProgram("p1")
@@ -232,16 +232,16 @@ class AppStateTest {
             figure = "future_move",
         )
         assertEquals(AppScreen.EditProgram, state.screen)
-        assertEquals("future_move", state.figure)
-        assertFalse(state.pictureOpen)
-        state.pictureOpen = true
+        assertEquals("future_move", state.program.figure)
+        assertFalse(state.program.pictureOpen)
+        state.program.pictureOpen = true
         state.back()
         assertEquals(AppScreen.EditProgram, state.screen)
-        assertFalse(state.pictureOpen)
-        assertEquals("future_move", state.figure)
+        assertFalse(state.program.pictureOpen)
+        assertEquals("future_move", state.program.figure)
         state.back()
         assertEquals(AppScreen.Program, state.screen)
-        assertNull(state.figure)
+        assertNull(state.program.figure)
     }
 
     @Test
@@ -250,8 +250,8 @@ class AppStateTest {
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
         assertEquals(AppScreen.Home, restored.screen)
         assertFalse(restored.canGoBack)
-        assertEquals("", restored.name)
-        assertEquals(ProgramColor.MAIN.first(), restored.color)
+        assertEquals("", restored.program.name)
+        assertEquals(ProgramColor.MAIN.first(), restored.program.color)
         assertFalse(restored.colorSheet)
     }
 
@@ -306,9 +306,9 @@ class AppStateTest {
         state.toggle(entry("row"))
         assertEquals(ItemDraft(exerciseId = "row", kind = ItemKind.WEIGHT), state.itemSheet.draft)
         assertTrue(state.itemSheet.isNew)
-        assertTrue(state.items.isEmpty())
+        assertTrue(state.program.items.isEmpty())
         state.saveSheet()
-        assertEquals(listOf("row"), state.items.map { it.exerciseId })
+        assertEquals(listOf("row"), state.program.items.map { it.exerciseId })
         assertNull(state.itemSheet.draft)
 
         state.toggle(entry("plank"))
@@ -320,18 +320,18 @@ class AppStateTest {
         state.toggle(entry("pullup"))
         assertEquals(ItemKind.REPS, state.itemSheet.draft?.kind)
         state.saveSheet()
-        assertEquals(listOf("row", "plank", "yoga", "pullup"), state.items.map { it.exerciseId })
+        assertEquals(listOf("row", "plank", "yoga", "pullup"), state.program.items.map { it.exerciseId })
 
         // A chosen exercise is removed at once, without a sheet.
         state.toggle(entry("plank"))
-        assertEquals(listOf("row", "yoga", "pullup"), state.items.map { it.exerciseId })
+        assertEquals(listOf("row", "yoga", "pullup"), state.program.items.map { it.exerciseId })
         assertNull(state.itemSheet.draft)
 
         // Adding it again opens a new sheet that is not saved yet.
         state.toggle(entry("plank"))
         assertNotNull(state.itemSheet.draft)
         assertTrue(state.itemSheet.isNew)
-        assertEquals(listOf("row", "yoga", "pullup"), state.items.map { it.exerciseId })
+        assertEquals(listOf("row", "yoga", "pullup"), state.program.items.map { it.exerciseId })
     }
 
     @Test
@@ -366,12 +366,12 @@ class AppStateTest {
         assertEquals(changed, state.itemSheet.draft)
 
         state.saveSheet()
-        assertEquals(listOf(changed), state.items)
+        assertEquals(listOf(changed), state.program.items)
         assertNull(state.itemSheet.draft)
 
         // A second save does nothing.
         state.saveSheet()
-        assertEquals(listOf(changed), state.items)
+        assertEquals(listOf(changed), state.program.items)
     }
 
     @Test
@@ -387,7 +387,7 @@ class AppStateTest {
         state.saveSheet()
 
         assertEquals(draft, state.itemSheet.draft)
-        assertTrue(state.items.isEmpty())
+        assertTrue(state.program.items.isEmpty())
     }
 
     @Test
@@ -401,15 +401,15 @@ class AppStateTest {
         state.saveSheet()
         state.toggle(entry("yoga"))
         state.saveSheet()
-        assertEquals(listOf("row", "squat", "yoga"), state.items.map { it.exerciseId })
+        assertEquals(listOf("row", "squat", "yoga"), state.program.items.map { it.exerciseId })
 
         state.openItem("squat")
         state.itemSheet.change(state.itemSheet.draft!!.restBy(10))
         state.saveSheet()
 
-        assertEquals(listOf("row", "squat", "yoga"), state.items.map { it.exerciseId })
-        assertEquals(100, state.items[1].restSeconds)
-        assertNull(state.items[1].ownStep)
+        assertEquals(listOf("row", "squat", "yoga"), state.program.items.map { it.exerciseId })
+        assertEquals(100, state.program.items[1].restSeconds)
+        assertNull(state.program.items[1].ownStep)
     }
 
     @Test
@@ -426,11 +426,11 @@ class AppStateTest {
         state.openItem("squat")
         state.removeSheetItem()
         assertNull(state.itemSheet.draft)
-        assertEquals(listOf("row", "yoga"), state.items.map { it.exerciseId })
+        assertEquals(listOf("row", "yoga"), state.program.items.map { it.exerciseId })
 
         // No open sheet: nothing happens.
         state.removeSheetItem()
-        assertEquals(listOf("row", "yoga"), state.items.map { it.exerciseId })
+        assertEquals(listOf("row", "yoga"), state.program.items.map { it.exerciseId })
     }
 
     @Test
@@ -468,12 +468,12 @@ class AppStateTest {
         state.saveSheet()
         state.back()
         assertEquals(AppScreen.NewProgram, state.screen)
-        assertEquals(listOf("row"), state.items.map { it.exerciseId })
+        assertEquals(listOf("row"), state.program.items.map { it.exerciseId })
 
         // Going home keeps the draft until the next form is opened.
         state.back()
         state.openNewProgram()
-        assertTrue(state.items.isEmpty())
+        assertTrue(state.program.items.isEmpty())
         assertNull(state.itemSheet.draft)
         assertEquals("", state.query)
         assertEquals(CatalogSection.EXERCISE, state.section)
@@ -482,17 +482,17 @@ class AppStateTest {
         state.toggle(entry("squat"))
         state.saveSheet()
         state.toggle(entry("yoga"))
-        val wrongDraft = state.draftId - 1
+        val wrongDraft = state.program.id - 1
         state.finishNewProgram(wrongDraft, "p1")
         assertEquals(AppScreen.NewProgram, state.screen)
-        assertEquals(listOf("squat"), state.items.map { it.exerciseId })
+        assertEquals(listOf("squat"), state.program.items.map { it.exerciseId })
         assertEquals("yoga", state.itemSheet.draft?.exerciseId)
         assertNull(state.programId)
 
-        state.finishNewProgram(state.draftId, "p1")
+        state.finishNewProgram(state.program.id, "p1")
         assertEquals(AppScreen.Program, state.screen)
         assertEquals("p1", state.programId)
-        assertTrue(state.items.isEmpty())
+        assertTrue(state.program.items.isEmpty())
         assertNull(state.itemSheet.draft)
 
         state.back()
@@ -504,7 +504,7 @@ class AppStateTest {
     fun saverKeepsItemsSheetAndQuery() {
         val state = AppState()
         state.openNewProgram()
-        state.name = "Ноги"
+        state.program.name = "Ноги"
         state.openPicker()
         state.query = "жим, \"test\""
         state.group = PickerGroup.LEGS
@@ -520,20 +520,20 @@ class AppStateTest {
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
 
         assertEquals(AppScreen.Picker, restored.screen)
-        assertEquals("Ноги", restored.name)
+        assertEquals("Ноги", restored.program.name)
         assertEquals("жим, \"test\"", restored.query)
         assertEquals(CatalogSection.EXERCISE, restored.section)
         assertEquals(PickerGroup.LEGS, restored.group)
-        assertEquals(listOf("row", "squat"), restored.items.map { it.exerciseId })
-        assertEquals("1,5", restored.items[0].ownStep)
-        assertNull(restored.items[1].ownStep)
+        assertEquals(listOf("row", "squat"), restored.program.items.map { it.exerciseId })
+        assertEquals("1,5", restored.program.items[0].ownStep)
+        assertNull(restored.program.items[1].ownStep)
         assertEquals(ItemDraft(exerciseId = "row", kind = ItemKind.WEIGHT, ownStep = "1,"), restored.itemSheet.draft)
         assertFalse(restored.itemSheet.isNew)
 
         restored.back()
         assertNull(restored.itemSheet.draft)
         assertEquals(AppScreen.Picker, restored.screen)
-        assertEquals(listOf("row", "squat"), restored.items.map { it.exerciseId })
+        assertEquals(listOf("row", "squat"), restored.program.items.map { it.exerciseId })
         restored.back()
         assertEquals(AppScreen.NewProgram, restored.screen)
     }
@@ -713,7 +713,7 @@ class AppStateTest {
         // Save a valid draft and open it again as an existing item.
         state.itemSheet.open(opened, isNew = true)
         state.saveSheet()
-        assertEquals(listOf("row"), state.items.map { it.exerciseId })
+        assertEquals(listOf("row"), state.program.items.map { it.exerciseId })
         state.openItem("row")
         assertFalse(state.itemSheet.isNew)
 
@@ -786,26 +786,26 @@ class AppStateTest {
         state.back()
         state.openProgram("p1")
         state.openProgramMenu()
-        val draftIdBefore = state.draftId
+        val draftIdBefore = state.program.id
         state.openEditProgram("Push", ProgramColor.MAIN[2], draft)
         assertEquals(AppScreen.Program, state.screen)
-        assertEquals(draftIdBefore, state.draftId)
+        assertEquals(draftIdBefore, state.program.id)
         state.closeMenu()
 
         state.itemSheet.open(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
         state.openEditProgram("Push", ProgramColor.MAIN[2], draft)
         assertEquals(AppScreen.Program, state.screen)
-        assertEquals(draftIdBefore, state.draftId)
+        assertEquals(draftIdBefore, state.program.id)
         state.back()
         assertNull(state.itemSheet.draft)
 
         state.colorSheet = true
         state.openEditProgram("Push", ProgramColor.MAIN[2], draft)
         assertEquals(AppScreen.EditProgram, state.screen)
-        assertTrue(state.draftId != draftIdBefore)
-        assertEquals("Push", state.name)
-        assertEquals(ProgramColor.MAIN[2], state.color)
-        assertEquals(draft, state.items)
+        assertTrue(state.program.id != draftIdBefore)
+        assertEquals("Push", state.program.name)
+        assertEquals(ProgramColor.MAIN[2], state.program.color)
+        assertEquals(draft, state.program.items)
         assertFalse(state.colorSheet)
         assertEquals("p1", state.programId)
     }
@@ -824,16 +824,16 @@ class AppStateTest {
             ),
         )
 
-        state.moveItem(0, 2)
-        assertEquals(listOf("squat", "plank", "row"), state.items.map { it.exerciseId })
+        state.program.moveItem(0, 2)
+        assertEquals(listOf("squat", "plank", "row"), state.program.items.map { it.exerciseId })
 
-        state.moveItem(1, 1)
-        assertEquals(listOf("squat", "plank", "row"), state.items.map { it.exerciseId })
+        state.program.moveItem(1, 1)
+        assertEquals(listOf("squat", "plank", "row"), state.program.items.map { it.exerciseId })
 
-        state.removeItem("plank")
-        assertEquals(listOf("squat", "row"), state.items.map { it.exerciseId })
-        state.removeItem("missing")
-        assertEquals(listOf("squat", "row"), state.items.map { it.exerciseId })
+        state.program.removeItem("plank")
+        assertEquals(listOf("squat", "row"), state.program.items.map { it.exerciseId })
+        state.program.removeItem("missing")
+        assertEquals(listOf("squat", "row"), state.program.items.map { it.exerciseId })
     }
 
     @Test
@@ -841,12 +841,12 @@ class AppStateTest {
         val state = AppState()
         state.openProgram("p1")
         state.openEditProgram("Push", ProgramColor.MAIN[1], listOf(ItemDraft("row", ItemKind.WEIGHT)))
-        val firstDraftId = state.draftId
+        val firstDraftId = state.program.id
         state.back()
         assertEquals(AppScreen.Program, state.screen)
 
         state.openEditProgram("Push", ProgramColor.MAIN[1], listOf(ItemDraft("row", ItemKind.WEIGHT)))
-        val secondDraftId = state.draftId
+        val secondDraftId = state.program.id
         assertTrue(secondDraftId != firstDraftId)
         state.colorSheet = true
 
@@ -858,7 +858,7 @@ class AppStateTest {
         assertEquals(AppScreen.Program, state.screen)
         assertFalse(state.colorSheet)
         assertEquals("p1", state.programId)
-        assertTrue(state.items.isEmpty())
+        assertTrue(state.program.items.isEmpty())
 
         // On Program any completion is ignored.
         state.finishEditProgram(secondDraftId)
@@ -875,19 +875,19 @@ class AppStateTest {
             ProgramColor.MAIN[2],
             listOf(ItemDraft("row", ItemKind.WEIGHT), ItemDraft("squat", ItemKind.WEIGHT)),
         )
-        state.name = "Changed"
+        state.program.name = "Changed"
 
         state.colorSheet = true
         state.back()
         assertEquals(AppScreen.EditProgram, state.screen)
         assertFalse(state.colorSheet)
-        assertEquals("Changed", state.name)
+        assertEquals("Changed", state.program.name)
 
         state.back()
         assertEquals(AppScreen.Program, state.screen)
         assertEquals("p1", state.programId)
-        assertTrue(state.items.isEmpty())
-        assertEquals("", state.name)
+        assertTrue(state.program.items.isEmpty())
+        assertEquals("", state.program.name)
         assertNull(state.itemSheet.draft)
         assertFalse(state.colorSheet)
 
@@ -917,13 +917,13 @@ class AppStateTest {
         state.toggle(entry("squat"))
         assertEquals("squat", state.itemSheet.draft?.exerciseId)
         state.saveSheet()
-        assertEquals(listOf("row", "squat"), state.items.map { it.exerciseId })
+        assertEquals(listOf("row", "squat"), state.program.items.map { it.exerciseId })
         state.toggle(entry("row"))
-        assertEquals(listOf("squat"), state.items.map { it.exerciseId })
+        assertEquals(listOf("squat"), state.program.items.map { it.exerciseId })
 
         state.back()
         assertEquals(AppScreen.EditProgram, state.screen)
-        assertEquals(listOf("squat"), state.items.map { it.exerciseId })
+        assertEquals(listOf("squat"), state.program.items.map { it.exerciseId })
         state.back()
         assertEquals(AppScreen.Program, state.screen)
         assertTrue(state.editsProgramDirectly)
@@ -957,7 +957,7 @@ class AppStateTest {
         assertFalse(state.canGoBack)
         assertNull(state.programId)
         assertNull(state.itemSheet.draft)
-        assertTrue(state.items.isEmpty())
+        assertTrue(state.program.items.isEmpty())
         assertFalse(state.pickerForProgram)
         assertFalse(state.editsProgramDirectly)
     }
@@ -971,18 +971,18 @@ class AppStateTest {
             ProgramColor.MAIN[2],
             listOf(ItemDraft("row", ItemKind.WEIGHT), ItemDraft("plank", ItemKind.TIMED)),
         )
-        val draftId = state.draftId
+        val draftId = state.program.id
         state.colorSheet = true
 
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
 
         assertEquals(AppScreen.EditProgram, restored.screen)
         assertEquals("p1", restored.programId)
-        assertEquals(draftId, restored.draftId)
-        assertEquals("Ноги", restored.name)
-        assertEquals(ProgramColor.MAIN[2], restored.color)
+        assertEquals(draftId, restored.program.id)
+        assertEquals("Ноги", restored.program.name)
+        assertEquals(ProgramColor.MAIN[2], restored.program.color)
         assertTrue(restored.colorSheet)
-        assertEquals(listOf("row", "plank"), restored.items.map { it.exerciseId })
+        assertEquals(listOf("row", "plank"), restored.program.items.map { it.exerciseId })
         assertFalse(restored.pickerForProgram)
         assertFalse(restored.editsProgramDirectly)
 
@@ -1005,8 +1005,8 @@ class AppStateTest {
 
         assertEquals(AppScreen.Picker, restored.screen)
         assertEquals("p1", restored.programId)
-        assertEquals("Ноги", restored.name)
-        assertEquals(listOf("row"), restored.items.map { it.exerciseId })
+        assertEquals("Ноги", restored.program.name)
+        assertEquals(listOf("row"), restored.program.items.map { it.exerciseId })
         assertEquals("squat", restored.itemSheet.draft?.exerciseId)
         assertEquals("1,5", restored.itemSheet.draft?.ownStep)
         assertFalse(restored.pickerForProgram)
@@ -1046,20 +1046,20 @@ class AppStateTest {
         )
         state.openProgram("p1")
         state.openSchedule(editDraft)
-        state.schedule = formDraft
-        state.scheduleSheet = ScheduleSheetState.time(DayOfWeek.WEDNESDAY)
+        state.program.schedule = formDraft
+        state.scheduleEdit.sheet = ScheduleSheetState.time(DayOfWeek.WEDNESDAY)
 
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
 
         assertEquals(AppScreen.Schedule, restored.screen)
         assertTrue(restored.scheduleForProgram)
         assertEquals("p1", restored.programId)
-        assertEquals(formDraft, restored.schedule)
-        assertEquals(editDraft, restored.scheduleEdit)
-        assertEquals(ScheduleSheetState.time(DayOfWeek.WEDNESDAY), restored.scheduleSheet)
+        assertEquals(formDraft, restored.program.schedule)
+        assertEquals(editDraft, restored.scheduleEdit.draft)
+        assertEquals(ScheduleSheetState.time(DayOfWeek.WEDNESDAY), restored.scheduleEdit.sheet)
 
-        restored.scheduleSheet = ScheduleSheetState.None
-        restored.finishSchedule(restored.scheduleId)
+        restored.scheduleEdit.sheet = ScheduleSheetState.None
+        restored.finishSchedule(restored.scheduleEdit.id)
         assertEquals(AppScreen.Program, restored.screen)
     }
 
@@ -1075,32 +1075,32 @@ class AppStateTest {
         )
         state.openSchedule(formDraft)
         state.saveSchedule()
-        assertEquals(formDraft, state.schedule)
+        assertEquals(formDraft, state.program.schedule)
         assertEquals(AppScreen.NewProgram, state.screen)
 
         state.openSchedule(ScheduleDraft(mode = ScheduleMode.WEEK, days = setOf(DayOfWeek.TUESDAY)))
-        state.scheduleEdit = state.scheduleEdit.withReminder(ReminderChoice.AT)
-        state.scheduleSheet = ScheduleSheetState(ScheduleSheet.AT)
+        state.scheduleEdit.draft = state.scheduleEdit.draft.withReminder(ReminderChoice.AT)
+        state.scheduleEdit.sheet = ScheduleSheetState(ScheduleSheet.AT)
 
         state.back()
         assertEquals(AppScreen.Schedule, state.screen)
-        assertEquals(ScheduleSheet.NONE, state.scheduleSheet.sheet)
+        assertEquals(ScheduleSheet.NONE, state.scheduleEdit.sheet.sheet)
 
-        state.scheduleSheet = ScheduleSheetState.time(DayOfWeek.MONDAY)
+        state.scheduleEdit.sheet = ScheduleSheetState.time(DayOfWeek.MONDAY)
         state.back()
         assertEquals(AppScreen.Schedule, state.screen)
-        assertEquals(ScheduleSheet.NONE, state.scheduleSheet.sheet)
+        assertEquals(ScheduleSheet.NONE, state.scheduleEdit.sheet.sheet)
 
-        state.scheduleSheet = ScheduleSheetState(ScheduleSheet.LEAD)
+        state.scheduleEdit.sheet = ScheduleSheetState(ScheduleSheet.LEAD)
         state.back()
         assertEquals(AppScreen.Schedule, state.screen)
-        assertEquals(ScheduleSheet.NONE, state.scheduleSheet.sheet)
+        assertEquals(ScheduleSheet.NONE, state.scheduleEdit.sheet.sheet)
 
         state.back()
         assertEquals(AppScreen.NewProgram, state.screen)
-        assertEquals(formDraft, state.schedule)
-        assertEquals(ScheduleDraft(), state.scheduleEdit)
-        assertEquals(ScheduleSheet.NONE, state.scheduleSheet.sheet)
+        assertEquals(formDraft, state.program.schedule)
+        assertEquals(ScheduleDraft(), state.scheduleEdit.draft)
+        assertEquals(ScheduleSheet.NONE, state.scheduleEdit.sheet.sheet)
     }
 
     @Test
@@ -1114,28 +1114,28 @@ class AppStateTest {
         state.openProgramMenu()
         state.openSchedule(draft)
         assertEquals(AppScreen.Program, state.screen)
-        assertEquals(0, state.scheduleId)
+        assertEquals(0, state.scheduleEdit.id)
         state.closeMenu()
 
         state.itemSheet.open(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
         state.openSchedule(draft)
         assertEquals(AppScreen.Program, state.screen)
-        assertEquals(0, state.scheduleId)
+        assertEquals(0, state.scheduleEdit.id)
         state.back()
         assertNull(state.itemSheet.draft)
 
-        val draftIdBefore = state.draftId
+        val draftIdBefore = state.program.id
         state.openSchedule(draft)
         assertEquals(AppScreen.Schedule, state.screen)
         assertTrue(state.scheduleForProgram)
-        assertEquals(draft, state.scheduleEdit)
-        assertEquals(1, state.scheduleId)
-        assertEquals(draftIdBefore, state.draftId)
+        assertEquals(draft, state.scheduleEdit.draft)
+        assertEquals(1, state.scheduleEdit.id)
+        assertEquals(draftIdBefore, state.program.id)
 
         // A second call does not push another screen.
         state.openSchedule(ScheduleDraft())
         assertEquals(AppScreen.Schedule, state.screen)
-        assertEquals(draft, state.scheduleEdit)
+        assertEquals(draft, state.scheduleEdit.draft)
         state.back()
         assertEquals(AppScreen.Program, state.screen)
 
@@ -1155,13 +1155,13 @@ class AppStateTest {
 
         // The form opens the schedule without changing draftId.
         state.openNewProgram()
-        val formDraftId = state.draftId
+        val formDraftId = state.program.id
         val formDraft = ScheduleDraft(mode = ScheduleMode.EVERY, everyDays = 4)
         state.openSchedule(formDraft)
         assertEquals(AppScreen.Schedule, state.screen)
         assertFalse(state.scheduleForProgram)
-        assertEquals(formDraftId, state.draftId)
-        assertEquals(formDraft, state.scheduleEdit)
+        assertEquals(formDraftId, state.program.id)
+        assertEquals(formDraft, state.scheduleEdit.draft)
         state.back()
         assertEquals(AppScreen.NewProgram, state.screen)
         assertFalse(state.scheduleForProgram)
@@ -1174,23 +1174,23 @@ class AppStateTest {
         state.openSchedule(ScheduleDraft(mode = ScheduleMode.WEEK))
         state.saveSchedule()
         assertEquals(AppScreen.Schedule, state.screen)
-        assertEquals(ScheduleDraft(), state.schedule)
+        assertEquals(ScheduleDraft(), state.program.schedule)
 
         val valid = ScheduleDraft(mode = ScheduleMode.EVERY, everyDays = 3, timed = true, minutes = 600)
-        state.scheduleEdit = valid
+        state.scheduleEdit.draft = valid
         state.saveSchedule()
         assertEquals(AppScreen.NewProgram, state.screen)
-        assertEquals(valid, state.schedule)
+        assertEquals(valid, state.program.schedule)
 
         // On the program schedule saveSchedule does nothing.
         state.back()
         state.openProgram("p1")
         state.openSchedule(ScheduleDraft(mode = ScheduleMode.EVERY, everyDays = 2))
-        val programDraft = state.scheduleEdit
+        val programDraft = state.scheduleEdit.draft
         state.saveSchedule()
         assertEquals(AppScreen.Schedule, state.screen)
-        assertEquals(programDraft, state.scheduleEdit)
-        assertEquals(valid, state.schedule)
+        assertEquals(programDraft, state.scheduleEdit.draft)
+        assertEquals(valid, state.program.schedule)
     }
 
     @Test
@@ -1198,22 +1198,22 @@ class AppStateTest {
         val state = AppState()
         state.openProgram("p1")
         state.openSchedule(ScheduleDraft(mode = ScheduleMode.EVERY))
-        val first = state.scheduleId
+        val first = state.scheduleEdit.id
         state.back()
         assertEquals(AppScreen.Program, state.screen)
 
         state.openSchedule(ScheduleDraft(mode = ScheduleMode.EVERY))
-        val second = state.scheduleId
+        val second = state.scheduleEdit.id
         assertTrue(second != first)
-        state.scheduleSheet = ScheduleSheetState(ScheduleSheet.LEAD)
+        state.scheduleEdit.sheet = ScheduleSheetState(ScheduleSheet.LEAD)
         state.finishSchedule(first)
         assertEquals(AppScreen.Schedule, state.screen)
-        assertEquals(ScheduleSheet.LEAD, state.scheduleSheet.sheet)
+        assertEquals(ScheduleSheet.LEAD, state.scheduleEdit.sheet.sheet)
 
         state.finishSchedule(second)
         assertEquals(AppScreen.Program, state.screen)
-        assertEquals(ScheduleSheet.NONE, state.scheduleSheet.sheet)
-        assertEquals(ScheduleDraft(), state.scheduleEdit)
+        assertEquals(ScheduleSheet.NONE, state.scheduleEdit.sheet.sheet)
+        assertEquals(ScheduleDraft(), state.scheduleEdit.draft)
 
         // On Program any completion is ignored.
         state.finishSchedule(second)
@@ -1223,7 +1223,7 @@ class AppStateTest {
         state.back()
         state.openNewProgram()
         state.openSchedule(ScheduleDraft())
-        state.finishSchedule(state.scheduleId)
+        state.finishSchedule(state.scheduleEdit.id)
         assertEquals(AppScreen.Schedule, state.screen)
     }
 
@@ -1233,15 +1233,15 @@ class AppStateTest {
         state.openNewProgram()
         state.openSchedule(ScheduleDraft(mode = ScheduleMode.EVERY, everyDays = 3))
         state.saveSchedule()
-        state.scheduleSheet = ScheduleSheetState(ScheduleSheet.AT)
-        assertEquals(ScheduleMode.EVERY, state.schedule.mode)
+        state.scheduleEdit.sheet = ScheduleSheetState(ScheduleSheet.AT)
+        assertEquals(ScheduleMode.EVERY, state.program.schedule.mode)
         state.back()
 
         state.openNewProgram()
 
-        assertEquals(ScheduleDraft(), state.schedule)
-        assertEquals(ScheduleDraft(), state.scheduleEdit)
-        assertEquals(ScheduleSheet.NONE, state.scheduleSheet.sheet)
+        assertEquals(ScheduleDraft(), state.program.schedule)
+        assertEquals(ScheduleDraft(), state.scheduleEdit.draft)
+        assertEquals(ScheduleSheet.NONE, state.scheduleEdit.sheet.sheet)
     }
 
     @Test
@@ -1249,27 +1249,27 @@ class AppStateTest {
         val state = AppState()
         state.openProgram("p1")
         state.openSchedule(ScheduleDraft(mode = ScheduleMode.EVERY, everyDays = 2))
-        state.schedule = ScheduleDraft(mode = ScheduleMode.EVERY, everyDays = 5)
+        state.program.schedule = ScheduleDraft(mode = ScheduleMode.EVERY, everyDays = 5)
 
         state.leaveProgram("p1")
 
         assertEquals(AppScreen.Home, state.screen)
-        assertEquals(ScheduleDraft(), state.schedule)
-        assertEquals(ScheduleDraft(), state.scheduleEdit)
-        assertEquals(ScheduleSheet.NONE, state.scheduleSheet.sheet)
+        assertEquals(ScheduleDraft(), state.program.schedule)
+        assertEquals(ScheduleDraft(), state.scheduleEdit.draft)
+        assertEquals(ScheduleSheet.NONE, state.scheduleEdit.sheet.sheet)
 
         state.openNewProgram()
         state.openSchedule(ScheduleDraft(mode = ScheduleMode.EVERY, everyDays = 3))
         state.saveSchedule()
-        assertEquals(ScheduleMode.EVERY, state.schedule.mode)
-        state.scheduleSheet = ScheduleSheetState(ScheduleSheet.AT)
+        assertEquals(ScheduleMode.EVERY, state.program.schedule.mode)
+        state.scheduleEdit.sheet = ScheduleSheetState(ScheduleSheet.AT)
 
-        state.finishNewProgram(state.draftId, "p2")
+        state.finishNewProgram(state.program.id, "p2")
 
         assertEquals(AppScreen.Program, state.screen)
-        assertEquals(ScheduleDraft(), state.schedule)
-        assertEquals(ScheduleDraft(), state.scheduleEdit)
-        assertEquals(ScheduleSheet.NONE, state.scheduleSheet.sheet)
+        assertEquals(ScheduleDraft(), state.program.schedule)
+        assertEquals(ScheduleDraft(), state.scheduleEdit.draft)
+        assertEquals(ScheduleSheet.NONE, state.scheduleEdit.sheet.sheet)
     }
 
     @Test
@@ -1483,7 +1483,7 @@ class AppStateTest {
         state.saveSheet()
         assertFalse(state.itemSheet.restOpen)
         assertNull(state.itemSheet.draft)
-        assertEquals(125, state.items.single().restSeconds)
+        assertEquals(125, state.program.items.single().restSeconds)
 
         // Reopening or replacing the sheet resets the wheels.
         state.openItem("row")
@@ -1516,7 +1516,7 @@ class AppStateTest {
         assertEquals(AppScreen.NewProgram, state.screen)
         state.itemSheet.open(draft, isNew = false)
         state.itemSheet.openRest()
-        state.finishNewProgram(state.draftId, "p1")
+        state.finishNewProgram(state.program.id, "p1")
         assertFalse(state.itemSheet.restOpen)
         assertNull(state.itemSheet.draft)
 
@@ -1719,7 +1719,7 @@ class AppStateTest {
         assertEquals(CatalogSection.EXERCISE, state.section)
         assertEquals(ItemDraft("own:plank", ItemKind.TIMED), state.itemSheet.draft)
         state.saveSheet()
-        assertEquals(listOf("own:plank"), state.items.map { it.exerciseId })
+        assertEquals(listOf("own:plank"), state.program.items.map { it.exerciseId })
 
         // Edit program picker.
         state.back()
@@ -1736,7 +1736,7 @@ class AppStateTest {
         assertFalse(state.editsProgramDirectly)
         assertEquals(ItemDraft("own:dist", ItemKind.TIMED), state.itemSheet.draft)
         state.saveSheet()
-        assertEquals(listOf("row", "own:dist"), state.items.map { it.exerciseId })
+        assertEquals(listOf("row", "own:dist"), state.program.items.map { it.exerciseId })
 
         // Program picker.
         state.back()
@@ -1757,7 +1757,7 @@ class AppStateTest {
         assertTrue(state.editsProgramDirectly)
         assertEquals(ItemDraft("own:press", ItemKind.WEIGHT), state.itemSheet.draft)
         state.saveSheet()
-        assertEquals(listOf("own:press"), state.items.map { it.exerciseId })
+        assertEquals(listOf("own:press"), state.program.items.map { it.exerciseId })
     }
 
     @Test
@@ -1864,8 +1864,8 @@ class AppStateTest {
     fun openWorkoutResetsProgramAndPickerState() {
         val state = AppState()
         state.openNewProgram()
-        state.name = "Ноги"
-        state.color = ProgramColor.MAIN[2]
+        state.program.name = "Ноги"
+        state.program.color = ProgramColor.MAIN[2]
         state.colorSheet = true
         state.openPicker()
         state.query = "присед"
@@ -1889,9 +1889,9 @@ class AppStateTest {
         assertFalse(state.itemSheet.isNew)
         assertFalse(state.itemSheet.restOpen)
         assertFalse(state.colorSheet)
-        assertTrue(state.items.isEmpty())
-        assertEquals("", state.name)
-        assertEquals(ProgramColor.MAIN.first(), state.color)
+        assertTrue(state.program.items.isEmpty())
+        assertEquals("", state.program.name)
+        assertEquals(ProgramColor.MAIN.first(), state.program.color)
         assertEquals("", state.query)
         assertEquals(CatalogSection.EXERCISE, state.section)
         assertEquals(PickerGroup.ALL, state.group)
@@ -2445,7 +2445,7 @@ class AppStateTest {
         )
 
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
-        val draft = restored.items.single()
+        val draft = restored.program.items.single()
         assertEquals("missing-a", draft.exerciseId)
         assertEquals(
             listOf(stored),
