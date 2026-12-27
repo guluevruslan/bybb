@@ -38,18 +38,12 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
-import io.github.guluevruslan.bybb.core.body.BodyMetric
-import io.github.guluevruslan.bybb.core.body.BodyPart
 import io.github.guluevruslan.bybb.core.body.BodyProfile
 import io.github.guluevruslan.bybb.core.body.BodyRecord
-import io.github.guluevruslan.bybb.core.body.cleanBirthDate
-import io.github.guluevruslan.bybb.core.body.isValidHeight
-import io.github.guluevruslan.bybb.core.body.parseBirthDate
 import io.github.guluevruslan.bybb.core.catalog.Equipment
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.catalog.ExerciseGuides
@@ -106,35 +100,13 @@ import io.github.guluevruslan.bybb.ui.card.ExerciseCardScreen
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
 import io.github.guluevruslan.bybb.ui.body.BodyActions
 import io.github.guluevruslan.bybb.ui.body.BodyController
-import io.github.guluevruslan.bybb.ui.body.BodyEntryAskSheet
-import io.github.guluevruslan.bybb.ui.body.BodyEntryDraft
-import io.github.guluevruslan.bybb.ui.body.BodyEntryScreen
-import io.github.guluevruslan.bybb.ui.body.BodyMeasureSheet
 import io.github.guluevruslan.bybb.ui.body.BodyMessages
-import io.github.guluevruslan.bybb.ui.body.BodyMetricScreen
-import io.github.guluevruslan.bybb.ui.body.BodyNumberSheet
-import io.github.guluevruslan.bybb.ui.body.BodyPartScreen
-import io.github.guluevruslan.bybb.ui.body.BodyScreen
-import io.github.guluevruslan.bybb.ui.body.BodySexSheet
-import io.github.guluevruslan.bybb.ui.body.BodySheet
-import io.github.guluevruslan.bybb.ui.body.BodySheetState
+import io.github.guluevruslan.bybb.ui.body.BodyPages
+import io.github.guluevruslan.bybb.ui.body.BodySheets
 import io.github.guluevruslan.bybb.ui.body.NoBodyActions
-import io.github.guluevruslan.bybb.ui.body.bodyEntrySetText
-import io.github.guluevruslan.bybb.ui.body.bodyMarkedDays
-import io.github.guluevruslan.bybb.ui.body.bodyMeasureMarkedDays
-import io.github.guluevruslan.bybb.ui.body.bodyMetricHasRecords
-import io.github.guluevruslan.bybb.ui.body.bodyState
-import io.github.guluevruslan.bybb.ui.body.changeBodyEntryDay
-import io.github.guluevruslan.bybb.ui.body.changeBodyMeasureDay
-import io.github.guluevruslan.bybb.ui.body.cleanHeightText
-import io.github.guluevruslan.bybb.ui.body.newBodyEntryDraft
-import io.github.guluevruslan.bybb.ui.body.newBodyMeasureDraft
-import io.github.guluevruslan.bybb.ui.body.newBodyMeasureEdit
-import io.github.guluevruslan.bybb.ui.body.parseHeightMillimetres
 import io.github.guluevruslan.bybb.ui.common.BusyFlag
 import io.github.guluevruslan.bybb.ui.common.WriteRunner
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
-import io.github.guluevruslan.bybb.ui.components.DateSheet
 import io.github.guluevruslan.bybb.ui.components.InfoSheet
 import io.github.guluevruslan.bybb.ui.components.MenuAction
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
@@ -157,20 +129,11 @@ import io.github.guluevruslan.bybb.ui.generated.resources.backup_save_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_save_file
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_saved
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_too_new
-import io.github.guluevruslan.bybb.ui.generated.resources.body_birth
-import io.github.guluevruslan.bybb.ui.generated.resources.body_birth_why
 import io.github.guluevruslan.bybb.ui.generated.resources.body_check_marked
 import io.github.guluevruslan.bybb.ui.generated.resources.body_enter_number
-import io.github.guluevruslan.bybb.ui.generated.resources.body_error_birth
-import io.github.guluevruslan.bybb.ui.generated.resources.body_error_height
-import io.github.guluevruslan.bybb.ui.generated.resources.body_height
 import io.github.guluevruslan.bybb.ui.generated.resources.body_measurement_deleted
 import io.github.guluevruslan.bybb.ui.generated.resources.body_saved
-import io.github.guluevruslan.bybb.ui.generated.resources.body_basic
-import io.github.guluevruslan.bybb.ui.generated.resources.body_composition
-import io.github.guluevruslan.bybb.ui.generated.resources.body_girth
 import io.github.guluevruslan.bybb.ui.generated.resources.body_title
-import io.github.guluevruslan.bybb.ui.generated.resources.body_unit_cm
 import io.github.guluevruslan.bybb.ui.generated.resources.body_value_check
 import io.github.guluevruslan.bybb.ui.generated.resources.body_value_number
 import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout
@@ -1771,134 +1734,21 @@ fun BybbApp(
                         )
                     }
 
-                    AppScreen.Body -> {
-                        val records = bodyRecordsState.value
-                        BodyScreen(
-                            backTitle = originTitle(state.originOf(AppScreen.Body)),
-                            onBack = state::back,
-                            onPart = state::openBodyPart,
-                            onRecord = { part ->
-                                state.openBodyEntry(
-                                    newBodyEntryDraft(part, today, records, separator, weightUnit),
-                                )
-                            },
-                        )
-                    }
-
+                    AppScreen.Body,
                     AppScreen.BodyBasics,
                     AppScreen.BodyComposition,
-                    AppScreen.BodyGirths -> {
-                        val part = BodyPart.entries.first { bodyPartScreen(it) == state.screen }
-                        val profile = bodyProfileState.value
-                        val records = bodyRecordsState.value
-                        BodyPartScreen(
-                            part = part,
-                            state = bodyState(profile, records, today, separator, weightUnit),
-                            backTitle = stringResource(Res.string.body_title),
-                            onBack = state::back,
-                            onSex = {
-                                state.openBodySheet(BodySheetState.sex(profile))
-                            },
-                            onBirthDate = {
-                                state.openBodySheet(BodySheetState.birth(profile))
-                            },
-                            onHeight = {
-                                state.openBodySheet(BodySheetState.height(profile, separator))
-                            },
-                            onMetric = { metric ->
-                                if (bodyMetricHasRecords(records, metric)) {
-                                    state.openBodyMetric(metric)
-                                } else {
-                                    state.openBodyMeasure(
-                                        newBodyMeasureDraft(metric, today, records, separator, weightUnit),
-                                    )
-                                }
-                            },
-                            onRecord = if (part == BodyPart.BASIC) {
-                                null
-                            } else {
-                                {
-                                    state.openBodyEntry(
-                                        newBodyEntryDraft(part, today, records, separator, weightUnit),
-                                    )
-                                }
-                            },
-                            modifier = Modifier.hiddenWhen(
-                                state.bodySheet.sheet != BodySheet.NONE ||
-                                    state.bodyMeasure != null,
-                            ),
-                        )
-                    }
-
-                    AppScreen.BodyEntry -> {
-                        val draft = state.bodyEntry
-                        val records = bodyRecordsState.value
-                        if (draft != null) {
-                            BodyEntryScreen(
-                                draft = draft,
-                                records = records,
-                                today = today,
-                                decimalSeparator = separator,
-                                backTitle = bodyBackTitle(state.bodyOrigin),
-                                onBack = state::back,
-                                onOpenDate = {
-                                    state.bodyEntry?.let { current ->
-                                        state.changeBodyEntry(
-                                            current.copy(
-                                                calendarOpen = true,
-                                                calendarMonth = YearMonth.of(current.day),
-                                            ),
-                                        )
-                                    }
-                                },
-                                onField = { metric, text ->
-                                    state.bodyEntry?.let { current ->
-                                        state.changeBodyEntry(
-                                            bodyEntrySetText(current, metric, text),
-                                        )
-                                    }
-                                },
-                                onSave = {
-                                    state.bodyEntry?.let { current -> body.saveEntry(current) }
-                                },
-                                modifier = Modifier.hiddenWhen(draft.ask || draft.calendarOpen),
-                                unit = weightUnit,
-                            )
-                        }
-                    }
-
+                    AppScreen.BodyGirths,
+                    AppScreen.BodyEntry,
                     AppScreen.BodyMetric -> {
-                        val metric = state.bodyMetric
-                        val records = bodyRecordsState.value
-                        if (metric != null) {
-                            BodyMetricScreen(
-                                metric = metric,
-                                records = records,
-                                today = today,
-                                period = state.bodyPeriod,
-                                selectedDay = state.bodyDay,
-                                decimalSeparator = separator,
-                                backTitle = bodyBackTitle(state.bodyOrigin),
-                                onBack = state::back,
-                                onPeriod = state::chooseBodyPeriod,
-                                onSelectDay = state::selectBodyDay,
-                                onAdd = {
-                                    state.openBodyMeasure(
-                                        newBodyMeasureDraft(metric, today, records, separator, weightUnit),
-                                    )
-                                },
-                                onEdit = { rowMetric, day ->
-                                    state.openBodyMeasure(
-                                        newBodyMeasureEdit(rowMetric, day, records, separator, weightUnit),
-                                    )
-                                },
-                                modifier = Modifier.hiddenWhen(
-                                    state.bodyMeasure != null ||
-                                        state.bodySheet.sheet != BodySheet.NONE,
-                                ),
-                                unit = weightUnit,
-                            )
-                        }
+                        BodyPages(
+                            state = state,
+                            controller = body,
+                            profile = bodyProfileState.value,
+                            records = bodyRecordsState.value,
+                            today = today,
+                            separator = separator,
+                            weightUnit = weightUnit,
+                        )
                     }
 
                     AppScreen.SettingsExercises -> {
@@ -4335,228 +4185,17 @@ fun BybbApp(
                 }
             }
 
-            val bodySheetDraft = state.bodySheet
-            if (
-                state.screen == AppScreen.BodyBasics &&
-                bodySheetDraft.sheet != BodySheet.NONE
-            ) {
-                when (bodySheetDraft.sheet) {
-                    BodySheet.SEX -> {
-                        BodySexSheet(
-                            draft = bodySheetDraft,
-                            onSelect = { chosen ->
-                                if (chosen == bodySheetDraft.sex) {
-                                    if (!settingsBusy.on) state.closeBodySheet()
-                                } else {
-                                    writeSetting(
-                                        write = { bodyActions.setSex(chosen) },
-                                        close = state::closeBodySheet,
-                                    )
-                                }
-                            },
-                            onClose = state::back,
-                        )
-                    }
-
-                    BodySheet.HEIGHT -> {
-                        BodyNumberSheet(
-                            title = stringResource(Res.string.body_height),
-                            text = bodySheetDraft.input,
-                            unit = stringResource(Res.string.body_unit_cm),
-                            hint = null,
-                            error = if (bodySheetDraft.error) {
-                                stringResource(Res.string.body_error_height)
-                            } else {
-                                null
-                            },
-                            fieldWidth = 140.dp,
-                            keyboardType = KeyboardType.Decimal,
-                            clean = ::cleanHeightText,
-                            onText = { raw ->
-                                state.changeBodySheet(
-                                    bodySheetDraft.copy(
-                                        input = raw,
-                                        error = false,
-                                    ),
-                                )
-                            },
-                            onSave = {
-                                val value = if (bodySheetDraft.input.isEmpty()) {
-                                    null
-                                } else {
-                                    parseHeightMillimetres(bodySheetDraft.input)
-                                        ?.takeIf(::isValidHeight)
-                                }
-                                if (bodySheetDraft.input.isNotEmpty() && value == null) {
-                                    state.changeBodySheet(bodySheetDraft.copy(error = true))
-                                } else {
-                                    writeSetting(
-                                        write = { bodyActions.setHeight(value) },
-                                        close = state::closeBodySheet,
-                                    )
-                                }
-                            },
-                            onClose = state::back,
-                        )
-                    }
-
-                    BodySheet.BIRTH -> {
-                        val currentToday = { today }
-                        BodyNumberSheet(
-                            title = stringResource(Res.string.body_birth),
-                            text = bodySheetDraft.input,
-                            unit = null,
-                            hint = stringResource(Res.string.body_birth_why),
-                            error = if (bodySheetDraft.error) {
-                                stringResource(Res.string.body_error_birth)
-                            } else {
-                                null
-                            },
-                            fieldWidth = 230.dp,
-                            keyboardType = KeyboardType.Number,
-                            clean = ::cleanBirthDate,
-                            onText = { raw ->
-                                state.changeBodySheet(
-                                    bodySheetDraft.copy(
-                                        input = raw,
-                                        error = false,
-                                    ),
-                                )
-                            },
-                            onSave = {
-                                val value = if (bodySheetDraft.input.isEmpty()) {
-                                    null
-                                } else {
-                                    parseBirthDate(bodySheetDraft.input, currentToday())
-                                }
-                                if (bodySheetDraft.input.isNotEmpty() && value == null) {
-                                    state.changeBodySheet(bodySheetDraft.copy(error = true))
-                                } else {
-                                    writeSetting(
-                                        write = { bodyActions.setBirthDate(value) },
-                                        close = state::closeBodySheet,
-                                    )
-                                }
-                            },
-                            onClose = state::back,
-                        )
-                    }
-
-                    BodySheet.NONE -> Unit
-                }
-            }
-
-            val bodyMeasureDraft = state.bodyMeasure
-            if (
-                bodyMeasureDraft != null &&
-                (
-                    state.screen == AppScreen.BodyBasics ||
-                        state.screen == AppScreen.BodyComposition ||
-                        state.screen == AppScreen.BodyGirths ||
-                        state.screen == AppScreen.BodyMetric
-                    )
-            ) {
-                val records = bodyRecordsState.value
-                BodyMeasureSheet(
-                    draft = bodyMeasureDraft,
-                    records = records,
-                    today = today,
-                    decimalSeparator = separator,
-                    onDraft = state::changeBodyMeasure,
-                    onOpenDate = {
-                        state.bodyMeasure?.let { current ->
-                            state.changeBodyMeasure(
-                                current.copy(
-                                    calendarOpen = true,
-                                    calendarMonth = YearMonth.of(current.day),
-                                ),
-                            )
-                        }
-                    },
-                    onSave = { body.saveMeasure(bodyMeasureDraft) },
-                    onDelete = { body.deleteMeasure(bodyMeasureDraft) },
-                    onClose = state::back,
-                    modifier = Modifier.hiddenWhen(bodyMeasureDraft.calendarOpen),
-                    unit = weightUnit,
-                )
-            }
-
-            if (bodyMeasureDraft != null && bodyMeasureDraft.calendarOpen) {
-                val records = bodyRecordsState.value
-                DateSheet(
-                    today = today,
-                    selected = bodyMeasureDraft.day,
-                    marked = bodyMeasureMarkedDays(records, bodyMeasureDraft),
-                    month = bodyMeasureDraft.calendarMonth ?: YearMonth.of(bodyMeasureDraft.day),
-                    onMonth = { target ->
-                        state.bodyMeasure?.let { current ->
-                            state.changeBodyMeasure(current.copy(calendarMonth = target))
-                        }
-                    },
-                    onSelect = { day ->
-                        state.bodyMeasure?.let { current ->
-                            state.changeBodyMeasure(
-                                changeBodyMeasureDay(current, day, records, separator, weightUnit),
-                            )
-                        }
-                    },
-                    onClose = {
-                        state.bodyMeasure?.let { current ->
-                            state.changeBodyMeasure(current.copy(calendarOpen = false))
-                        }
-                    },
-                )
-            }
-
-            val bodyEntryDraft = state.bodyEntry
-            if (
-                state.screen == AppScreen.BodyEntry &&
-                bodyEntryDraft != null &&
-                bodyEntryDraft.calendarOpen
-            ) {
-                val records = bodyRecordsState.value
-                DateSheet(
-                    today = today,
-                    selected = bodyEntryDraft.day,
-                    marked = bodyMarkedDays(records, bodyEntryDraft.part),
-                    month = bodyEntryDraft.calendarMonth ?: YearMonth.of(bodyEntryDraft.day),
-                    onMonth = { target ->
-                        state.bodyEntry?.let { current ->
-                            state.changeBodyEntry(current.copy(calendarMonth = target))
-                        }
-                    },
-                    onSelect = { day ->
-                        state.bodyEntry?.let { current ->
-                            state.changeBodyEntry(
-                                changeBodyEntryDay(current, day, records, separator, weightUnit),
-                            )
-                        }
-                    },
-                    onClose = {
-                        state.bodyEntry?.let { current ->
-                            state.changeBodyEntry(current.copy(calendarOpen = false))
-                        }
-                    },
-                )
-            }
-
-            if (
-                state.screen == AppScreen.BodyEntry &&
-                bodyEntryDraft != null &&
-                bodyEntryDraft.ask
-            ) {
-                BodyEntryAskSheet(
-                    onSave = {
-                        val current = state.bodyEntry
-                        if (current != null) {
-                            state.changeBodyEntry(current.copy(ask = false))
-                            body.saveEntry(current)
-                        }
-                    },
-                    onDiscard = { state.closeBodyEntry() },
-                    onClose = { state.back() },
-                )
-            }
+            BodySheets(
+                state = state,
+                controller = body,
+                actions = bodyActions,
+                records = { bodyRecordsState.value },
+                today = today,
+                separator = separator,
+                weightUnit = weightUnit,
+                writeSetting = { write, close -> writeSetting(write, close) },
+                settingsBusy = { settingsBusy.on },
+            )
 
             when (state.backup.sheet) {
                 BackupSheet.SAVE_PASSWORD -> BackupPasswordSheet(
@@ -4710,7 +4349,7 @@ private fun TimerGoalEffect(
 
 /** The title of the screen below a page, shown as its back label. */
 @Composable
-private fun originTitle(origin: AppScreen): String = when (origin) {
+internal fun originTitle(origin: AppScreen): String = when (origin) {
     AppScreen.Home -> stringResource(Res.string.title_workouts)
     AppScreen.Menu -> stringResource(Res.string.menu)
     AppScreen.Food -> stringResource(Res.string.food_title)
@@ -4722,21 +4361,6 @@ private fun originTitle(origin: AppScreen): String = when (origin) {
     AppScreen.Body -> stringResource(Res.string.body_title)
     AppScreen.Intakes -> stringResource(Res.string.menu_supplements)
     else -> stringResource(Res.string.title_workouts)
-}
-
-/** The title of the screen below a body entry or metric page, shown as its back label. */
-@Composable
-private fun bodyBackTitle(origin: AppScreen): String {
-    val body = stringResource(Res.string.body_title)
-    val basic = stringResource(Res.string.body_basic)
-    val composition = stringResource(Res.string.body_composition)
-    val girth = stringResource(Res.string.body_girth)
-    return when (origin) {
-        AppScreen.BodyBasics -> basic
-        AppScreen.BodyComposition -> composition
-        AppScreen.BodyGirths -> girth
-        else -> body
-    }
 }
 
 @Composable
