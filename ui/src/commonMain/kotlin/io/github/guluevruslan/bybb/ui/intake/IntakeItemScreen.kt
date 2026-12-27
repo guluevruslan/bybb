@@ -57,6 +57,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_legend_mis
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_pause
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_resume
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_take_again
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_legend_planned
 import io.github.guluevruslan.bybb.ui.generated.resources.month_next
 import io.github.guluevruslan.bybb.ui.generated.resources.month_previous
 import io.github.guluevruslan.bybb.ui.generated.resources.time_sheet_cancel
@@ -380,6 +381,7 @@ private fun MonthCard(
         ) {
             LegendItem(color = if (dark) MonthGreenDark else MonthGreenLight, text = takenLegend)
             LegendItem(color = if (dark) MonthOrangeDark else MonthOrangeLight, text = missedLegend)
+            LegendItem(color = colors.secondaryText, text = stringResource(Res.string.intake_legend_planned), dot = true)
         }
     }
 }
@@ -423,7 +425,7 @@ internal fun MonthCell(
     val background = when (cell.tone) {
         IntakeMonthTone.TAKEN -> if (dark) MonthGreenDark else MonthGreenLight
         IntakeMonthTone.MISSED -> if (dark) MonthOrangeDark else MonthOrangeLight
-        IntakeMonthTone.NONE -> Color.Transparent
+        IntakeMonthTone.NONE, IntakeMonthTone.PLANNED -> Color.Transparent
     }
     val clickable = if (cell.enabled) {
         Modifier.clickable(role = Role.Button, onClick = onClick)
@@ -485,6 +487,12 @@ internal fun MonthCell(
                         ),
                         color = colors.text,
                     )
+                    IntakeMonthTone.PLANNED -> Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(colors.secondaryText),
+                    )
                     IntakeMonthTone.NONE -> Unit
                 }
             }
@@ -496,18 +504,33 @@ internal fun MonthCell(
 internal fun LegendItem(
     color: Color,
     text: String,
+    dot: Boolean = false,
 ) {
     val colors = BybbTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(12.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(color),
-        )
+        if (dot) {
+            Box(
+                modifier = Modifier.size(12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(color),
+                )
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(color),
+            )
+        }
         Text(
             text = text,
             style = TextStyle(
@@ -550,11 +573,12 @@ internal fun IntakeItemActions(
                 onClick = onResume,
                 enabled = !saving,
                 modifier = Modifier.fillMaxWidth(),
+                icon = BybbIconKind.PLAY,
             )
             ActionDivider()
         } else {
             QuietActionRow(
-                icon = BybbIconKind.CALENDAR,
+                icon = BybbIconKind.PAUSE,
                 text = stringResource(Res.string.intake_item_pause),
                 enabled = !saving,
                 onClick = onPause,
@@ -563,6 +587,7 @@ internal fun IntakeItemActions(
         }
         if (!finished) {
             RedAction(
+                icon = BybbIconKind.STOP,
                 text = stringResource(Res.string.intake_item_finish),
                 enabled = !saving,
                 onClick = onFinishAsk,
@@ -570,6 +595,7 @@ internal fun IntakeItemActions(
             ActionDivider()
         }
         RedAction(
+            icon = BybbIconKind.BIN,
             text = stringResource(Res.string.delete_confirm),
             enabled = !saving,
             onClick = onDeleteAsk,
@@ -626,6 +652,7 @@ private fun QuietActionRow(
 
 @Composable
 private fun RedAction(
+    icon: BybbIconKind,
     text: String,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -637,9 +664,17 @@ private fun RedAction(
             .heightIn(min = 58.dp)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        BybbIcon(
+            icon = icon,
+            contentDescription = null,
+            size = 24.dp,
+            color = if (enabled) colors.destructiveText else colors.secondaryText,
+        )
         Text(
             text = text,
+            modifier = Modifier.weight(1f),
             style = TextStyle(
                 fontFamily = BybbTheme.typography.bodyFont,
                 fontWeight = FontWeight.W700,

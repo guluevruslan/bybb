@@ -107,6 +107,7 @@ internal fun OpenDayCard(
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
     corner: Dp = 16.dp,
+    lines: List<String> = emptyList(),
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -141,6 +142,18 @@ internal fun OpenDayCard(
                     color = colors.secondaryText,
                 )
             }
+        }
+        for (line in lines) {
+            Text(
+                text = line,
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W400,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                ),
+                color = colors.secondaryText,
+            )
         }
         if (canOpen) {
             CardAction(text = openText, onClick = onOpen)

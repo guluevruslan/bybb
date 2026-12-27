@@ -10,6 +10,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
 import io.github.guluevruslan.bybb.core.intake.IntakeStatus
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
+import io.github.guluevruslan.bybb.ui.food.FIRST_FOOD_DAY
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -327,11 +328,55 @@ class IntakeMappingTest {
     }
 
     @Test
+    fun futureDayShowsPlannedIntakesReadOnly() {
+        val threeTimes = item(
+            plans = listOf(
+                plan(
+                    times = listOf(
+                        IntakeTime(LocalTime(8, 0), 1000),
+                        IntakeTime(LocalTime(13, 0), 2000),
+                        IntakeTime(LocalTime(20, 0), 1000),
+                    ),
+                ),
+            ),
+        )
+        val view = intakeDayView(listOf(threeTimes), emptyList(), tomorrow, today, "ru")
+        assertTrue(view.future)
+        assertTrue(view.showBackToToday)
+        assertEquals("По плану: 3 приёма", view.plannedText)
+        assertNull(view.summary)
+        assertNull(view.emptyDay)
+        assertEquals(listOf("08:00", "13:00", "20:00"), view.groups.map { it.heading })
+        assertTrue(view.groups.none { it.canTakeAll })
+        assertEquals("1", view.groups.first().rows.single().amountText)
+        assertTrue(view.groups.all { group -> group.rows.all { it.mark == IntakeMark.WAITING } })
+
+        val english = intakeDayView(listOf(threeTimes), emptyList(), tomorrow, today, "en")
+        assertEquals("Planned: 3 intakes", english.plannedText)
+        assertEquals("Сегодня", intakeDayView(listOf(threeTimes), emptyList(), today, today, "ru").title)
+        assertFalse(intakeDayView(listOf(threeTimes), emptyList(), today, today, "ru").showBackToToday)
+
+        val limited = item(
+            plans = listOf(
+                plan(
+                    start = LocalDate(2026, 12, 1),
+                    end = CourseEnd.Until(LocalDate(2026, 12, 23)),
+                ),
+            ),
+        )
+        val emptyFuture = intakeDayView(listOf(limited), emptyList(), tomorrow, today, "ru")
+        assertTrue(emptyFuture.future)
+        assertNull(emptyFuture.plannedText)
+        assertEquals("В этот день приёмов нет", emptyFuture.emptyDay?.text)
+        assertTrue(emptyFuture.showBackToToday)
+    }
+
+    @Test
     fun previousLimitsAndEmptyList() {
         val earliest = LocalDate(2026, 12, 20)
         val one = item(plans = listOf(plan(from = earliest)))
         val atEarliest = intakeDayView(listOf(one), emptyList(), earliest, today, "ru")
-        assertFalse(atEarliest.canPrevious)
+        assertTrue(atEarliest.canPrevious)
         assertTrue(atEarliest.canNext)
         val afterEarliest = intakeDayView(
             listOf(one),
@@ -344,24 +389,40 @@ class IntakeMappingTest {
         assertTrue(afterEarliest.canNext)
         val onToday = intakeDayView(listOf(one), emptyList(), today, today, "ru")
         assertTrue(onToday.canPrevious)
-        assertFalse(onToday.canNext)
+        assertTrue(onToday.canNext)
+
+        val firstDay = intakeDayView(listOf(one), emptyList(), FIRST_FOOD_DAY, today, "ru")
+        assertFalse(firstDay.canPrevious)
+        val limit = intakeFutureDayLimit(today)
+        assertEquals(LocalDate(2027, 12, 24), limit)
+        val atLimit = intakeDayView(listOf(one), emptyList(), limit, today, "ru")
+        assertTrue(atLimit.canPrevious)
+        assertFalse(atLimit.canNext)
+        assertTrue(atLimit.future)
+        assertTrue(atLimit.showBackToToday)
 
         val two = listOf(
             item(id = "a", plans = listOf(plan(from = LocalDate(2026, 12, 15)))),
             item(id = "b", plans = listOf(plan(from = LocalDate(2026, 12, 10)))),
         )
         val multi = intakeDayView(two, emptyList(), LocalDate(2026, 12, 10), today, "ru")
-        assertFalse(multi.canPrevious)
+        assertTrue(multi.canPrevious)
         val multiNext = intakeDayView(two, emptyList(), LocalDate(2026, 12, 11), today, "ru")
         assertTrue(multiNext.canPrevious)
 
         val empty = intakeDayView(emptyList(), emptyList(), today, today, "ru")
         assertTrue(empty.isEmptyList)
-        assertFalse(empty.canPrevious)
+        assertTrue(empty.canPrevious)
+        assertTrue(empty.canNext)
+        assertFalse(empty.showBackToToday)
         assertNull(empty.summary)
         assertNull(empty.emptyDay)
         assertTrue(empty.groups.isEmpty())
         assertEquals("Сегодня", empty.title)
+        val emptyPast = intakeDayView(emptyList(), emptyList(), LocalDate(2026, 12, 23), today, "ru")
+        assertTrue(emptyPast.canPrevious)
+        assertTrue(emptyPast.canNext)
+        assertTrue(emptyPast.showBackToToday)
     }
 
     @Test

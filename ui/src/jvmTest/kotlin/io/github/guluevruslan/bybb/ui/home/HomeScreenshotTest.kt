@@ -158,7 +158,7 @@ class HomeScreenshotTest {
     fun homeRunningEn() = screenshots(
         name = "home-running-en",
         locale = Locale.ENGLISH,
-        screens = listOf(TestScreen.NORMAL),
+        screens = listOf(TestScreen.NORMAL, TestScreen.PHONE360),
     ) {
         HomeContent(runningState)
     }

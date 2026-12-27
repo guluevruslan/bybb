@@ -16,6 +16,8 @@ data class IntakeCalendarCardView(
     val day: LocalDate,
     val title: String,
     val subtitle: String,
+    val lines: List<String> = emptyList(),
+    val canOpen: Boolean = true,
 )
 
 /** Everything the intakes calendar month shows. */
@@ -57,6 +59,18 @@ private fun calendarCardView(
     today: LocalDate,
     language: String,
 ): IntakeCalendarCardView {
+    if (date > today) {
+        return IntakeCalendarCardView(
+            day = date,
+            title = calendarCardTitle(date, today, language),
+            subtitle = intakePlannedText(lines.size, language),
+            lines = lines.map { line ->
+                "${formatIntakeTime(line.time)} ${line.item.name}, " +
+                    doseText(line.item.unit, line.amountMilli, language)
+            },
+            canOpen = false,
+        )
+    }
     val taken = lines.count { it.mark == IntakeMark.TAKEN }
     val skipped = lines.count { it.mark == IntakeMark.SKIPPED }
     return IntakeCalendarCardView(
@@ -80,7 +94,6 @@ fun intakeCalendarView(
     language: String,
 ): IntakeCalendarView {
     val grid = monthGrid(month)
-    val currentMonth = YearMonth.of(today)
     val selected = selectedDay?.takeIf { YearMonth.of(it) == month }
     val linesByDate = mutableMapOf<LocalDate, List<IntakeLine>>()
     val cells = (1..grid.days).map { dayNumber ->
@@ -90,10 +103,14 @@ fun intakeCalendarView(
         val result = dayResult(lines, date, today)
         val taken = lines.count { it.mark == IntakeMark.TAKEN }
         val total = lines.size
-        val tone = when (result) {
-            DayResult.ALL_TAKEN -> IntakeMonthTone.TAKEN
-            DayResult.NOT_ALL -> IntakeMonthTone.MISSED
-            DayResult.NOTHING, DayResult.OPEN -> IntakeMonthTone.NONE
+        val tone = if (date > today && total > 0) {
+            IntakeMonthTone.PLANNED
+        } else {
+            when (result) {
+                DayResult.ALL_TAKEN -> IntakeMonthTone.TAKEN
+                DayResult.NOT_ALL -> IntakeMonthTone.MISSED
+                DayResult.NOTHING, DayResult.OPEN -> IntakeMonthTone.NONE
+            }
         }
         val label = if (tone == IntakeMonthTone.MISSED) {
             if (taken == 0) "×" else "$taken/$total"
@@ -105,10 +122,10 @@ fun intakeCalendarView(
             dayNumber = dayNumber,
             tone = tone,
             label = label,
-            description = cellDescription(date, taken, total, language),
+            description = cellDescription(date, taken, total, language, future = date > today),
             future = date > today,
             isToday = date == today && selected == null,
-            enabled = date <= today && total > 0,
+            enabled = total > 0,
             selected = date == selected,
         )
     }
@@ -122,7 +139,7 @@ fun intakeCalendarView(
     }
     val earliest = items.minOfOrNull { it.plans.first().from }
     val canPrevious = items.isNotEmpty() && earliest != null && month > YearMonth.of(earliest)
-    val canNext = items.isNotEmpty() && month < currentMonth
+    val canNext = items.isNotEmpty() && month < intakeFutureMonthLimit(today)
     return IntakeCalendarView(
         month = month,
         title = intakeMonthTitle(month.year, month.month, language),

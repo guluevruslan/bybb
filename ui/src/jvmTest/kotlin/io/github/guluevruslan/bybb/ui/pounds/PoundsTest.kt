@@ -530,8 +530,8 @@ class PoundsTest {
             )
         }
         try {
-            val texts = renderUntil(scene) { "Единицы веса Фунты" in it }
-            assertTrue(texts.any { it == "Единицы веса Фунты" }, "Rows: $texts")
+            val texts = renderUntil(scene) { "Единицы веса Фунты (lb)" in it }
+            assertTrue(texts.any { it == "Единицы веса Фунты (lb)" }, "Rows: $texts")
         } finally {
             scene.closeFrames()
         }
@@ -549,14 +549,14 @@ class PoundsTest {
             )
         }
         try {
-            renderUntil(sheetScene) { it.any { text -> text == "Фунты" } }
+            renderUntil(sheetScene) { it.any { text -> text == "Фунты (lb)" } }
             val pound = nodes(sheetScene).single {
-                it.text() == "Фунты" &&
+                it.text() == "Фунты (lb)" &&
                     it.config.valueOrNull(SemanticsProperties.Role) == Role.RadioButton
             }
             assertEquals(true, pound.config.valueOrNull(SemanticsProperties.Selected))
             val kilogram = nodes(sheetScene).single {
-                it.text() == "Килограммы" &&
+                it.text() == "Килограммы (кг)" &&
                     it.config.valueOrNull(SemanticsProperties.Role) == Role.RadioButton
             }
             assertEquals(false, kilogram.config.valueOrNull(SemanticsProperties.Selected))

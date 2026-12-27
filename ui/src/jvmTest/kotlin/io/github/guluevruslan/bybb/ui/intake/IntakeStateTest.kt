@@ -40,8 +40,27 @@ class IntakeStateTest {
         assertEquals(today, state.day(today))
         assertNull(state.selectedDay)
         state.next(today)
+        assertEquals(LocalDate(2026, 12, 25), state.day(today))
+        assertEquals(LocalDate(2026, 12, 25), state.selectedDay)
+        state.next(today)
+        assertEquals(LocalDate(2026, 12, 26), state.day(today))
+        state.backToToday()
         assertEquals(today, state.day(today))
         assertNull(state.selectedDay)
+    }
+
+    @Test
+    fun dayArrowsStopAtFirstFoodDayAndTwelveMonthsAhead() {
+        val state = IntakeState(selectedDay = io.github.guluevruslan.bybb.ui.food.FIRST_FOOD_DAY)
+        state.previous(today)
+        assertEquals(io.github.guluevruslan.bybb.ui.food.FIRST_FOOD_DAY, state.day(today))
+        val limit = intakeFutureDayLimit(today)
+        val future = IntakeState(selectedDay = limit)
+        future.next(today)
+        assertEquals(limit, future.day(today))
+        assertEquals(LocalDate(2027, 12, 24), limit)
+        future.previous(today)
+        assertEquals(LocalDate(2027, 12, 23), future.day(today))
     }
 
     @Test

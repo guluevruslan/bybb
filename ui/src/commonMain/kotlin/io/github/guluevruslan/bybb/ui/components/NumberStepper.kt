@@ -31,9 +31,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+
+/** The width of the typed field of the small stepper for [suffix] at [fontScale]. */
+internal fun smallStepperFieldWidth(suffix: String?, fontScale: Float): Dp {
+    val longSuffix = suffix != null && suffix.length > 3
+    return ((if (longSuffix) 112f else 88f) * fontScale.coerceIn(1f, 1.5f)).dp
+}
+
+/** The real width of the minus button, the field and the plus button of the small stepper. */
+internal fun smallStepperControlsWidth(suffix: String?, fontScale: Float): Dp =
+    (48 + 8 + 48).dp + smallStepperFieldWidth(suffix, fontScale)
 
 /**
  * A number stepper with a typed value. [big] is the large centered stepper of an amount
@@ -56,6 +67,7 @@ fun NumberStepper(
     placeholder: String = "0",
     big: Boolean = false,
     matchWidth: Boolean = true,
+    stretch: Boolean = false,
     requestFocus: Boolean = false,
     onFocusRequested: () -> Unit = {},
 ) {
@@ -87,6 +99,7 @@ fun NumberStepper(
             suffix = suffix,
             placeholder = placeholder,
             matchWidth = matchWidth,
+            stretch = stretch,
             requestFocus = requestFocus,
             onFocusRequested = onFocusRequested,
         )
@@ -242,6 +255,7 @@ private fun SmallNumberStepper(
     suffix: String?,
     placeholder: String,
     matchWidth: Boolean,
+    stretch: Boolean,
     requestFocus: Boolean,
     onFocusRequested: () -> Unit,
 ) {
@@ -251,7 +265,7 @@ private fun SmallNumberStepper(
     val typography = BybbTheme.typography
     val fontScale = LocalDensity.current.fontScale
     val longSuffix = suffix != null && suffix.length > 3
-    val fieldWidth = ((if (longSuffix) 112f else 88f) * fontScale.coerceIn(1f, 1.5f)).dp
+    val fieldWidth = smallStepperFieldWidth(suffix, fontScale)
     val fieldShape = RoundedCornerShape(12.dp)
     val textStyle = TextStyle(
         fontFamily = typography.bodyFont,
@@ -261,7 +275,12 @@ private fun SmallNumberStepper(
         textAlign = TextAlign.End,
     )
     BoxWithConstraints(modifier = if (matchWidth) modifier.fillMaxWidth() else modifier) {
-        val stacked = maxWidth < (if (longSuffix) 304.dp else 280.dp) * fontScale
+        val controlsWidth = smallStepperControlsWidth(suffix, fontScale)
+        val stacked = if (label == null) {
+            maxWidth < controlsWidth
+        } else {
+            maxWidth < (if (longSuffix) 304.dp else 280.dp) * fontScale
+        }
         val labelContent: @Composable () -> Unit = {
             if (label != null) {
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -290,8 +309,9 @@ private fun SmallNumberStepper(
                 }
             }
         }
-        val controls: @Composable () -> Unit = {
+        val controls: @Composable (Boolean) -> Unit = { fillWidth ->
             Row(
+                modifier = if (fillWidth) Modifier.fillMaxWidth() else Modifier,
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -304,8 +324,7 @@ private fun SmallNumberStepper(
                     onClick = onLess,
                 )
                 Row(
-                    modifier = Modifier
-                        .width(fieldWidth)
+                    modifier = (if (fillWidth) Modifier.weight(1f) else Modifier.width(fieldWidth))
                         .heightIn(min = 48.dp)
                         .clip(fieldShape)
                         .border(1.dp, colors.secondaryText, fieldShape)
@@ -366,8 +385,10 @@ private fun SmallNumberStepper(
         if (stacked) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 labelContent()
-                controls()
+                controls(true)
             }
+        } else if (stretch) {
+            controls(true)
         } else if (matchWidth) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -377,7 +398,7 @@ private fun SmallNumberStepper(
                 Box(modifier = Modifier.weight(1f)) {
                     labelContent()
                 }
-                controls()
+                controls(false)
             }
         } else {
             Row(
@@ -385,7 +406,7 @@ private fun SmallNumberStepper(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 labelContent()
-                controls()
+                controls(false)
             }
         }
     }

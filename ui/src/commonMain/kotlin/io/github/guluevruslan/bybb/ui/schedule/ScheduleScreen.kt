@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,8 +40,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -357,18 +360,32 @@ private fun EverySection(
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    val fontScale = LocalDensity.current.fontScale
+    val density = LocalDensity.current
+    val labelStyle = TextStyle(
+        fontFamily = typography.bodyFont,
+        fontWeight = FontWeight.W600,
+        fontSize = 16.sp,
+        lineHeight = 21.6.sp,
+    )
+    val labelText = everyDaysText(draft.everyDays)
+    val textMeasurer = rememberTextMeasurer()
+    val labelWidth = remember(labelText, labelStyle, density, textMeasurer) {
+        with(density) {
+            textMeasurer.measure(
+                text = AnnotatedString(labelText),
+                style = labelStyle,
+                maxLines = 1,
+                softWrap = false,
+            ).size.width.toDp()
+        }
+    }
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val stacked = maxWidth < 190.dp * fontScale + 154.dp
+        val controlsWidth = (48 + 4 + 50 + 4 + 48).dp
+        val stacked = labelWidth + 12.dp + controlsWidth > maxWidth
         val label: @Composable () -> Unit = {
             Text(
-                text = everyDaysText(draft.everyDays),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W600,
-                    fontSize = 16.sp,
-                    lineHeight = 21.6.sp,
-                ),
+                text = labelText,
+                style = labelStyle,
                 color = colors.text,
             )
         }

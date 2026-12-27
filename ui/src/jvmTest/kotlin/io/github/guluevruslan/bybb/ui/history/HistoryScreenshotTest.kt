@@ -241,7 +241,7 @@ class HistoryScreenshotTest {
     @Test
     fun historyMonthRu() = screenshots(
         name = "history-month-ru",
-        screens = listOf(TestScreen.NORMAL),
+        screens = listOf(TestScreen.NORMAL, TestScreen.PHONE360),
     ) {
         HistoryContent(
             history = allHistory("ru"),
@@ -252,7 +252,7 @@ class HistoryScreenshotTest {
     @Test
     fun historyEmptyRu() = screenshots(
         name = "history-empty-ru",
-        screens = listOf(TestScreen.NORMAL),
+        screens = listOf(TestScreen.NORMAL, TestScreen.PHONE360),
     ) {
         HistoryContent(
             history = emptyList(),
@@ -264,7 +264,7 @@ class HistoryScreenshotTest {
     fun historyEn() = screenshots(
         name = "history-en",
         locale = JavaLocale.ENGLISH,
-        screens = listOf(TestScreen.NORMAL),
+        screens = listOf(TestScreen.NORMAL, TestScreen.PHONE360),
     ) {
         HistoryContent(
             history = allHistory("en"),
@@ -285,7 +285,7 @@ class HistoryScreenshotTest {
     fun historyPlannedEn() = screenshots(
         name = "history-planned-en",
         locale = JavaLocale.ENGLISH,
-        screens = listOf(TestScreen.NORMAL),
+        screens = listOf(TestScreen.NORMAL, TestScreen.PHONE360),
     ) {
         HistoryContent(
             history = allHistory("en"),
@@ -297,7 +297,7 @@ class HistoryScreenshotTest {
     @Test
     fun historyPlannedNextRu() = screenshots(
         name = "history-planned-next-ru",
-        screens = listOf(TestScreen.NORMAL),
+        screens = listOf(TestScreen.NORMAL, TestScreen.PHONE360),
     ) {
         HistoryContent(
             history = allHistory("ru"),
@@ -319,7 +319,7 @@ class HistoryScreenshotTest {
     fun historyRingsEn() = screenshots(
         name = "history-rings-en",
         locale = JavaLocale.ENGLISH,
-        screens = listOf(TestScreen.NORMAL),
+        screens = listOf(TestScreen.NORMAL, TestScreen.PHONE360),
     ) {
         HistoryContent(
             history = ringHistory("en"),
@@ -342,7 +342,7 @@ class HistoryScreenshotTest {
     fun calendarPlannedEn() = screenshots(
         name = "calendar-planned-en",
         locale = JavaLocale.ENGLISH,
-        screens = listOf(TestScreen.NORMAL),
+        screens = listOf(TestScreen.NORMAL, TestScreen.PHONE360),
     ) {
         HistoryContent(
             history = allHistory("en"),
@@ -370,6 +370,7 @@ class HistoryScreenshotTest {
         screens = listOf(
             TestScreen.NORMAL,
             TestScreen.NARROW,
+            TestScreen.PHONE360,
             TestScreen.BIG_FONT,
             TestScreen.NORMAL_DARK,
         ),
@@ -386,7 +387,7 @@ class HistoryScreenshotTest {
     fun calendarRemovedEn() = screenshots(
         name = "calendar-removed-en",
         locale = JavaLocale.ENGLISH,
-        screens = listOf(TestScreen.NORMAL),
+        screens = listOf(TestScreen.NORMAL, TestScreen.PHONE360),
     ) {
         HistoryContent(
             history = emptyList(),
@@ -399,7 +400,7 @@ class HistoryScreenshotTest {
     @Test
     fun calendarTwoRu() = screenshots(
         name = "calendar-two-ru",
-        screens = listOf(TestScreen.NORMAL),
+        screens = listOf(TestScreen.NORMAL, TestScreen.PHONE360),
     ) {
         val planned = Program(
             id = "p1",
@@ -546,7 +547,7 @@ class HistoryScreenshotTest {
     @Test
     fun pastWorkoutDeleteRu() = screenshots(
         name = "past-workout-delete-ru",
-        screens = listOf(TestScreen.NORMAL),
+        screens = listOf(TestScreen.NORMAL, TestScreen.PHONE360),
     ) {
         PastWorkoutDeleteContent()
     }

@@ -152,9 +152,15 @@ fun PrimaryButton(
     hintWhenEnabled: Boolean = false,
     background: Color? = null,
     textColor: Color? = null,
+    icon: BybbIconKind? = null,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
+    val contentColor = if (enabled) {
+        textColor ?: MaterialTheme.colorScheme.onPrimary
+    } else {
+        colors.secondaryText
+    }
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -183,21 +189,30 @@ fun PrimaryButton(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = text,
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W700,
-                    fontSize = 18.sp,
-                    lineHeight = 24.3.sp,
-                ),
-                color = if (enabled) {
-                    textColor ?: MaterialTheme.colorScheme.onPrimary
-                } else {
-                    colors.secondaryText
-                },
-                textAlign = TextAlign.Center,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (icon != null) {
+                    BybbIcon(
+                        icon = icon,
+                        contentDescription = null,
+                        size = 24.dp,
+                        color = contentColor,
+                    )
+                }
+                Text(
+                    text = text,
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W700,
+                        fontSize = 18.sp,
+                        lineHeight = 24.3.sp,
+                    ),
+                    color = contentColor,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

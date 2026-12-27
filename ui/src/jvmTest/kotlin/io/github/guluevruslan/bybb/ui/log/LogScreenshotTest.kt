@@ -109,7 +109,7 @@ class LogScreenshotTest {
     @Test
     fun logWorkingSetEn() = screenshots(
         name = "log-working-set-en",
-        screens = listOf(TestScreen.NORMAL),
+        screens = listOf(TestScreen.NORMAL, TestScreen.PHONE360),
         locale = java.util.Locale.ENGLISH,
     ) {
         Content(

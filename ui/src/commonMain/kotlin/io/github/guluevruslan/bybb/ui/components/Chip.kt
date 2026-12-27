@@ -78,6 +78,7 @@ internal fun PillChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     unselectedColor: Color? = null,
+    horizontalPadding: Dp = 16.dp,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -88,7 +89,7 @@ internal fun PillChip(
             .background(if (selected) colors.text else unselectedColor ?: colors.field)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.selected = selected }
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = horizontalPadding, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

@@ -35,6 +35,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.food_stats_open_day
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_calendar_empty
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_calendar_legend_not_all
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_legend_taken
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_legend_planned
 import io.github.guluevruslan.bybb.ui.generated.resources.month_next
 import io.github.guluevruslan.bybb.ui.generated.resources.month_previous
 import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
@@ -119,6 +120,7 @@ internal fun IntakeCalendarHost(
     val openDayText = stringResource(Res.string.food_stats_open_day)
     val takenLegend = stringResource(Res.string.intake_item_legend_taken)
     val missedLegend = stringResource(Res.string.intake_calendar_legend_not_all)
+    val plannedLegend = stringResource(Res.string.intake_legend_planned)
     val emptyText = stringResource(Res.string.intake_calendar_empty)
     val weekdayLabels = stringArrayResource(Res.array.weekdays_short)
     val sourceCells = view?.cells ?: remember(month) { loadingCalendarCells(month) }
@@ -237,16 +239,22 @@ internal fun IntakeCalendarHost(
                     color = if (dark) MonthOrangeDark else MonthOrangeLight,
                     text = missedLegend,
                 )
+                LegendItem(
+                    color = colors.secondaryText,
+                    text = plannedLegend,
+                    dot = true,
+                )
             }
         }
         view?.card?.let { card ->
             OpenDayCard(
                 title = card.title,
                 subtitle = card.subtitle,
-                canOpen = true,
+                canOpen = card.canOpen,
                 openText = openDayText,
                 onOpen = { onOpenDay(card.day) },
                 corner = 20.dp,
+                lines = card.lines,
             )
         }
     }

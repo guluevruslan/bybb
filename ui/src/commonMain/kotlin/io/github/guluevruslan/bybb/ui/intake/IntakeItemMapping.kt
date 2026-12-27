@@ -16,7 +16,7 @@ import io.github.guluevruslan.bybb.core.intake.phaseOn
 import kotlinx.datetime.LocalDate
 
 /** The tone of one day of the item month. */
-enum class IntakeMonthTone { TAKEN, MISSED, NONE }
+enum class IntakeMonthTone { TAKEN, MISSED, NONE, PLANNED }
 
 /** One day cell of the item month. */
 data class IntakeMonthCellView(
@@ -109,7 +109,7 @@ fun intakeItemCardView(
                 "until ${formatLongDate(last, language)}"
             }
             return IntakeItemCardView(
-                heading = if (ru) "День курса" else "Day of the course",
+                heading = if (ru) "День приёма" else "Day of intake",
                 big = if (ru) "${progress.day} из $total" else "${progress.day} of $total",
                 progress = progress.day.toFloat() / total,
                 lines = withSuffix(doseTimeLines(item, plan, language), ", $endText"),
@@ -128,9 +128,16 @@ fun intakeItemCardView(
     )
 }
 
-internal fun cellDescription(date: LocalDate, taken: Int, total: Int, language: String): String {
+internal fun cellDescription(
+    date: LocalDate,
+    taken: Int,
+    total: Int,
+    language: String,
+    future: Boolean = false,
+): String {
     val dateText = formatLongDate(date, language)
     if (total == 0) return dateText
+    if (future) return "$dateText, ${intakePlannedPhrase(total, language)}"
     return if (language == "ru") {
         "$dateText, принято $taken из $total"
     } else {
@@ -148,7 +155,6 @@ fun intakeMonthView(
 ): IntakeMonthView {
     val grid = monthGrid(month)
     val firstMonth = YearMonth.of(item.plans.first().from)
-    val currentMonth = YearMonth.of(today)
     val itemRecords = records.filter { it.itemId == item.id }
     val cells = (1..grid.days).map { dayNumber ->
         val date = LocalDate(month.year, month.month, dayNumber)
@@ -156,10 +162,14 @@ fun intakeMonthView(
         val result = dayResult(lines, date, today)
         val taken = lines.count { it.mark == IntakeMark.TAKEN }
         val total = lines.size
-        val tone = when (result) {
-            DayResult.ALL_TAKEN -> IntakeMonthTone.TAKEN
-            DayResult.NOT_ALL -> IntakeMonthTone.MISSED
-            DayResult.NOTHING, DayResult.OPEN -> IntakeMonthTone.NONE
+        val tone = if (date > today && total > 0) {
+            IntakeMonthTone.PLANNED
+        } else {
+            when (result) {
+                DayResult.ALL_TAKEN -> IntakeMonthTone.TAKEN
+                DayResult.NOT_ALL -> IntakeMonthTone.MISSED
+                DayResult.NOTHING, DayResult.OPEN -> IntakeMonthTone.NONE
+            }
         }
         val label = if (tone == IntakeMonthTone.MISSED) {
             if (taken == 0) "×" else "$taken/$total"
@@ -171,10 +181,10 @@ fun intakeMonthView(
             dayNumber = dayNumber,
             tone = tone,
             label = label,
-            description = cellDescription(date, taken, total, language),
+            description = cellDescription(date, taken, total, language, future = date > today),
             future = date > today,
             isToday = date == today,
-            enabled = date <= today && total > 0,
+            enabled = total > 0,
         )
     }
     return IntakeMonthView(
@@ -183,7 +193,7 @@ fun intakeMonthView(
         leadingEmpty = grid.leadingEmpty,
         cells = cells,
         canPrevious = month > firstMonth,
-        canNext = month < currentMonth,
+        canNext = month < intakeFutureMonthLimit(today),
     )
 }
 

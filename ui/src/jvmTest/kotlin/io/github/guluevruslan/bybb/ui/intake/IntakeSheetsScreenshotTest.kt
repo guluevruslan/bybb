@@ -19,6 +19,7 @@ class IntakeSheetsScreenshotTest {
         TestScreen.NORMAL,
         TestScreen.NORMAL_DARK,
         TestScreen.NARROW,
+        TestScreen.PHONE360,
         TestScreen.BIG_FONT,
         TestScreen.LANDSCAPE,
     )
@@ -147,7 +148,7 @@ class IntakeSheetsScreenshotTest {
     @Test
     fun intakeCourseCalendar(): Unit = screenshots(
         name = "intake-course-calendar",
-        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW),
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.NARROW, TestScreen.PHONE360),
     ) {
         SheetContent {
             editorState {

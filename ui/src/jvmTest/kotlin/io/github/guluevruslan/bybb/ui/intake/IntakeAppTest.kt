@@ -837,7 +837,7 @@ class IntakeAppTest {
     }
 
     @Test
-    fun dayWithoutIntakesShowsNextDayAndDisabledPrevious(): Unit = withLocale(ru) {
+    fun dayWithoutIntakesShowsNextDayAndPreviousWorks(): Unit = withLocale(ru) {
         val tomorrow = LocalDate(2026, 12, 25)
         val h = Harness(
             state = AppState().apply { openMenu() },
@@ -852,8 +852,14 @@ class IntakeAppTest {
             h.waitUntil { h.scene.hasText("Сегодня приёмов нет") }
             assertTrue(h.scene.hasText("Следующий приём 25 декабря"))
             val previous = h.scene.nodeByDescription("Предыдущий день")
-            assertTrue(SemanticsProperties.Disabled in previous.config)
+            assertFalse(SemanticsProperties.Disabled in previous.config)
             h.clickNode(previous)
+            h.settle()
+            assertEquals(LocalDate(2026, 12, 23), h.state.intake.day(today))
+            h.waitUntil { h.scene.hasText("В этот день приёмов нет") }
+            assertTrue(h.scene.hasText("К сегодня"))
+
+            h.clickText("К сегодня")
             h.settle()
             assertNull(h.state.intake.selectedDay)
             h.waitUntil { h.scene.hasText("Сегодня приёмов нет") }
@@ -1087,9 +1093,9 @@ class IntakeAppTest {
             h.clickRowPrefix("Железо")
             h.waitUntil { h.state.intake.page == IntakePage.ITEM("i1") }
             h.settle()
-            h.waitUntil { h.scene.hasText("Закончить курс") }
+            h.waitUntil { h.scene.hasText("Закончить приём") }
 
-            h.clickText("Закончить курс")
+            h.clickText("Закончить приём")
             h.waitUntil { h.state.intake.itemAsk == IntakeItemAsk.FINISH }
             h.settle()
             assertTrue(h.scene.hasText("Закончить приём?"))
@@ -1130,9 +1136,9 @@ class IntakeAppTest {
             h.clickRowPrefix("Железо")
             h.waitUntil { h.state.intake.page == IntakePage.ITEM("i1") }
             h.settle()
-            h.waitUntil { h.scene.hasText("Закончить курс") }
+            h.waitUntil { h.scene.hasText("Закончить приём") }
 
-            h.clickText("Закончить курс")
+            h.clickText("Закончить приём")
             h.waitUntil { h.state.intake.itemAsk == IntakeItemAsk.FINISH }
             h.settle()
             h.clickText("Закончить")
@@ -1298,8 +1304,8 @@ class IntakeAppTest {
             h.clickDescription("Предыдущий месяц")
             h.waitUntil { h.state.intake.itemMonth == YearMonth(2026, 11) }
             h.settle()
-            h.waitUntil { h.scene.hasText("Закончить курс") }
-            h.clickText("Закончить курс")
+            h.waitUntil { h.scene.hasText("Закончить приём") }
+            h.clickText("Закончить приём")
             h.waitUntil { h.state.intake.itemAsk == IntakeItemAsk.FINISH }
             h.settle()
 

@@ -48,6 +48,8 @@ enum class BybbIconKind(val path: String, val filled: Boolean = false) {
     GRIP("M5 8 H19 M5 12 H19 M5 16 H19"),
     ERASE("M9 5 H21 V19 H9 L3 12 Z M12 9 L18 15 M18 9 L12 15"),
     PLAY("M8 5 L19 12 L8 19 Z", filled = true),
+    PAUSE("M8 5 V19 M16 5 V19"),
+    STOP("M6 6 H18 V18 H6 Z"),
     DATABASE("M4 6 A8 3 0 1 0 20 6 A8 3 0 1 0 4 6 M4 6 V18 A8 3 0 0 0 20 18 V6 M4 12 A8 3 0 0 0 20 12"),
     PHONE("M8 3 H16 A2 2 0 0 1 18 5 V19 A2 2 0 0 1 16 21 H8 A2 2 0 0 1 6 19 V5 A2 2 0 0 1 8 3 M11 18 H13"),
     PERSON("M12 4 A4 4 0 1 0 12 12 A4 4 0 1 0 12 4 M4 21 C4 16 8 14.5 12 14.5 C16 14.5 20 16 20 21"),

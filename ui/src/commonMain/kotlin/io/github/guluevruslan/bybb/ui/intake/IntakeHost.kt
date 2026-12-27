@@ -157,10 +157,11 @@ fun IntakeHost(
     } else {
         val first = YearMonth.of(item.plans.first().from)
         val current = YearMonth.of(today)
+        val limit = intakeFutureMonthLimit(today)
         val chosen = state.itemMonth ?: current
         when {
             chosen < first -> first
-            chosen > current -> current
+            chosen > limit -> limit
             else -> chosen
         }
     }
@@ -220,6 +221,7 @@ fun IntakeHost(
 
     fun toggleMark(row: IntakeRowView) {
         val currentDay = day
+        if (!state.canWriteMark(currentDay, today)) return
         if (row.mark == IntakeMark.TAKEN) {
             runWrite { source.clearMark(row.itemId, currentDay, row.time) }
         } else {
@@ -243,6 +245,7 @@ fun IntakeHost(
     fun takeAll(group: IntakeGroupView) {
         if (!group.canTakeAll) return
         val currentDay = day
+        if (!state.canWriteMark(currentDay, today)) return
         val takenAt = if (currentDay == today) {
             LocalDateTime(currentDay, currentTime())
         } else {
@@ -265,6 +268,7 @@ fun IntakeHost(
     }
 
     fun openSheet(row: IntakeRowView) {
+        if (!state.canWriteMark(day, today)) return
         val start = row.takenAt?.time ?: if (day == today) currentTime() else row.time
         state.openSheet(
             itemId = row.itemId,
@@ -272,10 +276,12 @@ fun IntakeHost(
             time = row.time,
             amount = row.amountText,
             takenAt = start,
+            today = today,
         )
     }
 
     fun confirmTaken(draft: IntakeSheetDraft) {
+        if (!state.canWriteMark(draft.day, today)) return
         val amount = parseIntakeAmount(draft.amount) ?: return
         val takenAt = draft.takenAt?.let { typed -> takenMoment(draft.day, draft.time, typed) }
         val record = IntakeRecord(
@@ -293,6 +299,7 @@ fun IntakeHost(
     }
 
     fun confirmSkip(draft: IntakeSheetDraft, sheetView: IntakeSheetView) {
+        if (!state.canWriteMark(draft.day, today)) return
         val record = IntakeRecord(
             itemId = draft.itemId,
             day = draft.day,
@@ -308,6 +315,7 @@ fun IntakeHost(
     }
 
     fun clearSheetMark(draft: IntakeSheetDraft) {
+        if (!state.canWriteMark(draft.day, today)) return
         runWrite {
             source.clearMark(draft.itemId, draft.day, draft.time)
             state.closeSheet()
@@ -370,6 +378,7 @@ fun IntakeHost(
             next,
             YearMonth.of(target.plans.first().from),
             YearMonth.of(today),
+            intakeFutureMonthLimit(today),
         )
     }
 
@@ -403,6 +412,7 @@ fun IntakeHost(
                         contentReady = contentReady,
                         onPrevious = { state.previous(today) },
                         onNext = { state.next(today) },
+                        onBackToToday = state::backToToday,
                         onMyList = { state.openList() },
                         onCalendar = onCalendar,
                         onAdd = { state.openAdd() },

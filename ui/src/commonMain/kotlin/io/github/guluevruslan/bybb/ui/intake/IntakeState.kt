@@ -12,6 +12,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeReminder
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
+import io.github.guluevruslan.bybb.ui.food.FIRST_FOOD_DAY
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -165,24 +166,31 @@ class IntakeState(
     /** The shown page. */
     val page: IntakePage get() = pages.lastOrNull() ?: IntakePage.DAY
 
+    /** True when a mark may be written for [day]: today or earlier. */
+    fun canWriteMark(day: LocalDate, today: LocalDate): Boolean = day <= today
+
     /** The day the screen shows: today while no other day is opened. */
-    fun day(today: LocalDate): LocalDate {
-        val selected = selectedDay ?: return today
-        return if (selected > today) today else selected
+    fun day(today: LocalDate): LocalDate = selectedDay ?: today
+
+    /** Returns to today, which then follows midnight again. */
+    fun backToToday() {
+        selectedDay = null
     }
 
-    /** Opens the previous day. */
+    /** Opens the previous day; never goes before [FIRST_FOOD_DAY]. */
     fun previous(today: LocalDate) {
         val current = day(today)
+        if (current <= FIRST_FOOD_DAY) return
         selectedDay = LocalDate.fromEpochDays(current.toEpochDays() - 1)
     }
 
-    /** Opens the next day; never goes after today, and coming back to today follows it again. */
+    /** Opens the next day up to 12 months ahead; coming back to today follows it again. */
     fun next(today: LocalDate) {
         val current = day(today)
-        if (current >= today) return
+        val limit = intakeFutureDayLimit(today)
+        if (current >= limit) return
         val nextDay = LocalDate.fromEpochDays(current.toEpochDays() + 1)
-        selectedDay = if (nextDay >= today) null else nextDay
+        selectedDay = if (nextDay == today) null else nextDay
     }
 
     /** Opens [day] on the day page, dropping sheets and other pages. */
@@ -197,10 +205,10 @@ class IntakeState(
         calendarDay = if (calendarDay == day) null else day
     }
 
-    /** Shows [target] in the intakes calendar; never after [today], and clears the day. */
+    /** Shows [target] in the intakes calendar; never more than 12 months ahead, and clears the day. */
     fun changeCalendarMonth(target: YearMonth, today: LocalDate) {
         val current = YearMonth.of(today)
-        if (target > current) return
+        if (target > intakeFutureMonthLimit(today)) return
         calendarMonth = if (target == current) null else target
         calendarDay = null
     }
@@ -544,12 +552,17 @@ class IntakeState(
         editorReminders = false
     }
 
-    /** Chooses the shown month of an item page inside [first]..[current]. */
-    fun selectItemMonth(month: YearMonth, first: YearMonth, current: YearMonth) {
+    /** Chooses the shown month of an item page inside [first]..[last]; null means [current]. */
+    fun selectItemMonth(
+        month: YearMonth,
+        first: YearMonth,
+        current: YearMonth,
+        last: YearMonth = current,
+    ) {
         if (page !is IntakePage.ITEM) return
         val clamped = when {
             month < first -> first
-            month > current -> current
+            month > last -> last
             else -> month
         }
         itemMonth = if (clamped == current) null else clamped
@@ -580,8 +593,9 @@ class IntakeState(
     /** Opens the day page of [day] from an item page; Back returns to the item. */
     fun openDayFromItem(day: LocalDate, today: LocalDate) {
         if (page !is IntakePage.ITEM) return
+        if (day > intakeFutureDayLimit(today)) return
         rootDay = selectedDay
-        selectedDay = if (day >= today) null else day
+        selectedDay = if (day == today) null else day
         pages = pages + IntakePage.DAY
     }
 
@@ -605,8 +619,10 @@ class IntakeState(
         time: LocalTime,
         amount: String,
         takenAt: LocalTime?,
+        today: LocalDate? = null,
     ) {
         if (sheet != null) return
+        if (today != null && day > today) return
         if (page != IntakePage.DAY && page !is IntakePage.ITEM) return
         if (page is IntakePage.ITEM && itemAsk != null) return
         sheet = IntakeSheetDraft(
