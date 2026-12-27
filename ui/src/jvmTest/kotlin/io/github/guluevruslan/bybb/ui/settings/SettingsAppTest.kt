@@ -1058,7 +1058,7 @@ class SettingsAppTest {
                 h.settingsFlow.value,
                 ',',
             )
-            assertEquals(120, h.state.sheet?.restSeconds)
+            assertEquals(120, h.state.itemSheet.draft?.restSeconds)
             h.state.goHome()
 
             // The rest bar takes the changed added time.

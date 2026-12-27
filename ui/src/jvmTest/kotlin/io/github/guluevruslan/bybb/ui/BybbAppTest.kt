@@ -806,14 +806,14 @@ class BybbAppTest {
             val addRow = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
             clock.click(scene, addRow.center().x, addRow.center().y)
             clock.settle(scene)
-            assertEquals("row", state.sheet?.exerciseId)
-            assertTrue(state.sheetIsNew)
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
+            assertTrue(state.itemSheet.isNew)
             clock.render(scene)
 
             // Add to the program.
             clock.click(scene, 195f, 795f)
             clock.settle(scene)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
             assertEquals(listOf("row"), state.items.map { it.exerciseId })
 
             // Done returns to the form.
@@ -892,13 +892,13 @@ class BybbAppTest {
             val item = scene.nodeContaining("Тяга штанги в наклоне")
             clock.click(scene, item.center().x, item.center().y)
             clock.settle(scene)
-            assertEquals("row", state.sheet?.exerciseId)
-            assertFalse(state.sheetIsNew)
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
+            assertFalse(state.itemSheet.isNew)
             clock.render(scene)
 
             // Remove it.
             clock.click(scene, 195f, 800f)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
             assertTrue(state.items.isEmpty())
             assertEquals(AppScreen.NewProgram, state.screen)
         } finally {
@@ -962,7 +962,7 @@ class BybbAppTest {
             clock.settle(scene)
 
             assertEquals(listOf("squat", "row"), state.items.map { it.exerciseId })
-            assertNull(state.sheet, "Drag opened the item sheet")
+            assertNull(state.itemSheet.draft, "Drag opened the item sheet")
             val afterFigure = figurePixels(scene, clock)
             assertTrue(
                 beforeFigure != afterFigure,
@@ -1087,13 +1087,13 @@ class BybbAppTest {
                 .first { "Тяга штанги в наклоне: место 1 из 2" in it.description() }
             clock.click(scene, handle.center().x, handle.center().y)
             clock.render(scene)
-            assertNull(state.sheet, "Tap on the handle opened the item")
+            assertNull(state.itemSheet.draft, "Tap on the handle opened the item")
 
             val row = scene.nodeContaining("Тяга штанги в наклоне")
             clock.click(scene, row.center().x, row.center().y)
             clock.settle(scene)
-            assertEquals("row", state.sheet?.exerciseId)
-            assertFalse(state.sheetIsNew)
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
+            assertFalse(state.itemSheet.isNew)
         } finally {
             scene.closeFrames()
         }
@@ -1137,7 +1137,7 @@ class BybbAppTest {
             val row = scene.nodeContaining("Тяга штанги в наклоне")
             clock.click(scene, row.center().x, row.center().y)
             clock.settle(scene)
-            assertEquals("row", state.sheet?.exerciseId)
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
         } finally {
             scene.closeFrames()
         }
@@ -1227,11 +1227,11 @@ class BybbAppTest {
             val addRow = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
             clock.click(scene, addRow.center().x, addRow.center().y)
             clock.settle(scene)
-            assertEquals("row", state.sheet?.exerciseId)
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
 
             clock.click(scene, 195f, 795f)
             clock.click(scene, 195f, 795f)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
             assertEquals(listOf("row"), state.items.map { it.exerciseId })
             assertEquals(AppScreen.Picker, state.screen)
         } finally {
@@ -1320,18 +1320,18 @@ class BybbAppTest {
             // Open the first item sheet.
             clock.click(scene, 82f, 285f)
             clock.settle(scene)
-            assertEquals("row", state.sheet?.exerciseId)
-            assertFalse(state.sheetIsNew)
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
+            assertFalse(state.itemSheet.isNew)
 
             // Rest 15 seconds more, then Save.
             clock.click(scene, 346f, 570f)
             clock.render(scene)
-            assertEquals(100, state.sheet?.restSeconds)
+            assertEquals(100, state.itemSheet.draft?.restSeconds)
             clock.click(scene, 195f, 739f)
             repeat(10) { clock.render(scene) }
 
             assertEquals(1, actions.changeCalls)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
             assertEquals(AppScreen.Program, state.screen)
             assertEquals(100, flow.value.single().items.single().restSeconds)
             assertTrue(state.items.isEmpty())
@@ -1379,14 +1379,14 @@ class BybbAppTest {
             val addRow = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
             clock.click(scene, addRow.center().x, addRow.center().y)
             clock.settle(scene)
-            assertEquals("row", state.sheet?.exerciseId)
-            assertTrue(state.sheetIsNew)
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
+            assertTrue(state.itemSheet.isNew)
             assertTrue(flow.value.single().items.isEmpty())
 
             // Add to the program from the picker sheet.
             clock.click(scene, 195f, 795f)
             clock.settle(scene)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
             assertEquals(1, actions.changeCalls)
             assertEquals(listOf("row"), flow.value.single().items.map { it.exerciseId })
             assertEquals(AppScreen.Picker, state.screen)
@@ -1449,7 +1449,7 @@ class BybbAppTest {
             clock.settle(scene)
             assertEquals(1, actions.changeCalls)
             assertTrue(flow.value.single().items.isEmpty())
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
             assertEquals(AppScreen.Picker, state.screen)
 
             clock.click(scene, 15f, 34f)
@@ -1461,13 +1461,13 @@ class BybbAppTest {
             clock.render(scene)
             clock.click(scene, 82f, 285f)
             clock.settle(scene)
-            assertEquals("row", state.sheet?.exerciseId)
-            assertFalse(state.sheetIsNew)
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
+            assertFalse(state.itemSheet.isNew)
             clock.click(scene, 195f, 800f)
             repeat(10) { clock.render(scene) }
 
             assertEquals(2, actions.changeCalls)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
             assertTrue(flow.value.single().items.isEmpty())
             assertEquals(AppScreen.Program, state.screen)
         } finally {
@@ -1517,11 +1517,11 @@ class BybbAppTest {
             val addRow = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
             clock.click(scene, addRow.center().x, addRow.center().y)
             clock.settle(scene)
-            assertEquals("row", state.sheet?.exerciseId)
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
             clock.click(scene, 195f, 795f)
             repeat(3) { clock.render(scene) }
             assertEquals(1, actions.changeCalls)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
 
             // Back to the program; the flow still shows the old items.
             clock.settle(scene)
@@ -1533,11 +1533,11 @@ class BybbAppTest {
             // Second change: remove squat while the first write is still running.
             clock.click(scene, 82f, 285f)
             clock.settle(scene)
-            assertEquals("squat", state.sheet?.exerciseId)
+            assertEquals("squat", state.itemSheet.draft?.exerciseId)
             clock.click(scene, 195f, 800f)
             repeat(3) { clock.render(scene) }
             assertEquals(1, actions.changeCalls)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
 
             // Let both writes finish.
             gate.complete(Unit)
@@ -1680,7 +1680,7 @@ class BybbAppTest {
 
             assertEquals(1, actions.changeCalls)
             assertEquals(AppScreen.Program, state.screen)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
             assertEquals(90, flow.value.single().items.single().restSeconds)
             assertTrue(
                 clock.render(scene).hasMessageBar(),
@@ -2093,14 +2093,14 @@ class BybbAppTest {
             val add = scene.nodes().first { it.description().startsWith("Добавить:") }
             clock.click(scene, add.center().x, add.center().y)
             clock.settle(scene)
-            val addedId = assertNotNull(state.sheet?.exerciseId)
-            assertTrue(state.sheetIsNew)
+            val addedId = assertNotNull(state.itemSheet.draft?.exerciseId)
+            assertTrue(state.itemSheet.isNew)
             assertEquals(listOf("row"), state.items.map { it.exerciseId })
 
             val addToProgram = scene.nodeByText("Добавить в программу")
             clock.click(scene, addToProgram.center().x, addToProgram.center().y)
             clock.settle(scene)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
             assertEquals(listOf("row", addedId), state.items.map { it.exerciseId })
             assertEquals(0, actions.programChangeCalls)
 
@@ -2944,8 +2944,8 @@ class BybbAppTest {
             clock.click(scene, rowName.center().x, rowName.center().y)
             clock.settle(scene)
             assertEquals(AppScreen.Card, state.screen)
-            assertEquals("row", state.cardId)
-            assertFalse(state.cardFromSheet)
+            assertEquals("row", state.card.id)
+            assertFalse(state.card.fromSheet)
             assertTrue(scene.nodes().any { it.text() == "Упражнения" })
             assertTrue(scene.nodes().any { it.text() == "Широчайшие, середина спины" })
             assertTrue(scene.nodes().any { it.text() == "Штанга" })
@@ -2955,15 +2955,15 @@ class BybbAppTest {
             val add = scene.nodeByText("Добавить в программу")
             clock.click(scene, add.center().x, add.center().y)
             clock.settle(scene)
-            assertEquals("row", state.sheet?.exerciseId)
-            assertTrue(state.sheetIsNew)
-            state.changeSheet(state.sheet!!.restBy(10))
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
+            assertTrue(state.itemSheet.isNew)
+            state.itemSheet.change(state.itemSheet.draft!!.restBy(10))
             clock.render(scene)
 
             val sheetAdd = scene.nodeByText("Добавить в программу")
             clock.click(scene, sheetAdd.center().x, sheetAdd.center().y)
             clock.settle(scene)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
             assertEquals(listOf("row"), state.items.map { it.exerciseId })
             assertEquals(100, state.items.single().restSeconds)
             assertTrue(scene.nodes().any { "Добавлено" in it.text() })
@@ -2973,9 +2973,9 @@ class BybbAppTest {
             val added = scene.nodeContaining("Добавлено")
             clock.click(scene, added.center().x, added.center().y)
             clock.settle(scene)
-            assertEquals("row", state.sheet?.exerciseId)
-            assertFalse(state.sheetIsNew)
-            assertEquals(100, state.sheet?.restSeconds)
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
+            assertFalse(state.itemSheet.isNew)
+            assertEquals(100, state.itemSheet.draft?.restSeconds)
             state.back()
             clock.settle(scene)
             assertEquals(AppScreen.Card, state.screen)
@@ -2985,7 +2985,7 @@ class BybbAppTest {
             clock.click(scene, done.center().x, done.center().y)
             clock.settle(scene)
             assertEquals(AppScreen.Picker, state.screen)
-            assertNull(state.cardId)
+            assertNull(state.card.id)
         } finally {
             scene.closeFrames()
         }
@@ -3035,15 +3035,15 @@ class BybbAppTest {
             val add = scene.nodeByText("Добавить в программу")
             clock.click(scene, add.center().x, add.center().y)
             clock.settle(scene)
-            assertEquals("row", state.sheet?.exerciseId)
-            assertTrue(state.sheetIsNew)
-            state.changeSheet(state.sheet!!.restBy(10))
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
+            assertTrue(state.itemSheet.isNew)
+            state.itemSheet.change(state.itemSheet.draft!!.restBy(10))
             clock.render(scene)
 
             val sheetAdd = scene.nodeByText("Добавить в программу")
             clock.click(scene, sheetAdd.center().x, sheetAdd.center().y)
             clock.settle(scene)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
             assertEquals(1, actions.changeCalls)
             val saved = flow.value.single().items.single()
             assertEquals("row", saved.exerciseId)
@@ -3055,10 +3055,10 @@ class BybbAppTest {
             val added = scene.nodeContaining("Добавлено")
             clock.click(scene, added.center().x, added.center().y)
             clock.settle(scene)
-            assertEquals("row", state.sheet?.exerciseId)
-            assertFalse(state.sheetIsNew)
-            assertEquals(100, state.sheet?.restSeconds)
-            state.changeSheet(state.sheet!!.restBy(10))
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
+            assertFalse(state.itemSheet.isNew)
+            assertEquals(100, state.itemSheet.draft?.restSeconds)
+            state.itemSheet.change(state.itemSheet.draft!!.restBy(10))
             clock.render(scene)
             val save = scene.nodeByText("Сохранить")
             clock.click(scene, save.center().x, save.center().y)
@@ -3072,7 +3072,7 @@ class BybbAppTest {
             clock.click(scene, done.center().x, done.center().y)
             clock.settle(scene)
             assertEquals(AppScreen.Picker, state.screen)
-            assertNull(state.cardId)
+            assertNull(state.card.id)
         } finally {
             scene.closeFrames()
         }
@@ -3109,11 +3109,11 @@ class BybbAppTest {
             // Open the item sheet and tap the rest number.
             clock.click(scene, 82f, 285f)
             clock.settle(scene)
-            assertEquals("row", state.sheet?.exerciseId)
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
             val restButton = scene.nodes().first { it.description() == "Отдых 1:30, изменить" }
             clock.click(scene, restButton.center().x, restButton.center().y)
             clock.settle(scene)
-            assertTrue(state.restSheet)
+            assertTrue(state.itemSheet.restOpen)
             // The item sheet is hidden while the wheels are open.
             assertFalse(scene.nodes().any { it.description() == "Отдых 1:30, изменить" })
             assertTrue(scene.nodes().any { it.text() == "Отдых между подходами" })
@@ -3127,23 +3127,23 @@ class BybbAppTest {
             val done = scene.nodeByText("Готово")
             clock.click(scene, done.center().x, done.center().y)
             clock.settle(scene)
-            assertFalse(state.restSheet)
-            assertEquals(91, state.sheet?.restSeconds)
+            assertFalse(state.itemSheet.restOpen)
+            assertEquals(91, state.itemSheet.draft?.restSeconds)
             assertTrue(scene.nodes().any { it.description() == "Отдых 1:31, изменить" })
 
             // Cancel after turning keeps the draft as it was.
             val restButtonAgain = scene.nodes().first { it.description() == "Отдых 1:31, изменить" }
             clock.click(scene, restButtonAgain.center().x, restButtonAgain.center().y)
             clock.settle(scene)
-            assertTrue(state.restSheet)
+            assertTrue(state.itemSheet.restOpen)
             val secondsAgain = scene.nodes().first { it.description() == "Секунды" }
             secondsAgain.runAction("Больше на один")
             repeat(20) { clock.render(scene) }
             val cancel = scene.nodeByText("Отмена")
             clock.click(scene, cancel.center().x, cancel.center().y)
             clock.settle(scene)
-            assertFalse(state.restSheet)
-            assertEquals(91, state.sheet?.restSeconds)
+            assertFalse(state.itemSheet.restOpen)
+            assertEquals(91, state.itemSheet.draft?.restSeconds)
             assertTrue(scene.nodes().any { it.description() == "Отдых 1:31, изменить" })
 
             // Save writes the chosen value into the program.
@@ -3152,7 +3152,7 @@ class BybbAppTest {
             repeat(10) { clock.render(scene) }
             assertEquals(1, actions.changeCalls)
             assertEquals(91, flow.value.single().items.single().restSeconds)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
         } finally {
             scene.closeFrames()
         }
@@ -3188,18 +3188,18 @@ class BybbAppTest {
 
             clock.click(scene, 82f, 285f)
             clock.settle(scene)
-            assertEquals("row", state.sheet?.exerciseId)
-            assertFalse(state.sheetIsNew)
-            state.changeSheet(state.sheet!!.restBy(10))
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
+            assertFalse(state.itemSheet.isNew)
+            state.itemSheet.change(state.itemSheet.draft!!.restBy(10))
             clock.render(scene)
 
             val how = scene.nodeByText("Как делать")
             clock.click(scene, how.center().x, how.center().y)
             clock.settle(scene)
             assertEquals(AppScreen.Card, state.screen)
-            assertTrue(state.cardFromSheet)
-            assertEquals("row", state.cardId)
-            assertEquals(100, state.sheet?.restSeconds)
+            assertTrue(state.card.fromSheet)
+            assertEquals("row", state.card.id)
+            assertEquals(100, state.itemSheet.draft?.restSeconds)
             // The sheet is hidden, the card has no bottom action, and the back title is the program.
             assertFalse(scene.nodes().any { it.text() == "Как делать" })
             assertFalse(scene.nodes().any { it.text() == "Отдых между подходами" })
@@ -3211,10 +3211,10 @@ class BybbAppTest {
             clock.click(scene, 15f, 34f)
             clock.settle(scene)
             assertEquals(AppScreen.Program, state.screen)
-            assertFalse(state.cardFromSheet)
-            assertNull(state.cardId)
-            assertEquals(100, state.sheet?.restSeconds)
-            assertEquals("row", state.sheet?.exerciseId)
+            assertFalse(state.card.fromSheet)
+            assertNull(state.card.id)
+            assertEquals(100, state.itemSheet.draft?.restSeconds)
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
             assertTrue(scene.nodes().any { it.text() == "Как делать" })
             assertTrue(scene.nodes().any { it.text() == "1:40" })
 
@@ -3222,7 +3222,7 @@ class BybbAppTest {
             clock.click(scene, save.center().x, save.center().y)
             clock.settle(scene)
             assertEquals(1, actions.changeCalls)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
             assertEquals(100, flow.value.single().items.single().restSeconds)
         } finally {
             scene.closeFrames()
@@ -3258,7 +3258,7 @@ class BybbAppTest {
             val yoga = scene.nodeContaining("Йога")
             clock.click(scene, yoga.center().x, yoga.center().y)
             clock.settle(scene)
-            assertEquals("yoga", state.sheet?.exerciseId)
+            assertEquals("yoga", state.itemSheet.draft?.exerciseId)
             assertFalse(scene.nodes().any { it.text() == "Как делать" })
         } finally {
             scene.closeFrames()
@@ -3304,7 +3304,7 @@ class BybbAppTest {
             clock.click(scene, yoga.center().x, yoga.center().y)
             clock.settle(scene)
             assertEquals(AppScreen.Card, state.screen)
-            assertEquals("yoga", state.cardId)
+            assertEquals("yoga", state.card.id)
             assertTrue(scene.nodes().any { it.text() == "Занятие, по времени" })
             assertFalse(scene.nodes().any { it.text() == "1." })
             assertTrue(scene.nodes().any { it.text() == "Занятия" })
@@ -3312,7 +3312,7 @@ class BybbAppTest {
             val add = scene.nodeByText("Добавить в программу")
             clock.click(scene, add.center().x, add.center().y)
             clock.settle(scene)
-            assertEquals("yoga", state.sheet?.exerciseId)
+            assertEquals("yoga", state.itemSheet.draft?.exerciseId)
             val sheetAdd = scene.nodeByText("Добавить в программу")
             clock.click(scene, sheetAdd.center().x, sheetAdd.center().y)
             clock.settle(scene)
@@ -3360,7 +3360,7 @@ class BybbAppTest {
             val add = scene.nodeByText("Добавить в программу")
             clock.click(scene, add.center().x, add.center().y)
             clock.settle(scene)
-            state.changeSheet(state.sheet!!.restBy(10))
+            state.itemSheet.change(state.itemSheet.draft!!.restBy(10))
             clock.render(scene)
             val sheetAdd = scene.nodeByText("Добавить в программу")
             clock.click(scene, sheetAdd.center().x, sheetAdd.center().y)
@@ -3373,8 +3373,8 @@ class BybbAppTest {
             val addAgain = scene.nodeByText("Добавить в программу")
             clock.click(scene, addAgain.center().x, addAgain.center().y)
             clock.settle(scene)
-            assertEquals("row", state.sheet?.exerciseId)
-            assertEquals(100, state.sheet?.restSeconds)
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
+            assertEquals(100, state.itemSheet.draft?.restSeconds)
             state.back()
             clock.settle(scene)
             assertEquals(1, actions.changeCalls)
@@ -3420,17 +3420,17 @@ class BybbAppTest {
             clock.click(scene, how.center().x, how.center().y)
             clock.settle(scene)
             assertEquals(AppScreen.Card, state.screen)
-            assertTrue(state.cardFromSheet)
+            assertTrue(state.card.fromSheet)
 
             actions.replaceStored(emptyList())
             repeat(10) { clock.render(scene) }
 
             assertEquals(AppScreen.Home, state.screen)
             assertNull(state.programId)
-            assertNull(state.cardId)
-            assertFalse(state.cardFromSheet)
+            assertNull(state.card.id)
+            assertFalse(state.card.fromSheet)
             assertFalse(state.canGoBack)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
         } finally {
             scene.closeFrames()
         }
@@ -3515,15 +3515,15 @@ class BybbAppTest {
             assertEquals("", state.query)
             assertEquals(PickerGroup.ALL, state.group)
             assertEquals(CatalogSection.EXERCISE, state.section)
-            assertEquals(id, state.sheet?.exerciseId)
-            assertEquals(ItemKind.REPS, state.sheet?.kind)
-            assertTrue(state.sheetIsNew)
+            assertEquals(id, state.itemSheet.draft?.exerciseId)
+            assertEquals(ItemKind.REPS, state.itemSheet.draft?.kind)
+            assertTrue(state.itemSheet.isNew)
             assertEquals(OwnDraft(), state.own)
 
             val add = scene.nodeByText("Добавить в программу")
             clock.click(scene, add.center().x, add.center().y)
             clock.settle(scene)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
             assertEquals(listOf(id), state.items.map { it.exerciseId })
 
             val done = scene.nodeByText("Готово, выбрано:", prefix = true)
@@ -3576,12 +3576,12 @@ class BybbAppTest {
 
             val id = assertNotNull(exercises.lastId)
             assertEquals(AppScreen.Picker, state.screen)
-            assertEquals(id, state.sheet?.exerciseId)
-            assertTrue(state.sheetIsNew)
+            assertEquals(id, state.itemSheet.draft?.exerciseId)
+            assertTrue(state.itemSheet.isNew)
             val add = scene.nodeByText("Добавить в программу")
             clock.click(scene, add.center().x, add.center().y)
             clock.settle(scene)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
             assertEquals(1, actions.changeCalls)
             assertEquals(listOf(id), flow.value.single().items.map { it.exerciseId })
             assertEquals(AppScreen.Picker, state.screen)
@@ -3637,8 +3637,8 @@ class BybbAppTest {
             val id = assertNotNull(exercises.lastId)
             assertEquals(AppScreen.Picker, state.screen)
             assertEquals(CatalogSection.ACTIVITY, state.section)
-            assertEquals(ItemKind.ACTIVITY, state.sheet?.kind)
-            assertTrue(state.sheetIsNew)
+            assertEquals(ItemKind.ACTIVITY, state.itemSheet.draft?.kind)
+            assertTrue(state.itemSheet.isNew)
             val add = scene.nodeByText("Добавить в программу")
             clock.click(scene, add.center().x, add.center().y)
             clock.settle(scene)
@@ -3674,7 +3674,7 @@ class BybbAppTest {
             val id = assertNotNull(exercises.lastId)
             assertEquals(1, exercises.createCalls)
             assertEquals(AppScreen.Picker, state.screen)
-            assertEquals(id, state.sheet?.exerciseId)
+            assertEquals(id, state.itemSheet.draft?.exerciseId)
             assertFalse(
                 scene.nodes().any { it.text() == "Добавить в программу" },
                 "The sheet was shown before the library had the exercise",
@@ -3691,7 +3691,7 @@ class BybbAppTest {
             val close = scene.nodeByDescription("Закрыть")
             clock.click(scene, close.center().x, close.center().y)
             clock.settle(scene)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
             assertEquals(AppScreen.Picker, state.screen)
             assertTrue(state.items.isEmpty())
 
@@ -3729,12 +3729,12 @@ class BybbAppTest {
             val create = scene.nodeByText("Создать упражнение")
             clock.click(scene, create.center().x, create.center().y)
             repeat(5) { clock.render(scene) }
-            assertNotNull(state.sheet)
+            assertNotNull(state.itemSheet.draft)
             assertEquals(AppScreen.Picker, state.screen)
 
             state.back()
             clock.settle(scene)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
             assertEquals(AppScreen.Picker, state.screen)
 
             exercises.deliver()
@@ -3772,7 +3772,7 @@ class BybbAppTest {
             assertEquals(1, exercises.createCalls)
             assertEquals(AppScreen.OwnExercise, state.screen)
             assertEquals("Тяга", state.own.name)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
             assertTrue(clock.render(scene).hasMessageBar(), "Save error message is not shown")
             assertTrue(scene.nodes().any { it.text() == "Не удалось сохранить упражнение" })
 
@@ -3794,7 +3794,7 @@ class BybbAppTest {
             repeat(10) { clock.render(scene) }
             assertEquals(3, exercises.createCalls)
             assertEquals(AppScreen.Picker, state.screen)
-            assertNotNull(state.sheet)
+            assertNotNull(state.itemSheet.draft)
             Unit
         } finally {
             scene.closeFrames()
@@ -3833,8 +3833,8 @@ class BybbAppTest {
             }
             assertEquals(1, exercises.createCalls)
             assertEquals(AppScreen.Picker, state.screen)
-            assertEquals(exercises.lastId, state.sheet?.exerciseId)
-            assertTrue(state.sheetIsNew)
+            assertEquals(exercises.lastId, state.itemSheet.draft?.exerciseId)
+            assertTrue(state.itemSheet.isNew)
         } finally {
             scene.closeFrames()
         }
@@ -6487,7 +6487,7 @@ class BybbAppTest {
 
             // A new note is trimmed and shown on the card.
             openCardNoteSheet(scene, clock)
-            assertTrue(state.cardNoteOpen)
+            assertTrue(state.card.noteOpen)
             assertEquals("Заметка к упражнению", scene.nodeByText("Заметка к упражнению").text())
             // The card behind the sheet is hidden from semantics.
             assertFalse(scene.nodes().any { it.text() == "Добавить заметку" })
@@ -6496,7 +6496,7 @@ class BybbAppTest {
             waitUntil(clock, scene) { workoutActions.noteCalls == 1 }
             clock.settle(scene)
             assertEquals(listOf("row" to "Локти ближе\nк корпусу"), workoutActions.savedNotes)
-            assertFalse(state.cardNoteOpen)
+            assertFalse(state.card.noteOpen)
             assertTrue(hasCardNote(scene, "Локти ближе\nк корпусу"))
             assertFalse(scene.nodes().any { it.text() == "Добавить заметку" })
 
@@ -6516,7 +6516,7 @@ class BybbAppTest {
             state.back()
             clock.settle(scene)
             assertEquals(AppScreen.Card, state.screen)
-            assertFalse(state.cardNoteOpen)
+            assertFalse(state.card.noteOpen)
             waitUntil(clock, scene) { workoutActions.noteCalls == 3 }
             clock.settle(scene)
             assertEquals("row" to "Через назад", workoutActions.savedNotes.last())
@@ -6529,7 +6529,7 @@ class BybbAppTest {
             clock.click(scene, 195f, 60f)
             clock.settle(scene)
             assertEquals(AppScreen.Card, state.screen)
-            assertFalse(state.cardNoteOpen)
+            assertFalse(state.card.noteOpen)
             waitUntil(clock, scene) { workoutActions.noteCalls == 4 }
             clock.settle(scene)
             assertEquals("row" to "Снаружи", workoutActions.savedNotes.last())
@@ -6542,7 +6542,7 @@ class BybbAppTest {
             repeat(35) { clock.render(scene) }
             assertEquals(4, workoutActions.noteCalls)
             assertEquals(AppScreen.Card, state.screen)
-            assertFalse(state.cardNoteOpen)
+            assertFalse(state.card.noteOpen)
 
             // An empty text deletes the note.
             openCardNoteSheet(scene, clock)
@@ -6563,7 +6563,7 @@ class BybbAppTest {
             assertEquals(6, workoutActions.noteCalls)
             assertTrue(clock.render(scene).hasMessageBar(), "Save error message is not shown")
             assertEquals(AppScreen.Card, state.screen)
-            assertFalse(state.cardNoteOpen)
+            assertFalse(state.card.noteOpen)
             scene.nodeByText("Добавить заметку")
         } finally {
             scene.closeFrames()
@@ -6618,7 +6618,7 @@ class BybbAppTest {
             clickNode(scene, clock, scene.nodeByDescription("Как делать"))
             waitUntil(clock, scene) { state.screen == AppScreen.Card }
             clock.settle(scene)
-            assertEquals("yoga", state.cardId)
+            assertEquals("yoga", state.card.id)
             assertTrue(hasCardNote(scene, "Дышать ровно"))
             openCardNoteSheet(scene, clock)
             saveCardNote(scene, clock, "Ровный темп")
@@ -6670,7 +6670,7 @@ class BybbAppTest {
         val sheetNotes = FakeWorkoutActions()
         val sheetState = AppState().apply {
             openProgram(flow.value.single().id)
-            openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = true)
+            itemSheet.open(ItemDraft("row", ItemKind.WEIGHT), isNew = true)
             openCardFromSheet()
         }
         val (sheetScene, sheetClock) = openLogScene(sheetState, sheetNotes, actions)
@@ -6678,7 +6678,7 @@ class BybbAppTest {
             waitUntil(sheetClock, sheetScene) { sheetScene.nodes().any { it.text() == "Тяга штанги в наклоне" } }
             sheetClock.settle(sheetScene)
             assertEquals(AppScreen.Card, sheetState.screen)
-            assertTrue(sheetState.cardFromSheet)
+            assertTrue(sheetState.card.fromSheet)
             sheetScene.nodeByText("Добавить заметку")
             openCardNoteSheet(sheetScene, sheetClock)
             saveCardNote(sheetScene, sheetClock, "Из листа")
@@ -6689,7 +6689,7 @@ class BybbAppTest {
             sheetState.back()
             sheetClock.settle(sheetScene)
             assertEquals(AppScreen.Program, sheetState.screen)
-            assertNotNull(sheetState.sheet)
+            assertNotNull(sheetState.itemSheet.draft)
         } finally {
             sheetScene.closeFrames()
         }
@@ -6713,7 +6713,7 @@ class BybbAppTest {
             openCardNoteSheet(scene, clock)
             scene.setTextFieldText("Заметка к упражнению", "Пропажа")
             clock.render(scene)
-            assertTrue(state.cardNoteOpen)
+            assertTrue(state.card.noteOpen)
 
             // The running workout is deleted while the note sheet is open.
             workoutActions.workoutFlow.value = null
@@ -6722,8 +6722,8 @@ class BybbAppTest {
             repeat(30) { clock.render(scene) }
             assertEquals(listOf("row" to "Пропажа"), workoutActions.savedNotes)
             assertEquals(1, workoutActions.noteCalls)
-            assertFalse(state.cardNoteOpen)
-            assertNull(state.cardId)
+            assertFalse(state.card.noteOpen)
+            assertNull(state.card.id)
             assertEquals("Пропажа", workoutActions.notesFlow.value["row"])
         } finally {
             scene.closeFrames()
@@ -6752,7 +6752,7 @@ class BybbAppTest {
             openCardNoteSheet(scene, clock)
             scene.setTextFieldText("Заметка к упражнению", "Удалённая тренировка")
             clock.render(scene)
-            assertTrue(state.cardNoteOpen)
+            assertTrue(state.card.noteOpen)
 
             workoutActions.finishedFlow.value = null
             waitUntil(clock, scene) { workoutActions.noteCalls == 1 }
@@ -6760,8 +6760,8 @@ class BybbAppTest {
             repeat(30) { clock.render(scene) }
             assertEquals(listOf("row" to "Удалённая тренировка"), workoutActions.savedNotes)
             assertEquals(1, workoutActions.noteCalls)
-            assertFalse(state.cardNoteOpen)
-            assertNull(state.cardId)
+            assertFalse(state.card.noteOpen)
+            assertNull(state.card.id)
         } finally {
             scene.closeFrames()
         }
@@ -6776,7 +6776,7 @@ class BybbAppTest {
             openPicker()
             openCard("row")
             openCardNote("Old")
-            cardNoteDraft = "Черновик"
+            card.changeNote("Черновик")
         }
         val saved = with(AppState.Saver) {
             with(SaverScope { true }) { save(state) }
@@ -6790,14 +6790,14 @@ class BybbAppTest {
             waitUntil(clock, scene) { scene.nodes().any { it.text() == "Заметка к упражнению" } }
             clock.settle(scene)
             assertEquals(AppScreen.Card, restored.screen)
-            assertTrue(restored.cardNoteOpen)
+            assertTrue(restored.card.noteOpen)
             assertEquals("Черновик", scene.textFieldText("Заметка к упражнению"))
             assertFalse(scene.nodes().any { it.text() == "Тяга штанги в наклоне" })
             clickNode(scene, clock, scene.nodeByText("Сохранить"))
             waitUntil(clock, scene) { workoutActions.noteCalls == 1 }
             clock.settle(scene)
             assertEquals(listOf("row" to "Черновик"), workoutActions.savedNotes)
-            assertFalse(restored.cardNoteOpen)
+            assertFalse(restored.card.noteOpen)
             assertTrue(hasCardNote(scene, "Черновик"))
         } finally {
             scene.closeFrames()
@@ -7772,8 +7772,8 @@ class BybbAppTest {
             clickNode(scene, clock, scene.nodeByDescription("Как делать"))
             clock.settle(scene)
             assertEquals(AppScreen.Card, state.screen)
-            assertEquals("row", state.cardId)
-            assertTrue(state.cardFromSheet)
+            assertEquals("row", state.card.id)
+            assertTrue(state.card.fromSheet)
             assertEquals(draft, state.log)
             assertTrue(
                 scene.nodes().none { it.text() == "Добавить в программу" },
@@ -7788,8 +7788,8 @@ class BybbAppTest {
             state.back()
             clock.settle(scene)
             assertEquals(AppScreen.Log, state.screen)
-            assertNull(state.cardId)
-            assertFalse(state.cardFromSheet)
+            assertNull(state.card.id)
+            assertFalse(state.card.fromSheet)
             assertEquals(draft, state.log)
         } finally {
             scene.closeFrames()
@@ -7945,14 +7945,14 @@ class BybbAppTest {
 
             clock.click(scene, 82f, 285f)
             clock.settle(scene)
-            assertEquals("row", state.sheet?.exerciseId)
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
             assertTrue(scene.nodes().any { it.description() == "Отдых 1:31, изменить" })
             val toggle = scene.nodeContaining("Таймер отдыха")
             assertTrue(toggle.text().contains("Запускается после каждого подхода"))
             clock.click(scene, toggle.center().x, toggle.center().y)
             clock.settle(scene)
-            assertEquals(0, state.sheet?.restSeconds)
-            assertEquals(91, state.sheet?.restBeforeOff)
+            assertEquals(0, state.itemSheet.draft?.restSeconds)
+            assertEquals(91, state.itemSheet.draft?.restBeforeOff)
             assertFalse(scene.nodes().any { it.description() == "Отдых 1:31, изменить" })
             assertTrue(
                 scene.nodeContaining("Таймер отдыха").text()
@@ -7962,18 +7962,18 @@ class BybbAppTest {
             val toggleOn = scene.nodeContaining("Таймер отдыха")
             clock.click(scene, toggleOn.center().x, toggleOn.center().y)
             clock.settle(scene)
-            assertEquals(91, state.sheet?.restSeconds)
+            assertEquals(91, state.itemSheet.draft?.restSeconds)
             assertTrue(scene.nodes().any { it.description() == "Отдых 1:31, изменить" })
 
             val toggleOff = scene.nodeContaining("Таймер отдыха")
             clock.click(scene, toggleOff.center().x, toggleOff.center().y)
             clock.settle(scene)
-            assertEquals(0, state.sheet?.restSeconds)
+            assertEquals(0, state.itemSheet.draft?.restSeconds)
             val save = scene.nodeByText("Сохранить")
             clock.click(scene, save.center().x, save.center().y)
             clock.settle(scene)
             assertEquals(0, flow.value.single().items.single().restSeconds)
-            assertNull(state.sheet)
+            assertNull(state.itemSheet.draft)
             assertTrue(scene.nodes().any { "Без таймера отдыха, шаг 2,5 кг" in it.text() })
         } finally {
             scene.closeFrames()
@@ -8011,15 +8011,15 @@ class BybbAppTest {
 
             clock.click(scene, 82f, 285f)
             clock.settle(scene)
-            assertEquals("row", state.sheet?.exerciseId)
-            assertEquals(0, state.sheet?.restSeconds)
-            assertNull(state.sheet?.restBeforeOff)
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
+            assertEquals(0, state.itemSheet.draft?.restSeconds)
+            assertNull(state.itemSheet.draft?.restBeforeOff)
             assertFalse(scene.nodes().any { it.text() == "Отдых между подходами" })
             val toggle = scene.nodeContaining("Таймер отдыха")
             assertTrue(toggle.text().contains("Можно отдыхать сколько угодно"))
             clock.click(scene, toggle.center().x, toggle.center().y)
             clock.settle(scene)
-            assertEquals(90, state.sheet?.restSeconds)
+            assertEquals(90, state.itemSheet.draft?.restSeconds)
             assertTrue(scene.nodes().any { it.description() == "Отдых 1:30, изменить" })
         } finally {
             scene.closeFrames()
@@ -8069,7 +8069,7 @@ class BybbAppTest {
             val add = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
             clock.click(scene, add.center().x, add.center().y)
             clock.settle(scene)
-            assertEquals(expected, state.sheet)
+            assertEquals(expected, state.itemSheet.draft)
 
             state.back()
             clock.render(scene)
@@ -8078,7 +8078,7 @@ class BybbAppTest {
             val cardAdd = scene.nodeByText("Добавить в программу")
             clock.click(scene, cardAdd.center().x, cardAdd.center().y)
             clock.settle(scene)
-            assertEquals(expected, state.sheet)
+            assertEquals(expected, state.itemSheet.draft)
         } finally {
             scene.closeFrames()
         }
@@ -8132,7 +8132,7 @@ class BybbAppTest {
             val add = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
             clock.click(scene, add.center().x, add.center().y)
             clock.settle(scene)
-            assertEquals(expected, state.sheet)
+            assertEquals(expected, state.itemSheet.draft)
 
             state.back()
             clock.render(scene)
@@ -8141,7 +8141,7 @@ class BybbAppTest {
             val cardAdd = scene.nodeByText("Добавить в программу")
             clock.click(scene, cardAdd.center().x, cardAdd.center().y)
             clock.settle(scene)
-            assertEquals(expected, state.sheet)
+            assertEquals(expected, state.itemSheet.draft)
         } finally {
             scene.closeFrames()
         }
@@ -8179,7 +8179,7 @@ class BybbAppTest {
             val add = scene.nodeByDescription("Добавить: Тяга штанги в наклоне")
             clock.click(scene, add.center().x, add.center().y)
             clock.settle(scene)
-            assertEquals(expected, state.sheet)
+            assertEquals(expected, state.itemSheet.draft)
 
             state.back()
             clock.render(scene)
@@ -8188,7 +8188,7 @@ class BybbAppTest {
             val cardAdd = scene.nodeByText("Добавить в тренировку")
             clock.click(scene, cardAdd.center().x, cardAdd.center().y)
             clock.settle(scene)
-            assertEquals(expected, state.sheet)
+            assertEquals(expected, state.itemSheet.draft)
         } finally {
             scene.closeFrames()
         }
@@ -8234,7 +8234,7 @@ class BybbAppTest {
                     ownStep = "3",
                     prepSeconds = 8,
                 ),
-                state.sheet,
+                state.itemSheet.draft,
             )
         } finally {
             scene.closeFrames()
@@ -8278,16 +8278,16 @@ class BybbAppTest {
 
             clock.click(scene, 82f, 285f)
             clock.settle(scene)
-            assertEquals("row", state.sheet?.exerciseId)
-            assertEquals(0, state.sheet?.restSeconds)
-            assertEquals(2500, state.sheet?.stepGrams)
-            assertNull(state.sheet?.ownStep)
-            assertEquals(5, state.sheet?.prepSeconds)
+            assertEquals("row", state.itemSheet.draft?.exerciseId)
+            assertEquals(0, state.itemSheet.draft?.restSeconds)
+            assertEquals(2500, state.itemSheet.draft?.stepGrams)
+            assertNull(state.itemSheet.draft?.ownStep)
+            assertEquals(5, state.itemSheet.draft?.prepSeconds)
 
             val toggle = scene.nodeContaining("Таймер отдыха")
             clock.click(scene, toggle.center().x, toggle.center().y)
             clock.settle(scene)
-            assertEquals(120, state.sheet?.restSeconds)
+            assertEquals(120, state.itemSheet.draft?.restSeconds)
             assertTrue(scene.nodes().any { it.description() == "Отдых 2:00, изменить" })
         } finally {
             scene.closeFrames()
@@ -9848,8 +9848,8 @@ class BybbAppTest {
             clickNode(scene, clock, scene.nodeByDescription("Как делать"))
             clock.settle(scene)
             assertEquals(AppScreen.Card, state.screen)
-            assertEquals("yoga", state.cardId)
-            assertTrue(state.cardFromSheet)
+            assertEquals("yoga", state.card.id)
+            assertTrue(state.card.fromSheet)
             assertEquals("Home/Workout:w1/Activity:$token/Card:yoga", state.screenPaths.last())
 
             state.back()

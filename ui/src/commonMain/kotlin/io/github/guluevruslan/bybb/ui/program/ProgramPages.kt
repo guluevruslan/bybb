@@ -111,7 +111,7 @@ internal fun ProgramPages(
                 notificationsEnabled = notificationsEnabled,
                 onNotifyDuring = onNotifyDuring,
                 onOpenNotificationSettings = state::openSettingsNotifications,
-                modifier = Modifier.hiddenWhen(state.sheet != null || state.notificationsSheet),
+                modifier = Modifier.hiddenWhen(state.itemSheet.draft != null || state.notificationsSheet),
             )
         }
 
@@ -171,7 +171,7 @@ internal fun ProgramPages(
                     notificationsEnabled = notificationsEnabled,
                     onNotifyDuring = onNotifyDuring,
                     onOpenNotificationSettings = state::openSettingsNotifications,
-                    modifier = Modifier.hiddenWhen(state.sheet != null || state.notificationsSheet),
+                    modifier = Modifier.hiddenWhen(state.itemSheet.draft != null || state.notificationsSheet),
                 )
             }
         }

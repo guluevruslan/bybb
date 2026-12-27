@@ -31,6 +31,7 @@ import io.github.guluevruslan.bybb.ui.body.bodyPageTargetMetric
 import io.github.guluevruslan.bybb.ui.backup.BackupBusy
 import io.github.guluevruslan.bybb.ui.backup.BackupSheet
 import io.github.guluevruslan.bybb.ui.backup.BackupState
+import io.github.guluevruslan.bybb.ui.card.CardState
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.moved
 import io.github.guluevruslan.bybb.ui.food.FoodState
@@ -50,6 +51,7 @@ import io.github.guluevruslan.bybb.ui.past.newPastDraft
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
 import io.github.guluevruslan.bybb.ui.picker.pickerActivity
 import io.github.guluevruslan.bybb.ui.picker.pickerSearching
+import io.github.guluevruslan.bybb.ui.program.ItemSheetState
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleSheet
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleSheetState
@@ -121,17 +123,14 @@ class AppState internal constructor(
     section: CatalogSection,
     group: PickerGroup,
     items: List<ItemDraft>,
-    sheet: ItemDraft?,
+    itemSheet: ItemSheetState = ItemSheetState(),
     programId: String? = null,
     menu: ProgramMenu = ProgramMenu.NONE,
-    sheetIsNew: Boolean = false,
     schedule: ScheduleDraft = ScheduleDraft(),
     scheduleEdit: ScheduleDraft = ScheduleDraft(),
     scheduleSheet: ScheduleSheetState = ScheduleSheetState.None,
     scheduleId: Int = 0,
-    cardId: String? = null,
-    cardFromSheet: Boolean = false,
-    restSheet: Boolean = false,
+    card: CardState = CardState(),
     own: OwnDraft = OwnDraft(),
     ownId: Int = 0,
     workoutId: String? = null,
@@ -156,9 +155,6 @@ class AppState internal constructor(
     pastEdit: PastEdit? = null,
     pastId: Int = 0,
     pastScrollId: Int = 0,
-    cardNoteOpen: Boolean = false,
-    cardNoteDraft: String = "",
-    cardNoteExerciseId: String? = null,
     settingsDraft: SettingsDraft = SettingsDraft(),
     settingsAppSheet: SettingsAppSheet = SettingsAppSheet.NONE,
     notificationExpanded: Set<NotificationGroup> = emptySet(),
@@ -178,7 +174,6 @@ class AppState internal constructor(
         section = CatalogSection.EXERCISE,
         group = PickerGroup.ALL,
         items = emptyList(),
-        sheet = null,
     )
 
     private val stack = mutableStateListOf<AppScreen>().apply { addAll(screens) }
@@ -217,11 +212,7 @@ class AppState internal constructor(
     var items: List<ItemDraft> by mutableStateOf(items)
         private set
 
-    var sheet: ItemDraft? by mutableStateOf(sheet)
-        private set
-
-    var sheetIsNew: Boolean by mutableStateOf(sheetIsNew)
-        private set
+    val itemSheet: ItemSheetState = itemSheet
 
     var programId: String? by mutableStateOf(programId)
         private set
@@ -237,21 +228,7 @@ class AppState internal constructor(
 
     var scheduleId: Int = scheduleId
 
-    var cardId: String? by mutableStateOf(cardId)
-        private set
-
-    var cardFromSheet: Boolean by mutableStateOf(cardFromSheet)
-        private set
-
-    var cardNoteOpen: Boolean by mutableStateOf(cardNoteOpen)
-        private set
-
-    var cardNoteDraft: String by mutableStateOf(cardNoteDraft)
-
-    var cardNoteExerciseId: String? by mutableStateOf(cardNoteExerciseId)
-        private set
-
-    var restSheet: Boolean by mutableStateOf(restSheet)
+    val card: CardState = card
 
     var own by mutableStateOf(own)
 
@@ -439,7 +416,7 @@ class AppState internal constructor(
                     AppScreen.Program -> "Program:${programId.orEmpty()}"
                     AppScreen.Picker -> "Picker"
                     AppScreen.Schedule -> "Schedule:$scheduleId"
-                    AppScreen.Card -> "Card:${cardId.orEmpty()}"
+                    AppScreen.Card -> "Card:${card.id.orEmpty()}"
                     AppScreen.OwnExercise -> "Own:$ownId"
                     AppScreen.Workout -> "Workout:${workoutId.orEmpty()}"
                     AppScreen.EditWorkout -> "EditWorkout:${workoutId.orEmpty()}"
@@ -484,14 +461,12 @@ class AppState internal constructor(
         section = CatalogSection.EXERCISE
         group = PickerGroup.ALL
         items = emptyList()
-        sheet = null
-        sheetIsNew = false
-        restSheet = false
+        itemSheet.close()
         menu = ProgramMenu.NONE
         schedule = ScheduleDraft()
         scheduleEdit = ScheduleDraft()
         scheduleSheet = ScheduleSheetState.None
-        resetCard()
+        card.close()
         stack.add(AppScreen.NewProgram)
     }
 
@@ -499,9 +474,7 @@ class AppState internal constructor(
         if (screen != AppScreen.Home) return
         programId = id
         menu = ProgramMenu.NONE
-        sheet = null
-        sheetIsNew = false
-        restSheet = false
+        itemSheet.close()
         colorSheet = false
         stack.add(AppScreen.Program)
     }
@@ -513,7 +486,7 @@ class AppState internal constructor(
         notifyDuring: Boolean? = null,
         figure: String? = null,
     ) {
-        if (screen != AppScreen.Program || menu != ProgramMenu.NONE || sheet != null) return
+        if (screen != AppScreen.Program || menu != ProgramMenu.NONE || itemSheet.draft != null) return
         draftId += 1
         this.name = name
         this.color = color
@@ -525,9 +498,7 @@ class AppState internal constructor(
         section = CatalogSection.EXERCISE
         group = PickerGroup.ALL
         this.items = items
-        sheet = null
-        sheetIsNew = false
-        restSheet = false
+        itemSheet.close()
         stack.add(AppScreen.EditProgram)
     }
 
@@ -537,7 +508,7 @@ class AppState internal constructor(
 
     fun openSchedule(draft: ScheduleDraft) {
         val allowed = screen == AppScreen.NewProgram ||
-            (screen == AppScreen.Program && menu == ProgramMenu.NONE && sheet == null)
+            (screen == AppScreen.Program && menu == ProgramMenu.NONE && itemSheet.draft == null)
         if (!allowed) return
         scheduleEdit = draft
         scheduleSheet = ScheduleSheetState.None
@@ -570,13 +541,11 @@ class AppState internal constructor(
         colorSheet = false
         figure = null
         pictureOpen = false
-        sheet = null
-        sheetIsNew = false
-        restSheet = false
+        itemSheet.close()
         menu = ProgramMenu.NONE
         items = emptyList()
         notifyDuring = null
-        resetCard()
+        card.close()
         stack.removeAt(stack.lastIndex)
     }
 
@@ -671,7 +640,7 @@ class AppState internal constructor(
     }
 
     fun openOwn() {
-        if (screen != AppScreen.Picker || sheet != null) return
+        if (screen != AppScreen.Picker || itemSheet.draft != null) return
         ownId += 1
         val activity = pickerActivity(section, query)
         val presetGroup = if (
@@ -714,7 +683,7 @@ class AppState internal constructor(
         query = ""
         group = PickerGroup.ALL
         section = created.section
-        openSheet(
+        itemSheet.open(
             draft = newItemDraft(
                 exerciseId = id,
                 kind = itemKind(created.section, created.kind),
@@ -731,7 +700,7 @@ class AppState internal constructor(
         val index = stack.indexOfLast { it == AppScreen.EditPast }
         if (index < 0) return
         while (stack.size > index + 1) stack.removeAt(stack.lastIndex)
-        resetCard()
+        card.close()
         own = OwnDraft()
         colorSheet = false
         query = ""
@@ -749,7 +718,7 @@ class AppState internal constructor(
             items = items.filterNot { it.exerciseId == entry.id }
             return
         }
-        openSheet(
+        itemSheet.open(
             draft = newItemDraft(
                 exerciseId = entry.id,
                 kind = itemKind(entry.section, entry.kind),
@@ -762,62 +731,34 @@ class AppState internal constructor(
 
     fun openItem(exerciseId: String) {
         val draft = items.firstOrNull { it.exerciseId == exerciseId } ?: return
-        openSheet(draft, isNew = false)
-    }
-
-    fun openSheet(draft: ItemDraft, isNew: Boolean) {
-        sheet = draft
-        sheetIsNew = isNew
-        restSheet = false
+        itemSheet.open(draft, isNew = false)
     }
 
     fun openCard(id: String) {
-        if (screen != AppScreen.Picker || sheet != null) return
-        cardId = id
-        cardFromSheet = false
-        resetCardNote()
+        if (screen != AppScreen.Picker || itemSheet.draft != null) return
+        card.open(id, fromSheet = false)
         stack.add(AppScreen.Card)
     }
 
     fun openCardFromSheet() {
         if (screen == AppScreen.Card) return
-        val current = sheet ?: return
-        cardId = current.exerciseId
-        cardFromSheet = true
-        resetCardNote()
+        val current = itemSheet.draft ?: return
+        card.open(current.exerciseId, fromSheet = true)
         stack.add(AppScreen.Card)
     }
 
     fun openCardNote(note: String) {
         if (screen != AppScreen.Card) return
-        val id = cardId ?: return
-        cardNoteExerciseId = id
-        cardNoteDraft = note
-        cardNoteOpen = true
+        card.openNote(note)
     }
 
     fun closeCardNote() {
         if (screen != AppScreen.Card) return
-        cardNoteOpen = false
-    }
-
-    fun changeSheet(draft: ItemDraft) {
-        val current = sheet ?: return
-        if (current.exerciseId != draft.exerciseId) return
-        sheet = draft
-    }
-
-    fun takeSheet(): ItemDraft? {
-        val current = sheet ?: return null
-        if (!current.canSave) return null
-        sheet = null
-        sheetIsNew = false
-        restSheet = false
-        return current
+        card.closeNote()
     }
 
     fun saveSheet() {
-        val current = sheet ?: return
+        val current = itemSheet.draft ?: return
         if (!current.canSave) return
         val index = items.indexOfFirst { it.exerciseId == current.exerciseId }
         items = if (index >= 0) {
@@ -825,17 +766,13 @@ class AppState internal constructor(
         } else {
             items + current
         }
-        sheet = null
-        sheetIsNew = false
-        restSheet = false
+        itemSheet.close()
     }
 
     fun removeSheetItem() {
-        val current = sheet ?: return
+        val current = itemSheet.draft ?: return
         items = items.filterNot { it.exerciseId == current.exerciseId }
-        sheet = null
-        sheetIsNew = false
-        restSheet = false
+        itemSheet.close()
     }
 
     fun showCopy(from: String, id: String) {
@@ -884,9 +821,7 @@ class AppState internal constructor(
         historyMonth = null
         historyDay = null
         colorSheet = false
-        sheet = null
-        sheetIsNew = false
-        restSheet = false
+        itemSheet.close()
         menu = ProgramMenu.NONE
         info = null
         food = FoodState()
@@ -1220,7 +1155,7 @@ class AppState internal constructor(
         }
         while (stack.size > start) stack.removeAt(stack.lastIndex)
         resetSummary()
-        resetCard()
+        card.close()
         own = OwnDraft()
         colorSheet = false
         query = ""
@@ -1345,9 +1280,7 @@ class AppState internal constructor(
 
     fun openCardFromActivity(exerciseId: String) {
         if (screen != AppScreen.Activity || activityItemId == null) return
-        cardId = exerciseId
-        cardFromSheet = true
-        resetCardNote()
+        card.open(exerciseId, fromSheet = true)
         stack.add(AppScreen.Card)
     }
 
@@ -1361,9 +1294,7 @@ class AppState internal constructor(
 
     fun openCardFromLog(exerciseId: String) {
         if (screen != AppScreen.Log || log == null) return
-        cardId = exerciseId
-        cardFromSheet = true
-        resetCardNote()
+        card.open(exerciseId, fromSheet = true)
         stack.add(AppScreen.Card)
     }
 
@@ -1382,28 +1313,14 @@ class AppState internal constructor(
         menu = ProgramMenu.NONE
     }
 
-    private fun resetCardNote() {
-        cardNoteOpen = false
-        cardNoteDraft = ""
-        cardNoteExerciseId = null
-    }
-
-    private fun resetCard() {
-        cardId = null
-        cardFromSheet = false
-        resetCardNote()
-    }
-
     private fun resetProgram() {
         programId = null
         menu = ProgramMenu.NONE
-        sheet = null
-        sheetIsNew = false
-        restSheet = false
+        itemSheet.close()
         colorSheet = false
         figure = null
         pictureOpen = false
-        resetCard()
+        card.close()
         own = OwnDraft()
         name = ""
         color = ProgramColor.MAIN.first()
@@ -1443,21 +1360,18 @@ class AppState internal constructor(
                     closeBodyEntry()
                 }
             }
-            restSheet -> restSheet = false
+            itemSheet.restOpen -> itemSheet.closeRest()
             settingsAppSheet != SettingsAppSheet.NONE -> settingsAppSheet = SettingsAppSheet.NONE
             settingsDraft.wheel -> settingsDraft = settingsDraft.copy(wheel = false)
             settingsDraft.sheet != SettingsSheet.NONE -> settingsDraft = SettingsDraft()
             screen == AppScreen.EditWorkout && editNoteOpen -> editNoteOpen = false
             screen == AppScreen.EditWorkout && editStartSheet -> editStartSheet = false
-            screen == AppScreen.Card && cardNoteOpen -> cardNoteOpen = false
-            screen == AppScreen.Card && cardFromSheet -> {
+            screen == AppScreen.Card && card.noteOpen -> card.closeNote()
+            screen == AppScreen.Card && card.fromSheet -> {
                 stack.removeAt(stack.lastIndex)
-                resetCard()
+                card.close()
             }
-            sheet != null -> {
-                sheet = null
-                sheetIsNew = false
-            }
+            itemSheet.draft != null -> itemSheet.close()
             pictureOpen -> pictureOpen = false
             colorSheet -> colorSheet = false
             menu != ProgramMenu.NONE -> menu = ProgramMenu.NONE
@@ -1504,10 +1418,8 @@ class AppState internal constructor(
                 if (leaving == AppScreen.Program) {
                     programId = null
                     menu = ProgramMenu.NONE
-                    sheet = null
-                    sheetIsNew = false
-                    restSheet = false
-                    resetCard()
+                    itemSheet.close()
+                    card.close()
                 } else if (leaving == AppScreen.EditProgram || leaving == AppScreen.NewProgram) {
                     name = ""
                     color = ProgramColor.MAIN.first()
@@ -1516,13 +1428,11 @@ class AppState internal constructor(
                     pictureOpen = false
                     notifyDuring = null
                     items = emptyList()
-                    sheet = null
-                    sheetIsNew = false
-                    restSheet = false
+                    itemSheet.close()
                     menu = ProgramMenu.NONE
-                    resetCard()
+                    card.close()
                 } else if (leaving == AppScreen.Card) {
-                    resetCard()
+                    card.close()
                 } else if (leaving == AppScreen.OwnExercise) {
                     own = OwnDraft()
                     colorSheet = false
@@ -1572,16 +1482,14 @@ class AppState internal constructor(
         colorSheet = false
         figure = null
         pictureOpen = false
-        sheet = null
-        sheetIsNew = false
-        restSheet = false
+        itemSheet.close()
         menu = ProgramMenu.NONE
         items = emptyList()
         notifyDuring = null
         schedule = ScheduleDraft()
         scheduleEdit = ScheduleDraft()
         scheduleSheet = ScheduleSheetState.None
-        resetCard()
+        card.close()
         this.programId = programId
         stack[stack.lastIndex] = AppScreen.Program
     }

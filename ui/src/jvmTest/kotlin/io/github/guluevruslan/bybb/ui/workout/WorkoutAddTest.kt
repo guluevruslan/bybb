@@ -844,7 +844,7 @@ class WorkoutAddTest {
             controller.clock.render(scene)
             clickText(controller, "Создать упражнение")
             waitUntil(scene, controller.clock, "picker with own sheet") {
-                controller.state.screen == AppScreen.Picker && controller.state.sheet != null
+                controller.state.screen == AppScreen.Picker && controller.state.itemSheet.draft != null
             }
             controller.clock.settle(scene)
             assertTrue(scene.hasText("Своя тяга"))
@@ -875,7 +875,7 @@ class WorkoutAddTest {
             controller.clock.settle(scene)
             clickText(controller, "Добавить в тренировку")
             waitUntil(scene, controller.clock, "sheet over card") {
-                controller.state.sheet != null
+                controller.state.itemSheet.draft != null
             }
             controller.clock.settle(scene)
             clickText(controller, "Добавить в тренировку")
@@ -907,7 +907,7 @@ class WorkoutAddTest {
             search(controller, "Приседание со штангой")
             clickDescription(controller, "Добавить: Приседание со штангой")
             waitUntil(scene, controller.clock, "sheet open") {
-                controller.state.sheet != null
+                controller.state.itemSheet.draft != null
             }
             controller.clock.settle(scene)
             val saved = saveState(controller.state)
@@ -915,7 +915,7 @@ class WorkoutAddTest {
             assertEquals(AppScreen.Picker, restored.screen)
             assertTrue(restored.pickerForWorkout)
             assertFalse(restored.pickerForProgram)
-            val sheetExercise = assertNotNull(restored.sheet).exerciseId
+            val sheetExercise = assertNotNull(restored.itemSheet.draft).exerciseId
             assertEquals("squat", sheetExercise)
 
             val secondActions = FakeWorkoutActions(controller.workout)
@@ -983,14 +983,14 @@ class WorkoutAddTest {
             search(editController, "Приседание со штангой")
             clickDescription(editController, "Добавить: Приседание со штангой")
             waitUntil(scene, editController.clock, "edit sheet") {
-                editController.state.sheet != null
+                editController.state.itemSheet.draft != null
             }
             editController.clock.settle(scene)
             val restored = restoreState(editController.state)
             assertEquals(AppScreen.Picker, restored.screen)
             assertTrue(restored.pickerForEditWorkout)
             assertTrue(restored.pickerForWorkout)
-            assertEquals("squat", restored.sheet?.exerciseId)
+            assertEquals("squat", restored.itemSheet.draft?.exerciseId)
             restored.back()
             assertEquals(AppScreen.Picker, restored.screen)
             restored.back()
@@ -1016,11 +1016,11 @@ class WorkoutAddTest {
             assertEquals(AppScreen.Picker, controller.state.screen)
 
             clickDescription(controller, "Добавить: Приседание со штангой")
-            waitUntil(scene, controller.clock, "sheet") { controller.state.sheet != null }
+            waitUntil(scene, controller.clock, "sheet") { controller.state.itemSheet.draft != null }
             controller.clock.settle(scene)
             controller.state.back()
             controller.clock.settle(scene)
-            assertNull(controller.state.sheet)
+            assertNull(controller.state.itemSheet.draft)
             assertEquals(AppScreen.Picker, controller.state.screen)
 
             openOwnFromPicker(controller)
@@ -1044,8 +1044,8 @@ class WorkoutAddTest {
                 controller.state.screen == AppScreen.Home && controller.state.workoutId == null
             }
             controller.clock.settle(scene)
-            assertNull(controller.state.sheet)
-            assertNull(controller.state.cardId)
+            assertNull(controller.state.itemSheet.draft)
+            assertNull(controller.state.card.id)
             assertEquals(AppScreen.Home, controller.state.screen)
         } finally {
             controller.close()
@@ -1066,7 +1066,7 @@ class WorkoutAddTest {
             openPicker(controller)
             search(controller, "Приседание со штангой")
             clickDescription(controller, "Добавить: Приседание со штангой")
-            waitUntil(scene, controller.clock, "sheet") { controller.state.sheet != null }
+            waitUntil(scene, controller.clock, "sheet") { controller.state.itemSheet.draft != null }
             controller.clock.settle(scene)
         }
         assertClosesToHome { controller, scene ->

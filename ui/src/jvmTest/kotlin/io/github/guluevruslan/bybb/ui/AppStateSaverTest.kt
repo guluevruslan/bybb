@@ -18,6 +18,7 @@ import io.github.guluevruslan.bybb.ui.body.BodyMeasureDraft
 import io.github.guluevruslan.bybb.ui.body.BodySheet
 import io.github.guluevruslan.bybb.ui.body.BodySheetState
 import io.github.guluevruslan.bybb.ui.body.BodyState
+import io.github.guluevruslan.bybb.ui.card.CardState
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
@@ -29,6 +30,7 @@ import io.github.guluevruslan.bybb.ui.past.MinutesDraft
 import io.github.guluevruslan.bybb.ui.past.PastEdit
 import io.github.guluevruslan.bybb.ui.past.PastTarget
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
+import io.github.guluevruslan.bybb.ui.program.ItemSheetState
 import io.github.guluevruslan.bybb.ui.schedule.ReminderChoice
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleMode
@@ -101,20 +103,23 @@ class AppStateSaverTest {
                     storedStepGrams = 2500,
                 ),
             ),
-            sheet = ItemDraft(
-                exerciseId = "i3",
-                kind = ItemKind.REPS,
-                restSeconds = 30,
-                stepGrams = 1000,
-                ownStep = "1,25",
-                prepSeconds = 25,
-                minutes = 60,
-                unit = WeightUnit.LB,
-                storedStepGrams = 1500,
+            itemSheet = ItemSheetState(
+                draft = ItemDraft(
+                    exerciseId = "i3",
+                    kind = ItemKind.REPS,
+                    restSeconds = 30,
+                    stepGrams = 1000,
+                    ownStep = "1,25",
+                    prepSeconds = 25,
+                    minutes = 60,
+                    unit = WeightUnit.LB,
+                    storedStepGrams = 1500,
+                ),
+                isNew = true,
+                restOpen = true,
             ),
             programId = "p1",
             menu = ProgramMenu.ASK_DELETE,
-            sheetIsNew = true,
             schedule = ScheduleDraft(
                 mode = ScheduleMode.WEEK,
                 days = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY),
@@ -143,9 +148,13 @@ class AppStateSaverTest {
             ),
             scheduleSheet = ScheduleSheetState(ScheduleSheet.TIME, DayOfWeek.FRIDAY),
             scheduleId = 13,
-            cardId = "i2",
-            cardFromSheet = true,
-            restSheet = true,
+            card = CardState(
+                id = "i2",
+                fromSheet = true,
+                noteOpen = true,
+                noteDraft = "карточка",
+                noteExerciseId = "i2",
+            ),
             own = OwnDraft(
                 activity = true,
                 name = "Планка",
@@ -204,9 +213,6 @@ class AppStateSaverTest {
                 ),
             ),
             pastId = 19,
-            cardNoteOpen = true,
-            cardNoteDraft = "карточка",
-            cardNoteExerciseId = "i2",
             settingsDraft = SettingsDraft(
                 sheet = SettingsSheet.STEP,
                 wheel = true,
@@ -277,20 +283,20 @@ class AppStateSaverTest {
         assertEquals(expected.section, actual.section)
         assertEquals(expected.group, actual.group)
         assertEquals(expected.items, actual.items)
-        assertEquals(expected.sheet, actual.sheet)
+        assertEquals(expected.itemSheet.draft, actual.itemSheet.draft)
         assertEquals(expected.programId, actual.programId)
         assertEquals(expected.menu, actual.menu)
-        assertEquals(expected.sheetIsNew, actual.sheetIsNew)
+        assertEquals(expected.itemSheet.isNew, actual.itemSheet.isNew)
         assertEquals(expected.schedule, actual.schedule)
         assertEquals(expected.scheduleEdit, actual.scheduleEdit)
         assertEquals(expected.scheduleSheet, actual.scheduleSheet)
         assertEquals(expected.scheduleId, actual.scheduleId)
-        assertEquals(expected.cardId, actual.cardId)
-        assertEquals(expected.cardFromSheet, actual.cardFromSheet)
-        assertEquals(expected.cardNoteOpen, actual.cardNoteOpen)
-        assertEquals(expected.cardNoteDraft, actual.cardNoteDraft)
-        assertEquals(expected.cardNoteExerciseId, actual.cardNoteExerciseId)
-        assertEquals(expected.restSheet, actual.restSheet)
+        assertEquals(expected.card.id, actual.card.id)
+        assertEquals(expected.card.fromSheet, actual.card.fromSheet)
+        assertEquals(expected.card.noteOpen, actual.card.noteOpen)
+        assertEquals(expected.card.noteDraft, actual.card.noteDraft)
+        assertEquals(expected.card.noteExerciseId, actual.card.noteExerciseId)
+        assertEquals(expected.itemSheet.restOpen, actual.itemSheet.restOpen)
         assertEquals(expected.own, actual.own)
         assertEquals(expected.ownId, actual.ownId)
         assertEquals(expected.workoutId, actual.workoutId)
@@ -435,7 +441,6 @@ class AppStateSaverTest {
             section = CatalogSection.EXERCISE,
             group = PickerGroup.ALL,
             items = emptyList(),
-            sheet = null,
             pastEdit = PastEdit(
                 target = PastTarget.Duration,
                 draft = LogDraft(

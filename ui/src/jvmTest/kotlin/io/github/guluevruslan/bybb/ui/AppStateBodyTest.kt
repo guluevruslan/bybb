@@ -306,7 +306,6 @@ class AppStateBodyTest {
             section = CatalogSection.EXERCISE,
             group = PickerGroup.ALL,
             items = emptyList(),
-            sheet = null,
             body = BodyState(metric = BodyMetric.WEIGHT),
         )
         assertEquals(AppScreen.BodyMetric, metricState.screen)
@@ -340,7 +339,6 @@ class AppStateBodyTest {
             section = CatalogSection.EXERCISE,
             group = PickerGroup.ALL,
             items = emptyList(),
-            sheet = null,
             body = BodyState(entry = entry(BodyPart.GIRTH)),
         )
         assertEquals(AppScreen.BodyEntry, entryState.screen)
@@ -361,7 +359,6 @@ class AppStateBodyTest {
             section = CatalogSection.EXERCISE,
             group = PickerGroup.ALL,
             items = emptyList(),
-            sheet = null,
         )
         val restoredBody = roundTrip(bodyOnly)
         assertEquals(AppScreen.Body, restoredBody.screen)

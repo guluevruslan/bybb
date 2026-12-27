@@ -630,7 +630,7 @@ class PoundsTest {
                 WeightUnit.LB,
             ),
         )
-        state.openSheet(
+        state.itemSheet.open(
             ItemDraft(
                 exerciseId = "row",
                 kind = ItemKind.WEIGHT,
@@ -653,9 +653,9 @@ class PoundsTest {
         assertEquals(2268, restored.settingsDraft.stepGrams)
         assertEquals(2500, restored.settingsDraft.storedStepGrams)
         assertEquals(2500, restored.settingsDraft.stepValue)
-        assertEquals(WeightUnit.LB, restored.sheet?.unit)
-        assertEquals(1000, restored.sheet?.storedStepGrams)
-        assertEquals(1000, restored.sheet?.weightStepGrams)
+        assertEquals(WeightUnit.LB, restored.itemSheet.draft?.unit)
+        assertEquals(1000, restored.itemSheet.draft?.storedStepGrams)
+        assertEquals(1000, restored.itemSheet.draft?.weightStepGrams)
         assertEquals(WeightUnit.LB, restored.log?.unit)
         assertEquals("135", restored.log?.text(LogField.FIRST))
         assertEquals(AppScreen.SettingsExercises, restored.screen)

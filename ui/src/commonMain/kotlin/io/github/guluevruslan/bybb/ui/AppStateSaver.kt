@@ -19,6 +19,7 @@ import io.github.guluevruslan.bybb.ui.body.BodyMeasureDraft
 import io.github.guluevruslan.bybb.ui.body.BodySheet
 import io.github.guluevruslan.bybb.ui.body.BodySheetState
 import io.github.guluevruslan.bybb.ui.body.BodyState
+import io.github.guluevruslan.bybb.ui.card.CardState
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.common.SavedValues
 import io.github.guluevruslan.bybb.ui.common.savedMap
@@ -34,6 +35,7 @@ import io.github.guluevruslan.bybb.ui.past.MinutesDraft
 import io.github.guluevruslan.bybb.ui.past.PastEdit
 import io.github.guluevruslan.bybb.ui.past.PastTarget
 import io.github.guluevruslan.bybb.ui.picker.PickerGroup
+import io.github.guluevruslan.bybb.ui.program.ItemSheetState
 import io.github.guluevruslan.bybb.ui.schedule.ReminderChoice
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleMode
@@ -63,7 +65,7 @@ private fun saveAppState(state: AppState): HashMap<String, Any> = savedMap(
     "screens" to state.screens.joinToString(",") { it.name },
     "programForm" to saveProgramForm(state),
     "items" to state.items.map(::saveItem),
-    "itemSheet" to state.sheet?.let(::saveItem),
+    "itemSheet" to state.itemSheet.draft?.let(::saveItem),
     "picker" to savePicker(state),
     "own" to saveOwn(state),
     "schedule" to saveSchedule(state.schedule),
@@ -99,8 +101,8 @@ private fun saveProgramForm(state: AppState): HashMap<String, Any> = savedMap(
     "notifyDuring" to state.notifyDuring,
     "programId" to state.programId,
     "menu" to state.menu.name,
-    "sheetIsNew" to state.sheetIsNew,
-    "restSheet" to state.restSheet,
+    "sheetIsNew" to state.itemSheet.isNew,
+    "restSheet" to state.itemSheet.restOpen,
 )
 
 private fun saveItem(item: ItemDraft): HashMap<String, Any> = savedMap(
@@ -239,11 +241,11 @@ private fun saveHistory(state: AppState): HashMap<String, Any> = savedMap(
 )
 
 private fun saveCard(state: AppState): HashMap<String, Any> = savedMap(
-    "id" to state.cardId,
-    "fromSheet" to state.cardFromSheet,
-    "noteOpen" to state.cardNoteOpen,
-    "noteDraft" to state.cardNoteDraft,
-    "noteExerciseId" to state.cardNoteExerciseId,
+    "id" to state.card.id,
+    "fromSheet" to state.card.fromSheet,
+    "noteOpen" to state.card.noteOpen,
+    "noteDraft" to state.card.noteDraft,
+    "noteExerciseId" to state.card.noteExerciseId,
 )
 
 private fun saveSettings(state: AppState): HashMap<String, Any> = savedMap(
@@ -352,17 +354,24 @@ private fun restoreAppState(root: SavedValues): AppState {
         section = picker.enumOf<CatalogSection>("section") ?: CatalogSection.EXERCISE,
         group = picker.enumOf<PickerGroup>("group") ?: PickerGroup.ALL,
         items = restoreItems(root.list("items")),
-        sheet = sheet,
+        itemSheet = ItemSheetState(
+            draft = sheet,
+            isNew = form.boolean("sheetIsNew") ?: false,
+            restOpen = sheet != null && (form.boolean("restSheet") ?: false),
+        ),
         programId = form.string("programId")?.ifEmpty { null },
         menu = form.enumOf<ProgramMenu>("menu") ?: ProgramMenu.NONE,
-        sheetIsNew = form.boolean("sheetIsNew") ?: false,
         schedule = restoreSchedule(root.child("schedule")),
         scheduleEdit = restoreSchedule(root.child("scheduleEdit")),
         scheduleSheet = scheduleSheet,
         scheduleId = scheduleSheetValues.int("id") ?: 0,
-        cardId = card.string("id")?.ifEmpty { null },
-        cardFromSheet = card.boolean("fromSheet") ?: false,
-        restSheet = sheet != null && (form.boolean("restSheet") ?: false),
+        card = CardState(
+            id = card.string("id")?.ifEmpty { null },
+            fromSheet = card.boolean("fromSheet") ?: false,
+            noteOpen = card.boolean("noteOpen") ?: false,
+            noteDraft = card.string("noteDraft") ?: "",
+            noteExerciseId = card.string("noteExerciseId")?.ifEmpty { null },
+        ),
         own = OwnDraft(
             activity = own.boolean("activity") ?: false,
             name = own.string("name") ?: "",
@@ -393,9 +402,6 @@ private fun restoreAppState(root: SavedValues): AppState {
         historyDay = history.date("day"),
         pastEdit = pastEdit,
         pastId = past.int("id") ?: 0,
-        cardNoteOpen = card.boolean("noteOpen") ?: false,
-        cardNoteDraft = card.string("noteDraft") ?: "",
-        cardNoteExerciseId = card.string("noteExerciseId")?.ifEmpty { null },
         settingsDraft = restoreSettings(settings),
         settingsAppSheet = settings.enumOf<SettingsAppSheet>("appSheet")
             ?: SettingsAppSheet.NONE,

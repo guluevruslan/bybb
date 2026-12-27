@@ -304,33 +304,33 @@ class AppStateTest {
         state.openPicker()
 
         state.toggle(entry("row"))
-        assertEquals(ItemDraft(exerciseId = "row", kind = ItemKind.WEIGHT), state.sheet)
-        assertTrue(state.sheetIsNew)
+        assertEquals(ItemDraft(exerciseId = "row", kind = ItemKind.WEIGHT), state.itemSheet.draft)
+        assertTrue(state.itemSheet.isNew)
         assertTrue(state.items.isEmpty())
         state.saveSheet()
         assertEquals(listOf("row"), state.items.map { it.exerciseId })
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
 
         state.toggle(entry("plank"))
-        assertEquals(ItemKind.TIMED, state.sheet?.kind)
+        assertEquals(ItemKind.TIMED, state.itemSheet.draft?.kind)
         state.saveSheet()
         state.toggle(entry("yoga"))
-        assertEquals(ItemKind.ACTIVITY, state.sheet?.kind)
+        assertEquals(ItemKind.ACTIVITY, state.itemSheet.draft?.kind)
         state.saveSheet()
         state.toggle(entry("pullup"))
-        assertEquals(ItemKind.REPS, state.sheet?.kind)
+        assertEquals(ItemKind.REPS, state.itemSheet.draft?.kind)
         state.saveSheet()
         assertEquals(listOf("row", "plank", "yoga", "pullup"), state.items.map { it.exerciseId })
 
         // A chosen exercise is removed at once, without a sheet.
         state.toggle(entry("plank"))
         assertEquals(listOf("row", "yoga", "pullup"), state.items.map { it.exerciseId })
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
 
         // Adding it again opens a new sheet that is not saved yet.
         state.toggle(entry("plank"))
-        assertNotNull(state.sheet)
-        assertTrue(state.sheetIsNew)
+        assertNotNull(state.itemSheet.draft)
+        assertTrue(state.itemSheet.isNew)
         assertEquals(listOf("row", "yoga", "pullup"), state.items.map { it.exerciseId })
     }
 
@@ -341,33 +341,33 @@ class AppStateTest {
 
         // Unknown or not chosen ids do not open the sheet.
         state.openItem("row")
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
         state.openItem("missing")
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
 
         state.toggle(entry("row"))
-        val first = state.sheet!!
+        val first = state.itemSheet.draft!!
         state.saveSheet()
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
 
         // With no open sheet the change is ignored.
         val changed = first.restBy(10).withStep(5000)
-        state.changeSheet(changed)
-        assertNull(state.sheet)
+        state.itemSheet.change(changed)
+        assertNull(state.itemSheet.draft)
 
         state.openItem("row")
-        assertEquals(first, state.sheet)
-        assertFalse(state.sheetIsNew)
+        assertEquals(first, state.itemSheet.draft)
+        assertFalse(state.itemSheet.isNew)
 
-        state.changeSheet(changed.copy(exerciseId = "squat"))
-        assertEquals(first, state.sheet)
+        state.itemSheet.change(changed.copy(exerciseId = "squat"))
+        assertEquals(first, state.itemSheet.draft)
 
-        state.changeSheet(changed)
-        assertEquals(changed, state.sheet)
+        state.itemSheet.change(changed)
+        assertEquals(changed, state.itemSheet.draft)
 
         state.saveSheet()
         assertEquals(listOf(changed), state.items)
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
 
         // A second save does nothing.
         state.saveSheet()
@@ -380,13 +380,13 @@ class AppStateTest {
         state.openNewProgram()
         state.openPicker()
         state.toggle(entry("row"))
-        val draft = state.sheet!!.withOwnStep("1,")
-        state.changeSheet(draft)
+        val draft = state.itemSheet.draft!!.withOwnStep("1,")
+        state.itemSheet.change(draft)
         assertFalse(draft.canSave)
 
         state.saveSheet()
 
-        assertEquals(draft, state.sheet)
+        assertEquals(draft, state.itemSheet.draft)
         assertTrue(state.items.isEmpty())
     }
 
@@ -404,7 +404,7 @@ class AppStateTest {
         assertEquals(listOf("row", "squat", "yoga"), state.items.map { it.exerciseId })
 
         state.openItem("squat")
-        state.changeSheet(state.sheet!!.restBy(10))
+        state.itemSheet.change(state.itemSheet.draft!!.restBy(10))
         state.saveSheet()
 
         assertEquals(listOf("row", "squat", "yoga"), state.items.map { it.exerciseId })
@@ -425,7 +425,7 @@ class AppStateTest {
 
         state.openItem("squat")
         state.removeSheetItem()
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
         assertEquals(listOf("row", "yoga"), state.items.map { it.exerciseId })
 
         // No open sheet: nothing happens.
@@ -442,7 +442,7 @@ class AppStateTest {
         state.colorSheet = true
 
         state.back()
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
         assertTrue(state.colorSheet)
         assertEquals(AppScreen.Picker, state.screen)
 
@@ -474,7 +474,7 @@ class AppStateTest {
         state.back()
         state.openNewProgram()
         assertTrue(state.items.isEmpty())
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
         assertEquals("", state.query)
         assertEquals(CatalogSection.EXERCISE, state.section)
         assertEquals(PickerGroup.ALL, state.group)
@@ -486,14 +486,14 @@ class AppStateTest {
         state.finishNewProgram(wrongDraft, "p1")
         assertEquals(AppScreen.NewProgram, state.screen)
         assertEquals(listOf("squat"), state.items.map { it.exerciseId })
-        assertEquals("yoga", state.sheet?.exerciseId)
+        assertEquals("yoga", state.itemSheet.draft?.exerciseId)
         assertNull(state.programId)
 
         state.finishNewProgram(state.draftId, "p1")
         assertEquals(AppScreen.Program, state.screen)
         assertEquals("p1", state.programId)
         assertTrue(state.items.isEmpty())
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
 
         state.back()
         assertEquals(AppScreen.Home, state.screen)
@@ -509,12 +509,12 @@ class AppStateTest {
         state.query = "жим, \"test\""
         state.group = PickerGroup.LEGS
         state.toggle(entry("row"))
-        state.changeSheet(state.sheet!!.withOwnStep("1,5"))
+        state.itemSheet.change(state.itemSheet.draft!!.withOwnStep("1,5"))
         state.saveSheet()
         state.toggle(entry("squat"))
         state.saveSheet()
         state.openItem("row")
-        state.changeSheet(state.sheet!!.withOwnStep("1,"))
+        state.itemSheet.change(state.itemSheet.draft!!.withOwnStep("1,"))
 
         val saved = save(state)
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(saved)))
@@ -527,11 +527,11 @@ class AppStateTest {
         assertEquals(listOf("row", "squat"), restored.items.map { it.exerciseId })
         assertEquals("1,5", restored.items[0].ownStep)
         assertNull(restored.items[1].ownStep)
-        assertEquals(ItemDraft(exerciseId = "row", kind = ItemKind.WEIGHT, ownStep = "1,"), restored.sheet)
-        assertFalse(restored.sheetIsNew)
+        assertEquals(ItemDraft(exerciseId = "row", kind = ItemKind.WEIGHT, ownStep = "1,"), restored.itemSheet.draft)
+        assertFalse(restored.itemSheet.isNew)
 
         restored.back()
-        assertNull(restored.sheet)
+        assertNull(restored.itemSheet.draft)
         assertEquals(AppScreen.Picker, restored.screen)
         assertEquals(listOf("row", "squat"), restored.items.map { it.exerciseId })
         restored.back()
@@ -631,7 +631,7 @@ class AppStateTest {
         state.openPicker()
         assertEquals(AppScreen.Picker, state.screen)
         assertTrue(state.pickerForProgram)
-        state.openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
+        state.itemSheet.open(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
 
         // Another program is not affected.
         state.leaveProgram("p2")
@@ -644,7 +644,7 @@ class AppStateTest {
         assertFalse(state.canGoBack)
         assertNull(state.programId)
         assertEquals(ProgramMenu.NONE, state.menu)
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
         assertFalse(state.pickerForProgram)
     }
 
@@ -694,32 +694,32 @@ class AppStateTest {
         state.openNewProgram()
         state.openPicker()
         state.toggle(entry("row"))
-        assertTrue(state.sheetIsNew)
-        val opened = state.sheet
+        assertTrue(state.itemSheet.isNew)
+        val opened = state.itemSheet.draft
         assertNotNull(opened)
 
-        val taken = state.takeSheet()
+        val taken = state.itemSheet.take()
         assertEquals(opened, taken)
-        assertNull(state.sheet)
-        assertFalse(state.sheetIsNew)
+        assertNull(state.itemSheet.draft)
+        assertFalse(state.itemSheet.isNew)
 
         // Not savable: the sheet stays open and nothing is taken.
         val invalid = ItemDraft("row", ItemKind.WEIGHT).withOwnStep("1,")
-        state.openSheet(invalid, isNew = false)
-        assertNull(state.takeSheet())
-        assertEquals(invalid, state.sheet)
-        assertFalse(state.sheetIsNew)
+        state.itemSheet.open(invalid, isNew = false)
+        assertNull(state.itemSheet.take())
+        assertEquals(invalid, state.itemSheet.draft)
+        assertFalse(state.itemSheet.isNew)
 
         // Save a valid draft and open it again as an existing item.
-        state.openSheet(opened, isNew = true)
+        state.itemSheet.open(opened, isNew = true)
         state.saveSheet()
         assertEquals(listOf("row"), state.items.map { it.exerciseId })
         state.openItem("row")
-        assertFalse(state.sheetIsNew)
+        assertFalse(state.itemSheet.isNew)
 
         // A stored isNew is kept even when the item is already in the list.
-        state.openSheet(opened, isNew = true)
-        assertTrue(state.sheetIsNew)
+        state.itemSheet.open(opened, isNew = true)
+        assertTrue(state.itemSheet.isNew)
     }
 
     @Test
@@ -747,8 +747,8 @@ class AppStateTest {
     fun saverKeepsPickerOverProgramAndProgramSheet() {
         val state = AppState()
         state.openProgram("p1")
-        state.openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
-        val draft = assertNotNull(state.sheet)
+        state.itemSheet.open(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
+        val draft = assertNotNull(state.itemSheet.draft)
         state.openPicker()
 
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
@@ -756,13 +756,13 @@ class AppStateTest {
         assertEquals(AppScreen.Picker, restored.screen)
         assertTrue(restored.pickerForProgram)
         assertEquals("p1", restored.programId)
-        assertEquals(draft, restored.sheet)
-        assertFalse(restored.sheetIsNew)
+        assertEquals(draft, restored.itemSheet.draft)
+        assertFalse(restored.itemSheet.isNew)
 
-        restored.openSheet(draft.withOwnStep("1,5"), isNew = true)
+        restored.itemSheet.open(draft.withOwnStep("1,5"), isNew = true)
         val saved = assertNotNull(AppState.Saver.restore(assertNotNull(save(restored))))
-        assertTrue(saved.sheetIsNew)
-        assertEquals("1,5", saved.sheet?.ownStep)
+        assertTrue(saved.itemSheet.isNew)
+        assertEquals("1,5", saved.itemSheet.draft?.ownStep)
 
         restored.back()
         assertEquals(AppScreen.Picker, restored.screen)
@@ -792,12 +792,12 @@ class AppStateTest {
         assertEquals(draftIdBefore, state.draftId)
         state.closeMenu()
 
-        state.openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
+        state.itemSheet.open(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
         state.openEditProgram("Push", ProgramColor.MAIN[2], draft)
         assertEquals(AppScreen.Program, state.screen)
         assertEquals(draftIdBefore, state.draftId)
         state.back()
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
 
         state.colorSheet = true
         state.openEditProgram("Push", ProgramColor.MAIN[2], draft)
@@ -888,7 +888,7 @@ class AppStateTest {
         assertEquals("p1", state.programId)
         assertTrue(state.items.isEmpty())
         assertEquals("", state.name)
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
         assertFalse(state.colorSheet)
 
         state.back()
@@ -915,7 +915,7 @@ class AppStateTest {
         assertFalse(state.editsProgramDirectly)
 
         state.toggle(entry("squat"))
-        assertEquals("squat", state.sheet?.exerciseId)
+        assertEquals("squat", state.itemSheet.draft?.exerciseId)
         state.saveSheet()
         assertEquals(listOf("row", "squat"), state.items.map { it.exerciseId })
         state.toggle(entry("row"))
@@ -956,7 +956,7 @@ class AppStateTest {
         assertEquals(AppScreen.Home, state.screen)
         assertFalse(state.canGoBack)
         assertNull(state.programId)
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
         assertTrue(state.items.isEmpty())
         assertFalse(state.pickerForProgram)
         assertFalse(state.editsProgramDirectly)
@@ -999,7 +999,7 @@ class AppStateTest {
         state.openEditProgram("Ноги", ProgramColor.MAIN[2], listOf(ItemDraft("row", ItemKind.WEIGHT)))
         state.openPicker()
         state.toggle(entry("squat"))
-        state.changeSheet(state.sheet!!.withOwnStep("1,5"))
+        state.itemSheet.change(state.itemSheet.draft!!.withOwnStep("1,5"))
 
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
 
@@ -1007,13 +1007,13 @@ class AppStateTest {
         assertEquals("p1", restored.programId)
         assertEquals("Ноги", restored.name)
         assertEquals(listOf("row"), restored.items.map { it.exerciseId })
-        assertEquals("squat", restored.sheet?.exerciseId)
-        assertEquals("1,5", restored.sheet?.ownStep)
+        assertEquals("squat", restored.itemSheet.draft?.exerciseId)
+        assertEquals("1,5", restored.itemSheet.draft?.ownStep)
         assertFalse(restored.pickerForProgram)
         assertFalse(restored.editsProgramDirectly)
 
         restored.back()
-        assertNull(restored.sheet)
+        assertNull(restored.itemSheet.draft)
         assertEquals(AppScreen.Picker, restored.screen)
         restored.back()
         assertEquals(AppScreen.EditProgram, restored.screen)
@@ -1117,12 +1117,12 @@ class AppStateTest {
         assertEquals(0, state.scheduleId)
         state.closeMenu()
 
-        state.openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
+        state.itemSheet.open(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
         state.openSchedule(draft)
         assertEquals(AppScreen.Program, state.screen)
         assertEquals(0, state.scheduleId)
         state.back()
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
 
         val draftIdBefore = state.draftId
         state.openSchedule(draft)
@@ -1277,7 +1277,7 @@ class AppStateTest {
         val state = AppState()
         state.openCard("row")
         assertEquals(AppScreen.Home, state.screen)
-        assertNull(state.cardId)
+        assertNull(state.card.id)
 
         state.openNewProgram()
         state.openCard("row")
@@ -1286,28 +1286,28 @@ class AppStateTest {
         state.openPicker()
         state.openCard("missing")
         assertEquals(AppScreen.Card, state.screen)
-        assertEquals("missing", state.cardId)
+        assertEquals("missing", state.card.id)
         state.back()
         assertEquals(AppScreen.Picker, state.screen)
-        assertNull(state.cardId)
+        assertNull(state.card.id)
 
         state.toggle(entry("row"))
         state.openCard("row")
         assertEquals(AppScreen.Picker, state.screen)
-        assertNull(state.cardId)
+        assertNull(state.card.id)
         state.back()
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
 
         state.openCard("row")
         assertEquals(AppScreen.Card, state.screen)
-        assertEquals("row", state.cardId)
-        assertFalse(state.cardFromSheet)
+        assertEquals("row", state.card.id)
+        assertFalse(state.card.fromSheet)
         assertTrue(state.canGoBack)
 
         state.back()
         assertEquals(AppScreen.Picker, state.screen)
-        assertNull(state.cardId)
-        assertFalse(state.cardFromSheet)
+        assertNull(state.card.id)
+        assertFalse(state.card.fromSheet)
         state.back()
         assertEquals(AppScreen.NewProgram, state.screen)
     }
@@ -1318,36 +1318,36 @@ class AppStateTest {
         state.openNewProgram()
         state.openCardFromSheet()
         assertEquals(AppScreen.NewProgram, state.screen)
-        assertNull(state.cardId)
+        assertNull(state.card.id)
 
         state.openPicker()
         state.openCardFromSheet()
         assertEquals(AppScreen.Picker, state.screen)
 
         state.toggle(entry("row"))
-        state.changeSheet(state.sheet!!.restBy(10))
+        state.itemSheet.change(state.itemSheet.draft!!.restBy(10))
         state.openCardFromSheet()
 
         assertEquals(AppScreen.Card, state.screen)
-        assertEquals("row", state.cardId)
-        assertTrue(state.cardFromSheet)
-        assertEquals(100, state.sheet?.restSeconds)
-        assertTrue(state.sheetIsNew)
+        assertEquals("row", state.card.id)
+        assertTrue(state.card.fromSheet)
+        assertEquals(100, state.itemSheet.draft?.restSeconds)
+        assertTrue(state.itemSheet.isNew)
 
         // On the card the call does nothing.
         state.openCardFromSheet()
-        assertEquals(100, state.sheet?.restSeconds)
+        assertEquals(100, state.itemSheet.draft?.restSeconds)
 
         // Back leaves the card and keeps the entered sheet.
         state.back()
         assertEquals(AppScreen.Picker, state.screen)
-        assertEquals(100, state.sheet?.restSeconds)
-        assertNull(state.cardId)
-        assertFalse(state.cardFromSheet)
+        assertEquals(100, state.itemSheet.draft?.restSeconds)
+        assertNull(state.card.id)
+        assertFalse(state.card.fromSheet)
 
         state.back()
         assertEquals(AppScreen.Picker, state.screen)
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
         state.back()
         assertEquals(AppScreen.NewProgram, state.screen)
     }
@@ -1360,17 +1360,17 @@ class AppStateTest {
         state.openCard("row")
         assertEquals(AppScreen.Card, state.screen)
 
-        state.openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = true)
-        state.changeSheet(state.sheet!!.restBy(10))
+        state.itemSheet.open(ItemDraft("row", ItemKind.WEIGHT), isNew = true)
+        state.itemSheet.change(state.itemSheet.draft!!.restBy(10))
         state.back()
         assertEquals(AppScreen.Card, state.screen)
-        assertNull(state.sheet)
-        assertEquals("row", state.cardId)
-        assertFalse(state.cardFromSheet)
+        assertNull(state.itemSheet.draft)
+        assertEquals("row", state.card.id)
+        assertFalse(state.card.fromSheet)
 
         state.back()
         assertEquals(AppScreen.Picker, state.screen)
-        assertNull(state.cardId)
+        assertNull(state.card.id)
     }
 
     @Test
@@ -1413,21 +1413,21 @@ class AppStateTest {
         state.leaveProgram("p1")
 
         assertEquals(AppScreen.Home, state.screen)
-        assertNull(state.cardId)
-        assertFalse(state.cardFromSheet)
+        assertNull(state.card.id)
+        assertFalse(state.card.fromSheet)
         assertFalse(state.canGoBack)
 
         state.openProgram("p2")
-        state.openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
+        state.itemSheet.open(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
         state.openCardFromSheet()
         assertEquals(AppScreen.Card, state.screen)
-        assertTrue(state.cardFromSheet)
+        assertTrue(state.card.fromSheet)
 
         state.leaveProgram("p2")
         assertEquals(AppScreen.Home, state.screen)
-        assertNull(state.cardId)
-        assertFalse(state.cardFromSheet)
-        assertNull(state.sheet)
+        assertNull(state.card.id)
+        assertFalse(state.card.fromSheet)
+        assertNull(state.itemSheet.draft)
     }
 
     @Test
@@ -1439,8 +1439,8 @@ class AppStateTest {
 
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
         assertEquals(AppScreen.Card, restored.screen)
-        assertEquals("row", restored.cardId)
-        assertFalse(restored.cardFromSheet)
+        assertEquals("row", restored.card.id)
+        assertFalse(restored.card.fromSheet)
         restored.back()
         assertEquals(AppScreen.Picker, restored.screen)
         restored.back()
@@ -1448,18 +1448,18 @@ class AppStateTest {
 
         state.back()
         state.toggle(entry("squat"))
-        state.changeSheet(state.sheet!!.restBy(10))
+        state.itemSheet.change(state.itemSheet.draft!!.restBy(10))
         state.openCardFromSheet()
         val kept = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
         assertEquals(AppScreen.Card, kept.screen)
-        assertEquals("squat", kept.cardId)
-        assertTrue(kept.cardFromSheet)
-        assertEquals(100, kept.sheet?.restSeconds)
-        assertTrue(kept.sheetIsNew)
+        assertEquals("squat", kept.card.id)
+        assertTrue(kept.card.fromSheet)
+        assertEquals(100, kept.itemSheet.draft?.restSeconds)
+        assertTrue(kept.itemSheet.isNew)
         kept.back()
         assertEquals(AppScreen.Picker, kept.screen)
-        assertEquals(100, kept.sheet?.restSeconds)
-        assertNull(kept.cardId)
+        assertEquals(100, kept.itemSheet.draft?.restSeconds)
+        assertNull(kept.card.id)
     }
 
     @Test
@@ -1468,65 +1468,65 @@ class AppStateTest {
         state.openNewProgram()
         state.openPicker()
         state.toggle(entry("row"))
-        val draft = assertNotNull(state.sheet)
-        state.restSheet = true
+        val draft = assertNotNull(state.itemSheet.draft)
+        state.itemSheet.openRest()
 
         // Back closes the wheels first and keeps the item sheet draft.
         state.back()
-        assertFalse(state.restSheet)
-        assertEquals(draft, state.sheet)
+        assertFalse(state.itemSheet.restOpen)
+        assertEquals(draft, state.itemSheet.draft)
         assertEquals(AppScreen.Picker, state.screen)
 
         // Saving the item sheet closes the wheels too.
-        state.restSheet = true
-        state.changeSheet(draft.withRest(125))
+        state.itemSheet.openRest()
+        state.itemSheet.change(draft.withRest(125))
         state.saveSheet()
-        assertFalse(state.restSheet)
-        assertNull(state.sheet)
+        assertFalse(state.itemSheet.restOpen)
+        assertNull(state.itemSheet.draft)
         assertEquals(125, state.items.single().restSeconds)
 
         // Reopening or replacing the sheet resets the wheels.
         state.openItem("row")
-        state.restSheet = true
-        state.openSheet(draft, isNew = false)
-        assertFalse(state.restSheet)
-        state.restSheet = true
+        state.itemSheet.openRest()
+        state.itemSheet.open(draft, isNew = false)
+        assertFalse(state.itemSheet.restOpen)
+        state.itemSheet.openRest()
         state.removeSheetItem()
-        assertFalse(state.restSheet)
-        assertNull(state.sheet)
+        assertFalse(state.itemSheet.restOpen)
+        assertNull(state.itemSheet.draft)
 
-        state.openSheet(draft, isNew = false)
-        state.restSheet = true
+        state.itemSheet.open(draft, isNew = false)
+        state.itemSheet.openRest()
         state.back()
-        assertFalse(state.restSheet)
-        assertEquals(draft, state.sheet)
-        state.restSheet = true
-        state.takeSheet()
-        assertFalse(state.restSheet)
-        assertNull(state.sheet)
+        assertFalse(state.itemSheet.restOpen)
+        assertEquals(draft, state.itemSheet.draft)
+        state.itemSheet.openRest()
+        state.itemSheet.take()
+        assertFalse(state.itemSheet.restOpen)
+        assertNull(state.itemSheet.draft)
 
-        state.openSheet(draft, isNew = false)
-        state.restSheet = true
-        state.openSheet(draft.withRest(60), isNew = true)
-        assertFalse(state.restSheet)
-        assertTrue(state.sheetIsNew)
+        state.itemSheet.open(draft, isNew = false)
+        state.itemSheet.openRest()
+        state.itemSheet.open(draft.withRest(60), isNew = true)
+        assertFalse(state.itemSheet.restOpen)
+        assertTrue(state.itemSheet.isNew)
 
         state.back()
         state.back()
         assertEquals(AppScreen.NewProgram, state.screen)
-        state.openSheet(draft, isNew = false)
-        state.restSheet = true
+        state.itemSheet.open(draft, isNew = false)
+        state.itemSheet.openRest()
         state.finishNewProgram(state.draftId, "p1")
-        assertFalse(state.restSheet)
-        assertNull(state.sheet)
+        assertFalse(state.itemSheet.restOpen)
+        assertNull(state.itemSheet.draft)
 
         val programState = AppState()
         programState.openProgram("p1")
-        programState.openSheet(draft, isNew = false)
-        programState.restSheet = true
+        programState.itemSheet.open(draft, isNew = false)
+        programState.itemSheet.openRest()
         programState.leaveProgram("p1")
-        assertFalse(programState.restSheet)
-        assertNull(programState.sheet)
+        assertFalse(programState.itemSheet.restOpen)
+        assertNull(programState.itemSheet.draft)
     }
 
     @Test
@@ -1535,18 +1535,18 @@ class AppStateTest {
         state.openNewProgram()
         state.openPicker()
         state.toggle(entry("row"))
-        state.changeSheet(state.sheet!!.withRest(125))
-        state.restSheet = true
+        state.itemSheet.change(state.itemSheet.draft!!.withRest(125))
+        state.itemSheet.openRest()
 
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
 
-        assertTrue(restored.restSheet)
-        assertEquals(125, restored.sheet?.restSeconds)
+        assertTrue(restored.itemSheet.restOpen)
+        assertEquals(125, restored.itemSheet.draft?.restSeconds)
         restored.back()
-        assertFalse(restored.restSheet)
-        assertEquals(125, restored.sheet?.restSeconds)
+        assertFalse(restored.itemSheet.restOpen)
+        assertEquals(125, restored.itemSheet.draft?.restSeconds)
         restored.back()
-        assertNull(restored.sheet)
+        assertNull(restored.itemSheet.draft)
     }
 
     @Test
@@ -1568,7 +1568,7 @@ class AppStateTest {
         assertEquals(0, state.ownId)
 
         state.back()
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
         val firstId = state.ownId
         state.openOwn()
         assertEquals(AppScreen.OwnExercise, state.screen)
@@ -1690,7 +1690,7 @@ class AppStateTest {
         // A stale completion does nothing.
         state.finishOwn(firstToken, "own:old")
         assertEquals(AppScreen.OwnExercise, state.screen)
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
         assertEquals("  Дыхание  ", state.own.name)
 
         state.finishOwn(secondToken, "own:new")
@@ -1698,13 +1698,13 @@ class AppStateTest {
         assertEquals("", state.query)
         assertEquals(PickerGroup.ALL, state.group)
         assertEquals(CatalogSection.ACTIVITY, state.section)
-        assertEquals(ItemDraft(exerciseId = "own:new", kind = ItemKind.ACTIVITY), state.sheet)
-        assertTrue(state.sheetIsNew)
+        assertEquals(ItemDraft(exerciseId = "own:new", kind = ItemKind.ACTIVITY), state.itemSheet.draft)
+        assertTrue(state.itemSheet.isNew)
         assertEquals(OwnDraft(), state.own)
 
         // On the picker any completion is ignored.
         state.finishOwn(secondToken, "own:other")
-        assertEquals(ItemDraft(exerciseId = "own:new", kind = ItemKind.ACTIVITY), state.sheet)
+        assertEquals(ItemDraft(exerciseId = "own:new", kind = ItemKind.ACTIVITY), state.itemSheet.draft)
     }
 
     @Test
@@ -1717,7 +1717,7 @@ class AppStateTest {
         state.finishOwn(state.ownId, "own:plank")
         assertEquals(AppScreen.Picker, state.screen)
         assertEquals(CatalogSection.EXERCISE, state.section)
-        assertEquals(ItemDraft("own:plank", ItemKind.TIMED), state.sheet)
+        assertEquals(ItemDraft("own:plank", ItemKind.TIMED), state.itemSheet.draft)
         state.saveSheet()
         assertEquals(listOf("own:plank"), state.items.map { it.exerciseId })
 
@@ -1734,7 +1734,7 @@ class AppStateTest {
         assertEquals(AppScreen.Picker, state.screen)
         assertFalse(state.pickerForProgram)
         assertFalse(state.editsProgramDirectly)
-        assertEquals(ItemDraft("own:dist", ItemKind.TIMED), state.sheet)
+        assertEquals(ItemDraft("own:dist", ItemKind.TIMED), state.itemSheet.draft)
         state.saveSheet()
         assertEquals(listOf("row", "own:dist"), state.items.map { it.exerciseId })
 
@@ -1755,7 +1755,7 @@ class AppStateTest {
         assertEquals(AppScreen.Picker, state.screen)
         assertTrue(state.pickerForProgram)
         assertTrue(state.editsProgramDirectly)
-        assertEquals(ItemDraft("own:press", ItemKind.WEIGHT), state.sheet)
+        assertEquals(ItemDraft("own:press", ItemKind.WEIGHT), state.itemSheet.draft)
         state.saveSheet()
         assertEquals(listOf("own:press"), state.items.map { it.exerciseId })
     }
@@ -1783,7 +1783,7 @@ class AppStateTest {
         assertEquals(OwnDraft(), state.own)
         assertEquals("поиск", state.query)
         assertEquals(PickerGroup.LEGS, state.group)
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
     }
 
     @Test
@@ -1800,7 +1800,7 @@ class AppStateTest {
         assertEquals(AppScreen.Home, state.screen)
         assertFalse(state.canGoBack)
         assertNull(state.programId)
-        assertNull(state.sheet)
+        assertNull(state.itemSheet.draft)
         assertFalse(state.pickerForProgram)
         assertFalse(state.editsProgramDirectly)
         assertEquals(OwnDraft(), state.own)
@@ -1837,8 +1837,8 @@ class AppStateTest {
         restored.colorSheet = false
         restored.finishOwn(token, "own:1")
         assertEquals(AppScreen.Picker, restored.screen)
-        assertEquals(ItemDraft("own:1", ItemKind.TIMED, ownStep = null), restored.sheet)
-        assertTrue(restored.sheetIsNew)
+        assertEquals(ItemDraft("own:1", ItemKind.TIMED, ownStep = null), restored.itemSheet.draft)
+        assertTrue(restored.itemSheet.isNew)
 
         val activityState = AppState()
         activityState.openNewProgram()
@@ -1857,7 +1857,7 @@ class AppStateTest {
         assertEquals(activityToken, restoredActivity.ownId)
         restoredActivity.finishOwn(activityToken, "own:2")
         assertEquals(AppScreen.Picker, restoredActivity.screen)
-        assertEquals(ItemDraft("own:2", ItemKind.ACTIVITY), restoredActivity.sheet)
+        assertEquals(ItemDraft("own:2", ItemKind.ACTIVITY), restoredActivity.itemSheet.draft)
     }
 
     @Test
@@ -1873,8 +1873,8 @@ class AppStateTest {
         state.group = PickerGroup.LEGS
         state.toggle(entry("row"))
         state.saveSheet()
-        state.openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
-        state.restSheet = true
+        state.itemSheet.open(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
+        state.itemSheet.openRest()
 
         state.openWorkout("w1")
 
@@ -1885,9 +1885,9 @@ class AppStateTest {
         assertEquals("w1", state.workoutId)
         assertNull(state.programId)
         assertEquals(ProgramMenu.NONE, state.menu)
-        assertNull(state.sheet)
-        assertFalse(state.sheetIsNew)
-        assertFalse(state.restSheet)
+        assertNull(state.itemSheet.draft)
+        assertFalse(state.itemSheet.isNew)
+        assertFalse(state.itemSheet.restOpen)
         assertFalse(state.colorSheet)
         assertTrue(state.items.isEmpty())
         assertEquals("", state.name)
@@ -1901,7 +1901,7 @@ class AppStateTest {
     fun openWorkoutReplacesStackAndKeepsOneWorkout() {
         val state = AppState()
         state.openProgram("p1")
-        state.openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
+        state.itemSheet.open(ItemDraft("row", ItemKind.WEIGHT), isNew = false)
         state.openWorkout("w1")
         assertEquals(listOf(AppScreen.Home, AppScreen.Workout), state.screens)
         assertNull(state.programId)
@@ -2103,19 +2103,19 @@ class AppStateTest {
 
         state.openCardFromLog("row")
         assertEquals(AppScreen.Card, state.screen)
-        assertEquals("row", state.cardId)
-        assertTrue(state.cardFromSheet)
+        assertEquals("row", state.card.id)
+        assertTrue(state.card.fromSheet)
         assertEquals(draft, state.log)
         assertEquals("Home/Workout:w1/Log:i-row/Card:row", state.screenPaths.last())
 
         // A second call on the card does nothing.
         state.openCardFromLog("squat")
-        assertEquals("row", state.cardId)
+        assertEquals("row", state.card.id)
 
         state.back()
         assertEquals(AppScreen.Log, state.screen)
-        assertNull(state.cardId)
-        assertFalse(state.cardFromSheet)
+        assertNull(state.card.id)
+        assertFalse(state.card.fromSheet)
         assertEquals(draft, state.log)
 
         state.back()
@@ -2226,11 +2226,11 @@ class AppStateTest {
 
         state.openCardFromActivity("yoga")
         assertEquals(AppScreen.Card, state.screen)
-        assertEquals("yoga", state.cardId)
-        assertTrue(state.cardFromSheet)
+        assertEquals("yoga", state.card.id)
+        assertTrue(state.card.fromSheet)
         assertEquals("Home/Workout:w1/Activity:$token/Card:yoga", state.screenPaths.last())
         state.openCardFromActivity("squat")
-        assertEquals("yoga", state.cardId)
+        assertEquals("yoga", state.card.id)
 
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
         assertEquals(AppScreen.Card, restored.screen)
@@ -2305,25 +2305,25 @@ class AppStateTest {
     fun cardNoteSheetBackSaverAndResets() {
         val state = AppState()
         state.openCardNote("Nowhere")
-        assertFalse(state.cardNoteOpen)
+        assertFalse(state.card.noteOpen)
         state.openNewProgram()
         state.openPicker()
         state.openCard("row")
         assertEquals(AppScreen.Card, state.screen)
-        assertFalse(state.cardNoteOpen)
+        assertFalse(state.card.noteOpen)
 
         state.openCardNote("Old")
-        assertTrue(state.cardNoteOpen)
-        assertEquals("Old", state.cardNoteDraft)
-        assertEquals("row", state.cardNoteExerciseId)
-        state.cardNoteDraft = "Draft"
+        assertTrue(state.card.noteOpen)
+        assertEquals("Old", state.card.noteDraft)
+        assertEquals("row", state.card.noteExerciseId)
+        state.card.changeNote("Draft")
         val saved = assertNotNull(save(state)) as Map<String, Any>
         val restored = assertNotNull(AppState.Saver.restore(saved))
         assertEquals(AppScreen.Card, restored.screen)
-        assertEquals("row", restored.cardId)
-        assertTrue(restored.cardNoteOpen)
-        assertEquals("Draft", restored.cardNoteDraft)
-        assertEquals("row", restored.cardNoteExerciseId)
+        assertEquals("row", restored.card.id)
+        assertTrue(restored.card.noteOpen)
+        assertEquals("Draft", restored.card.noteDraft)
+        assertEquals("row", restored.card.noteExerciseId)
 
         // An older state without the card note keys restores without them.
         val card = assertNotNull(saved["card"] as? Map<*, *>)
@@ -2335,45 +2335,45 @@ class AppStateTest {
             ),
         )
         assertEquals(AppScreen.Card, older.screen)
-        assertEquals("row", older.cardId)
-        assertFalse(older.cardNoteOpen)
-        assertEquals("", older.cardNoteDraft)
-        assertNull(older.cardNoteExerciseId)
+        assertEquals("row", older.card.id)
+        assertFalse(older.card.noteOpen)
+        assertEquals("", older.card.noteDraft)
+        assertNull(older.card.noteExerciseId)
 
         // Back closes the note sheet first, then the card as before.
         restored.back()
         assertEquals(AppScreen.Card, restored.screen)
-        assertFalse(restored.cardNoteOpen)
-        assertEquals("row", restored.cardId)
+        assertFalse(restored.card.noteOpen)
+        assertEquals("row", restored.card.id)
         restored.back()
         assertEquals(AppScreen.Picker, restored.screen)
-        assertNull(restored.cardId)
-        assertFalse(restored.cardNoteOpen)
-        assertEquals("", restored.cardNoteDraft)
-        assertNull(restored.cardNoteExerciseId)
+        assertNull(restored.card.id)
+        assertFalse(restored.card.noteOpen)
+        assertEquals("", restored.card.noteDraft)
+        assertNull(restored.card.noteExerciseId)
 
         // Closing the sheet is ignored away from the card.
         val sheetState = AppState()
         sheetState.openNewProgram()
         sheetState.openPicker()
-        sheetState.openSheet(ItemDraft("row", ItemKind.WEIGHT), isNew = true)
+        sheetState.itemSheet.open(ItemDraft("row", ItemKind.WEIGHT), isNew = true)
         sheetState.openCardFromSheet()
         sheetState.openCardNote("From sheet")
-        assertEquals("row", sheetState.cardNoteExerciseId)
+        assertEquals("row", sheetState.card.noteExerciseId)
         sheetState.back()
         assertEquals(AppScreen.Card, sheetState.screen)
-        assertFalse(sheetState.cardNoteOpen)
-        assertEquals("row", sheetState.cardId)
+        assertFalse(sheetState.card.noteOpen)
+        assertEquals("row", sheetState.card.id)
         sheetState.back()
         assertEquals(AppScreen.Picker, sheetState.screen)
-        assertNull(sheetState.cardId)
-        assertEquals("", sheetState.cardNoteDraft)
-        assertNull(sheetState.cardNoteExerciseId)
+        assertNull(sheetState.card.id)
+        assertEquals("", sheetState.card.noteDraft)
+        assertNull(sheetState.card.noteExerciseId)
         sheetState.closeCardNote()
-        sheetState.cardNoteDraft = "Typed"
+        sheetState.card.changeNote("Typed")
         sheetState.openCardNote("Late")
-        assertEquals("Typed", sheetState.cardNoteDraft)
-        assertFalse(sheetState.cardNoteOpen)
+        assertEquals("Typed", sheetState.card.noteDraft)
+        assertFalse(sheetState.card.noteOpen)
     }
 
     @Test
@@ -2396,7 +2396,7 @@ class AppStateTest {
                 ownStep = "3",
                 prepSeconds = 8,
             ),
-            state.sheet,
+            state.itemSheet.draft,
         )
 
         state.back()
@@ -2412,7 +2412,7 @@ class AppStateTest {
                 ownStep = "3",
                 prepSeconds = 8,
             ),
-            state.sheet,
+            state.itemSheet.draft,
         )
     }
 

@@ -101,7 +101,7 @@ internal fun ProgramPage(
             onItem = { exerciseId ->
                 val item = program.items.firstOrNull { it.exerciseId == exerciseId }
                 val draft = item?.toDraft(library, separator, weightUnit)
-                if (draft != null) state.openSheet(draft, isNew = false)
+                if (draft != null) state.itemSheet.open(draft, isNew = false)
             },
             onAddItem = {
                 focusManager.clearFocus()
@@ -110,7 +110,7 @@ internal fun ProgramPage(
             onStart = onStart,
             onResume = onResume,
             modifier = Modifier.hiddenWhen(
-                state.sheet != null || state.menu != ProgramMenu.NONE ||
+                state.itemSheet.draft != null || state.menu != ProgramMenu.NONE ||
                     state.notificationsSheet || state.repeatProgramId != null,
             ),
         )
