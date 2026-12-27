@@ -106,7 +106,12 @@ class IntakePackMappingTest {
             assertEquals(today, last.date)
             assertTrue(last.isToday)
             assertTrue(last.enabled)
-            assertEquals("Таблетка $total из $total", view.big)
+            val expected = if (pack.empty > 0) {
+                "Таблетка $total из $total, пустая"
+            } else {
+                "Таблетка $total из $total"
+            }
+            assertEquals(expected, view.big)
             if (pack.empty > 0) {
                 assertTrue(last.empty)
                 assertEquals(PackPillTone.COMING, last.tone)
@@ -200,6 +205,7 @@ class IntakePackMappingTest {
             plans = listOf(first, second),
         )
         val records = listOf(
+            record(LocalDate(2026, 12, 20), IntakeStatus.TAKEN, LocalTime(21, 0)),
             record(LocalDate(2026, 12, 21), IntakeStatus.TAKEN, LocalTime(21, 4)),
             record(LocalDate(2026, 12, 23), IntakeStatus.SKIPPED),
         )

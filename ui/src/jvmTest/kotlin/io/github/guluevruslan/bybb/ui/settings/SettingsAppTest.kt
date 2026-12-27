@@ -1322,7 +1322,9 @@ class SettingsAppTest {
                     "intake_reminder_mode:45" in h.settingActions.calls
             }
             h.settle()
-            assertTrue(h.scene.nodes().any { it.text() == "45 мин" })
+            assertEquals("45", h.scene.textFieldText("Каждые"))
+            assertTrue(h.scene.nodes().any { it.text() == "мин" })
+            assertTrue(h.scene.nodes().none { it.text() == "45 мин" })
 
             val before = h.settingActions.calls.size
             h.clickDescription("Каждые: на 15 минут больше")

@@ -208,7 +208,7 @@ object SignalNotifications {
                 val entry = entryOf(library, item)
                 builder.setContentTitle(
                     entry?.name(language(localized))
-                        ?: localized.getString(R.string.channel_timer_goal),
+                        ?: localized.getString(R.string.notification_timer_goal_title),
                 )
                 item?.timer?.goalSeconds?.let { goal ->
                     builder.setContentText(
@@ -223,7 +223,7 @@ object SignalNotifications {
                 val entry = entryOf(library, item)
                 builder.setContentTitle(
                     entry?.name(language(localized))
-                        ?: localized.getString(R.string.channel_activity_plan),
+                        ?: localized.getString(R.string.notification_activity_plan_title),
                 )
                 item?.plannedMinutes?.let { minutes ->
                     builder.setContentText(
@@ -274,7 +274,7 @@ object SignalNotifications {
             SignalKind.TIMER_GOAL -> {
                 builder.setContentTitle(
                     entry?.name(language(localized))
-                        ?: localized.getString(R.string.channel_timer_goal),
+                        ?: localized.getString(R.string.notification_timer_goal_title),
                 )
                 item?.timer?.goalSeconds?.let { goal ->
                     builder.setContentText(
@@ -288,7 +288,7 @@ object SignalNotifications {
             SignalKind.ACTIVITY_PLAN -> {
                 builder.setContentTitle(
                     entry?.name(language(localized))
-                        ?: localized.getString(R.string.channel_activity_plan),
+                        ?: localized.getString(R.string.notification_activity_plan_title),
                 )
                 item?.plannedMinutes?.let { minutes ->
                     builder.setContentText(

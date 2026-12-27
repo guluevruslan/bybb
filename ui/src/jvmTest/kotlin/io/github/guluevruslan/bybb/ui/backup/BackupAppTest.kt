@@ -741,6 +741,8 @@ class BackupAppTest {
 
             gate.complete(Unit)
             h.waitUntil { h.backup.saveCalls == 1 }
+            h.waitUntil { h.scene.nodes().any { it.text() == "Копия сохранена" } }
+            h.waitUntil { h.state.backup.busy == BackupBusy.NONE }
             assertEquals(BackupBusy.NONE, h.state.backup.busy)
             assertTrue(h.scene.nodes().any { it.text() == "Копия сохранена" })
         } finally {

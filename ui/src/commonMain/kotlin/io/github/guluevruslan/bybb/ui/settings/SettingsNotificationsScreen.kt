@@ -35,7 +35,7 @@ import io.github.guluevruslan.bybb.core.settings.NotificationGroup
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
-import io.github.guluevruslan.bybb.ui.components.SecondaryButton
+import io.github.guluevruslan.bybb.ui.components.CardAction
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_supplements
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_collapsed
@@ -94,7 +94,7 @@ fun SettingsNotificationsScreen(
                     style = bodyStyle(16, FontWeight.W600, 21.6f),
                     color = BybbTheme.colors.text,
                 )
-                SecondaryButton(
+                CardAction(
                     text = stringResource(Res.string.notify_turn_on),
                     onClick = onTurnOn,
                     modifier = Modifier.fillMaxWidth(),

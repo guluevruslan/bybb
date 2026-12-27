@@ -274,7 +274,7 @@ class IntakePackAppTest {
             assertTrue(h.scene.hasText("Уже принимаю"))
             assertTrue(h.scene.hasTextPrefix("Начало"))
             assertTrue(h.scene.hasTextPrefix("Время"))
-            assertTrue(h.scene.hasText("21:00"))
+            assertTrue(h.scene.hasText("Время 21:00"))
 
             // Without a scheme nothing is saved.
             h.clickText("Сохранить")

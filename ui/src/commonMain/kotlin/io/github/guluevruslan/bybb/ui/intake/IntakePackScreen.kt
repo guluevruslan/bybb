@@ -335,11 +335,11 @@ private fun PackTodayCard(
                 icon = BybbIconKind.ERASE,
                 onClick = onUnmark,
             )
-        } else {
+        } else if (view.canTake) {
             PrimaryButton(
                 text = stringResource(Res.string.intake_taken),
                 onClick = onTake,
-                enabled = view.canTake && !saving,
+                enabled = !saving,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

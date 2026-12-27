@@ -183,7 +183,7 @@ class IntakeRemindersAppTest {
     ) {
         val notificationsFlow = MutableStateFlow(notifications)
         val clock = Clock()
-        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+        val scene = testScene(width = 390, height = 1600, density = Density(1f)) {
             BybbApp(
                 state = state,
                 programs = MutableStateFlow(emptyList<Program>()),
@@ -308,6 +308,11 @@ class IntakeRemindersAppTest {
             node.text() == text && node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
         }
 
+    private fun ImageComposeScene.fieldText(description: String): String {
+        val node = nodeByDescription(description)
+        return node.config.valueOrNull(SemanticsProperties.EditableText)?.text ?: ""
+    }
+
     @Test
     fun itemRemindersPageEditsDraftAndSavesWithEditor(): Unit = withLocale(ru) {
         val h = Harness()
@@ -351,9 +356,12 @@ class IntakeRemindersAppTest {
             assertEquals(ReminderMode.Repeat(60), h.state.intake.editor?.reminder?.mode)
             h.clickText("Своё")
             assertEquals(ReminderMode.Repeat(45), h.state.intake.editor?.reminder?.mode)
-            assertTrue(h.scene.hasText("45 мин"))
+            assertEquals("45", h.scene.fieldText("Каждые"))
+            assertTrue(h.scene.hasText("мин"))
+            assertFalse(h.scene.hasText("45 мин"))
             h.clickDescription("Каждые: на 15 минут больше")
             assertEquals(ReminderMode.Repeat(60), h.state.intake.editor?.reminder?.mode)
+            assertEquals("60", h.scene.fieldText("Каждые"))
             h.clickDescription("Каждые: на 15 минут больше")
             assertEquals(ReminderMode.Repeat(75), h.state.intake.editor?.reminder?.mode)
             assertTrue(h.scene.hasText("1 ч 15 мин"))

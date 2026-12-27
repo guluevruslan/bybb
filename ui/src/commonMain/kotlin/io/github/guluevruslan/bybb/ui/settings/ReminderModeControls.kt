@@ -23,6 +23,7 @@ import io.github.guluevruslan.bybb.ui.components.NumberStepper
 import io.github.guluevruslan.bybb.ui.components.PillChip
 import io.github.guluevruslan.bybb.ui.components.RadioRow
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.duration_minutes_short
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_as_settings
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_chip_30
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_chip_hour
@@ -131,6 +132,7 @@ fun ReminderRepeatControls(
     modifier: Modifier = Modifier,
 ) {
     val label = stringResource(Res.string.notify_every)
+    val chipColor = BybbTheme.colors.background
     var own by rememberSaveable { mutableStateOf(minutes != 30 && minutes != 60) }
     var ownText by remember { mutableStateOf(minutes.toString()) }
     LaunchedEffect(minutes) {
@@ -152,6 +154,7 @@ fun ReminderRepeatControls(
                     own = false
                     onMinutes(30)
                 },
+                unselectedColor = chipColor,
             )
             PillChip(
                 text = stringResource(Res.string.notify_chip_hour),
@@ -160,6 +163,7 @@ fun ReminderRepeatControls(
                     own = false
                     onMinutes(60)
                 },
+                unselectedColor = chipColor,
             )
             PillChip(
                 text = stringResource(Res.string.notify_interval_own),
@@ -170,6 +174,7 @@ fun ReminderRepeatControls(
                         if (minutes == 30 || minutes == 60) onMinutes(45)
                     }
                 },
+                unselectedColor = chipColor,
             )
         }
         if (own) {
@@ -187,20 +192,23 @@ fun ReminderRepeatControls(
                 onLess = { onMinutes((minutes - 15).coerceAtLeast(15)) },
                 onMore = { onMinutes((minutes + 15).coerceAtMost(720)) },
                 label = label,
+                suffix = stringResource(Res.string.duration_minutes_short),
                 modifier = Modifier.fillMaxWidth(),
             )
-            val colors = BybbTheme.colors
-            val typography = BybbTheme.typography
-            Text(
-                text = reminderIntervalText(minutes),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W600,
-                    fontSize = 16.sp,
-                    lineHeight = 21.6.sp,
-                ),
-                color = colors.text,
-            )
+            if (minutes >= 60) {
+                val colors = BybbTheme.colors
+                val typography = BybbTheme.typography
+                Text(
+                    text = reminderIntervalText(minutes),
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W600,
+                        fontSize = 16.sp,
+                        lineHeight = 21.6.sp,
+                    ),
+                    color = colors.text,
+                )
+            }
         }
     }
 }
