@@ -182,6 +182,13 @@ internal fun clickNode(scene: ImageComposeScene, clock: Clock, node: SemanticsNo
     clock.click(scene, center.x, center.y)
 }
 
+internal fun clockClickStartFromHome(
+    scene: ImageComposeScene,
+    clock: Clock,
+) {
+    clickNode(scene, clock, scene.nodeByDescription("Ноги: начать тренировку"))
+}
+
 internal fun waitUntil(clock: Clock, scene: ImageComposeScene, condition: () -> Boolean) {
     repeat(30) {
         if (condition()) return
