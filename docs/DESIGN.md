@@ -157,6 +157,8 @@ A group that is off remembers its kinds.
 - Switching a group on switches on all its kinds. "Repeat until marked" is not a notification of its own but a mode of it (user): once, or repeated with an
   interval. The mode in the settings applies to all items; an item can have its own mode on its reminders page.
 - "During a workout" switched off removes both the countdown notification and the signals; the countdown on the screen stays.
+- Each program has its own switch for notifications during its workouts (user, 27 December 2026). A program without a choice follows the
+  setting of the group; a group that is off always wins.
 - Sound and vibration stay in the phone settings. The channels are grouped there in the same way.
 
 ## Nutrition, draft
