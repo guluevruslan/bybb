@@ -335,7 +335,7 @@ class WorkoutSignalsTest {
             assertEquals(false, repo.notificationsAsked.first())
             repo.setNotificationsAsked()
             assertEquals(true, repo.notificationsAsked.first())
-            assertEquals("1", first.settingDao().value("notifications_asked"))
+            assertEquals("1", first.deviceSettingDao().value("notifications_asked"))
         } finally {
             first.close()
         }

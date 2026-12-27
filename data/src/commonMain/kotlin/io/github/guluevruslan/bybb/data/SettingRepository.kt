@@ -33,21 +33,21 @@ internal object SettingKeys {
     const val PREP_SECONDS = "prep_seconds"
     const val THEME = "theme"
     const val WEIGHT_UNIT = "weight_unit"
-
-    /** Settings that belong to the device and are kept when a backup is restored. */
-    val DEVICE_KEYS = listOf(
-        NOTIFICATIONS_ASKED,
-        REMINDERS_CHECKED_AT,
-        INTAKE_SNOOZES,
-        INTAKE_CHECKED_AT,
-    )
+    const val CALENDAR_KIND = "calendar_kind"
+    const val NOTIFICATION_PERMISSION_REQUESTED = "notification_permission_requested"
 }
 
 class SettingRepository(database: BybbDatabase) {
     private val settingDao = database.settingDao()
+    private val deviceSettingDao = database.deviceSettingDao()
 
-    val notificationsAsked: Flow<Boolean> = settingDao.all()
+    val notificationsAsked: Flow<Boolean> = deviceSettingDao.all()
         .map { rows -> rows.any { it.key == SettingKeys.NOTIFICATIONS_ASKED && it.value == "1" } }
+        .distinctUntilChanged()
+
+    /** The chosen calendar name, or null before a choice. */
+    val calendarKind: Flow<String?> = deviceSettingDao.all()
+        .map { rows -> rows.firstOrNull { it.key == SettingKeys.CALENDAR_KIND }?.value }
         .distinctUntilChanged()
 
     /**
@@ -124,11 +124,24 @@ class SettingRepository(database: BybbDatabase) {
     }
 
     suspend fun setNotificationsAsked() {
-        settingDao.put(SettingEntity(key = SettingKeys.NOTIFICATIONS_ASKED, value = "1"))
+        deviceSettingDao.put(DeviceSettingEntity(key = SettingKeys.NOTIFICATIONS_ASKED, value = "1"))
+    }
+
+    suspend fun setCalendarKind(kind: String) {
+        deviceSettingDao.put(DeviceSettingEntity(key = SettingKeys.CALENDAR_KIND, value = kind))
+    }
+
+    suspend fun notificationPermissionRequested(): Boolean =
+        deviceSettingDao.value(SettingKeys.NOTIFICATION_PERMISSION_REQUESTED) == "1"
+
+    suspend fun setNotificationPermissionRequested() {
+        deviceSettingDao.put(
+            DeviceSettingEntity(key = SettingKeys.NOTIFICATION_PERMISSION_REQUESTED, value = "1"),
+        )
     }
 
     suspend fun remindersCheckedAt(): Instant? {
-        val millis = settingDao.value(SettingKeys.REMINDERS_CHECKED_AT)?.toLongOrNull() ?: return null
+        val millis = deviceSettingDao.value(SettingKeys.REMINDERS_CHECKED_AT)?.toLongOrNull() ?: return null
         return try {
             Instant.fromEpochMilliseconds(millis)
         } catch (_: IllegalArgumentException) {
@@ -137,8 +150,8 @@ class SettingRepository(database: BybbDatabase) {
     }
 
     suspend fun setRemindersCheckedAt(at: Instant) {
-        settingDao.put(
-            SettingEntity(
+        deviceSettingDao.put(
+            DeviceSettingEntity(
                 key = SettingKeys.REMINDERS_CHECKED_AT,
                 value = at.toEpochMilliseconds().toString(),
             ),
@@ -178,13 +191,13 @@ class SettingRepository(database: BybbDatabase) {
     }
 
     suspend fun intakeSnoozes(): List<IntakeSnooze> {
-        val raw = settingDao.value(SettingKeys.INTAKE_SNOOZES) ?: return emptyList()
+        val raw = deviceSettingDao.value(SettingKeys.INTAKE_SNOOZES) ?: return emptyList()
         return raw.split('\n').mapNotNull { line -> parseSnooze(line) }
     }
 
     suspend fun setIntakeSnoozes(snoozes: List<IntakeSnooze>) {
-        settingDao.put(
-            SettingEntity(
+        deviceSettingDao.put(
+            DeviceSettingEntity(
                 key = SettingKeys.INTAKE_SNOOZES,
                 value = snoozes.joinToString("\n") { formatSnooze(it) },
             ),
@@ -192,7 +205,7 @@ class SettingRepository(database: BybbDatabase) {
     }
 
     suspend fun intakeCheckedAt(): Instant? {
-        val millis = settingDao.value(SettingKeys.INTAKE_CHECKED_AT)?.toLongOrNull() ?: return null
+        val millis = deviceSettingDao.value(SettingKeys.INTAKE_CHECKED_AT)?.toLongOrNull() ?: return null
         return try {
             Instant.fromEpochMilliseconds(millis)
         } catch (_: IllegalArgumentException) {
@@ -201,8 +214,8 @@ class SettingRepository(database: BybbDatabase) {
     }
 
     suspend fun setIntakeCheckedAt(at: Instant) {
-        settingDao.put(
-            SettingEntity(
+        deviceSettingDao.put(
+            DeviceSettingEntity(
                 key = SettingKeys.INTAKE_CHECKED_AT,
                 value = at.toEpochMilliseconds().toString(),
             ),

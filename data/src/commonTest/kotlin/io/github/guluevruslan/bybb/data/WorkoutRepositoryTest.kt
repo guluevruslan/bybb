@@ -539,9 +539,9 @@ class WorkoutRepositoryTest {
             val setA = h.repository.logSet(a.id, SetKind.REPS, SetValues(reps = 5), warmUp = false)
             val setB = h.repository.logSet(b.id, SetKind.REPS, SetValues(reps = 6), warmUp = false)
             h.repository.setDone(a.id, true)
-            val storedA = assertNotNull(db.workoutDao().item(a.id)).copy(timerSeconds = 75, timerRunningSince = 1234)
+            val storedA = assertNotNull(db.workoutDao().item(a.id)).copy(activitySeconds = 75, activityRunningSince = 1234)
             db.workoutDao().updateItem(storedA)
-            val storedB = assertNotNull(db.workoutDao().item(b.id)).copy(timerSeconds = 30, timerRunningSince = 999)
+            val storedB = assertNotNull(db.workoutDao().item(b.id)).copy(activitySeconds = 30, activityRunningSince = 999)
             db.workoutDao().updateItem(storedB)
 
             var sawLastNull = false
@@ -580,8 +580,8 @@ class WorkoutRepositoryTest {
             assertEquals(5, kept.prepSeconds)
             assertEquals(10, kept.plannedMinutes)
             assertTrue(kept.done)
-            assertEquals(75, kept.timerSeconds)
-            assertEquals(1234, kept.timerRunningSince)
+            assertEquals(75, kept.activitySeconds)
+            assertEquals(1234, kept.activityRunningSince)
             assertEquals(listOf(setA), db.workoutDao().setsNow(a.id).map { it.id })
             assertNull(db.workoutDao().item(b.id))
             assertNull(db.workoutDao().set(setB))
@@ -1064,8 +1064,8 @@ class WorkoutRepositoryTest {
             assertNull(logged.items.single().timer)
             assertEquals(t0 + 12.seconds + 60.seconds, logged.rest.endsAt)
             assertNull(second.workoutDao().set(loggedSet.id)?.meters)
-            assertNull(second.workoutDao().item(itemId)?.timerGoalSeconds)
-            assertNull(second.workoutDao().item(itemId)?.timerRunningSince)
+            assertNull(second.workoutDao().item(itemId)?.setTimerGoalSeconds)
+            assertNull(second.workoutDao().item(itemId)?.setTimerStartedAt)
         } finally {
             second.close()
         }
@@ -1341,13 +1341,13 @@ class WorkoutRepositoryTest {
             assertFalse(prepSets.single().warmUp)
             assertFalse(db.workoutDao().item(timed.id)?.done ?: true)
             val storedTimed = assertNotNull(db.workoutDao().item(timed.id))
-            assertNull(storedTimed.timerGoalSeconds)
-            assertNull(storedTimed.timerMeters)
-            assertNull(storedTimed.timerRunningSince)
-            assertFalse(storedTimed.timerWarmUp)
+            assertNull(storedTimed.setTimerGoalSeconds)
+            assertNull(storedTimed.setTimerMeters)
+            assertNull(storedTimed.setTimerStartedAt)
+            assertFalse(storedTimed.setTimerWarmUp)
             val storedPreparing = assertNotNull(db.workoutDao().item(preparing.id))
-            assertNull(storedPreparing.timerGoalSeconds)
-            assertNull(storedPreparing.timerRunningSince)
+            assertNull(storedPreparing.setTimerGoalSeconds)
+            assertNull(storedPreparing.setTimerStartedAt)
             val finished = assertNotNull(db.workoutDao().byId(workoutId))
             assertEquals(h.now.toEpochMilliseconds(), finished.finishedAt)
             assertNull(finished.restEndsAt)
@@ -1737,7 +1737,7 @@ class WorkoutRepositoryTest {
             assertEquals(ActivityTimer(25, null), after.items.single().activity)
             assertEquals(listOf(logged.id), after.items.single().sets.map { it.id })
             assertTrue(after.items.single().done)
-            assertNull(second.workoutDao().item(itemId)?.timerRunningSince)
+            assertNull(second.workoutDao().item(itemId)?.activityRunningSince)
         } finally {
             second.close()
         }
@@ -1802,48 +1802,48 @@ class WorkoutRepositoryTest {
             val setA = setsOf(a).single()
             assertEquals(SetValues(seconds = 20), setA.toValues())
             assertTrue(stored(a).done)
-            assertEquals(20, stored(a).timerSeconds)
-            assertNull(stored(a).timerRunningSince)
+            assertEquals(20, stored(a).activitySeconds)
+            assertNull(stored(a).activityRunningSince)
 
             // Paused activity with unlogged time.
             assertEquals(SetValues(seconds = 12), setsOf(b).single().toValues())
             assertTrue(stored(b).done)
-            assertEquals(12, stored(b).timerSeconds)
-            assertNull(stored(b).timerRunningSince)
+            assertEquals(12, stored(b).activitySeconds)
+            assertNull(stored(b).activityRunningSince)
 
             // Continued activity: same set updated.
             val setC = setsOf(c).single()
             assertEquals(loggedC.id, setC.id)
             assertEquals(SetValues(seconds = 19), setC.toValues())
             assertTrue(stored(c).done)
-            assertEquals(19, stored(c).timerSeconds)
+            assertEquals(19, stored(c).activitySeconds)
 
             // Logged and unchanged: kept with its id.
             val setD = setsOf(d).single()
             assertEquals(loggedD.id, setD.id)
             assertEquals(SetValues(seconds = 5), setD.toValues())
             assertTrue(stored(d).done)
-            assertEquals(5, stored(d).timerSeconds)
+            assertEquals(5, stored(d).activitySeconds)
 
             // Changed after logging: same set updated.
             val setE = setsOf(e).single()
             assertEquals(loggedE.id, setE.id)
             assertEquals(SetValues(seconds = 315), setE.toValues())
             assertTrue(stored(e).done)
-            assertEquals(315, stored(e).timerSeconds)
+            assertEquals(315, stored(e).activitySeconds)
 
             // The set timer beside the activities still logs its real time.
             val setF = setsOf(f).single()
             assertEquals(SetValues(seconds = 14), setF.toValues())
-            assertNull(stored(f).timerGoalSeconds)
-            assertNull(stored(f).timerRunningSince)
-            assertNull(stored(f).timerMeters)
+            assertNull(stored(f).setTimerGoalSeconds)
+            assertNull(stored(f).setTimerStartedAt)
+            assertNull(stored(f).setTimerMeters)
 
             // Below one second: nothing logged, timer paused and done stays false.
             assertTrue(setsOf(g).isEmpty())
             assertFalse(stored(g).done)
-            assertEquals(0, stored(g).timerSeconds)
-            assertNull(stored(g).timerRunningSince)
+            assertEquals(0, stored(g).activitySeconds)
+            assertNull(stored(g).activityRunningSince)
         } finally {
             db.close()
         }
@@ -1925,8 +1925,8 @@ class WorkoutRepositoryTest {
             assertEquals(ActivityTimer(180, null), running.items[0].activity)
             assertEquals(ActivityTimer(), running.items[1].activity)
             assertEquals(ActivityTimer(), running.items[2].activity)
-            assertNull(db.workoutDao().item(b.id)?.timerRunningSince)
-            assertEquals(0, db.workoutDao().item(b.id)?.timerSeconds)
+            assertNull(db.workoutDao().item(b.id)?.activityRunningSince)
+            assertEquals(0, db.workoutDao().item(b.id)?.activitySeconds)
         } finally {
             db.close()
         }

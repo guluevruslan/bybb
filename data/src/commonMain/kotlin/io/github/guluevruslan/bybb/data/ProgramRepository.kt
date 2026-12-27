@@ -49,7 +49,8 @@ class ProgramRepository(
     private val programDao = database.programDao()
     private val invalidations = database.invalidationTracker.createFlow(
         "program",
-        "program_day",
+        "program_weekday",
+        "program_month_day",
         "program_skip",
         "program_item",
         "workout",
@@ -73,13 +74,14 @@ class ProgramRepository(
             position = 0,
             repeatKind = columns.repeatKind,
             everyDays = columns.everyDays,
-            timeMinutes = columns.timeMinutes,
+            startMinutes = columns.startMinutes,
             reminderKind = columns.reminderKind,
-            reminderMinutes = columns.reminderMinutes,
+            reminderBeforeMinutes = columns.reminderBeforeMinutes,
+            reminderAtMinutes = columns.reminderAtMinutes,
             notifyDuring = new.notifyDuring,
             figure = new.figure,
         )
-        val days = scheduleDays(id, new.schedule)
+        val rows = scheduleRows(id, new.schedule)
         val items = new.items.mapIndexed { index, item ->
             ProgramItemEntity(
                 id = newId(),
@@ -92,7 +94,7 @@ class ProgramRepository(
                 plannedMinutes = item.plannedMinutes,
             )
         }
-        programDao.create(program, days, items)
+        programDao.create(program, rows.weekdays, rows.monthDays, items)
         return id
     }
 
@@ -139,14 +141,17 @@ class ProgramRepository(
 
     suspend fun setSchedule(id: String, schedule: Schedule?) {
         val columns = scheduleColumns(schedule)
+        val rows = scheduleRows(id, schedule)
         programDao.setSchedule(
             id = id,
             repeatKind = columns.repeatKind,
             everyDays = columns.everyDays,
-            timeMinutes = columns.timeMinutes,
+            startMinutes = columns.startMinutes,
             reminderKind = columns.reminderKind,
-            reminderMinutes = columns.reminderMinutes,
-            days = scheduleDays(id, schedule),
+            reminderBeforeMinutes = columns.reminderBeforeMinutes,
+            reminderAtMinutes = columns.reminderAtMinutes,
+            weekdays = rows.weekdays,
+            monthDays = rows.monthDays,
         )
     }
 
@@ -181,7 +186,8 @@ internal fun cleanName(name: String): String {
 }
 
 private fun ProgramSnapshot.toPrograms(): List<Program> {
-    val daysByProgram = days.groupBy { it.programId }
+    val weekdaysByProgram = weekdays.groupBy { it.programId }
+    val monthDaysByProgram = monthDays.groupBy { it.programId }
     val skipsByProgram = skips.groupBy { it.programId }
     val itemsByProgram = items.groupBy { it.programId }
     val lastByProgram = lastWorkouts.associateBy { it.programId }
@@ -190,7 +196,11 @@ private fun ProgramSnapshot.toPrograms(): List<Program> {
             id = entity.id,
             name = entity.name,
             color = ProgramColor(entity.color),
-            schedule = scheduleFrom(entity, daysByProgram[entity.id].orEmpty()),
+            schedule = scheduleFrom(
+                entity,
+                weekdaysByProgram[entity.id].orEmpty(),
+                monthDaysByProgram[entity.id].orEmpty(),
+            ),
             items = itemsByProgram[entity.id].orEmpty().map { it.toProgramItem() },
             lastWorkout = lastByProgram[entity.id]?.let(::lastWorkoutDate),
             skippedDays = skipsByProgram[entity.id].orEmpty()

@@ -401,20 +401,22 @@ class DatabaseTest {
             dao.replaceSchedule(
                 program(),
                 listOf(
-                    ProgramDayEntity("p1", day = 1, timeMinutes = 480),
-                    ProgramDayEntity("p1", day = 3, timeMinutes = 600),
+                    ProgramWeekdayEntity("p1", weekday = 1, startMinutes = 480),
+                    ProgramWeekdayEntity("p1", weekday = 3, startMinutes = 600),
                 ),
+                emptyList(),
             )
-            assertEquals(listOf(1, 3), dao.days("p1").first().map { it.day })
+            assertEquals(listOf(1, 3), dao.weekdays("p1").first().map { it.weekday })
 
             dao.replaceSchedule(
                 program(name = "Push 2"),
-                listOf(ProgramDayEntity("p1", day = 5, timeMinutes = null)),
+                listOf(ProgramWeekdayEntity("p1", weekday = 5, startMinutes = null)),
+                emptyList(),
             )
 
-            val days = dao.days("p1").first()
-            assertEquals(listOf(5), days.map { it.day })
-            assertNull(days.single().timeMinutes)
+            val days = dao.weekdays("p1").first()
+            assertEquals(listOf(5), days.map { it.weekday })
+            assertNull(days.single().startMinutes)
             assertEquals("Push 2", dao.byId("p1")?.name)
         } finally {
             db.close()
@@ -427,9 +429,13 @@ class DatabaseTest {
         try {
             val dao = db.programDao()
             dao.insert(program())
-            dao.replaceSchedule(program(), listOf(ProgramDayEntity("p1", day = 2)))
-            dao.replaceSchedule(program(), emptyList())
-            assertTrue(dao.days("p1").first().isEmpty())
+            dao.replaceSchedule(
+                program(),
+                listOf(ProgramWeekdayEntity("p1", weekday = 2)),
+                emptyList(),
+            )
+            dao.replaceSchedule(program(), emptyList(), emptyList())
+            assertTrue(dao.weekdays("p1").first().isEmpty())
             assertNotNull(dao.byId("p1"))
         } finally {
             db.close()
@@ -449,7 +455,8 @@ class DatabaseTest {
 
             programDao.replaceSchedule(
                 program(name = "Push 2"),
-                listOf(ProgramDayEntity("p1", day = 1, timeMinutes = 480)),
+                listOf(ProgramWeekdayEntity("p1", weekday = 1, startMinutes = 480)),
+                emptyList(),
             )
 
             assertEquals(listOf("pi1", "pi2"), programDao.items("p1").first().map { it.id })
@@ -570,7 +577,7 @@ class DatabaseTest {
                         restSeconds = 60,
                         weightStepGrams = 1_000,
                         prepSeconds = 30,
-                        timerSeconds = 90,
+                        activitySeconds = 90,
                         done = true,
                     ),
                     WorkoutItemEntity(
@@ -581,7 +588,7 @@ class DatabaseTest {
                         restSeconds = 120,
                         weightStepGrams = 2_500,
                         prepSeconds = 0,
-                        timerSeconds = 45,
+                        activitySeconds = 45,
                         done = false,
                     ),
                 ),
@@ -601,7 +608,7 @@ class DatabaseTest {
             assertEquals(60, first.restSeconds)
             assertEquals(1_000, first.weightStepGrams)
             assertEquals(30, first.prepSeconds)
-            assertEquals(90, first.timerSeconds)
+            assertEquals(90, first.activitySeconds)
             assertTrue(first.done)
 
             val second = dao.item("wi2")!!
@@ -609,7 +616,7 @@ class DatabaseTest {
             assertEquals(120, second.restSeconds)
             assertEquals(2_500, second.weightStepGrams)
             assertEquals(0, second.prepSeconds)
-            assertEquals(45, second.timerSeconds)
+            assertEquals(45, second.activitySeconds)
             assertEquals(false, second.done)
         } finally {
             db.close()

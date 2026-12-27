@@ -96,13 +96,14 @@ class BackupRepositoryTest {
                 "INSERT INTO exercise_note (exercise_id, note) VALUES ('own:e1', 'Elbows in')",
             )
             conn.exec(
-                "INSERT INTO program (id, name, color, position, repeat_kind, every_days, time_minutes, " +
-                    "reminder_kind, reminder_minutes, notify_during) " +
-                    "VALUES ('p1', 'Backup Program', 2047958, 0, 'EVERY_DAYS', 2, 480, 'BEFORE', 30, 0)",
+                "INSERT INTO program (id, name, color, position, repeat_kind, every_days, start_minutes, " +
+                    "reminder_kind, reminder_before_minutes, reminder_at_minutes, notify_during) " +
+                    "VALUES ('p1', 'Backup Program', 2047958, 0, 'EVERY_DAYS', 2, 480, 'BEFORE', 30, NULL, 0)",
             )
             conn.exec(
-                "INSERT INTO program_day (program_id, day, time_minutes) VALUES ('p1', 1, 480)",
+                "INSERT INTO program_weekday (program_id, weekday, start_minutes) VALUES ('p1', 1, 480)",
             )
+            conn.exec("INSERT INTO program_month_day (program_id, month_day) VALUES ('p1', 5)")
             conn.exec("INSERT INTO program_skip (program_id, day) VALUES ('p1', 2)")
             conn.exec(
                 "INSERT INTO program_item (id, program_id, exercise_id, position, rest_seconds, " +
@@ -117,9 +118,10 @@ class BackupRepositoryTest {
             )
             conn.exec(
                 "INSERT INTO workout_item (id, workout_id, exercise_id, position, rest_seconds, " +
-                    "weight_step_grams, prep_seconds, planned_minutes, timer_seconds, " +
-                    "timer_running_since, timer_goal_seconds, timer_meters, timer_warm_up, done) " +
-                    "VALUES ('wi1', 'w1', 'own:e1', 0, 90, 2500, 30, 40, 60, NULL, 120, NULL, 1, 1)",
+                    "weight_step_grams, prep_seconds, planned_minutes, activity_seconds, " +
+                    "activity_running_since, set_timer_started_at, set_timer_goal_seconds, " +
+                    "set_timer_meters, set_timer_warm_up, done) " +
+                    "VALUES ('wi1', 'w1', 'own:e1', 0, 90, 2500, 30, 40, 60, NULL, NULL, 120, NULL, 1, 1)",
             )
             conn.exec(
                 "INSERT INTO workout_set (id, workout_item_id, position, warm_up, weight_grams, " +
@@ -135,16 +137,16 @@ class BackupRepositoryTest {
                 "INSERT INTO setting (\"key\", \"value\") VALUES ('rest_seconds', '90')",
             )
             conn.exec(
-                "INSERT INTO setting (\"key\", \"value\") VALUES ('notifications_asked', '0')",
+                "INSERT INTO device_setting (\"key\", \"value\") VALUES ('notifications_asked', '0')",
             )
             conn.exec(
-                "INSERT INTO setting (\"key\", \"value\") VALUES ('reminders_checked_at', '1000')",
+                "INSERT INTO device_setting (\"key\", \"value\") VALUES ('reminders_checked_at', '1000')",
             )
             conn.exec(
-                "INSERT INTO setting (\"key\", \"value\") VALUES ('intake_snoozes', '2026-01-02|08:30|1000')",
+                "INSERT INTO device_setting (\"key\", \"value\") VALUES ('intake_snoozes', '2026-01-02|08:30|1000')",
             )
             conn.exec(
-                "INSERT INTO setting (\"key\", \"value\") VALUES ('intake_checked_at', '2000')",
+                "INSERT INTO device_setting (\"key\", \"value\") VALUES ('intake_checked_at', '2000')",
             )
             conn.exec(
                 "INSERT INTO body_record (metric, day, value) VALUES ('WEIGHT', 20500, 75500)",
@@ -383,6 +385,53 @@ class BackupRepositoryTest {
     }
 
     @Test
+    fun deviceSettingSurvivesRestoreAndIsNotInBackup() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val db = openDatabase()
+        try {
+            seedAllTables(db)
+            val repo = repository(db, dispatcher)
+            val bytes = repo.create(null)
+
+            val decoded = assertIs<BackupFormat.DecodeResult.Decoded>(
+                BackupFormat.decode(bytes, null, crypto),
+            )
+            val scratch = File(folder, "snapshot-check.db")
+            scratch.writeBytes(decoded.payload)
+            val connection = BundledSQLiteDriver().open(scratch.absolutePath)
+            try {
+                val statement = connection.prepare("SELECT COUNT(*) FROM device_setting")
+                try {
+                    assertTrue(statement.step())
+                    assertEquals(0L, statement.getLong(0))
+                } finally {
+                    statement.close()
+                }
+            } finally {
+                connection.close()
+                scratch.delete()
+            }
+
+            db.useWriterConnection { conn ->
+                conn.exec("UPDATE device_setting SET \"value\" = 'changed' WHERE \"key\" = 'notifications_asked'")
+                conn.exec("INSERT INTO device_setting (\"key\", \"value\") VALUES ('calendar_kind', 'NUTRITION')")
+                conn.exec("DELETE FROM device_setting WHERE \"key\" = 'intake_snoozes'")
+            }
+
+            val ready = assertIs<BackupOpen.Ready>(repo.open(bytes, null))
+            repo.restore(ready.handle)
+            repo.discard(ready.handle)
+
+            assertEquals("changed", db.deviceSettingDao().value("notifications_asked"))
+            assertEquals("NUTRITION", db.deviceSettingDao().value("calendar_kind"))
+            assertNull(db.deviceSettingDao().value("intake_snoozes"))
+            assertEquals("90", db.settingDao().value("rest_seconds"))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun unfinishedWorkoutInFileIsLeftOutAndSettingsStay() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val db = openDatabase()
@@ -396,10 +445,11 @@ class BackupRepositoryTest {
                 )
                 conn.exec(
                     "INSERT INTO workout_item (id, workout_id, exercise_id, position, rest_seconds, " +
-                        "weight_step_grams, prep_seconds, planned_minutes, timer_seconds, " +
-                        "timer_running_since, timer_goal_seconds, timer_meters, timer_warm_up, done) " +
+                        "weight_step_grams, prep_seconds, planned_minutes, activity_seconds, " +
+                        "activity_running_since, set_timer_started_at, set_timer_goal_seconds, " +
+                        "set_timer_meters, set_timer_warm_up, done) " +
                         "VALUES ('wi-run', 'w-run', 'own:e1', 0, NULL, NULL, NULL, NULL, 0, NULL, " +
-                        "NULL, NULL, 0, 0)",
+                        "NULL, NULL, NULL, 0, 0)",
                 )
                 conn.exec(
                     "INSERT INTO workout_set (id, workout_item_id, position, warm_up, weight_grams, " +
@@ -415,10 +465,10 @@ class BackupRepositoryTest {
                 conn.exec("DELETE FROM workout_set WHERE id = 'ws-run'")
                 conn.exec("DELETE FROM workout_item WHERE id = 'wi-run'")
                 conn.exec("DELETE FROM workout WHERE id = 'w-run'")
-                conn.exec("DELETE FROM setting WHERE \"key\" = 'notifications_asked'")
-                conn.exec("UPDATE setting SET \"value\" = '9999' WHERE \"key\" = 'reminders_checked_at'")
-                conn.exec("UPDATE setting SET \"value\" = '2026-03-04|09:00|5000' WHERE \"key\" = 'intake_snoozes'")
-                conn.exec("UPDATE setting SET \"value\" = '8888' WHERE \"key\" = 'intake_checked_at'")
+                conn.exec("DELETE FROM device_setting WHERE \"key\" = 'notifications_asked'")
+                conn.exec("UPDATE device_setting SET \"value\" = '9999' WHERE \"key\" = 'reminders_checked_at'")
+                conn.exec("UPDATE device_setting SET \"value\" = '2026-03-04|09:00|5000' WHERE \"key\" = 'intake_snoozes'")
+                conn.exec("UPDATE device_setting SET \"value\" = '8888' WHERE \"key\" = 'intake_checked_at'")
                 conn.exec("UPDATE setting SET \"value\" = '120' WHERE \"key\" = 'rest_seconds'")
             }
 
@@ -432,10 +482,10 @@ class BackupRepositoryTest {
             assertNotNull(db.workoutDao().byId("w1"))
             assertNotNull(db.workoutDao().item("wi1"))
             assertNotNull(db.workoutDao().set("ws1"))
-            assertNull(db.settingDao().value("notifications_asked"))
-            assertEquals("9999", db.settingDao().value("reminders_checked_at"))
-            assertEquals("2026-03-04|09:00|5000", db.settingDao().value("intake_snoozes"))
-            assertEquals("8888", db.settingDao().value("intake_checked_at"))
+            assertNull(db.deviceSettingDao().value("notifications_asked"))
+            assertEquals("9999", db.deviceSettingDao().value("reminders_checked_at"))
+            assertEquals("2026-03-04|09:00|5000", db.deviceSettingDao().value("intake_snoozes"))
+            assertEquals("8888", db.deviceSettingDao().value("intake_checked_at"))
             assertEquals("90", db.settingDao().value("rest_seconds"))
         } finally {
             db.close()
@@ -614,10 +664,11 @@ class BackupRepositoryTest {
                 connection.execSQL("PRAGMA foreign_keys = OFF")
                 connection.execSQL(
                     "INSERT INTO workout_item (id, workout_id, exercise_id, position, rest_seconds, " +
-                        "weight_step_grams, prep_seconds, planned_minutes, timer_seconds, " +
-                        "timer_running_since, timer_goal_seconds, timer_meters, timer_warm_up, done) " +
+                        "weight_step_grams, prep_seconds, planned_minutes, activity_seconds, " +
+                        "activity_running_since, set_timer_started_at, set_timer_goal_seconds, " +
+                        "set_timer_meters, set_timer_warm_up, done) " +
                         "VALUES ('broken', 'missing-workout', 'own:e1', 0, NULL, NULL, NULL, NULL, " +
-                        "0, NULL, NULL, NULL, 0, 0)",
+                        "0, NULL, NULL, NULL, NULL, 0, 0)",
                 )
             } finally {
                 connection.close()
@@ -671,8 +722,8 @@ class BackupRepositoryTest {
             conn.exec("UPDATE program SET name = 'Newer Program' WHERE id = 'p1'")
             conn.exec(
                 "INSERT INTO program (id, name, color, position, repeat_kind, every_days, " +
-                    "time_minutes, reminder_kind, reminder_minutes) " +
-                    "VALUES ('p2', 'Newer Program 2', 0, 1, NULL, NULL, NULL, NULL, NULL)",
+                    "start_minutes, reminder_kind, reminder_before_minutes, reminder_at_minutes) " +
+                    "VALUES ('p2', 'Newer Program 2', 0, 1, NULL, NULL, NULL, NULL, NULL, NULL)",
             )
             conn.exec("UPDATE setting SET \"value\" = '120' WHERE \"key\" = 'rest_seconds'")
             conn.exec("UPDATE body_record SET value = 80000 WHERE metric = 'WEIGHT'")
@@ -717,13 +768,15 @@ class BackupRepositoryTest {
             "exercise",
             "exercise_note",
             "program",
-            "program_day",
+            "program_weekday",
+            "program_month_day",
             "program_skip",
             "program_item",
             "workout",
             "workout_item",
             "workout_set",
             "setting",
+            "device_setting",
             "body_record",
             "food_product",
             "food_dish",

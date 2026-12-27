@@ -79,16 +79,17 @@ data class ProgramEntity(
     val position: Int,
     @ColumnInfo(name = "repeat_kind") val repeatKind: RepeatKind? = null,
     @ColumnInfo(name = "every_days") val everyDays: Int? = null,
-    @ColumnInfo(name = "time_minutes") val timeMinutes: Int? = null,
+    @ColumnInfo(name = "start_minutes") val startMinutes: Int? = null,
     @ColumnInfo(name = "reminder_kind") val reminderKind: ReminderKind? = null,
-    @ColumnInfo(name = "reminder_minutes") val reminderMinutes: Int? = null,
+    @ColumnInfo(name = "reminder_before_minutes") val reminderBeforeMinutes: Int? = null,
+    @ColumnInfo(name = "reminder_at_minutes") val reminderAtMinutes: Int? = null,
     @ColumnInfo(name = "notify_during") val notifyDuring: Boolean? = null,
     val figure: String? = null,
 )
 
 @Entity(
-    tableName = "program_day",
-    primaryKeys = ["program_id", "day"],
+    tableName = "program_weekday",
+    primaryKeys = ["program_id", "weekday"],
     foreignKeys = [
         ForeignKey(
             entity = ProgramEntity::class,
@@ -98,10 +99,27 @@ data class ProgramEntity(
         ),
     ],
 )
-data class ProgramDayEntity(
+data class ProgramWeekdayEntity(
     @ColumnInfo(name = "program_id") val programId: String,
-    val day: Int,
-    @ColumnInfo(name = "time_minutes") val timeMinutes: Int? = null,
+    val weekday: Int,
+    @ColumnInfo(name = "start_minutes") val startMinutes: Int? = null,
+)
+
+@Entity(
+    tableName = "program_month_day",
+    primaryKeys = ["program_id", "month_day"],
+    foreignKeys = [
+        ForeignKey(
+            entity = ProgramEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["program_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class ProgramMonthDayEntity(
+    @ColumnInfo(name = "program_id") val programId: String,
+    @ColumnInfo(name = "month_day") val monthDay: Int,
 )
 
 @Entity(
@@ -194,11 +212,12 @@ data class WorkoutItemEntity(
     @ColumnInfo(name = "weight_step_grams") val weightStepGrams: Int? = null,
     @ColumnInfo(name = "prep_seconds") val prepSeconds: Int? = null,
     @ColumnInfo(name = "planned_minutes") val plannedMinutes: Int? = null,
-    @ColumnInfo(name = "timer_seconds") val timerSeconds: Int = 0,
-    @ColumnInfo(name = "timer_running_since") val timerRunningSince: Long? = null,
-    @ColumnInfo(name = "timer_goal_seconds") val timerGoalSeconds: Int? = null,
-    @ColumnInfo(name = "timer_meters") val timerMeters: Int? = null,
-    @ColumnInfo(name = "timer_warm_up") val timerWarmUp: Boolean = false,
+    @ColumnInfo(name = "activity_seconds") val activitySeconds: Int = 0,
+    @ColumnInfo(name = "activity_running_since") val activityRunningSince: Long? = null,
+    @ColumnInfo(name = "set_timer_started_at") val setTimerStartedAt: Long? = null,
+    @ColumnInfo(name = "set_timer_goal_seconds") val setTimerGoalSeconds: Int? = null,
+    @ColumnInfo(name = "set_timer_meters") val setTimerMeters: Int? = null,
+    @ColumnInfo(name = "set_timer_warm_up") val setTimerWarmUp: Boolean = false,
     val done: Boolean = false,
 )
 
@@ -212,7 +231,7 @@ data class WorkoutItemEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["workout_item_id"])],
+    indices = [Index(value = ["workout_item_id", "position"])],
 )
 data class WorkoutSetEntity(
     @PrimaryKey val id: String,
@@ -228,6 +247,12 @@ data class WorkoutSetEntity(
 
 @Entity(tableName = "setting")
 data class SettingEntity(
+    @PrimaryKey val key: String,
+    val value: String,
+)
+
+@Entity(tableName = "device_setting")
+data class DeviceSettingEntity(
     @PrimaryKey val key: String,
     val value: String,
 )

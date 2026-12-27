@@ -6,7 +6,6 @@ import androidx.room3.useReaderConnection
 import androidx.room3.useWriterConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.guluevruslan.bybb.data.BybbDatabase
-import io.github.guluevruslan.bybb.data.SettingKeys
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -76,6 +75,7 @@ class BackupRepository(
                 database.useWriterConnection { transactor ->
                     transactor.executePrepared("VACUUM INTO ${quoteString(snapshotPath)}")
                 }
+                clearDeviceSettings(snapshotPath)
                 val snapshot = files.read(snapshotPath)
                     ?: error("The SQLite snapshot was not created")
                 BackupFormat.encode(
@@ -153,9 +153,9 @@ class BackupRepository(
 
     /**
      * Replaces all data of the live database with the snapshot of [handle] in one
-     * immediate transaction. Unfinished workouts of the file and the two device
-     * settings are not taken from the file. Throws [IllegalStateException] while
-     * a workout is running; any other failure propagates and leaves the data as
+     * immediate transaction. Unfinished workouts of the file are not taken from the
+     * file and the device settings table is never touched. Throws [IllegalStateException]
+     * while a workout is running; any other failure propagates and leaves the data as
      * it was.
      */
     suspend fun restore(handle: BackupHandle) {
@@ -169,7 +169,7 @@ class BackupRepository(
                 check(runningWorkouts == 0L) {
                     "Cannot restore a backup while a workout is running"
                 }
-                val tables = transactor.userTables()
+                val tables = transactor.userTables().filter { it != DEVICE_SETTINGS_TABLE }
                 val columnsByTable = tables.associateWith { table ->
                     transactor.tableColumns(table)
                 }
@@ -222,6 +222,24 @@ class BackupRepository(
     /** Counts of the live database, in the same shape as a backup preview. */
     suspend fun currentCounts(): BackupCounts = withContext(dispatcher) {
         database.useReaderConnection { transactor -> transactor.readCounts() }
+    }
+
+    private fun clearDeviceSettings(path: String) {
+        val connection = BundledSQLiteDriver().open(path)
+        try {
+            val statement = connection.prepare("DELETE FROM ${quoteIdentifier(DEVICE_SETTINGS_TABLE)}")
+            try {
+                statement.step()
+            } finally {
+                statement.close()
+            }
+        } finally {
+            try {
+                connection.close()
+            } catch (_: Exception) {
+                // Nothing else to release.
+            }
+        }
     }
 
     private suspend fun cleanupLeftovers() {
@@ -328,32 +346,18 @@ private suspend fun PooledConnection.readCounts(): BackupCounts = BackupCounts(
     intakeItems = queryLong("SELECT COUNT(*) FROM ${quoteIdentifier("intake_item")}").toInt(),
 )
 
-private val FILTERED_TABLES = setOf("setting", "workout", "workout_item", "workout_set")
+private const val DEVICE_SETTINGS_TABLE = "device_setting"
+
+private val FILTERED_TABLES = setOf("workout", "workout_item", "workout_set")
 
 private suspend fun PooledConnection.deleteTable(table: String) {
-    val tableSql = quoteIdentifier(table)
-    if (table == "setting") {
-        val keyExclusion =
-            "${quoteIdentifier("key")} NOT IN (" +
-                SettingKeys.DEVICE_KEYS.joinToString(", ") { quoteString(it) } + ")"
-        executePrepared("DELETE FROM $tableSql WHERE $keyExclusion")
-    } else {
-        executePrepared("DELETE FROM $tableSql")
-    }
+    executePrepared("DELETE FROM ${quoteIdentifier(table)}")
 }
 
 private suspend fun PooledConnection.insertTable(table: String, columns: List<String>) {
     val tableSql = quoteIdentifier(table)
     val columnList = columns.joinToString(", ") { quoteIdentifier(it) }
-    if (table == "setting") {
-        val keyExclusion =
-            "${quoteIdentifier("key")} NOT IN (" +
-                SettingKeys.DEVICE_KEYS.joinToString(", ") { quoteString(it) } + ")"
-        executePrepared(
-            "INSERT INTO $tableSql ($columnList) " +
-                "SELECT $columnList FROM backup.$tableSql WHERE $keyExclusion",
-        )
-    } else if (table == "workout") {
+    if (table == "workout") {
         executePrepared(
             "INSERT INTO $tableSql ($columnList) " +
                 "SELECT $columnList FROM backup.$tableSql " +

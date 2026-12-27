@@ -1136,8 +1136,8 @@ class WorkoutIntegrationTest {
             val items = runBlocking { secondDb.workoutDao().itemsNow(finished.id) }
             assertEquals(1, items.size)
             assertTrue(items.single().done)
-            assertEquals(25, items.single().timerSeconds)
-            assertNull(items.single().timerRunningSince)
+            assertEquals(25, items.single().activitySeconds)
+            assertNull(items.single().activityRunningSince)
             val sets = runBlocking { secondDb.workoutDao().setsNow(items.single().id) }
             assertEquals(1, sets.size)
             assertEquals(25, sets.single().seconds)
