@@ -2,6 +2,23 @@
 
 CI builds every push and produces `app-debug.apk` as an artifact.
 
+## Release check
+
+The workflow `Release check` runs on pushes to `main` and to branches named
+`release/**`, and on manual `workflow_dispatch`. It builds the release APK and
+bundle shrunk by R8 (`isMinifyEnabled` and `isShrinkResources` in
+`app/build.gradle.kts`), then installs the APK on an emulator and checks that
+the app starts, starts again after a force-stop, and survives turning the
+screen. It also fails when logcat holds a fatal exception or an ANR of the app.
+Screenshots, logcat and `mapping.txt` are kept as the `release-check` artifact
+for 7 days; the APK and the bundle are not uploaded.
+
+The APK is signed with a throwaway key generated for each run and thrown away
+with the runner, so no repository secret is used and nobody can install the
+artifact. When the shrunk build crashes, the stack trace is mapped with
+`mapping.txt` and fixed with a narrow rule in `app/proguard-rules.pro` that
+explains why the class or member must be kept.
+
 ## iOS check
 
 The workflow `iOS` runs separately from the Android build, on a macOS runner. It
