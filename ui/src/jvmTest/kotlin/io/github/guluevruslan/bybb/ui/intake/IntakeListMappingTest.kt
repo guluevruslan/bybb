@@ -15,6 +15,7 @@ import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.core.intake.phaseOn
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -240,7 +241,7 @@ class IntakeListMappingTest {
                     time = time,
                     status = IntakeStatus.TAKEN,
                     amountMilli = 1000,
-                    takenAt = time,
+                    takenAt = LocalDateTime(LocalDate(2026, 12, dayNumber), time),
                 )
             }
         }

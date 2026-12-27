@@ -11,6 +11,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeStatus
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -128,7 +129,14 @@ class IntakeMappingTest {
             plans = listOf(plan(times = listOf(IntakeTime(LocalTime(8, 0), 1000)))),
         )
         val records = listOf(
-            IntakeRecord("taken", today, LocalTime(8, 0), IntakeStatus.TAKEN, 1000, LocalTime(8, 12)),
+            IntakeRecord(
+                "taken",
+                today,
+                LocalTime(8, 0),
+                IntakeStatus.TAKEN,
+                1000,
+                LocalDateTime(today, LocalTime(8, 12)),
+            ),
         )
         val view = intakeDayView(listOf(taken), records, today, today, "ru")
         val row = view.groups.single().rows.single()
@@ -182,6 +190,43 @@ class IntakeMappingTest {
             englishUnmarked.groups.single().rows.single().subtitle,
         )
         assertEquals("Mark: Железо", englishUnmarked.groups.single().rows.single().markDescription)
+    }
+
+    @Test
+    fun takenOnAnotherDayShowsTheDate() {
+        val day = LocalDate(2026, 12, 27)
+        val late = item(
+            id = "late",
+            name = "Магний",
+            plans = listOf(plan(times = listOf(IntakeTime(LocalTime(23, 0), 1000)))),
+        )
+        val records = listOf(
+            IntakeRecord(
+                "late",
+                day,
+                LocalTime(23, 0),
+                IntakeStatus.TAKEN,
+                1000,
+                LocalDateTime(LocalDate(2026, 12, 28), LocalTime(0, 30)),
+            ),
+        )
+        val ruRow = intakeDayView(listOf(late), records, day, day, "ru").groups.single().rows.single()
+        assertEquals("1\u00A0таблетка. Принято в 00:30, 28 декабря", ruRow.subtitle)
+        val enRow = intakeDayView(listOf(late), records, day, day, "en").groups.single().rows.single()
+        assertEquals("1\u00A0tablet. Taken at 00:30, December 28", enRow.subtitle)
+
+        val sameDay = listOf(
+            IntakeRecord(
+                "late",
+                day,
+                LocalTime(23, 0),
+                IntakeStatus.TAKEN,
+                1000,
+                LocalDateTime(day, LocalTime(23, 5)),
+            ),
+        )
+        val sameRow = intakeDayView(listOf(late), sameDay, day, day, "ru").groups.single().rows.single()
+        assertEquals("1\u00A0таблетка. Принято в 23:05", sameRow.subtitle)
     }
 
     @Test
@@ -323,7 +368,14 @@ class IntakeMappingTest {
     fun summaryBarsAndShare() {
         val items = (1..13).map { index -> item(id = "i$index", name = "Приём $index") }
         val records = (1..5).map { index ->
-            IntakeRecord("i$index", today, LocalTime(8, 0), IntakeStatus.TAKEN, 1000, LocalTime(8, 5))
+            IntakeRecord(
+                "i$index",
+                today,
+                LocalTime(8, 0),
+                IntakeStatus.TAKEN,
+                1000,
+                LocalDateTime(today, LocalTime(8, 5)),
+            )
         }
         val view = intakeDayView(items, records, today, today, "ru")
         val summary = assertNotNull(view.summary)
@@ -368,7 +420,14 @@ class IntakeMappingTest {
         assertFalse(invalid.amountValid)
 
         val marked = listOf(
-            IntakeRecord("i1", today, LocalTime(8, 0), IntakeStatus.TAKEN, 1000, LocalTime(8, 12)),
+            IntakeRecord(
+                "i1",
+                today,
+                LocalTime(8, 0),
+                IntakeStatus.TAKEN,
+                1000,
+                LocalDateTime(today, LocalTime(8, 12)),
+            ),
         )
         val markedView = assertNotNull(
             intakeSheetView(draft, listOf(tablet), marked, today, "ru"),

@@ -10,6 +10,7 @@ import io.github.guluevruslan.bybb.core.intake.intakeDay
 import io.github.guluevruslan.bybb.core.intake.nextIntakeDay
 import io.github.guluevruslan.bybb.ui.food.dayTitle
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 
 /** The largest dose in thousandths of the item unit: 100000 units. */
@@ -177,7 +178,7 @@ fun mealRelationText(relation: MealRelation, language: String): String? {
 }
 
 /** The second line of an intake row: dose, relation to food and the mark. */
-fun intakeLineSubtitle(line: IntakeLine, language: String): String {
+fun intakeLineSubtitle(line: IntakeLine, day: LocalDate, language: String): String {
     val ru = language == "ru"
     val parts = mutableListOf<String>()
     parts += doseText(line.item.unit, line.amountMilli, language)
@@ -189,10 +190,16 @@ fun intakeLineSubtitle(line: IntakeLine, language: String): String {
         IntakeMark.TAKEN -> {
             val takenAt = line.takenAt
             if (takenAt != null) {
-                if (ru) {
-                    "Принято в ${formatIntakeTime(takenAt)}"
+                val time = formatIntakeTime(takenAt.time)
+                val date = if (takenAt.date != day) {
+                    ", ${formatLongDate(takenAt.date, language)}"
                 } else {
-                    "Taken at ${formatIntakeTime(takenAt)}"
+                    ""
+                }
+                if (ru) {
+                    "Принято в $time$date"
+                } else {
+                    "Taken at $time$date"
                 }
             } else if (ru) {
                 "Принято"
@@ -215,7 +222,7 @@ data class IntakeRowView(
     val time: LocalTime,
     val amountMilli: Int,
     val mark: IntakeMark,
-    val takenAt: LocalTime?,
+    val takenAt: LocalDateTime?,
     val subtitle: String,
     val markDescription: String,
     val amountText: String,
@@ -275,7 +282,7 @@ internal fun formatLongDate(day: LocalDate, language: String): String =
         "${EN_MONTHS_FULL[day.month.ordinal]} ${day.day}"
     }
 
-private fun rowView(line: IntakeLine, language: String): IntakeRowView {
+private fun rowView(line: IntakeLine, day: LocalDate, language: String): IntakeRowView {
     val ru = language == "ru"
     val name = line.item.name
     val markDescription = if (line.mark == IntakeMark.TAKEN) {
@@ -290,7 +297,7 @@ private fun rowView(line: IntakeLine, language: String): IntakeRowView {
         amountMilli = line.amountMilli,
         mark = line.mark,
         takenAt = line.takenAt,
-        subtitle = intakeLineSubtitle(line, language),
+        subtitle = intakeLineSubtitle(line, day, language),
         markDescription = markDescription,
         amountText = formatIntakeAmount(line.amountMilli, language),
     )
@@ -324,7 +331,7 @@ fun intakeDayView(
     val canPrevious = day > earliest
     val lines = intakeDay(items, records, day, today)
     val groups = lines.groupBy { it.time }.map { (time, groupLines) ->
-        val rows = groupLines.map { line -> rowView(line, language) }
+        val rows = groupLines.map { line -> rowView(line, day, language) }
         val open = rows.count { it.mark == IntakeMark.UNMARKED || it.mark == IntakeMark.WAITING }
         IntakeGroupView(
             time = time,

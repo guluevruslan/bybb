@@ -13,6 +13,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -133,7 +134,7 @@ class IntakeItemMappingTest {
                 time = LocalTime(8, 0),
                 status = IntakeStatus.TAKEN,
                 amountMilli = 1000,
-                takenAt = LocalTime(8, 5),
+                takenAt = LocalDateTime(LocalDate(2026, 12, 19), LocalTime(8, 5)),
             ),
             IntakeRecord(
                 itemId = "i1",
@@ -148,7 +149,7 @@ class IntakeItemMappingTest {
                 time = LocalTime(8, 0),
                 status = IntakeStatus.TAKEN,
                 amountMilli = 1000,
-                takenAt = LocalTime(8, 5),
+                takenAt = LocalDateTime(LocalDate(2026, 12, 20), LocalTime(8, 5)),
             ),
             IntakeRecord(
                 itemId = "i1",
@@ -156,7 +157,7 @@ class IntakeItemMappingTest {
                 time = LocalTime(20, 0),
                 status = IntakeStatus.TAKEN,
                 amountMilli = 1000,
-                takenAt = LocalTime(20, 5),
+                takenAt = LocalDateTime(LocalDate(2026, 12, 20), LocalTime(20, 5)),
             ),
         )
         val month = intakeMonthView(item, records, december, today, "ru")

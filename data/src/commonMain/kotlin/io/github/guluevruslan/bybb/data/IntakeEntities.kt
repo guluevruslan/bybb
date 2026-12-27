@@ -19,6 +19,7 @@ import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 
 internal const val REMIND_MODE_ONCE = "ONCE"
@@ -61,7 +62,6 @@ data class IntakeItemEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["item_id"])],
 )
 data class IntakePlanEntity(
     @ColumnInfo(name = "item_id") val itemId: String,
@@ -90,7 +90,6 @@ data class IntakePlanEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["item_id", "from_day"])],
 )
 data class IntakeTimeEntity(
     @ColumnInfo(name = "item_id") val itemId: String,
@@ -111,7 +110,6 @@ data class IntakeTimeEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["item_id"])],
 )
 data class IntakePauseEntity(
     @ColumnInfo(name = "item_id") val itemId: String,
@@ -131,7 +129,7 @@ data class IntakePauseEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["item_id"]), Index(value = ["day"])],
+    indices = [Index(value = ["day"])],
 )
 data class IntakeRecordEntity(
     @ColumnInfo(name = "item_id") val itemId: String,
@@ -139,6 +137,7 @@ data class IntakeRecordEntity(
     val minutes: Int,
     val status: String,
     val amount: Int,
+    @ColumnInfo(name = "taken_day") val takenDay: Int? = null,
     @ColumnInfo(name = "taken_minutes") val takenMinutes: Int? = null,
 )
 
@@ -238,7 +237,8 @@ internal fun IntakeRecord.toEntity(): IntakeRecordEntity = IntakeRecordEntity(
     minutes = minutesOf(time),
     status = status.name,
     amount = amountMilli,
-    takenMinutes = takenAt?.let(::minutesOf),
+    takenDay = takenAt?.date?.toEpochDays()?.toInt(),
+    takenMinutes = takenAt?.time?.let(::minutesOf),
 )
 
 internal fun IntakeRecordEntity.toIntakeRecord(): IntakeRecord? {
@@ -250,7 +250,19 @@ internal fun IntakeRecordEntity.toIntakeRecord(): IntakeRecord? {
             time = timeFromMinutes(minutes),
             status = statusValue,
             amountMilli = amount,
-            takenAt = takenMinutes?.let { timeFromMinutes(it) },
+            takenAt = takenAtFrom(takenDay, takenMinutes),
+        )
+    }.getOrNull()
+}
+
+/** Both columns or none; a broken pair reads as no time without hiding the record. */
+private fun takenAtFrom(takenDay: Int?, takenMinutes: Int?): LocalDateTime? {
+    if (takenDay == null || takenMinutes == null) return null
+    if (takenMinutes !in 0..1439) return null
+    return runCatching {
+        LocalDateTime(
+            date = LocalDate.fromEpochDays(takenDay),
+            time = LocalTime(takenMinutes / 60, takenMinutes % 60),
         )
     }.getOrNull()
 }

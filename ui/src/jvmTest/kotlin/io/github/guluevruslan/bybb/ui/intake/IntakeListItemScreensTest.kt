@@ -18,6 +18,7 @@ import io.github.guluevruslan.bybb.ui.testing.screenshots
 import kotlin.test.Test
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 
 class IntakeListItemScreensTest {
@@ -54,7 +55,7 @@ class IntakeListItemScreensTest {
                 time = LocalTime(8, 0),
                 status = IntakeStatus.TAKEN,
                 amountMilli = 1000,
-                takenAt = LocalTime(8, 10),
+                takenAt = LocalDateTime(LocalDate(2026, 12, dayNumber), LocalTime(8, 10)),
             )
         }
 

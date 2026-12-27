@@ -18,6 +18,7 @@ import java.util.Locale
 import kotlin.test.Test
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 
 class IntakeScreensTest {
@@ -106,7 +107,7 @@ class IntakeScreensTest {
             time = LocalTime(8, 0),
             status = IntakeStatus.TAKEN,
             amountMilli = 1000,
-            takenAt = LocalTime(8, 12),
+            takenAt = LocalDateTime(today, LocalTime(8, 12)),
         ),
         IntakeRecord(
             itemId = "i2",

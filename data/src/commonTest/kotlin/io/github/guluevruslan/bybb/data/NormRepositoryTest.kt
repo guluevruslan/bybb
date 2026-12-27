@@ -172,7 +172,7 @@ class NormRepositoryTest {
                     days = NormDays.EveryDay,
                 )
             }
-            assertFailsWith<IllegalArgumentException> {
+            val missing = assertFailsWith<IllegalArgumentException> {
                 repo.saveNorm(
                     name = "Norm",
                     color = 0,
@@ -181,6 +181,35 @@ class NormRepositoryTest {
                     days = NormDays.EveryDay,
                 )
             }
+            assertEquals("Meal list missing does not exist", missing.message)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun replacingMealListInUseKeepsNormsWorking() = runTest {
+        val db = open()
+        try {
+            val repo = NormRepository(db, today = { today })
+            val listId = repo.mainMeals()
+            val normId = repo.saveNorm(
+                name = "Main",
+                color = 0,
+                macros = Macros(100, 50, 100),
+                mealListId = listId,
+                days = NormDays.EveryDay,
+            )
+            repo.saveMealList(
+                MealList(id = listId, name = "Main 2", meals = listOf("Breakfast", "Supper")),
+            )
+            val norm = repo.norms.first().single()
+            assertEquals(normId, norm.id)
+            assertEquals(listId, norm.mealListId)
+            val list = repo.mealLists.first().single()
+            assertEquals("Main 2", list.name)
+            assertEquals(listOf("Breakfast", "Supper"), list.meals)
+            assertEquals(listOf("Main"), repo.deleteMealList(listId))
         } finally {
             db.close()
         }
