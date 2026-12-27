@@ -357,13 +357,13 @@ class FoodCalcAppTest {
 
             h.clickText("Взять эту норму")
             h.waitUntil { state.screen == FoodScreen.NORM }
-            assertNull(state.calc)
+            assertNull(state.calc.ui)
             assertTrue(food.calls.isEmpty())
             h.waitForDesc("Название нормы")
             assertEquals("122", h.fieldText("Белки, число"))
             assertEquals("61", h.fieldText("Жиры, число"))
             assertEquals("95", h.fieldText("Углеводы, число"))
-            val editor = assertNotNull(state.normUi.editor)
+            val editor = assertNotNull(state.norm.editor)
             assertEquals(NormOrigin.SETUP, editor.origin)
             assertEquals(NormDays.EveryDay, editor.days)
             assertNull(editor.mealListId)
@@ -401,12 +401,12 @@ class FoodCalcAppTest {
             h.waitForText("1\u00A0419\u00A0ккал")
             h.clickText("Взять эту норму")
             h.waitUntil { state.screen == FoodScreen.NORM }
-            assertNull(state.calc)
+            assertNull(state.calc.ui)
             assertTrue(food.calls.isEmpty())
             assertEquals("122", h.fieldText("Белки, число"))
             assertEquals("61", h.fieldText("Жиры, число"))
             assertEquals("95", h.fieldText("Углеводы, число"))
-            assertEquals("n1", assertNotNull(state.normUi.editor).editId)
+            assertEquals("n1", assertNotNull(state.norm.editor).editId)
 
             h.clickText("Сохранить")
             h.waitUntil { state.screen == FoodScreen.SETTINGS }
@@ -476,7 +476,7 @@ class FoodCalcAppTest {
             h.clickText("Ввести вручную")
             h.waitForDesc("Возраст, число")
             h.clickCheckbox("Обновить и в «Состоянии тела»")
-            assertEquals(false, assertNotNull(state.calc).updateParams)
+            assertEquals(false, assertNotNull(state.calc.ui).updateParams)
             h.setField("Желаемый вес, число", "62")
             h.setField("Вес, число", "69")
             h.waitForText("1\u00A0429\u00A0ккал")
@@ -507,7 +507,7 @@ class FoodCalcAppTest {
             h.waitUntil { h.messages.isNotEmpty() }
             assertEquals("Не удалось сохранить изменения", h.messages.last())
             assertEquals(FoodScreen.CALC, state.screen)
-            assertNotNull(state.calc)
+            assertNotNull(state.calc.ui)
             assertEquals("62", h.fieldText("Желаемый вес, число"))
             assertEquals("30", h.fieldText("Возраст, число"))
 
@@ -535,7 +535,7 @@ class FoodCalcAppTest {
             assertTrue(SemanticsProperties.Disabled in katch.config)
             h1.clickNode(katch)
             h1.clock.settle(h1.scene)
-            assertEquals(Formula.MIFFLIN, assertNotNull(dimState.calc).formula)
+            assertEquals(Formula.MIFFLIN, assertNotNull(dimState.calc.ui).formula)
             h1.setField("Желаемый вес, число", "62")
             h1.waitForText("1\u00A0419\u00A0ккал")
 
@@ -553,7 +553,7 @@ class FoodCalcAppTest {
             h2.clickText("Рассчитать")
             h2.waitForText("Калькулятор")
             h2.clickClickableContaining("Кетч – МакАрдл")
-            assertEquals(Formula.KATCH, assertNotNull(state.calc).formula)
+            assertEquals(Formula.KATCH, assertNotNull(state.calc.ui).formula)
             h2.setField("Желаемый вес, число", "62")
             h2.waitForText("1\u00A0473\u00A0ккал")
             h2.waitForText("Б\u00A0122  Ж\u00A061  У\u00A0108")
@@ -642,7 +642,7 @@ class FoodCalcAppTest {
             h2.waitForDesc("Возраст, число")
             assertEquals("31", h2.fieldText("Возраст, число"))
             assertEquals("61", h2.fieldText("Желаемый вес, число"))
-            assertEquals(CalcSource.HAND, assertNotNull(restored.calc).source)
+            assertEquals(CalcSource.HAND, assertNotNull(restored.calc.ui).source)
             assertTrue(restored.back())
             h2.clock.settle(h2.scene)
             assertEquals(FoodScreen.SETUP, restored.screen)

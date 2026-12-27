@@ -87,13 +87,6 @@ data class MealListEditorState(
     val unsavedAsk: Boolean = false,
 )
 
-/** The saved state of the norms, meal lists and setup. */
-data class NormUi(
-    val setupFromSettings: Boolean = false,
-    val editor: NormEditorState? = null,
-    val mealEditor: MealListEditorState? = null,
-)
-
 /** Keeps digits only, at most three of them. */
 fun cleanNormGramsInput(text: String): String {
     val out = StringBuilder()

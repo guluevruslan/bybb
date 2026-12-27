@@ -78,7 +78,7 @@ internal fun FoodCalcHost(
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
-    val calc = state.calc
+    val calc = state.calc.ui
     if (!loaded || calc == null) {
         Box(modifier.fillMaxSize().background(colors.background))
         return
@@ -94,7 +94,7 @@ internal fun FoodCalcHost(
     }
 
     fun takeNorm() {
-        val current = state.calc ?: return
+        val current = state.calc.ui ?: return
         val result = view.result ?: return
         if (!ready) return
         if (!state.beginWrite()) return
@@ -125,22 +125,22 @@ internal fun FoodCalcHost(
         view = view,
         takeEnabled = view.canTake && ready && !state.saving,
         onBack = { state.back() },
-        onSource = state::selectCalcSource,
-        onSex = state::selectCalcSex,
-        onAgeText = state::changeCalcAge,
-        onAgeStep = state::stepCalcAge,
-        onHeightText = state::changeCalcHeight,
-        onHeightStep = { direction -> state.stepCalcHeight(direction, language) },
-        onWeightText = state::changeCalcWeight,
-        onWeightStep = { direction -> state.stepCalcWeight(direction, language, unit) },
-        onGoalText = state::changeCalcGoal,
+        onSource = state.calc::selectSource,
+        onSex = state.calc::selectSex,
+        onAgeText = state.calc::changeAge,
+        onAgeStep = state.calc::stepAge,
+        onHeightText = state.calc::changeHeight,
+        onHeightStep = { direction -> state.calc.stepHeight(direction, language) },
+        onWeightText = state.calc::changeWeight,
+        onWeightStep = { direction -> state.calc.stepWeight(direction, language, unit) },
+        onGoalText = state.calc::changeGoal,
         onGoalStep = { direction ->
-            state.stepCalcGoal(direction, language, view.goal.placeholder, unit)
+            state.calc.stepGoal(direction, language, view.goal.placeholder, unit)
         },
-        onUpdateParams = state::setCalcUpdateParams,
-        onActivity = state::selectCalcActivity,
-        onTempo = state::selectCalcTempo,
-        onFormula = state::selectCalcFormula,
+        onUpdateParams = state.calc::setUpdateParams,
+        onActivity = state.calc::selectActivity,
+        onTempo = state.calc::selectTempo,
+        onFormula = state.calc::selectFormula,
         onTake = ::takeNorm,
         onInfo = onInfo,
         modifier = modifier,

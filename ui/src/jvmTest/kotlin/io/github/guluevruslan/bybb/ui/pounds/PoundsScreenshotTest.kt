@@ -366,8 +366,8 @@ class PoundsScreenshotTest {
         val state = remember {
             FoodState(screen = FoodScreen.SETUP).apply {
                 openCalc(CalcOrigin.SETUP, CalcSeed(Sex.FEMALE, "30", "168", "149,9"))
-                selectCalcSource(CalcSource.HAND)
-                changeCalcGoal("136,7")
+                calc.selectSource(CalcSource.HAND)
+                calc.changeGoal("136,7")
             }
         }
         FoodCalcHost(

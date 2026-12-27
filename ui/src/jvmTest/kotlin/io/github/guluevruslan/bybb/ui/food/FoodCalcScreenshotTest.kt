@@ -92,7 +92,7 @@ class FoodCalcScreenshotTest {
         val state = remember {
             FoodState(screen = FoodScreen.SETUP).apply {
                 openCalc(CalcOrigin.SETUP, CalcSeed(Sex.FEMALE, "30", "168", "68"))
-                changeCalcGoal("62")
+                calc.changeGoal("62")
             }
         }
         CalcContent(state)
@@ -106,8 +106,8 @@ class FoodCalcScreenshotTest {
         val state = remember {
             FoodState(screen = FoodScreen.SETUP).apply {
                 openCalc(CalcOrigin.SETUP, CalcSeed(Sex.FEMALE, "30", "168", "68"))
-                selectCalcSource(CalcSource.HAND)
-                changeCalcGoal("62")
+                calc.selectSource(CalcSource.HAND)
+                calc.changeGoal("62")
             }
         }
         CalcContent(state)
@@ -122,7 +122,7 @@ class FoodCalcScreenshotTest {
         val state = remember {
             FoodState(screen = FoodScreen.SETUP).apply {
                 openCalc(CalcOrigin.SETUP, CalcSeed(Sex.FEMALE, "30", "168", "68"))
-                changeCalcGoal("62")
+                calc.changeGoal("62")
             }
         }
         CalcContent(state, language = "en")

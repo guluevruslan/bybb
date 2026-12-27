@@ -405,7 +405,7 @@ class FoodNormAppTest {
             h.clickText("Ввести свою")
             fillNorm(h)
             assertEquals(FoodScreen.NORM, state.screen)
-            assertEquals(NormDays.EveryDay, state.normUi.editor?.days)
+            assertEquals(NormDays.EveryDay, state.norm.editor?.days)
             h.waitForText("2\u00A0110")
             h.waitForText("27% калорий")
             h.waitForText("30% калорий")
@@ -417,7 +417,7 @@ class FoodNormAppTest {
             h.clickDesc("Белки: меньше")
             assertEquals("140", h.fieldText("Белки, число"))
             h.clickDesc("Жёлтый")
-            assertEquals(0xFFC61A, state.normUi.editor?.color)
+            assertEquals(0xFFC61A, state.norm.editor?.color)
 
             h.clickText("Новый")
             h.waitForDesc("Название списка")
@@ -427,7 +427,7 @@ class FoodNormAppTest {
             h.clickText("Сохранить")
             h.waitUntil { state.screen == FoodScreen.NORM }
             h.waitForText("Обычный")
-            assertNotNull(state.normUi.editor?.mealListId)
+            assertNotNull(state.norm.editor?.mealListId)
 
             h.clickText("Сохранить")
             h.waitUntil { state.screen == FoodScreen.SETUP_CHECK }
@@ -473,7 +473,7 @@ class FoodNormAppTest {
             assertEquals(1, food.mealListsFlow.value.size)
             assertEquals("Обычный", food.mealListsFlow.value.single().name)
             assertEquals(defaultMeals("ru"), food.mealListsFlow.value.single().meals)
-            assertNotNull(state.normUi.editor?.mealListId)
+            assertNotNull(state.norm.editor?.mealListId)
 
             h.clickText("Сохранить")
             h.waitUntil { state.screen == FoodScreen.SETUP_CHECK }
@@ -501,7 +501,7 @@ class FoodNormAppTest {
             h.clickText("Ещё одна норма")
             h.waitForDesc("Название нормы")
             assertTrue(h.hasText("Без расписания"))
-            assertEquals(NormDays.None, state.normUi.editor?.days)
+            assertEquals(NormDays.None, state.norm.editor?.days)
             fillNorm(h, name = "Высокая", protein = "140", fat = "55", carbs = "320")
             h.waitForText("2\u00A0335")
             h.waitForText("24% калорий")
@@ -630,8 +630,8 @@ class FoodNormAppTest {
             h.waitForText("Норм нет, дневник показывает только съеденное.")
             h.clickText("Новая норма")
             h.waitForDesc("Название нормы")
-            assertEquals(NormOrigin.SETTINGS, state.normUi.editor?.origin)
-            assertEquals(NormDays.EveryDay, state.normUi.editor?.days)
+            assertEquals(NormOrigin.SETTINGS, state.norm.editor?.origin)
+            assertEquals(NormDays.EveryDay, state.norm.editor?.days)
             fillNorm(h)
             h.clickText("Сохранить")
             h.waitUntil { state.screen == FoodScreen.SETTINGS && food.normsFlow.value.size == 1 }
@@ -712,7 +712,7 @@ class FoodNormAppTest {
             h.clickText("Новая норма")
             h.waitForDesc("Название нормы")
             assertTrue(h.hasText("Без расписания"))
-            assertEquals(NormOrigin.SETTINGS, state.normUi.editor?.origin)
+            assertEquals(NormOrigin.SETTINGS, state.norm.editor?.origin)
             h.clickClickableContaining("Настройка питания")
             h.waitForText("Настройка питания")
             assertEquals(FoodScreen.SETTINGS, state.screen)
@@ -843,7 +843,7 @@ class FoodNormAppTest {
             h.clickText("Оставить")
             h.waitForNoText("Удалить норму «Обычная»?")
             h.waitForDesc("Название нормы")
-            assertNotNull(state.normUi.editor)
+            assertNotNull(state.norm.editor)
 
             h.clickText("Удалить норму")
             h.waitForText("Удалить норму «Обычная»?")
@@ -949,13 +949,13 @@ class FoodNormAppTest {
         )
         val state = FoodState(screen = FoodScreen.NORM).apply {
             openNormEdit(usual, NormOrigin.SETTINGS)
-            changeNormName("Высокие углеводы")
-            changeNormFat("55")
-            selectNormColor(0xFFC61A)
-            selectNormMealList("ml2")
-            openNormScheduleSheet()
-            selectScheduleKind(ScheduleOptionKind.WEEKDAYS)
-            toggleScheduleWeekday(DayOfWeek.FRIDAY)
+            norm.changeName("Высокие углеводы")
+            norm.changeFat("55")
+            norm.selectColor(0xFFC61A)
+            norm.selectMealList("ml2")
+            norm.openScheduleSheet()
+            norm.selectScheduleKind(ScheduleOptionKind.WEEKDAYS)
+            norm.toggleScheduleWeekday(DayOfWeek.FRIDAY)
         }
         val saved = with(FoodState.Saver) {
             with(SaverScope { true }) { save(state) }
@@ -964,15 +964,15 @@ class FoodNormAppTest {
         val h = Harness(food, restored)
         try {
             // The screen under an open sheet is hidden: check the sheet and the state only.
-            assertTrue(restored.normUi.editor?.scheduleSheet == true)
+            assertTrue(restored.norm.editor?.scheduleSheet == true)
             assertEquals(
                 ScheduleDraft(ScheduleOptionKind.WEEKDAYS, weekdays = setOf(DayOfWeek.FRIDAY)),
-                restored.normUi.editor?.scheduleDraft,
+                restored.norm.editor?.scheduleDraft,
             )
             h.waitForText("Когда действует норма")
             assertTrue(restored.back())
             h.clock.settle(h.scene)
-            assertFalse(assertNotNull(restored.normUi.editor).scheduleSheet)
+            assertFalse(assertNotNull(restored.norm.editor).scheduleSheet)
             h.waitForDesc("Название нормы")
             assertEquals("Высокие углеводы", h.fieldText("Название нормы"))
             assertEquals("55", h.fieldText("Жиры, число"))
@@ -983,9 +983,9 @@ class FoodNormAppTest {
         // Meal list editor with reordered rows and a pasted name.
         val mealState = FoodState(screen = FoodScreen.SETTINGS).apply {
             openMealListEdit(usualMeals, MealListOrigin.SETTINGS)
-            changeMealListName("Два обеда")
-            changeMealListRow("m1", "Второй завтрак")
-            moveMealListRowById("m0", 2)
+            mealList.changeName("Два обеда")
+            mealList.changeRow("m1", "Второй завтрак")
+            mealList.moveRowById("m0", 2)
         }
         val savedMeal = with(FoodState.Saver) {
             with(SaverScope { true }) { save(mealState) }
@@ -1031,8 +1031,8 @@ class FoodNormAppTest {
         val state = AppState()
         state.openFood()
         state.food.openNormEdit(usual, NormOrigin.SETTINGS)
-        state.food.changeNormProtein("150")
-        state.food.openNormUnsaved()
+        state.food.norm.changeProtein("150")
+        state.food.norm.openUnsaved()
 
         val saved = with(AppState.Saver) {
             with(SaverScope { true }) { save(state) }
@@ -1042,8 +1042,10 @@ class FoodNormAppTest {
         assertTrue(foodValues["normUi"] is Map<*, *>)
         val restored = assertNotNull(AppState.Saver.restore(saved))
         assertEquals(AppScreen.Food, restored.screen)
-        assertEquals(state.food.normUi, restored.food.normUi)
-        assertTrue(assertNotNull(restored.food.normUi.editor).unsavedAsk)
+        assertEquals(state.food.norm.editor, restored.food.norm.editor)
+        assertEquals(state.food.mealList.editor, restored.food.mealList.editor)
+        assertEquals(state.food.setupFromSettings, restored.food.setupFromSettings)
+        assertTrue(assertNotNull(restored.food.norm.editor).unsavedAsk)
     }
 
     @Test
@@ -1056,8 +1058,8 @@ class FoodNormAppTest {
         )
         val state = FoodState(screen = FoodScreen.NORM).apply {
             openNewNorm(NormOrigin.SETTINGS, "ml1", false, emptyList())
-            changeNormName("Новая")
-            changeNormProtein("100")
+            norm.changeName("Новая")
+            norm.changeProtein("100")
         }
         val h = Harness(food, state)
         try {
@@ -1084,8 +1086,8 @@ class FoodNormAppTest {
         )
         val failState = FoodState(screen = FoodScreen.NORM).apply {
             openNewNorm(NormOrigin.SETTINGS, "ml1", false, emptyList())
-            changeNormName("Новая")
-            changeNormProtein("100")
+            norm.changeName("Новая")
+            norm.changeProtein("100")
         }
         val h2 = Harness(failFood, failState)
         try {
@@ -1096,7 +1098,7 @@ class FoodNormAppTest {
             assertEquals("Не удалось сохранить изменения", h2.messages.last())
             assertEquals(FoodScreen.NORM, failState.screen)
             assertEquals("100", h2.fieldText("Белки, число"))
-            assertNotNull(failState.normUi.editor)
+            assertNotNull(failState.norm.editor)
         } finally {
             h2.close()
         }
@@ -1150,15 +1152,15 @@ class FoodNormAppTest {
             h.clickDesc("Понедельник")
             assertEquals(
                 setOf(DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY),
-                state.normUi.editor?.scheduleDraft?.weekdays,
+                state.norm.editor?.scheduleDraft?.weekdays,
             )
             // Nothing changes in the norm draft before Готово.
-            assertEquals(carbs.days, state.normUi.editor?.days)
+            assertEquals(carbs.days, state.norm.editor?.days)
             h.clickText("Готово")
             h.waitForNoText("Готово")
             assertEquals(
                 NormDays.Weekdays(setOf(DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)),
-                state.normUi.editor?.days,
+                state.norm.editor?.days,
             )
             h.waitForTextContaining("Ср, Пт")
             assertTrue(food.calls.isEmpty())
@@ -1168,13 +1170,13 @@ class FoodNormAppTest {
             h.waitForText("Готово")
             h.clickText("По тренировкам")
             h.clickDesc("В дни тренировок")
-            assertTrue(assertNotNull(state.normUi.editor?.scheduleDraft).training)
+            assertTrue(assertNotNull(state.norm.editor?.scheduleDraft).training)
             assertTrue(state.back())
             h.clock.settle(h.scene)
             h.waitForNoText("Готово")
             assertEquals(
                 NormDays.Weekdays(setOf(DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)),
-                state.normUi.editor?.days,
+                state.norm.editor?.days,
             )
             assertTrue(food.calls.isEmpty())
         } finally {
@@ -1206,13 +1208,13 @@ class FoodNormAppTest {
             h.clickDesc("В дни тренировок, занят: Обычная")
             h.waitForTextContaining("В дни тренировок")
             h.clickDesc("В дни отдыха, занят: Обычная")
-            assertTrue(assertNotNull(state.normUi.editor?.scheduleDraft).rest)
+            assertTrue(assertNotNull(state.norm.editor?.scheduleDraft).rest)
             h.waitForText("Готово")
             h.clickText("Готово")
             h.waitForNoText("Готово")
             assertEquals(
                 NormDays.ByTraining(training = true, rest = true),
-                state.normUi.editor?.days,
+                state.norm.editor?.days,
             )
             h.waitForTextContaining("По тренировкам")
             h.waitForTextContaining("тренировки и отдых")
@@ -1237,24 +1239,24 @@ class FoodNormAppTest {
             val previous = h2.scene.dnodeByDesc("Предыдущий месяц")
             assertTrue(SemanticsProperties.Disabled in previous.config)
             h2.clickDesc("23 декабря")
-            assertTrue(assertNotNull(dateState.normUi.editor?.scheduleDraft).dates.isEmpty())
+            assertTrue(assertNotNull(dateState.norm.editor?.scheduleDraft).dates.isEmpty())
             h2.clickDesc("24 декабря")
             assertEquals(
                 setOf(LocalDate(2026, 12, 24)),
-                dateState.normUi.editor?.scheduleDraft?.dates,
+                dateState.norm.editor?.scheduleDraft?.dates,
             )
             h2.clickDesc("Следующий месяц")
             h2.waitForText("Январь 2027")
             h2.clickDesc("7 января")
             assertEquals(
                 setOf(LocalDate(2026, 12, 24), LocalDate(2027, 1, 7)),
-                dateState.normUi.editor?.scheduleDraft?.dates,
+                dateState.norm.editor?.scheduleDraft?.dates,
             )
             h2.clickText("Готово")
             h2.waitForNoText("Готово")
             assertEquals(
                 NormDays.Dates(setOf(LocalDate(2026, 12, 24), LocalDate(2027, 1, 7))),
-                dateState.normUi.editor?.days,
+                dateState.norm.editor?.days,
             )
             h2.waitForTextContaining("Свои даты")
             h2.waitForTextContaining("выбранные даты")
@@ -1301,13 +1303,13 @@ class FoodNormAppTest {
             h.waitForText("Отдать норме «Тренировка»")
             h.waitForText("Выбрать другие дни")
             assertTrue(food.calls.isEmpty())
-            assertTrue(assertNotNull(state.normUi.editor).clashAsk)
+            assertTrue(assertNotNull(state.norm.editor).clashAsk)
 
             h.clickText("Выбрать другие дни")
             h.waitForText("Когда действует норма")
             h.waitForText("Готово")
-            assertFalse(assertNotNull(state.normUi.editor).clashAsk)
-            assertTrue(assertNotNull(state.normUi.editor).scheduleSheet)
+            assertFalse(assertNotNull(state.norm.editor).clashAsk)
+            assertTrue(assertNotNull(state.norm.editor).scheduleSheet)
             h.clickText("Без расписания")
             h.clickText("Готово")
             h.waitForNoText("Готово")
@@ -1328,14 +1330,14 @@ class FoodNormAppTest {
         )
         val giveState = FoodState().apply {
             openNewNorm(NormOrigin.SETTINGS, "ml1", firstNorm = false, usedColors = listOf(usual.color))
-            changeNormName("Тренировка")
-            changeNormProtein("140")
-            changeNormFat("55")
-            changeNormCarbs("320")
-            openNormScheduleSheet()
-            selectScheduleKind(ScheduleOptionKind.WEEKDAYS)
-            toggleScheduleWeekday(DayOfWeek.MONDAY)
-            finishNormSchedule()
+            norm.changeName("Тренировка")
+            norm.changeProtein("140")
+            norm.changeFat("55")
+            norm.changeCarbs("320")
+            norm.openScheduleSheet()
+            norm.selectScheduleKind(ScheduleOptionKind.WEEKDAYS)
+            norm.toggleScheduleWeekday(DayOfWeek.MONDAY)
+            norm.finishSchedule()
         }
         val h2 = Harness(giveFood, giveState)
         try {
@@ -1385,12 +1387,12 @@ class FoodNormAppTest {
         )
         val freeState = FoodState().apply {
             openNewNorm(NormOrigin.SETTINGS, "ml2", firstNorm = false, usedColors = listOf(carbs.color))
-            changeNormName("Пятница")
-            changeNormProtein("100")
-            openNormScheduleSheet()
-            selectScheduleKind(ScheduleOptionKind.WEEKDAYS)
-            toggleScheduleWeekday(DayOfWeek.FRIDAY)
-            finishNormSchedule()
+            norm.changeName("Пятница")
+            norm.changeProtein("100")
+            norm.openScheduleSheet()
+            norm.selectScheduleKind(ScheduleOptionKind.WEEKDAYS)
+            norm.toggleScheduleWeekday(DayOfWeek.FRIDAY)
+            norm.finishSchedule()
         }
         val h2 = Harness(freeFood, freeState)
         try {

@@ -57,7 +57,7 @@ class InfoStateTest {
         assertEquals(InfoTopic.FORMULA, restored.info)
         assertEquals(AppScreen.Food, restored.screen)
         assertEquals(FoodScreen.CALC, restored.food.screen)
-        assertNotNull(restored.food.calc)
+        assertNotNull(restored.food.calc.ui)
 
         restored.back()
         assertNull(restored.info)
@@ -80,7 +80,7 @@ class InfoStateTest {
         assertNull(older.info)
         assertEquals(AppScreen.Food, older.screen)
         assertEquals(FoodScreen.CALC, older.food.screen)
-        assertNotNull(older.food.calc)
+        assertNotNull(older.food.calc.ui)
     }
 
     private fun save(state: AppState): Any? =

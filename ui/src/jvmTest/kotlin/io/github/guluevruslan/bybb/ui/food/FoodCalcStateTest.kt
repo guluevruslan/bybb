@@ -32,15 +32,15 @@ class FoodCalcStateTest {
         val state = FoodState(screen = FoodScreen.SETUP)
         state.openCalc(CalcOrigin.SETUP, CalcSeed(Sex.FEMALE, "30", "168", "68"))
         assertEquals(FoodScreen.CALC, state.screen)
-        state.selectCalcSource(CalcSource.HAND)
-        state.changeCalcAge("31")
-        state.changeCalcHeight("169,5")
-        state.changeCalcWeight("69,2")
-        state.changeCalcGoal("63")
-        state.setCalcUpdateParams(false)
-        state.selectCalcActivity(Activity.HIGH)
-        state.selectCalcTempo(CalcTempo.FAST)
-        state.selectCalcFormula(Formula.HARRIS)
+        state.calc.selectSource(CalcSource.HAND)
+        state.calc.changeAge("31")
+        state.calc.changeHeight("169,5")
+        state.calc.changeWeight("69,2")
+        state.calc.changeGoal("63")
+        state.calc.setUpdateParams(false)
+        state.calc.selectActivity(Activity.HIGH)
+        state.calc.selectTempo(CalcTempo.FAST)
+        state.calc.selectFormula(Formula.HARRIS)
 
         val saved = with(FoodState.Saver) {
             with(SaverScope { true }) { save(state) }
@@ -49,7 +49,7 @@ class FoodCalcStateTest {
         assertTrue(values["calc"] is Map<*, *>)
         val restored = assertNotNull(FoodState.Saver.restore(saved))
         assertEquals(FoodScreen.CALC, restored.screen)
-        val calc = assertNotNull(restored.calc)
+        val calc = assertNotNull(restored.calc.ui)
         assertEquals(CalcOrigin.SETUP, calc.origin)
         assertEquals(CalcSource.HAND, calc.source)
         assertEquals(Sex.FEMALE, calc.sex)
@@ -64,7 +64,7 @@ class FoodCalcStateTest {
 
         assertTrue(restored.back())
         assertEquals(FoodScreen.SETUP, restored.screen)
-        assertNull(restored.calc)
+        assertNull(restored.calc.ui)
     }
 
     @Test
@@ -72,8 +72,8 @@ class FoodCalcStateTest {
         val state = AppState()
         state.openFood()
         state.food.openCalc(CalcOrigin.NORM, null)
-        state.food.selectCalcSource(CalcSource.HAND)
-        state.food.changeCalcAge("17")
+        state.food.calc.selectSource(CalcSource.HAND)
+        state.food.calc.changeAge("17")
         val saved = with(AppState.Saver) {
             with(SaverScope { true }) { save(state) }
         }
@@ -82,23 +82,23 @@ class FoodCalcStateTest {
         assertTrue(foodValues["calc"] is Map<*, *>)
         val restored = assertNotNull(AppState.Saver.restore(saved))
         assertEquals(AppScreen.Food, restored.screen)
-        assertEquals(state.food.calc, restored.food.calc)
+        assertEquals(state.food.calc.ui, restored.food.calc.ui)
         assertEquals(FoodScreen.CALC, restored.food.screen)
     }
 
     @Test
     fun backFromCalculatorReturnsToItsOriginWithoutApplying() {
         val state = FoodState(screen = FoodScreen.NORM).apply {
-            openNormEdit(norm, NormOrigin.SETTINGS)
+            openNormEdit(this@FoodCalcStateTest.norm, NormOrigin.SETTINGS)
             openCalc(CalcOrigin.NORM, null)
-            selectCalcSource(CalcSource.HAND)
-            changeCalcWeight("90")
+            calc.selectSource(CalcSource.HAND)
+            calc.changeWeight("90")
         }
         assertEquals(FoodScreen.CALC, state.screen)
         assertTrue(state.back())
         assertEquals(FoodScreen.NORM, state.screen)
-        assertNull(state.calc)
-        val editor = assertNotNull(state.normUi.editor)
+        assertNull(state.calc.ui)
+        val editor = assertNotNull(state.norm.editor)
         assertEquals("140", editor.proteinText)
         assertEquals("70", editor.fatText)
         assertEquals("230", editor.carbsText)
@@ -110,9 +110,9 @@ class FoodCalcStateTest {
         val state = FoodState(screen = FoodScreen.SETUP)
         state.openCalc(CalcOrigin.SETUP, CalcSeed(Sex.FEMALE, "30", "168", "68"))
         state.applyCalc(Macros(122, 61, 96), "ml1", firstNorm = true, usedColors = emptyList())
-        assertNull(state.calc)
+        assertNull(state.calc.ui)
         assertEquals(FoodScreen.NORM, state.screen)
-        val editor = assertNotNull(state.normUi.editor)
+        val editor = assertNotNull(state.norm.editor)
         assertNull(editor.editId)
         assertEquals(NormOrigin.SETUP, editor.origin)
         assertEquals("122", editor.proteinText)
@@ -130,9 +130,9 @@ class FoodCalcStateTest {
         state.openNormEdit(norm, NormOrigin.SETTINGS)
         state.openCalc(CalcOrigin.NORM, null)
         state.applyCalc(Macros(122, 61, 96), "ml2", firstNorm = false, usedColors = listOf(0xFFC61A))
-        assertNull(state.calc)
+        assertNull(state.calc.ui)
         assertEquals(FoodScreen.NORM, state.screen)
-        val editor = assertNotNull(state.normUi.editor)
+        val editor = assertNotNull(state.norm.editor)
         assertEquals("n1", editor.editId)
         assertEquals("Обычная", editor.name)
         assertEquals("122", editor.proteinText)
@@ -147,30 +147,30 @@ class FoodCalcStateTest {
     fun switchingToHandDropsKatchAndFieldsStayEmptyWhenCleared() {
         val state = FoodState(screen = FoodScreen.SETUP)
         state.openCalc(CalcOrigin.SETUP, CalcSeed(Sex.MALE, "40", "180", "90"))
-        assertEquals(CalcSource.PARAMS, assertNotNull(state.calc).source)
-        assertEquals("40", assertNotNull(state.calc).ageText)
-        state.selectCalcFormula(Formula.KATCH)
-        assertEquals(Formula.KATCH, assertNotNull(state.calc).formula)
-        state.selectCalcSource(CalcSource.HAND)
-        assertEquals(CalcSource.HAND, assertNotNull(state.calc).source)
-        assertEquals(Formula.MIFFLIN, assertNotNull(state.calc).formula)
-        state.changeCalcGoal("")
-        assertEquals("", assertNotNull(state.calc).goalWeightText)
-        state.stepCalcGoal(1, "ru", "90")
-        assertEquals("91", assertNotNull(state.calc).goalWeightText)
-        state.changeCalcAge("")
-        state.stepCalcAge(-1)
-        assertEquals("30", assertNotNull(state.calc).ageText)
+        assertEquals(CalcSource.PARAMS, assertNotNull(state.calc.ui).source)
+        assertEquals("40", assertNotNull(state.calc.ui).ageText)
+        state.calc.selectFormula(Formula.KATCH)
+        assertEquals(Formula.KATCH, assertNotNull(state.calc.ui).formula)
+        state.calc.selectSource(CalcSource.HAND)
+        assertEquals(CalcSource.HAND, assertNotNull(state.calc.ui).source)
+        assertEquals(Formula.MIFFLIN, assertNotNull(state.calc.ui).formula)
+        state.calc.changeGoal("")
+        assertEquals("", assertNotNull(state.calc.ui).goalWeightText)
+        state.calc.stepGoal(1, "ru", "90")
+        assertEquals("91", assertNotNull(state.calc.ui).goalWeightText)
+        state.calc.changeAge("")
+        state.calc.stepAge(-1)
+        assertEquals("30", assertNotNull(state.calc.ui).ageText)
         assertEquals("", cleanCalcInt("abc"))
-        state.selectCalcSex(Sex.MALE)
-        assertEquals(Sex.MALE, assertNotNull(state.calc).sex)
+        state.calc.selectSex(Sex.MALE)
+        assertEquals(Sex.MALE, assertNotNull(state.calc.ui).sex)
     }
 
     @Test
     fun unknownSexStaysUnselectedAndIsNotSaved() {
         val state = FoodState(screen = FoodScreen.SETUP)
         state.openCalc(CalcOrigin.SETUP, CalcSeed(ageText = "30", heightText = "168", weightText = "68"))
-        assertNull(assertNotNull(state.calc).sex)
+        assertNull(assertNotNull(state.calc.ui).sex)
         val saved = with(FoodState.Saver) {
             with(SaverScope { true }) { save(state) }
         }
@@ -178,6 +178,6 @@ class FoodCalcStateTest {
         val calcValues = assertNotNull(foodValues["calc"] as? Map<*, *>)
         assertNull(calcValues["sex"])
         val restored = assertNotNull(FoodState.Saver.restore(saved))
-        assertNull(assertNotNull(restored.calc).sex)
+        assertNull(assertNotNull(restored.calc.ui).sex)
     }
 }
