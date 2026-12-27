@@ -219,8 +219,8 @@ class AppStateTest {
         state.openNewProgram()
         assertNull(state.figure)
 
+        state.back()
         state.openProgram("p1")
-        assertTrue(state is AppState)
         state.openEditProgram(
             name = "Ноги",
             color = ProgramColor.MAIN.first(),
@@ -236,7 +236,7 @@ class AppStateTest {
         assertFalse(state.pictureOpen)
         assertEquals("future_move", state.figure)
         state.back()
-        assertEquals(AppScreen.Home, state.screen)
+        assertEquals(AppScreen.Program, state.screen)
         assertNull(state.figure)
     }
 

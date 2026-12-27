@@ -117,7 +117,7 @@ class ProgramPictureTest {
     }
 
     @Test
-    fun tapOnPictureOpensTheGridWithAutomaticAndThreeColumns() = withLocale(ru) {
+    fun tapOnPictureOpensTheGridWithAutomaticAndThreeColumns(): Unit = withLocale(ru) {
         val scene = scene()
         try {
             val picture = scene.nodeByDescription("Выбрать картинку")
@@ -144,7 +144,7 @@ class ProgramPictureTest {
     }
 
     @Test
-    fun bigFontUsesTwoColumns() = withLocale(ru) {
+    fun bigFontUsesTwoColumns(): Unit = withLocale(ru) {
         val scene = scene(fontScale = 1.5f)
         try {
             val picture = scene.nodeByDescription("Выбрать картинку")
@@ -162,7 +162,7 @@ class ProgramPictureTest {
     }
 
     @Test
-    fun tappingAFigureChoosesItAndClosesTheSheet() = withLocale(ru) {
+    fun tappingAFigureChoosesItAndClosesTheSheet(): Unit = withLocale(ru) {
         val figures = mutableListOf<String?>()
         val opens = mutableListOf<Boolean>()
         val (key, name) = firstFigureName()
@@ -180,7 +180,7 @@ class ProgramPictureTest {
             scene.frame(FRAME_NANO)
 
             assertEquals(listOf<String?>(key), figures)
-            assertEquals(listOf(true, false), opens.drop(1))
+            assertEquals(listOf(true, false), opens)
             assertTrue(scene.nodes().none { it.description() == "Автоматически. По первому упражнению" })
             assertNotNull(scene.optionalNodeByDescription("Выбрать картинку"), "Form is visible again")
 
@@ -201,7 +201,7 @@ class ProgramPictureTest {
     }
 
     @Test
-    fun backClosesTheGridWithoutAChange() = withLocale(ru) {
+    fun backClosesTheGridWithoutAChange(): Unit = withLocale(ru) {
         val figures = mutableListOf<String?>()
         val scene = scene(initialFigure = "curl", figureOut = figures)
         try {
@@ -223,7 +223,7 @@ class ProgramPictureTest {
     }
 
     @Test
-    fun automaticCanBeChosenAgain() = withLocale(ru) {
+    fun automaticCanBeChosenAgain(): Unit = withLocale(ru) {
         val figures = mutableListOf<String?>()
         val scene = scene(initialFigure = "curl", figureOut = figures)
         try {
@@ -244,7 +244,7 @@ class ProgramPictureTest {
     }
 
     @Test
-    fun badgeIsReadableOnYellowAndLightGreyInBothThemes() = withLocale(ru) {
+    fun badgeIsReadableOnYellowAndLightGreyInBothThemes(): Unit = withLocale(ru) {
         val colors = listOf(ProgramColor(0xFFC61A), ProgramColor(0xE4E4E0))
         for (color in colors) {
             for (dark in listOf(false, true)) {

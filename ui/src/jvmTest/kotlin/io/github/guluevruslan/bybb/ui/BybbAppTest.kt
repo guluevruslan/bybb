@@ -12320,7 +12320,7 @@ class BybbAppTest {
             clickNode(scene, clock, scene.nodeByText("Включить"))
             clock.settle(scene)
             waitUntil(clock, scene) {
-                "notify_during_workout:true" in settingActions.calls && enabledAsked
+                "notify_workouts:true" in settingActions.calls && enabledAsked
             }
             assertEquals(true, notifications.value.duringWorkoutOn)
             assertEquals(true, state.notifyDuring)
