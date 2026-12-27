@@ -413,7 +413,7 @@ private fun restoreAppState(root: SavedValues): AppState {
         bodyPeriod = bodyMetricPage.enumOf<BodyPeriod>("period") ?: BodyPeriod.THREE_MONTHS,
         bodyDay = bodyMetricPage.date("day"),
         bodyMeasure = bodyMeasure,
-        food = FoodState.restore(root.list("food") ?: emptyList<Any?>()),
+        food = FoodState.restore(root.map("food")),
         info = root.enumOf<InfoTopic>("info"),
         intake = IntakeState.restore(root.list("intake") ?: emptyList<Any?>()),
         figure = form.string("figure")?.ifEmpty { null },

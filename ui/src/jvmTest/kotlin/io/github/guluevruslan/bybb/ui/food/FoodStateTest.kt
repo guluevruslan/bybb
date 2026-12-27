@@ -261,29 +261,25 @@ class FoodStateTest {
     }
 
     @Test
-    fun daySheetChoiceTouchedIsSavedLastAndOldListsRestoreUntouched() {
+    fun daySheetChoiceTouchedIsSavedAndMissingKeyRestoresUntouched() {
         val day = LocalDate(2026, 12, 24)
-        val sheet = DaySheetState(
-            day = day,
-            originalChoice = null,
-            originalMeals = null,
-            choice = null,
-            meals = null,
-            listId = "ml1",
-            choiceTouched = true,
-        )
-        val saved = saveDaySheet(sheet)
-        assertEquals(7, saved.size)
-        assertEquals(true, saved.last())
-        assertEquals(true, restoreDaySheet(saved)?.choiceTouched)
-        val old = saved.subList(0, 6)
-        assertEquals(false, restoreDaySheet(old)?.choiceTouched)
-
         val state = FoodState()
         state.openDaySheet(day, null, null, "ml1")
         assertEquals(false, state.daySheet?.choiceTouched)
         state.selectDaySheetChoice(DayChoice.WithoutNorm)
         assertEquals(true, state.daySheet?.choiceTouched)
+
+        val saved = state.saveValues()
+        val daySheet = assertNotNull(saved["daySheet"] as? Map<*, *>)
+        assertEquals(true, daySheet["choiceTouched"])
+        val restored = FoodState.restore(state.saveValues())
+        assertEquals(true, restored.daySheet?.choiceTouched)
+
+        val old = HashMap(saved).also { map ->
+            val sheet = HashMap(daySheet).also { it.remove("choiceTouched") }
+            map["daySheet"] = sheet
+        }
+        assertEquals(false, FoodState.restore(old).daySheet?.choiceTouched)
     }
 
     @Test
@@ -361,7 +357,12 @@ class FoodStateTest {
         assertNull(restored.stats)
         assertEquals(FoodScreen.DIARY, restored.screen)
 
-        val oldValues = (saved as List<*>).take(23)
+        val oldValues = HashMap(saved as Map<*, *>).also { map ->
+            map.remove("stats")
+            map.remove("diaryBackToTotals")
+            map.remove("diaryFromCalendar")
+            map.remove("calendar")
+        }
         val old = assertNotNull(FoodState.Saver.restore(oldValues))
         assertNull(old.stats)
         assertEquals(FoodCalendarUi(), old.foodCalendar)

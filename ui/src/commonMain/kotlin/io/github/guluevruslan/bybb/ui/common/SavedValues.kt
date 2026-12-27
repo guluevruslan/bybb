@@ -18,6 +18,9 @@ internal class SavedValues(private val map: Map<*, *>?) {
 
     fun list(name: String): List<*>? = raw(name) as? List<*>
 
+    /** A child map as saved, or null when the key is missing or is not a map. */
+    fun map(name: String): Map<*, *>? = raw(name) as? Map<*, *>
+
     fun child(name: String): SavedValues = SavedValues(raw(name) as? Map<*, *>)
 
     /** A child map, or null when the key is missing or is not a map. */

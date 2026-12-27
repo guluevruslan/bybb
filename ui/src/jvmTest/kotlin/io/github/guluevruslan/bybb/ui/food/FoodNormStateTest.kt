@@ -237,7 +237,7 @@ class FoodNormStateTest {
     }
 
     @Test
-    fun pickSheetAndSetupStateRoundTripThroughAppState() {
+    fun setupStateRoundTripsThroughAppState() {
         val state = AppState()
         state.openFood()
         state.food.openSetup(fromSettings = true)
@@ -246,7 +246,7 @@ class FoodNormStateTest {
             with(SaverScope { true }) { save(state) }
         }
         val values = assertNotNull(saved) as Map<*, *>
-        assertTrue(values["food"] is List<*>)
+        assertTrue(values["food"] is Map<*, *>)
         val restored = assertNotNull(AppState.Saver.restore(saved))
         assertEquals(AppScreen.Food, restored.screen)
         assertTrue(restored.food.normUi.setupFromSettings)
@@ -264,33 +264,21 @@ class FoodNormStateTest {
     }
 
     @Test
-    fun removedPickSheetKeepsItsPlacesAndOlderListsRestoreClosed() {
+    fun missingOrBrokenNormUiGivesDefault() {
         val state = FoodState(screen = FoodScreen.NORM)
         state.openNormEdit(norm, NormOrigin.SETTINGS)
         state.changeNormName("Новое имя")
-        val saved = saveNormUi(state.normUi)
-        assertEquals(7, saved.size)
-        assertFalse(saved[0] as Boolean)
-        assertEquals("", saved[1] as String)
-        assertEquals("", saved[2] as String)
-        assertFalse(saved[3] as Boolean)
-        assertTrue(saved[4] as Boolean == state.normUi.setupFromSettings)
+        val saved = state.saveValues()
 
-        // An older list with an open picker sheet restores with the picker closed.
-        val old = saved.toMutableList()
-        old[0] = true
-        old[1] = "SETTINGS"
-        old[2] = "n1"
-        old[3] = true
-        assertEquals(state.normUi, restoreNormUi(old))
+        val missing = HashMap(saved).also { it.remove("normUi") }
+        val restoredMissing = FoodState.restore(missing)
+        assertEquals(FoodScreen.NORM, restoredMissing.screen)
+        assertEquals(NormUi(), restoredMissing.normUi)
 
-        // An older editor opened from the picker returns to the settings.
-        val oldEditor = ArrayList(saved[5] as List<*>)
-        oldEditor[1] = "PICK"
-        old[5] = oldEditor
-        val restored = restoreNormUi(old)
-        assertEquals(NormOrigin.SETTINGS, restored.editor?.origin)
-        assertEquals("Новое имя", restored.editor?.name)
+        val broken = HashMap(saved).also { it["normUi"] = "broken" }
+        val restoredBroken = FoodState.restore(broken)
+        assertEquals(FoodScreen.NORM, restoredBroken.screen)
+        assertEquals(NormUi(), restoredBroken.normUi)
     }
 
     @Test
@@ -397,8 +385,8 @@ class FoodNormStateTest {
     @Test
     fun brokenNormUiIsIgnoredOnRestore() {
         val state = FoodState(screen = FoodScreen.SETUP)
-        val values = state.saveValues().toMutableList()
-        values[20] = "broken"
+        val values = state.saveValues().toMutableMap()
+        values["normUi"] = "broken"
         val restored = FoodState.restore(values)
         assertEquals(FoodScreen.SETUP, restored.screen)
         assertEquals(NormUi(), restored.normUi)

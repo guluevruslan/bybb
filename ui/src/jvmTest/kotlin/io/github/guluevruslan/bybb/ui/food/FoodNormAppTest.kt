@@ -1003,29 +1003,6 @@ class FoodNormAppTest {
             h2.close()
         }
 
-        // The picker sheet is gone: an older saved state with it restores closed.
-        val legacy = FoodState(screen = FoodScreen.SETTINGS)
-        val savedLegacy = with(FoodState.Saver) {
-            with(SaverScope { true }) { save(legacy) }
-        }
-        val legacyValues = ArrayList<Any?>(assertNotNull(savedLegacy as? List<*>))
-        val legacyNormUi = ArrayList(legacyValues[20] as List<*>)
-        legacyNormUi[0] = true
-        legacyNormUi[1] = "SETTINGS"
-        legacyNormUi[2] = "n1"
-        legacyNormUi[3] = true
-        legacyValues[20] = legacyNormUi
-        val restoredLegacy = FoodState.restore(legacyValues)
-        assertEquals(FoodScreen.SETTINGS, restoredLegacy.screen)
-        assertEquals(NormUi(), restoredLegacy.normUi)
-        val hLegacy = Harness(food, restoredLegacy)
-        try {
-            hLegacy.waitForText("Настройка питания")
-            assertFalse(hLegacy.hasText("У вас уже есть нормы"))
-        } finally {
-            hLegacy.close()
-        }
-
         // The check step restores and confirms.
 
         val setupFood = FakeNorm(
@@ -1050,7 +1027,7 @@ class FoodNormAppTest {
     }
 
     @Test
-    fun savedAppStateKeepsNormEditorAsTheLastFoodElement(): Unit = withLocale(ru) {
+    fun savedAppStateKeepsNormEditor(): Unit = withLocale(ru) {
         val state = AppState()
         state.openFood()
         state.food.openNormEdit(usual, NormOrigin.SETTINGS)
@@ -1061,8 +1038,8 @@ class FoodNormAppTest {
             with(SaverScope { true }) { save(state) }
         }
         val values = assertNotNull(saved) as Map<*, *>
-        val foodValues = values["food"] as List<*>
-        assertTrue(foodValues.last() is List<*>)
+        val foodValues = values["food"] as Map<*, *>
+        assertTrue(foodValues["normUi"] is Map<*, *>)
         val restored = assertNotNull(AppState.Saver.restore(saved))
         assertEquals(AppScreen.Food, restored.screen)
         assertEquals(state.food.normUi, restored.food.normUi)

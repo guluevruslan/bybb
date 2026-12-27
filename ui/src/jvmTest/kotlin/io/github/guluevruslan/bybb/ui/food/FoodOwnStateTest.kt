@@ -457,7 +457,7 @@ class FoodOwnStateTest {
     }
 
     @Test
-    fun saverKeepsEmptyAmountsUnitsAndOlderListsRestoreAsGrams() {
+    fun saverKeepsEmptyAmountsUnitsAndMissingUnitsRestoreAsGrams() {
         val state = FoodState()
         val beef = assertNotNull(FoodBase.find("beef-lean-raw"))
         val egg = assertNotNull(FoodBase.find("egg-boiled"))
@@ -470,7 +470,7 @@ class FoodOwnStateTest {
         val saved = with(FoodState.Saver) {
             with(SaverScope { true }) { save(state) }
         }
-        val values = assertNotNull(saved) as List<*>
+        val values = assertNotNull(saved) as Map<*, *>
         val restored = assertNotNull(FoodState.Saver.restore(values))
         val editor = assertNotNull(restored.own)
         assertEquals("", editor.parts[0].amountText)
@@ -480,11 +480,16 @@ class FoodOwnStateTest {
         assertEquals(egg.units, editor.parts[1].units)
         assertNull(editor.focusPart)
 
-        // A saved list from before T111 has no unit entries and reads as grams.
-        val oldEditorValues = values[19] as List<*>
-        val old = values.mapIndexed { index, value ->
-            if (index == 19) oldEditorValues.take(47) else value
+        // A part without saved units reads as grams.
+        val ownValues = HashMap(values["own"] as Map<*, *>)
+        val parts = (ownValues["parts"] as List<*>).map { item ->
+            HashMap(item as Map<*, *>).also {
+                it.remove("units")
+                it.remove("unit")
+            }
         }
+        ownValues["parts"] = parts
+        val old = HashMap(values).also { it["own"] = ownValues }
         val oldEditor = assertNotNull(assertNotNull(FoodState.Saver.restore(old)).own)
         assertTrue(oldEditor.parts.all { it.unit == null })
         assertTrue(oldEditor.parts.all { it.units == listOf(FoodUnit.GRAM) })
@@ -523,7 +528,7 @@ class FoodOwnStateTest {
     }
 
     @Test
-    fun appStateSaverKeepsFoodOwnEditorInTheLastElement() {
+    fun appStateSaverKeepsFoodOwnEditor() {
         val state = AppState()
         state.openFood()
         state.food.openOwnProductEdit(savedProduct, "ru")
@@ -534,8 +539,8 @@ class FoodOwnStateTest {
             with(SaverScope { true }) { save(state) }
         }
         val values = assertNotNull(saved) as Map<*, *>
-        val foodValues = values["food"] as List<*>
-        assertTrue(foodValues.last() is List<*>)
+        val foodValues = values["food"] as Map<*, *>
+        assertTrue(foodValues["own"] is Map<*, *>)
 
         val restored = assertNotNull(AppState.Saver.restore(saved))
         assertEquals(AppScreen.Food, restored.screen)
@@ -632,7 +637,7 @@ class FoodOwnStateTest {
     }
 
     @Test
-    fun waitingDishAndProductSurviveRestoreAndOlderListsRestoreItAndTheDishAsNull() {
+    fun waitingDishAndProductSurviveRestoreAndMissingDishRestoresNull() {
         val state = FoodState()
         state.openOwnDish(null, "Борщ")
         state.showOwnPartSearch()
@@ -644,14 +649,14 @@ class FoodOwnStateTest {
         val saved = with(FoodState.Saver) {
             with(SaverScope { true }) { save(state) }
         }
-        val values = assertNotNull(saved) as List<*>
-        assertEquals(26, values.size)
+        val values = assertNotNull(saved) as Map<*, *>
+        assertTrue(values.containsKey("ownDish"))
         val restored = assertNotNull(FoodState.Saver.restore(values))
         assertEquals(state.own, restored.own)
         assertEquals(state.ownDish, restored.ownDish)
 
-        // A saved list from before the waiting dish has it as null and keeps the product.
-        val older = values.dropLast(2)
+        // Without the waiting dish key the product stays and the dish is null.
+        val older = HashMap(values).also { it.remove("ownDish") }
         val old = assertNotNull(FoodState.Saver.restore(older))
         assertEquals(state.own, old.own)
         assertNull(old.ownDish)
@@ -705,7 +710,7 @@ class FoodOwnStateTest {
     }
 
     @Test
-    fun saverKeepsBrandAtTheEndAndOlderListsRestoreItAsEmpty() {
+    fun saverKeepsBrandAndMissingBrandRestoresEmpty() {
         val product = OwnProduct(
             id = "own:1",
             name = "Кетчуп",
@@ -719,10 +724,10 @@ class FoodOwnStateTest {
         val saved = with(FoodState.Saver) {
             with(SaverScope { true }) { save(state) }
         }
-        val values = assertNotNull(saved) as List<*>
-        val editorValues = values[19] as List<*>
-        assertEquals("Махеевъ", editorValues[51])
-        assertEquals("Heinz", editorValues[52])
+        val values = assertNotNull(saved) as Map<*, *>
+        val editorValues = assertNotNull(values["own"] as? Map<*, *>)
+        assertEquals("Махеевъ", editorValues["brand"])
+        assertEquals("Heinz", (editorValues["original"] as? Map<*, *>)?.get("brand"))
 
         val restored = assertNotNull(FoodState.Saver.restore(values))
         assertEquals(state.own, restored.own)
@@ -730,10 +735,14 @@ class FoodOwnStateTest {
         assertEquals("Махеевъ", editor.brand)
         assertEquals("Heinz", editor.original?.brand)
 
-        // A saved list from before the brand has no brand in the editor or its original.
-        val oldValues = values.mapIndexed { index, value ->
-            if (index == 19) editorValues.take(51) else value
+        // Without the brand keys the editor and its original have no brand.
+        val oldEditorValues = HashMap(editorValues).also { map ->
+            map.remove("brand")
+            val original = HashMap(map["original"] as Map<*, *>)
+            original.remove("brand")
+            map["original"] = original
         }
+        val oldValues = HashMap(values).also { it["own"] = oldEditorValues }
         val oldEditor = assertNotNull(assertNotNull(FoodState.Saver.restore(oldValues)).own)
         assertEquals("", oldEditor.brand)
         assertNull(oldEditor.original?.brand)
@@ -787,7 +796,7 @@ class FoodOwnStateTest {
     }
 
     @Test
-    fun saverKeepsMineQueryAndOpenBlocksAndOlderListsUseDefaults() {
+    fun saverKeepsMineQueryAndOpenBlocksAndMissingMineUsesDefaults() {
         val state = FoodState(screen = FoodScreen.SETTINGS)
         state.openMine()
         state.changeMineQuery("кот")
@@ -797,17 +806,19 @@ class FoodOwnStateTest {
         val saved = with(FoodState.Saver) {
             with(SaverScope { true }) { save(state) }
         }
-        val values = assertNotNull(saved) as List<*>
-        assertEquals(26, values.size)
-        assertEquals(listOf<Any>("кот", true, true), values[25])
+        val values = assertNotNull(saved) as Map<*, *>
+        assertEquals(
+            mapOf("query" to "кот", "productsOpen" to true, "dishesOpen" to true),
+            values["mine"],
+        )
         val restored = assertNotNull(FoodState.Saver.restore(values))
         assertEquals(FoodScreen.MINE, restored.screen)
         assertEquals("кот", restored.mineQuery)
         assertTrue(restored.mineProductsOpen)
         assertTrue(restored.mineDishesOpen)
 
-        // A saved list from before the mine block restores the defaults.
-        val old = values.dropLast(1)
+        // Without the mine map the defaults come back.
+        val old = HashMap(values).also { it.remove("mine") }
         val oldRestored = assertNotNull(FoodState.Saver.restore(old))
         assertEquals("", oldRestored.mineQuery)
         assertFalse(oldRestored.mineProductsOpen)
