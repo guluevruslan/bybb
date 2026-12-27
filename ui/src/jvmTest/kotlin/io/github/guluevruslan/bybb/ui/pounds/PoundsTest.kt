@@ -21,6 +21,7 @@ import io.github.guluevruslan.bybb.core.settings.LanguageChoice
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.data.BestSet
 import io.github.guluevruslan.bybb.data.FinishedWorkout
+import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.ui.AppScreen
@@ -33,6 +34,8 @@ import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemKind
 import io.github.guluevruslan.bybb.ui.item.itemDetails
 import io.github.guluevruslan.bybb.ui.item.stepFields
+import io.github.guluevruslan.bybb.ui.item.toDraft
+import io.github.guluevruslan.bybb.ui.item.toProgramItem
 import io.github.guluevruslan.bybb.ui.log.LogDraft
 import io.github.guluevruslan.bybb.ui.log.LogField
 import io.github.guluevruslan.bybb.ui.settings.SettingsAppScreen
@@ -152,6 +155,81 @@ class PoundsTest {
         } finally {
             scene.first.closeFrames()
         }
+
+        var storedText: String? = null
+        val storedScene = collect {
+            storedText = itemDetails(
+                ItemDraft(
+                    exerciseId = "row",
+                    kind = ItemKind.WEIGHT,
+                    restSeconds = 90,
+                    stepGrams = 1134,
+                    unit = WeightUnit.LB,
+                    storedStepGrams = 1000,
+                ),
+            )
+        }
+        try {
+            assertEquals("Отдых 1:30, шаг 2,5 lb", storedText)
+        } finally {
+            storedScene.first.closeFrames()
+        }
+    }
+
+    @Test
+    fun unchangedStepInPoundsKeepsTheStoredGrams() {
+        val library = ExerciseLibrary()
+        val item = ProgramItem("id", "row", 90, 1000, null, null)
+        val draft = assertNotNull(item.toDraft(library, '.', WeightUnit.LB))
+        assertEquals(1134, draft.stepGrams)
+        assertNull(draft.ownStep)
+        assertEquals(1000, draft.storedStepGrams)
+        assertEquals(1000, draft.weightStepGrams)
+
+        val edited = draft.restBy(10)
+        assertEquals(100, edited.restSeconds)
+        assertEquals(1000, edited.weightStepGrams)
+        assertEquals(1000, edited.toProgramItem().weightStepGrams)
+
+        val changed = edited.withStep(4536)
+        assertNull(changed.storedStepGrams)
+        assertEquals(4536, changed.weightStepGrams)
+        assertEquals(4536, changed.toProgramItem().weightStepGrams)
+
+        val own = edited.withOwnStep("135")
+        assertNull(own.storedStepGrams)
+        assertEquals(61_235, own.toProgramItem().weightStepGrams)
+
+        val back = assertNotNull(edited.toProgramItem().toDraft(library, ',', WeightUnit.KG))
+        assertEquals(1000, back.stepGrams)
+        assertNull(back.ownStep)
+        assertEquals(1000, back.weightStepGrams)
+        assertEquals(1000, back.toProgramItem().weightStepGrams)
+    }
+
+    @Test
+    fun unchangedDefaultStepInPoundsKeepsTheStoredGrams() {
+        val settings = AppSettings(weightStepGrams = 1000, weightUnit = WeightUnit.LB)
+        val sheet = SettingsDraft.forStep(settings, '.', WeightUnit.LB)
+        assertEquals(1134, sheet.stepGrams)
+        assertNull(sheet.ownStep)
+        assertEquals(1000, sheet.storedStepGrams)
+        assertEquals(1000, sheet.stepValue)
+        assertTrue(sheet.stepValid)
+
+        val preset = sheet.withStepPreset(4536)
+        assertNull(preset.storedStepGrams)
+        assertEquals(4536, preset.stepValue)
+
+        val own = sheet.withOwnStep("135")
+        assertNull(own.storedStepGrams)
+        assertEquals(61_235, own.stepValue)
+
+        val kg = SettingsDraft.forStep(settings.copy(weightStepGrams = 1000), ',', WeightUnit.KG)
+        assertEquals(1000, kg.stepGrams)
+        assertNull(kg.ownStep)
+        assertEquals(1000, kg.storedStepGrams)
+        assertEquals(1000, kg.stepValue)
     }
 
     private fun collect(content: @Composable () -> Unit): Pair<ImageComposeScene, List<String>> = withLocale(ru) {
@@ -513,7 +591,13 @@ class PoundsTest {
             ),
         )
         state.openSheet(
-            ItemDraft(exerciseId = "row", kind = ItemKind.WEIGHT, unit = WeightUnit.LB, stepGrams = 2268),
+            ItemDraft(
+                exerciseId = "row",
+                kind = ItemKind.WEIGHT,
+                unit = WeightUnit.LB,
+                stepGrams = 2268,
+                storedStepGrams = 1000,
+            ),
             isNew = true,
         )
         state.log = LogDraft(
@@ -527,7 +611,11 @@ class PoundsTest {
         val restored = assertNotNull(AppState.Saver.restore(assertNotNull(save(state))))
         assertEquals(WeightUnit.LB, restored.settingsDraft.unit)
         assertEquals(2268, restored.settingsDraft.stepGrams)
+        assertEquals(2500, restored.settingsDraft.storedStepGrams)
+        assertEquals(2500, restored.settingsDraft.stepValue)
         assertEquals(WeightUnit.LB, restored.sheet?.unit)
+        assertEquals(1000, restored.sheet?.storedStepGrams)
+        assertEquals(1000, restored.sheet?.weightStepGrams)
         assertEquals(WeightUnit.LB, restored.log?.unit)
         assertEquals("135", restored.log?.text(LogField.FIRST))
         assertEquals(AppScreen.SettingsExercises, restored.screen)

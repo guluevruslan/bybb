@@ -26,7 +26,6 @@ class AppSettingsTest {
         assertEquals(listOf(5, 10, 15, 20, 30), AppSettings.EXTEND_PRESETS)
         assertEquals(100, AppSettings.MIN_WEIGHT_STEP_GRAMS)
         assertEquals(50_000, AppSettings.MAX_WEIGHT_STEP_GRAMS)
-        assertEquals(listOf(500, 1000, 1250, 2500, 5000), AppSettings.WEIGHT_STEP_PRESETS)
         assertEquals(0, AppSettings.MIN_PREP_SECONDS)
         assertEquals(60, AppSettings.MAX_PREP_SECONDS)
     }

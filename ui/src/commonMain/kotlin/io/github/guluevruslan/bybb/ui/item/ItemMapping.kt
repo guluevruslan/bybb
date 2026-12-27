@@ -69,6 +69,7 @@ fun ProgramItem.toDraft(
         prepSeconds = prepSeconds ?: AppSettings.DEFAULT_PREP_SECONDS,
         minutes = plannedMinutes ?: 30,
         unit = unit,
+        storedStepGrams = if (kind == ItemKind.WEIGHT) weightStepGrams else null,
     )
 }
 

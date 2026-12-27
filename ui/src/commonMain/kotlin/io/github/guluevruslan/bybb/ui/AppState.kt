@@ -1750,6 +1750,9 @@ class AppState internal constructor(
                         state.sheet?.unit?.name ?: "",
                         state.pastEdit?.draft?.unit?.name ?: "",
                         state.settingsDraft.unit.name,
+                        ArrayList(items.map { it.storedStepGrams ?: -1 }),
+                        sheet?.storedStepGrams ?: -1,
+                        state.settingsDraft.storedStepGrams ?: -1,
                     )
             },
             restore = { values ->
@@ -1767,6 +1770,8 @@ class AppState internal constructor(
                 val preps = values[14] as List<*>
                 val minutes = values[15] as List<*>
                 val itemUnits = values.getOrNull(185) as? List<*> ?: emptyList<Any?>()
+                val itemStoredSteps =
+                    values.getOrNull(189) as? List<*> ?: emptyList<Any?>()
                 val items = ids.indices.map { index ->
                     ItemDraft(
                         exerciseId = ids[index] as String,
@@ -1777,6 +1782,8 @@ class AppState internal constructor(
                         prepSeconds = preps[index] as Int,
                         minutes = minutes[index] as Int,
                         unit = weightUnitOf(itemUnits.getOrNull(index) as? String),
+                        storedStepGrams = (itemStoredSteps.getOrNull(index) as? Int)
+                            ?.takeIf { it >= 0 },
                     )
                 }
                 val hasSheet = values[16] as Boolean
@@ -1790,6 +1797,7 @@ class AppState internal constructor(
                         prepSeconds = values[23] as Int,
                         minutes = values[24] as Int,
                         unit = weightUnitOf(values.getOrNull(186) as? String),
+                        storedStepGrams = (values.getOrNull(190) as? Int)?.takeIf { it >= 0 },
                     )
                 } else {
                     null
@@ -2029,6 +2037,7 @@ class AppState internal constructor(
                         prepSeconds = values.getOrNull(147) as? Int
                             ?: AppSettings.DEFAULT_PREP_SECONDS,
                         unit = weightUnitOf(values.getOrNull(188) as? String),
+                        storedStepGrams = (values.getOrNull(191) as? Int)?.takeIf { it >= 0 },
                     ),
                     settingsAppSheet = (values.getOrNull(148) as? String)
                         ?.let { name ->

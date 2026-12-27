@@ -29,6 +29,7 @@ data class ItemDraft(
     val minutes: Int = 30,
     val restBeforeOff: Int? = null,
     val unit: WeightUnit = WeightUnit.KG,
+    val storedStepGrams: Int? = null,
 ) {
     fun restBy(direction: Int): ItemDraft {
         val next = when {
@@ -74,13 +75,15 @@ data class ItemDraft(
         minutes = (minutes + delta).coerceIn(MIN_MINUTES, MAX_MINUTES),
     )
 
-    fun withStep(grams: Int): ItemDraft = copy(stepGrams = grams, ownStep = null)
+    fun withStep(grams: Int): ItemDraft =
+        copy(stepGrams = grams, ownStep = null, storedStepGrams = null)
 
-    fun withOwnStep(text: String): ItemDraft = copy(ownStep = text)
+    fun withOwnStep(text: String): ItemDraft = copy(ownStep = text, storedStepGrams = null)
 
     val weightStepGrams: Int?
         get() {
             if (kind != ItemKind.WEIGHT) return null
+            storedStepGrams?.let { return it }
             val own = ownStep ?: return stepGrams
             return parseOwnStep(own, unit)
         }
@@ -89,8 +92,6 @@ data class ItemDraft(
         get() = kind != ItemKind.WEIGHT || weightStepGrams != null
 
     companion object {
-        val STEPS = AppSettings.WEIGHT_STEP_PRESETS
-
         private const val MAX_REST_SECONDS = AppSettings.MAX_REST_SECONDS
         private const val MIN_REST_SECONDS = AppSettings.MIN_REST_SECONDS
         private const val REST_STEP_SECONDS = 10

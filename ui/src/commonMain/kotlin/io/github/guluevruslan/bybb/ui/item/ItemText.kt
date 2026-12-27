@@ -5,6 +5,7 @@ import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.catalog.Equipment
 import io.github.guluevruslan.bybb.core.format.Format
 import io.github.guluevruslan.bybb.core.format.WeightUnit
+import io.github.guluevruslan.bybb.core.format.stepIn
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -43,7 +44,11 @@ fun itemDetails(draft: ItemDraft): String {
     val separator = stringResource(Res.string.decimal_separator).first()
     val unit = draft.unit
     val unitLabel = weightUnitLabel(unit)
-    val step = Format.weight(draft.weightStepGrams ?: draft.stepGrams, separator, unit)
+    val step = Format.weight(
+        stepIn(draft.weightStepGrams ?: draft.stepGrams, unit),
+        separator,
+        unit,
+    )
     return when (draft.kind) {
         ItemKind.ACTIVITY -> pluralStringResource(
             Res.plurals.minutes_count,

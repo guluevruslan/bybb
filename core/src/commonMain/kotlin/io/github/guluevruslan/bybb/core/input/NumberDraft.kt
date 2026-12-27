@@ -45,11 +45,6 @@ class NumberDraft private constructor(
         return copyText(text.dropLast(1), replaced = true)
     }
 
-    /**
-     * Steps by [step] in the external unit (grams for weight) and clamps to
-     * the limits. Stepping itself happens in hundredths of the shown unit for
-     * weights, so the shown number stays exact.
-     */
     fun plus(step: Int): NumberDraft = stepped(step.toLong())
 
     fun minus(step: Int): NumberDraft = stepped(-step.toLong())
@@ -57,6 +52,11 @@ class NumberDraft private constructor(
     private fun copyText(next: String, replaced: Boolean): NumberDraft =
         NumberDraft(next, minValue, maxValue, maxDecimals, unitScale, replaced, weightUnit)
 
+    /**
+     * Steps by [delta] in the external unit (grams for weight) and clamps to
+     * the limits. Stepping itself happens in hundredths of the shown unit for
+     * weights, so the shown number stays exact.
+     */
     private fun stepped(delta: Long): NumberDraft {
         val currentRaw = parseRaw(text) ?: 0L
         val deltaRaw = if (weightUnit != null) {

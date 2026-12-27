@@ -885,7 +885,7 @@ class IntakeAppTest {
             h.settle()
             h.waitUntil { h.scene.hasClickableTextPrefix("БАДы и витамины") }
             h.settle()
-            h.clickRowPrefix("БАДы и витамины Список")
+            h.clickRowPrefix("БАДы и витамины")
             h.waitUntil { h.state.screen == AppScreen.Intakes }
             h.waitUntil { h.scene.nodes().any { it.role() == Role.Tab } }
             h.settle()

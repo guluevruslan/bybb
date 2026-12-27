@@ -38,6 +38,7 @@ data class SettingsDraft(
     val ownStep: String? = null,
     val prepSeconds: Int = AppSettings.DEFAULT_PREP_SECONDS,
     val unit: WeightUnit = WeightUnit.KG,
+    val storedStepGrams: Int? = null,
 ) {
     /** The added rest time of the draft, or null when the own value is invalid. */
     val extendValue: Int?
@@ -48,7 +49,10 @@ data class SettingsDraft(
 
     /** The weight step of the draft in grams, or null when the own value is invalid. */
     val stepValue: Int?
-        get() = if (ownStep != null) parseWeightStepGrams(ownStep, unit) else stepGrams
+        get() {
+            storedStepGrams?.let { return it }
+            return if (ownStep != null) parseWeightStepGrams(ownStep, unit) else stepGrams
+        }
 
     val stepValid: Boolean
         get() = stepValue != null
@@ -88,9 +92,10 @@ data class SettingsDraft(
 
     fun withExtendOwn(text: String): SettingsDraft = copy(extendPreset = null, extendOwn = text)
 
-    fun withStepPreset(grams: Int): SettingsDraft = copy(stepGrams = grams, ownStep = null)
+    fun withStepPreset(grams: Int): SettingsDraft =
+        copy(stepGrams = grams, ownStep = null, storedStepGrams = null)
 
-    fun withOwnStep(text: String): SettingsDraft = copy(ownStep = text)
+    fun withOwnStep(text: String): SettingsDraft = copy(ownStep = text, storedStepGrams = null)
 
     fun prepBy(delta: Int): SettingsDraft = copy(
         prepSeconds = (prepSeconds + delta).coerceIn(
@@ -135,6 +140,7 @@ data class SettingsDraft(
                 stepGrams = if (known) step else unit.defaultStepGrams,
                 ownStep = if (known) null else Format.weight(step, decimalSeparator, unit),
                 unit = unit,
+                storedStepGrams = settings.weightStepGrams,
             )
         }
 

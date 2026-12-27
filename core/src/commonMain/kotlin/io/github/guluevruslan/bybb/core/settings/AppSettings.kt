@@ -70,7 +70,6 @@ data class AppSettings(
         const val MIN_WEIGHT_STEP_GRAMS = ExerciseSettings.MIN_STEP_GRAMS
         const val MAX_WEIGHT_STEP_GRAMS = ExerciseSettings.MAX_STEP_GRAMS
         const val DEFAULT_WEIGHT_STEP_GRAMS = 2500
-        val WEIGHT_STEP_PRESETS: List<Int> = ExerciseSettings.PRESET_STEPS_GRAMS
 
         const val MIN_PREP_SECONDS = 0
         const val MAX_PREP_SECONDS = SetTimer.MAX_PREP_SECONDS
