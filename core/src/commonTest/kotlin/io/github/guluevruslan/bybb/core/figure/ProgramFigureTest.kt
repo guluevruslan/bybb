@@ -113,7 +113,7 @@ class ProgramFigureTest {
         val firstExercise = mutableMapOf<FigureMove, String>()
         for (entry in Catalog.all) {
             val move = FigureMove.byKey(entry.move)
-            if (move != FigureMove.NONE) firstExercise.putIfAbsent(move, entry.id)
+            if (move != FigureMove.NONE && firstExercise[move] == null) firstExercise[move] = entry.id
         }
         for (group in groups) {
             for (option in group.options) {
