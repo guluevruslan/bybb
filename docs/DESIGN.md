@@ -153,7 +153,7 @@ A group that is off remembers its kinds.
 - Workouts have only two kinds (user): workout reminders, and during a workout (rest, timer, activity plan). Supplements and vitamins: time to take, first and last day of intake (the word "course" is not used in the interface: it sounds medical, user 27 December 2026).
 - Both groups are off on a new phone, and a new item or program has no reminder (user, 27 December 2026). When a person switches a reminder on
   and the group or the permission of the phone is missing, the app asks at that moment to switch notifications on. "Not now" keeps the choice
-  and says next to it that notifications are off. Signals of a rest or timer are offered once, when the first of them starts.
+  and says next to it that notifications are off. Signals during a workout are offered once, when the first workout starts.
 - Switching a group on switches on all its kinds. "Repeat until marked" is not a notification of its own but a mode of it (user): once, or repeated with an
   interval. The mode in the settings applies to all items; an item can have its own mode on its reminders page.
 - "During a workout" switched off removes both the countdown notification and the signals; the countdown on the screen stays.
