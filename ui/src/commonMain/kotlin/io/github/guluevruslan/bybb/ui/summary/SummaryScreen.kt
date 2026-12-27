@@ -63,6 +63,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.summary_records
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_note_row
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
+import io.github.guluevruslan.bybb.ui.workout.weightUnitLabel
 import org.jetbrains.compose.resources.stringResource
 
 private fun ProgramColor.toColor(): Color = Color(0xFF000000L or rgb.toLong())
@@ -260,7 +261,10 @@ private fun SummaryHeader(
                 if (kg != null) {
                     SummaryFigureNumber(
                         value = kg,
-                        label = stringResource(Res.string.summary_kg_lifted),
+                        label = stringResource(
+                            Res.string.summary_kg_lifted,
+                            weightUnitLabel(),
+                        ),
                         color = textColor,
                         modifier = Modifier.weight(1f),
                     )

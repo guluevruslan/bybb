@@ -305,7 +305,7 @@ class IntakeAddAppTest {
             clickTab("Меню")
             waitUntil { scene.hasClickableTextPrefix("БАДы и витамины") }
             clock.settle(scene)
-            clickRowPrefix("БАДы и витамины Список")
+            clickRowPrefix("БАДы и витамины")
             waitUntil { state.screen == AppScreen.Intakes }
             waitUntil { scene.nodes().any { it.role() == Role.Tab && it.text() == "Меню" } }
             clock.settle(scene)

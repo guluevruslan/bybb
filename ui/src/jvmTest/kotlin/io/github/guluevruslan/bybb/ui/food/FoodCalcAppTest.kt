@@ -475,7 +475,7 @@ class FoodCalcAppTest {
             h.waitForText("Калькулятор")
             h.clickText("Ввести вручную")
             h.waitForDesc("Возраст, число")
-            h.clickCheckbox("Обновить и в «Моём состоянии»")
+            h.clickCheckbox("Обновить и в «Состоянии тела»")
             assertEquals(false, assertNotNull(state.calc).updateParams)
             h.setField("Желаемый вес, число", "62")
             h.setField("Вес, число", "69")
@@ -571,7 +571,7 @@ class FoodCalcAppTest {
             h.clickText("Рассчитать")
             h.waitForText("Калькулятор")
             h.waitForText("Нет данных")
-            h.waitForText("В «Моём состоянии» не хватает: пол, дата рождения, рост, вес")
+            h.waitForText("В «Состоянии тела» не хватает: пол, дата рождения, рост, вес")
             assertTrue(h.isDisabled("Взять эту норму"))
             assertFalse(h.hasTextContaining("ккал"))
 

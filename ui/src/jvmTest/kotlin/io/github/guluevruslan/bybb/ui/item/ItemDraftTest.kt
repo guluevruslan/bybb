@@ -32,7 +32,7 @@ class ItemDraftTest {
         assertEquals(5, d.prepSeconds)
         assertEquals(30, d.minutes)
         assertNull(d.restBeforeOff)
-        assertEquals(listOf(500, 1000, 1250, 2500, 5000), ItemDraft.STEPS)
+        assertNull(d.storedStepGrams)
     }
 
     @Test

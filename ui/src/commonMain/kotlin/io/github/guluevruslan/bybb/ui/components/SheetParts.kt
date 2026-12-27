@@ -39,8 +39,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.format.Format
-import io.github.guluevruslan.bybb.core.settings.AppSettings
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.decimal_separator
 import io.github.guluevruslan.bybb.ui.generated.resources.rest_timer
 import io.github.guluevruslan.bybb.ui.generated.resources.rest_timer_off
 import io.github.guluevruslan.bybb.ui.generated.resources.rest_timer_on
@@ -49,6 +50,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.step_own_description
 import io.github.guluevruslan.bybb.ui.generated.resources.step_own_hint
 import io.github.guluevruslan.bybb.ui.generated.resources.step_own_placeholder
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import io.github.guluevruslan.bybb.ui.workout.weightUnitDescription
+import io.github.guluevruslan.bybb.ui.workout.weightUnitLabel
 import org.jetbrains.compose.resources.stringResource
 
 /** A radio row of a sheet choice card, the same look as the norm schedule sheet. */
@@ -364,13 +367,14 @@ internal fun WeightStepSection(
     decimalSeparator: Char,
     modifier: Modifier = Modifier,
     label: String? = null,
-    steps: List<Int> = AppSettings.WEIGHT_STEP_PRESETS,
+    unit: WeightUnit = WeightUnit.KG,
+    steps: List<Int> = unit.presetStepsGrams,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     val fontScale = LocalDensity.current.fontScale
     val ownLabel = stringResource(Res.string.step_own)
-    val stepLabels = steps.map { Format.weight(it, decimalSeparator) } + ownLabel
+    val stepLabels = steps.map { Format.weight(it, decimalSeparator, unit) } + ownLabel
     val selectedIndex = if (ownStep != null) {
         steps.size
     } else {
@@ -440,6 +444,7 @@ internal fun WeightStepSection(
             OwnStepField(
                 text = ownStep,
                 onValueChange = onOwn,
+                unit = unit,
             )
         }
     }
@@ -482,11 +487,22 @@ private fun StepChip(
 private fun OwnStepField(
     text: String,
     onValueChange: (String) -> Unit,
+    unit: WeightUnit,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    val description = stringResource(Res.string.step_own_description)
+    val separator = stringResource(Res.string.decimal_separator).first()
+    val description = stringResource(
+        Res.string.step_own_description,
+        weightUnitDescription(unit),
+    )
     val placeholder = stringResource(Res.string.step_own_placeholder)
+    val hint = stringResource(
+        Res.string.step_own_hint,
+        Format.weight(unit.minOwnStepGrams, separator, unit),
+        Format.weight(unit.maxOwnStepGrams, separator, unit),
+        weightUnitLabel(unit),
+    )
     val textStyle = TextStyle(
         fontFamily = typography.bodyFont,
         fontWeight = FontWeight.W700,
@@ -528,7 +544,7 @@ private fun OwnStepField(
             },
         )
         Text(
-            text = stringResource(Res.string.step_own_hint),
+            text = hint,
             modifier = Modifier.weight(1f),
             style = TextStyle(
                 fontFamily = typography.bodyFont,

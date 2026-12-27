@@ -3,6 +3,7 @@ package io.github.guluevruslan.bybb.ui.body
 import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.BodyPart
 import io.github.guluevruslan.bybb.core.body.BodyRecord
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -207,6 +208,113 @@ class BodyEntryDraftTest {
         val changed = bodyEntrySetText(draft, BodyMetric.CHEST, "91,5")
         assertEquals(915, bodyEntrySaveValues(changed)[BodyMetric.CHEST])
         assertTrue(bodyEntryDirty(changed))
+    }
+
+    @Test
+    fun entryInPoundsKeepsTheStoredGramsWhenUntouched(): Unit {
+        val poundRecords = listOf(
+            BodyRecord(BodyMetric.MUSCLE, earlier, 70_000),
+            BodyRecord(BodyMetric.MUSCLE, today, 80_000),
+            BodyRecord(BodyMetric.FAT, today, 250),
+        )
+        val draft = newBodyEntryDraft(
+            BodyPart.COMPOSITION,
+            today,
+            poundRecords,
+            ',',
+            WeightUnit.LB,
+        )
+        // 80 kg is shown as 176,4 lb; without a change the stored grams stay.
+        assertEquals("176,4", draft.values[BodyMetric.MUSCLE])
+        assertEquals(80_000, draft.saved[BodyMetric.MUSCLE])
+        assertFalse(bodyEntryDirty(draft))
+        assertEquals(
+            mapOf(BodyMetric.MUSCLE to 80_000, BodyMetric.FAT to 250),
+            bodyEntrySaveValues(draft, WeightUnit.LB),
+        )
+        // Parsing the shown text alone would store slightly other grams.
+        assertEquals(80_014, bodyEntryParsed("176,4", BodyMetric.MUSCLE, WeightUnit.LB))
+
+        // A typed value saves the exact grams of the pounds text.
+        val typed = bodyEntrySetText(draft, BodyMetric.MUSCLE, "176,5")
+        assertTrue(bodyEntryDirty(typed))
+        assertEquals(80_059, bodyEntrySaveValues(typed, WeightUnit.LB)[BodyMetric.MUSCLE])
+        assertEquals(250, bodyEntrySaveValues(typed, WeightUnit.LB)[BodyMetric.FAT])
+
+        // Typing the shown text back is not a change: the stored grams win again.
+        val back = bodyEntrySetText(typed, BodyMetric.MUSCLE, "176,4")
+        assertFalse(bodyEntryDirty(back))
+        assertEquals(80_000, bodyEntrySaveValues(back, WeightUnit.LB)[BodyMetric.MUSCLE])
+    }
+
+    @Test
+    fun typedKilogramsBackToOldTextSurviveAChangeToAnotherDay(): Unit {
+        val dayRecords = listOf(
+            BodyRecord(BodyMetric.WEIGHT, earlier, 80_000),
+            BodyRecord(BodyMetric.WEIGHT, older, 82_000),
+        )
+        var draft = newBodyEntryDraft(BodyPart.BASIC, earlier, dayRecords, ',')
+        assertEquals("80", draft.values[BodyMetric.WEIGHT])
+        draft = bodyEntrySetText(draft, BodyMetric.WEIGHT, "81")
+        draft = bodyEntrySetText(draft, BodyMetric.WEIGHT, "80")
+
+        val moved = changeBodyEntryDay(draft, older, dayRecords, ',')
+        assertEquals("80", moved.values[BodyMetric.WEIGHT])
+        assertEquals("82", moved.opened[BodyMetric.WEIGHT])
+        assertTrue(bodyEntryDirty(moved))
+        assertEquals(80_000, bodyEntrySaveValues(moved)[BodyMetric.WEIGHT])
+    }
+
+    @Test
+    fun typedPoundsBackToOldTextKeepTheTypedGramsOnAnotherDay(): Unit {
+        val dayRecords = listOf(
+            BodyRecord(BodyMetric.WEIGHT, earlier, 80_000),
+            BodyRecord(BodyMetric.WEIGHT, older, 82_000),
+        )
+        var draft = newBodyEntryDraft(BodyPart.BASIC, earlier, dayRecords, ',', WeightUnit.LB)
+        assertEquals("176,4", draft.values[BodyMetric.WEIGHT])
+        draft = bodyEntrySetText(draft, BodyMetric.WEIGHT, "176,5")
+        draft = bodyEntrySetText(draft, BodyMetric.WEIGHT, "176,4")
+
+        val moved = changeBodyEntryDay(draft, older, dayRecords, ',', WeightUnit.LB)
+        assertEquals("176,4", moved.values[BodyMetric.WEIGHT])
+        assertEquals("180,8", moved.opened[BodyMetric.WEIGHT])
+        assertTrue(bodyEntryDirty(moved))
+        assertEquals(80_014, bodyEntrySaveValues(moved, WeightUnit.LB)[BodyMetric.WEIGHT])
+    }
+
+    @Test
+    fun typedValueSurvivesAChangeToADayWithoutRecord(): Unit {
+        val dayRecords = listOf(
+            BodyRecord(BodyMetric.WEIGHT, earlier, 80_000),
+            BodyRecord(BodyMetric.WEIGHT, older, 82_000),
+        )
+        var draft = newBodyEntryDraft(BodyPart.BASIC, earlier, dayRecords, ',')
+        draft = bodyEntrySetText(draft, BodyMetric.WEIGHT, "80")
+
+        val emptyDay = LocalDate(2026, 12, 17)
+        val moved = changeBodyEntryDay(draft, emptyDay, dayRecords, ',')
+        assertEquals("80", moved.values[BodyMetric.WEIGHT])
+        assertNull(moved.opened[BodyMetric.WEIGHT])
+        assertNull(moved.saved[BodyMetric.WEIGHT])
+        assertTrue(bodyEntryDirty(moved))
+        assertEquals(80_000, bodyEntrySaveValues(moved)[BodyMetric.WEIGHT])
+    }
+
+    @Test
+    fun touchedTextEqualToTheNewDaysTextKeepsItsStoredGrams(): Unit {
+        val dayRecords = listOf(
+            BodyRecord(BodyMetric.WEIGHT, earlier, 80_000),
+            BodyRecord(BodyMetric.WEIGHT, older, 82_000),
+        )
+        var draft = newBodyEntryDraft(BodyPart.BASIC, earlier, dayRecords, ',')
+        draft = bodyEntrySetText(draft, BodyMetric.WEIGHT, "82")
+
+        val moved = changeBodyEntryDay(draft, older, dayRecords, ',')
+        assertEquals("82", moved.values[BodyMetric.WEIGHT])
+        assertEquals("82", moved.opened[BodyMetric.WEIGHT])
+        assertFalse(bodyEntryDirty(moved))
+        assertEquals(82_000, bodyEntrySaveValues(moved)[BodyMetric.WEIGHT])
     }
 
     @Test

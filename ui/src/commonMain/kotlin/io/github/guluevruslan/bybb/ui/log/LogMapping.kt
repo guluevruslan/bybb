@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.ui.log
 
 import androidx.compose.runtime.Composable
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.data.LastResult
 import io.github.guluevruslan.bybb.data.WorkoutItem
@@ -10,6 +11,7 @@ import io.github.guluevruslan.bybb.data.preparedSetValues
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.log_last_time
 import io.github.guluevruslan.bybb.ui.home.formatDate
+import io.github.guluevruslan.bybb.ui.workout.LocalWeightUnit
 import io.github.guluevruslan.bybb.ui.workout.setText
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
@@ -81,23 +83,33 @@ fun showWarmUpButton(sets: List<WorkoutSet>, draft: LogDraft): Boolean =
     draft.correction != null || draft.warmUp || sets.none { !it.warmUp }
 
 /** A fresh draft prepared by the rules of core for the next set of [item]. */
-fun preparedDraft(item: WorkoutItem, kind: SetKind): LogDraft = LogDraft(
+fun preparedDraft(
+    item: WorkoutItem,
+    kind: SetKind,
+    unit: WeightUnit = WeightUnit.KG,
+): LogDraft = LogDraft(
     itemId = item.id,
     kind = kind,
     weightStepGrams = item.weightStepGrams,
     values = item.preparedSetValues(kind),
     warmUp = false,
+    unit = unit,
 )
 
 /** Text of the previous result: its date and the working sets. */
 @Composable
-fun logLastText(kind: SetKind, last: LastResult?, today: LocalDate): String? {
+fun logLastText(
+    kind: SetKind,
+    last: LastResult?,
+    today: LocalDate,
+    unit: WeightUnit = LocalWeightUnit.current,
+): String? {
     if (last == null) return null
     val working = last.sets.filter { !it.warmUp }
     if (working.isEmpty()) return null
     val parts = mutableListOf<String>()
     for (set in working) {
-        parts += setText(kind, set.values)
+        parts += setText(kind, set.values, unit = unit)
     }
     val sets = parts.joinToString(", ")
     return stringResource(Res.string.log_last_time, formatDate(last.date, today), sets)

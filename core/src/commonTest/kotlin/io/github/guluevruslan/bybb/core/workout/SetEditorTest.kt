@@ -28,7 +28,6 @@ class SetEditorTest {
             assertEquals(preset, ExerciseSettings(60, preset).weightStepGrams)
         }
         assertNull(ExerciseSettings(60, null).weightStepGrams)
-        assertEquals(listOf(500, 1000, 1250, 2500, 5000), ExerciseSettings.PRESET_STEPS_GRAMS)
     }
 
     @Test
@@ -37,7 +36,7 @@ class SetEditorTest {
         assertFailsWith<IllegalArgumentException> { ExerciseSettings(601, 500) }
         assertFailsWith<IllegalArgumentException> { ExerciseSettings(60, 90) }
         assertFailsWith<IllegalArgumentException> { ExerciseSettings(60, 50_010) }
-        assertFailsWith<IllegalArgumentException> { ExerciseSettings(60, 125) }
+        assertFailsWith<IllegalArgumentException> { ExerciseSettings(60, 99) }
         assertFailsWith<IllegalArgumentException> { ExerciseSettings(60, 0) }
     }
 

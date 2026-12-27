@@ -1,9 +1,11 @@
 package io.github.guluevruslan.bybb.ui.body
 
+import io.github.guluevruslan.bybb.core.body.BodyInput
 import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.BodyPeriod
 import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.body.ChartScale
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -106,6 +108,37 @@ class BodyChartGeometryTest {
         assertEquals(day1, nearestChartDay(data, (d1 + d2) / 2f))
         assertEquals(day2, nearestChartDay(data, d2))
         assertNull(nearestChartDay(BodyChartData(emptyList(), emptyList(), emptyList(), ChartScale(0, 1, 1), null), 0.5f))
+    }
+
+    @Test
+    fun weightChartLabelsAreRoundPoundsNotKilograms() {
+        val records = listOf(
+            BodyRecord(BodyMetric.WEIGHT, day1, 68_000),
+            BodyRecord(BodyMetric.WEIGHT, day2, 68_400),
+            BodyRecord(BodyMetric.WEIGHT, day3, 68_600),
+        )
+        val pounds = assertNotNull(
+            bodyChartData(records, BodyMetric.WEIGHT, BodyPeriod.THREE_MONTHS, today, WeightUnit.LB),
+        )
+        // The axis is round pounds: 149 and 152 lb with one pound per step.
+        assertEquals(ChartScale(low = 67_585, high = 68_947, step = 454), pounds.scale)
+        assertEquals(
+            "149",
+            BodyInput.format(pounds.scale.low, BodyMetric.WEIGHT, WeightUnit.LB, ','),
+        )
+        assertEquals(
+            "152",
+            BodyInput.format(pounds.scale.high, BodyMetric.WEIGHT, WeightUnit.LB, ','),
+        )
+        // The same records in kilograms keep the round kilogram axis.
+        val kilograms = assertNotNull(
+            bodyChartData(records, BodyMetric.WEIGHT, BodyPeriod.THREE_MONTHS, today, WeightUnit.KG),
+        )
+        assertEquals(ChartScale(low = 68_000, high = 69_000, step = 500), kilograms.scale)
+        assertEquals(
+            "68",
+            BodyInput.format(kilograms.scale.low, BodyMetric.WEIGHT, WeightUnit.KG, ','),
+        )
     }
 
     @Test

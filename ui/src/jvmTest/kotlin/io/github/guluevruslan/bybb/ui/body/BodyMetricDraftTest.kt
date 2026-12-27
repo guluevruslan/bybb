@@ -1,8 +1,10 @@
 package io.github.guluevruslan.bybb.ui.body
 
+import io.github.guluevruslan.bybb.core.body.BodyInput
 import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.BodyPair
 import io.github.guluevruslan.bybb.core.body.BodyRecord
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -149,6 +151,34 @@ class BodyMetricDraftTest {
         assertFalse(bodyMeasureFieldError("29,5", BodyMetric.BICEPS_LEFT))
 
         assertEquals("", bodyMeasureSetText(draft, BodyMetric.BICEPS_LEFT, "x").values[BodyMetric.BICEPS_LEFT])
+    }
+
+    @Test
+    fun measureSheetInPoundsKeepsTheStoredGramsWhenUntouched() {
+        val draft = newBodyMeasureDraft(BodyMetric.WEIGHT, today, records, ',', WeightUnit.LB)
+        // 67,5 kg is shown as 148,8 lb.
+        assertEquals("148,8", draft.values[BodyMetric.WEIGHT])
+        assertEquals(67_500, draft.origin[BodyMetric.WEIGHT])
+        // The shown text parses to other grams; the untouched sheet keeps the stored ones.
+        assertEquals(67_495, BodyInput.parse("148,8", BodyMetric.WEIGHT, WeightUnit.LB))
+        assertEquals(
+            mapOf(BodyMetric.WEIGHT to 67_500),
+            bodyMeasureSaveValues(draft, WeightUnit.LB),
+        )
+
+        // One step is 0,1 lb; the change is saved as the exact grams of the new text.
+        val stepped = bodyMeasureStep(draft, BodyMetric.WEIGHT, 1, ',', WeightUnit.LB)
+        assertEquals("148,9", stepped.values[BodyMetric.WEIGHT])
+        assertEquals(67_540, bodyMeasureSaveValues(stepped, WeightUnit.LB)[BodyMetric.WEIGHT])
+
+        // Typing the shown text back keeps the stored grams again.
+        val back = bodyMeasureSetText(stepped, BodyMetric.WEIGHT, "148,8")
+        assertEquals(67_500, bodyMeasureSaveValues(back, WeightUnit.LB)[BodyMetric.WEIGHT])
+        // Percent ignores the unit.
+        val fatRecords = records + BodyRecord(BodyMetric.FAT, today, 250)
+        val fat = newBodyMeasureDraft(BodyMetric.FAT, today, fatRecords, ',', WeightUnit.LB)
+        assertEquals("25", fat.values[BodyMetric.FAT])
+        assertEquals(250, bodyMeasureSaveValues(fat, WeightUnit.LB)[BodyMetric.FAT])
     }
 
     @Test

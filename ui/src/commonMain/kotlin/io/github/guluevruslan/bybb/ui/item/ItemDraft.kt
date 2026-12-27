@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.ui.item
 
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.settings.AppSettings
@@ -27,6 +28,8 @@ data class ItemDraft(
     val prepSeconds: Int = AppSettings.DEFAULT_PREP_SECONDS,
     val minutes: Int = 30,
     val restBeforeOff: Int? = null,
+    val unit: WeightUnit = WeightUnit.KG,
+    val storedStepGrams: Int? = null,
 ) {
     fun restBy(direction: Int): ItemDraft {
         val next = when {
@@ -72,53 +75,57 @@ data class ItemDraft(
         minutes = (minutes + delta).coerceIn(MIN_MINUTES, MAX_MINUTES),
     )
 
-    fun withStep(grams: Int): ItemDraft = copy(stepGrams = grams, ownStep = null)
+    fun withStep(grams: Int): ItemDraft =
+        copy(stepGrams = grams, ownStep = null, storedStepGrams = null)
 
-    fun withOwnStep(text: String): ItemDraft = copy(ownStep = text)
+    fun withOwnStep(text: String): ItemDraft = copy(ownStep = text, storedStepGrams = null)
 
     val weightStepGrams: Int?
         get() {
             if (kind != ItemKind.WEIGHT) return null
+            storedStepGrams?.let { return it }
             val own = ownStep ?: return stepGrams
-            return parseOwnStep(own)
+            return parseOwnStep(own, unit)
         }
 
     val canSave: Boolean
         get() = kind != ItemKind.WEIGHT || weightStepGrams != null
 
     companion object {
-        val STEPS = AppSettings.WEIGHT_STEP_PRESETS
-
         private const val MAX_REST_SECONDS = AppSettings.MAX_REST_SECONDS
         private const val MIN_REST_SECONDS = AppSettings.MIN_REST_SECONDS
         private const val REST_STEP_SECONDS = 10
         private const val MAX_PREP_SECONDS = AppSettings.MAX_PREP_SECONDS
         private const val MIN_MINUTES = 5
         private const val MAX_MINUTES = 600
-        private const val MIN_STEP_GRAMS = AppSettings.MIN_WEIGHT_STEP_GRAMS
-        private const val MAX_STEP_GRAMS = AppSettings.MAX_WEIGHT_STEP_GRAMS
 
-        private fun parseOwnStep(text: String): Int? = parseWeightStepGrams(text)
+        private fun parseOwnStep(text: String, unit: WeightUnit): Int? =
+            parseWeightStepGrams(text, unit)
     }
 }
 
 /**
- * Parses a typed weight step in kilograms with an optional comma or dot and up to
- * two decimals. Returns grams within the allowed range, or null for invalid text.
+ * Parses a typed weight step in [unit] with an optional comma or dot and up to
+ * two decimals. Returns grams within the allowed range of the unit, or null.
  */
-fun parseWeightStepGrams(text: String): Int? {
+fun parseWeightStepGrams(text: String, unit: WeightUnit = WeightUnit.KG): Int? {
     val separator = text.indexOfFirst { it == ',' || it == '.' }
     val wholeText = if (separator < 0) text else text.substring(0, separator)
     val fractionText = if (separator < 0) "" else text.substring(separator + 1)
     if (separator >= 0 && fractionText.isEmpty()) return null
     if (fractionText.any { it !in '0'..'9' }) return null
-    if (wholeText.length !in 1..2 || wholeText.any { it !in '0'..'9' }) return null
+    if (wholeText.length !in 1..3 || wholeText.any { it !in '0'..'9' }) return null
     if (fractionText.length > 2) return null
     val whole = wholeText.toInt()
-    val fraction = if (fractionText.isEmpty()) 0 else fractionText.padEnd(3, '0').toInt()
-    val grams = whole * 1000 + fraction
-    return if (grams in AppSettings.MIN_WEIGHT_STEP_GRAMS..AppSettings.MAX_WEIGHT_STEP_GRAMS) {
-        grams
+    val fraction = if (fractionText.isEmpty()) 0 else fractionText.padEnd(2, '0').toInt()
+    val hundredths = whole.toLong() * 100L + fraction
+    if (hundredths !in unit.minOwnStepHundredths..unit.maxOwnStepHundredths) return null
+    val grams = unit.hundredthsToGrams(hundredths)
+    return if (
+        grams in AppSettings.MIN_WEIGHT_STEP_GRAMS.toLong()..
+            AppSettings.MAX_WEIGHT_STEP_GRAMS.toLong()
+    ) {
+        grams.toInt()
     } else {
         null
     }

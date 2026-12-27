@@ -717,8 +717,11 @@ class BybbAppTest {
             clock.settle(scene)
             val feedback = scene.nodeByText("Обратная связь")
             clock.click(scene, feedback.center().x, feedback.center().y)
-            repeat(3) { clock.render(scene) }
-            assertTrue(clock.renderSameTime(scene).hasMessageBar(), "Not ready message is not shown")
+            clock.settle(scene)
+            val write = scene.nodeByText("Написать письмо", prefix = true)
+            clock.click(scene, write.center().x, write.center().y)
+            clock.settle(scene)
+            assertTrue(clock.renderSameTime(scene).hasMessageBar(), "Message is not shown")
             saveStableScreenshot("app-message-ru.png") { clock.renderSameTime(scene) }
         } finally {
             scene.closeFrames()

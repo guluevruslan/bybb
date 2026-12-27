@@ -41,6 +41,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.reps_word
 import io.github.guluevruslan.bybb.ui.generated.resources.result_reps
 import io.github.guluevruslan.bybb.ui.home.formatDate
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import io.github.guluevruslan.bybb.ui.workout.LocalWeightUnit
+import io.github.guluevruslan.bybb.ui.workout.weightUnitLabel
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -232,10 +234,12 @@ private fun BestSetChart(
 @Composable
 private fun bestSetText(kind: SetKind, values: SetValues): String {
     val separator = stringResource(Res.string.decimal_separator).first()
+    val unit = LocalWeightUnit.current
     return when (kind) {
         SetKind.WEIGHT_REPS -> stringResource(
             Res.string.card_best_set_weight_reps,
-            Format.weight(values.weightGrams ?: 0, separator),
+            Format.weight(values.weightGrams ?: 0, separator, unit),
+            weightUnitLabel(unit),
             values.reps ?: 0,
         )
         SetKind.REPS -> {
@@ -254,10 +258,12 @@ private fun bestSetText(kind: SetKind, values: SetValues): String {
 @Composable
 private fun bestValueText(kind: SetKind, values: SetValues): String {
     val separator = stringResource(Res.string.decimal_separator).first()
+    val unit = LocalWeightUnit.current
     return when (kind) {
         SetKind.WEIGHT_REPS -> stringResource(
             Res.string.card_best_set_weight,
-            Format.weight(values.weightGrams ?: 0, separator),
+            Format.weight(values.weightGrams ?: 0, separator, unit),
+            weightUnitLabel(unit),
         )
         SetKind.REPS -> {
             val reps = values.reps ?: 0

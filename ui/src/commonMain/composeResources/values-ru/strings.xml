@@ -106,17 +106,21 @@
     <string name="minutes_less">Меньше на 5 минут</string>
     <string name="minutes_more">Больше на 5 минут</string>
     <string name="minutes_hint">Это план. Когда занятие закончится, запишется, сколько вышло на самом деле.</string>
-    <string name="weight_step_label">Шаг веса, кг</string>
+    <string name="weight_step_label">Шаг веса, %1$s</string>
     <string name="step_own">Свой</string>
-    <string name="step_own_description">Свой шаг веса в килограммах</string>
+    <string name="step_own_description">Свой шаг веса в %1$s</string>
     <string name="step_own_placeholder">1,5</string>
-    <string name="step_own_hint">От 0,1 до 50 кг</string>
+    <string name="step_own_hint">От %1$s до %2$s %3$s</string>
+    <string name="weight_unit_kg">кг</string>
+    <string name="weight_unit_lb">lb</string>
+    <string name="weight_unit_kg_long">килограммах</string>
+    <string name="weight_unit_lb_long">lb</string>
     <string name="how_to">Как делать</string>
     <string name="decimal_separator">,</string>
     <string name="item_rest">Отдых %1$s</string>
-    <string name="item_rest_step">Отдых %1$s, шаг %2$s кг</string>
+    <string name="item_rest_step">Отдых %1$s, шаг %2$s %3$s</string>
     <string name="item_no_rest">Без таймера отдыха</string>
-    <string name="item_no_rest_step">Без таймера отдыха, шаг %1$s кг</string>
+    <string name="item_no_rest_step">Без таймера отдыха, шаг %1$s %2$s</string>
     <plurals name="minutes_count">
         <item quantity="one">%1$d минута</item>
         <item quantity="few">%1$d минуты</item>
@@ -306,7 +310,7 @@
     <string name="cancel_workout_question">Отменить тренировку?</string>
     <string name="cancel_workout_note">Все записанные подходы этой тренировки удалятся. Чтобы сохранить их, завершите тренировку.</string>
     <string name="cancel_workout_confirm">Удалить подходы и выйти</string>
-    <string name="log_weight">Вес, кг</string>
+    <string name="log_weight">Вес, %1$s</string>
     <string name="log_distance">Дистанция, м</string>
     <string name="log_reps">Повторы</string>
     <string name="log_time">Время</string>
@@ -330,8 +334,8 @@
     <string name="card_note_add">Добавить заметку</string>
     <string name="card_note_placeholder">Например, локти ближе к корпусу</string>
     <string name="card_best_set">Лучший подход</string>
-    <string name="card_best_set_weight_reps">%1$s кг × %2$d</string>
-    <string name="card_best_set_weight">%1$s кг</string>
+    <string name="card_best_set_weight_reps">%1$s %2$s × %3$d</string>
+    <string name="card_best_set_weight">%1$s %2$s</string>
     <string name="card_best_set_chart_description">Лучший подход: с %1$s (%2$s) до %3$s (%4$s)</string>
     <string name="log_finish">Закончить упражнение</string>
     <string name="log_last_time">Прошлый раз, %1$s: %2$s</string>
@@ -392,7 +396,7 @@
         <item quantity="other">%1$d подхода</item>
     </plurals>
     <string name="summary_finished">%1$s, тренировка завершена</string>
-    <string name="summary_kg_lifted">кг поднято</string>
+    <string name="summary_kg_lifted">%1$s поднято</string>
     <plurals name="summary_sets">
         <item quantity="one">подход</item>
         <item quantity="few">подхода</item>
@@ -413,7 +417,7 @@
     </plurals>
     <string name="summary_records">Новые рекорды</string>
     <string name="summary_record">%1$s: %2$s, было %3$s</string>
-    <string name="summary_record_weight">%1$s&#160;кг</string>
+    <string name="summary_record_weight">%1$s&#160;%2$s</string>
     <string name="summary_done_section">Что сделано</string>
     <string name="summary_note_placeholder">Как прошла тренировка</string>
     <string name="summary_done">Готово</string>
@@ -484,7 +488,7 @@
     <string name="settings_weight_step">Шаг веса</string>
     <string name="settings_prep">Подготовка перед таймером</string>
     <string name="settings_default_title">По умолчанию</string>
-    <string name="settings_step_value">%1$s кг</string>
+    <string name="settings_step_value">%1$s %2$s</string>
     <string name="settings_extend_note">Столько прибавит жёлтая кнопка во время отдыха. Одно значение для всех упражнений.</string>
     <string name="settings_extend_own_hint">От 1 до 300 секунд</string>
     <string name="settings_extend_own_description">Своё время прибавки в секундах</string>
@@ -494,6 +498,9 @@
     <string name="settings_notifications_on">Включены</string>
     <string name="settings_notifications_off">Выключены</string>
     <string name="settings_language">Язык</string>
+    <string name="settings_weight_unit">Единицы веса</string>
+    <string name="settings_weight_unit_kg">Килограммы</string>
+    <string name="settings_weight_unit_lb">Фунты</string>
     <string name="settings_theme">Тема</string>
     <string name="settings_language_system">Как в телефоне</string>
     <string name="settings_language_ru">Русский</string>
@@ -530,7 +537,7 @@
     <string name="body_girth">Обхваты</string>
     <string name="body_record">Записать</string>
     <string name="body_record_description">Записать: %1$s</string>
-    <string name="body_empty_composition">По желанию: процент жира и воды, мышцы в килограммах.</string>
+    <string name="body_empty_composition">По желанию: процент жира и воды, мышцы в %1$s.</string>
     <string name="body_empty_girth">По желанию: шея, плечи, грудь, талия, бёдра, руки и ноги.</string>
     <string name="body_metric_weight">Вес</string>
     <string name="body_metric_fat">Жир</string>
@@ -760,6 +767,9 @@
     <string name="info_pace_normal_text">0,5&#160;кг в неделю, около 550&#160;ккал в день.</string>
     <string name="info_pace_fast_title">Быстрый</string>
     <string name="info_pace_fast_text">0,75&#160;кг в неделю, около 825&#160;ккал в день. Такой темп труднее выдержать.</string>
+    <string name="info_pace_slow_text_lb">0,55&#160;lb в неделю, около 275&#160;ккал в день.</string>
+    <string name="info_pace_normal_text_lb">1,1&#160;lb в неделю, около 550&#160;ккал в день.</string>
+    <string name="info_pace_fast_text_lb">1,65&#160;lb в неделю, около 825&#160;ккал в день. Такой темп труднее выдержать.</string>
     <string name="info_pace_closing">Если желаемый вес равен текущему, темп ни на что не влияет. Ниже расхода в покое норма не опускается, тогда вес будет меняться медленнее.</string>
     <string name="info_dish_yield_title">Сколько получилось</string>
     <string name="info_dish_yield_intro">При готовке меняется в основном вода: мясо её теряет, крупа набирает. В воде нет калорий, поэтому во всём блюде их почти столько же, сколько в сырых продуктах.</string>
@@ -938,4 +948,27 @@
     <string name="notify_times_comma">%1$s, в %2$s</string>
     <string name="notify_interval_less">%1$s: на 15 минут меньше</string>
     <string name="notify_interval_more">%1$s: на 15 минут больше</string>
+    <string name="feedback_intro">Нашли ошибку или есть идея? Напишите, мы читаем все письма.</string>
+    <string name="feedback_write">Написать письмо</string>
+    <string name="feedback_write_sub">Откроется ваша почта</string>
+    <string name="feedback_github">Сообщить на GitHub</string>
+    <string name="feedback_github_sub">Нужен аккаунт, сообщение увидят все</string>
+    <string name="feedback_what">Что будет в письме</string>
+    <string name="feedback_version">Версия приложения</string>
+    <string name="feedback_phone">Телефон</string>
+    <string name="feedback_android">Android</string>
+    <string name="feedback_note">Эти строки уже будут в тексте, их можно стереть. Ваши записи не отправляются.</string>
+    <string name="feedback_address">Адрес</string>
+    <string name="feedback_copy">Копировать адрес</string>
+    <string name="feedback_copied">Адрес скопирован</string>
+    <string name="feedback_no_mail">Почта не найдена. Адрес можно скопировать ниже.</string>
+    <string name="feedback_link_failed">Не получилось открыть ссылку</string>
+    <string name="settings_lock">Блокировка</string>
+    <string name="settings_lock_off">Выключена</string>
+    <string name="settings_lock_every">При каждом входе</string>
+    <string name="settings_lock_after_5">Через 5 минут после выхода</string>
+    <string name="settings_lock_note">Откроется отпечатком, лицом или кодом телефона.</string>
+    <string name="settings_lock_no_screen_lock">Сначала включите блокировку экрана в настройках телефона</string>
+    <string name="lock_message">Дневник закрыт. Откройте его отпечатком, лицом или кодом телефона.</string>
+    <string name="lock_open">Открыть</string>
 </resources>

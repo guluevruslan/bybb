@@ -31,6 +31,7 @@ import io.github.guluevruslan.bybb.core.body.BodyPeriod
 import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.body.latest
 import io.github.guluevruslan.bybb.core.body.pairOf
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.ChoiceChip
@@ -76,12 +77,13 @@ fun BodyMetricScreen(
     onAdd: () -> Unit,
     onEdit: (BodyMetric, LocalDate) -> Unit,
     modifier: Modifier = Modifier,
+    unit: WeightUnit = WeightUnit.KG,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     val target = bodyPageTargetMetric(metric)
     val pair = pairOf(target)
-    val unit = unitText(target.unit)
+    val unitLabel = unitText(target.unit, unit)
     val title = metricName(target)
     val latestDay = bodyMetricLatestDay(records, target)
     val value = if (pair != null) {
@@ -90,10 +92,11 @@ fun BodyMetricScreen(
             records.latest(pair.left)?.value,
             pair,
             decimalSeparator,
+            unit,
         )
     } else {
         records.latest(target)?.value
-            ?.let { BodyInput.format(it, target, decimalSeparator) }
+            ?.let { BodyInput.format(it, target, unit, decimalSeparator) }
             ?: "–"
     }
     val subtitle = if (latestDay == null) {
@@ -110,8 +113,8 @@ fun BodyMetricScreen(
                 val changeText = if (change == 0) {
                     stringResource(Res.string.body_no_changes)
                 } else {
-                    signedChangeText(change, target, decimalSeparator)
-                        ?.let { "$it $unit" }
+                    signedChangeText(change, target, decimalSeparator, unit)
+                        ?.let { "$it $unitLabel" }
                         .orEmpty()
                 }
                 stringResource(
@@ -123,8 +126,8 @@ fun BodyMetricScreen(
             }
         }
     }
-    val chart = bodyChartData(records, target, period, today)
-    val rows = metricRows(records, target, pair, today, decimalSeparator)
+    val chart = bodyChartData(records, target, period, today, unit)
+    val rows = metricRows(records, target, pair, today, decimalSeparator, unit)
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -178,7 +181,7 @@ fun BodyMetricScreen(
                                 color = colors.text,
                             )
                             Text(
-                                text = unit,
+                                text = unitLabel,
                                 modifier = Modifier
                                     .alignByBaseline()
                                     .padding(start = 8.dp),
@@ -223,6 +226,7 @@ fun BodyMetricScreen(
                             today = today,
                             decimalSeparator = decimalSeparator,
                             onSelect = onSelectDay,
+                            unit = unit,
                         )
                     }
                     Text(
@@ -279,9 +283,11 @@ private fun metricRows(
     pair: BodyPair?,
     today: LocalDate,
     decimalSeparator: Char,
+    unit: WeightUnit,
 ): List<MetricRowData> {
     val metrics = pair?.let { listOf(it.right, it.left) } ?: listOf(target)
     val legend = pair?.let { bodyPairLegendLabels(it) }
+    val unitLabel = unitText(target.unit, unit)
     val entries = buildList {
         metrics.forEach { metric ->
             records.forEach { record ->
@@ -305,8 +311,8 @@ private fun metricRows(
                 day = record.day,
                 title = bodyRelativeDate(record.day, today),
                 subtitle = subtitle,
-                value = "${BodyInput.format(record.value, metric, decimalSeparator)} " +
-                    unitText(metric.unit),
+                value = "${BodyInput.format(record.value, metric, unit, decimalSeparator)} " +
+                    unitLabel,
             )
         }
 }

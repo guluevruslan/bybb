@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.Catalog
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.food.PeriodKind
@@ -148,6 +149,9 @@ class SettingsAppTest {
 
         override suspend fun setLanguage(language: LanguageChoice) =
             record("language:${language.name}") { it }
+
+        override suspend fun setWeightUnit(unit: WeightUnit) =
+            record("unit:${unit.name}") { it.copy(weightUnit = unit) }
 
         override suspend fun setNotifyWorkouts(on: Boolean) =
             recordNotification("notify_workouts:$on") { it.copy(workouts = on) }
@@ -1158,7 +1162,7 @@ class SettingsAppTest {
             assertTrue(h.scene.nodes().any { it.text() == "Уведомления Выключены" })
             assertTrue(h.scene.nodes().any { it.text() == "Язык English" })
             assertTrue(h.scene.nodes().any { it.text() == "Тема Тёмная" })
-            assertTrue(h.scene.nodes().none { it.text().contains("Блокировка") })
+            assertTrue(h.scene.nodes().any { it.text() == "Блокировка Выключена" })
 
             h.clock.render(h.scene)
             h.clickRow("Уведомления")
@@ -1783,7 +1787,7 @@ class SettingsAppTest {
             assertEquals(AppScreen.Settings, food.screen)
             h.clickText("Меню")
             h.settle()
-            h.clickRow("Питание Дневник")
+            h.clickRow("Питание ")
             h.settle()
             assertEquals(AppScreen.Food, food.screen)
             h.waitUntil { h.scene.hasText("Вчера") }

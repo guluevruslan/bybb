@@ -29,8 +29,7 @@ data class ExerciseSettings(
         const val MAX_REST_SECONDS = 600
         const val MIN_STEP_GRAMS = 100
         const val MAX_STEP_GRAMS = 50_000
-        const val STEP_GRANULARITY_GRAMS = 10
-        val PRESET_STEPS_GRAMS: List<Int> = listOf(500, 1000, 1250, 2500, 5000)
+        const val STEP_GRANULARITY_GRAMS = 1
     }
 }
 

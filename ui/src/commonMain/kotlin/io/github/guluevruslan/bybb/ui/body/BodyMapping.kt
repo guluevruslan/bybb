@@ -12,6 +12,7 @@ import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.body.age
 import io.github.guluevruslan.bybb.core.body.change
 import io.github.guluevruslan.bybb.core.body.latest
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.body_add
 import io.github.guluevruslan.bybb.ui.generated.resources.body_age_years
@@ -61,13 +62,13 @@ import io.github.guluevruslan.bybb.ui.generated.resources.body_sex_male
 import io.github.guluevruslan.bybb.ui.generated.resources.body_sex_optional
 import io.github.guluevruslan.bybb.ui.generated.resources.body_yesterday
 import io.github.guluevruslan.bybb.ui.generated.resources.body_unit_cm
-import io.github.guluevruslan.bybb.ui.generated.resources.body_unit_kg
 import io.github.guluevruslan.bybb.ui.generated.resources.body_unit_percent
 import io.github.guluevruslan.bybb.ui.generated.resources.body_weight
 import io.github.guluevruslan.bybb.ui.generated.resources.date_day_month_year
 import io.github.guluevruslan.bybb.ui.generated.resources.months
 import io.github.guluevruslan.bybb.ui.generated.resources.status_today
 import io.github.guluevruslan.bybb.ui.home.formatDate
+import io.github.guluevruslan.bybb.ui.workout.weightUnitLabel
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
@@ -112,15 +113,24 @@ private val GirthSingles = listOf(
 )
 
 /** The value text of [metric] in its unit, without the unit itself. */
-fun metricValueText(value: Int, metric: BodyMetric, decimalSeparator: Char): String =
-    BodyInput.format(value, metric, decimalSeparator)
+fun metricValueText(
+    value: Int,
+    metric: BodyMetric,
+    decimalSeparator: Char,
+    unit: WeightUnit = WeightUnit.KG,
+): String = BodyInput.format(value, metric, unit, decimalSeparator)
 
-/** The change with a sign, or null when there is no change to show. */
-fun signedChangeText(change: Int?, metric: BodyMetric, decimalSeparator: Char): String? {
+/** The change with a sign, converted from the exact difference in grams. */
+fun signedChangeText(
+    change: Int?,
+    metric: BodyMetric,
+    decimalSeparator: Char,
+    unit: WeightUnit = WeightUnit.KG,
+): String? {
     if (change == null || change == 0) return null
     val sign = if (change > 0) "+" else "\u2212"
     val magnitude = if (change < 0) -change.toLong() else change.toLong()
-    val text = BodyInput.format(magnitude.toInt(), metric, decimalSeparator)
+    val text = BodyInput.format(magnitude.toInt(), metric, unit, decimalSeparator)
     return sign + text
 }
 
@@ -130,9 +140,10 @@ fun pairValueText(
     left: Int?,
     pair: BodyPair,
     decimalSeparator: Char,
+    unit: WeightUnit = WeightUnit.KG,
 ): String {
-    val rightText = right?.let { BodyInput.format(it, pair.right, decimalSeparator) } ?: "–"
-    val leftText = left?.let { BodyInput.format(it, pair.left, decimalSeparator) } ?: "–"
+    val rightText = right?.let { BodyInput.format(it, pair.right, unit, decimalSeparator) } ?: "–"
+    val leftText = left?.let { BodyInput.format(it, pair.left, unit, decimalSeparator) } ?: "–"
     return "$rightText / $leftText"
 }
 
@@ -183,6 +194,7 @@ fun bodyState(
     records: List<BodyRecord>,
     today: LocalDate,
     decimalSeparator: Char,
+    unit: WeightUnit = WeightUnit.KG,
 ): BodyState {
     val setText = stringResource(Res.string.body_set)
     val sexRow = BodyRow(
@@ -204,14 +216,14 @@ fun bodyState(
         } ?: setText,
         link = profile.heightMillimetres == null,
     )
-    val weightRow = weightRow(records, today, decimalSeparator)
+    val weightRow = weightRow(records, today, decimalSeparator, unit)
     val composition = listOfNotNull(
-        metricRow(BodyMetric.FAT, records, today, decimalSeparator),
-        metricRow(BodyMetric.WATER, records, today, decimalSeparator),
-        metricRow(BodyMetric.MUSCLE, records, today, decimalSeparator),
+        metricRow(BodyMetric.FAT, records, today, decimalSeparator, unit),
+        metricRow(BodyMetric.WATER, records, today, decimalSeparator, unit),
+        metricRow(BodyMetric.MUSCLE, records, today, decimalSeparator, unit),
     )
-    val girth = GirthSingles.mapNotNull { metricRow(it, records, today, decimalSeparator) } +
-        BodyPair.entries.mapNotNull { pairRow(it, records, today, decimalSeparator) }
+    val girth = GirthSingles.mapNotNull { metricRow(it, records, today, decimalSeparator, unit) } +
+        BodyPair.entries.mapNotNull { pairRow(it, records, today, decimalSeparator, unit) }
     val girthRecords = records.any { it.metric.part == BodyPart.GIRTH }
     return BodyState(
         sex = sexRow,
@@ -254,9 +266,10 @@ private fun weightRow(
     records: List<BodyRecord>,
     today: LocalDate,
     decimalSeparator: Char,
+    weightUnit: WeightUnit,
 ): BodyRow {
     val last = records.latest(BodyMetric.WEIGHT)
-    val unit = stringResource(Res.string.body_unit_kg)
+    val unit = unitText(BodyUnit.KILOGRAM, weightUnit)
     return if (last == null) {
         BodyRow(
             kind = BodyRowKind.WEIGHT,
@@ -271,6 +284,7 @@ private fun weightRow(
             records.change(BodyMetric.WEIGHT),
             BodyMetric.WEIGHT,
             decimalSeparator,
+            weightUnit,
         )
         val sub = if (changeText == null) {
             formatDate(last.day, today)
@@ -282,7 +296,7 @@ private fun weightRow(
             metric = BodyMetric.WEIGHT,
             title = stringResource(Res.string.body_weight),
             subtitle = sub,
-            value = "${metricValueText(last.value, BodyMetric.WEIGHT, decimalSeparator)} $unit",
+            value = "${metricValueText(last.value, BodyMetric.WEIGHT, decimalSeparator, weightUnit)} $unit",
             link = false,
         )
     }
@@ -294,22 +308,23 @@ private fun metricRow(
     records: List<BodyRecord>,
     today: LocalDate,
     decimalSeparator: Char,
+    weightUnit: WeightUnit,
 ): BodyRow? {
     val last = records.latest(metric) ?: return null
-    val changeText = signedChangeText(records.change(metric), metric, decimalSeparator)
+    val changeText = signedChangeText(records.change(metric), metric, decimalSeparator, weightUnit)
     val date = formatDate(last.day, today)
     val sub = if (changeText == null) {
         date
     } else {
         stringResource(Res.string.body_metric_sub, date, changeText)
     }
-    val unit = unitText(metric.unit)
+    val unit = unitText(metric.unit, weightUnit)
     return BodyRow(
         kind = BodyRowKind.METRIC,
         metric = metric,
         title = metricName(metric),
         subtitle = sub,
-        value = "${metricValueText(last.value, metric, decimalSeparator)} $unit",
+        value = "${metricValueText(last.value, metric, decimalSeparator, weightUnit)} $unit",
         link = false,
     )
 }
@@ -320,12 +335,13 @@ private fun pairRow(
     records: List<BodyRecord>,
     today: LocalDate,
     decimalSeparator: Char,
+    weightUnit: WeightUnit,
 ): BodyRow? {
     val right = records.latest(pair.right)
     val left = records.latest(pair.left)
     val last = listOfNotNull(right, left).maxByOrNull { it.day } ?: return null
-    val unit = unitText(pair.right.unit)
-    val value = pairValueText(right?.value, left?.value, pair, decimalSeparator)
+    val unit = unitText(pair.right.unit, weightUnit)
+    val value = pairValueText(right?.value, left?.value, pair, decimalSeparator, weightUnit)
     return BodyRow(
         kind = BodyRowKind.METRIC,
         metric = pair.right,
@@ -372,8 +388,8 @@ internal fun entryMetricName(metric: BodyMetric): String = when (metric) {
 }
 
 @Composable
-internal fun unitText(unit: BodyUnit): String = when (unit) {
-    BodyUnit.KILOGRAM -> stringResource(Res.string.body_unit_kg)
+internal fun unitText(unit: BodyUnit, weightUnit: WeightUnit = WeightUnit.KG): String = when (unit) {
+    BodyUnit.KILOGRAM -> weightUnitLabel(weightUnit)
     BodyUnit.PERCENT -> stringResource(Res.string.body_unit_percent)
     BodyUnit.CENTIMETRE -> stringResource(Res.string.body_unit_cm)
 }

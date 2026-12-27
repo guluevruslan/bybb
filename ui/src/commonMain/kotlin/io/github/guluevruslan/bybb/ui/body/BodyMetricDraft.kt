@@ -9,6 +9,7 @@ import io.github.guluevruslan.bybb.core.body.before
 import io.github.guluevruslan.bybb.core.body.latest
 import io.github.guluevruslan.bybb.core.body.pairOf
 import io.github.guluevruslan.bybb.core.body.within
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import kotlinx.datetime.LocalDate
 
@@ -54,6 +55,8 @@ fun bodyMetricPeriodChange(
 /**
  * The draft of the measurement sheet: a new measurement of one metric or of a
  * pair ([editing] = false), or the correction of one record ([editing] = true).
+ * [opened] keeps the texts shown when the sheet opened and [origin] the stored
+ * grams behind them, so an untouched value is not rewritten.
  */
 data class BodyMeasureDraft(
     val metric: BodyMetric,
@@ -64,6 +67,8 @@ data class BodyMeasureDraft(
     val saved: Map<BodyMetric, Int> = emptyMap(),
     val calendarOpen: Boolean = false,
     val calendarMonth: YearMonth? = null,
+    val opened: Map<BodyMetric, String> = emptyMap(),
+    val origin: Map<BodyMetric, Int> = emptyMap(),
 )
 
 /** The pair of a new measurement, or null for a single metric and for corrections. */
@@ -83,15 +88,6 @@ fun bodyMeasurePrefillValue(
     ?: records.before(metric, day)?.value
     ?: records.latest(metric)?.value
 
-private fun prefillText(
-    records: List<BodyRecord>,
-    metric: BodyMetric,
-    day: LocalDate,
-    decimalSeparator: Char,
-): String = bodyMeasurePrefillValue(records, metric, day)
-    ?.let { BodyInput.format(it, metric, decimalSeparator) }
-    .orEmpty()
-
 private fun savedOn(
     records: List<BodyRecord>,
     metrics: List<BodyMetric>,
@@ -106,16 +102,33 @@ fun newBodyMeasureDraft(
     today: LocalDate,
     records: List<BodyRecord>,
     decimalSeparator: Char,
+    unit: WeightUnit = WeightUnit.KG,
 ): BodyMeasureDraft {
     val target = bodyPageTargetMetric(metric)
     val pair = pairOf(target)
     val metrics = pair?.let { listOf(it.right, it.left) } ?: listOf(target)
+    val values = mutableMapOf<BodyMetric, String>()
+    val opened = mutableMapOf<BodyMetric, String>()
+    val origin = mutableMapOf<BodyMetric, Int>()
+    metrics.forEach { item ->
+        val value = bodyMeasurePrefillValue(records, item, today)
+        if (value != null) {
+            val text = BodyInput.format(value, item, unit, decimalSeparator)
+            values[item] = text
+            opened[item] = text
+            origin[item] = value
+        } else {
+            values[item] = ""
+        }
+    }
     return BodyMeasureDraft(
         metric = target,
         editing = false,
         day = today,
-        values = metrics.associateWith { prefillText(records, it, today, decimalSeparator) },
+        values = values,
         saved = savedOn(records, metrics, today),
+        opened = opened,
+        origin = origin,
     )
 }
 
@@ -125,16 +138,19 @@ fun newBodyMeasureEdit(
     day: LocalDate,
     records: List<BodyRecord>,
     decimalSeparator: Char,
+    unit: WeightUnit = WeightUnit.KG,
 ): BodyMeasureDraft {
     val stored = records.firstOrNull { it.metric == metric && it.day == day }?.value
-    val text = stored?.let { BodyInput.format(it, metric, decimalSeparator) }
-        ?: prefillText(records, metric, day, decimalSeparator)
+    val value = stored ?: bodyMeasurePrefillValue(records, metric, day)
+    val text = value?.let { BodyInput.format(it, metric, unit, decimalSeparator) }.orEmpty()
     return BodyMeasureDraft(
         metric = metric,
         editing = true,
         day = day,
         values = if (text.isEmpty()) emptyMap() else mapOf(metric to text),
         saved = if (stored != null) mapOf(metric to stored) else emptyMap(),
+        opened = if (text.isEmpty()) emptyMap() else mapOf(metric to text),
+        origin = if (value == null) emptyMap() else mapOf(metric to value),
     )
 }
 
@@ -147,19 +163,32 @@ fun changeBodyMeasureDay(
     day: LocalDate,
     records: List<BodyRecord>,
     decimalSeparator: Char,
+    unit: WeightUnit = WeightUnit.KG,
 ): BodyMeasureDraft {
     val metrics = draft.metrics
     val values = mutableMapOf<BodyMetric, String>()
+    val opened = mutableMapOf<BodyMetric, String>()
+    val origin = mutableMapOf<BodyMetric, Int>()
     metrics.forEach { metric ->
         if (metric in draft.touched) {
             values[metric] = draft.values[metric].orEmpty()
         } else {
-            values[metric] = prefillText(records, metric, day, decimalSeparator)
+            val value = bodyMeasurePrefillValue(records, metric, day)
+            if (value != null) {
+                val text = BodyInput.format(value, metric, unit, decimalSeparator)
+                values[metric] = text
+                opened[metric] = text
+                origin[metric] = value
+            } else {
+                values[metric] = ""
+            }
         }
     }
     return draft.copy(
         day = day,
         values = values,
+        opened = opened,
+        origin = origin,
         saved = savedOn(records, metrics, day),
         calendarOpen = false,
     )
@@ -181,11 +210,12 @@ fun bodyMeasureStep(
     metric: BodyMetric,
     direction: Int,
     decimalSeparator: Char,
+    unit: WeightUnit = WeightUnit.KG,
 ): BodyMeasureDraft {
-    val current = BodyInput.parse(draft.values[metric].orEmpty(), metric)
-    val next = BodyInput.stepped(current, metric, direction)
+    val current = BodyInput.parse(draft.values[metric].orEmpty(), metric, unit)
+    val next = BodyInput.stepped(current, metric, unit, direction)
     return draft.copy(
-        values = draft.values + (metric to BodyInput.format(next, metric, decimalSeparator)),
+        values = draft.values + (metric to BodyInput.format(next, metric, unit, decimalSeparator)),
         touched = draft.touched + metric,
     )
 }
@@ -198,19 +228,34 @@ fun bodyMeasureFilledTexts(draft: BodyMeasureDraft): Map<BodyMetric, String> =
     }.toMap()
 
 /** Whether a non-empty text is not a value inside the range of [metric]. */
-fun bodyMeasureFieldError(text: String, metric: BodyMetric): Boolean {
+fun bodyMeasureFieldError(
+    text: String,
+    metric: BodyMetric,
+    unit: WeightUnit = WeightUnit.KG,
+): Boolean {
     if (text.isEmpty()) return false
-    val value = BodyInput.parse(text, metric) ?: return true
+    val value = BodyInput.parse(text, metric, unit) ?: return true
     return !BodyInput.inRange(metric, value)
 }
 
-fun bodyMeasureHasErrors(draft: BodyMeasureDraft): Boolean =
-    bodyMeasureFilledTexts(draft).any { (metric, text) -> bodyMeasureFieldError(text, metric) }
+fun bodyMeasureHasErrors(draft: BodyMeasureDraft, unit: WeightUnit = WeightUnit.KG): Boolean =
+    bodyMeasureFilledTexts(draft).any { (metric, text) -> bodyMeasureFieldError(text, metric, unit) }
 
-/** Only the filled valid rows, parsed into the smallest unit of each metric. */
-fun bodyMeasureSaveValues(draft: BodyMeasureDraft): Map<BodyMetric, Int> =
+/**
+ * Only the filled valid rows, parsed into the smallest unit of each metric.
+ * A text that still matches what was shown at the opening keeps its stored grams.
+ */
+fun bodyMeasureSaveValues(
+    draft: BodyMeasureDraft,
+    unit: WeightUnit = WeightUnit.KG,
+): Map<BodyMetric, Int> =
     bodyMeasureFilledTexts(draft).mapNotNull { (metric, text) ->
-        BodyInput.parse(text, metric)?.let { metric to it }
+        val stored = draft.origin[metric]
+        if (stored != null && draft.opened[metric] == text) {
+            metric to stored
+        } else {
+            BodyInput.parse(text, metric, unit)?.let { metric to it }
+        }
     }.toMap()
 
 /** Days that have a record of the metric or pair of [draft]. */

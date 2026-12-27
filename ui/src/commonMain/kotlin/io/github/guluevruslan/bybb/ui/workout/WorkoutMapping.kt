@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.format.Format
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.settings.AppSettings
@@ -38,11 +39,15 @@ import kotlin.time.Instant
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-fun WorkoutItem.toItemDraft(library: ExerciseLibrary, decimalSeparator: Char): ItemDraft? {
+fun WorkoutItem.toItemDraft(
+    library: ExerciseLibrary,
+    decimalSeparator: Char,
+    unit: WeightUnit = WeightUnit.KG,
+): ItemDraft? {
     val entry = library.byId(exerciseId) ?: return null
     val kind = itemKind(entry.section, entry.kind)
     val step = weightStepGrams ?: AppSettings.DEFAULT_WEIGHT_STEP_GRAMS
-    val (stepGrams, ownStep) = stepFields(step, decimalSeparator)
+    val (stepGrams, ownStep) = stepFields(step, decimalSeparator, unit)
     return ItemDraft(
         exerciseId = exerciseId,
         kind = kind,
@@ -51,6 +56,7 @@ fun WorkoutItem.toItemDraft(library: ExerciseLibrary, decimalSeparator: Char): I
         ownStep = ownStep,
         prepSeconds = prepSeconds ?: AppSettings.DEFAULT_PREP_SECONDS,
         minutes = plannedMinutes ?: 30,
+        unit = unit,
     )
 }
 

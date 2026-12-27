@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">bybb</string>
+    <string name="lock_prompt_title">Блокировка</string>
     <string name="decimal_separator">,</string>
     <string name="channel_group_workouts">Тренировки</string>
     <string name="channel_group_intakes">БАДы и витамины</string>
@@ -28,7 +29,9 @@
     <string name="notification_rest_over">Отдых закончился</string>
     <string name="notification_timer_goal_reached">Цель %1$s достигнута</string>
     <string name="notification_activity_plan_done">План %1$s выполнен</string>
-    <string name="notification_weight_unit">%1$s кг</string>
+    <string name="notification_weight_unit">%1$s %2$s</string>
+    <string name="weight_unit_kg">кг</string>
+    <string name="weight_unit_lb">lb</string>
     <string name="notification_set_weight_reps">%1$s, %2$s × %3$d</string>
     <string name="notification_set_simple">%1$s, %2$s</string>
     <string name="notification_set_distance_time">%1$s, %2$s за %3$s</string>

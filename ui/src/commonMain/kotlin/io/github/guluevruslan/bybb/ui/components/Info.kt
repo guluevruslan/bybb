@@ -52,14 +52,19 @@ import io.github.guluevruslan.bybb.ui.generated.resources.info_formula_mifflin_t
 import io.github.guluevruslan.bybb.ui.generated.resources.info_formula_title
 import io.github.guluevruslan.bybb.ui.generated.resources.info_pace_closing
 import io.github.guluevruslan.bybb.ui.generated.resources.info_pace_fast_text
+import io.github.guluevruslan.bybb.ui.generated.resources.info_pace_fast_text_lb
 import io.github.guluevruslan.bybb.ui.generated.resources.info_pace_fast_title
 import io.github.guluevruslan.bybb.ui.generated.resources.info_pace_intro
 import io.github.guluevruslan.bybb.ui.generated.resources.info_pace_normal_text
+import io.github.guluevruslan.bybb.ui.generated.resources.info_pace_normal_text_lb
 import io.github.guluevruslan.bybb.ui.generated.resources.info_pace_normal_title
 import io.github.guluevruslan.bybb.ui.generated.resources.info_pace_slow_text
+import io.github.guluevruslan.bybb.ui.generated.resources.info_pace_slow_text_lb
 import io.github.guluevruslan.bybb.ui.generated.resources.info_pace_slow_title
 import io.github.guluevruslan.bybb.ui.generated.resources.info_pace_title
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import io.github.guluevruslan.bybb.core.format.WeightUnit
+import io.github.guluevruslan.bybb.ui.workout.LocalWeightUnit
 import org.jetbrains.compose.resources.stringResource
 
 enum class InfoTopic {
@@ -213,25 +218,34 @@ private fun infoContent(topic: InfoTopic): InfoContent = when (topic) {
         closing = stringResource(Res.string.info_activity_closing),
     )
 
-    InfoTopic.PACE -> InfoContent(
-        title = stringResource(Res.string.info_pace_title),
-        intro = stringResource(Res.string.info_pace_intro),
-        options = listOf(
-            InfoOption(
-                title = stringResource(Res.string.info_pace_slow_title),
-                text = stringResource(Res.string.info_pace_slow_text),
+    InfoTopic.PACE -> {
+        val pounds = LocalWeightUnit.current == WeightUnit.LB
+        InfoContent(
+            title = stringResource(Res.string.info_pace_title),
+            intro = stringResource(Res.string.info_pace_intro),
+            options = listOf(
+                InfoOption(
+                    title = stringResource(Res.string.info_pace_slow_title),
+                    text = stringResource(
+                        if (pounds) Res.string.info_pace_slow_text_lb else Res.string.info_pace_slow_text,
+                    ),
+                ),
+                InfoOption(
+                    title = stringResource(Res.string.info_pace_normal_title),
+                    text = stringResource(
+                        if (pounds) Res.string.info_pace_normal_text_lb else Res.string.info_pace_normal_text,
+                    ),
+                ),
+                InfoOption(
+                    title = stringResource(Res.string.info_pace_fast_title),
+                    text = stringResource(
+                        if (pounds) Res.string.info_pace_fast_text_lb else Res.string.info_pace_fast_text,
+                    ),
+                ),
             ),
-            InfoOption(
-                title = stringResource(Res.string.info_pace_normal_title),
-                text = stringResource(Res.string.info_pace_normal_text),
-            ),
-            InfoOption(
-                title = stringResource(Res.string.info_pace_fast_title),
-                text = stringResource(Res.string.info_pace_fast_text),
-            ),
-        ),
-        closing = stringResource(Res.string.info_pace_closing),
-    )
+            closing = stringResource(Res.string.info_pace_closing),
+        )
+    }
 
     InfoTopic.DISH_YIELD -> InfoContent(
         title = stringResource(Res.string.info_dish_yield_title),

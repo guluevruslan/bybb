@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import io.github.guluevruslan.bybb.app.AppLanguage
 import io.github.guluevruslan.bybb.app.BybbApplication
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
@@ -192,7 +193,7 @@ class SignalService : Service() {
                 val firedAt = Clock.System.now()
                 schedule.markFired(signal)
                 if (!schedule.isLate(signal, firedAt)) {
-                    fire(app, workout, signal, item)
+                    fire(app, workout, signal, item, settings.weightUnit)
                 }
             } finally {
                 releaseWakeLock(lock)
@@ -213,12 +214,20 @@ class SignalService : Service() {
         workout: Workout,
         signal: WorkoutSignal,
         item: WorkoutItem?,
+        weightUnit: WeightUnit,
     ) {
         if (app.activityStarted) {
             SignalSound.play(app)
             return
         }
-        val notification = SignalNotifications.alert(this, library, workout, signal, item)
+        val notification = SignalNotifications.alert(
+            this,
+            library,
+            workout,
+            signal,
+            item,
+            weightUnit,
+        )
         notifyAlert(notification)
     }
 

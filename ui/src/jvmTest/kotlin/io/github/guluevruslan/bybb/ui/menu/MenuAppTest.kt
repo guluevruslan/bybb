@@ -14,9 +14,25 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.food.FoodTotals
+import io.github.guluevruslan.bybb.core.food.Macros
+import io.github.guluevruslan.bybb.core.food.Norm
+import io.github.guluevruslan.bybb.core.food.NormDays
+import io.github.guluevruslan.bybb.core.intake.CourseEnd
+import io.github.guluevruslan.bybb.core.intake.DoseUnit
+import io.github.guluevruslan.bybb.core.intake.IntakeItem
+import io.github.guluevruslan.bybb.core.intake.IntakePlan
+import io.github.guluevruslan.bybb.core.intake.IntakeRecord
+import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
+import io.github.guluevruslan.bybb.core.intake.IntakeStatus
+import io.github.guluevruslan.bybb.core.intake.IntakeTime
+import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
+import io.github.guluevruslan.bybb.core.schedule.Repeat
 import io.github.guluevruslan.bybb.core.schedule.Schedule
+import io.github.guluevruslan.bybb.data.FoodDay
+import io.github.guluevruslan.bybb.data.FoodLogEntry
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
@@ -31,15 +47,22 @@ import io.github.guluevruslan.bybb.ui.components.AppSection
 import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BottomNavigation
 import io.github.guluevruslan.bybb.ui.components.LocalBottomNavigation
+import io.github.guluevruslan.bybb.ui.food.FoodSource
+import io.github.guluevruslan.bybb.ui.intake.IntakeSource
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -152,7 +175,12 @@ class MenuAppTest {
         }
     }
 
-    private inner class Harness(state: AppState = AppState()) {
+    private inner class Harness(
+        state: AppState = AppState(),
+        programs: Flow<List<Program>> = MutableStateFlow(emptyList()),
+        foodSource: FoodSource = FoodSource(),
+        intakeSource: IntakeSource = IntakeSource(),
+    ) {
         val state: AppState = state
         val clock = Clock()
         val scene: ImageComposeScene = testScene(
@@ -162,7 +190,7 @@ class MenuAppTest {
         ) {
             BybbApp(
                 state = state,
-                programs = MutableStateFlow(emptyList<Program>()),
+                programs = programs,
                 ownExercises = MutableStateFlow(emptyList<CatalogExercise>()),
                 workout = MutableStateFlow<Workout?>(null),
                 exerciseNotes = flowOf(emptyMap()),
@@ -172,6 +200,8 @@ class MenuAppTest {
                 today = today,
                 dark = false,
                 now = { Instant.parse("2026-12-24T18:24:00Z") },
+                foodSource = foodSource,
+                intakeSource = intakeSource,
             )
         }
 
@@ -265,16 +295,22 @@ class MenuAppTest {
     }
 
     @Test
-    fun unfinishedRowsShowMessageAndStayOnTheMenu(): Unit = withLocale(ru) {
+    fun feedbackRowOpensScreenAndBackReturnsToMenu(): Unit = withLocale(ru) {
         val h = Harness(AppState().apply { openMenu() })
         try {
             h.waitUntil { h.scene.hasClickableTextPrefix("Обратная связь") }
             h.settle()
             h.clickRow("Обратная связь")
-            h.waitUntil { h.scene.hasText("Этот экран ещё не готов") }
+            h.settle()
+            assertEquals(AppScreen.Feedback, h.state.screen)
+            assertEquals(
+                listOf("Home", "Home/Menu", "Home/Menu/Feedback"),
+                h.state.screenPaths,
+            )
+            assertTrue(h.scene.hasClickableText("Меню"))
+            h.clickText("Меню")
             h.settle()
             assertEquals(AppScreen.Menu, h.state.screen)
-            assertEquals(listOf("Home", "Home/Menu"), h.state.screenPaths)
         } finally {
             h.close()
         }
@@ -448,6 +484,211 @@ class MenuAppTest {
             )
         } finally {
             scene.closeFrames()
+        }
+    }
+
+    private val usualNorm = Norm(
+        id = "n1",
+        name = "Обычная",
+        color = 0x1F3FD6,
+        macros = Macros(140, 70, 230),
+        mealListId = "ml1",
+        days = NormDays.EveryDay,
+        taken = 1L,
+    )
+
+    private fun foodEntry(id: String, kcal: Int, day: LocalDate) = FoodLogEntry(
+        id = id,
+        day = day,
+        meal = "Обед",
+        position = 0,
+        foodRef = null,
+        name = "Еда",
+        state = null,
+        amount = null,
+        nutrients = null,
+        totals = FoodTotals(kcal = kcal * 10),
+        createdAt = 0L,
+    )
+
+    private fun foodDay(date: LocalDate, entries: List<FoodLogEntry>) = FoodDay(
+        day = date,
+        entries = entries,
+        choice = null,
+        meals = null,
+        skippedMeals = emptyList(),
+        saved = null,
+    )
+
+    private fun intakeTime(hour: Int, minute: Int = 0) =
+        IntakeTime(LocalTime(hour, minute), 1000)
+
+    private fun intakeItems(): List<IntakeItem> {
+        val from = LocalDate(2026, 12, 1)
+        fun item(id: String, times: List<IntakeTime>) = IntakeItem(
+            id = id,
+            name = "Железо $id",
+            unit = DoseUnit.TABLET,
+            meal = MealRelation.ANY,
+            plans = listOf(
+                IntakePlan(
+                    from = from,
+                    start = from,
+                    repeat = IntakeRepeat.EveryDay,
+                    end = CourseEnd.Never,
+                    times = times,
+                ),
+            ),
+        )
+        return listOf(
+            item("a", listOf(intakeTime(8), intakeTime(13), intakeTime(20))),
+            item("b", listOf(intakeTime(9), intakeTime(21))),
+        )
+    }
+
+    private fun intakeRecord(
+        itemId: String,
+        time: LocalTime,
+        status: IntakeStatus = IntakeStatus.TAKEN,
+    ) = IntakeRecord(
+        itemId = itemId,
+        day = today,
+        time = time,
+        status = status,
+        amountMilli = 1000,
+        takenAt = if (status == IntakeStatus.TAKEN) time else null,
+    )
+
+    private fun ImageComposeScene.row(title: String): SemanticsNode =
+        nodes().firstOrNull { node ->
+            node.config.valueOrNull(SemanticsProperties.Role) == Role.Button &&
+                node.text().startsWith(title) &&
+                node.boundsInRoot.width > 0f &&
+                node.boundsInRoot.height > 0f
+        } ?: error("Menu row '$title' was not found")
+
+    @Test
+    fun liveSubtitlesWithRealData(): Unit = withLocale(ru) {
+        val program = Program(
+            id = "p1",
+            name = "Спина",
+            color = ProgramColor.MAIN.first(),
+            schedule = Schedule(
+                Repeat.Weekly(mapOf(DayOfWeek.THURSDAY to LocalTime(19, 0))),
+            ),
+            items = emptyList(),
+            lastWorkout = null,
+        )
+        val foodSource = FoodSource(
+            day = { day -> flowOf(foodDay(day, listOf(foodEntry("e1", 1123, day)))) },
+            norms = flowOf(listOf(usualNorm)),
+        )
+        val todayRecords = listOf(
+            intakeRecord("a", LocalTime(8, 0)),
+            intakeRecord("a", LocalTime(13, 0)),
+        )
+        val intakeSource = IntakeSource(
+            items = flowOf(intakeItems()),
+            records = { from, to ->
+                if (from <= today && today <= to) flowOf(todayRecords) else flowOf(emptyList())
+            },
+        )
+        val h = Harness(
+            AppState().apply { openMenu() },
+            programs = MutableStateFlow(listOf(program)),
+            foodSource = foodSource,
+            intakeSource = intakeSource,
+        )
+        try {
+            h.waitUntil { h.scene.hasClickableText("Тренировки Сегодня: Спина в 19:00") }
+            h.waitUntil { h.scene.hasClickableText("Питание Осталось 987\u00A0ккал") }
+            h.waitUntil { h.scene.hasClickableText("БАДы и витамины Сегодня принято 2 из 5") }
+            assertTrue(h.scene.hasClickableText("Календарь Тренировки, питание, приёмы"))
+            assertTrue(h.scene.hasClickableText("Состояние тела Рост, вес, состав тела, обхваты"))
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun markWhileMenuOpenUpdatesSupplementsSubtitle(): Unit = withLocale(ru) {
+        val recordsFlow = MutableStateFlow(listOf(intakeRecord("a", LocalTime(8, 0))))
+        val intakeSource = IntakeSource(
+            items = flowOf(intakeItems()),
+            records = { _, _ -> recordsFlow },
+        )
+        val h = Harness(
+            AppState().apply { openMenu() },
+            intakeSource = intakeSource,
+        )
+        try {
+            h.waitUntil { h.scene.hasClickableText("БАДы и витамины Сегодня принято 1 из 5") }
+            recordsFlow.value = listOf(
+                intakeRecord("a", LocalTime(8, 0)),
+                intakeRecord("b", LocalTime(9, 0)),
+            )
+            h.waitUntil { h.scene.hasClickableText("БАДы и витамины Сегодня принято 2 из 5") }
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun failingFlowsShowFixedSubtitlesWithoutMessage(): Unit = withLocale(ru) {
+        val foodSource = FoodSource(
+            day = { flow { throw IllegalStateException("food failed") } },
+        )
+        val intakeSource = IntakeSource(
+            items = flowOf(intakeItems()),
+            records = { _, _ -> flow { throw IllegalStateException("intake failed") } },
+        )
+        val h = Harness(
+            AppState().apply { openMenu() },
+            foodSource = foodSource,
+            intakeSource = intakeSource,
+        )
+        try {
+            h.waitUntil { h.scene.hasClickableText("Тренировки Программы и упражнения") }
+            h.waitUntil { h.scene.hasClickableText("Питание Дневник, нормы, итоги") }
+            h.waitUntil { h.scene.hasClickableText("БАДы и витамины Список и напоминания") }
+            assertTrue(!h.scene.hasText("Не удалось сохранить изменения"))
+            assertEquals(AppScreen.Menu, h.state.screen)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun fixedSubtitlesWithoutData(): Unit = withLocale(ru) {
+        val h = Harness(AppState().apply { openMenu() })
+        try {
+            h.waitUntil { h.scene.hasClickableText("Тренировки Программы и упражнения") }
+            h.waitUntil { h.scene.hasClickableText("Питание Дневник, нормы, итоги") }
+            h.waitUntil { h.scene.hasClickableText("БАДы и витамины Список и напоминания") }
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun loadingRowKeepsHeightAndHidesPlaceholder(): Unit = withLocale(ru) {
+        val loading = Harness(
+            AppState().apply { openMenu() },
+            foodSource = FoodSource(day = { MutableSharedFlow<FoodDay>() }),
+        )
+        val loaded = Harness(AppState().apply { openMenu() })
+        try {
+            loaded.waitUntil { loaded.scene.hasClickableText("Питание Дневник, нормы, итоги") }
+            loading.settle()
+            val loadingRow = loading.scene.row("Питание")
+            val loadedRow = loaded.scene.row("Питание")
+            assertEquals("Питание", loadingRow.text())
+            assertEquals("Питание Дневник, нормы, итоги", loadedRow.text())
+            assertEquals(loadedRow.boundsInRoot.height, loadingRow.boundsInRoot.height)
+            assertTrue(!loading.scene.hasText("Дневник, нормы, итоги"))
+        } finally {
+            loading.close()
+            loaded.close()
         }
     }
 

@@ -6,6 +6,7 @@ import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.food.Activity
 import io.github.guluevruslan.bybb.core.food.CalculatorInput
 import io.github.guluevruslan.bybb.core.food.Formula
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import kotlinx.datetime.LocalDate
 
 /** Where the calculator returns after it closes. */
@@ -90,13 +91,13 @@ fun parseCalcAge(text: String): Int? {
 fun parseCalcHeightMm(text: String): Int? =
     rawCalcTenths(text)?.takeIf { it in HEIGHT_MIN_MILLIMETRES..HEIGHT_MAX_MILLIMETRES }
 
-/** Parses weight in kilograms with up to one decimal into tenths of a kilogram. */
-fun parseCalcWeightTenths(text: String): Int? =
-    rawCalcTenths(text)?.takeIf { it in CalculatorInput.MIN_WEIGHT_TENTHS..CalculatorInput.MAX_WEIGHT_TENTHS }
+/** Parses weight in [unit] with up to one decimal into tenths of a kilogram. */
+fun parseCalcWeightTenths(text: String, unit: WeightUnit = WeightUnit.KG): Int? =
+    parseCalcWeightGrams(text, unit)?.let { (it + 50) / 100 }
 
 private const val DEFAULT_CALC_AGE = 30
 private const val DEFAULT_CALC_HEIGHT_MM = 1700
-private const val DEFAULT_CALC_WEIGHT_TENTHS = 700
+internal const val DEFAULT_CALC_WEIGHT_TENTHS = 700
 
 fun stepCalcAge(text: String, direction: Int): String {
     val current = text.trim().takeIf { it.isNotEmpty() && it.all { c -> c in '0'..'9' } }?.toIntOrNull()
@@ -110,13 +111,20 @@ fun stepCalcHeightMm(text: String, direction: Int, language: String): String {
     return formatTenths(next.coerceIn(HEIGHT_MIN_MILLIMETRES, HEIGHT_MAX_MILLIMETRES), language)
 }
 
-fun stepCalcWeightTenths(text: String, direction: Int, language: String): String {
+fun stepCalcWeightTenths(
+    text: String,
+    direction: Int,
+    language: String,
+    unit: WeightUnit = WeightUnit.KG,
+): String {
     val current = rawCalcTenths(text)
-    val next = if (current == null) DEFAULT_CALC_WEIGHT_TENTHS else current + direction * 10
-    return formatTenths(
-        next.coerceIn(CalculatorInput.MIN_WEIGHT_TENTHS, CalculatorInput.MAX_WEIGHT_TENTHS),
-        language,
-    )
+    val range = calcWeightTenthsRange(unit)
+    val next = if (current == null) {
+        defaultCalcWeightTenths(unit)
+    } else {
+        current + direction * 10
+    }
+    return formatTenths(next.coerceIn(range.first, range.last), language)
 }
 
 /** Steps the goal; an empty goal starts from the weight shown in its placeholder. */
@@ -125,14 +133,19 @@ fun stepCalcGoalTenths(
     placeholder: String,
     direction: Int,
     language: String,
+    unit: WeightUnit = WeightUnit.KG,
 ): String {
-    val fallback = parseCalcWeightTenths(placeholder) ?: DEFAULT_CALC_WEIGHT_TENTHS
+    val range = calcWeightTenthsRange(unit)
+    val fallback = rawCalcTenths(placeholder)
+        ?.takeIf { it in range }
+        ?: defaultCalcWeightTenths(unit)
     val current = rawCalcTenths(text)
-    val next = if (current == null) fallback + direction * 10 else current + direction * 10
-    return formatTenths(
-        next.coerceIn(CalculatorInput.MIN_WEIGHT_TENTHS, CalculatorInput.MAX_WEIGHT_TENTHS),
-        language,
-    )
+    val next = if (current == null) {
+        fallback + direction * 10
+    } else {
+        current + direction * 10
+    }
+    return formatTenths(next.coerceIn(range.first, range.last), language)
 }
 
 /** The birth date that gives [age] full years on [today]; 29 February becomes 28 February. */

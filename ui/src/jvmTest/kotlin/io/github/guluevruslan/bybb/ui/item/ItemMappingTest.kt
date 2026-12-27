@@ -144,6 +144,7 @@ class ItemMappingTest {
                 ownStep = null,
                 prepSeconds = 5,
                 minutes = 30,
+                storedStepGrams = 5000,
             ),
             weight,
         )
@@ -358,7 +359,17 @@ class ItemMappingTest {
     fun toDraftAndFromDraftWorkForOwnExercise() {
         val libraryWithOwn = ExerciseLibrary(listOf(own))
         val draft = assertNotNull(ProgramItem("id-own", "own:1", 120, 1500, null, null).toDraft(libraryWithOwn, ','))
-        assertEquals(ItemDraft("own:1", ItemKind.WEIGHT, restSeconds = 120, stepGrams = 2500, ownStep = "1,5"), draft)
+        assertEquals(
+            ItemDraft(
+                "own:1",
+                ItemKind.WEIGHT,
+                restSeconds = 120,
+                stepGrams = 2500,
+                ownStep = "1,5",
+                storedStepGrams = 1500,
+            ),
+            draft,
+        )
         assertEquals(
             ProgramItem("", "own:1", 120, 1500, null, null),
             draft.toProgramItem(),

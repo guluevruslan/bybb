@@ -6,6 +6,7 @@ import io.github.guluevruslan.bybb.core.body.BodyPair
 import io.github.guluevruslan.bybb.core.body.BodyProfile
 import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.body.Sex
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.testScene
@@ -276,6 +277,14 @@ class BodyMappingTest {
         assertEquals("−0,4", signedChangeText(-400, BodyMetric.WEIGHT, ','))
         assertEquals("−1", signedChangeText(-10, BodyMetric.FAT, ','))
         assertEquals("+1,5", signedChangeText(15, BodyMetric.NECK, ','))
+
+        // Pounds convert the exact difference in grams, not the shown numbers.
+        assertEquals("+0,9", signedChangeText(400, BodyMetric.WEIGHT, ',', WeightUnit.LB))
+        assertEquals("−0,9", signedChangeText(-400, BodyMetric.WEIGHT, ',', WeightUnit.LB))
+        assertEquals("−1", signedChangeText(-454, BodyMetric.WEIGHT, ',', WeightUnit.LB))
+        assertEquals("+0,1", signedChangeText(45, BodyMetric.WEIGHT, ',', WeightUnit.LB))
+        // Percent ignores the unit.
+        assertEquals("−1", signedChangeText(-10, BodyMetric.FAT, ',', WeightUnit.LB))
     }
 
     @Test

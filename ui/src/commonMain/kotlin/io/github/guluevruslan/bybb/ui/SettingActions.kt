@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.ui
 
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.settings.LanguageChoice
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
@@ -12,6 +13,7 @@ interface SettingActions {
     suspend fun setPrepSeconds(seconds: Int)
     suspend fun setTheme(theme: ThemeChoice)
     suspend fun setLanguage(language: LanguageChoice)
+    suspend fun setWeightUnit(unit: WeightUnit)
     suspend fun setNotifyWorkouts(on: Boolean)
     suspend fun setNotifyWorkoutReminders(on: Boolean)
     suspend fun setNotifyDuringWorkout(on: Boolean)
@@ -34,6 +36,8 @@ object NoSettingActions : SettingActions {
     override suspend fun setTheme(theme: ThemeChoice) = Unit
 
     override suspend fun setLanguage(language: LanguageChoice) = Unit
+
+    override suspend fun setWeightUnit(unit: WeightUnit) = Unit
 
     override suspend fun setNotifyWorkouts(on: Boolean) = Unit
 

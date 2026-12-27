@@ -15,6 +15,7 @@ import io.github.guluevruslan.bybb.core.body.BodyPart
 import io.github.guluevruslan.bybb.core.body.BodyPeriod
 import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.food.PeriodKind
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.model.CatalogSection
@@ -97,6 +98,7 @@ enum class AppScreen {
     Food,
     Intakes,
     SettingsBackup,
+    Feedback,
 }
 
 /** The page of one part of My body. */
@@ -474,6 +476,7 @@ class AppState internal constructor(
                     AppScreen.Food -> "Food"
                     AppScreen.Intakes -> "Intakes"
                     AppScreen.SettingsBackup -> "SettingsBackup"
+                    AppScreen.Feedback -> "Feedback"
                 }
             }
             var path = ""
@@ -692,7 +695,12 @@ class AppState internal constructor(
         if (pickerForPast) {
             choosePastExercise(
                 PastTarget.New(id),
-                newPastDraft(id, created.kind, created.section == CatalogSection.ACTIVITY),
+                newPastDraft(
+                    id,
+                    created.kind,
+                    created.section == CatalogSection.ACTIVITY,
+                    settings.weightUnit,
+                ),
             )
             return
         }
@@ -985,6 +993,12 @@ class AppState internal constructor(
         settingsDraft = SettingsDraft()
         settingsAppSheet = SettingsAppSheet.NONE
         stack.add(AppScreen.Settings)
+    }
+
+    /** Opens Feedback from the menu; a double tap keeps one screen. */
+    fun openFeedback() {
+        if (screen != AppScreen.Menu) return
+        stack.add(AppScreen.Feedback)
     }
 
     fun openSettingsExercises() {
@@ -1364,10 +1378,10 @@ class AppState internal constructor(
         stack.add(AppScreen.Card)
     }
 
-    fun openLog(item: WorkoutItem, kind: SetKind) {
+    fun openLog(item: WorkoutItem, kind: SetKind, unit: WeightUnit = WeightUnit.KG) {
         if (screen != AppScreen.Workout || menu != ProgramMenu.NONE) return
         logId += 1
-        log = preparedDraft(item, kind)
+        log = preparedDraft(item, kind, unit)
         prepDraft = null
         stack.add(AppScreen.Log)
     }
@@ -1611,6 +1625,12 @@ class AppState internal constructor(
                 val measureValueKeys = measureValues.keys.toList()
                 val measureSaved = measure?.saved.orEmpty()
                 val measureSavedKeys = measureSaved.keys.toList()
+                val entryOpened = entry?.opened.orEmpty()
+                val entryOpenedKeys = entryOpened.keys.toList()
+                val measureOpened = measure?.opened.orEmpty()
+                val measureOpenedKeys = measureOpened.keys.toList()
+                val measureOrigin = measure?.origin.orEmpty()
+                val measureOriginKeys = measureOrigin.keys.toList()
                 listOf(
                     state.screens.joinToString(",") { it.name },
                     state.name,
@@ -1731,6 +1751,20 @@ class AppState internal constructor(
                         state.info?.name ?: "",
                         state.intake.saveValues(),
                         ArrayList(state.notificationExpanded.map { it.name }),
+                        state.log?.unit?.name ?: "",
+                        ArrayList(items.map { it.unit.name }),
+                        state.sheet?.unit?.name ?: "",
+                        state.pastEdit?.draft?.unit?.name ?: "",
+                        state.settingsDraft.unit.name,
+                        ArrayList(items.map { it.storedStepGrams ?: -1 }),
+                        sheet?.storedStepGrams ?: -1,
+                        state.settingsDraft.storedStepGrams ?: -1,
+                        entryOpenedKeys.map { it.name },
+                        entryOpenedKeys.map { entryOpened.getValue(it) },
+                        measureOpenedKeys.map { it.name },
+                        measureOpenedKeys.map { measureOpened.getValue(it) },
+                        measureOriginKeys.map { it.name },
+                        measureOriginKeys.map { measureOrigin.getValue(it) },
                     )
             },
             restore = { values ->
@@ -1747,6 +1781,9 @@ class AppState internal constructor(
                 val owns = values[13] as List<*>
                 val preps = values[14] as List<*>
                 val minutes = values[15] as List<*>
+                val itemUnits = values.getOrNull(185) as? List<*> ?: emptyList<Any?>()
+                val itemStoredSteps =
+                    values.getOrNull(189) as? List<*> ?: emptyList<Any?>()
                 val items = ids.indices.map { index ->
                     ItemDraft(
                         exerciseId = ids[index] as String,
@@ -1756,6 +1793,9 @@ class AppState internal constructor(
                         ownStep = if (ownPresent[index] as Boolean) owns[index] as String else null,
                         prepSeconds = preps[index] as Int,
                         minutes = minutes[index] as Int,
+                        unit = weightUnitOf(itemUnits.getOrNull(index) as? String),
+                        storedStepGrams = (itemStoredSteps.getOrNull(index) as? Int)
+                            ?.takeIf { it >= 0 },
                     )
                 }
                 val hasSheet = values[16] as Boolean
@@ -1768,17 +1808,22 @@ class AppState internal constructor(
                         ownStep = if (values[21] as Boolean) values[22] as String else null,
                         prepSeconds = values[23] as Int,
                         minutes = values[24] as Int,
+                        unit = weightUnitOf(values.getOrNull(186) as? String),
+                        storedStepGrams = (values.getOrNull(190) as? Int)?.takeIf { it >= 0 },
                     )
                 } else {
                     null
                 }
                 val savedProgramId = values[25] as String
                 val savedLog = logAt(values, 68)?.let { draft ->
+                    val restored = draft.copy(
+                        unit = weightUnitOf(values.getOrNull(184) as? String),
+                    )
                     val afterStop = values[92] as Boolean
-                    if (afterStop && draft.correction != null) {
-                        draft.copy(correction = draft.correction.copy(afterStop = true))
+                    if (afterStop && restored.correction != null) {
+                        restored.copy(correction = restored.correction.copy(afterStop = true))
                     } else {
-                        draft
+                        restored
                     }
                 }
                 val savedPastType = values.getOrNull(107) as? String ?: ""
@@ -1797,7 +1842,9 @@ class AppState internal constructor(
                     else -> null
                 }
                 val savedPastBase = if (values.getOrNull(106) as? Boolean == true) {
-                    logAt(values, 113)
+                    logAt(values, 113)?.copy(
+                        unit = weightUnitOf(values.getOrNull(187) as? String),
+                    )
                 } else {
                     null
                 }
@@ -1852,6 +1899,10 @@ class AppState internal constructor(
                             ask = values.getOrNull(163) as? Boolean ?: false,
                             calendarOpen = values.getOrNull(164) as? Boolean ?: false,
                             calendarMonth = yearMonthOf(values.getOrNull(165) as? String),
+                            opened = restoredTextMap(
+                                values.getOrNull(192) as? List<*>,
+                                values.getOrNull(193) as? List<*>,
+                            ),
                         )
                     } else {
                         null
@@ -1903,6 +1954,14 @@ class AppState internal constructor(
                             saved = measureSaved,
                             calendarOpen = values.getOrNull(178) as? Boolean ?: false,
                             calendarMonth = yearMonthOf(values.getOrNull(179) as? String),
+                            opened = restoredTextMap(
+                                values.getOrNull(194) as? List<*>,
+                                values.getOrNull(195) as? List<*>,
+                            ),
+                            origin = restoredIntMap(
+                                values.getOrNull(196) as? List<*>,
+                                values.getOrNull(197) as? List<*>,
+                            ),
                         )
                     } else {
                         null
@@ -2001,6 +2060,8 @@ class AppState internal constructor(
                         },
                         prepSeconds = values.getOrNull(147) as? Int
                             ?: AppSettings.DEFAULT_PREP_SECONDS,
+                        unit = weightUnitOf(values.getOrNull(188) as? String),
+                        storedStepGrams = (values.getOrNull(191) as? Int)?.takeIf { it >= 0 },
                     ),
                     settingsAppSheet = (values.getOrNull(148) as? String)
                         ?.let { name ->
@@ -2072,6 +2133,30 @@ class AppState internal constructor(
                 draft?.minutes?.value ?: -1,
                 id,
             ) + logValues(draft)
+        }
+
+        private fun weightUnitOf(name: String?): WeightUnit =
+            WeightUnit.entries.firstOrNull { it.name == name } ?: WeightUnit.KG
+
+        private fun restoredTextMap(names: List<*>?, texts: List<*>?): Map<BodyMetric, String> {
+            if (names == null || texts == null) return emptyMap()
+            return names.indices.mapNotNull { index ->
+                val metric = BodyMetric.entries.firstOrNull {
+                    it.name == names[index] as? String
+                } ?: return@mapNotNull null
+                metric to (texts.getOrNull(index) as? String ?: "")
+            }.toMap()
+        }
+
+        private fun restoredIntMap(names: List<*>?, numbers: List<*>?): Map<BodyMetric, Int> {
+            if (names == null || numbers == null) return emptyMap()
+            return names.indices.mapNotNull { index ->
+                val metric = BodyMetric.entries.firstOrNull {
+                    it.name == names[index] as? String
+                } ?: return@mapNotNull null
+                val number = numbers.getOrNull(index) as? Int ?: return@mapNotNull null
+                metric to number
+            }.toMap()
         }
 
         private fun yearMonthOf(value: String?): YearMonth? {

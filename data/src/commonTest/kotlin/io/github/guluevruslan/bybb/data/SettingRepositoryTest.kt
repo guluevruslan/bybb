@@ -2,6 +2,7 @@ package io.github.guluevruslan.bybb.data
 
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeReminderSettings
 import io.github.guluevruslan.bybb.core.intake.IntakeSnooze
 import io.github.guluevruslan.bybb.core.intake.IntakeSlot
@@ -181,6 +182,30 @@ class SettingRepositoryTest {
             assertFailsWith<IllegalArgumentException> { repository.setPrepSeconds(-1) }
             assertFailsWith<IllegalArgumentException> { repository.setPrepSeconds(61) }
             assertEquals(AppSettings(), repository.settings.first())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun weightUnitSettingRoundTripAndBrokenValue() = runTest {
+        val db = open()
+        try {
+            val repository = SettingRepository(db)
+            assertEquals(WeightUnit.KG, repository.settings.first().weightUnit)
+
+            repository.setWeightUnit(WeightUnit.LB)
+            assertEquals(WeightUnit.LB, repository.settings.first().weightUnit)
+            assertEquals("LB", db.settingDao().value("weight_unit"))
+
+            db.settingDao().put(SettingEntity("weight_unit", "STONES"))
+            assertEquals(WeightUnit.KG, repository.settings.first().weightUnit)
+            db.settingDao().put(SettingEntity("weight_unit", ""))
+            assertEquals(WeightUnit.KG, repository.settings.first().weightUnit)
+
+            repository.setWeightUnit(WeightUnit.KG)
+            assertEquals(WeightUnit.KG, repository.settings.first().weightUnit)
+            assertEquals("KG", db.settingDao().value("weight_unit"))
         } finally {
             db.close()
         }

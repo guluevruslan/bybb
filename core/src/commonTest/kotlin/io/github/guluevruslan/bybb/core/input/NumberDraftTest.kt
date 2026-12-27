@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.core.input
 
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -206,5 +207,53 @@ class NumberDraftTest {
         val typed = stepped.digit('7')
         assertEquals("7", typed.text)
         assertEquals(7_000, typed.value)
+    }
+
+    @Test
+    fun poundsDraftShowsHundredthsAndReturnsGrams() {
+        val typed = NumberDraft.weight(null, WeightUnit.LB)
+            .digit('1').digit('3').digit('5')
+        assertEquals("135", typed.text)
+        assertEquals(61_235, typed.value)
+
+        val stored = NumberDraft.weight(60_000, WeightUnit.LB)
+        assertEquals("132.28", stored.text)
+        assertEquals(60_001, stored.value)
+    }
+
+    @Test
+    fun poundsDraftStepsInHundredthsOfAPound() {
+        val start = NumberDraft.weight(null, WeightUnit.LB)
+            .digit('1').digit('3').digit('5')
+        val up = start.plus(2_268)
+        assertEquals("140", up.text)
+        assertEquals(63_503, up.value)
+
+        var draft = start
+        repeat(100) { draft = draft.plus(2_268) }
+        repeat(100) { draft = draft.minus(2_268) }
+        assertEquals("135", draft.text)
+        assertEquals(61_235, draft.value)
+    }
+
+    @Test
+    fun kilogramsValueSteppedInPoundsDoesNotSnap() {
+        val draft = NumberDraft.weight(60_000, WeightUnit.LB).plus(2_268)
+        assertEquals("137.28", draft.text)
+        assertEquals(62_269, draft.value)
+    }
+
+    @Test
+    fun poundsDraftChecksTheRangeInGrams() {
+        val max = NumberDraft.weight(null, WeightUnit.LB)
+            .digit('2').digit('2').digit('0').digit('4')
+            .separator().digit('6').digit('2')
+        assertEquals("2204.62", max.text)
+        assertEquals(999_999, max.value)
+        assertEquals("2204.62", max.digit('3').text)
+        val over = NumberDraft.weight(null, WeightUnit.LB)
+            .digit('2').digit('2').digit('0').digit('5')
+        assertEquals("220", over.text)
+        assertEquals(99_790, over.value)
     }
 }

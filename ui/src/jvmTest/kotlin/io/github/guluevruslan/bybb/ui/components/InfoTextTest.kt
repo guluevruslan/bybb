@@ -4,6 +4,7 @@ import io.github.guluevruslan.bybb.core.food.Activity
 import io.github.guluevruslan.bybb.core.food.Calculator
 import io.github.guluevruslan.bybb.ui.food.CalcTempo
 import java.io.File
+import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -55,6 +56,21 @@ class InfoTextTest {
                     tempo.hundredthsKgPerWeek / 100.0 * Calculator.KCAL_PER_KG_PER_WEEK
                     ).roundToInt()
                 assertEquals(expectedKcal, kcal.groupValues[1].toInt(), "$language $text")
+
+                // The pounds text keeps the calories and converts the pace: 0.55, 1.1, 1.65.
+                val lbText = assertNotNull(strings["info_pace_${suffix}_text_lb"])
+                val lb = Regex("(\\d+[.,]\\d+) lb").find(lbText)
+                assertNotNull(lb, "$language pace text has no lb: $lbText")
+                val expectedLb = (
+                    "%.2f".format(Locale.US, tempo.hundredthsKgPerWeek / 100.0 * 2.20462)
+                        .trimEnd('0').trimEnd('.')
+                ).replace('.', decimalSeparator)
+                assertEquals(expectedLb, lb.groupValues[1], "$language $lbText")
+                val lbKcal = assertNotNull(
+                    Regex("(\\d+) (?:ккал|kcal)").find(lbText),
+                    "$language lb pace text has no kcal: $lbText",
+                )
+                assertEquals(expectedKcal, lbKcal.groupValues[1].toInt(), "$language $lbText")
             }
         }
     }

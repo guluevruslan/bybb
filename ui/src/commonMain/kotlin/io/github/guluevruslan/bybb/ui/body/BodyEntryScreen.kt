@@ -50,6 +50,7 @@ import io.github.guluevruslan.bybb.core.body.BodyInput
 import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.BodyPart
 import io.github.guluevruslan.bybb.core.body.BodyRecord
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
@@ -91,6 +92,7 @@ fun BodyEntryScreen(
     onField: (BodyMetric, String) -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    unit: WeightUnit = WeightUnit.KG,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -155,14 +157,14 @@ fun BodyEntryScreen(
                         bodyPartMetrics(draft.part).forEach { metric ->
                             val title = entryMetricName(metric)
                             val text = draft.values[metric].orEmpty()
-                            val error = bodyEntryFieldError(text, metric)
+                            val error = bodyEntryFieldError(text, metric, unit)
                             val previous = bodyPreviousValue(records, metric, draft.day)
-                            val unit = unitText(metric.unit)
+                            val unitLabel = unitText(metric.unit, unit)
                             val hint = when {
                                 error -> stringResource(Res.string.body_check_number)
                                 previous != null -> stringResource(
                                     Res.string.body_was,
-                                    "${metricValueText(previous, metric, decimalSeparator)} $unit",
+                                    "${metricValueText(previous, metric, decimalSeparator, unit)} $unitLabel",
                                 )
                                 else -> ""
                             }
@@ -170,7 +172,7 @@ fun BodyEntryScreen(
                                 metric = metric,
                                 title = title,
                                 hint = hint,
-                                unit = unit,
+                                unit = unitLabel,
                                 text = text,
                                 error = error,
                                 onText = { onField(metric, it) },

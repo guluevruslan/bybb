@@ -36,6 +36,7 @@ import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.BodyPair
 import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.body.before
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
@@ -67,6 +68,7 @@ fun BodyMeasureSheet(
     onDelete: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    unit: WeightUnit = WeightUnit.KG,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -110,6 +112,7 @@ fun BodyMeasureSheet(
                         records = records,
                         today = today,
                         decimalSeparator = decimalSeparator,
+                        unit = unit,
                         onDraft = onDraft,
                     )
                 }
@@ -150,17 +153,18 @@ private fun MeasureRow(
     records: List<BodyRecord>,
     today: LocalDate,
     decimalSeparator: Char,
+    unit: WeightUnit,
     onDraft: (BodyMeasureDraft) -> Unit,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     val text = draft.values[metric].orEmpty()
-    val error = bodyMeasureFieldError(text, metric)
+    val error = bodyMeasureFieldError(text, metric, unit)
     val previous = records.before(metric, draft.day)
     val hint = when {
         error -> stringResource(Res.string.body_check_number)
         previous != null -> "${bodyRelativeDate(previous.day, today)}: " +
-            BodyInput.format(previous.value, metric, decimalSeparator)
+            BodyInput.format(previous.value, metric, unit, decimalSeparator)
         else -> ""
     }
     val label = when {
@@ -169,7 +173,7 @@ private fun MeasureRow(
         else -> stringResource(Res.string.body_side_left)
     }
     val fieldName = entryMetricName(metric)
-    val unit = unitText(metric.unit)
+    val unitLabel = unitText(metric.unit, unit)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -209,13 +213,13 @@ private fun MeasureRow(
             StepButton(
                 icon = BybbIconKind.MINUS,
                 description = stringResource(Res.string.body_step_less, fieldName),
-                onClick = { onDraft(bodyMeasureStep(draft, metric, -1, decimalSeparator)) },
+                onClick = { onDraft(bodyMeasureStep(draft, metric, -1, decimalSeparator, unit)) },
             )
         }
         MeasureField(
             metric = metric,
             name = fieldName,
-            unit = unit,
+            unit = unitLabel,
             text = text,
             error = error,
             onText = { raw -> onDraft(bodyMeasureSetText(draft, metric, raw)) },
@@ -224,7 +228,7 @@ private fun MeasureRow(
             StepButton(
                 icon = BybbIconKind.PLUS,
                 description = stringResource(Res.string.body_step_more, fieldName),
-                onClick = { onDraft(bodyMeasureStep(draft, metric, 1, decimalSeparator)) },
+                onClick = { onDraft(bodyMeasureStep(draft, metric, 1, decimalSeparator, unit)) },
             )
         }
     }

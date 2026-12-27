@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.core.settings
 
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -13,6 +14,7 @@ class AppSettingsTest {
         assertEquals(2500, settings.weightStepGrams)
         assertEquals(5, settings.prepSeconds)
         assertEquals(ThemeChoice.SYSTEM, settings.theme)
+        assertEquals(WeightUnit.KG, settings.weightUnit)
     }
 
     @Test
@@ -24,7 +26,6 @@ class AppSettingsTest {
         assertEquals(listOf(5, 10, 15, 20, 30), AppSettings.EXTEND_PRESETS)
         assertEquals(100, AppSettings.MIN_WEIGHT_STEP_GRAMS)
         assertEquals(50_000, AppSettings.MAX_WEIGHT_STEP_GRAMS)
-        assertEquals(listOf(500, 1000, 1250, 2500, 5000), AppSettings.WEIGHT_STEP_PRESETS)
         assertEquals(0, AppSettings.MIN_PREP_SECONDS)
         assertEquals(60, AppSettings.MAX_PREP_SECONDS)
     }
@@ -74,5 +75,11 @@ class AppSettingsTest {
         assertEquals(ThemeChoice.SYSTEM, AppSettings.themeOr(null))
         assertEquals(ThemeChoice.SYSTEM, AppSettings.themeOr("dark"))
         assertEquals(ThemeChoice.SYSTEM, AppSettings.themeOr("BLUE"))
+
+        assertEquals(WeightUnit.LB, AppSettings.weightUnitOr("LB"))
+        assertEquals(WeightUnit.KG, AppSettings.weightUnitOr("KG"))
+        assertEquals(WeightUnit.KG, AppSettings.weightUnitOr(null))
+        assertEquals(WeightUnit.KG, AppSettings.weightUnitOr("lb"))
+        assertEquals(WeightUnit.KG, AppSettings.weightUnitOr("STONES"))
     }
 }
