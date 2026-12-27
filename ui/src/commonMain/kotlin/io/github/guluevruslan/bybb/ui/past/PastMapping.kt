@@ -89,6 +89,14 @@ data class PastSheetState(
 /** Minutes of an activity as the set text rounds them, at least one. */
 fun activityMinutes(seconds: Int): Int = ((seconds + 30) / 60).coerceAtLeast(1)
 
+/** Keeps only the values the set kind shows, so a stored set has no stale fields. */
+fun normalizedSetValues(kind: SetKind, values: SetValues): SetValues = when (kind) {
+    SetKind.WEIGHT_REPS -> SetValues(weightGrams = values.weightGrams, reps = values.reps)
+    SetKind.REPS -> SetValues(reps = values.reps)
+    SetKind.TIME -> SetValues(seconds = values.seconds)
+    SetKind.DISTANCE_TIME -> SetValues(seconds = values.seconds, meters = values.meters)
+}
+
 /** The correction draft of an exercise or activity that is not in the workout yet. */
 fun newPastDraft(
     exerciseId: String,

@@ -51,7 +51,6 @@ import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.model.SetKind
-import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Reminder
 import io.github.guluevruslan.bybb.core.food.PeriodKind
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
@@ -63,8 +62,6 @@ import io.github.guluevruslan.bybb.core.settings.NotificationKind
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
-import io.github.guluevruslan.bybb.core.workout.LoggedSet
-import io.github.guluevruslan.bybb.core.workout.SetEditor
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.core.workout.correctedStart
 import io.github.guluevruslan.bybb.data.BestSet
@@ -255,13 +252,9 @@ import io.github.guluevruslan.bybb.ui.lock.LockScreen
 import io.github.guluevruslan.bybb.ui.lock.NoLockActions
 import io.github.guluevruslan.bybb.ui.log.nextWorkingSetNumber
 import io.github.guluevruslan.bybb.ui.log.showWarmUpButton
-import io.github.guluevruslan.bybb.ui.past.EditPastScreen
-import io.github.guluevruslan.bybb.ui.past.MinutesDraft
-import io.github.guluevruslan.bybb.ui.past.PastTarget
-import io.github.guluevruslan.bybb.ui.past.activityMinutes
-import io.github.guluevruslan.bybb.ui.past.editPastState
-import io.github.guluevruslan.bybb.ui.past.newPastDraft
-import io.github.guluevruslan.bybb.ui.past.pastSheetState
+import io.github.guluevruslan.bybb.ui.past.EditPastPage
+import io.github.guluevruslan.bybb.ui.past.PastEditController
+import io.github.guluevruslan.bybb.ui.past.normalizedSetValues
 import io.github.guluevruslan.bybb.ui.picker.PickerHost
 import io.github.guluevruslan.bybb.ui.picker.PickerOwner
 import io.github.guluevruslan.bybb.ui.own.OwnExerciseScreen
@@ -454,6 +447,7 @@ fun BybbApp(
             measureNumberInvalid = stringResource(Res.string.body_value_check),
             deleted = stringResource(Res.string.body_measurement_deleted),
         )
+        val lastEntryMessage = stringResource(Res.string.past_last_entry)
         val exerciseHasSets = stringResource(Res.string.exercise_has_sets)
         val startFailed = stringResource(Res.string.start_workout_failed)
         val dailyLimitReached = stringResource(Res.string.daily_workout_limit)
@@ -1035,6 +1029,20 @@ fun BybbApp(
                 records = { currentBodyRecords.value },
             )
         }
+        val currentPastActions by rememberUpdatedState(workoutActions)
+        val currentPastLastEntry by rememberUpdatedState(lastEntryMessage)
+        val currentPastUnit by rememberUpdatedState(weightUnit)
+        val currentPastShowMessage by rememberUpdatedState(showMessage)
+        val pastEdit = remember(state, writeRunner) {
+            PastEditController(
+                state = state,
+                actions = { currentPastActions },
+                writer = writeRunner,
+                lastEntryMessage = { currentPastLastEntry },
+                showMessage = { text -> currentPastShowMessage(text) },
+                unit = { currentPastUnit },
+            )
+        }
 
         // The draft and the exercise id survive the card itself: when the card
         // disappears with its note sheet open, the draft is still saved once.
@@ -1558,55 +1566,6 @@ fun BybbApp(
                 } finally {
                     activityLogBusy = false
                 }
-            }
-        }
-
-        fun chooseFromPastPicker(exerciseId: String) {
-            val finished = summaryValue.value?.takeIf { it.id == summaryId } ?: return
-            val loaded = library ?: return
-            val entry = loaded.byId(exerciseId) ?: return
-            val activity = entry.section == CatalogSection.ACTIVITY
-            val item = finished.items.firstOrNull { it.exerciseId == exerciseId }
-            if (item == null) {
-                state.choosePastExercise(
-                    PastTarget.New(exerciseId),
-                    newPastDraft(exerciseId, entry.kind, activity, weightUnit),
-                )
-            } else if (activity) {
-                val existing = item.sets.lastOrNull()?.values?.seconds
-                val minutes = if (existing != null) {
-                    activityMinutes(existing)
-                } else {
-                    item.plannedMinutes ?: 30
-                }
-                state.choosePastExercise(
-                    PastTarget.Activity(item.id),
-                    LogDraft(
-                        itemId = item.id,
-                        kind = entry.kind,
-                        weightStepGrams = null,
-                        values = SetValues(),
-                        minutes = MinutesDraft.of(minutes),
-                        unit = weightUnit,
-                    ),
-                )
-            } else {
-                val prepared = SetEditor.preparedValues(
-                    entry.kind,
-                    item.sets.map { LoggedSet(it.values, it.warmUp) },
-                    emptyList(),
-                )
-                state.choosePastExercise(
-                    PastTarget.Set(item.id, null),
-                    LogDraft(
-                        itemId = item.id,
-                        kind = entry.kind,
-                        weightStepGrams = item.weightStepGrams,
-                        values = prepared,
-                        warmUp = false,
-                        unit = weightUnit,
-                    ),
-                )
             }
         }
 
@@ -2541,298 +2500,13 @@ fun BybbApp(
                     AppScreen.EditPast -> {
                         val finished = summaryValue.value?.takeIf { it.id == summaryId }
                         if (finished != null) {
-                            val editState = editPastState(
+                            EditPastPage(
                                 workout = finished,
                                 library = library,
                                 language = localeLanguage,
                                 today = today,
-                            )
-                            val edit = state.pastEdit
-                            val sheetState = edit?.let {
-                                pastSheetState(finished, library, localeLanguage, it.target, it.draft)
-                            }
-                            var pastBusyToken by remember { mutableStateOf<Int?>(null) }
-                            val lastEntryMessage = stringResource(Res.string.past_last_entry)
-                            fun writePast(
-                                token: Int,
-                                scrollToNew: Boolean = false,
-                                write: suspend () -> Unit,
-                            ) {
-                                if (pastBusyToken == token) return
-                                pastBusyToken = token
-                                scope.launch {
-                                    try {
-                                        writes.withLock {
-                                            withContext(NonCancellable) { write() }
-                                        }
-                                        if (state.pastId == token) {
-                                            state.closePastEdit()
-                                            if (scrollToNew) state.scrollPastToNew()
-                                        }
-                                    } catch (error: CancellationException) {
-                                        throw error
-                                    } catch (_: Exception) {
-                                        showMessage(saveChangesFailed)
-                                    } finally {
-                                        if (pastBusyToken == token) pastBusyToken = null
-                                    }
-                                }
-                            }
-                            EditPastScreen(
-                                state = editState,
-                                sheet = edit,
-                                sheetState = sheetState,
-                                onBack = state::back,
-                                onAddExercise = state::openPicker,
-                                scrollToEnd = state.pastScrollId,
-                                onDuration = {
-                                    state.openPastEdit(
-                                        PastTarget.Duration,
-                                        LogDraft(
-                                            itemId = finished.id,
-                                            kind = SetKind.REPS,
-                                            weightStepGrams = null,
-                                            values = SetValues(),
-                                            minutes = MinutesDraft.of(finished.minutes),
-                                            unit = weightUnit,
-                                        ),
-                                    )
-                                },
-                                onSet = setClick@{ itemId, setId ->
-                                    val item = finished.items.firstOrNull { it.id == itemId }
-                                        ?: return@setClick
-                                    val entry = library.byId(item.exerciseId) ?: return@setClick
-                                    val set = item.sets.firstOrNull { it.id == setId }
-                                        ?: return@setClick
-                                    if (entry.section == CatalogSection.ACTIVITY) {
-                                        state.openPastEdit(
-                                            PastTarget.Activity(item.id),
-                                            LogDraft(
-                                                itemId = item.id,
-                                                kind = entry.kind,
-                                                weightStepGrams = null,
-                                                values = SetValues(),
-                                                minutes = MinutesDraft.of(
-                                                    activityMinutes(set.values.seconds ?: 0),
-                                                ),
-                                                unit = weightUnit,
-                                            ),
-                                        )
-                                    } else {
-                                        state.openPastEdit(
-                                            PastTarget.Set(item.id, set.id),
-                                            LogDraft(
-                                                itemId = item.id,
-                                                kind = entry.kind,
-                                                weightStepGrams = item.weightStepGrams,
-                                                values = set.values,
-                                                warmUp = set.warmUp,
-                                                unit = weightUnit,
-                                            ),
-                                        )
-                                    }
-                                },
-                                onAdd = addClick@{ row ->
-                                    val item = finished.items.firstOrNull { it.id == row.itemId }
-                                        ?: return@addClick
-                                    val entry = library.byId(item.exerciseId) ?: return@addClick
-                                    if (entry.section == CatalogSection.ACTIVITY) {
-                                        val planned = item.plannedMinutes ?: 30
-                                        state.openPastEdit(
-                                            PastTarget.Activity(item.id),
-                                            LogDraft(
-                                                itemId = item.id,
-                                                kind = entry.kind,
-                                                weightStepGrams = null,
-                                                values = SetValues(),
-                                                minutes = MinutesDraft.of(planned),
-                                                unit = weightUnit,
-                                            ),
-                                        )
-                                    } else {
-                                        val prepared = SetEditor.preparedValues(
-                                            entry.kind,
-                                            item.sets.map { LoggedSet(it.values, it.warmUp) },
-                                            emptyList(),
-                                        )
-                                        state.openPastEdit(
-                                            PastTarget.Set(item.id, null),
-                                            LogDraft(
-                                                itemId = item.id,
-                                                kind = entry.kind,
-                                                weightStepGrams = item.weightStepGrams,
-                                                values = prepared,
-                                                warmUp = false,
-                                                unit = weightUnit,
-                                            ),
-                                        )
-                                    }
-                                },
-                                onDraft = state::changePastDraft,
-                                onSave = saveClick@{
-                                    val current = state.pastEdit ?: return@saveClick
-                                    val token = state.pastId
-                                    if (pastBusyToken == token) return@saveClick
-                                    val target = current.target
-                                    val draft = current.draft
-                                    if (draft.problem != null) return@saveClick
-                                    when (target) {
-                                        PastTarget.Duration -> {
-                                            val minutes = draft.minutes?.value
-                                                ?: return@saveClick
-                                            if (minutes == finished.minutes) {
-                                                if (state.pastId == token) state.closePastEdit()
-                                                return@saveClick
-                                            }
-                                            writePast(token) {
-                                                workoutActions.setFinishedMinutes(
-                                                    finished.id,
-                                                    minutes,
-                                                )
-                                            }
-                                        }
-
-                                        is PastTarget.New -> {
-                                            val entry = library.byId(target.exerciseId)
-                                                ?: return@saveClick
-                                            if (entry.section == CatalogSection.ACTIVITY) {
-                                                val minutes = draft.minutes?.value
-                                                    ?: return@saveClick
-                                                writePast(token, scrollToNew = true) {
-                                                    val itemId = workoutActions.addFinishedItem(
-                                                        finished.id,
-                                                        target.exerciseId,
-                                                    )
-                                                    workoutActions.setFinishedActivity(
-                                                        itemId,
-                                                        minutes * 60,
-                                                    )
-                                                }
-                                            } else {
-                                                val values = normalizedSetValues(
-                                                    entry.kind,
-                                                    draft.values,
-                                                )
-                                                writePast(token, scrollToNew = true) {
-                                                    val itemId = workoutActions.addFinishedItem(
-                                                        finished.id,
-                                                        target.exerciseId,
-                                                    )
-                                                    workoutActions.addFinishedSet(
-                                                        itemId,
-                                                        entry.kind,
-                                                        values,
-                                                        draft.warmUp,
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        is PastTarget.Set -> {
-                                            val item = finished.items
-                                                .firstOrNull { it.id == target.itemId }
-                                                ?: return@saveClick
-                                            val entry = library.byId(item.exerciseId)
-                                                ?: return@saveClick
-                                            val values = normalizedSetValues(entry.kind, draft.values)
-                                            val setId = target.setId
-                                            if (setId == null) {
-                                                writePast(token) {
-                                                    workoutActions.addFinishedSet(
-                                                        item.id,
-                                                        entry.kind,
-                                                        values,
-                                                        draft.warmUp,
-                                                    )
-                                                }
-                                            } else {
-                                                val stored = item.sets
-                                                    .firstOrNull { it.id == setId }
-                                                    ?: return@saveClick
-                                                if (
-                                                    stored.values == values &&
-                                                    stored.warmUp == draft.warmUp
-                                                ) {
-                                                    if (state.pastId == token) {
-                                                        state.closePastEdit()
-                                                    }
-                                                    return@saveClick
-                                                }
-                                                writePast(token) {
-                                                    workoutActions.correctFinishedSet(
-                                                        setId,
-                                                        entry.kind,
-                                                        values,
-                                                        draft.warmUp,
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        is PastTarget.Activity -> {
-                                            val item = finished.items
-                                                .firstOrNull { it.id == target.itemId }
-                                                ?: return@saveClick
-                                            val minutes = draft.minutes?.value
-                                                ?: return@saveClick
-                                            val existing = item.sets.lastOrNull()
-                                                ?.values?.seconds
-                                            if (
-                                                existing != null &&
-                                                activityMinutes(existing) == minutes
-                                            ) {
-                                                if (state.pastId == token) state.closePastEdit()
-                                                return@saveClick
-                                            }
-                                            writePast(token) {
-                                                workoutActions.setFinishedActivity(
-                                                    item.id,
-                                                    minutes * 60,
-                                                )
-                                            }
-                                        }
-                                    }
-                                },
-                                onDelete = deleteClick@{
-                                    val current = state.pastEdit ?: return@deleteClick
-                                    val token = state.pastId
-                                    if (pastBusyToken == token) return@deleteClick
-                                    val setId = when (val target = current.target) {
-                                        is PastTarget.Set -> target.setId
-                                            ?: return@deleteClick
-
-                                        is PastTarget.Activity -> {
-                                            val item = finished.items
-                                                .firstOrNull { it.id == target.itemId }
-                                                ?: return@deleteClick
-                                            item.sets.lastOrNull()?.id
-                                                ?: return@deleteClick
-                                        }
-
-                                        PastTarget.Duration -> return@deleteClick
-                                        is PastTarget.New -> return@deleteClick
-                                    }
-                                    pastBusyToken = token
-                                    scope.launch {
-                                        try {
-                                            var deleted = false
-                                            writes.withLock {
-                                                deleted = withContext(NonCancellable) {
-                                                    workoutActions.deleteFinishedSet(setId)
-                                                }
-                                            }
-                                            if (state.pastId == token) state.closePastEdit()
-                                            if (!deleted) showMessage(lastEntryMessage)
-                                        } catch (error: CancellationException) {
-                                            throw error
-                                        } catch (_: Exception) {
-                                            showMessage(saveChangesFailed)
-                                        } finally {
-                                            if (pastBusyToken == token) pastBusyToken = null
-                                        }
-                                    }
-                                },
-                                onCloseSheet = state::closePastEdit,
+                                state = state,
+                                controller = pastEdit,
                             )
                         }
                     }
@@ -3542,7 +3216,11 @@ fun BybbApp(
                                     action = CardAction.Add(stringResource(Res.string.add_to_workout))
                                     onAdd = {
                                         focusManager.clearFocus()
-                                        chooseFromPastPicker(entry.id)
+                                        val current = summaryValue.value
+                                            ?.takeIf { it.id == summaryId }
+                                        if (current != null) {
+                                            pastEdit.choose(current, library, entry.id)
+                                        }
                                     }
                                 } else {
                                     val saved = state.items.firstOrNull { it.exerciseId == entry.id }
@@ -3716,7 +3394,11 @@ fun BybbApp(
                                         library = library,
                                         language = localeLanguage,
                                         onToggle = { exerciseId ->
-                                            chooseFromPastPicker(exerciseId)
+                                            val current = summaryValue.value
+                                                ?.takeIf { it.id == summaryId }
+                                            if (current != null) {
+                                                pastEdit.choose(current, library, exerciseId)
+                                            }
                                         },
                                         covered = false,
                                     )
@@ -4276,13 +3958,6 @@ internal fun rememberRunningMinutes(startedAt: Instant?, now: () -> Instant): In
 
 private fun minutesSince(startedAt: Instant, now: Instant): Int =
     (now - startedAt).inWholeMinutes.coerceAtLeast(0).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-
-private fun normalizedSetValues(kind: SetKind, values: SetValues): SetValues = when (kind) {
-    SetKind.WEIGHT_REPS -> SetValues(weightGrams = values.weightGrams, reps = values.reps)
-    SetKind.REPS -> SetValues(reps = values.reps)
-    SetKind.TIME -> SetValues(seconds = values.seconds)
-    SetKind.DISTANCE_TIME -> SetValues(seconds = values.seconds, meters = values.meters)
-}
 
 @Composable
 private fun equipmentLabel(equipment: Equipment): String? = when (equipment) {
