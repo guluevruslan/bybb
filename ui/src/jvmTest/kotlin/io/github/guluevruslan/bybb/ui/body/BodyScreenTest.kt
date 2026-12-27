@@ -507,7 +507,7 @@ class BodyScreenTest {
             openBasics(h)
             h.clickRow("Пол")
             h.settle()
-            assertEquals(BodySheet.SEX, h.state.bodySheet.sheet)
+            assertEquals(BodySheet.SEX, h.state.body.sheet.sheet)
             assertTrue(h.texts().any { it == "Женский" })
             assertTrue(h.texts().any { it == "Мужской" })
             assertTrue(h.texts().any { it == "Не указывать" })
@@ -521,7 +521,7 @@ class BodyScreenTest {
             // A tap writes the value once and closes the sheet.
             h.clickText("Мужской")
             h.waitUntil {
-                h.state.bodySheet.sheet == BodySheet.NONE &&
+                h.state.body.sheet.sheet == BodySheet.NONE &&
                     h.profileFlow.value.sex == Sex.MALE
             }
             h.settle()
@@ -531,13 +531,13 @@ class BodyScreenTest {
             // A tap on the stored value closes without a write.
             h.clickRow("Пол")
             h.settle()
-            assertEquals(BodySheet.SEX, h.state.bodySheet.sheet)
+            assertEquals(BodySheet.SEX, h.state.body.sheet.sheet)
             assertEquals(
                 true,
                 h.scene.nodeByText("Мужской").config[SemanticsProperties.Selected],
             )
             h.clickText("Мужской")
-            h.waitUntil { h.state.bodySheet.sheet == BodySheet.NONE }
+            h.waitUntil { h.state.body.sheet.sheet == BodySheet.NONE }
             h.settle()
             assertEquals(listOf("sex:MALE"), h.actions.calls)
 
@@ -546,7 +546,7 @@ class BodyScreenTest {
             h.settle()
             h.clickText("Не указывать")
             h.waitUntil {
-                h.state.bodySheet.sheet == BodySheet.NONE &&
+                h.state.body.sheet.sheet == BodySheet.NONE &&
                     h.profileFlow.value.sex == null
             }
             h.settle()
@@ -558,7 +558,7 @@ class BodyScreenTest {
             h.settle()
             h.state.back()
             h.settle()
-            assertEquals(BodySheet.NONE, h.state.bodySheet.sheet)
+            assertEquals(BodySheet.NONE, h.state.body.sheet.sheet)
             assertEquals(2, h.actions.calls.size)
         } finally {
             h.scene.closeFrames()
@@ -579,12 +579,12 @@ class BodyScreenTest {
             h.clock.render(h.scene)
             h.clickText("Женский")
             h.clock.render(h.scene)
-            assertEquals(BodySheet.SEX, h.state.bodySheet.sheet)
+            assertEquals(BodySheet.SEX, h.state.body.sheet.sheet)
             assertEquals(listOf("sex:MALE"), h.actions.calls)
 
             gate.complete(Unit)
             h.waitUntil {
-                h.state.bodySheet.sheet == BodySheet.NONE &&
+                h.state.body.sheet.sheet == BodySheet.NONE &&
                     h.profileFlow.value.sex == Sex.MALE
             }
             h.settle()
@@ -607,7 +607,7 @@ class BodyScreenTest {
             h.clickText("Мужской")
             h.waitUntil { h.actions.calls.size == 1 }
             h.settle()
-            assertEquals(BodySheet.SEX, h.state.bodySheet.sheet)
+            assertEquals(BodySheet.SEX, h.state.body.sheet.sheet)
             assertTrue(h.texts().any { it == "Не удалось сохранить изменения" })
             assertEquals(Sex.FEMALE, h.profileFlow.value.sex)
             assertEquals(
@@ -621,7 +621,7 @@ class BodyScreenTest {
 
             h.clickText("Мужской")
             h.waitUntil {
-                h.state.bodySheet.sheet == BodySheet.NONE &&
+                h.state.body.sheet.sheet == BodySheet.NONE &&
                     h.profileFlow.value.sex == Sex.MALE
             }
             h.settle()
@@ -638,12 +638,12 @@ class BodyScreenTest {
             openBasics(h)
             h.clickRow("Рост")
             h.settle()
-            assertEquals(BodySheet.HEIGHT, h.state.bodySheet.sheet)
+            assertEquals(BodySheet.HEIGHT, h.state.body.sheet.sheet)
             assertTrue(h.texts().any { it == "см" })
 
             h.setTextFieldText("Рост", "168")
             h.clickText("Сохранить")
-            h.waitUntil { h.state.bodySheet.sheet == BodySheet.NONE }
+            h.waitUntil { h.state.body.sheet.sheet == BodySheet.NONE }
             h.settle()
             assertEquals(listOf("height:1680"), h.actions.calls)
             assertTrue(h.texts().any { it == "Рост 168 см" })
@@ -655,17 +655,17 @@ class BodyScreenTest {
             h.setTextFieldText("Рост", "300")
             h.clickText("Сохранить")
             h.settle()
-            assertEquals(BodySheet.HEIGHT, h.state.bodySheet.sheet)
-            assertTrue(h.state.bodySheet.error)
+            assertEquals(BodySheet.HEIGHT, h.state.body.sheet.sheet)
+            assertTrue(h.state.body.sheet.error)
             assertTrue(h.texts().any { it == "Проверьте рост" })
             assertEquals(1, h.actions.calls.size)
 
             h.setTextFieldText("Рост", "168,5")
             h.settle()
-            assertFalse(h.state.bodySheet.error)
+            assertFalse(h.state.body.sheet.error)
             assertTrue(h.texts().none { it == "Проверьте рост" })
             h.clickText("Сохранить")
-            h.waitUntil { h.state.bodySheet.sheet == BodySheet.NONE }
+            h.waitUntil { h.state.body.sheet.sheet == BodySheet.NONE }
             h.settle()
             assertEquals(listOf("height:1680", "height:1685"), h.actions.calls)
             assertTrue(h.texts().any { it == "Рост 168,5 см" })
@@ -675,7 +675,7 @@ class BodyScreenTest {
             h.settle()
             h.setTextFieldText("Рост", "")
             h.clickText("Сохранить")
-            h.waitUntil { h.state.bodySheet.sheet == BodySheet.NONE }
+            h.waitUntil { h.state.body.sheet.sheet == BodySheet.NONE }
             h.settle()
             assertEquals(
                 listOf("height:1680", "height:1685", "height:none"),
@@ -700,13 +700,13 @@ class BodyScreenTest {
             h.clickText("Сохранить")
             h.waitUntil { h.actions.calls.size == 1 }
             h.settle()
-            assertEquals(BodySheet.HEIGHT, h.state.bodySheet.sheet)
+            assertEquals(BodySheet.HEIGHT, h.state.body.sheet.sheet)
             assertTrue(h.texts().any { it == "Не удалось сохранить изменения" })
             assertNull(h.profileFlow.value.heightMillimetres)
 
             h.clickText("Сохранить")
             h.waitUntil {
-                h.state.bodySheet.sheet == BodySheet.NONE &&
+                h.state.body.sheet.sheet == BodySheet.NONE &&
                     h.profileFlow.value.heightMillimetres == 1700
             }
             h.settle()
@@ -723,14 +723,14 @@ class BodyScreenTest {
             openBasics(h)
             h.clickRow("Дата рождения")
             h.settle()
-            assertEquals(BodySheet.BIRTH, h.state.bodySheet.sheet)
+            assertEquals(BodySheet.BIRTH, h.state.body.sheet.sheet)
             assertTrue(h.texts().any { it == "День, месяц и год, например 14.03.1996." })
 
             h.setTextFieldText("Дата рождения", "14031996")
             assertEquals("14.03.1996", h.scene.textFieldText("Дата рождения"))
-            assertEquals("14.03.1996", h.state.bodySheet.input)
+            assertEquals("14.03.1996", h.state.body.sheet.input)
             h.clickText("Сохранить")
-            h.waitUntil { h.state.bodySheet.sheet == BodySheet.NONE }
+            h.waitUntil { h.state.body.sheet.sheet == BodySheet.NONE }
             h.settle()
             assertEquals(listOf("birth:1996-03-14"), h.actions.calls)
             assertEquals(LocalDate(1996, 3, 14), h.profileFlow.value.birthDate)
@@ -744,8 +744,8 @@ class BodyScreenTest {
             assertEquals("31.02.1996", h.scene.textFieldText("Дата рождения"))
             h.clickText("Сохранить")
             h.settle()
-            assertEquals(BodySheet.BIRTH, h.state.bodySheet.sheet)
-            assertTrue(h.state.bodySheet.error)
+            assertEquals(BodySheet.BIRTH, h.state.body.sheet.sheet)
+            assertTrue(h.state.body.sheet.error)
             assertTrue(h.texts().any { it == "Проверьте дату" })
             assertEquals(1, h.actions.calls.size)
 
@@ -753,16 +753,16 @@ class BodyScreenTest {
             h.setTextFieldText("Дата рождения", "01012030")
             h.clickText("Сохранить")
             h.settle()
-            assertEquals(BodySheet.BIRTH, h.state.bodySheet.sheet)
-            assertTrue(h.state.bodySheet.error)
+            assertEquals(BodySheet.BIRTH, h.state.body.sheet.sheet)
+            assertTrue(h.state.body.sheet.error)
             assertTrue(h.texts().any { it == "Проверьте дату" })
             assertEquals(1, h.actions.calls.size)
 
             // A valid date clears the error and saves.
             h.setTextFieldText("Дата рождения", "05032000")
-            assertFalse(h.state.bodySheet.error)
+            assertFalse(h.state.body.sheet.error)
             h.clickText("Сохранить")
-            h.waitUntil { h.state.bodySheet.sheet == BodySheet.NONE }
+            h.waitUntil { h.state.body.sheet.sheet == BodySheet.NONE }
             h.settle()
             assertEquals(listOf("birth:1996-03-14", "birth:2000-03-05"), h.actions.calls)
             assertTrue(h.texts().any { it == "Дата рождения 5 марта 2000 26 лет" })
@@ -772,7 +772,7 @@ class BodyScreenTest {
             h.settle()
             h.setTextFieldText("Дата рождения", "")
             h.clickText("Сохранить")
-            h.waitUntil { h.state.bodySheet.sheet == BodySheet.NONE }
+            h.waitUntil { h.state.body.sheet.sheet == BodySheet.NONE }
             h.settle()
             assertNull(h.profileFlow.value.birthDate)
             assertTrue(
@@ -792,29 +792,29 @@ class BodyScreenTest {
             openBasics(h)
             h.clickRow("Дата рождения")
             h.settle()
-            assertEquals(BodySheet.BIRTH, h.state.bodySheet.sheet)
+            assertEquals(BodySheet.BIRTH, h.state.body.sheet.sheet)
 
             // Typing at the cursor inserts dots without moving the cursor away from the end.
             "14031996".forEach { digit ->
                 h.insertTextAtCursor("Дата рождения", digit.toString())
             }
-            assertEquals("14.03.1996", h.state.bodySheet.input)
+            assertEquals("14.03.1996", h.state.body.sheet.input)
             assertEquals("14.03.1996", h.scene.textFieldText("Дата рождения"))
 
             // Deleting the last digits keeps the cursor at the end.
             h.selectText("Дата рождения", 8, 10)
             h.insertTextAtCursor("Дата рождения", "")
-            assertEquals("14.03.19", h.state.bodySheet.input)
+            assertEquals("14.03.19", h.state.body.sheet.input)
             assertEquals("14.03.19", h.scene.textFieldText("Дата рождения"))
 
             // The next digits land after the remaining text.
             h.insertTextAtCursor("Дата рождения", "9")
             h.insertTextAtCursor("Дата рождения", "6")
-            assertEquals("14.03.1996", h.state.bodySheet.input)
+            assertEquals("14.03.1996", h.state.body.sheet.input)
             assertEquals("14.03.1996", h.scene.textFieldText("Дата рождения"))
 
             h.clickText("Сохранить")
-            h.waitUntil { h.state.bodySheet.sheet == BodySheet.NONE }
+            h.waitUntil { h.state.body.sheet.sheet == BodySheet.NONE }
             h.settle()
             assertEquals(listOf("birth:1996-03-14"), h.actions.calls)
         } finally {
@@ -829,12 +829,12 @@ class BodyScreenTest {
             openBasics(h)
             h.clickRow("Пол")
             h.settle()
-            assertEquals(BodySheet.SEX, h.state.bodySheet.sheet)
+            assertEquals(BodySheet.SEX, h.state.body.sheet.sheet)
             assertTrue(h.state.canGoBack)
 
             h.state.back()
             h.settle()
-            assertEquals(BodySheet.NONE, h.state.bodySheet.sheet)
+            assertEquals(BodySheet.NONE, h.state.body.sheet.sheet)
             assertEquals(AppScreen.BodyBasics, h.state.screen)
 
             h.state.back()
@@ -860,7 +860,7 @@ class BodyScreenTest {
             h.setTextFieldText("Дата рождения", "31021996")
             h.clickText("Сохранить")
             h.settle()
-            assertTrue(h.state.bodySheet.error)
+            assertTrue(h.state.body.sheet.error)
             saved = assertNotNull(saveState(h.state))
         } finally {
             h.scene.closeFrames()
@@ -868,9 +868,9 @@ class BodyScreenTest {
 
         val restored = assertNotNull(AppState.Saver.restore(saved))
         assertEquals(AppScreen.BodyBasics, restored.screen)
-        assertEquals(BodySheet.BIRTH, restored.bodySheet.sheet)
-        assertEquals("31.02.1996", restored.bodySheet.input)
-        assertTrue(restored.bodySheet.error)
+        assertEquals(BodySheet.BIRTH, restored.body.sheet.sheet)
+        assertEquals("31.02.1996", restored.body.sheet.input)
+        assertTrue(restored.body.sheet.error)
         assertEquals(
             listOf("Home", "Home/Menu", "Home/Menu/Body", "Home/Menu/Body/BodyBasics"),
             restored.screenPaths,
@@ -885,7 +885,7 @@ class BodyScreenTest {
             ),
         )
         assertEquals(AppScreen.BodyBasics, older.screen)
-        assertEquals(BodySheet.NONE, older.bodySheet.sheet)
+        assertEquals(BodySheet.NONE, older.body.sheet.sheet)
 
         val h2 = openHarness(state = restored)
         try {
@@ -895,7 +895,7 @@ class BodyScreenTest {
             // The restored sheet saves and closes.
             h2.setTextFieldText("Дата рождения", "14031996")
             h2.clickText("Сохранить")
-            h2.waitUntil { restored.bodySheet.sheet == BodySheet.NONE }
+            h2.waitUntil { restored.body.sheet.sheet == BodySheet.NONE }
             h2.settle()
             assertEquals(listOf("birth:1996-03-14"), h2.actions.calls)
         } finally {
@@ -956,7 +956,7 @@ class BodyScreenTest {
             // A tap writes once and closes; a tap on the stored value writes nothing.
             h.clickText("Female")
             h.waitUntil {
-                h.state.bodySheet.sheet == BodySheet.NONE &&
+                h.state.body.sheet.sheet == BodySheet.NONE &&
                     h.profileFlow.value.sex == Sex.FEMALE
             }
             h.settle()
@@ -966,7 +966,7 @@ class BodyScreenTest {
             h.clickRow("Sex")
             h.settle()
             h.clickText("Female")
-            h.waitUntil { h.state.bodySheet.sheet == BodySheet.NONE }
+            h.waitUntil { h.state.body.sheet.sheet == BodySheet.NONE }
             h.settle()
             assertEquals(listOf("sex:FEMALE"), h.actions.calls)
         } finally {

@@ -34,7 +34,7 @@ class BodyMappingTest {
         today: LocalDate = this.today,
         locale: Locale = ru,
         separator: Char = ',',
-    ): BodyState = withLocale(locale) { collect { bodyState(profile, records, today, separator) } }
+    ): BodyPartState = withLocale(locale) { collect { bodyState(profile, records, today, separator) } }
 
     private fun <T> collect(content: @Composable () -> T): T {
         var result: T? = null

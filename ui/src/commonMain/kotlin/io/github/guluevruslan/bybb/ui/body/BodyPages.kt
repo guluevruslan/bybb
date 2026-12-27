@@ -81,14 +81,14 @@ internal fun BodyPages(
                     }
                 },
                 modifier = Modifier.hiddenWhen(
-                    state.bodySheet.sheet != BodySheet.NONE ||
-                        state.bodyMeasure != null,
+                    state.body.sheet.sheet != BodySheet.NONE ||
+                        state.body.measure != null,
                 ),
             )
         }
 
         AppScreen.BodyEntry -> {
-            val draft = state.bodyEntry
+            val draft = state.body.entry
             if (draft != null) {
                 BodyEntryScreen(
                     draft = draft,
@@ -98,8 +98,8 @@ internal fun BodyPages(
                     backTitle = bodyBackTitle(state.bodyOrigin),
                     onBack = state::back,
                     onOpenDate = {
-                        state.bodyEntry?.let { current ->
-                            state.changeBodyEntry(
+                        state.body.entry?.let { current ->
+                            state.body.changeEntry(
                                 current.copy(
                                     calendarOpen = true,
                                     calendarMonth = YearMonth.of(current.day),
@@ -108,14 +108,14 @@ internal fun BodyPages(
                         }
                     },
                     onField = { metric, text ->
-                        state.bodyEntry?.let { current ->
-                            state.changeBodyEntry(
+                        state.body.entry?.let { current ->
+                            state.body.changeEntry(
                                 bodyEntrySetText(current, metric, text),
                             )
                         }
                     },
                     onSave = {
-                        state.bodyEntry?.let { current -> controller.saveEntry(current) }
+                        state.body.entry?.let { current -> controller.saveEntry(current) }
                     },
                     modifier = Modifier.hiddenWhen(draft.ask || draft.calendarOpen),
                     unit = weightUnit,
@@ -124,14 +124,14 @@ internal fun BodyPages(
         }
 
         AppScreen.BodyMetric -> {
-            val metric = state.bodyMetric
+            val metric = state.body.metric
             if (metric != null) {
                 BodyMetricScreen(
                     metric = metric,
                     records = records,
                     today = today,
-                    period = state.bodyPeriod,
-                    selectedDay = state.bodyDay,
+                    period = state.body.period,
+                    selectedDay = state.body.day,
                     decimalSeparator = separator,
                     backTitle = bodyBackTitle(state.bodyOrigin),
                     onBack = state::back,
@@ -148,8 +148,8 @@ internal fun BodyPages(
                         )
                     },
                     modifier = Modifier.hiddenWhen(
-                        state.bodyMeasure != null ||
-                            state.bodySheet.sheet != BodySheet.NONE,
+                        state.body.measure != null ||
+                            state.body.sheet.sheet != BodySheet.NONE,
                     ),
                     unit = weightUnit,
                 )

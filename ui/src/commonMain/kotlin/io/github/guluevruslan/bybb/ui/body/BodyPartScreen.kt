@@ -50,7 +50,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun BodyPartScreen(
     part: BodyPart,
-    state: BodyState,
+    state: BodyPartState,
     backTitle: String,
     onBack: () -> Unit,
     onSex: () -> Unit,

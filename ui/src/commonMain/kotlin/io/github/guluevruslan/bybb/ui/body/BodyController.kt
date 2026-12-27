@@ -52,7 +52,7 @@ internal class BodyController(
             busy,
             write = { actions().save(draft.day, values, day) },
             after = {
-                if (state.screen == AppScreen.BodyEntry && state.bodyEntry != null) {
+                if (state.screen == AppScreen.BodyEntry && state.body.entry != null) {
                     state.closeBodyEntry()
                 }
                 showMessage(messages().saved)
@@ -81,14 +81,14 @@ internal class BodyController(
             busy,
             write = { actions().save(draft.day, values, day) },
             after = {
-                val current = state.bodyMeasure
+                val current = state.body.measure
                 if (
                     current != null &&
                     current.metric == draft.metric &&
                     current.editing == draft.editing &&
                     current.day == draft.day
                 ) {
-                    state.closeBodyMeasure()
+                    state.body.closeMeasure()
                 }
                 showMessage(messages().saved)
             },
@@ -104,16 +104,16 @@ internal class BodyController(
             busy,
             write = { actions().delete(metric, day) },
             after = {
-                val current = state.bodyMeasure
+                val current = state.body.measure
                 if (
                     current != null &&
                     current.metric == metric &&
                     current.editing &&
                     current.day == day
                 ) {
-                    state.closeBodyMeasure()
+                    state.body.closeMeasure()
                 }
-                val pageMetric = state.bodyMetric
+                val pageMetric = state.body.metric
                 if (state.screen == AppScreen.BodyMetric && pageMetric != null) {
                     val remaining = records().filterNot {
                         it.metric == metric && it.day == day

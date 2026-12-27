@@ -436,7 +436,7 @@ class BodyEntryScreenTest {
             h.setTextFieldText("Грудь", "91,5")
             h.setTextFieldText("Талия", "71")
             assertTrue(h.texts().any { it == "Сохранить" })
-            assertEquals("91,5", h.state.bodyEntry?.values?.get(BodyMetric.CHEST))
+            assertEquals("91,5", h.state.body.entry?.values?.get(BodyMetric.CHEST))
 
             h.clickText("Сохранить")
             h.waitUntil { h.state.screen == AppScreen.Body && h.actions.saved.isNotEmpty() }
@@ -530,7 +530,7 @@ class BodyEntryScreenTest {
 
             h.insertTextAtCursor("Грудь", "5")
             assertEquals("5", h.scene.textFieldText("Грудь"))
-            assertEquals("5", h.state.bodyEntry?.values?.get(BodyMetric.CHEST))
+            assertEquals("5", h.state.body.entry?.values?.get(BodyMetric.CHEST))
 
             // A second tap while focused puts the cursor and removes the selection.
             h.tapLater("Грудь")
@@ -539,7 +539,7 @@ class BodyEntryScreenTest {
             // A letter is cleaned and does not appear.
             h.insertTextAtCursor("Грудь", "a")
             assertEquals("5", h.scene.textFieldText("Грудь"))
-            assertEquals("5", h.state.bodyEntry?.values?.get(BodyMetric.CHEST))
+            assertEquals("5", h.state.body.entry?.values?.get(BodyMetric.CHEST))
 
             // An outside change shows the new text with the cursor at the end.
             h.clickDescription("Дата: Сегодня")
@@ -565,7 +565,7 @@ class BodyEntryScreenTest {
             h.insertTextAtCursor("Грудь", "1")
             h.insertTextAtCursor("Грудь", ",")
             h.insertTextAtCursor("Грудь", "5")
-            assertEquals("91,5", h.state.bodyEntry?.values?.get(BodyMetric.CHEST))
+            assertEquals("91,5", h.state.body.entry?.values?.get(BodyMetric.CHEST))
             assertEquals("91,5", h.scene.textFieldText("Грудь"))
         } finally {
             h.scene.closeFrames()
@@ -579,7 +579,7 @@ class BodyEntryScreenTest {
             openEntry(h)
             h.clickDescription("Дата: Сегодня")
             h.settle()
-            assertTrue(h.state.bodyEntry?.calendarOpen == true)
+            assertTrue(h.state.body.entry?.calendarOpen == true)
             assertTrue(h.texts().any { it == "Декабрь 2026" })
             assertTrue(h.texts().any { it == "Пн" })
             assertTrue(h.texts().any { it == "Вс" })
@@ -598,8 +598,8 @@ class BodyEntryScreenTest {
             // Future days cannot be chosen.
             h.clickDescription("23 декабря")
             h.settle()
-            assertEquals(today, h.state.bodyEntry?.day)
-            assertTrue(h.state.bodyEntry?.calendarOpen == true)
+            assertEquals(today, h.state.body.entry?.day)
+            assertTrue(h.state.body.entry?.calendarOpen == true)
 
             // Months move back and forward up to the current month.
             h.clickDescription("Предыдущий месяц")
@@ -612,8 +612,8 @@ class BodyEntryScreenTest {
             // A tap chooses the day and closes the sheet; records of the day are filled in.
             h.clickDescription("19 декабря, есть замер")
             h.settle()
-            assertFalse(h.state.bodyEntry?.calendarOpen == true)
-            assertEquals(earlier, h.state.bodyEntry?.day)
+            assertFalse(h.state.body.entry?.calendarOpen == true)
+            assertEquals(earlier, h.state.body.entry?.day)
             assertTrue(h.hasDescription("Дата: 19 декабря"))
             assertEquals("92", h.scene.textFieldText("Грудь"))
             assertEquals("72", h.scene.textFieldText("Талия"))
@@ -646,7 +646,7 @@ class BodyEntryScreenTest {
             h.settle()
             h.clickDescription("20 декабря")
             h.settle()
-            assertEquals(LocalDate(2026, 12, 20), h.state.bodyEntry?.day)
+            assertEquals(LocalDate(2026, 12, 20), h.state.body.entry?.day)
             assertEquals("91", h.scene.textFieldText("Грудь"))
             assertEquals("", h.scene.textFieldText("Талия"))
             assertEquals("", h.scene.textFieldText("Бицепс, правый"))
@@ -675,14 +675,14 @@ class BodyEntryScreenTest {
             h.state.back()
             h.settle()
             assertEquals(AppScreen.Body, h.state.screen)
-            assertNull(h.state.bodyEntry)
+            assertNull(h.state.body.entry)
 
             openEntry(h)
             h.setTextFieldText("Грудь", "91")
             h.clickText("Состояние тела")
             h.settle()
             assertEquals(AppScreen.BodyEntry, h.state.screen)
-            assertTrue(h.state.bodyEntry?.ask == true)
+            assertTrue(h.state.body.entry?.ask == true)
             assertTrue(h.texts().any { it == "Сохранить изменения?" })
             assertTrue(h.texts().any { it == "Сохранить" })
             assertTrue(h.texts().any { it == "Не сохранять" })
@@ -690,17 +690,17 @@ class BodyEntryScreenTest {
             // Back closes the question and returns to the screen.
             h.state.back()
             h.settle()
-            assertFalse(h.state.bodyEntry?.ask == true)
+            assertFalse(h.state.body.entry?.ask == true)
             assertEquals(AppScreen.BodyEntry, h.state.screen)
 
             // The question is shown again; discard leaves without saving.
             h.state.back()
             h.settle()
-            assertTrue(h.state.bodyEntry?.ask == true)
+            assertTrue(h.state.body.entry?.ask == true)
             h.clickText("Не сохранять")
             h.settle()
             assertEquals(AppScreen.Body, h.state.screen)
-            assertNull(h.state.bodyEntry)
+            assertNull(h.state.body.entry)
             assertTrue(h.actions.saved.isEmpty())
 
             // Save from the question stores the value and returns.
@@ -733,7 +733,7 @@ class BodyEntryScreenTest {
             calendarSaved = assertNotNull(saveState(h.state))
             h.clickDescription("15 ноября")
             h.settle()
-            assertEquals(LocalDate(2026, 11, 15), h.state.bodyEntry?.day)
+            assertEquals(LocalDate(2026, 11, 15), h.state.body.entry?.day)
             h.setTextFieldText("Грудь", "91,5")
             h.clickText("Состояние тела")
             h.settle()
@@ -744,7 +744,7 @@ class BodyEntryScreenTest {
 
         val restored = assertNotNull(AppState.Saver.restore(saved))
         assertEquals(AppScreen.BodyEntry, restored.screen)
-        val draft = assertNotNull(restored.bodyEntry)
+        val draft = assertNotNull(restored.body.entry)
         assertEquals(BodyPart.GIRTH, draft.part)
         assertEquals(LocalDate(2026, 11, 15), draft.day)
         assertEquals("91,5", draft.values[BodyMetric.CHEST])
@@ -771,7 +771,7 @@ class BodyEntryScreenTest {
 
         // An open calendar restores its month.
         val calendarRestored = assertNotNull(AppState.Saver.restore(calendarSaved))
-        val calendarDraft = assertNotNull(calendarRestored.bodyEntry)
+        val calendarDraft = assertNotNull(calendarRestored.body.entry)
         assertTrue(calendarDraft.calendarOpen)
         assertEquals(YearMonth(2026, 11), calendarDraft.calendarMonth)
         val h3 = openHarness(state = calendarRestored)
@@ -790,7 +790,7 @@ class BodyEntryScreenTest {
                 },
             ),
         )
-        assertNull(older.bodyEntry)
+        assertNull(older.body.entry)
     }
 
     @Test
@@ -871,7 +871,7 @@ class BodyEntryScreenTest {
             h.clickText("Сохранить")
             h.waitUntil { h.state.screen == AppScreen.BodyGirths && h.actions.saved.isNotEmpty() }
             h.settle()
-            assertNull(h.state.bodyEntry)
+            assertNull(h.state.body.entry)
             assertEquals(mapOf(BodyMetric.CHEST to 910), h.actions.saved.single().second)
             assertTrue(h.texts().any { it == "Состояние тела" })
             assertTrue(h.texts().any { it.startsWith("Грудь") })
@@ -919,7 +919,7 @@ class BodyEntryScreenTest {
             h.waitUntil { h.actions.calls.size == 1 }
             h.settle()
             assertEquals(AppScreen.BodyEntry, h.state.screen)
-            assertEquals("91", h.state.bodyEntry?.values?.get(BodyMetric.CHEST))
+            assertEquals("91", h.state.body.entry?.values?.get(BodyMetric.CHEST))
             assertEquals("91", h.scene.textFieldText("Грудь"))
             assertTrue(h.texts().any { it == "Не удалось сохранить изменения" })
             assertTrue(h.actions.saved.isEmpty())
