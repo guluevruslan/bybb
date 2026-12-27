@@ -52,8 +52,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.guluevruslan.bybb.core.food.DayChoice
-import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.PeriodKind
 import io.github.guluevruslan.bybb.core.food.period
 import io.github.guluevruslan.bybb.data.FoodDaySum
@@ -205,59 +203,20 @@ internal fun FoodStatsHost(
             onMessage(saveFailed)
         }
     }
-    var normsLoaded by remember(source) { mutableStateOf(false) }
-    var norms by remember { mutableStateOf(emptyList<Norm>()) }
-    LaunchedEffect(source) {
-        try {
-            source.norms.collect {
-                norms = it
-                normsLoaded = true
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            onMessage(saveFailed)
-        }
-    }
-    var trainingLoaded by remember(source) { mutableStateOf(false) }
-    var trainingDays by remember(source) {
-        mutableStateOf<(LocalDate) -> Boolean>({ _: LocalDate -> false })
-    }
-    LaunchedEffect(source) {
-        try {
-            source.trainingDays.collect {
-                trainingDays = it
-                trainingLoaded = true
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            onMessage(saveFailed)
-        }
-    }
-    var todayLoaded by remember(source) { mutableStateOf(false) }
-    var todayChoice by remember { mutableStateOf<DayChoice?>(null) }
-    LaunchedEffect(source, today) {
-        try {
-            source.day(today).collect {
-                todayChoice = it.choice
-                todayLoaded = true
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            onMessage(saveFailed)
-        }
-    }
-    val ready = loadedRange == rangeKey && normsLoaded && trainingLoaded && todayLoaded
+    val context = rememberFoodDayContext(
+        source = source,
+        today = today,
+        onFailed = { onMessage(saveFailed) },
+    )
+    val ready = loadedRange == rangeKey && context.loaded
     val view = if (ready) {
         remember(
             shownPeriod,
             sums,
             today,
-            todayChoice,
-            norms,
-            trainingDays,
+            context.todayChoice,
+            context.norms,
+            context.trainingDays,
             stats.selectedDay,
             language,
         ) {
@@ -265,9 +224,9 @@ internal fun FoodStatsHost(
                 period = shownPeriod,
                 today = today,
                 sums = sums,
-                todayChoice = todayChoice,
-                norms = norms,
-                isTraining = trainingDays,
+                todayChoice = context.todayChoice,
+                norms = context.norms,
+                isTraining = context.trainingDays,
             )
             statsView(
                 period = shownPeriod,
