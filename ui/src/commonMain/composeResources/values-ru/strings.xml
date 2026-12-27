@@ -499,8 +499,8 @@
     <string name="settings_notifications_off">Выключены</string>
     <string name="settings_language">Язык</string>
     <string name="settings_weight_unit">Единицы веса</string>
-    <string name="settings_weight_unit_kg">Килограммы</string>
-    <string name="settings_weight_unit_lb">Фунты</string>
+    <string name="settings_weight_unit_kg">Килограммы (кг)</string>
+    <string name="settings_weight_unit_lb">Фунты (lb)</string>
     <string name="settings_theme">Тема</string>
     <string name="settings_language_system">Как в телефоне</string>
     <string name="settings_language_ru">Русский</string>
@@ -847,7 +847,7 @@
     <string name="intake_course_until">До даты</string>
     <string name="intake_item_pause">Поставить на паузу</string>
     <string name="intake_item_resume">Продолжить</string>
-    <string name="intake_item_finish">Закончить курс</string>
+    <string name="intake_item_finish">Закончить приём</string>
     <string name="intake_item_take_again">Принимать снова</string>
     <string name="intake_item_finish_question">Закончить приём?</string>
     <string name="intake_item_finish_note">Отметки останутся в календаре.</string>
@@ -856,6 +856,8 @@
     <string name="intake_item_legend_taken">принято</string>
     <string name="intake_item_legend_missed">пропущено</string>
     <string name="intake_calendar_legend_not_all">не всё</string>
+    <string name="intake_legend_planned">по плану</string>
+    <string name="intake_back_to_today">К сегодня</string>
     <string name="intake_calendar_empty">Здесь появятся дни приёмов.</string>
     <string name="calendar_intakes">Приёмы</string>
     <string name="intake_open_item">Открыть %1$s</string>
@@ -911,7 +913,7 @@
     <string name="notify_during_workout_sub">Отдых, таймер, план занятия</string>
     <string name="notify_take">Пора принять</string>
     <string name="notify_take_sub">В назначенное время</string>
-    <string name="notify_course">Начало и конец курса</string>
+    <string name="notify_course">Начало и конец приёма</string>
     <string name="notify_course_sub">Последний день, конец перерыва</string>
     <string name="notify_mode_once">Один раз</string>
     <string name="notify_mode_repeat">Повторять, пока не отмечу</string>

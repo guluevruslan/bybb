@@ -355,7 +355,7 @@ class FoodScreenshotTest {
     @Test
     fun foodDayOpen() = screenshots(
         name = "food-day-open",
-        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK),
+        screens = listOf(TestScreen.NORMAL, TestScreen.NORMAL_DARK, TestScreen.PHONE360),
     ) {
         DiaryContent(
             mode = FoodMode.NORM,
@@ -376,6 +376,7 @@ class FoodScreenshotTest {
             TestScreen.NORMAL,
             TestScreen.NORMAL_DARK,
             TestScreen.NARROW,
+            TestScreen.PHONE360,
             TestScreen.BIG_FONT,
         ),
     ) {

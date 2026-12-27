@@ -47,6 +47,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.food_add
 import io.github.guluevruslan.bybb.ui.generated.resources.food_next_day
 import io.github.guluevruslan.bybb.ui.generated.resources.food_previous_day
 import io.github.guluevruslan.bybb.ui.generated.resources.history
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_back_to_today
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_empty_body
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_empty_note
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_empty_title
@@ -67,6 +68,7 @@ internal fun IntakeDayScreen(
     contentReady: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    onBackToToday: () -> Unit,
     onMyList: () -> Unit,
     onCalendar: () -> Unit,
     onAdd: () -> Unit,
@@ -139,6 +141,9 @@ internal fun IntakeDayScreen(
                                 ),
                                 color = colors.text,
                             )
+                            if (view.showBackToToday) {
+                                BackToTodayButton(onClick = onBackToToday)
+                            }
                             DayArrow(
                                 icon = BybbIconKind.BACK,
                                 description = prevLabel,
@@ -153,6 +158,15 @@ internal fun IntakeDayScreen(
                                 disabledColor = arrowDisabled,
                                 onClick = onNext,
                             )
+                        }
+                    } else if (view.showBackToToday) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BackToTodayButton(onClick = onBackToToday)
                         }
                     }
                 }
@@ -175,6 +189,8 @@ internal fun IntakeDayScreen(
                         if (view.isEmptyList) {
                             EmptyListCard(onAdd = onAdd)
                         } else {
+                            val plannedText = view.plannedText
+                            if (plannedText != null) PlannedCard(plannedText)
                             val summary = view.summary
                             if (summary != null) SummaryCard(summary)
                             val emptyDay = view.emptyDay
@@ -182,18 +198,66 @@ internal fun IntakeDayScreen(
                             for (group in view.groups) {
                                 TimeGroupCard(
                                     group = group,
+                                    readOnly = view.future,
                                     onRow = onRow,
                                     onMark = onMark,
                                     onTakeAll = { onTakeAll(group) },
                                 )
                             }
-                            AddAction(onAdd = onAdd)
+                            if (!view.future) AddAction(onAdd = onAdd)
                         }
                     }
                 }
             }
             BottomBar(selected = AppSection.INTAKES)
         }
+    }
+}
+
+@Composable
+private fun BackToTodayButton(onClick: () -> Unit) {
+    val colors = BybbTheme.colors
+    Box(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(Res.string.intake_back_to_today),
+            style = TextStyle(
+                fontFamily = BybbTheme.typography.bodyFont,
+                fontWeight = FontWeight.W700,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = colors.primaryText,
+        )
+    }
+}
+
+@Composable
+private fun PlannedCard(text: String) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.field)
+            .padding(16.dp),
+    ) {
+        Text(
+            text = text,
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W600,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+            ),
+            color = colors.text,
+        )
     }
 }
 
@@ -420,6 +484,7 @@ private fun EmptyDayCard(emptyDay: IntakeEmptyDayView) {
 @Composable
 private fun TimeGroupCard(
     group: IntakeGroupView,
+    readOnly: Boolean,
     onRow: (IntakeRowView) -> Unit,
     onMark: (IntakeRowView) -> Unit,
     onTakeAll: () -> Unit,
@@ -451,7 +516,7 @@ private fun TimeGroupCard(
                 ),
                 color = colors.text,
             )
-            if (group.canTakeAll) {
+            if (group.canTakeAll && !readOnly) {
                 Box(
                     modifier = Modifier
                         .heightIn(min = 48.dp)
@@ -483,6 +548,7 @@ private fun TimeGroupCard(
             }
             IntakeRow(
                 row = row,
+                readOnly = readOnly,
                 onClick = { onRow(row) },
                 onMark = { onMark(row) },
             )
@@ -493,6 +559,7 @@ private fun TimeGroupCard(
 @Composable
 private fun IntakeRow(
     row: IntakeRowView,
+    readOnly: Boolean,
     onClick: () -> Unit,
     onMark: () -> Unit,
 ) {
@@ -502,7 +569,7 @@ private fun IntakeRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 58.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .then(if (readOnly) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -531,7 +598,7 @@ private fun IntakeRow(
                 color = colors.secondaryText,
             )
         }
-        RoundMarkButton(row = row, onClick = onMark)
+        if (!readOnly) RoundMarkButton(row = row, onClick = onMark)
     }
 }
 

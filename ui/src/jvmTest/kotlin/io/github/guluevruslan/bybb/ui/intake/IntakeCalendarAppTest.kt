@@ -364,12 +364,22 @@ class IntakeCalendarAppTest {
             h.waitForDesc("22 декабря, принято 1 из 2")
             h.waitForDesc("23 декабря, принято 0 из 2")
             h.waitForDesc("24 декабря, принято 1 из 2")
-            h.waitForDesc("25 декабря, принято 0 из 2")
+            h.waitForDesc("25 декабря, по плану 2 приёма")
+            h.waitForText("по плану")
             assertFalse(h.scene.hasText("Открыть день"))
 
-            // Future and before-plan days are not clickable.
-            h.clickDesc("25 декабря, принято 0 из 2")
+            // A future day with planned intakes is selectable and shows a read-only card.
+            h.clickDesc("25 декабря, по плану 2 приёма")
+            assertEquals(LocalDate(2026, 12, 25), state.calendarDay)
+            h.clock.settle(h.scene)
+            h.waitForText("25 декабря")
+            h.waitForText("По плану: 2 приёма")
+            h.waitForText("08:00 Железо, 1\u00A0таблетка")
+            assertFalse(h.scene.hasText("Открыть день"))
+            h.clickDesc("25 декабря, по плану 2 приёма")
             assertNull(state.calendarDay)
+
+            // Before-plan days are not clickable.
             h.clickDesc("9 декабря")
             assertNull(state.calendarDay)
 
@@ -391,11 +401,11 @@ class IntakeCalendarAppTest {
             h.waitForText("Сегодня, 24 декабря")
             assertEquals(LocalDate(2026, 12, 24), state.calendarDay)
 
-            // The next arrow is disabled in the current month.
+            // The next arrow goes up to 12 months ahead.
             h.clickDesc("Следующий месяц")
-            h.clock.settle(h.scene)
-            h.waitForText("Декабрь 2026")
-            assertEquals(LocalDate(2026, 12, 24), state.calendarDay)
+            h.waitForText("Январь 2027")
+            assertEquals(YearMonth(2027, 1), state.calendarMonth)
+            assertNull(state.calendarDay)
         } finally {
             h.close()
         }
@@ -473,9 +483,13 @@ class IntakeCalendarAppTest {
         assertNull(state.intake.calendarDay)
 
         state.intake.selectCalendarDay(LocalDate(2026, 12, 22))
-        state.intake.changeCalendarMonth(YearMonth(2027, 1), today)
+        state.intake.changeCalendarMonth(YearMonth(2028, 1), today)
         assertNull(state.intake.calendarMonth)
         assertEquals(LocalDate(2026, 12, 22), state.intake.calendarDay)
+        state.intake.changeCalendarMonth(YearMonth(2027, 12), today)
+        assertEquals(YearMonth(2027, 12), state.intake.calendarMonth)
+        state.intake.changeCalendarMonth(YearMonth(2026, 12), today)
+        assertNull(state.intake.calendarMonth)
         state.intake.changeCalendarMonth(YearMonth(2026, 11), today)
         assertEquals(YearMonth(2026, 11), state.intake.calendarMonth)
         assertNull(state.intake.calendarDay)

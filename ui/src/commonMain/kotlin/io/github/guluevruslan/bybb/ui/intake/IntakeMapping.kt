@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.ui.intake
 
+import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
 import io.github.guluevruslan.bybb.core.intake.IntakeLine
@@ -8,13 +9,51 @@ import io.github.guluevruslan.bybb.core.intake.IntakeRecord
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.intakeDay
 import io.github.guluevruslan.bybb.core.intake.nextIntakeDay
+import io.github.guluevruslan.bybb.ui.food.FIRST_FOOD_DAY
 import io.github.guluevruslan.bybb.ui.food.dayTitle
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.plus
 
 /** The largest dose in thousandths of the item unit: 100000 units. */
 const val MAX_INTAKE_AMOUNT_MILLI = 100_000_000
+
+/** How far the day and month arrows go into the future. */
+const val INTAKE_MONTHS_AHEAD = 12
+
+/** The last day the intake screens allow: 12 months after [today]. */
+fun intakeFutureDayLimit(today: LocalDate): LocalDate = today.plus(DatePeriod(months = INTAKE_MONTHS_AHEAD))
+
+/** The last month the intake calendars allow: 12 months after the month of [today]. */
+fun intakeFutureMonthLimit(today: LocalDate): YearMonth =
+    YearMonth.of(intakeFutureDayLimit(today))
+
+internal fun ruChoose(n: Int, one: String, few: String, many: String): String {
+    val lastTwo = n % 100
+    val last = n % 10
+    return when {
+        lastTwo in 11..14 -> many
+        last == 1 -> one
+        last in 2..4 -> few
+        else -> many
+    }
+}
+
+/** The count of planned intakes of a future day: "По плану: 2 приёма" / "Planned: 2 intakes". */
+fun intakePlannedText(count: Int, language: String): String = if (language == "ru") {
+    "По плану: $count ${ruChoose(count, "приём", "приёма", "приёмов")}"
+} else {
+    "Planned: $count ${if (count == 1) "intake" else "intakes"}"
+}
+
+/** The spoken part of a future cell: "по плану 2 приёма" / "2 intakes planned". */
+fun intakePlannedPhrase(count: Int, language: String): String = if (language == "ru") {
+    "по плану $count ${ruChoose(count, "приём", "приёма", "приёмов")}"
+} else {
+    "$count ${if (count == 1) "intake" else "intakes"} planned"
+}
 
 internal val RU_MONTHS_FULL = listOf(
     "января", "февраля", "марта", "апреля", "мая", "июня",
@@ -260,6 +299,9 @@ data class IntakeDayView(
     val summary: IntakeSummaryView?,
     val emptyDay: IntakeEmptyDayView?,
     val groups: List<IntakeGroupView>,
+    val future: Boolean = false,
+    val plannedText: String? = null,
+    val showBackToToday: Boolean = false,
 )
 
 /** Everything the sheet of one intake shows. */
@@ -313,22 +355,26 @@ fun intakeDayView(
 ): IntakeDayView {
     val ru = language == "ru"
     val title = dayTitle(day, today, language)
-    val canNext = day < today
+    val future = day > today
+    val canPrevious = day > FIRST_FOOD_DAY
+    val canNext = day < intakeFutureDayLimit(today)
+    val showBackToToday = day != today
     if (items.isEmpty()) {
         return IntakeDayView(
             day = day,
             today = today,
             title = title,
-            canPrevious = false,
+            canPrevious = canPrevious,
             canNext = canNext,
             isEmptyList = true,
             summary = null,
             emptyDay = null,
             groups = emptyList(),
+            future = future,
+            plannedText = null,
+            showBackToToday = showBackToToday,
         )
     }
-    val earliest = items.minOf { it.plans.first().from }
-    val canPrevious = day > earliest
     val lines = intakeDay(items, records, day, today)
     val groups = lines.groupBy { it.time }.map { (time, groupLines) ->
         val rows = groupLines.map { line -> rowView(line, day, language) }
@@ -336,11 +382,11 @@ fun intakeDayView(
         IntakeGroupView(
             time = time,
             heading = formatIntakeTime(time),
-            canTakeAll = open >= 2,
+            canTakeAll = !future && open >= 2,
             rows = rows,
         )
     }
-    val summary = if (lines.isEmpty()) {
+    val summary = if (future || lines.isEmpty()) {
         null
     } else {
         val taken = lines.count { it.mark == IntakeMark.TAKEN }
@@ -355,6 +401,11 @@ fun intakeDayView(
             countText = if (ru) "$taken из $total" else "$taken of $total",
             bars = bars,
         )
+    }
+    val plannedText = if (future && lines.isNotEmpty()) {
+        intakePlannedText(lines.size, language)
+    } else {
+        null
     }
     val emptyDay = if (lines.isEmpty()) {
         val text = if (day == today) {
@@ -386,6 +437,9 @@ fun intakeDayView(
         summary = summary,
         emptyDay = emptyDay,
         groups = groups,
+        future = future,
+        plannedText = plannedText,
+        showBackToToday = showBackToToday,
     )
 }
 

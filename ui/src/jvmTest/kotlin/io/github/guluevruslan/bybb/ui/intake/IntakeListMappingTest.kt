@@ -195,11 +195,11 @@ class IntakeListMappingTest {
         val breakPhase = noResume.phaseOn(breakDay)
         assertTrue(breakPhase is DayPhase.Break)
         assertEquals(
-            "До конца курса",
+            "До конца приёма",
             intakeStateLine(noResume, breakPhase, emptyList(), breakDay, "ru"),
         )
         assertEquals(
-            "Until the end of the course",
+            "Until the last day",
             intakeStateLine(noResume, breakPhase, emptyList(), breakDay, "en"),
         )
 
@@ -246,11 +246,11 @@ class IntakeListMappingTest {
             }
         }
         assertEquals(
-            "Курс 1-14 декабря, принято 26 из 28",
+            "1-14 декабря, принято 26 из 28",
             intakeFinishedLine(finished, phase, records, today, "ru"),
         )
         assertEquals(
-            "Course December 1-14, taken 26 of 28",
+            "December 1-14, taken 26 of 28",
             intakeFinishedLine(finished, phase, records, today, "en"),
         )
     }

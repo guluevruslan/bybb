@@ -110,6 +110,7 @@ enum class TestScreen(
     val dark: Boolean,
 ) {
     NARROW(320, 640, 1f, false),
+    PHONE360(360, 800, 1f, false),
     NORMAL(390, 844, 1f, false),
     NORMAL_DARK(390, 844, 1f, true),
     LARGE(430, 932, 1f, false),

@@ -63,7 +63,7 @@ class IntakeItemMappingTest {
             ),
         )
         val card = intakeItemCardView(course, emptyList(), today, "ru")
-        assertEquals("День курса", card.heading)
+        assertEquals("День приёма", card.heading)
         assertEquals("12 из 30", card.big)
         assertEquals(12f / 30f, card.progress)
         assertEquals(
@@ -74,7 +74,7 @@ class IntakeItemMappingTest {
             card.lines,
         )
         val english = intakeItemCardView(course, emptyList(), today, "en")
-        assertEquals("Day of the course", english.heading)
+        assertEquals("Day of intake", english.heading)
         assertEquals("12 of 30", english.big)
         assertEquals(
             listOf(
@@ -111,7 +111,7 @@ class IntakeItemMappingTest {
             ),
         )
         val finishedCard = intakeItemCardView(finished, emptyList(), today, "ru")
-        assertEquals(listOf("Курс 1-14 декабря, принято 0 из 14"), finishedCard.lines)
+        assertEquals(listOf("1-14 декабря, принято 0 из 14"), finishedCard.lines)
     }
 
     @Test
@@ -165,7 +165,7 @@ class IntakeItemMappingTest {
         assertEquals(1, month.leadingEmpty)
         assertEquals(31, month.cells.size)
         assertFalse(month.canPrevious)
-        assertFalse(month.canNext)
+        assertTrue(month.canNext)
 
         val beforeStart = month.cells.first { it.dayNumber == 17 }
         assertEquals(IntakeMonthTone.NONE, beforeStart.tone)
@@ -196,10 +196,10 @@ class IntakeItemMappingTest {
         assertTrue(openToday.enabled)
 
         val future = month.cells.first { it.dayNumber == 25 }
-        assertEquals(IntakeMonthTone.NONE, future.tone)
+        assertEquals(IntakeMonthTone.PLANNED, future.tone)
         assertTrue(future.future)
-        assertFalse(future.enabled)
-        assertEquals("25 декабря, принято 0 из 2", future.description)
+        assertTrue(future.enabled)
+        assertEquals("25 декабря, по плану 2 приёма", future.description)
     }
 
     @Test
@@ -215,7 +215,10 @@ class IntakeItemMappingTest {
         val decemberView = intakeMonthView(item, emptyList(), december, today, "en")
         assertEquals("December 2026", decemberView.title)
         assertTrue(decemberView.canPrevious)
-        assertFalse(decemberView.canNext)
+        assertTrue(decemberView.canNext)
+        val lastMonth = intakeMonthView(item, emptyList(), YearMonth(2027, 12), today, "en")
+        assertTrue(lastMonth.canPrevious)
+        assertFalse(lastMonth.canNext)
         assertEquals(
             "December 24, taken 0 of 1",
             decemberView.cells.first { it.dayNumber == 24 }.description,

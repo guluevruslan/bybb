@@ -50,7 +50,7 @@
         <item quantity="other">%1$d exercises</item>
     </plurals>
     <string name="channel_intake_reminder">Supplement reminders</string>
-    <string name="channel_intake_course">Start and end of a course</string>
+    <string name="channel_intake_course">First and last day of intake</string>
     <string name="notification_intake_title">Time to take</string>
     <string name="notification_intake_late">Not marked yet, planned for %1$s</string>
     <string name="notification_intake_taken">Taken</string>
@@ -60,9 +60,9 @@
     <string name="notification_intake_meal_before">before food</string>
     <string name="notification_intake_meal_with">with food</string>
     <string name="notification_intake_meal_after">after food</string>
-    <string name="notification_intake_course_last">The last intake of the course is today</string>
+    <string name="notification_intake_course_last">The last intake is today</string>
     <string name="notification_intake_course_resumes">The break is over, intakes start again today</string>
-    <string name="notification_intake_course_public">Start and end of a course</string>
+    <string name="notification_intake_course_public">First and last day of intake</string>
     <string name="notification_intake_unit_mg">mg</string>
     <string name="notification_intake_unit_g">g</string>
     <string name="notification_intake_unit_ml">ml</string>

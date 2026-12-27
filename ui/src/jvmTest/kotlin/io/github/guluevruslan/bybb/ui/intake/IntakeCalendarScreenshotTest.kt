@@ -159,7 +159,7 @@ class IntakeCalendarScreenshotTest {
     fun calendarIntakesEn() = screenshots(
         name = "calendar-intakes-en",
         locale = Locale.ENGLISH,
-        screens = listOf(TestScreen.NORMAL),
+        screens = listOf(TestScreen.NORMAL, TestScreen.PHONE360),
     ) {
         CalendarContent(
             items = items,
@@ -172,7 +172,7 @@ class IntakeCalendarScreenshotTest {
     @Test
     fun calendarIntakesEmpty() = screenshots(
         name = "calendar-intakes-empty",
-        screens = listOf(TestScreen.NORMAL),
+        screens = listOf(TestScreen.NORMAL, TestScreen.PHONE360),
     ) {
         CalendarContent(
             items = emptyList(),

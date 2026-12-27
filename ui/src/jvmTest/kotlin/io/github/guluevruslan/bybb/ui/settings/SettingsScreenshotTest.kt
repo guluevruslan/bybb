@@ -119,7 +119,7 @@ class SettingsScreenshotTest {
     @Test
     fun settingsFromMenuRu() = screenshots(
         name = "settings-from-menu-ru",
-        screens = listOf(TestScreen.NORMAL, TestScreen.NARROW, TestScreen.BIG_FONT),
+        screens = listOf(TestScreen.NORMAL, TestScreen.NARROW, TestScreen.PHONE360, TestScreen.BIG_FONT),
     ) {
         SettingsContent(backTitle = stringResource(Res.string.menu))
     }

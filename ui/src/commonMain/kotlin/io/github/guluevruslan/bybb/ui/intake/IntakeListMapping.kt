@@ -190,7 +190,7 @@ private fun courseRangeText(start: LocalDate, last: LocalDate, language: String)
     }
 }
 
-/** The dates and the counts of a finished item: "Курс 1-14 декабря, принято 26 из 28". */
+/** The dates and the counts of a finished item: "1-14 декабря, принято 26 из 28". */
 fun intakeFinishedLine(
     item: IntakeItem,
     phase: DayPhase.Finished,
@@ -213,9 +213,9 @@ fun intakeFinishedLine(
     }
     val range = courseRangeText(start, last, language)
     return if (language == "ru") {
-        "Курс $range, принято $taken из $total"
+        "$range, принято $taken из $total"
     } else {
-        "Course $range, taken $taken of $total"
+        "$range, taken $taken of $total"
     }
 }
 
@@ -234,7 +234,7 @@ fun intakeStateLine(
     is DayPhase.Break -> {
         val resumes = phase.resumes
         if (resumes == null) {
-            if (language == "ru") "До конца курса" else "Until the end of the course"
+            if (language == "ru") "До конца приёма" else "Until the last day"
         } else {
             val date = formatLongDate(resumes, language)
             if (language == "ru") "Снова с $date" else "Again from $date"

@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -33,8 +34,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
@@ -49,6 +52,7 @@ import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.TimeSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheetKind
 import io.github.guluevruslan.bybb.ui.components.UnsavedChangesSheet
+import io.github.guluevruslan.bybb.ui.components.smallStepperControlsWidth
 import io.github.guluevruslan.bybb.ui.food.HeadingField
 import io.github.guluevruslan.bybb.ui.food.SectionHeading
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -484,13 +488,33 @@ private fun TimeRow(
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    val fontScale = LocalDensity.current.fontScale
+    val density = LocalDensity.current
+    val fontScale = density.fontScale
     val timeText = formatIntakeTime(entry.time)
     val doseLabel = stringResource(Res.string.intake_dose_at, timeText)
     val lessLabel = stringResource(Res.string.body_step_less, doseLabel)
     val moreLabel = stringResource(Res.string.body_step_more, doseLabel)
+    val suffix = doseUnitSuffix(unit)
+    val timeStyle = TextStyle(
+        fontFamily = typography.bodyFont,
+        fontWeight = FontWeight.W700,
+        fontSize = 18.sp,
+        lineHeight = 24.sp,
+    )
+    val textMeasurer = rememberTextMeasurer()
+    val timeWidth = remember(timeText, timeStyle, density, textMeasurer) {
+        with(density) {
+            textMeasurer.measure(
+                text = AnnotatedString(timeText),
+                style = timeStyle,
+                maxLines = 1,
+                softWrap = false,
+            ).size.width.toDp()
+        }
+    }
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val stacked = maxWidth < 300.dp * fontScale
+        val stepperWidth = smallStepperControlsWidth(suffix, fontScale)
+        val stacked = maxWidth < timeWidth + stepperWidth + 12.dp
         val timeButton: @Composable (Modifier) -> Unit = { modifier ->
             Box(
                 modifier = modifier
@@ -500,12 +524,7 @@ private fun TimeRow(
             ) {
                 Text(
                     text = timeText,
-                    style = TextStyle(
-                        fontFamily = typography.bodyFont,
-                        fontWeight = FontWeight.W700,
-                        fontSize = 18.sp,
-                        lineHeight = 24.sp,
-                    ),
+                    style = timeStyle,
                     color = colors.text,
                 )
             }
@@ -526,9 +545,10 @@ private fun TimeRow(
                     inputDescription = doseLabel,
                     onLess = { onAmount(stepIntakeAmount(entry.amount, unit, -1, language)) },
                     onMore = { onAmount(stepIntakeAmount(entry.amount, unit, 1, language)) },
-                    suffix = doseUnitSuffix(unit),
-                    modifier = Modifier.align(Alignment.End),
+                    suffix = suffix,
+                    modifier = Modifier.fillMaxWidth(),
                     matchWidth = false,
+                    stretch = true,
                 )
             }
         } else {
@@ -548,7 +568,7 @@ private fun TimeRow(
                     inputDescription = doseLabel,
                     onLess = { onAmount(stepIntakeAmount(entry.amount, unit, -1, language)) },
                     onMore = { onAmount(stepIntakeAmount(entry.amount, unit, 1, language)) },
-                    suffix = doseUnitSuffix(unit),
+                    suffix = suffix,
                     modifier = Modifier,
                     matchWidth = false,
                 )
