@@ -884,6 +884,23 @@ class BackupAppTest {
     }
 
     @Test
+    fun orphanSaveSuccessShowsMessage() = withLocale(ru) {
+        val h = Harness(pageState())
+        try {
+            h.waitForContent()
+            h.clock.settle(h.scene)
+            h.backup.emitOrphan(BackupOrphan.Saved)
+            h.waitUntil {
+                h.scene.nodes().any { it.text() == "Копия сохранена" }
+            }
+            assertEquals(BackupSheet.NONE, h.state.backup.sheet)
+            assertEquals(BackupBusy.NONE, h.state.backup.busy)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
     fun orphanSaveFailureShowsMessage() = withLocale(ru) {
         val h = Harness(pageState())
         try {

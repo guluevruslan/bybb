@@ -90,6 +90,19 @@ class BackupFlow(
         backup.sheet = if (backToPreview) BackupSheet.PREVIEW else BackupSheet.NONE
     }
 
+    /**
+     * Finishes a save whose system window returned after the activity was
+     * recreated, so no call is waiting for its result.
+     */
+    fun resumeSave(saved: Boolean) {
+        val backToPreview = backup.returnToPreview
+        backup.busy = BackupBusy.NONE
+        backup.clearPassword()
+        backup.returnToPreview = false
+        backup.sheet = if (backToPreview) BackupSheet.PREVIEW else BackupSheet.NONE
+        showMessage(if (saved) messages.saved else messages.saveFailed)
+    }
+
     /** The "Restore from a file" button of the page or of the first launch. */
     suspend fun startRestore() {
         if (backup.busy != BackupBusy.NONE) return

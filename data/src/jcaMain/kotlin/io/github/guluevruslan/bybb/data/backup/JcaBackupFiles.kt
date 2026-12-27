@@ -45,4 +45,11 @@ class JcaBackupFiles(folder: File) : BackupFiles {
     private fun ensureFolder() {
         if (!folder.exists()) folder.mkdirs()
     }
+
+    companion object {
+        /** Empties [folder] at the start of the process; a missing folder is ignored. */
+        fun clearFolder(folder: File) {
+            folder.listFiles()?.forEach { entry -> entry.deleteRecursively() }
+        }
+    }
 }

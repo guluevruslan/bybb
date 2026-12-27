@@ -21,6 +21,7 @@ import io.github.guluevruslan.bybb.data.backup.JcaBackupCrypto
 import io.github.guluevruslan.bybb.data.backup.JcaBackupFiles
 import io.github.guluevruslan.bybb.data.openDatabase
 import io.github.guluevruslan.bybb.data.openDatabaseFile
+import io.github.guluevruslan.bybb.data.retry.retryOnFailure
 import io.github.guluevruslan.bybb.ui.food.trainingDaysRule
 import java.io.File
 import kotlin.time.Clock
@@ -97,6 +98,14 @@ class BybbApplication : Application() {
     /** The process scope used by reminder broadcasts and flows. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /**
+     * Prepared bytes of a backup save whose system window is open in this process,
+     * so that an activity recreated during the window still writes the file. Null
+     * after a real process death, when only a document that stayed empty is removed.
+     */
+    @Volatile
+    var pendingBackupSave: ByteArray? = null
+
     val reminders: Reminders by lazy { Reminders(this) }
 
     val intakeReminders: IntakeReminders by lazy { IntakeReminders(this) }
@@ -113,34 +122,44 @@ class BybbApplication : Application() {
         super.onCreate()
         AppLanguage.applyDefaultLocale(this)
         SignalNotifications.createChannels(this)
+        runCatching { JcaBackupFiles.clearFolder(File(cacheDir, "backup")) }
         scope.launch {
-            combine(
-                programs.programs,
-                settings.notifications,
-            ) { programList, _ -> programList }.collect {
-                reminders.check()
+            retryOnFailure { succeeded ->
+                combine(
+                    programs.programs,
+                    settings.notifications,
+                ) { programList, _ -> programList }.collect {
+                    reminders.check()
+                    succeeded()
+                }
             }
         }
         scope.launch {
-            val today = todayDate()
-            combine(
-                intakes.items,
-                intakes.records(
-                    today.minus(DatePeriod(days = 1)),
-                    today.plus(DatePeriod(years = 1)),
-                ),
-                settings.intakeReminders,
-            ) { _, _, _ -> Unit }
-                .debounce(INTAKE_CHECK_DEBOUNCE_MILLIS)
-                .collect {
-                    intakeReminders.check()
-                }
+            retryOnFailure { succeeded ->
+                val today = todayDate()
+                combine(
+                    intakes.items,
+                    intakes.records(
+                        today.minus(DatePeriod(days = 1)),
+                        today.plus(DatePeriod(years = 1)),
+                    ),
+                    settings.intakeReminders,
+                ) { _, _, _ -> Unit }
+                    .debounce(INTAKE_CHECK_DEBOUNCE_MILLIS)
+                    .collect {
+                        intakeReminders.check()
+                        succeeded()
+                    }
+            }
         }
         scope.launch {
-            workouts.running.collect { workout ->
-                val programId = workout?.programId
-                if (programId != null) {
-                    ReminderNotifications.cancel(this@BybbApplication, programId)
+            retryOnFailure { succeeded ->
+                workouts.running.collect { workout ->
+                    val programId = workout?.programId
+                    if (programId != null) {
+                        ReminderNotifications.cancel(this@BybbApplication, programId)
+                    }
+                    succeeded()
                 }
             }
         }
