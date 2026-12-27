@@ -121,6 +121,7 @@ class AppState internal constructor(
     color: ProgramColor,
     colorSheet: Boolean,
     draftId: Int,
+    notifyDuring: Boolean? = null,
     query: String,
     section: CatalogSection,
     group: PickerGroup,
@@ -210,6 +211,8 @@ class AppState internal constructor(
     var color by mutableStateOf(color)
 
     var colorSheet by mutableStateOf(colorSheet)
+
+    var notifyDuring: Boolean? by mutableStateOf(notifyDuring)
 
     var query by mutableStateOf(query)
 
@@ -496,6 +499,7 @@ class AppState internal constructor(
         name = ""
         color = ProgramColor.MAIN.first()
         colorSheet = false
+        notifyDuring = null
         query = ""
         section = CatalogSection.EXERCISE
         group = PickerGroup.ALL
@@ -522,12 +526,18 @@ class AppState internal constructor(
         stack.add(AppScreen.Program)
     }
 
-    fun openEditProgram(name: String, color: ProgramColor, items: List<ItemDraft>) {
+    fun openEditProgram(
+        name: String,
+        color: ProgramColor,
+        items: List<ItemDraft>,
+        notifyDuring: Boolean? = null,
+    ) {
         if (screen != AppScreen.Program || menu != ProgramMenu.NONE || sheet != null) return
         draftId += 1
         this.name = name
         this.color = color
         colorSheet = false
+        this.notifyDuring = notifyDuring
         query = ""
         section = CatalogSection.EXERCISE
         group = PickerGroup.ALL
@@ -580,6 +590,7 @@ class AppState internal constructor(
         restSheet = false
         menu = ProgramMenu.NONE
         items = emptyList()
+        notifyDuring = null
         resetCard()
         stack.removeAt(stack.lastIndex)
     }
@@ -611,6 +622,8 @@ class AppState internal constructor(
             NotificationAsk.WORKOUT -> screen == AppScreen.Workout && menu == ProgramMenu.NONE
             NotificationAsk.INTAKE -> screen == AppScreen.Intakes
             NotificationAsk.PROGRAM -> screen == AppScreen.Schedule
+            NotificationAsk.DURING_WORKOUT ->
+                screen == AppScreen.NewProgram || screen == AppScreen.EditProgram
         }
         if (!allowed) return
         notificationsReason = reason
@@ -1555,6 +1568,7 @@ class AppState internal constructor(
                     name = ""
                     color = ProgramColor.MAIN.first()
                     colorSheet = false
+                    notifyDuring = null
                     items = emptyList()
                     sheet = null
                     sheetIsNew = false
@@ -1617,6 +1631,7 @@ class AppState internal constructor(
         restSheet = false
         menu = ProgramMenu.NONE
         items = emptyList()
+        notifyDuring = null
         schedule = ScheduleDraft()
         scheduleEdit = ScheduleDraft()
         scheduleSheet = ScheduleSheetState.None
@@ -1781,6 +1796,7 @@ class AppState internal constructor(
                         measureOriginKeys.map { it.name },
                         measureOriginKeys.map { measureOrigin.getValue(it) },
                         state.notificationsReason?.name ?: "",
+                        state.notifyDuring?.let { if (it) 1 else 0 } ?: -1,
                     )
             },
             restore = { values ->
@@ -1998,6 +2014,13 @@ class AppState internal constructor(
                     color = ProgramColor(values[2] as Int),
                     colorSheet = values[3] as Boolean,
                     draftId = values[4] as Int,
+                    notifyDuring = (values.getOrNull(199) as? Int)?.let { value ->
+                        when (value) {
+                            1 -> true
+                            0 -> false
+                            else -> null
+                        }
+                    },
                     query = values[5] as String,
                     section = CatalogSection.valueOf(values[6] as String),
                     group = PickerGroup.valueOf(values[7] as String),

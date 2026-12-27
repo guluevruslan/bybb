@@ -16,6 +16,7 @@ interface ProgramActions {
         change: (List<ProgramItem>) -> List<ProgramItem>,
     )
     suspend fun setSchedule(id: String, schedule: Schedule?)
+    suspend fun setNotifyDuring(id: String, notifyDuring: Boolean?)
     suspend fun copy(id: String, name: String): String
     suspend fun delete(id: String)
     suspend fun skipDay(programId: String, day: LocalDate, today: LocalDate)

@@ -721,6 +721,7 @@ fun BybbApp(
             currentWorkout != null &&
             currentWorkout.id == state.workoutId
         val workoutQuestionNeeded = askNotifications && !state.notificationsAnswered &&
+            currentWorkout?.notifyDuring != false &&
             (!shownNotifications.workouts || !notificationsEnabled)
         LaunchedEffect(
             workoutNotificationsContext,
@@ -1208,6 +1209,8 @@ fun BybbApp(
                                 .withGroup(NotificationGroup.WORKOUTS, true)
                                 .withKind(NotificationKind.WORKOUT_REMINDERS, true)
                                 .withKind(NotificationKind.DURING_WORKOUT, true)
+                            NotificationAsk.DURING_WORKOUT ->
+                                before.withKind(NotificationKind.DURING_WORKOUT, true)
                         }
                         if (next != before) {
                             notificationShownState.value = next
@@ -1239,6 +1242,13 @@ fun BybbApp(
         fun askForScheduleNotifications() {
             if (!shownNotifications.workoutRemindersOn || !notificationsEnabled) {
                 state.showNotifications(NotificationAsk.PROGRAM)
+            }
+        }
+
+        fun changeNotifyDuring(value: Boolean) {
+            state.notifyDuring = value
+            if (value && (!shownNotifications.duringWorkoutOn || !notificationsEnabled)) {
+                state.showNotifications(NotificationAsk.DURING_WORKOUT)
             }
         }
 
@@ -2400,6 +2410,7 @@ fun BybbApp(
                                         color = state.color,
                                         schedule = state.schedule.toSchedule(),
                                         items = state.items.map { it.toProgramItem() },
+                                        notifyDuring = state.notifyDuring,
                                     )
                                     scope.launch {
                                         try {
@@ -2416,7 +2427,12 @@ fun BybbApp(
                                     }
                                 }
                             },
-                            modifier = if (state.sheet != null) {
+                            notifyDuring = state.notifyDuring,
+                            notifications = shownNotifications,
+                            notificationsEnabled = notificationsEnabled,
+                            onNotifyDuring = ::changeNotifyDuring,
+                            onOpenNotificationSettings = state::openSettingsNotifications,
+                            modifier = if (state.sheet != null || state.notificationsSheet) {
                                 Modifier.clearAndSetSemantics {}
                             } else {
                                 Modifier
@@ -2443,6 +2459,7 @@ fun BybbApp(
                                     ReorderItem(id = draft.exerciseId, name = entry.name(localeLanguage))
                                 },
                                 colorSheet = state.colorSheet,
+                                notifyDuring = state.notifyDuring,
                             )
                             EditProgramScreen(
                                 state = editState,
@@ -2469,10 +2486,12 @@ fun BybbApp(
                                         val name = state.name.trim()
                                         val color = state.color
                                         val drafts = state.items
+                                        val notifyDuring = state.notifyDuring
                                         scope.launch {
                                             try {
                                                 writes.withLock {
                                                     actions.change(id, name, color) { it.withDrafts(drafts, library) }
+                                                    actions.setNotifyDuring(id, notifyDuring)
                                                 }
                                                 state.finishEditProgram(draftId)
                                             } catch (error: CancellationException) {
@@ -2485,7 +2504,11 @@ fun BybbApp(
                                         }
                                     }
                                 },
-                                modifier = if (state.sheet != null) {
+                                notifications = shownNotifications,
+                                notificationsEnabled = notificationsEnabled,
+                                onNotifyDuring = ::changeNotifyDuring,
+                                onOpenNotificationSettings = state::openSettingsNotifications,
+                                modifier = if (state.sheet != null || state.notificationsSheet) {
                                     Modifier.clearAndSetSemantics {}
                                 } else {
                                     Modifier
@@ -2512,6 +2535,7 @@ fun BybbApp(
                                         items = program.items.mapNotNull {
                                             it.toDraft(library, separator, weightUnit)
                                         },
+                                        notifyDuring = program.notifyDuring,
                                     )
                                 },
                                 onSchedule = { state.openSchedule(program.schedule.toDraft()) },

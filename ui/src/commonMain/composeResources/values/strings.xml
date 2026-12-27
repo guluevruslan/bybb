@@ -886,6 +886,7 @@
     <string name="notify_workout_reminders_sub">By the schedule of programs</string>
     <string name="notify_during_workout">During a workout</string>
     <string name="notify_during_workout_sub">Rest, timer, activity plan</string>
+    <string name="notify_program_during">Notifications during the workout</string>
     <string name="notify_take">Time to take</string>
     <string name="notify_take_sub">At the planned time</string>
     <string name="notify_course">First and last day of intake</string>

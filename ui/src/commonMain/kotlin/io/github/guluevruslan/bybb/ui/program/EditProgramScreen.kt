@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ReorderItem
@@ -42,6 +43,7 @@ data class EditProgramState(
     val move: FigureMove,
     val items: List<ReorderItem>,
     val colorSheet: Boolean = false,
+    val notifyDuring: Boolean? = null,
 )
 
 val EditProgramState.canSave: Boolean
@@ -60,6 +62,10 @@ fun EditProgramScreen(
     onAddItem: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    notifications: NotificationSettings = NotificationSettings(),
+    notificationsEnabled: Boolean = true,
+    onNotifyDuring: (Boolean) -> Unit = {},
+    onOpenNotificationSettings: () -> Unit = {},
 ) {
     val scrollState = rememberScrollState()
     var viewport by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -97,6 +103,14 @@ fun EditProgramScreen(
                 selected = state.color,
                 onSelect = onColor,
                 onMore = { onColorSheet(true) },
+            )
+            val notifyChecked = state.notifyDuring ?: notifications.duringWorkoutOn
+            ProgramNotifyRow(
+                checked = notifyChecked,
+                onCheckedChange = onNotifyDuring,
+                showNote = notifyChecked &&
+                    (!notifications.duringWorkoutOn || !notificationsEnabled),
+                onOpenNotificationSettings = onOpenNotificationSettings,
             )
             ExercisesSection(
                 items = state.items,

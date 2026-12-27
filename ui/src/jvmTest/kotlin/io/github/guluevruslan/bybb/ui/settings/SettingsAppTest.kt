@@ -196,6 +196,7 @@ class SettingsAppTest {
             error("Not used")
         }
 
+        override suspend fun setNotifyDuring(id: String, notifyDuring: Boolean?) = Unit
         override suspend fun setSchedule(id: String, schedule: Schedule?) {
             error("Not used")
         }

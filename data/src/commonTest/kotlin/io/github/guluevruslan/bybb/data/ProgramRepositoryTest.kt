@@ -65,6 +65,43 @@ class ProgramRepositoryTest {
     )
 
     @Test
+    fun notifyDuringChoiceRoundTripsCopiesAndClears() = runTest {
+        val db = open()
+        try {
+            val repository = ProgramRepository(db)
+            val color = ProgramColor(0x1F3FD6)
+            val plainId = repository.create(
+                NewProgram(name = "Plain", color = color, schedule = null, items = emptyList()),
+            )
+            assertNull(repository.program(plainId).first()?.notifyDuring)
+
+            val onId = repository.create(
+                NewProgram(
+                    name = "On",
+                    color = color,
+                    schedule = null,
+                    items = emptyList(),
+                    notifyDuring = true,
+                ),
+            )
+            assertEquals(true, repository.program(onId).first()?.notifyDuring)
+
+            repository.setNotifyDuring(onId, false)
+            assertEquals(false, repository.program(onId).first()?.notifyDuring)
+
+            repository.setNotifyDuring(onId, true)
+            val copyId = repository.copy(onId, "Copy")
+            assertEquals(true, repository.program(copyId).first()?.notifyDuring)
+
+            repository.setNotifyDuring(onId, null)
+            assertNull(repository.program(onId).first()?.notifyDuring)
+            assertEquals(true, repository.program(copyId).first()?.notifyDuring)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun schedulesRoundTripForEveryKindAndReminder() = runTest {
         val db = open()
         try {

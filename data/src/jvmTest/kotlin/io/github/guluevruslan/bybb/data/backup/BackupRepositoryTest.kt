@@ -95,8 +95,8 @@ class BackupRepositoryTest {
             )
             conn.exec(
                 "INSERT INTO program (id, name, color, position, repeat_kind, every_days, time_minutes, " +
-                    "reminder_kind, reminder_minutes) " +
-                    "VALUES ('p1', 'Backup Program', 2047958, 0, 'EVERY_DAYS', 2, 480, 'BEFORE', 30)",
+                    "reminder_kind, reminder_minutes, notify_during) " +
+                    "VALUES ('p1', 'Backup Program', 2047958, 0, 'EVERY_DAYS', 2, 480, 'BEFORE', 30, 0)",
             )
             conn.exec(
                 "INSERT INTO program_day (program_id, day, time_minutes) VALUES ('p1', 1, 480)",
@@ -109,9 +109,9 @@ class BackupRepositoryTest {
             )
             conn.exec(
                 "INSERT INTO workout (id, program_id, name, color, started_at, offset_seconds, " +
-                    "finished_at, rest_ends_at, note) " +
+                    "finished_at, rest_ends_at, note, notify_during) " +
                     "VALUES ('w1', 'p1', 'Backup Workout', 2047958, 1700000000000, 3600, " +
-                    "1700000300000, 1700000250000, 'Solid')",
+                    "1700000300000, 1700000250000, 'Solid', 1)",
             )
             conn.exec(
                 "INSERT INTO workout_item (id, workout_id, exercise_id, position, rest_seconds, " +
@@ -235,6 +235,8 @@ class BackupRepositoryTest {
             )
             repo.restore(opened.handle)
             assertEquals(expected, dumpAllTables(db))
+            assertEquals(false, db.programDao().byId("p1")?.notifyDuring)
+            assertEquals(true, db.workoutDao().byId("w1")?.notifyDuring)
             repo.discard(opened.handle)
             assertTrue(files.list().isEmpty(), "Leftover files: ${files.list()}")
         } finally {

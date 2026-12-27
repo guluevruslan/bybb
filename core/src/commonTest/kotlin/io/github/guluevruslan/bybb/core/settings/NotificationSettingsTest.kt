@@ -147,4 +147,28 @@ class NotificationSettingsTest {
         assertTrue(off.workoutReminders)
         assertTrue(off.duringWorkout)
     }
+
+    @Test
+    fun duringWorkoutAllowedCoversAllCombinations() {
+        for (workouts in listOf(false, true)) {
+            for (duringWorkout in listOf(false, true)) {
+                val settings = NotificationSettings(
+                    workouts = workouts,
+                    duringWorkout = duringWorkout,
+                )
+                val kindOn = workouts && duringWorkout
+                assertEquals(false, duringWorkoutAllowed(settings, false))
+                if (kindOn) {
+                    assertFalse(duringWorkoutAllowed(settings, false))
+                    assertTrue(duringWorkoutAllowed(settings, true))
+                    assertTrue(duringWorkoutAllowed(settings, null))
+                } else {
+                    // The switched off group or kind always wins over the choice.
+                    assertFalse(duringWorkoutAllowed(settings, true))
+                    assertFalse(duringWorkoutAllowed(settings, false))
+                    assertFalse(duringWorkoutAllowed(settings, null))
+                }
+            }
+        }
+    }
 }

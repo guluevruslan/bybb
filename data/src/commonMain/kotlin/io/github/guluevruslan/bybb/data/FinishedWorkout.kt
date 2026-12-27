@@ -40,4 +40,5 @@ data class FinishedWorkout(
     override val offset: UtcOffset,
     val note: String,
     val items: List<WorkoutItem>,
+    val notifyDuring: Boolean? = null,
 ) : WorkoutTiming

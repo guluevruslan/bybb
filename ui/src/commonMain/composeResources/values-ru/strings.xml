@@ -916,6 +916,7 @@
     <string name="notify_workout_reminders_sub">По расписанию программ</string>
     <string name="notify_during_workout">Во время тренировки</string>
     <string name="notify_during_workout_sub">Отдых, таймер, план занятия</string>
+    <string name="notify_program_during">Уведомления во время тренировки</string>
     <string name="notify_take">Пора принять</string>
     <string name="notify_take_sub">В назначенное время</string>
     <string name="notify_course">Начало и конец приёма</string>

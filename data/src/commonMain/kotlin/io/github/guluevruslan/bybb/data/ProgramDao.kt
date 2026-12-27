@@ -166,6 +166,9 @@ interface ProgramDao {
         return newId
     }
 
+    @Query("UPDATE program SET notify_during = :notifyDuring WHERE id = :id")
+    suspend fun setNotifyDuring(id: String, notifyDuring: Boolean?)
+
     @Query("SELECT * FROM program WHERE id = :id")
     suspend fun byId(id: String): ProgramEntity?
 

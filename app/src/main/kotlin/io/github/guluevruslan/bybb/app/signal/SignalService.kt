@@ -18,6 +18,7 @@ import io.github.guluevruslan.bybb.app.BybbApplication
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.settings.AppSettings
+import io.github.guluevruslan.bybb.core.settings.duringWorkoutAllowed
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSignal
@@ -145,9 +146,12 @@ class SignalService : Service() {
             ) { workout, settings, notifications ->
                 Triple(workout, settings, notifications)
             }.collectLatest { (workout, settings, notifications) ->
-                if (workout == null || (!notifications.duringWorkoutOn && !app.activityStarted)) {
+                val duringWorkoutOn = workout?.let {
+                    duringWorkoutAllowed(notifications, it.notifyDuring)
+                } ?: notifications.duringWorkoutOn
+                if (workout == null || (!duringWorkoutOn && !app.activityStarted)) {
                     schedule.forgetWorkout()
-                    if (!notifications.duringWorkoutOn) {
+                    if (!duringWorkoutOn) {
                         lastShown = null
                         SignalNotifications.cancelAlert(this@SignalService)
                         ServiceCompat.stopForeground(
@@ -158,7 +162,7 @@ class SignalService : Service() {
                     stopWhenIdle()
                     return@collectLatest
                 }
-                if (!notifications.duringWorkoutOn) {
+                if (!duringWorkoutOn) {
                     ServiceCompat.stopForeground(
                         this@SignalService,
                         ServiceCompat.STOP_FOREGROUND_REMOVE,

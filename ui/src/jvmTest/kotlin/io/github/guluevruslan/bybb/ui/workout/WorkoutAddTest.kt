@@ -278,6 +278,7 @@ class WorkoutAddTest {
             color: ProgramColor,
             change: (List<ProgramItem>) -> List<ProgramItem>,
         ) = error("Not used")
+        override suspend fun setNotifyDuring(id: String, notifyDuring: Boolean?) = Unit
         override suspend fun setSchedule(id: String, schedule: Schedule?) = error("Not used")
         override suspend fun copy(id: String, name: String): String = error("Not used")
         override suspend fun delete(id: String) = error("Not used")

@@ -10,4 +10,7 @@ enum class NotificationAsk {
 
     /** The first workout starts and notifications are off. */
     WORKOUT,
+
+    /** The person switched on notifications during a workout in a program. */
+    DURING_WORKOUT,
 }

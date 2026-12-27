@@ -29,6 +29,7 @@ data class Program(
     val items: List<ProgramItem>,
     val lastWorkout: LocalDate?,
     val skippedDays: Set<LocalDate> = emptySet(),
+    val notifyDuring: Boolean? = null,
 )
 
 data class NewProgram(
@@ -36,6 +37,7 @@ data class NewProgram(
     val color: ProgramColor,
     val schedule: Schedule?,
     val items: List<ProgramItem>,
+    val notifyDuring: Boolean? = null,
 )
 
 class ProgramRepository(
@@ -72,6 +74,7 @@ class ProgramRepository(
             timeMinutes = columns.timeMinutes,
             reminderKind = columns.reminderKind,
             reminderMinutes = columns.reminderMinutes,
+            notifyDuring = new.notifyDuring,
         )
         val days = scheduleDays(id, new.schedule)
         val items = new.items.mapIndexed { index, item ->
@@ -116,6 +119,10 @@ class ProgramRepository(
         programDao.change(id, cleaned, color.rgb, { newId() }) { entities ->
             change(entities.map { it.toProgramItem() }).map { it.toEntity(id) }
         }
+    }
+
+    suspend fun setNotifyDuring(id: String, notifyDuring: Boolean?) {
+        programDao.setNotifyDuring(id, notifyDuring)
     }
 
     suspend fun setSchedule(id: String, schedule: Schedule?) {
@@ -177,6 +184,7 @@ private fun ProgramSnapshot.toPrograms(): List<Program> {
             skippedDays = skipsByProgram[entity.id].orEmpty()
                 .map { LocalDate.fromEpochDays(it.day) }
                 .toSet(),
+            notifyDuring = entity.notifyDuring,
         )
     }
 }

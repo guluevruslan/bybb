@@ -45,7 +45,7 @@ fun AskNotificationsSheet(
     val body: StringResource = when (reason) {
         NotificationAsk.INTAKE -> Res.string.notifications_body_take
         NotificationAsk.PROGRAM -> Res.string.notifications_body_schedule
-        NotificationAsk.WORKOUT -> Res.string.notifications_body
+        NotificationAsk.WORKOUT, NotificationAsk.DURING_WORKOUT -> Res.string.notifications_body
     }
     BottomSheet(
         onClose = onLater,

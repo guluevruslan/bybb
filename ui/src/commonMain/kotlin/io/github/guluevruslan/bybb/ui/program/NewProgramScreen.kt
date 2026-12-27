@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.ItemRow
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
@@ -54,6 +55,11 @@ fun NewProgramScreen(
     onItem: (String) -> Unit,
     onCreate: () -> Unit,
     modifier: Modifier = Modifier,
+    notifyDuring: Boolean? = null,
+    notifications: NotificationSettings = NotificationSettings(),
+    notificationsEnabled: Boolean = true,
+    onNotifyDuring: (Boolean) -> Unit = {},
+    onOpenNotificationSettings: () -> Unit = {},
 ) {
     val scrollState = rememberScrollState()
     var viewport by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -99,6 +105,14 @@ fun NewProgramScreen(
             ScheduleRow(
                 text = state.scheduleText ?: stringResource(Res.string.schedule_placeholder),
                 onClick = onSchedule,
+            )
+            val notifyChecked = notifyDuring ?: notifications.duringWorkoutOn
+            ProgramNotifyRow(
+                checked = notifyChecked,
+                onCheckedChange = onNotifyDuring,
+                showNote = notifyChecked &&
+                    (!notifications.duringWorkoutOn || !notificationsEnabled),
+                onOpenNotificationSettings = onOpenNotificationSettings,
             )
             ExercisesSection(
                 items = state.items,

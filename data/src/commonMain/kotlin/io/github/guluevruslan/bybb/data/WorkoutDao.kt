@@ -31,6 +31,7 @@ data class RunningWorkoutRow(
     @ColumnInfo(name = "offset_seconds") val offsetSeconds: Int,
     @ColumnInfo(name = "rest_ends_at") val restEndsAt: Long?,
     @ColumnInfo(name = "note") val note: String,
+    @ColumnInfo(name = "notify_during") val notifyDuring: Boolean? = null,
     @ColumnInfo(name = "item_id") val itemId: String?,
     @ColumnInfo(name = "exercise_id") val exerciseId: String?,
     @ColumnInfo(name = "item_position") val itemPosition: Int?,
@@ -63,6 +64,7 @@ data class FinishedWorkoutRow(
     @ColumnInfo(name = "finished_at") val finishedAt: Long,
     @ColumnInfo(name = "offset_seconds") val offsetSeconds: Int,
     @ColumnInfo(name = "note") val note: String,
+    @ColumnInfo(name = "notify_during") val notifyDuring: Boolean? = null,
     @ColumnInfo(name = "item_id") val itemId: String?,
     @ColumnInfo(name = "exercise_id") val exerciseId: String?,
     @ColumnInfo(name = "rest_seconds") val restSeconds: Int?,
@@ -85,6 +87,7 @@ data class HistoryWorkoutRow(
     @ColumnInfo(name = "started_at") val startedAt: Long,
     @ColumnInfo(name = "finished_at") val finishedAt: Long,
     @ColumnInfo(name = "offset_seconds") val offsetSeconds: Int,
+    @ColumnInfo(name = "notify_during") val notifyDuring: Boolean? = null,
 )
 
 data class ExerciseMaximaRow(
@@ -125,6 +128,7 @@ interface WorkoutDao {
         "SELECT w.id AS workout_id, w.program_id AS program_id, w.name AS name, w.color AS color, " +
             "w.started_at AS started_at, w.offset_seconds AS offset_seconds, " +
             "w.rest_ends_at AS rest_ends_at, w.note AS note, " +
+            "w.notify_during AS notify_during, " +
             "wi.id AS item_id, wi.exercise_id AS exercise_id, wi.position AS item_position, " +
             "wi.rest_seconds AS rest_seconds, wi.weight_step_grams AS weight_step_grams, " +
             "wi.prep_seconds AS prep_seconds, wi.planned_minutes AS planned_minutes, " +
@@ -151,7 +155,7 @@ interface WorkoutDao {
     @Query(
         "SELECT id AS workout_id, program_id AS program_id, name AS name, color AS color, " +
             "started_at AS started_at, finished_at AS finished_at, " +
-            "offset_seconds AS offset_seconds " +
+            "offset_seconds AS offset_seconds, notify_during AS notify_during " +
             "FROM workout WHERE finished_at IS NOT NULL " +
             "ORDER BY started_at DESC, finished_at DESC",
     )
@@ -161,6 +165,7 @@ interface WorkoutDao {
         "SELECT w.id AS workout_id, w.program_id AS program_id, w.name AS name, w.color AS color, " +
             "w.started_at AS started_at, w.finished_at AS finished_at, " +
             "w.offset_seconds AS offset_seconds, w.note AS note, " +
+            "w.notify_during AS notify_during, " +
             "wi.id AS item_id, wi.exercise_id AS exercise_id, " +
             "wi.rest_seconds AS rest_seconds, wi.weight_step_grams AS weight_step_grams, " +
             "wi.prep_seconds AS prep_seconds, wi.planned_minutes AS planned_minutes, " +
@@ -403,6 +408,7 @@ interface WorkoutDao {
                 startedAt = nowMillis,
                 offsetSeconds = offsetSeconds,
                 note = "",
+                notifyDuring = program.notifyDuring,
             ),
         )
         insertItems(

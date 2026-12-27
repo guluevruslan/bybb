@@ -18,6 +18,17 @@ enum class NotificationKind {
 }
 
 /**
+ * Whether a workout may notify during the workout. A choice of the program is
+ * null when the person did not choose; then the settings decide. A switched off
+ * group or kind always wins over the choice of the program.
+ */
+fun duringWorkoutAllowed(settings: NotificationSettings, choice: Boolean?): Boolean = when {
+    !settings.duringWorkoutOn -> false
+    choice != null -> choice
+    else -> true
+}
+
+/**
  * Notification settings of the app. [workouts] and [intakes] are the main switches of
  * their groups; a group that is off remembers its kinds. The effective values combine
  * the main switch with the kind.

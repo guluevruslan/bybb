@@ -45,6 +45,7 @@ import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.LanguageChoice
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
+import io.github.guluevruslan.bybb.core.settings.duringWorkoutAllowed
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.Workout
@@ -97,7 +98,13 @@ class MainActivity : ComponentActivity() {
         if (granted) {
             val app = application as BybbApplication
             lifecycleScope.launch {
-                startServiceIfSignals(app, app.workouts.running.first())
+                val workout = app.workouts.running.first()
+                val notifications = app.settings.notifications.first()
+                startServiceIfSignals(
+                    app,
+                    workout,
+                    duringWorkoutAllowed(notifications, workout?.notifyDuring),
+                )
             }
         }
     }
@@ -154,6 +161,10 @@ class MainActivity : ComponentActivity() {
 
                     override suspend fun setSchedule(id: String, schedule: Schedule?) {
                         app.programs.setSchedule(id, schedule)
+                    }
+
+                    override suspend fun setNotifyDuring(id: String, notifyDuring: Boolean?) {
+                        app.programs.setNotifyDuring(id, notifyDuring)
                     }
 
                     override suspend fun copy(id: String, name: String): String =
@@ -631,7 +642,11 @@ class MainActivity : ComponentActivity() {
                 app.workouts.running,
                 app.settings.notifications,
             ) { workout, notifications -> workout to notifications }.collect { (workout, notifications) ->
-                startServiceIfSignals(app, workout, notifications.duringWorkoutOn)
+                startServiceIfSignals(
+                    app,
+                    workout,
+                    duringWorkoutAllowed(notifications, workout?.notifyDuring),
+                )
             }
         }
     }
@@ -647,7 +662,12 @@ class MainActivity : ComponentActivity() {
                 ContextCompat.startForegroundService(this, intent)
             } else {
                 intent.putExtra(SignalService.EXTRA_QUIET, true)
-                startService(intent)
+                try {
+                    startService(intent)
+                } catch (_: IllegalStateException) {
+                    // The system does not count the app as visible yet; the next
+                    // change of the workout or the next onStart starts it again.
+                }
             }
         }
     }
@@ -659,7 +679,11 @@ class MainActivity : ComponentActivity() {
         val app = application as BybbApplication
         app.onActivityStopped()
         app.scope.launch {
-            val duringWorkoutOn = app.settings.notifications.first().duringWorkoutOn
+            val notifications = app.settings.notifications.first()
+            val duringWorkoutOn = duringWorkoutAllowed(
+                notifications,
+                app.workouts.running.first()?.notifyDuring,
+            )
             if (!app.activityStarted && !duringWorkoutOn) {
                 stopService(Intent(this@MainActivity, SignalService::class.java))
             }
