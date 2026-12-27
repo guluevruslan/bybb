@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -45,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.AppSection
 import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
@@ -149,13 +149,7 @@ internal fun FoodDiaryScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .then(
-                    if (addSheetOpen) {
-                        Modifier.clearAndSetSemantics { }
-                    } else {
-                        Modifier
-                    },
-                ),
+                .hiddenWhen(addSheetOpen),
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),

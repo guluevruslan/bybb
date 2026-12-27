@@ -18,7 +18,6 @@ import io.github.guluevruslan.bybb.core.schedule.Repeat
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.FinishedWorkout
 import io.github.guluevruslan.bybb.data.HistoryWorkout
-import io.github.guluevruslan.bybb.data.NewExercise
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem

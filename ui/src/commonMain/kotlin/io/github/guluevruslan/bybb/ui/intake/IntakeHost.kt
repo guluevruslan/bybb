@@ -9,7 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.history.monthGrid
 import io.github.guluevruslan.bybb.core.intake.DayPhase
@@ -29,6 +28,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.intake_add_title
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_my_list
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_supplements
 import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
+import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -406,15 +406,7 @@ fun IntakeHost(
         when (val page = state.page) {
             IntakePage.DAY -> {
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(
-                            if (sheet != null && sheetView != null) {
-                                Modifier.clearAndSetSemantics {}
-                            } else {
-                                Modifier
-                            },
-                        ),
+                    modifier = Modifier.fillMaxSize().hiddenWhen(sheet != null && sheetView != null),
                 ) {
                     IntakeDayScreen(
                         view = view,
@@ -482,15 +474,7 @@ fun IntakeHost(
                     val itemFinished = currentItem.phaseOn(today) is DayPhase.Finished
                     val itemReady = todayReady && monthReady && (!itemFinished || finishedReady)
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(
-                                if (state.itemAsk != null) {
-                                    Modifier.clearAndSetSemantics {}
-                                } else {
-                                    Modifier
-                                },
-                            ),
+                        modifier = Modifier.fillMaxSize().hiddenWhen(state.itemAsk != null),
                     ) {
                         IntakeItemScreen(
                             view = currentView,

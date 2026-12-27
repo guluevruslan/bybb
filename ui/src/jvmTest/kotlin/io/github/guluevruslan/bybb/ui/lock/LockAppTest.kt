@@ -26,7 +26,6 @@ import io.github.guluevruslan.bybb.ui.intake.IntakePage
 import io.github.guluevruslan.bybb.ui.intake.IntakeSource
 import io.github.guluevruslan.bybb.ui.intake.newIntakeDraft
 import io.github.guluevruslan.bybb.ui.settings.SettingsAppSheet
-import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
 import io.github.guluevruslan.bybb.ui.testing.NoProgramActions
 import io.github.guluevruslan.bybb.ui.testing.NoWorkoutActions
 import io.github.guluevruslan.bybb.ui.testing.click

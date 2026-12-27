@@ -135,6 +135,7 @@ import io.github.guluevruslan.bybb.ui.body.newBodyEntryDraft
 import io.github.guluevruslan.bybb.ui.body.newBodyMeasureDraft
 import io.github.guluevruslan.bybb.ui.body.newBodyMeasureEdit
 import io.github.guluevruslan.bybb.ui.body.parseHeightMillimetres
+import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.DateSheet
 import io.github.guluevruslan.bybb.ui.components.InfoSheet
 import io.github.guluevruslan.bybb.ui.components.MenuAction
@@ -1838,11 +1839,7 @@ fun BybbApp(
             ) {
             if (programList != null && library != null && workoutReady) {
                 Box(
-                    modifier = if (state.info != null) {
-                        Modifier.fillMaxSize().clearAndSetSemantics {}
-                    } else {
-                        Modifier.fillMaxSize()
-                    },
+                    modifier = Modifier.fillMaxSize().hiddenWhen(state.info != null),
                 ) {
                 saveableStates.SaveableStateProvider(screenKey) {
                 when (state.screen) {
@@ -1866,14 +1863,10 @@ fun BybbApp(
                                 calendarKindController.select(CalendarKind.WORKOUTS)
                                 state.openHistory()
                             },
-                            modifier = if (
+                            modifier = Modifier.hiddenWhen(
                                 state.notificationsSheet || state.repeatProgramId != null ||
-                                    state.backup.sheet != BackupSheet.NONE
-                            ) {
-                                Modifier.clearAndSetSemantics {}
-                            } else {
-                                Modifier
-                            },
+                                    state.backup.sheet != BackupSheet.NONE,
+                            ),
                         )
                     }
 
@@ -1987,14 +1980,10 @@ fun BybbApp(
                                     )
                                 }
                             },
-                            modifier = if (
+                            modifier = Modifier.hiddenWhen(
                                 state.bodySheet.sheet != BodySheet.NONE ||
-                                state.bodyMeasure != null
-                            ) {
-                                Modifier.clearAndSetSemantics {}
-                            } else {
-                                Modifier
-                            },
+                                    state.bodyMeasure != null,
+                            ),
                         )
                     }
 
@@ -2029,11 +2018,7 @@ fun BybbApp(
                                 onSave = {
                                     state.bodyEntry?.let { current -> saveBodyEntry(current) }
                                 },
-                                modifier = if (draft.ask || draft.calendarOpen) {
-                                    Modifier.clearAndSetSemantics {}
-                                } else {
-                                    Modifier
-                                },
+                                modifier = Modifier.hiddenWhen(draft.ask || draft.calendarOpen),
                                 unit = weightUnit,
                             )
                         }
@@ -2064,14 +2049,10 @@ fun BybbApp(
                                         newBodyMeasureEdit(rowMetric, day, records, separator, weightUnit),
                                     )
                                 },
-                                modifier = if (
+                                modifier = Modifier.hiddenWhen(
                                     state.bodyMeasure != null ||
-                                    state.bodySheet.sheet != BodySheet.NONE
-                                ) {
-                                    Modifier.clearAndSetSemantics {}
-                                } else {
-                                    Modifier
-                                },
+                                        state.bodySheet.sheet != BodySheet.NONE,
+                                ),
                                 unit = weightUnit,
                             )
                         }
@@ -2096,11 +2077,7 @@ fun BybbApp(
                             onPrep = {
                                 state.openSettingsSheet(SettingsDraft.forPrep(appSettings))
                             },
-                            modifier = if (state.settingsDraft.sheet != SettingsSheet.NONE) {
-                                Modifier.clearAndSetSemantics {}
-                            } else {
-                                Modifier
-                            },
+                            modifier = Modifier.hiddenWhen(state.settingsDraft.sheet != SettingsSheet.NONE),
                         )
                     }
 
@@ -2122,11 +2099,7 @@ fun BybbApp(
                             onProtect = backupFlow::setProtect,
                             onSave = { scope.launch { backupFlow.saveFromPage() } },
                             onRestore = { scope.launch { backupFlow.startRestore() } },
-                            modifier = if (state.backup.sheet != BackupSheet.NONE) {
-                                Modifier.clearAndSetSemantics {}
-                            } else {
-                                Modifier
-                            },
+                            modifier = Modifier.hiddenWhen(state.backup.sheet != BackupSheet.NONE),
                         )
                     }
 
@@ -2153,11 +2126,7 @@ fun BybbApp(
                             onLock = {
                                 state.openSettingsAppSheet(SettingsAppSheet.LOCK)
                             },
-                            modifier = if (state.settingsAppSheet != SettingsAppSheet.NONE) {
-                                Modifier.clearAndSetSemantics {}
-                            } else {
-                                Modifier
-                            },
+                            modifier = Modifier.hiddenWhen(state.settingsAppSheet != SettingsAppSheet.NONE),
                         )
                     }
 
@@ -2355,11 +2324,7 @@ fun BybbApp(
                             notificationsEnabled = notificationsEnabled,
                             onOpenNotificationSettings = state::openSettingsNotifications,
                             onReminderChosen = ::askForIntakeNotifications,
-                            modifier = if (state.notificationsSheet) {
-                                Modifier.clearAndSetSemantics {}
-                            } else {
-                                Modifier
-                            },
+                            modifier = Modifier.hiddenWhen(state.notificationsSheet),
                         )
                     }
 
@@ -2443,11 +2408,7 @@ fun BybbApp(
                             notificationsEnabled = notificationsEnabled,
                             onNotifyDuring = ::changeNotifyDuring,
                             onOpenNotificationSettings = state::openSettingsNotifications,
-                            modifier = if (state.sheet != null || state.notificationsSheet) {
-                                Modifier.clearAndSetSemantics {}
-                            } else {
-                                Modifier
-                            },
+                            modifier = Modifier.hiddenWhen(state.sheet != null || state.notificationsSheet),
                         )
                     }
 
@@ -2532,11 +2493,7 @@ fun BybbApp(
                                 notificationsEnabled = notificationsEnabled,
                                 onNotifyDuring = ::changeNotifyDuring,
                                 onOpenNotificationSettings = state::openSettingsNotifications,
-                                modifier = if (state.sheet != null || state.notificationsSheet) {
-                                    Modifier.clearAndSetSemantics {}
-                                } else {
-                                    Modifier
-                                },
+                                modifier = Modifier.hiddenWhen(state.sheet != null || state.notificationsSheet),
                             )
                         }
                     }
@@ -2634,13 +2591,9 @@ fun BybbApp(
                                 },
                                 onCancel = { cancelWorkout(workout.id, guardSets = true) },
                                 now = now,
-                                modifier = if (
-                                    state.menu != ProgramMenu.NONE || state.notificationsSheet
-                                ) {
-                                    Modifier.clearAndSetSemantics {}
-                                } else {
-                                    Modifier
-                                },
+                                modifier = Modifier.hiddenWhen(
+                                    state.menu != ProgramMenu.NONE || state.notificationsSheet,
+                                ),
                             )
                             if (state.menu != ProgramMenu.NONE) {
                                 val menuTitle = stringResource(Res.string.menu_workout_title, workout.name)
@@ -2893,11 +2846,7 @@ fun BybbApp(
                                 ),
                                 onDone = state::goHome,
                                 onNote = { state.openSummaryNote(finished.note) },
-                                modifier = if (state.summaryNoteOpen || menuOpen) {
-                                    Modifier.clearAndSetSemantics {}
-                                } else {
-                                    Modifier
-                                },
+                                modifier = Modifier.hiddenWhen(state.summaryNoteOpen || menuOpen),
                                 onBack = if (fromHistory) state::back else null,
                                 onMenu = if (fromHistory) state::openProgramMenu else null,
                                 onEdit = if (fromHistory) state::openEditPast else null,
@@ -3828,11 +3777,7 @@ fun BybbApp(
                                     }
                                 },
                                 now = now,
-                                modifier = if (state.prepDraft != null) {
-                                    Modifier.clearAndSetSemantics {}
-                                } else {
-                                    Modifier
-                                },
+                                modifier = Modifier.hiddenWhen(state.prepDraft != null),
                             )
                             val prepSeconds = state.prepDraft
                             if (prepSeconds != null) {
@@ -3894,11 +3839,7 @@ fun BybbApp(
                                             !notificationsEnabled,
                                     onOpenNotificationSettings =
                                         state::openSettingsNotifications,
-                                    modifier = if (state.notificationsSheet) {
-                                        Modifier.clearAndSetSemantics {}
-                                    } else {
-                                        Modifier
-                                    },
+                                    modifier = Modifier.hiddenWhen(state.notificationsSheet),
                                     onSave = {
                                         focusManager.clearFocus()
                                         if (!savingSchedule) {
@@ -3937,11 +3878,7 @@ fun BybbApp(
                                     !shownNotifications.workoutRemindersOn ||
                                         !notificationsEnabled,
                                 onOpenNotificationSettings = state::openSettingsNotifications,
-                                modifier = if (state.notificationsSheet) {
-                                    Modifier.clearAndSetSemantics {}
-                                } else {
-                                    Modifier
-                                },
+                                modifier = Modifier.hiddenWhen(state.notificationsSheet),
                                 onSave = state::saveSchedule,
                             )
                         }
@@ -4083,11 +4020,7 @@ fun BybbApp(
                                 onEdit = onEdit,
                                 onDone = state::back,
                                 today = today,
-                                modifier = if (sheetShown || state.cardNoteOpen) {
-                                    Modifier.clearAndSetSemantics {}
-                                } else {
-                                    Modifier
-                                },
+                                modifier = Modifier.hiddenWhen(sheetShown || state.cardNoteOpen),
                                 onNote = {
                                     cardNoteWasOpen = true
                                     cardNoteSaveId = entry.id
@@ -4220,11 +4153,7 @@ fun BybbApp(
                                         focusManager.clearFocus()
                                         state.openOwn()
                                     },
-                                    modifier = if (state.sheet != null) {
-                                        Modifier.clearAndSetSemantics {}
-                                    } else {
-                                        Modifier
-                                    },
+                                    modifier = Modifier.hiddenWhen(state.sheet != null),
                                 )
                             }
                         } else if (state.pickerForPast) {
@@ -4333,11 +4262,7 @@ fun BybbApp(
                                         focusManager.clearFocus()
                                         state.openOwn()
                                     },
-                                    modifier = if (state.sheet != null) {
-                                        Modifier.clearAndSetSemantics {}
-                                    } else {
-                                        Modifier
-                                    },
+                                    modifier = Modifier.hiddenWhen(state.sheet != null),
                                 )
                             }
                         } else {
@@ -4391,11 +4316,7 @@ fun BybbApp(
                                     focusManager.clearFocus()
                                     state.openOwn()
                                 },
-                                modifier = if (state.sheet != null) {
-                                    Modifier.clearAndSetSemantics {}
-                                } else {
-                                    Modifier
-                                },
+                                modifier = Modifier.hiddenWhen(state.sheet != null),
                             )
                         }
                     }
@@ -4817,11 +4738,7 @@ fun BybbApp(
                     onSave = { saveBodyMeasure(bodyMeasureDraft) },
                     onDelete = { deleteBodyMeasure(bodyMeasureDraft) },
                     onClose = state::back,
-                    modifier = if (bodyMeasureDraft.calendarOpen) {
-                        Modifier.clearAndSetSemantics {}
-                    } else {
-                        Modifier
-                    },
+                    modifier = Modifier.hiddenWhen(bodyMeasureDraft.calendarOpen),
                     unit = weightUnit,
                 )
             }
@@ -5220,14 +5137,10 @@ private fun AppProgram(
             },
             onStart = onStart,
             onResume = onResume,
-            modifier = if (
+            modifier = Modifier.hiddenWhen(
                 state.sheet != null || state.menu != ProgramMenu.NONE ||
-                    state.notificationsSheet || state.repeatProgramId != null
-            ) {
-                Modifier.clearAndSetSemantics {}
-            } else {
-                Modifier
-            },
+                    state.notificationsSheet || state.repeatProgramId != null,
+            ),
         )
         if (state.menu != ProgramMenu.NONE) {
             val menuTitle = stringResource(Res.string.menu_program_title, program.name)

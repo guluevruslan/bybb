@@ -12,7 +12,6 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.Workout
-import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.data.backup.BackupCounts
 import io.github.guluevruslan.bybb.data.backup.BackupHandle
 import io.github.guluevruslan.bybb.data.backup.BackupOpen
@@ -32,7 +31,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred

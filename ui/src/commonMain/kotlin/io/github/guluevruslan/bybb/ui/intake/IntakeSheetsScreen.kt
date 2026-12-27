@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
+import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
@@ -378,11 +379,7 @@ internal fun IntakeCourseSheet(
     val calendar = draft.calendar
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
-            modifier = if (calendar != null) {
-                Modifier.fillMaxSize().clearAndSetSemantics {}
-            } else {
-                Modifier.fillMaxSize()
-            },
+            modifier = Modifier.fillMaxSize().hiddenWhen(calendar != null),
         ) {
             BottomSheet(
                 onClose = onClose,

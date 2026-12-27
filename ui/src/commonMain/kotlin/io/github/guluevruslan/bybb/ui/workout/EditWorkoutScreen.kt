@@ -19,13 +19,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
@@ -92,11 +92,7 @@ fun EditWorkoutScreen(
                 )
             },
             onViewport = { viewport = it },
-            modifier = if (state.startSheet || state.noteOpen) {
-                Modifier.clearAndSetSemantics {}
-            } else {
-                Modifier
-            },
+            modifier = Modifier.hiddenWhen(state.startSheet || state.noteOpen),
             content = {
                 ProgramFormTitle(stringResource(Res.string.edit_workout))
                 Column(

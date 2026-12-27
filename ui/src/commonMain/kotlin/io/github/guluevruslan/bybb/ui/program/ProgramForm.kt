@@ -51,7 +51,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -67,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.color.fill
 import io.github.guluevruslan.bybb.core.color.figureColors as coreFigureColors
+import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.ColorRow
@@ -120,7 +120,7 @@ internal fun ProgramFormScaffold(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
-                .then(if (colorSheet || pictureOpen) Modifier.clearAndSetSemantics {} else Modifier),
+                .hiddenWhen(colorSheet || pictureOpen),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             ScreenHeader(
