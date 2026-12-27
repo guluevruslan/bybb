@@ -2,6 +2,7 @@ package io.github.guluevruslan.bybb.ui.workout
 
 import androidx.compose.runtime.Composable
 import io.github.guluevruslan.bybb.core.format.Format
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.data.WorkoutSet
@@ -20,7 +21,12 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Text of one set. Activities show time in seconds or rounded minutes instead of a clock. */
 @Composable
-fun setText(kind: SetKind, values: SetValues, activity: Boolean = false): String {
+fun setText(
+    kind: SetKind,
+    values: SetValues,
+    activity: Boolean = false,
+    unit: WeightUnit = LocalWeightUnit.current,
+): String {
     val separator = stringResource(Res.string.decimal_separator).first()
     if (activity) {
         val seconds = values.seconds ?: 0
@@ -32,7 +38,7 @@ fun setText(kind: SetKind, values: SetValues, activity: Boolean = false): String
         }
     }
     return when (kind) {
-        SetKind.WEIGHT_REPS -> Format.set(values.weightGrams ?: 0, values.reps ?: 0, separator)
+        SetKind.WEIGHT_REPS -> Format.set(values.weightGrams ?: 0, values.reps ?: 0, separator, unit)
         SetKind.REPS -> (values.reps ?: 0).toString()
         SetKind.TIME -> Format.duration(values.seconds ?: 0)
         SetKind.DISTANCE_TIME -> stringResource(
@@ -45,7 +51,12 @@ fun setText(kind: SetKind, values: SetValues, activity: Boolean = false): String
 
 /** Text of the working sets of an item, joined with commas. */
 @Composable
-fun resultText(kind: SetKind, sets: List<WorkoutSet>, activity: Boolean = false): String {
+fun resultText(
+    kind: SetKind,
+    sets: List<WorkoutSet>,
+    activity: Boolean = false,
+    unit: WeightUnit = LocalWeightUnit.current,
+): String {
     val working = sets.filter { !it.warmUp }
     if (working.isEmpty()) return ""
     if (
@@ -61,7 +72,7 @@ fun resultText(kind: SetKind, sets: List<WorkoutSet>, activity: Boolean = false)
         return stringResource(Res.string.set_distance, distanceText(meters), times)
     }
     val joined = working
-        .map { setText(kind, it.values, activity) }
+        .map { setText(kind, it.values, activity, unit) }
         .joinToString(", ")
     if (!activity && kind == SetKind.REPS) {
         val last = working.last().values.reps ?: 0
@@ -75,5 +86,5 @@ fun resultText(kind: SetKind, sets: List<WorkoutSet>, activity: Boolean = false)
 private fun distanceText(meters: Int): String {
     if (meters < 1000) return stringResource(Res.string.unit_meters, meters)
     val separator = stringResource(Res.string.decimal_separator).first()
-    return stringResource(Res.string.unit_kilometers, Format.weight(meters, separator))
+    return stringResource(Res.string.unit_kilometers, Format.thousandths(meters, separator))
 }

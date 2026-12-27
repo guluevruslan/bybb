@@ -37,7 +37,7 @@ class SetEditorTest {
         assertFailsWith<IllegalArgumentException> { ExerciseSettings(601, 500) }
         assertFailsWith<IllegalArgumentException> { ExerciseSettings(60, 90) }
         assertFailsWith<IllegalArgumentException> { ExerciseSettings(60, 50_010) }
-        assertFailsWith<IllegalArgumentException> { ExerciseSettings(60, 125) }
+        assertFailsWith<IllegalArgumentException> { ExerciseSettings(60, 99) }
         assertFailsWith<IllegalArgumentException> { ExerciseSettings(60, 0) }
     }
 

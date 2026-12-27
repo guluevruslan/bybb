@@ -56,6 +56,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.log_time
 import io.github.guluevruslan.bybb.ui.generated.resources.log_weight
 import io.github.guluevruslan.bybb.ui.generated.resources.minutes_wheel_label
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import io.github.guluevruslan.bybb.ui.workout.weightUnitLabel
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -106,7 +107,8 @@ internal fun ValueBlock(
     val typography = BybbTheme.typography
     val label = when {
         draft.minutes != null -> stringResource(Res.string.minutes_wheel_label)
-        draft.kind == SetKind.WEIGHT_REPS && field == LogField.FIRST -> stringResource(Res.string.log_weight)
+        draft.kind == SetKind.WEIGHT_REPS && field == LogField.FIRST ->
+            stringResource(Res.string.log_weight, weightUnitLabel(draft.unit))
         draft.kind == SetKind.DISTANCE_TIME && field == LogField.FIRST -> stringResource(Res.string.log_distance)
         draft.kind == SetKind.WEIGHT_REPS || draft.kind == SetKind.REPS -> stringResource(Res.string.log_reps)
         draft.correction?.afterStop == true -> stringResource(Res.string.log_result)

@@ -45,6 +45,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.rest_less
 import io.github.guluevruslan.bybb.ui.generated.resources.rest_more
 import io.github.guluevruslan.bybb.ui.generated.resources.weight_step_label
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import io.github.guluevruslan.bybb.ui.workout.weightUnitLabel
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -140,7 +141,8 @@ fun ItemSheet(
                 onPreset = { grams -> onDraft(draft.withStep(grams)) },
                 onOwn = { text -> onDraft(draft.withOwnStep(text)) },
                 decimalSeparator = stringResource(Res.string.decimal_separator).first(),
-                label = stringResource(Res.string.weight_step_label),
+                unit = draft.unit,
+                label = stringResource(Res.string.weight_step_label, weightUnitLabel(draft.unit)),
             )
         }
         Column(

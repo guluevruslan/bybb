@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.Catalog
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.food.PeriodKind
@@ -148,6 +149,9 @@ class SettingsAppTest {
 
         override suspend fun setLanguage(language: LanguageChoice) =
             record("language:${language.name}") { it }
+
+        override suspend fun setWeightUnit(unit: WeightUnit) =
+            record("unit:${unit.name}") { it.copy(weightUnit = unit) }
 
         override suspend fun setNotifyWorkouts(on: Boolean) =
             recordNotification("notify_workouts:$on") { it.copy(workouts = on) }

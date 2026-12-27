@@ -15,6 +15,7 @@ import io.github.guluevruslan.bybb.core.body.BodyPart
 import io.github.guluevruslan.bybb.core.body.BodyPeriod
 import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.food.PeriodKind
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.model.CatalogSection
@@ -694,7 +695,12 @@ class AppState internal constructor(
         if (pickerForPast) {
             choosePastExercise(
                 PastTarget.New(id),
-                newPastDraft(id, created.kind, created.section == CatalogSection.ACTIVITY),
+                newPastDraft(
+                    id,
+                    created.kind,
+                    created.section == CatalogSection.ACTIVITY,
+                    settings.weightUnit,
+                ),
             )
             return
         }
@@ -1372,10 +1378,10 @@ class AppState internal constructor(
         stack.add(AppScreen.Card)
     }
 
-    fun openLog(item: WorkoutItem, kind: SetKind) {
+    fun openLog(item: WorkoutItem, kind: SetKind, unit: WeightUnit = WeightUnit.KG) {
         if (screen != AppScreen.Workout || menu != ProgramMenu.NONE) return
         logId += 1
-        log = preparedDraft(item, kind)
+        log = preparedDraft(item, kind, unit)
         prepDraft = null
         stack.add(AppScreen.Log)
     }
@@ -1739,6 +1745,11 @@ class AppState internal constructor(
                         state.info?.name ?: "",
                         state.intake.saveValues(),
                         ArrayList(state.notificationExpanded.map { it.name }),
+                        state.log?.unit?.name ?: "",
+                        ArrayList(items.map { it.unit.name }),
+                        state.sheet?.unit?.name ?: "",
+                        state.pastEdit?.draft?.unit?.name ?: "",
+                        state.settingsDraft.unit.name,
                     )
             },
             restore = { values ->
@@ -1755,6 +1766,7 @@ class AppState internal constructor(
                 val owns = values[13] as List<*>
                 val preps = values[14] as List<*>
                 val minutes = values[15] as List<*>
+                val itemUnits = values.getOrNull(185) as? List<*> ?: emptyList<Any?>()
                 val items = ids.indices.map { index ->
                     ItemDraft(
                         exerciseId = ids[index] as String,
@@ -1764,6 +1776,7 @@ class AppState internal constructor(
                         ownStep = if (ownPresent[index] as Boolean) owns[index] as String else null,
                         prepSeconds = preps[index] as Int,
                         minutes = minutes[index] as Int,
+                        unit = weightUnitOf(itemUnits.getOrNull(index) as? String),
                     )
                 }
                 val hasSheet = values[16] as Boolean
@@ -1776,17 +1789,21 @@ class AppState internal constructor(
                         ownStep = if (values[21] as Boolean) values[22] as String else null,
                         prepSeconds = values[23] as Int,
                         minutes = values[24] as Int,
+                        unit = weightUnitOf(values.getOrNull(186) as? String),
                     )
                 } else {
                     null
                 }
                 val savedProgramId = values[25] as String
                 val savedLog = logAt(values, 68)?.let { draft ->
+                    val restored = draft.copy(
+                        unit = weightUnitOf(values.getOrNull(184) as? String),
+                    )
                     val afterStop = values[92] as Boolean
-                    if (afterStop && draft.correction != null) {
-                        draft.copy(correction = draft.correction.copy(afterStop = true))
+                    if (afterStop && restored.correction != null) {
+                        restored.copy(correction = restored.correction.copy(afterStop = true))
                     } else {
-                        draft
+                        restored
                     }
                 }
                 val savedPastType = values.getOrNull(107) as? String ?: ""
@@ -1805,7 +1822,9 @@ class AppState internal constructor(
                     else -> null
                 }
                 val savedPastBase = if (values.getOrNull(106) as? Boolean == true) {
-                    logAt(values, 113)
+                    logAt(values, 113)?.copy(
+                        unit = weightUnitOf(values.getOrNull(187) as? String),
+                    )
                 } else {
                     null
                 }
@@ -2009,6 +2028,7 @@ class AppState internal constructor(
                         },
                         prepSeconds = values.getOrNull(147) as? Int
                             ?: AppSettings.DEFAULT_PREP_SECONDS,
+                        unit = weightUnitOf(values.getOrNull(188) as? String),
                     ),
                     settingsAppSheet = (values.getOrNull(148) as? String)
                         ?.let { name ->
@@ -2081,6 +2101,9 @@ class AppState internal constructor(
                 id,
             ) + logValues(draft)
         }
+
+        private fun weightUnitOf(name: String?): WeightUnit =
+            WeightUnit.entries.firstOrNull { it.name == name } ?: WeightUnit.KG
 
         private fun yearMonthOf(value: String?): YearMonth? {
             val parts = value?.split("-", limit = 2) ?: return null

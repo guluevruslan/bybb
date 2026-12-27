@@ -53,6 +53,7 @@ import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.catalog.ExerciseGuides
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.model.CatalogSection
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Reminder
@@ -229,6 +230,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.settings_backup
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_data
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_language
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_theme
+import io.github.guluevruslan.bybb.ui.generated.resources.settings_weight_unit
 import io.github.guluevruslan.bybb.ui.generated.resources.start_workout_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.summary_note_placeholder
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
@@ -325,11 +327,13 @@ import io.github.guluevruslan.bybb.ui.settings.SettingsSheet
 import io.github.guluevruslan.bybb.ui.settings.SettingsStepSheet
 import io.github.guluevruslan.bybb.ui.settings.languageChoiceText
 import io.github.guluevruslan.bybb.ui.settings.themeChoiceText
+import io.github.guluevruslan.bybb.ui.settings.weightUnitChoiceText
 import io.github.guluevruslan.bybb.ui.summary.SummaryScreen
 import io.github.guluevruslan.bybb.ui.summary.summaryState
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.workout.AskNotificationsSheet
 import io.github.guluevruslan.bybb.ui.workout.EditWorkoutScreen
+import io.github.guluevruslan.bybb.ui.workout.LocalWeightUnit
 import io.github.guluevruslan.bybb.ui.workout.RepeatWorkoutSheet
 import io.github.guluevruslan.bybb.ui.workout.WorkoutScreen
 import io.github.guluevruslan.bybb.ui.workout.editWorkoutState
@@ -443,10 +447,22 @@ fun BybbApp(
             },
         )
     }
+    // The settings may arrive after the first frame: until then the
+    // standard values apply and nothing waits for them.
+    val settingsState = remember(settings) { mutableStateOf(AppSettings()) }
+    LaunchedEffect(settings) {
+        settings.collect { settingsState.value = it }
+    }
+    val appSettings = settingsState.value
+
     BybbTheme(dark = dark) {
-        CompositionLocalProvider(LocalBottomNavigation provides navigation) {
+        CompositionLocalProvider(
+            LocalBottomNavigation provides navigation,
+            LocalWeightUnit provides appSettings.weightUnit,
+        ) {
         val colors = BybbTheme.colors
         val typography = BybbTheme.typography
+        val weightUnit = LocalWeightUnit.current
         // Leaving the current screen closes the explanation sheet with it.
         val infoScreen = state.screen to state.food.screen
         var lastInfoScreen by remember { mutableStateOf(infoScreen) }
@@ -603,14 +619,6 @@ fun BybbApp(
         }
         val workoutReady = workoutLoaded.value
         val currentWorkout = workoutValue.value
-
-        // The settings may arrive after the first frame: until then the
-        // standard values apply and nothing waits for them.
-        val settingsState = remember(settings) { mutableStateOf(AppSettings()) }
-        LaunchedEffect(settings) {
-            settings.collect { settingsState.value = it }
-        }
-        val appSettings = settingsState.value
 
         val notificationConfirmedState = remember(notifications) {
             mutableStateOf(NotificationSettings())
@@ -1660,7 +1668,7 @@ fun BybbApp(
             if (item == null) {
                 state.choosePastExercise(
                     PastTarget.New(exerciseId),
-                    newPastDraft(exerciseId, entry.kind, activity),
+                    newPastDraft(exerciseId, entry.kind, activity, weightUnit),
                 )
             } else if (activity) {
                 val existing = item.sets.lastOrNull()?.values?.seconds
@@ -1677,6 +1685,7 @@ fun BybbApp(
                         weightStepGrams = null,
                         values = SetValues(),
                         minutes = MinutesDraft.of(minutes),
+                        unit = weightUnit,
                     ),
                 )
             } else {
@@ -1693,6 +1702,7 @@ fun BybbApp(
                         weightStepGrams = item.weightStepGrams,
                         values = prepared,
                         warmUp = false,
+                        unit = weightUnit,
                     ),
                 )
             }
@@ -2011,9 +2021,13 @@ fun BybbApp(
                             onLanguage = {
                                 state.openSettingsAppSheet(SettingsAppSheet.LANGUAGE)
                             },
+                            onWeightUnit = {
+                                state.openSettingsAppSheet(SettingsAppSheet.WEIGHT_UNIT)
+                            },
                             onTheme = {
                                 state.openSettingsAppSheet(SettingsAppSheet.THEME)
                             },
+                            weightUnit = appSettings.weightUnit,
                             modifier = if (state.settingsAppSheet != SettingsAppSheet.NONE) {
                                 Modifier.clearAndSetSemantics {}
                             } else {
@@ -2371,7 +2385,9 @@ fun BybbApp(
                                     state.openEditProgram(
                                         name = program.name,
                                         color = program.color,
-                                        items = program.items.mapNotNull { it.toDraft(library, separator) },
+                                        items = program.items.mapNotNull {
+                                            it.toDraft(library, separator, weightUnit)
+                                        },
                                     )
                                 },
                                 onSchedule = { state.openSchedule(program.schedule.toDraft()) },
@@ -2416,7 +2432,7 @@ fun BybbApp(
                                     if (entry.section == CatalogSection.ACTIVITY) {
                                         state.openActivity(item.id)
                                     } else {
-                                        state.openLog(item, entry.kind)
+                                        state.openLog(item, entry.kind, weightUnit)
                                     }
                                 },
                                 onAdd = {
@@ -2794,6 +2810,7 @@ fun BybbApp(
                                             weightStepGrams = null,
                                             values = SetValues(),
                                             minutes = MinutesDraft.of(finished.minutes),
+                                            unit = weightUnit,
                                         ),
                                     )
                                 },
@@ -2814,6 +2831,7 @@ fun BybbApp(
                                                 minutes = MinutesDraft.of(
                                                     activityMinutes(set.values.seconds ?: 0),
                                                 ),
+                                                unit = weightUnit,
                                             ),
                                         )
                                     } else {
@@ -2825,6 +2843,7 @@ fun BybbApp(
                                                 weightStepGrams = item.weightStepGrams,
                                                 values = set.values,
                                                 warmUp = set.warmUp,
+                                                unit = weightUnit,
                                             ),
                                         )
                                     }
@@ -2843,6 +2862,7 @@ fun BybbApp(
                                                 weightStepGrams = null,
                                                 values = SetValues(),
                                                 minutes = MinutesDraft.of(planned),
+                                                unit = weightUnit,
                                             ),
                                         )
                                     } else {
@@ -2859,6 +2879,7 @@ fun BybbApp(
                                                 weightStepGrams = item.weightStepGrams,
                                                 values = prepared,
                                                 warmUp = false,
+                                                unit = weightUnit,
                                             ),
                                         )
                                     }
@@ -3077,7 +3098,7 @@ fun BybbApp(
                                 logged = effectiveSets.map { set ->
                                     LoggedSlotItem(
                                         setId = set.id,
-                                        text = setText(kind, set.values),
+                                        text = setText(kind, set.values, unit = draft.unit),
                                         warmUp = set.warmUp,
                                     )
                                 },
@@ -3087,7 +3108,7 @@ fun BybbApp(
                             val screenState = LogState(
                                 name = entry.name(localeLanguage),
                                 move = figureMove(entry.move),
-                                last = logLastText(kind, item.last, today),
+                                last = logLastText(kind, item.last, today, draft.unit),
                                 header = LogHeader(workout.name, workout.startedAt),
                                 slots = slots,
                                 draft = draft,
@@ -3748,7 +3769,7 @@ fun BybbApp(
                             if (!state.cardFromSheet) {
                                 if (state.pickerForProgram) {
                                     val item = program?.items?.firstOrNull { it.exerciseId == entry.id }
-                                    val draft = item?.toDraft(library, separator)
+                                    val draft = item?.toDraft(library, separator, weightUnit)
                                     if (draft != null) {
                                         action = CardAction.Added(itemDetails(draft))
                                         onEdit = {
@@ -3776,7 +3797,7 @@ fun BybbApp(
                                     if (entry.id in selected) {
                                         val draft = workout?.items
                                             ?.firstOrNull { it.exerciseId == entry.id }
-                                            ?.toItemDraft(library, separator)
+                                            ?.toItemDraft(library, separator, weightUnit)
                                             ?: pendingAdds[entry.id]?.draft
                                         action = CardAction.Added(
                                             draft?.let { itemDetails(it) }.orEmpty(),
@@ -4396,6 +4417,23 @@ fun BybbApp(
                         )
                     }
 
+                    SettingsAppSheet.WEIGHT_UNIT -> {
+                        val choices = WeightUnit.entries
+                        SettingsChoiceSheet(
+                            title = stringResource(Res.string.settings_weight_unit),
+                            options = choices.map { weightUnitChoiceText(it) },
+                            selectedIndex = choices.indexOf(appSettings.weightUnit),
+                            onSelect = { index ->
+                                val choice = choices[index]
+                                writeSetting(
+                                    write = { settingActions.setWeightUnit(choice) },
+                                    close = state::closeSettingsAppSheet,
+                                )
+                            },
+                            onClose = state::back,
+                        )
+                    }
+
                     SettingsAppSheet.THEME -> {
                         val choices = ThemeChoice.entries
                         SettingsChoiceSheet(
@@ -4905,6 +4943,7 @@ private fun AppProgram(
 ) {
     var busy by remember { mutableStateOf(false) }
     val separator = stringResource(Res.string.decimal_separator).first()
+    val weightUnit = LocalWeightUnit.current
     val known = program.items.mapNotNull { item ->
         val entry = library.byId(item.exerciseId) ?: return@mapNotNull null
         entry to item
@@ -4912,7 +4951,7 @@ private fun AppProgram(
     val exercises = known.count { it.first.section == CatalogSection.EXERCISE }
     val activities = known.count { it.first.section == CatalogSection.ACTIVITY }
     val screenItems = known.mapNotNull { (entry, item) ->
-        val draft = item.toDraft(library, separator) ?: return@mapNotNull null
+        val draft = item.toDraft(library, separator, weightUnit) ?: return@mapNotNull null
         NewProgramItem(
             id = item.exerciseId,
             name = entry.name(localeLanguage),
@@ -4943,7 +4982,7 @@ private fun AppProgram(
             onSchedule = onSchedule,
             onItem = { exerciseId ->
                 val item = program.items.firstOrNull { it.exerciseId == exerciseId }
-                val draft = item?.toDraft(library, separator)
+                val draft = item?.toDraft(library, separator, weightUnit)
                 if (draft != null) state.openSheet(draft, isNew = false)
             },
             onAddItem = {

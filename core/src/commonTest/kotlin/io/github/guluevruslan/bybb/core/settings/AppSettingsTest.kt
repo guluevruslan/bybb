@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.core.settings
 
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -13,6 +14,7 @@ class AppSettingsTest {
         assertEquals(2500, settings.weightStepGrams)
         assertEquals(5, settings.prepSeconds)
         assertEquals(ThemeChoice.SYSTEM, settings.theme)
+        assertEquals(WeightUnit.KG, settings.weightUnit)
     }
 
     @Test
@@ -74,5 +76,11 @@ class AppSettingsTest {
         assertEquals(ThemeChoice.SYSTEM, AppSettings.themeOr(null))
         assertEquals(ThemeChoice.SYSTEM, AppSettings.themeOr("dark"))
         assertEquals(ThemeChoice.SYSTEM, AppSettings.themeOr("BLUE"))
+
+        assertEquals(WeightUnit.LB, AppSettings.weightUnitOr("LB"))
+        assertEquals(WeightUnit.KG, AppSettings.weightUnitOr("KG"))
+        assertEquals(WeightUnit.KG, AppSettings.weightUnitOr(null))
+        assertEquals(WeightUnit.KG, AppSettings.weightUnitOr("lb"))
+        assertEquals(WeightUnit.KG, AppSettings.weightUnitOr("STONES"))
     }
 }

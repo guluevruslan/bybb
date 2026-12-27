@@ -19,6 +19,7 @@ import io.github.guluevruslan.bybb.app.R
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.format.Format
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.data.SignalKind
@@ -245,6 +246,7 @@ object SignalNotifications {
         workout: Workout,
         signal: WorkoutSignal,
         item: WorkoutItem?,
+        weightUnit: WeightUnit = WeightUnit.KG,
     ): Notification {
         val localized = AppLanguage.localized(context)
         val builder = NotificationCompat.Builder(localized, channelOf(signal.kind))
@@ -265,7 +267,7 @@ object SignalNotifications {
                         localized.getString(R.string.notification_time_for_set, next.number),
                     )
                     builder.setContentText(
-                        setSummary(localized, entry, next.values, entry.kind),
+                        setSummary(localized, entry, next.values, entry.kind, weightUnit),
                     )
                 } else {
                     builder.setContentTitle(localized.getString(R.string.notification_rest_over))
@@ -325,14 +327,22 @@ object SignalNotifications {
         entry: CatalogExercise,
         values: SetValues,
         kind: SetKind,
+        weightUnit: WeightUnit,
     ): String {
         val name = entry.name(language(context))
         val separator = decimalSeparator(context)
         return when (kind) {
             SetKind.WEIGHT_REPS -> {
+                val unitLabel = context.getString(
+                    when (weightUnit) {
+                        WeightUnit.KG -> R.string.weight_unit_kg
+                        WeightUnit.LB -> R.string.weight_unit_lb
+                    },
+                )
                 val weight = context.getString(
                     R.string.notification_weight_unit,
-                    Format.weight(values.weightGrams ?: 0, separator),
+                    Format.weight(values.weightGrams ?: 0, separator, weightUnit),
+                    unitLabel,
                 )
                 context.getString(
                     R.string.notification_set_weight_reps,
@@ -366,7 +376,7 @@ object SignalNotifications {
         } else {
             context.getString(
                 R.string.notification_kilometers,
-                Format.weight(meters, decimalSeparator(context)),
+                Format.thousandths(meters, decimalSeparator(context)),
             )
         }
 

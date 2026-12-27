@@ -57,6 +57,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.settings_extend_own_hi
 import io.github.guluevruslan.bybb.ui.generated.resources.step_own
 import io.github.guluevruslan.bybb.ui.generated.resources.weight_step_label
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import io.github.guluevruslan.bybb.ui.workout.weightUnitLabel
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -324,13 +325,16 @@ fun SettingsStepSheet(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 20.dp),
         spacing = 18.dp,
     ) {
-        SettingsSheetTitle(stringResource(Res.string.weight_step_label))
+        SettingsSheetTitle(
+            stringResource(Res.string.weight_step_label, weightUnitLabel(draft.unit)),
+        )
         WeightStepSection(
             selectedGrams = draft.stepGrams,
             ownStep = draft.ownStep,
             onPreset = { grams -> onDraft(draft.withStepPreset(grams)) },
             onOwn = { text -> onDraft(draft.withOwnStep(text)) },
             decimalSeparator = separator,
+            unit = draft.unit,
         )
         PrimaryButton(
             text = stringResource(Res.string.save),

@@ -1,6 +1,8 @@
 package io.github.guluevruslan.bybb.ui.log
 
 import io.github.guluevruslan.bybb.core.format.Format
+import io.github.guluevruslan.bybb.core.format.WeightUnit
+import io.github.guluevruslan.bybb.core.format.stepIn
 import io.github.guluevruslan.bybb.core.input.DurationDraft
 import io.github.guluevruslan.bybb.core.input.NumberDraft
 import io.github.guluevruslan.bybb.core.model.SetKind
@@ -50,6 +52,8 @@ data class LogDraft(
     val correction: LogCorrection? = null,
     /** Whole minutes of a past workout's duration or activity; null for a set. */
     val minutes: MinutesDraft? = null,
+    /** The unit of weight the draft shows and steps in; restored drafts keep their unit. */
+    val unit: WeightUnit = WeightUnit.KG,
 ) {
     private val hasFirst: Boolean
         get() = kind == SetKind.WEIGHT_REPS || kind == SetKind.DISTANCE_TIME
@@ -123,8 +127,8 @@ data class LogDraft(
         }
         val next: Int = when {
             isWeight(field) -> {
-                val step = weightStepGrams ?: DEFAULT_WEIGHT_STEP_GRAMS
-                val draft = NumberDraft.weight(values.weightGrams)
+                val step = stepIn(weightStepGrams ?: DEFAULT_WEIGHT_STEP_GRAMS, unit)
+                val draft = NumberDraft.weight(values.weightGrams, unit)
                 val stepped = if (up) draft.plus(step) else draft.minus(step)
                 stepped.value ?: 0
             }
@@ -242,7 +246,7 @@ data class LogDraft(
     }
 
     private fun numberDraftFor(field: LogField): NumberDraft = when {
-        isWeight(field) -> NumberDraft.weight(values.weightGrams)
+        isWeight(field) -> NumberDraft.weight(values.weightGrams, unit)
         isMetres(field) -> NumberDraft.meters(values.meters)
         isReps(field) -> NumberDraft.reps(values.reps)
         else -> NumberDraft.reps(values.reps)
@@ -266,7 +270,7 @@ data class LogDraft(
             }
         }
         return when {
-            isWeight(field) -> Format.weight(values.weightGrams ?: 0, decimalSeparator)
+            isWeight(field) -> Format.weight(values.weightGrams ?: 0, decimalSeparator, unit)
             isMetres(field) -> (values.meters ?: 0).toString()
             isReps(field) -> (values.reps ?: 0).toString()
             isSeconds(field) -> Format.duration(values.seconds ?: 0)

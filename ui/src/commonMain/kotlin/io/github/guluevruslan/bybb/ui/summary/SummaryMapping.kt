@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.format.Format
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.workout.ExerciseResult
@@ -26,7 +27,9 @@ import io.github.guluevruslan.bybb.ui.generated.resources.thousands_separator
 import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.home.firstFigureMove
 import io.github.guluevruslan.bybb.ui.home.formatDate
+import io.github.guluevruslan.bybb.ui.workout.LocalWeightUnit
 import io.github.guluevruslan.bybb.ui.workout.resultText
+import io.github.guluevruslan.bybb.ui.workout.weightUnitLabel
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -64,6 +67,7 @@ fun summaryState(
 ): SummaryState {
     val separator = stringResource(Res.string.decimal_separator).first()
     val thousands = stringResource(Res.string.thousands_separator)
+    val unit = LocalWeightUnit.current
     val known = workout.items.mapNotNull { item ->
         val entry = library.byId(item.exerciseId) ?: return@mapNotNull null
         entry to item
@@ -86,7 +90,7 @@ fun summaryState(
         pluralStringResource(Res.plurals.summary_sets, totals.sets)
     }
     val kg = if (totals.hasWeight) {
-        val whole = (totals.volumeGrams + 500) / 1000
+        val whole = unit.gramsToWholeUnits(totals.volumeGrams)
         groupDigits(whole, thousands)
     } else {
         null
@@ -105,8 +109,8 @@ fun summaryState(
     }
     val recordLines = bestRecords.mapNotNull { record ->
         val name = library.byId(record.exerciseId)?.name(language) ?: return@mapNotNull null
-        val current = recordValue(record, record.value, withUnit = true, separator)
-        val previous = recordValue(record, record.previous, withUnit = false, separator)
+        val current = recordValue(record, record.value, withUnit = true, separator, unit)
+        val previous = recordValue(record, record.previous, withUnit = false, separator, unit)
         stringResource(Res.string.summary_record, name, current, previous)
     }
     val dateText = formatDate(workout.date, today)
@@ -137,11 +141,12 @@ private fun recordValue(
     value: Int,
     withUnit: Boolean,
     separator: Char,
+    unit: WeightUnit,
 ): String = when (record.kind) {
     SetKind.WEIGHT_REPS -> {
-        val weight = Format.weight(value, separator)
+        val weight = Format.weight(value, separator, unit)
         if (withUnit) {
-            stringResource(Res.string.summary_record_weight, weight)
+            stringResource(Res.string.summary_record_weight, weight, weightUnitLabel(unit))
         } else {
             weight
         }

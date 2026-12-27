@@ -35,6 +35,7 @@ import io.github.guluevruslan.bybb.app.signal.SignalService
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.Sex
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Schedule
@@ -376,6 +377,10 @@ class MainActivity : ComponentActivity() {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                             applyNightMode(theme)
                         }
+                    }
+
+                    override suspend fun setWeightUnit(unit: WeightUnit) {
+                        app.settings.setWeightUnit(unit)
                     }
 
                     override suspend fun setLanguage(choice: LanguageChoice) {

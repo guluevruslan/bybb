@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.core.settings
 
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.workout.ExerciseSettings
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
@@ -30,6 +31,7 @@ enum class LanguageChoice {
  * @property prepSeconds preparation before a new timed exercise, in seconds
  *   ([MIN_PREP_SECONDS]..[MAX_PREP_SECONDS]).
  * @property theme chosen theme.
+ * @property weightUnit unit of weight shown to the user.
  */
 data class AppSettings(
     val restSeconds: Int = DEFAULT_REST_SECONDS,
@@ -37,6 +39,7 @@ data class AppSettings(
     val weightStepGrams: Int = DEFAULT_WEIGHT_STEP_GRAMS,
     val prepSeconds: Int = DEFAULT_PREP_SECONDS,
     val theme: ThemeChoice = ThemeChoice.SYSTEM,
+    val weightUnit: WeightUnit = WeightUnit.KG,
 ) {
     init {
         require(restSeconds in MIN_REST_SECONDS..MAX_REST_SECONDS) {
@@ -104,5 +107,9 @@ data class AppSettings(
         /** Parses a stored theme name; a missing or unknown one gives [ThemeChoice.SYSTEM]. */
         fun themeOr(raw: String?): ThemeChoice =
             ThemeChoice.entries.firstOrNull { it.name == raw } ?: ThemeChoice.SYSTEM
+
+        /** Parses a stored weight unit name; a missing or unknown one gives [WeightUnit.KG]. */
+        fun weightUnitOr(raw: String?): WeightUnit =
+            WeightUnit.entries.firstOrNull { it.name == raw } ?: WeightUnit.KG
     }
 }

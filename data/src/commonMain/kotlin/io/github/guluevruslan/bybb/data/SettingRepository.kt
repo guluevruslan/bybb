@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.data
 
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeReminderSettings
 import io.github.guluevruslan.bybb.core.intake.IntakeSnooze
 import io.github.guluevruslan.bybb.core.intake.IntakeSlot
@@ -31,6 +32,7 @@ internal object SettingKeys {
     const val WEIGHT_STEP_GRAMS = "weight_step_grams"
     const val PREP_SECONDS = "prep_seconds"
     const val THEME = "theme"
+    const val WEIGHT_UNIT = "weight_unit"
 
     /** Settings that belong to the device and are kept when a backup is restored. */
     val DEVICE_KEYS = listOf(
@@ -61,6 +63,7 @@ class SettingRepository(database: BybbDatabase) {
                 weightStepGrams = AppSettings.weightStepGramsOr(values[SettingKeys.WEIGHT_STEP_GRAMS]),
                 prepSeconds = AppSettings.prepSecondsOr(values[SettingKeys.PREP_SECONDS]),
                 theme = AppSettings.themeOr(values[SettingKeys.THEME]),
+                weightUnit = AppSettings.weightUnitOr(values[SettingKeys.WEIGHT_UNIT]),
             )
         }
         .distinctUntilChanged()
@@ -113,6 +116,10 @@ class SettingRepository(database: BybbDatabase) {
 
     suspend fun setTheme(theme: ThemeChoice) {
         settingDao.put(SettingEntity(SettingKeys.THEME, theme.name))
+    }
+
+    suspend fun setWeightUnit(unit: WeightUnit) {
+        settingDao.put(SettingEntity(SettingKeys.WEIGHT_UNIT, unit.name))
     }
 
     suspend fun setNotificationsAsked() {

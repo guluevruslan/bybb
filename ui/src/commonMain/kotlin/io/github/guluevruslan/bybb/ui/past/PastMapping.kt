@@ -2,6 +2,7 @@ package io.github.guluevruslan.bybb.ui.past
 
 import androidx.compose.runtime.Composable
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
@@ -87,7 +88,12 @@ data class PastSheetState(
 fun activityMinutes(seconds: Int): Int = ((seconds + 30) / 60).coerceAtLeast(1)
 
 /** The correction draft of an exercise or activity that is not in the workout yet. */
-fun newPastDraft(exerciseId: String, kind: SetKind, activity: Boolean): LogDraft = LogDraft(
+fun newPastDraft(
+    exerciseId: String,
+    kind: SetKind,
+    activity: Boolean,
+    unit: WeightUnit = WeightUnit.KG,
+): LogDraft = LogDraft(
     itemId = exerciseId,
     kind = kind,
     weightStepGrams = null,
@@ -98,6 +104,7 @@ fun newPastDraft(exerciseId: String, kind: SetKind, activity: Boolean): LogDraft
     },
     warmUp = false,
     minutes = if (activity) MinutesDraft.of(30) else null,
+    unit = unit,
 )
 
 @Composable

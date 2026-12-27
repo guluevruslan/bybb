@@ -2,16 +2,24 @@ package io.github.guluevruslan.bybb.ui.item
 
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.format.Format
+import io.github.guluevruslan.bybb.core.format.WeightUnit
+import io.github.guluevruslan.bybb.core.format.stepIn
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.data.ProgramItem
 
-/** The stored preset and own step for [grams]: an unknown step opens as the own step. */
-fun stepFields(grams: Int, decimalSeparator: Char): Pair<Int, String?> =
-    if (grams in ItemDraft.STEPS) {
-        grams to null
+/** The stored preset and own step for [grams] in [unit]. */
+fun stepFields(
+    grams: Int,
+    decimalSeparator: Char,
+    unit: WeightUnit = WeightUnit.KG,
+): Pair<Int, String?> {
+    val step = stepIn(grams, unit)
+    return if (step in unit.presetStepsGrams) {
+        step to null
     } else {
-        AppSettings.DEFAULT_WEIGHT_STEP_GRAMS to Format.weight(grams, decimalSeparator)
+        unit.defaultStepGrams to Format.weight(step, decimalSeparator, unit)
     }
+}
 
 /** A draft of a new exercise prefilled from the application [settings]. */
 fun newItemDraft(
@@ -19,16 +27,18 @@ fun newItemDraft(
     kind: ItemKind,
     settings: AppSettings,
     decimalSeparator: Char,
+    unit: WeightUnit = settings.weightUnit,
 ): ItemDraft {
-    val step = settings.weightStepGrams
-    val knownStep = step in ItemDraft.STEPS
+    val step = stepIn(settings.weightStepGrams, unit)
+    val knownStep = step in unit.presetStepsGrams
     return ItemDraft(
         exerciseId = exerciseId,
         kind = kind,
         restSeconds = settings.restSeconds,
-        stepGrams = if (knownStep) step else AppSettings.DEFAULT_WEIGHT_STEP_GRAMS,
-        ownStep = if (knownStep) null else Format.weight(step, decimalSeparator),
+        stepGrams = if (knownStep) step else unit.defaultStepGrams,
+        ownStep = if (knownStep) null else Format.weight(step, decimalSeparator, unit),
         prepSeconds = settings.prepSeconds,
+        unit = unit,
     )
 }
 
@@ -41,11 +51,15 @@ fun ItemDraft.toProgramItem(): ProgramItem = ProgramItem(
     plannedMinutes = if (kind == ItemKind.ACTIVITY) minutes else null,
 )
 
-fun ProgramItem.toDraft(library: ExerciseLibrary, decimalSeparator: Char): ItemDraft? {
+fun ProgramItem.toDraft(
+    library: ExerciseLibrary,
+    decimalSeparator: Char,
+    unit: WeightUnit = WeightUnit.KG,
+): ItemDraft? {
     val entry = library.byId(exerciseId) ?: return null
     val kind = itemKind(entry.section, entry.kind)
     val step = weightStepGrams ?: AppSettings.DEFAULT_WEIGHT_STEP_GRAMS
-    val (stepGrams, ownStep) = stepFields(step, decimalSeparator)
+    val (stepGrams, ownStep) = stepFields(step, decimalSeparator, unit)
     return ItemDraft(
         exerciseId = exerciseId,
         kind = kind,
@@ -54,6 +68,7 @@ fun ProgramItem.toDraft(library: ExerciseLibrary, decimalSeparator: Char): ItemD
         ownStep = ownStep,
         prepSeconds = prepSeconds ?: AppSettings.DEFAULT_PREP_SECONDS,
         minutes = plannedMinutes ?: 30,
+        unit = unit,
     )
 }
 

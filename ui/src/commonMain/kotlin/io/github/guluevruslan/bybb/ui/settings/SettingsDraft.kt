@@ -1,8 +1,9 @@
 package io.github.guluevruslan.bybb.ui.settings
 
 import io.github.guluevruslan.bybb.core.format.Format
+import io.github.guluevruslan.bybb.core.format.WeightUnit
+import io.github.guluevruslan.bybb.core.format.stepIn
 import io.github.guluevruslan.bybb.core.settings.AppSettings
-import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.parseWeightStepGrams
 
 /** The open sheet of the Exercises settings screen. */
@@ -18,6 +19,7 @@ enum class SettingsSheet {
 enum class SettingsAppSheet {
     NONE,
     LANGUAGE,
+    WEIGHT_UNIT,
     THEME,
 }
 
@@ -35,6 +37,7 @@ data class SettingsDraft(
     val stepGrams: Int = AppSettings.DEFAULT_WEIGHT_STEP_GRAMS,
     val ownStep: String? = null,
     val prepSeconds: Int = AppSettings.DEFAULT_PREP_SECONDS,
+    val unit: WeightUnit = WeightUnit.KG,
 ) {
     /** The added rest time of the draft, or null when the own value is invalid. */
     val extendValue: Int?
@@ -45,7 +48,7 @@ data class SettingsDraft(
 
     /** The weight step of the draft in grams, or null when the own value is invalid. */
     val stepValue: Int?
-        get() = if (ownStep != null) parseWeightStepGrams(ownStep) else stepGrams
+        get() = if (ownStep != null) parseWeightStepGrams(ownStep, unit) else stepGrams
 
     val stepValid: Boolean
         get() = stepValue != null
@@ -120,16 +123,18 @@ data class SettingsDraft(
             )
         }
 
-        fun forStep(settings: AppSettings, decimalSeparator: Char): SettingsDraft {
-            val known = settings.weightStepGrams in ItemDraft.STEPS
+        fun forStep(
+            settings: AppSettings,
+            decimalSeparator: Char,
+            unit: WeightUnit = settings.weightUnit,
+        ): SettingsDraft {
+            val step = stepIn(settings.weightStepGrams, unit)
+            val known = step in unit.presetStepsGrams
             return SettingsDraft(
                 sheet = SettingsSheet.STEP,
-                stepGrams = if (known) {
-                    settings.weightStepGrams
-                } else {
-                    AppSettings.DEFAULT_WEIGHT_STEP_GRAMS
-                },
-                ownStep = if (known) null else Format.weight(settings.weightStepGrams, decimalSeparator),
+                stepGrams = if (known) step else unit.defaultStepGrams,
+                ownStep = if (known) null else Format.weight(step, decimalSeparator, unit),
+                unit = unit,
             )
         }
 

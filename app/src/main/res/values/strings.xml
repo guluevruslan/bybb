@@ -28,7 +28,9 @@
     <string name="notification_rest_over">The rest is over</string>
     <string name="notification_timer_goal_reached">Goal %1$s reached</string>
     <string name="notification_activity_plan_done">Plan %1$s done</string>
-    <string name="notification_weight_unit">%1$s kg</string>
+    <string name="notification_weight_unit">%1$s %2$s</string>
+    <string name="weight_unit_kg">kg</string>
+    <string name="weight_unit_lb">lb</string>
     <string name="notification_set_weight_reps">%1$s, %2$s × %3$d</string>
     <string name="notification_set_simple">%1$s, %2$s</string>
     <string name="notification_set_distance_time">%1$s, %2$s in %3$s</string>

@@ -64,7 +64,11 @@ fun SettingsExercisesScreen(
             )
             SettingsRow(
                 title = stringResource(Res.string.settings_weight_step),
-                value = stepSettingsText(settings.weightStepGrams, separator),
+                value = stepSettingsText(
+                    settings.weightStepGrams,
+                    separator,
+                    settings.weightUnit,
+                ),
                 onClick = onStep,
             )
             SettingsRow(
