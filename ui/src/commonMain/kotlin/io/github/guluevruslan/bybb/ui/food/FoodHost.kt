@@ -30,6 +30,7 @@ import io.github.guluevruslan.bybb.data.HistoryWorkout
 import io.github.guluevruslan.bybb.data.OwnProduct
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.ui.ProgramActions
+import io.github.guluevruslan.bybb.ui.common.collectLoaded
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.TextSheet
@@ -86,153 +87,117 @@ fun FoodHost(
     val notReady = stringResource(Res.string.screen_not_ready)
     val saveFailed = stringResource(Res.string.save_changes_failed)
 
-    var modeLoaded by remember { mutableStateOf(false) }
-    var mode by remember { mutableStateOf<FoodMode?>(null) }
-    LaunchedEffect(source.mode) {
-        source.mode.collect {
-            mode = it
-            modeLoaded = true
-        }
-    }
-    var mealsLoaded by remember { mutableStateOf(false) }
-    var plainMeals by remember { mutableStateOf<List<String>>(emptyList()) }
-    LaunchedEffect(source.plainMeals) {
-        source.plainMeals.collect {
-            plainMeals = it
-            mealsLoaded = true
-        }
-    }
-    var normsLoaded by remember(source) { mutableStateOf(false) }
-    var norms by remember { mutableStateOf(emptyList<Norm>()) }
-    LaunchedEffect(source) {
-        source.norms.collect {
-            norms = it
-            normsLoaded = true
-        }
-    }
-    var mealListsLoaded by remember(source) { mutableStateOf(false) }
-    var mealLists by remember { mutableStateOf(emptyList<MealList>()) }
-    LaunchedEffect(source) {
-        source.mealLists.collect {
-            mealLists = it
-            mealListsLoaded = true
-        }
-    }
-    var productsLoaded by remember(source) { mutableStateOf(false) }
-    var products by remember { mutableStateOf(emptyList<OwnProduct>()) }
-    LaunchedEffect(source) {
-        try {
-            source.products.collect {
-                products = it
-                productsLoaded = true
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            onMessage(saveFailed)
-        }
-    }
-    var dishesLoaded by remember(source) { mutableStateOf(false) }
-    var dishes by remember { mutableStateOf(emptyList<Dish>()) }
-    LaunchedEffect(source) {
-        try {
-            source.dishes.collect {
-                dishes = it
-                dishesLoaded = true
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            onMessage(saveFailed)
-        }
-    }
-    var trainingLoaded by remember(source) { mutableStateOf(false) }
-    var trainingDays by remember(source) {
-        mutableStateOf<(LocalDate) -> Boolean>({ _: LocalDate -> false })
-    }
-    LaunchedEffect(source) {
-        try {
-            source.trainingDays.collect {
-                trainingDays = it
-                trainingLoaded = true
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            onMessage(saveFailed)
-        }
-    }
-    var bodyProfile by remember(source) { mutableStateOf(BodyProfile()) }
-    var bodyProfileLoaded by remember(source) { mutableStateOf(false) }
-    LaunchedEffect(source) {
-        try {
-            source.bodyProfile.collect {
-                bodyProfile = it
-                bodyProfileLoaded = true
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            onMessage(saveFailed)
-        }
-    }
-    var bodyRecords by remember(source) { mutableStateOf(emptyList<BodyRecord>()) }
-    var bodyRecordsLoaded by remember(source) { mutableStateOf(false) }
-    LaunchedEffect(source) {
-        try {
-            source.bodyRecords.collect {
-                bodyRecords = it
-                bodyRecordsLoaded = true
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            onMessage(saveFailed)
-        }
-    }
-    var historyLoaded by remember(source) { mutableStateOf(false) }
-    var history by remember(source) { mutableStateOf(emptyList<UsedFood>()) }
-    LaunchedEffect(source, today) {
+    val modeState = collectLoaded<FoodMode?>(
+        initial = null,
+        effectKeys = listOf(source.mode),
+        loadedKey = Unit,
+        valueKey = Unit,
+        onFailed = null,
+    ) { source.mode }
+    val mode = modeState.value
+    val modeLoaded = modeState.loaded
+    val plainMealsState = collectLoaded<List<String>>(
+        initial = emptyList(),
+        effectKeys = listOf(source.plainMeals),
+        loadedKey = Unit,
+        valueKey = Unit,
+        onFailed = null,
+    ) { source.plainMeals }
+    val plainMeals = plainMealsState.value
+    val mealsLoaded = plainMealsState.loaded
+    val normsState = collectLoaded<List<Norm>>(
+        initial = emptyList(),
+        effectKeys = listOf(source),
+        loadedKey = source,
+        valueKey = Unit,
+        onFailed = null,
+    ) { source.norms }
+    val norms = normsState.value
+    val normsLoaded = normsState.loaded
+    val mealListsState = collectLoaded<List<MealList>>(
+        initial = emptyList(),
+        effectKeys = listOf(source),
+        loadedKey = source,
+        valueKey = Unit,
+        onFailed = null,
+    ) { source.mealLists }
+    val mealLists = mealListsState.value
+    val mealListsLoaded = mealListsState.loaded
+    val productsState = collectLoaded<List<OwnProduct>>(
+        initial = emptyList(),
+        effectKeys = listOf(source),
+        loadedKey = source,
+        valueKey = Unit,
+        onFailed = { onMessage(saveFailed) },
+    ) { source.products }
+    val products = productsState.value
+    val productsLoaded = productsState.loaded
+    val dishesState = collectLoaded<List<Dish>>(
+        initial = emptyList(),
+        effectKeys = listOf(source),
+        loadedKey = source,
+        valueKey = Unit,
+        onFailed = { onMessage(saveFailed) },
+    ) { source.dishes }
+    val dishes = dishesState.value
+    val dishesLoaded = dishesState.loaded
+    val trainingDaysState = collectLoaded<(LocalDate) -> Boolean>(
+        initial = { _: LocalDate -> false },
+        effectKeys = listOf(source),
+        loadedKey = source,
+        valueKey = source,
+        onFailed = { onMessage(saveFailed) },
+    ) { source.trainingDays }
+    val trainingDays = trainingDaysState.value
+    val trainingLoaded = trainingDaysState.loaded
+    val bodyProfileState = collectLoaded(
+        initial = BodyProfile(),
+        effectKeys = listOf(source),
+        loadedKey = source,
+        valueKey = source,
+        onFailed = { onMessage(saveFailed) },
+    ) { source.bodyProfile }
+    val bodyProfile = bodyProfileState.value
+    val bodyProfileLoaded = bodyProfileState.loaded
+    val bodyRecordsState = collectLoaded<List<BodyRecord>>(
+        initial = emptyList(),
+        effectKeys = listOf(source),
+        loadedKey = source,
+        valueKey = source,
+        onFailed = { onMessage(saveFailed) },
+    ) { source.bodyRecords }
+    val bodyRecords = bodyRecordsState.value
+    val bodyRecordsLoaded = bodyRecordsState.loaded
+    val historyState = collectLoaded<List<UsedFood>>(
+        initial = emptyList(),
+        effectKeys = listOf(source, today),
+        loadedKey = source,
+        valueKey = source,
+        onFailed = { onMessage(saveFailed) },
+    ) {
         val since = LocalDate.fromEpochDays(today.toEpochDays() - HISTORY_DAYS)
-        try {
-            source.history(since).collect {
-                history = it
-                historyLoaded = true
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            onMessage(saveFailed)
-        }
+        source.history(since)
     }
-    var trainingProgramsLoaded by remember(programs) { mutableStateOf(false) }
-    var trainingPrograms by remember(programs) { mutableStateOf(emptyList<Program>()) }
-    LaunchedEffect(programs) {
-        try {
-            programs.collect {
-                trainingPrograms = it
-                trainingProgramsLoaded = true
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            onMessage(saveFailed)
-        }
-    }
-    var workoutHistoryLoaded by remember(workoutHistoryFlow) { mutableStateOf(false) }
-    var workoutHistory by remember(workoutHistoryFlow) { mutableStateOf(emptyList<HistoryWorkout>()) }
-    LaunchedEffect(workoutHistoryFlow) {
-        try {
-            workoutHistoryFlow.collect {
-                workoutHistory = it
-                workoutHistoryLoaded = true
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            onMessage(saveFailed)
-        }
-    }
+    val history = historyState.value
+    val historyLoaded = historyState.loaded
+    val trainingProgramsState = collectLoaded<List<Program>>(
+        initial = emptyList(),
+        effectKeys = listOf(programs),
+        loadedKey = programs,
+        valueKey = programs,
+        onFailed = { onMessage(saveFailed) },
+    ) { programs }
+    val trainingPrograms = trainingProgramsState.value
+    val trainingProgramsLoaded = trainingProgramsState.loaded
+    val workoutHistoryState = collectLoaded<List<HistoryWorkout>>(
+        initial = emptyList(),
+        effectKeys = listOf(workoutHistoryFlow),
+        loadedKey = workoutHistoryFlow,
+        valueKey = workoutHistoryFlow,
+        onFailed = { onMessage(saveFailed) },
+    ) { workoutHistoryFlow }
+    val workoutHistory = workoutHistoryState.value
+    val workoutHistoryLoaded = workoutHistoryState.loaded
 
     val screen = state.screen ?: if (mode == null) FoodScreen.FIRST else FoodScreen.DIARY
     val selectedDay = state.currentDay(today)
@@ -465,26 +430,6 @@ fun FoodHost(
     val numbersSheet = state.numbers
     val numbersViewData = numbersSheet?.let { numbersView(it, language, addReady) }
 
-    fun saveMeals() {
-        if (!state.canDone()) return
-        if (!state.beginWrite()) return
-        val selected = state.markedMeals()
-        val needsMode = mode == null
-        scope.launch {
-            try {
-                actions.setPlainMeals(selected)
-                if (needsMode) actions.setMode(FoodMode.PLAIN)
-                state.mealsDone()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                onMessage(saveFailed)
-            } finally {
-                state.endWrite()
-            }
-        }
-    }
-
     fun runWrite(block: suspend () -> Unit) {
         if (!state.beginWrite()) return
         scope.launch {
@@ -497,6 +442,17 @@ fun FoodHost(
             } finally {
                 state.endWrite()
             }
+        }
+    }
+
+    fun saveMeals() {
+        if (!state.canDone()) return
+        val selected = state.markedMeals()
+        val needsMode = mode == null
+        runWrite {
+            actions.setPlainMeals(selected)
+            if (needsMode) actions.setMode(FoodMode.PLAIN)
+            state.mealsDone()
         }
     }
 
@@ -530,25 +486,16 @@ fun FoodHost(
             state.closeDaySheet()
             return
         }
-        if (!state.beginWrite()) return
-        scope.launch {
-            try {
-                if (needsChoice) {
-                    source.setChoice(sheet.day, sheet.choice)
-                    state.markDaySheetChoiceSaved()
-                }
-                if (needsMeals) {
-                    source.setDayMeals(sheet.day, sheet.meals)
-                    state.markDaySheetMealsSaved()
-                }
-                state.closeDaySheet()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                onMessage(saveFailed)
-            } finally {
-                state.endWrite()
+        runWrite {
+            if (needsChoice) {
+                source.setChoice(sheet.day, sheet.choice)
+                state.markDaySheetChoiceSaved()
             }
+            if (needsMeals) {
+                source.setDayMeals(sheet.day, sheet.meals)
+                state.markDaySheetMealsSaved()
+            }
+            state.closeDaySheet()
         }
     }
 
@@ -655,18 +602,9 @@ fun FoodHost(
         val name = state.validateAddMeal(view.usedMeals) ?: return
         val toDay = selectedDay
         val meals = view.plannedMeals + name
-        if (!state.beginWrite()) return
-        scope.launch {
-            try {
-                source.setDayMeals(toDay, meals)
-                state.addMealDone()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                onMessage(saveFailed)
-            } finally {
-                state.endWrite()
-            }
+        runWrite {
+            source.setDayMeals(toDay, meals)
+            state.addMealDone()
         }
     }
 
