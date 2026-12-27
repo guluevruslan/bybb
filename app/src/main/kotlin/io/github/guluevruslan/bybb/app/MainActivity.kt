@@ -2,8 +2,10 @@ package io.github.guluevruslan.bybb.app
 
 import android.Manifest
 import android.app.UiModeManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -74,6 +76,12 @@ class MainActivity : ComponentActivity() {
     private var openIntakesDay by mutableStateOf<LocalDate?>(null)
     private var signalJob: Job? = null
     private var notificationRequestJob: Job? = null
+    private var dateReceiverRegistered = false
+    private val dateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            refreshToday()
+        }
+    }
     private val backupActions: AndroidBackupActions by lazy {
         AndroidBackupActions(this, application as BybbApplication)
     }
@@ -350,6 +358,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         lockController.onStart()
         super.onStart()
+        refreshToday()
+        registerDateReceiver()
         val app = application as BybbApplication
         app.onActivityStarted()
         signalJob?.cancel()
@@ -389,6 +399,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        unregisterDateReceiver()
         lockController.onStop()
         signalJob?.cancel()
         signalJob = null
@@ -410,7 +421,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         lockController.onResume()
         super.onResume()
-        today = currentDate()
+        refreshToday()
         notificationsEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
         val allowed = ExactAlarms.allowed(this)
         if (allowed != exactAlarmsAllowed) {
@@ -421,8 +432,37 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        unregisterDateReceiver()
         lockController.onDestroy()
         super.onDestroy()
+    }
+
+    private fun refreshToday() {
+        val date = currentDate()
+        if (date != today) today = date
+    }
+
+    private fun registerDateReceiver() {
+        if (dateReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_TICK)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            addAction(Intent.ACTION_DATE_CHANGED)
+        }
+        ContextCompat.registerReceiver(
+            this,
+            dateReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        dateReceiverRegistered = true
+    }
+
+    private fun unregisterDateReceiver() {
+        if (!dateReceiverRegistered) return
+        dateReceiverRegistered = false
+        runCatching { unregisterReceiver(dateReceiver) }
     }
 
     private fun applyRecentsProtection(on: Boolean) {

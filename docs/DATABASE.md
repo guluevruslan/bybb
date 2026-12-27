@@ -27,7 +27,7 @@ Units used below: **epoch day** = days since 1970-01-01 (`LocalDate.toEpochDays(
 ## Settings and body
 
 - **setting** — key/value application settings, PK `key` (TEXT), `value` (TEXT: decimal numbers, ISO dates, enum names, newline-separated lists). Saved in backups and replaced on restore.
-- **device_setting** — key/value settings of the phone, PK `key` (TEXT), `value` (TEXT). Keys: `notifications_asked`, `reminders_checked_at`, `intake_snoozes`, `intake_checked_at`, `calendar_kind`, `notification_permission_requested`. A backup does not contain these rows and restore never touches this table.
+- **device_setting** — key/value settings of the phone, PK `key` (TEXT), `value` (TEXT). Keys: `notifications_asked`, `reminders_checked_at`, `intake_snoozes`, `intake_checked_at`, `workout_snoozes`, `calendar_kind`, `notification_permission_requested`. A backup does not contain these rows and restore never touches this table.
 - **body_record** — body measurements, PK (`metric`, `day`). `metric` (TEXT `BodyMetric`), `day` (epoch day), `value` (INTEGER in the smallest unit of the metric: grams for weights, tenths of a percent for fat and water, millimetres for girths).
 
 ## Food

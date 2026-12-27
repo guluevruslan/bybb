@@ -7,6 +7,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeReminderSettings
 import io.github.guluevruslan.bybb.core.intake.IntakeSnooze
 import io.github.guluevruslan.bybb.core.intake.IntakeSlot
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
+import io.github.guluevruslan.bybb.core.schedule.WorkoutSnooze
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
@@ -331,6 +332,56 @@ class SettingRepositoryTest {
                 until = Instant.fromEpochMilliseconds(0),
             )
             assertEquals(listOf(expected), repository.intakeSnoozes())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun workoutSnoozesRoundTripAndBrokenLinesIgnored() = runTest {
+        val db = open()
+        try {
+            val repository = SettingRepository(db)
+            assertEquals(emptyList(), repository.workoutSnoozes())
+
+            val first = WorkoutSnooze(
+                programId = "p1",
+                day = LocalDate(2026, 1, 2),
+                until = Instant.parse("2026-01-02T06:45:00Z"),
+            )
+            val second = WorkoutSnooze(
+                programId = "p|2",
+                day = LocalDate(2026, 1, 3),
+                until = Instant.parse("2026-01-03T21:15:30.250Z"),
+            )
+            repository.setWorkoutSnoozes(listOf(first, second))
+            assertEquals(
+                "2026-01-02|${first.until.toEpochMilliseconds()}|p1\n" +
+                    "2026-01-03|${second.until.toEpochMilliseconds()}|p|2",
+                db.deviceSettingDao().value("workout_snoozes"),
+            )
+            assertEquals(listOf(first, second), repository.workoutSnoozes())
+
+            repository.setWorkoutSnoozes(emptyList())
+            assertEquals("", db.deviceSettingDao().value("workout_snoozes"))
+            assertEquals(emptyList(), repository.workoutSnoozes())
+
+            val raw = listOf(
+                "garbage",
+                "2026-01-02|1000",
+                "not-a-date|1000|p",
+                "2026-01-02|abc|p",
+                "2026-01-02|1000|",
+                "",
+                "2026-01-04|0|p|with|bars",
+            ).joinToString("\n")
+            db.deviceSettingDao().put(DeviceSettingEntity("workout_snoozes", raw))
+            val expected = WorkoutSnooze(
+                programId = "p|with|bars",
+                day = LocalDate(2026, 1, 4),
+                until = Instant.fromEpochMilliseconds(0),
+            )
+            assertEquals(listOf(expected), repository.workoutSnoozes())
         } finally {
             db.close()
         }

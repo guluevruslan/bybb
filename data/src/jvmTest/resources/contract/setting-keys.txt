@@ -4,6 +4,7 @@ device_setting|intake_snoozes
 device_setting|notification_permission_requested
 device_setting|notifications_asked
 device_setting|reminders_checked_at
+device_setting|workout_snoozes
 setting|birth_date
 setting|extend_seconds
 setting|food_mode

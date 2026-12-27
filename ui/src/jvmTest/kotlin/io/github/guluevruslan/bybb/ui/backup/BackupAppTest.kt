@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.ui.backup
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.semantics.SemanticsActions
@@ -225,6 +226,7 @@ class BackupAppTest {
         val workoutFlow: MutableStateFlow<Workout?> = MutableStateFlow(null),
     ) {
         val clock = Clock()
+        val todayState = mutableStateOf(today)
         val programs = MutableStateFlow(emptyList<Program>())
         val ownExercises = MutableStateFlow(emptyList<CatalogExercise>())
         val notes = MutableStateFlow(emptyMap<String, String>())
@@ -242,7 +244,7 @@ class BackupAppTest {
                 actions = NoProgramActions,
                 createExercise = { error("Not used") },
                 workoutActions = NoWorkoutActions,
-                today = today,
+                today = todayState.value,
                 dark = false,
                 now = { nowInstant },
                 zone = TimeZone.UTC,
@@ -448,6 +450,39 @@ class BackupAppTest {
             assertEquals(BackupBusy.NONE, h.state.backup.busy)
             assertEquals(BackupSheet.NONE, h.state.backup.sheet)
             assertTrue(h.scene.nodes().any { it.text() == "Данные восстановлены" })
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun todayChangeKeepsRestorePreviewAndReplacingWorks() = withLocale(ru) {
+        val h = Harness(pageState())
+        try {
+            h.waitForContent()
+            h.clock.settle(h.scene)
+            h.backup.phoneCounts = BackupCounts(1, 0, 0, 0, 0)
+            val fileCounts = BackupCounts(2, 3, 1, 4, 2)
+            h.backup.pickResult = BackupPickResult.Picked(
+                h.backup.plainFile(fileCounts, fileCreatedAt),
+            )
+            h.clickText("Восстановить из файла")
+            h.waitUntil { h.state.backup.sheet == BackupSheet.PREVIEW }
+            h.clock.settle(h.scene)
+            assertTrue(h.scene.nodes().any { it.text() == "Заменить данные?" })
+
+            h.todayState.value = LocalDate(2026, 12, 25)
+            h.clock.settle(h.scene)
+            assertEquals(BackupSheet.PREVIEW, h.state.backup.sheet)
+            assertTrue(h.scene.nodes().any { it.text() == "Заменить данные?" })
+
+            h.clickText("Заменить")
+            h.waitUntil { h.state.screen == AppScreen.Home && !h.state.canGoBack }
+            h.waitUntil { h.backup.discarded.size == 1 }
+            assertEquals(1, h.backup.restoreCalls)
+            assertEquals(fileCounts, h.backup.phoneCounts)
+            assertEquals(listOf(fileCounts), h.backup.restoredCounts)
+            assertEquals(BackupSheet.NONE, h.state.backup.sheet)
         } finally {
             h.close()
         }
