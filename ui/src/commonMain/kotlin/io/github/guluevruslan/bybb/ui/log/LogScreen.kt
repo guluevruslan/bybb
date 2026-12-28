@@ -369,6 +369,12 @@ fun LogScreen(
                                             onCorrect = onCorrect,
                                             onDeleteStopped = onDeleteStopped,
                                         )
+                                        if (
+                                            state.draft.correction != null &&
+                                            state.draft.correction?.afterStop != true
+                                        ) {
+                                            DeleteSetButton(onDeleteStopped)
+                                        }
                                         NoteField(
                                             note = state.note,
                                             onNote = onNote,
@@ -845,6 +851,35 @@ private fun StepRow(
                 modifier = Modifier.fillMaxWidth().height(24.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun DeleteSetButton(onDelete: () -> Unit) {
+    val colors = BybbTheme.colors
+    val typography = BybbTheme.typography
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.field)
+            .clickable(role = Role.Button, onClick = onDelete)
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        FittedText(
+            text = stringResource(Res.string.log_delete_set),
+            style = TextStyle(
+                fontFamily = typography.bodyFont,
+                fontWeight = FontWeight.W600,
+                fontSize = 16.sp,
+                lineHeight = 21.6.sp,
+                color = colors.destructiveText,
+            ),
+            minFontSize = 9.sp,
+            modifier = Modifier.fillMaxWidth().height(24.dp),
+        )
     }
 }
 

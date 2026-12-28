@@ -1323,6 +1323,165 @@ class LogAppTest {
     }
 
     @Test
+    fun ordinaryCorrectionDeleteRemovesSetAndRestoresDraft(): Unit = withLocale(ru) {
+        val sets = listOf(
+            fakeWeightSet("set-1", 60_000, 8),
+            fakeWeightSet("set-2", 62_500, 8),
+        )
+        val item = fakeWorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            sets = sets,
+            weightStepGrams = 2500,
+            restSeconds = 60,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+            log = log!!.copy(values = SetValues(weightGrams = 70_000, reps = 6))
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeByDescription("62,5×8: исправить"))
+            clock.render(scene)
+            assertEquals("set-2", state.log?.correction?.setId)
+            assertTrue(scene.nodes().any { it.text() == "Удалить подход" })
+
+            clickNode(scene, clock, scene.nodeByText("Удалить подход"))
+            waitUntil(clock, scene) { workoutActions.deleteCalls == 1 }
+            repeat(5) { clock.render(scene) }
+
+            assertEquals(0, workoutActions.skipCalls)
+            assertNull(state.log?.correction)
+            assertEquals(SetValues(weightGrams = 70_000, reps = 6), state.log?.values)
+            assertFalse(scene.nodes().any { it.description() == "62,5×8: исправить" })
+            assertTrue(scene.nodes().any { it.text() == "Записать подход 2" })
+            assertNull(workoutActions.workoutFlow.value?.rest?.endsAt)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun deletingCorrectionWithInvalidValueRestoresDraft(): Unit = withLocale(ru) {
+        val sets = listOf(fakeWeightSet("set-1", 60_000, 8))
+        val item = fakeWorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            sets = sets,
+            weightStepGrams = 2500,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+            log = log!!.copy(values = SetValues(weightGrams = 70_000, reps = 6))
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeByDescription("60×8: исправить"))
+            clock.render(scene)
+            state.log = state.log!!.copy(
+                values = SetValues(weightGrams = 60_000, reps = 0),
+                field = LogField.SECOND,
+            )
+            clock.render(scene)
+            state.log = state.log!!.copy(field = null)
+            clock.render(scene)
+            clickNode(scene, clock, scene.nodeByText("Удалить подход"))
+            waitUntil(clock, scene) { workoutActions.deleteCalls == 1 }
+            repeat(5) { clock.render(scene) }
+
+            assertEquals(0, workoutActions.skipCalls)
+            assertNull(state.log?.correction)
+            assertNull(state.log?.field)
+            assertEquals(SetValues(weightGrams = 70_000, reps = 6), state.log?.values)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun doubleTapDeleteDeletesOneSet(): Unit = withLocale(ru) {
+        val sets = listOf(fakeWeightSet("set-1", 60_000, 8))
+        val item = fakeWorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            sets = sets,
+            weightStepGrams = 2500,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+            deleteGate = CompletableDeferred()
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeByDescription("60×8: исправить"))
+            clock.render(scene)
+            val delete = scene.nodeByText("Удалить подход")
+            clickNode(scene, clock, delete)
+            clock.render(scene)
+            clickNode(scene, clock, scene.nodeByText("Удалить подход"))
+            clock.render(scene)
+            workoutActions.deleteGate?.complete(Unit)
+            waitUntil(clock, scene) { workoutActions.deleteCalls == 1 }
+            repeat(5) { clock.render(scene) }
+            assertEquals(1, workoutActions.deleteCalls)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun deletingFirstAndOnlySetKeepsUserChangedValues(): Unit = withLocale(ru) {
+        val sets = listOf(fakeWeightSet("set-1", 60_000, 8))
+        val item = fakeWorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            sets = sets,
+            weightStepGrams = 2500,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+            log = log!!.copy(values = SetValues(weightGrams = 70_000, reps = 6))
+        }
+        val base = state.log!!
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeByDescription("60×8: исправить"))
+            clock.render(scene)
+            clickNode(scene, clock, scene.nodeByText("Удалить подход"))
+            waitUntil(clock, scene) { workoutActions.deleteCalls == 1 }
+            repeat(5) { clock.render(scene) }
+
+            assertEquals(0, workoutActions.skipCalls)
+            assertEquals(base, state.log)
+            assertEquals(SetValues(weightGrams = 70_000, reps = 6), state.log?.values)
+            assertTrue(scene.nodes().any { it.text() == "Записать подход 1" })
+            assertFalse(scene.nodes().any { it.description() == "60×8: исправить" })
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
     fun appLogRu() = screenshots("app-log-ru", screens = listOf(TestScreen.NORMAL)) {
         val dark = BybbTheme.colors == DarkBybbColors
         val item = WorkoutItem(

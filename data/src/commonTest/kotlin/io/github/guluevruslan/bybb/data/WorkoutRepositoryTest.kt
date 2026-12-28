@@ -359,7 +359,7 @@ class WorkoutRepositoryTest {
     }
 
     @Test
-    fun deleteSetKeepsRestAndClearsDoneWhenLastSetDeleted() = runTest {
+    fun deleteSetKeepsRestForEarlierSetAndClearsItForLastSet() = runTest {
         val db = open()
         try {
             seedProgram(db, items = listOf(programItem("pi1", restSeconds = 60)))
@@ -368,25 +368,112 @@ class WorkoutRepositoryTest {
             val item = assertNotNull(h.repository.running.first()).items.single()
             val t0 = h.now
             val s1 = h.repository.logSet(item.id, SetKind.REPS, SetValues(reps = 5), warmUp = false)
+            h.now = t0 + 10.seconds
             val s2 = h.repository.logSet(item.id, SetKind.REPS, SetValues(reps = 6), warmUp = false)
             h.repository.setDone(item.id, true)
-            h.now = t0 + 20.seconds
+            h.now = t0 + 25.seconds
             val restBefore = assertNotNull(h.repository.running.first()).rest
+            assertEquals(RestTimer(t0 + 70.seconds), restBefore)
 
+            // Deleting an earlier set leaves the rest running and the working set keeps the item done.
             h.repository.deleteSet(s1)
             var running = assertNotNull(h.repository.running.first())
             assertEquals(restBefore, running.rest)
             assertTrue(running.items.single().done)
             assertEquals(listOf(s2), running.items.single().sets.map { it.id })
 
+            // Deleting the last logged set of the workout clears the rest and the done mark.
             h.repository.deleteSet(s2)
             running = assertNotNull(h.repository.running.first())
-            assertEquals(restBefore, running.rest)
+            assertNull(running.rest.endsAt)
             assertFalse(running.items.single().done)
             assertTrue(running.items.single().sets.isEmpty())
 
             assertFailsWith<IllegalArgumentException> { h.repository.deleteSet(s2) }
             assertFailsWith<IllegalArgumentException> { h.repository.deleteSet("missing") }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun deletingLastSetKeepsRestWhenAnotherExerciseLoggedLater() = runTest {
+        val db = open()
+        try {
+            seedProgram(
+                db,
+                items = listOf(
+                    programItem("pi1", exerciseId = "e1", restSeconds = 60),
+                    programItem("pi2", exerciseId = "e2", restSeconds = 60),
+                ),
+            )
+            val h = Harness(db)
+            val workoutId = h.repository.start("p1")
+            val (first, second) = assertNotNull(h.repository.running.first()).items
+            val t0 = h.now
+            val firstSet = h.repository.logSet(first.id, SetKind.REPS, SetValues(reps = 5), warmUp = false)
+            h.now = t0 + 10.seconds
+            h.repository.logSet(second.id, SetKind.REPS, SetValues(reps = 6), warmUp = false)
+            h.now = t0 + 20.seconds
+            val restBefore = assertNotNull(h.repository.running.first()).rest
+
+            h.repository.deleteSet(firstSet)
+
+            val running = assertNotNull(h.repository.running.first())
+            assertEquals(restBefore, running.rest)
+            assertEquals(workoutId, running.id)
+            assertTrue(running.items.first().sets.isEmpty())
+            assertEquals(1, running.items.last().sets.size)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun deletingSetWithTiedLoggedAtClearsRest() = runTest {
+        val db = open()
+        try {
+            seedProgram(db, items = listOf(programItem("pi1", restSeconds = 60)))
+            val h = Harness(db)
+            h.repository.start("p1")
+            val item = assertNotNull(h.repository.running.first()).items.single()
+            val s1 = h.repository.logSet(item.id, SetKind.REPS, SetValues(reps = 5), warmUp = false)
+            val s2 = h.repository.logSet(item.id, SetKind.REPS, SetValues(reps = 6), warmUp = false)
+            h.now = h.now + 20.seconds
+
+            h.repository.deleteSet(s1)
+
+            val running = assertNotNull(h.repository.running.first())
+            assertNull(running.rest.endsAt)
+            assertEquals(listOf(s2), running.items.single().sets.map { it.id })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun correctingSetKeepsLoggedAtAndDeletingLastSetClearsRest() = runTest {
+        val db = open()
+        try {
+            seedProgram(db, items = listOf(programItem("pi1", restSeconds = 60)))
+            val h = Harness(db)
+            h.repository.start("p1")
+            val item = assertNotNull(h.repository.running.first()).items.single()
+            val t0 = h.now
+            val s1 = h.repository.logSet(item.id, SetKind.REPS, SetValues(reps = 5), warmUp = false)
+            val loggedAt = assertNotNull(db.workoutDao().set(s1)).loggedAt
+            h.now = t0 + 10.seconds
+            val s2 = h.repository.logSet(item.id, SetKind.REPS, SetValues(reps = 6), warmUp = false)
+            h.repository.correctSet(s1, SetKind.REPS, SetValues(reps = 7), warmUp = false)
+            assertEquals(loggedAt, assertNotNull(db.workoutDao().set(s1)).loggedAt)
+            h.now = t0 + 20.seconds
+
+            h.repository.deleteSet(s2)
+
+            val running = assertNotNull(h.repository.running.first())
+            assertNull(running.rest.endsAt)
+            assertEquals(listOf(s1), running.items.single().sets.map { it.id })
+            assertEquals(SetValues(reps = 7), running.items.single().sets.single().values)
         } finally {
             db.close()
         }
