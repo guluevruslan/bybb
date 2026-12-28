@@ -802,7 +802,7 @@
     <string name="intake_add_time">Add a time</string>
     <string name="intake_time_title">Time</string>
     <string name="intake_time_exists">This time is already there</string>
-    <string name="intake_remove_time">Remove this time</string>
+    <string name="intake_remove_at_time">Remove the intake at %1$s</string>
     <string name="intake_dose_at">Dose at %1$s</string>
     <string name="intake_food">Food</string>
     <string name="intake_meal_any">Any time</string>

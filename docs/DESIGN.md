@@ -127,6 +127,8 @@ mailbox made by the user, never a personal one.
 - Common supplements are offered by name only, any other name is typed by the person. The app never suggests a supplement or a dose.
 - An item has a unit (capsules, tablets, mg, g, ml, drops, IU), one or more times a day with a dose for each, and optionally "before, with or
   after food".
+- In the editor, when an item has more than one time, every time has a red trash at the right end of its first line; a tap removes that time
+  in the draft at once and without a question, until Save. The last time cannot be removed. The time sheet has no removal.
 - Repeat: every day, by weekdays, every N days, or with breaks (N days, weeks or months on, M off). Course: endless, a length in days,
   weeks or months, or until a date. The editor calls the course "How long to take" ("Как долго принимать"). Both sheets are a list with
   radio marks, and the details open inside the card of the selected kind, as in the schedule of a norm (user, 26 December 2026).
