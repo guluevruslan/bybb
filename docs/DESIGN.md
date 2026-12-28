@@ -346,13 +346,16 @@ Proposed, to be confirmed on the mockups:
 - Colors: six main ones and a simple palette of 24 more. The text and figure colors on it are chosen automatically so
   that they stay readable.
 - Warm-up sets are marked and excluded from statistics and records.
+- A set logged by mistake can be deleted during the workout: "Fix the last one" or a tap on any logged set opens it, and
+  "Delete set" is there next to saving the correction. There is no extra question, because it already takes two taps.
 - Rest timer with a notification. Only logging a new set starts it, and only the user's +10 s or continue changes it.
   The bar has two buttons. The yellow one shows "Rest 0:45" in one font and size with "+10" next to it, and a tap anywhere on it
   adds the time. The dark one (light in the dark theme), "Continue", ends the rest. On narrow phones and with a large font
   the text gets smaller, the two buttons stay in one row. The notification has the same two actions.
   The added time is 10 seconds, one value for all exercises; it can be changed in Settings, Exercises (5, 10, 15, 20, 30 or
   an own value) once the settings are built.
-  Correcting a set, typing numbers, leaving the screen or closing the app does not affect it. While the keypad covers
+  Correcting a set, typing numbers, leaving the screen or closing the app does not affect it. Deleting the set logged last
+  ends the rest it started; deleting an earlier set does not. While the keypad covers
   the timer bar, the remaining rest is shown in the header.
 - Rest between sets and the weight step belong to an exercise in a program, so the same exercise can differ between
   programs. Both are asked when the exercise is added, from the picker or from the exercise card, prefilled with the defaults from the settings, and can be changed
