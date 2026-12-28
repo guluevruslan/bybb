@@ -127,7 +127,6 @@ fun WorkoutScreen(
                                     WorkoutRowItem(row) { onRow(row.id) }
                                 }
                             }
-                            Spacer(Modifier.height(4.dp))
                             AddTextAction(
                                 text = stringResource(Res.string.exercise_or_activity),
                                 onClick = onAdd,

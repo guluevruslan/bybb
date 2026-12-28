@@ -268,6 +268,7 @@ private fun PastItemBlock(
                         text = row.addText,
                         onClick = { onAdd(row) },
                         description = row.addDescription,
+                        verticalPadding = 0.dp,
                     )
                 }
             }
