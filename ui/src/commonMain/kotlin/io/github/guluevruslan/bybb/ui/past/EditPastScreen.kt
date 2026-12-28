@@ -27,9 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -37,14 +35,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.SheetDeleteAction
+import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.edit_workout
@@ -390,18 +390,17 @@ private fun PastEditSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (deleteText != null) {
-                            SheetDeleteButton(
+                            SheetDeleteAction(
                                 text = deleteText,
                                 onClick = onDelete,
-                                minHeight = 48.dp,
+                                modifier = Modifier.weight(1f),
                             )
                         }
-                        SheetSaveButton(
+                        PrimaryButton(
                             text = state.saveText,
                             enabled = valid,
                             onClick = onSave,
                             modifier = Modifier.weight(1f),
-                            minHeight = 48.dp,
                         )
                     }
                 } else {
@@ -412,19 +411,17 @@ private fun PastEditSheet(
                             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        SheetSaveButton(
+                        PrimaryButton(
                             text = state.saveText,
                             enabled = valid,
                             onClick = onSave,
                             modifier = Modifier.fillMaxWidth(),
-                            minHeight = 58.dp,
                         )
                         if (deleteText != null) {
-                            SheetDeleteButton(
+                            SheetDeleteAction(
                                 text = deleteText,
                                 onClick = onDelete,
                                 modifier = Modifier.fillMaxWidth(),
-                                minHeight = 48.dp,
                             )
                         }
                     }
@@ -432,16 +429,7 @@ private fun PastEditSheet(
             },
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = state.title,
-                    style = TextStyle(
-                        fontFamily = typography.bodyFont,
-                        fontWeight = FontWeight.W700,
-                        fontSize = 20.sp,
-                        lineHeight = 27.sp,
-                    ),
-                    color = colors.text,
-                )
+                SheetTitle(state.title)
                 if (state.subtitle != null) {
                     Text(
                         text = state.subtitle,
@@ -501,70 +489,6 @@ private fun WarmUpButton(
                 lineHeight = 21.6.sp,
             ),
             color = if (warmUp) colors.background else colors.text,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-private fun SheetSaveButton(
-    text: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    minHeight: Dp,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Box(
-        modifier = modifier
-            .heightIn(min = minHeight)
-            .alpha(if (enabled) 1f else 0.45f)
-            .clip(RoundedCornerShape(16.dp))
-            .background(colors.primaryFill)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 18.sp,
-                lineHeight = 24.3.sp,
-            ),
-            color = Color.White,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-private fun SheetDeleteButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    minHeight: Dp,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Box(
-        modifier = modifier
-            .heightIn(min = minHeight)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = colors.destructiveText,
             textAlign = TextAlign.Center,
         )
     }

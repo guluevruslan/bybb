@@ -42,6 +42,8 @@ import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.NumberTextField
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
+import io.github.guluevruslan.bybb.ui.components.SheetDeleteAction
+import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.body_check_number
 import io.github.guluevruslan.bybb.ui.generated.resources.body_delete_measurement
@@ -84,17 +86,7 @@ fun BodyMeasureSheet(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 20.dp),
         spacing = 12.dp,
     ) {
-        Text(
-            text = title,
-            modifier = Modifier.fillMaxWidth(),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 20.sp,
-                lineHeight = 27.sp,
-            ),
-            color = colors.text,
-        )
+        SheetTitle(title)
         if (!draft.editing) {
             DateButton(
                 date = draft.day,
@@ -118,27 +110,18 @@ fun BodyMeasureSheet(
                 }
             }
         }
-        PrimaryButton(
-            text = stringResource(Res.string.save),
-            onClick = onSave,
-        )
-        if (draft.editing) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clickable(role = Role.Button, onClick = onDelete),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PrimaryButton(
+                text = stringResource(Res.string.save),
+                onClick = onSave,
+            )
+            if (draft.editing) {
+                SheetDeleteAction(
                     text = stringResource(Res.string.body_delete_measurement),
-                    style = TextStyle(
-                        fontFamily = typography.bodyFont,
-                        fontWeight = FontWeight.W700,
-                        fontSize = 16.sp,
-                        lineHeight = 21.6.sp,
-                    ),
-                    color = colors.destructiveText,
+                    onClick = onDelete,
                 )
             }
         }

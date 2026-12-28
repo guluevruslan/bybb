@@ -106,17 +106,9 @@ fun DateSheet(
                 .heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "${monthNames[shownMonth.month - 1]} ${shownMonth.year}",
-                modifier = Modifier.weight(1f),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W700,
-                    fontSize = 20.sp,
-                    lineHeight = 27.sp,
-                ),
-                color = colors.text,
-            )
+            Box(modifier = Modifier.weight(1f)) {
+                SheetTitle("${monthNames[shownMonth.month - 1]} ${shownMonth.year}")
+            }
             MonthArrow(
                 icon = BybbIconKind.BACK,
                 description = stringResource(Res.string.month_previous),

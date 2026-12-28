@@ -41,6 +41,7 @@ import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.NumberTextField
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
+import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.body_basic
 import io.github.guluevruslan.bybb.ui.generated.resources.body_basic_sub
@@ -141,23 +142,6 @@ private fun BodyPartButtonRow(
 }
 
 @Composable
-private fun BodySheetTitle(title: String) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Text(
-        text = title,
-        modifier = Modifier.fillMaxWidth(),
-        style = TextStyle(
-            fontFamily = typography.bodyFont,
-            fontWeight = FontWeight.W700,
-            fontSize = 20.sp,
-            lineHeight = 27.sp,
-        ),
-        color = colors.text,
-    )
-}
-
-@Composable
 fun BodySexSheet(
     draft: BodySheetState,
     onSelect: (Sex?) -> Unit,
@@ -177,7 +161,7 @@ fun BodySexSheet(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 20.dp),
         spacing = 12.dp,
     ) {
-        BodySheetTitle(stringResource(Res.string.body_sex))
+        SheetTitle(stringResource(Res.string.body_sex))
         Column(modifier = Modifier.fillMaxWidth()) {
             options.forEach { (value, label) ->
                 val selected = draft.sex == value
@@ -268,7 +252,7 @@ fun BodyNumberSheet(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 20.dp),
         spacing = 12.dp,
     ) {
-        BodySheetTitle(title)
+        SheetTitle(title)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,

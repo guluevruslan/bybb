@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -147,6 +148,7 @@ fun PrimaryButton(
     text: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    loading: Boolean = false,
     hint: String? = null,
     modifier: Modifier = Modifier,
     hintWhenEnabled: Boolean = false,
@@ -156,16 +158,17 @@ fun PrimaryButton(
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    val contentColor = if (enabled) {
-        textColor ?: MaterialTheme.colorScheme.onPrimary
-    } else {
-        colors.secondaryText
+    val disabled = !enabled && !loading
+    val active = enabled && !loading
+    val contentColor = when {
+        disabled -> colors.secondaryText
+        else -> textColor ?: MaterialTheme.colorScheme.onPrimary
     }
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (hint != null && (!enabled || hintWhenEnabled)) {
+        if (hint != null && (disabled || (hintWhenEnabled && !loading))) {
             Text(
                 text = hint,
                 modifier = Modifier.padding(bottom = 10.dp),
@@ -184,8 +187,8 @@ fun PrimaryButton(
                 .fillMaxWidth()
                 .heightIn(min = 58.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .background(if (enabled) background ?: colors.primaryFill else colors.field)
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .background(if (disabled) colors.field else background ?: colors.primaryFill)
+                .clickable(enabled = active, role = Role.Button, onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -193,6 +196,13 @@ fun PrimaryButton(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = contentColor,
+                        strokeWidth = 2.5.dp,
+                    )
+                }
                 if (icon != null) {
                     BybbIcon(
                         icon = icon,
@@ -257,30 +267,69 @@ fun SecondaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    loading: Boolean = false,
+    hint: String? = null,
+    background: Color? = null,
+    textColor: Color? = null,
+    disabledBackground: Color? = null,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 58.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(colors.field)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
+    val disabled = !enabled && !loading
+    val active = enabled && !loading
+    val contentColor = if (disabled) colors.secondaryText else textColor ?: colors.text
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = text,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 18.sp,
-                lineHeight = 24.3.sp,
-            ),
-            color = if (enabled) colors.text else colors.secondaryText,
-            textAlign = TextAlign.Center,
-        )
+        if (hint != null && disabled) {
+            Text(
+                text = hint,
+                modifier = Modifier.padding(bottom = 10.dp),
+                style = TextStyle(
+                    fontFamily = typography.bodyFont,
+                    fontWeight = FontWeight.W400,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                ),
+                color = colors.secondaryText,
+                textAlign = TextAlign.Center,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 58.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (disabled) disabledBackground ?: colors.field else background ?: colors.field)
+                .clickable(enabled = active, role = Role.Button, onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = contentColor,
+                        strokeWidth = 2.5.dp,
+                    )
+                }
+                Text(
+                    text = text,
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W700,
+                        fontSize = 18.sp,
+                        lineHeight = 24.3.sp,
+                    ),
+                    color = contentColor,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
     }
 }
 

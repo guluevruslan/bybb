@@ -1143,16 +1143,7 @@ internal fun RecalcSheetView(
             }
         },
     ) {
-        Text(
-            text = view.title,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 20.sp,
-                lineHeight = 27.sp,
-            ),
-            color = colors.text,
-        )
+        SheetTitle(view.title)
         Text(
             text = view.body,
             style = TextStyle(

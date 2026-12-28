@@ -14,6 +14,7 @@ import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.NumberRow
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
+import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.log_done
 import io.github.guluevruslan.bybb.ui.generated.resources.prep_label
@@ -41,16 +42,7 @@ fun PrepSheet(
         spacing = 18.dp,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = stringResource(Res.string.prep_title),
-                style = TextStyle(
-                    fontFamily = typography.headingFont,
-                    fontWeight = FontWeight.W800,
-                    fontSize = 28.sp,
-                    lineHeight = 28.sp,
-                ),
-                color = colors.text,
-            )
+            SheetTitle(stringResource(Res.string.prep_title))
             Text(
                 text = name,
                 style = TextStyle(

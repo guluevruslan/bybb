@@ -42,6 +42,9 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.data.backup.BackupCounts
 import io.github.guluevruslan.bybb.data.backup.BackupPreview
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
+import io.github.guluevruslan.bybb.ui.components.PrimaryButton
+import io.github.guluevruslan.bybb.ui.components.SecondaryButton
+import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_cancel
 import io.github.guluevruslan.bybb.ui.generated.resources.backup_could_not_read
@@ -66,23 +69,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-
-@Composable
-private fun BackupSheetTitle(title: String) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Text(
-        text = title,
-        modifier = Modifier.fillMaxWidth(),
-        style = TextStyle(
-            fontFamily = typography.headingFont,
-            fontWeight = FontWeight.W800,
-            fontSize = 28.sp,
-            lineHeight = 28.sp,
-        ),
-        color = colors.text,
-    )
-}
 
 @Composable
 fun BackupPasswordSheet(
@@ -116,7 +102,7 @@ fun BackupPasswordSheet(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 20.dp),
         spacing = 16.dp,
     ) {
-        BackupSheetTitle(title)
+        SheetTitle(title)
         if (note != null) {
             Text(
                 text = note,
@@ -222,10 +208,10 @@ fun BackupPasswordSheet(
                 color = colors.destructiveText,
             )
         }
-        BackupButton(
+        PrimaryButton(
             text = confirmText,
             onClick = onConfirm,
-            enabled = confirmEnabled,
+            enabled = confirmEnabled && !loading,
             loading = loading,
         )
     }
@@ -256,7 +242,7 @@ fun BackupPreviewSheet(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 20.dp),
         spacing = 16.dp,
     ) {
-        BackupSheetTitle(stringResource(Res.string.backup_preview_title))
+        SheetTitle(stringResource(Res.string.backup_preview_title))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -294,29 +280,30 @@ fun BackupPreviewSheet(
             ),
             color = colors.secondaryText,
         )
-        BackupButton(
-            text = stringResource(Res.string.backup_replace),
-            onClick = onReplace,
-            enabled = !busy,
-            loading = loadingReplace,
-            background = colors.destructiveFill,
-            textColor = Color.White,
-        )
-        BackupButton(
-            text = stringResource(Res.string.backup_save_first),
-            onClick = onSaveFirst,
-            enabled = !busy,
-            loading = loadingSaveFirst,
-            background = colors.field,
-            textColor = colors.text,
-        )
-        BackupButton(
-            text = stringResource(Res.string.backup_cancel),
-            onClick = onClose,
-            enabled = !busy,
-            background = colors.field,
-            textColor = colors.text,
-        )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PrimaryButton(
+                text = stringResource(Res.string.backup_replace),
+                onClick = onReplace,
+                enabled = !busy,
+                loading = loadingReplace,
+                background = colors.destructiveFill,
+                textColor = Color.White,
+            )
+            SecondaryButton(
+                text = stringResource(Res.string.backup_save_first),
+                onClick = onSaveFirst,
+                enabled = !busy,
+                loading = loadingSaveFirst,
+            )
+            SecondaryButton(
+                text = stringResource(Res.string.backup_cancel),
+                onClick = onClose,
+                enabled = !busy,
+            )
+        }
     }
 }
 

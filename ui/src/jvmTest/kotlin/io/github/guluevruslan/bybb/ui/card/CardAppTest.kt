@@ -283,7 +283,7 @@ class CardAppTest {
             assertEquals(91, state.itemSheet.draft?.restSeconds)
             assertTrue(scene.nodes().any { it.description() == "Отдых 1:31, изменить" })
 
-            // Cancel after turning keeps the draft as it was.
+            // Closing the sheet by the dimmed area after turning keeps the draft as it was.
             val restButtonAgain = scene.nodes().first { it.description() == "Отдых 1:31, изменить" }
             clock.click(scene, restButtonAgain.center().x, restButtonAgain.center().y)
             clock.settle(scene)
@@ -291,8 +291,7 @@ class CardAppTest {
             val secondsAgain = scene.nodes().first { it.description() == "Секунды" }
             secondsAgain.runAction("Больше на один")
             repeat(20) { clock.render(scene) }
-            val cancel = scene.nodeByText("Отмена")
-            clock.click(scene, cancel.center().x, cancel.center().y)
+            clock.click(scene, 195f, 40f)
             clock.settle(scene)
             assertFalse(state.itemSheet.restOpen)
             assertEquals(91, state.itemSheet.draft?.restSeconds)

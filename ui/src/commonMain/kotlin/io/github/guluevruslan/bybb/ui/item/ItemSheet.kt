@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.format.Format
@@ -27,6 +26,8 @@ import io.github.guluevruslan.bybb.ui.components.ExerciseTile
 import io.github.guluevruslan.bybb.ui.components.NumberRow
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.RestTimerSwitchRow
+import io.github.guluevruslan.bybb.ui.components.SheetDeleteAction
+import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.components.WeightStepSection
 import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -155,7 +156,7 @@ fun ItemSheet(
                 onClick = onSave,
             )
             if (removeText != null) {
-                RemoveButton(text = removeText, onClick = onRemove)
+                SheetDeleteAction(text = removeText, onClick = onRemove)
             }
         }
     }
@@ -176,16 +177,7 @@ private fun SheetHeader(
     ) {
         ExerciseTile(move = move)
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = name,
-                style = TextStyle(
-                    fontFamily = typography.headingFont,
-                    fontWeight = FontWeight.W800,
-                    fontSize = 28.sp,
-                    lineHeight = 28.sp,
-                ),
-                color = colors.text,
-            )
+            SheetTitle(name)
             if (onHow != null) {
                 Box(
                     modifier = Modifier
@@ -206,33 +198,5 @@ private fun SheetHeader(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun RemoveButton(
-    text: String,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = colors.destructiveText,
-            textAlign = TextAlign.Center,
-        )
     }
 }
