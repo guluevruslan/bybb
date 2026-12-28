@@ -29,7 +29,7 @@ class SignalWakeTest {
     @Test
     fun alarmOfAShortSignalComesOneMinuteLaterAndOfALongOneAtTheSignal() {
         val short = t0 + 30.minutes
-        val long = t0 + 6 * 60.minutes
+        val long = t0 + 360.minutes
         assertEquals(short + 1.minutes, signalAlarmAt(short, t0))
         assertEquals(long, signalAlarmAt(long, t0))
         // Exactly at the hour boundary the signal still keeps the wake lock.
