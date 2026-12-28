@@ -55,4 +55,8 @@ targets:
           cd "$SRCROOT/.."
           # Without the Android SDK Gradle builds only the shared modules.
           unset ANDROID_HOME ANDROID_SDK_ROOT
+          # Xcode does not read the shell profile: take Java 21 when the Mac has several versions.
+          if java21="$(/usr/libexec/java_home -v 21 2>/dev/null)"; then
+            export JAVA_HOME="$java21"
+          fi
           ./gradlew -Pios=true "-Dorg.gradle.jvmargs=-Xmx3g" :ui:embedAndSignAppleFrameworkForXcode
