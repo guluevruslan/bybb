@@ -42,6 +42,7 @@ import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.CalendarHeader
+import io.github.guluevruslan.bybb.ui.components.PageDeleteRow
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SecondaryButton
@@ -535,8 +536,7 @@ internal fun IntakeItemActions(
             )
             ActionDivider()
         }
-        RedAction(
-            icon = BybbIconKind.BIN,
+        PageDeleteRow(
             text = stringResource(Res.string.delete_confirm),
             enabled = !saving,
             onClick = onDeleteAsk,

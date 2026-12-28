@@ -49,6 +49,7 @@ import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.RadioRow
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -470,14 +471,6 @@ private fun InfoHeading(
     topic: InfoTopic,
     onInfo: (InfoTopic) -> Unit,
 ) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    val style = TextStyle(
-        fontFamily = typography.bodyFont,
-        fontWeight = FontWeight.W700,
-        fontSize = 16.sp,
-        lineHeight = 21.6.sp,
-    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -485,7 +478,7 @@ private fun InfoHeading(
                 val placeable = measurable.measure(
                     constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity),
                 )
-                val height = 21.6.sp.roundToPx()
+                val height = 27.sp.roundToPx()
                 val y = (height - placeable.height) / 2
                 layout(width = placeable.width, height = height) {
                     placeable.placeRelative(0, y)
@@ -493,11 +486,9 @@ private fun InfoHeading(
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
+        SectionHeading(
             text = text,
             modifier = Modifier.weight(1f, fill = false),
-            style = style,
-            color = colors.text,
         )
         InfoButton(
             subject = text,

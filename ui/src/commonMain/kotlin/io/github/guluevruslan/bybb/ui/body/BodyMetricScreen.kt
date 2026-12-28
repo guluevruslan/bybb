@@ -32,11 +32,11 @@ import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.body.latest
 import io.github.guluevruslan.bybb.core.body.pairOf
 import io.github.guluevruslan.bybb.core.format.WeightUnit
-import io.github.guluevruslan.bybb.ui.components.BybbIcon
-import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.Chevron
 import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.body_all_measurements
 import io.github.guluevruslan.bybb.ui.generated.resources.body_metric_change_sub
@@ -240,16 +240,9 @@ fun BodyMetricScreen(
                         color = colors.secondaryText,
                     )
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        Text(
+                        SectionHeading(
                             text = stringResource(Res.string.body_all_measurements),
                             modifier = Modifier.padding(vertical = 6.dp),
-                            style = TextStyle(
-                                fontFamily = typography.bodyFont,
-                                fontWeight = FontWeight.W700,
-                                fontSize = 18.sp,
-                                lineHeight = 24.3.sp,
-                            ),
-                            color = colors.text,
                         )
                         rows.forEach { row ->
                             MetricValueRow(
@@ -329,7 +322,7 @@ private fun MetricValueRow(
                 .fillMaxWidth()
                 .heightIn(min = 58.dp)
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(vertical = 6.dp),
+                .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -370,12 +363,7 @@ private fun MetricValueRow(
                 ),
                 color = colors.text,
             )
-            BybbIcon(
-                icon = BybbIconKind.NEXT,
-                contentDescription = null,
-                size = 20.dp,
-                color = colors.text,
-            )
+            Chevron()
         }
         Box(
             modifier = Modifier

@@ -52,8 +52,8 @@ import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
-import io.github.guluevruslan.bybb.ui.components.BybbTextField
 import io.github.guluevruslan.bybb.ui.components.Chip
+import io.github.guluevruslan.bybb.ui.components.HeadingField
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
@@ -65,8 +65,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.create_exercise
 import io.github.guluevruslan.bybb.ui.generated.resources.enter_name
 import io.github.guluevruslan.bybb.ui.generated.resources.enter_name_and_group
 import io.github.guluevruslan.bybb.ui.generated.resources.name
-import io.github.guluevruslan.bybb.ui.generated.resources.new_activity
-import io.github.guluevruslan.bybb.ui.generated.resources.new_exercise
 import io.github.guluevruslan.bybb.ui.generated.resources.own_kind_distance_time
 import io.github.guluevruslan.bybb.ui.generated.resources.own_kind_reps
 import io.github.guluevruslan.bybb.ui.generated.resources.own_kind_time
@@ -81,7 +79,6 @@ import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.item.muscleGroupLabel
 import io.github.guluevruslan.bybb.ui.program.ProgramColorBlock
 import io.github.guluevruslan.bybb.ui.program.ProgramFormScaffold
-import io.github.guluevruslan.bybb.ui.program.ProgramFormTitle
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
 import org.jetbrains.compose.resources.StringResource
@@ -134,11 +131,6 @@ fun OwnExerciseScreen(
     onCreate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val title = if (draft.activity) {
-        stringResource(Res.string.new_activity)
-    } else {
-        stringResource(Res.string.new_exercise)
-    }
     val buttonText = if (draft.activity) {
         stringResource(Res.string.create_activity)
     } else {
@@ -178,21 +170,13 @@ fun OwnExerciseScreen(
         },
         modifier = modifier,
         content = {
-            ProgramFormTitle(title)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                OwnPicture(draft = draft)
-                BybbTextField(
-                    value = draft.name,
-                    onValueChange = onName,
-                    placeholder = placeholder,
-                    label = stringResource(Res.string.name),
-                    modifier = Modifier.weight(1f),
-                )
-            }
+            HeadingField(
+                value = draft.name,
+                onValueChange = onName,
+                placeholder = placeholder,
+                description = stringResource(Res.string.name),
+            )
+            OwnPicture(draft = draft)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel(stringResource(Res.string.own_similar_move))
                 MovesRow(draft = draft, onMove = onMove)

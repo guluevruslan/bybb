@@ -29,9 +29,10 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.settings.NotificationGroup
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
-import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.CardAction
+import io.github.guluevruslan.bybb.ui.components.Chevron
+import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.components.SwitchGraphic
 import io.github.guluevruslan.bybb.ui.components.SwitchRow
 import io.github.guluevruslan.bybb.ui.components.TextAction
@@ -114,7 +115,6 @@ fun SettingsNotificationsScreen(
             onToggleExpanded = { onToggleExpanded(NotificationGroup.WORKOUTS) },
             mainOn = notifications.workouts,
             onMainChange = onNotifyWorkouts,
-            titleSize = 18,
         ) {
             SwitchRow(
                 minHeight = 58.dp,
@@ -140,7 +140,6 @@ fun SettingsNotificationsScreen(
             onToggleExpanded = { onToggleExpanded(NotificationGroup.INTAKES) },
             mainOn = notifications.intakes,
             onMainChange = onNotifyIntakes,
-            titleSize = 18,
         ) {
             SwitchRow(
                 minHeight = 58.dp,
@@ -177,6 +176,7 @@ fun SettingsNotificationsScreen(
                     checked = notifications.exactTime,
                     enabled = true,
                     onCheckedChange = onExactTime,
+                    modifier = Modifier.padding(top = 8.dp),
                 )
                 if (notifications.exactTime && !exactAlarmsAllowed) {
                     Column(
@@ -264,11 +264,9 @@ private fun NotificationGroupCard(
     onToggleExpanded: () -> Unit,
     mainOn: Boolean,
     onMainChange: (Boolean) -> Unit,
-    titleSize: Int,
     content: @Composable () -> Unit,
 ) {
     val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
     val expandedText = stringResource(Res.string.notify_expanded)
     val collapsedText = stringResource(Res.string.notify_collapsed)
     NotificationCard {
@@ -288,26 +286,14 @@ private fun NotificationGroupCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                BybbIcon(
+                Chevron(
                     icon = if (expanded) BybbIconKind.CHEVRON_UP else BybbIconKind.CHEVRON_DOWN,
-                    contentDescription = null,
-                    size = 22.dp,
-                    color = colors.text,
                 )
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Text(
-                        text = title,
-                        style = TextStyle(
-                            fontFamily = typography.bodyFont,
-                            fontWeight = FontWeight.W700,
-                            fontSize = titleSize.sp,
-                            lineHeight = (titleSize * 1.3f).sp,
-                        ),
-                        color = colors.text,
-                    )
+                    SectionHeading(title)
                     Text(
                         text = secondLine,
                         style = bodyStyle(14, FontWeight.W400, 19f),

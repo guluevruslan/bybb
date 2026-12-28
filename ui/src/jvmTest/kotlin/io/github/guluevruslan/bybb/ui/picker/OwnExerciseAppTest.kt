@@ -55,6 +55,42 @@ class OwnExerciseAppTest {
     private val noWorkoutActions = FakeWorkoutActions()
 
     @Test
+    fun ownExerciseIsCreatedWithTheHeadingNameField() = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val exercises = FakeExercises()
+        val state = AppState()
+        val clock = Clock()
+        val scene = appScene(state, flow, actions, exercises)
+        try {
+            waitForContent(scene, clock)
+            state.openNewProgram()
+            clock.settle(scene)
+            state.openPicker()
+            clock.settle(scene)
+            state.openOwn()
+            clock.settle(scene)
+            assertEquals(AppScreen.OwnExercise, state.screen)
+
+            scene.setTextFieldText("Название", "Жим ногами")
+            clock.render(scene)
+            assertEquals("Жим ногами", state.own.name)
+            val group = scene.nodeByText("Ноги")
+            clock.click(scene, group.center().x, group.center().y)
+            clock.render(scene)
+            assertEquals(MuscleGroup.LEGS, state.own.group)
+
+            val create = scene.nodeByText("Создать упражнение")
+            clock.click(scene, create.center().x, create.center().y)
+            repeat(10) { clock.render(scene) }
+            assertEquals(1, exercises.createCalls)
+            assertEquals("Жим ногами", exercises.created.single().name)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
     fun createExerciseFromNewProgramIsOfferedAndStoredInProgram() = withLocale(ru) {
         val flow = MutableStateFlow(emptyList<Program>())
         val actions = FakeActions(flow)

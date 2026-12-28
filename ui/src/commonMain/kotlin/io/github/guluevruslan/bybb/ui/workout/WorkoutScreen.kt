@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.Chevron
 import io.github.guluevruslan.bybb.ui.components.EditPill
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
@@ -362,12 +363,7 @@ private fun WorkoutRowItem(row: WorkoutRow, onClick: () -> Unit) {
                 )
             }
         } else {
-            BybbIcon(
-                icon = BybbIconKind.NEXT,
-                contentDescription = null,
-                size = 22.dp,
-                color = textColor,
-            )
+            Chevron(color = textColor)
         }
     }
 }

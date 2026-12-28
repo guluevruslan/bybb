@@ -31,8 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.BodyPart
-import io.github.guluevruslan.bybb.ui.components.BybbIcon
-import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.Chevron
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -290,7 +289,7 @@ private fun BodyValueRow(
                 .fillMaxWidth()
                 .heightIn(min = 58.dp)
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(vertical = 6.dp),
+                .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -331,12 +330,7 @@ private fun BodyValueRow(
                 ),
                 color = if (row.link) colors.primaryText else colors.text,
             )
-            BybbIcon(
-                icon = BybbIconKind.NEXT,
-                contentDescription = null,
-                size = 20.dp,
-                color = colors.text,
-            )
+            Chevron()
         }
         Box(
             modifier = Modifier

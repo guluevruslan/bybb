@@ -39,13 +39,13 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.AppSection
 import io.github.guluevruslan.bybb.ui.components.BottomBar
-import io.github.guluevruslan.bybb.ui.components.BybbIcon
-import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.CalendarButton
+import io.github.guluevruslan.bybb.ui.components.Chevron
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ReorderItem
 import io.github.guluevruslan.bybb.ui.components.ReorderList
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.food_change_later
@@ -164,16 +164,7 @@ internal fun FoodFirstScreen(
                         .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Text(
-                        text = stringResource(Res.string.food_how),
-                        style = TextStyle(
-                            fontFamily = typography.bodyFont,
-                            fontWeight = FontWeight.W700,
-                            fontSize = 20.sp,
-                            lineHeight = 27.sp,
-                        ),
-                        color = colors.text,
-                    )
+                    SectionHeading(stringResource(Res.string.food_how))
                     FoodChoiceCard(
                         title = stringResource(Res.string.food_with_norm),
                         subtitle = stringResource(Res.string.food_with_norm_sub),
@@ -245,12 +236,7 @@ private fun FoodChoiceCard(
                 color = colors.secondaryText,
             )
         }
-        BybbIcon(
-            icon = BybbIconKind.NEXT,
-            contentDescription = null,
-            size = 24.dp,
-            color = colors.text,
-        )
+        Chevron()
     }
 }
 

@@ -32,8 +32,7 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
-import io.github.guluevruslan.bybb.ui.components.BybbIcon
-import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.Chevron
 import io.github.guluevruslan.bybb.ui.components.DateSheet
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
 import io.github.guluevruslan.bybb.ui.components.Chip
@@ -446,12 +445,7 @@ internal fun IntakeCourseSheet(
                                             ),
                                             color = colors.text,
                                         )
-                                        BybbIcon(
-                                            icon = BybbIconKind.NEXT,
-                                            contentDescription = null,
-                                            size = 20.dp,
-                                            color = colors.secondaryText,
-                                        )
+                                        Chevron()
                                     }
                                 }
                             }

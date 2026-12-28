@@ -65,11 +65,6 @@ fun ScheduleRow(
                 color = colors.secondaryText,
             )
         }
-        BybbIcon(
-            icon = BybbIconKind.NEXT,
-            contentDescription = null,
-            size = 22.dp,
-            color = colors.text,
-        )
+        Chevron()
     }
 }

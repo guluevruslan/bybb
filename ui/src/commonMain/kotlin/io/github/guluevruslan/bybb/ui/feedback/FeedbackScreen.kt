@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.feedback_address
 import io.github.guluevruslan.bybb.ui.generated.resources.feedback_android
@@ -93,16 +94,9 @@ fun FeedbackScreen(
                 onClick = { guarded(guard, onGitHub) },
             )
         }
-        Text(
+        SectionHeading(
             text = stringResource(Res.string.feedback_what),
             modifier = Modifier.fillMaxWidth(),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 18.sp,
-                lineHeight = 24.3.sp,
-            ),
-            color = colors.text,
         )
         FeedbackCard {
             FeedbackInfoRow(

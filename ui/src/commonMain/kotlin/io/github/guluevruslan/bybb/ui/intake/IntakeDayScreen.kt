@@ -43,6 +43,7 @@ import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.MonthArrow
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
+import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.food.FoodFittedTitle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.food_add
@@ -480,16 +481,9 @@ private fun TimeGroupCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
+            SectionHeading(
                 text = group.heading,
                 modifier = Modifier.weight(1f),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W700,
-                    fontSize = 18.sp,
-                    lineHeight = 24.sp,
-                ),
-                color = colors.text,
             )
             if (group.canTakeAll && !readOnly) {
                 Box(
@@ -545,7 +539,7 @@ private fun IntakeRow(
             .fillMaxWidth()
             .heightIn(min = 58.dp)
             .then(if (readOnly) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
-            .padding(vertical = 6.dp),
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {

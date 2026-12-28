@@ -65,9 +65,12 @@ import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.CalendarHeader
+import io.github.guluevruslan.bybb.ui.components.Chevron
+import io.github.guluevruslan.bybb.ui.components.HeadingField
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
+import io.github.guluevruslan.bybb.ui.components.PageDeleteRow
 import io.github.guluevruslan.bybb.ui.components.PillAddChip
 import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
@@ -75,6 +78,7 @@ import io.github.guluevruslan.bybb.ui.components.ReorderItem
 import io.github.guluevruslan.bybb.ui.components.ReorderList
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SecondaryButton
+import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.components.SheetOptionCard
 import io.github.guluevruslan.bybb.ui.components.SwitchGraphic
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
@@ -483,7 +487,7 @@ internal fun FoodNormRow(
                 .fillMaxWidth()
                 .heightIn(min = 66.dp)
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(vertical = 6.dp),
+                .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -520,12 +524,7 @@ internal fun FoodNormRow(
                     color = colors.secondaryText,
                 )
             }
-            BybbIcon(
-                icon = BybbIconKind.NEXT,
-                contentDescription = null,
-                size = 22.dp,
-                color = colors.text,
-            )
+            Chevron()
         }
         Box(
             modifier = Modifier
@@ -1168,7 +1167,7 @@ private fun NormClashSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 60.dp)
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -1419,7 +1418,7 @@ private fun FoodNormEditorScreen(
                             onMore = { onMacroStep(index, 1) },
                             suffix = field.suffix,
                             placeholder = field.placeholder,
-                            modifier = Modifier.padding(vertical = 5.dp),
+                            modifier = Modifier.padding(vertical = 12.dp),
                         )
                         Box(
                             modifier = Modifier
@@ -1463,7 +1462,7 @@ private fun FoodNormEditorScreen(
                                 .fillMaxWidth()
                                 .heightIn(min = 66.dp)
                                 .clickable(role = Role.Button, onClick = onSchedule)
-                                .padding(vertical = 6.dp),
+                                .padding(vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -1495,12 +1494,7 @@ private fun FoodNormEditorScreen(
                                     )
                                 }
                             }
-                            BybbIcon(
-                                icon = BybbIconKind.NEXT,
-                                contentDescription = null,
-                                size = 22.dp,
-                                color = colors.text,
-                            )
+                            Chevron()
                         }
                         Box(
                             modifier = Modifier
@@ -1512,7 +1506,7 @@ private fun FoodNormEditorScreen(
                 }
                 val deleteText = view.deleteText
                 if (deleteText != null) {
-                    DestructiveAction(text = deleteText, onClick = onDelete)
+                    PageDeleteRow(text = deleteText, onClick = onDelete)
                 }
             }
         }
@@ -1763,7 +1757,7 @@ private fun FoodMealListEditorScreen(
                 }
                 val deleteText = view.deleteText
                 if (deleteText != null) {
-                    DestructiveAction(text = deleteText, onClick = onDelete)
+                    PageDeleteRow(text = deleteText, onClick = onDelete)
                 }
             }
         }

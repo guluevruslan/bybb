@@ -263,8 +263,6 @@
     <string name="card_activities">Activities</string>
     <string name="card_added">Added</string>
     <string name="card_done">Done</string>
-    <string name="new_exercise">New exercise</string>
-    <string name="new_activity">New activity</string>
     <string name="own_name_placeholder">For example, dumbbell row</string>
     <string name="own_name_activity_placeholder">For example, stretching</string>
     <string name="own_similar_move">Similar movement for the picture</string>

@@ -58,7 +58,7 @@ internal fun RadioRow(
                 .heightIn(min = 60.dp)
                 .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
                 .semantics { this.selected = selected }
-                .padding(horizontal = horizontalPadding, vertical = 6.dp),
+                .padding(horizontal = horizontalPadding, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -110,12 +110,7 @@ internal fun RadioRow(
                 )
             }
             if (chevron) {
-                BybbIcon(
-                    icon = BybbIconKind.NEXT,
-                    contentDescription = null,
-                    size = 20.dp,
-                    color = colors.text,
-                )
+                Chevron()
             }
         }
         if (divider) {

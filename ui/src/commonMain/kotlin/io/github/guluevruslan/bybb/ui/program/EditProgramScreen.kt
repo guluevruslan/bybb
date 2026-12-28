@@ -25,6 +25,7 @@ import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ReorderItem
 import io.github.guluevruslan.bybb.ui.components.ReorderList
+import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.core.figure.programFigure
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -157,16 +158,7 @@ private fun ExercisesSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(if (items.isEmpty()) 8.dp else 4.dp),
     ) {
-        Text(
-            text = stringResource(Res.string.exercises_section),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
-            ),
-            color = colors.text,
-        )
+        SectionHeading(stringResource(Res.string.exercises_section))
         if (items.isEmpty()) {
             ProgramChooseButton(onClick = onAddItem)
         } else {

@@ -929,6 +929,28 @@ class FoodOwnAppTest {
     }
 
     @Test
+    fun pageDeleteRowOfDishAsksAndDeletes(): Unit = withLocale(ru) {
+        val food = FakeOwn()
+        food.dishesFlow.value = listOf(eggDish)
+        val state = startMine(food)
+        val h = Harness(food, state)
+        try {
+            h.openBlock("Блюда")
+            h.waitForTextContaining("Яйца")
+            h.clickClickableContaining("Яйца")
+            h.waitForText("Удалить блюдо")
+            h.clickText("Удалить блюдо")
+            h.waitForText("Удалить блюдо?")
+            assertTrue(food.calls.isEmpty())
+            h.clickText("Удалить")
+            h.waitUntil { state.own.editor == null }
+            assertEquals(listOf("archiveDish:dish:1"), food.calls)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
     fun unsavedChangesAskWithHeaderArrowAndBack(): Unit = withLocale(ru) {
         val food = FakeOwn()
         food.productsFlow.value = listOf(curd)

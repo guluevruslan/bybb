@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -347,7 +348,7 @@ private fun OwnStepField(
                 .width(110.dp)
                 .height(48.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(colors.field)
+                .border(1.dp, colors.secondaryText, RoundedCornerShape(14.dp))
                 .semantics { contentDescription = description },
             textStyle = textStyle.copy(color = colors.text),
             decorationBox = { innerTextField ->

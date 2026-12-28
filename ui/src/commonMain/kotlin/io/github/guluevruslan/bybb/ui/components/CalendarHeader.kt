@@ -113,10 +113,8 @@ internal fun MonthArrow(
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        BybbIcon(
+        Chevron(
             icon = icon,
-            contentDescription = null,
-            size = 22.dp,
             color = if (enabled) colors.text else colors.disabledArrow,
         )
     }

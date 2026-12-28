@@ -35,11 +35,11 @@ import io.github.guluevruslan.bybb.core.intake.IntakeItem
 import io.github.guluevruslan.bybb.core.intake.searchSupplements
 import io.github.guluevruslan.bybb.ui.components.ActionTile
 import io.github.guluevruslan.bybb.ui.components.AddTextAction
-import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.Chevron
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SearchField
-import io.github.guluevruslan.bybb.ui.food.SectionHeading
+import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_add_supplement
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_add_title
@@ -300,12 +300,7 @@ private fun AddRow(
                 modifier = Modifier.size(48.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                BybbIcon(
-                    icon = BybbIconKind.NEXT,
-                    contentDescription = actionDescription,
-                    size = 24.dp,
-                    color = colors.secondaryText,
-                )
+                Chevron(contentDescription = actionDescription)
             }
         } else {
             ActionTile(
