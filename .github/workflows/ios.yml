@@ -90,6 +90,9 @@ jobs:
               grep -F -A 25 '* What went wrong:' ios.log || true
             fi
             if [ -f xcode.log ]; then
+              # A crash of the compiler: the declaration and the cause come after this line.
+              grep -F -m 1 -A 45 'Exception during generating code' xcode.log | cut -c1-400 || true
+              grep -E '^(Caused by|The root cause|File being compiled)' xcode.log | sort -u | cut -c1-400 | head -n 10 || true
               grep -E '^e: |error:|FAILED' xcode.log | sort -u | head -n 60 || true
               grep -F -A 25 '* What went wrong:' xcode.log || true
             fi
