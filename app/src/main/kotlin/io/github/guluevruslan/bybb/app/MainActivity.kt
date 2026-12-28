@@ -220,7 +220,7 @@ class MainActivity : ComponentActivity() {
                         }
                         if (values.isNotEmpty()) {
                             val day = write.bodyDay ?: app.todayDate()
-                            app.body.save(day, values, day)
+                            app.body.save(day, values, app.todayDate())
                         }
                     },
                 )

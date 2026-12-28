@@ -1226,6 +1226,103 @@ class LogAppTest {
     }
 
     @Test
+    fun changedCorrectionIsSavedWithFinish(): Unit = withLocale(ru) {
+        val sets = listOf(
+            fakeWeightSet("set-1", 50_000, 8),
+            fakeWeightSet("set-2", 60_000, 8),
+        )
+        val item = fakeWorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            sets = sets,
+            weightStepGrams = 2500,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeByDescription("50×8: исправить"))
+            clock.render(scene)
+            assertEquals("set-1", state.log?.correction?.setId)
+            clickNode(scene, clock, scene.nodeByDescription("Повторы: Больше"))
+            clock.render(scene)
+            assertTrue(state.log?.changed == true)
+
+            clickNode(scene, clock, scene.nodeByText("Закончить упражнение"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Workout }
+            repeat(3) { clock.render(scene) }
+
+            assertEquals(1, workoutActions.correctCalls)
+            assertEquals(1, workoutActions.doneCalls)
+            val order = workoutActions.callOrder
+            assertTrue(
+                order.indexOf("correct") in 0 until order.indexOf("done"),
+                "Correction was not saved before setDone: $order",
+            )
+            val corrected = workoutActions.workoutFlow.value!!.items.single()
+            assertEquals(
+                SetValues(weightGrams = 50_000, reps = 9),
+                corrected.sets.first().values,
+            )
+            assertTrue(corrected.done)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun setBeingWrittenIsStoredBeforeFinish(): Unit = withLocale(ru) {
+        val item = fakeWorkoutItem(
+            id = "i-row",
+            exerciseId = "row",
+            sets = listOf(fakeWeightSet("s1", 60_000, 8)),
+            weightStepGrams = 2500,
+        )
+        val workoutActions = FakeWorkoutActions().apply {
+            logGate = CompletableDeferred()
+            workoutFlow.value = fakeWorkout("w1", items = listOf(item))
+        }
+        val state = AppState().apply {
+            openWorkout("w1")
+            openLog(item, SetKind.WEIGHT_REPS)
+        }
+        val (scene, clock) = openLogScene(state, workoutActions)
+        try {
+            repeat(5) { clock.render(scene) }
+            clickNode(scene, clock, scene.nodeByText("Записать подход 2"))
+            repeat(3) { clock.render(scene) }
+            assertEquals(1, workoutActions.logCalls)
+
+            state.back()
+            clock.settle(scene)
+            assertEquals(AppScreen.Workout, state.screen)
+            clickNode(scene, clock, scene.nodeByText("Завершить тренировку"))
+            repeat(5) { clock.render(scene) }
+            assertEquals(0, workoutActions.finishCalls, "Finish ran before the set write")
+
+            workoutActions.logGate?.complete(Unit)
+            waitUntil(clock, scene) { workoutActions.finishCalls == 1 }
+            val order = workoutActions.callOrder
+            assertTrue(
+                order.indexOf("logSet") in 0 until order.indexOf("finish"),
+                "The set was not stored before the workout finished: $order",
+            )
+            assertEquals(
+                2,
+                workoutActions.finishedWorkout?.items?.single()?.sets?.size,
+            )
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
     fun appLogRu() = screenshots("app-log-ru", screens = listOf(TestScreen.NORMAL)) {
         val dark = BybbTheme.colors == DarkBybbColors
         val item = WorkoutItem(

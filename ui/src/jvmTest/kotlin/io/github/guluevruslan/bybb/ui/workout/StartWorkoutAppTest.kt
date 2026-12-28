@@ -58,6 +58,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.UtcOffset
@@ -380,6 +381,39 @@ class StartWorkoutAppTest {
             assertEquals(1, workoutActions.startCalls)
             assertEquals(AppScreen.Home, state.screen)
             assertFalse(state.canGoBack)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
+    fun failedHistoryShowsStartMessageAndNextTapStarts(): Unit = withLocale(ru) {
+        val programs = MutableStateFlow(listOf(repeatProgram("Ноги")))
+        val actions = FakeActions(programs)
+        val workoutActions = FakeWorkoutActions()
+        var historyOk = false
+        val history = flow<List<HistoryWorkout>> {
+            if (!historyOk) error("history failed")
+            emit(emptyList())
+        }
+        val state = AppState()
+        val (scene, clock) = repeatScene(programs, actions, workoutActions, history, state)
+        try {
+            waitForContent(scene, clock)
+            clock.settle(scene)
+            clickNode(scene, clock, scene.nodeByDescription("Ноги: начать тренировку"))
+            waitUntil(clock, scene) {
+                scene.nodes().any { it.text() == "Не удалось начать тренировку" }
+            }
+            clock.settle(scene)
+            assertEquals(0, workoutActions.startCalls)
+            assertEquals(AppScreen.Home, state.screen)
+
+            historyOk = true
+            clickNode(scene, clock, scene.nodeByDescription("Ноги: начать тренировку"))
+            waitUntil(clock, scene) { state.screen == AppScreen.Workout }
+            clock.settle(scene)
+            assertEquals(1, workoutActions.startCalls)
         } finally {
             scene.closeFrames()
         }

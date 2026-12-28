@@ -7,6 +7,8 @@ import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Update
+import io.github.guluevruslan.bybb.core.catalog.Catalog
+import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.settings.AppSettings
@@ -240,6 +242,9 @@ interface WorkoutDao {
 
     @Query("SELECT * FROM workout_item WHERE id = :id")
     suspend fun item(id: String): WorkoutItemEntity?
+
+    @Query("SELECT section FROM exercise WHERE id = :id")
+    suspend fun exerciseSection(id: String): String?
 
     @Query("SELECT * FROM workout_item WHERE workout_id = :workoutId ORDER BY position")
     fun items(workoutId: String): Flow<List<WorkoutItemEntity>>
@@ -578,6 +583,9 @@ interface WorkoutDao {
             seconds = clamped.accumulatedSeconds,
             runningSince = clamped.runningSince?.toEpochMilliseconds(),
         )
+        if (clamped.accumulatedSeconds == 0) {
+            setsNow(itemId).forEach { deleteSet(it) }
+        }
         setItemDone(itemId, false)
     }
 
@@ -634,6 +642,33 @@ interface WorkoutDao {
         if (workingSetCount(item.id) == 0) {
             setItemDone(item.id, false)
         }
+    }
+
+    @Transaction
+    suspend fun correctWorkoutSetAndDone(
+        setId: String,
+        kind: SetKind,
+        values: SetValues,
+        warmUp: Boolean,
+        itemId: String,
+    ) {
+        require(values.isValid(kind)) { "Values $values are not valid for $kind" }
+        val existing = set(setId)
+            ?: throw IllegalArgumentException("Workout set $setId does not exist")
+        val setItem = item(existing.workoutItemId)
+            ?: throw IllegalArgumentException("Workout set $setId does not belong to a running workout")
+        val workout = runningWorkout(setItem.workoutId)
+            ?: throw IllegalArgumentException("Workout set $setId does not belong to a running workout")
+        val item = item(itemId)
+            ?: throw IllegalArgumentException("Workout item $itemId does not exist")
+        if (item.workoutId != workout.id) {
+            throw IllegalArgumentException("Workout item $itemId does not belong to the same workout")
+        }
+        updateSet(existing.withValues(kind, values, warmUp))
+        if (workingSetCount(itemId) == 0) {
+            throw IllegalArgumentException("Workout item $itemId has no working sets")
+        }
+        setItemDone(itemId, true)
     }
 
     @Transaction
@@ -832,13 +867,17 @@ interface WorkoutDao {
             val elapsed = activityTimer.elapsed(now).inWholeSeconds
                 .coerceIn(0L, SetValues.MAX_SECONDS.toLong())
                 .toInt()
-            val existing = setsNow(item.id).firstOrNull()
-            if (
-                elapsed >= 1 &&
-                (existing == null || existing.seconds != elapsed || !item.done)
-            ) {
-                storeActivitySet(item.id, elapsed, newId, nowMillis)
-                setItemDone(item.id, true)
+            if (elapsed >= 1) {
+                val existing = setsNow(item.id).firstOrNull()
+                if (existing == null || existing.seconds != elapsed || !item.done) {
+                    storeActivitySet(item.id, elapsed, newId, nowMillis)
+                    setItemDone(item.id, true)
+                }
+            } else {
+                if (isActivity(item.exerciseId)) {
+                    setsNow(item.id).forEach { deleteSet(it) }
+                    setItemDone(item.id, false)
+                }
             }
             if (elapsed != activityTimer.accumulatedSeconds || activityTimer.isRunning) {
                 setItemActivityTimer(id = item.id, seconds = elapsed, runningSince = null)
@@ -1066,6 +1105,11 @@ internal fun WorkoutItemEntity.toSetTimer(): SetTimer? {
         warmUp = setTimerWarmUp,
         countsFrom = Instant.fromEpochMilliseconds(since),
     )
+}
+
+private suspend fun WorkoutDao.isActivity(exerciseId: String): Boolean {
+    if (Catalog.byId(exerciseId)?.section == CatalogSection.ACTIVITY) return true
+    return exerciseSection(exerciseId) == CatalogSection.ACTIVITY.name
 }
 
 private suspend fun WorkoutDao.storeActivitySet(

@@ -91,7 +91,7 @@ internal class FakeActions(
 
     override suspend fun create(new: NewProgram): String {
         createCalls += 1
-        val id = newId("new")
+        val id = new.id ?: newId("new")
         val program = Program(
             id = id,
             name = new.name,
@@ -104,7 +104,8 @@ internal class FakeActions(
         )
         createGate?.await()
         createError?.let { throw it }
-        created += new
+        if (stored.any { it.id == id } || flow.value.any { it.id == id }) return id
+        created += new.copy(id = id)
         stored = stored + program
         if (deferCreateEmit) {
             pendingCreateProgram = program
@@ -423,6 +424,7 @@ internal class FakeWorkoutActions(
         logCalls += 1
         logGate?.await()
         logError?.let { throw it }
+        callOrder += "logSet"
         val workout = current() ?: throw IllegalArgumentException("No running workout")
         val item = workout.items.firstOrNull { it.id == itemId }
             ?: throw IllegalArgumentException("No item $itemId")

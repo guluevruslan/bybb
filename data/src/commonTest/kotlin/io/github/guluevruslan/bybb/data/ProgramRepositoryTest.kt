@@ -1166,6 +1166,93 @@ class ProgramRepositoryTest {
     }
 
     @Test
+    fun createWithTheSameIdTwiceCreatesOneProgram() = databaseTest {
+        val db = open()
+        try {
+            val dao = db.programDao()
+            val repository = ProgramRepository(db)
+            val id = "fixed-id"
+            val new = NewProgram(
+                name = "Push",
+                color = ProgramColor(0x1F3FD6),
+                schedule = Schedule(Repeat.Weekly(mapOf(DayOfWeek.MONDAY to null))),
+                items = listOf(item(exerciseId = "e1")),
+                id = id,
+            )
+
+            assertEquals(id, repository.create(new))
+            val first = assertNotNull(repository.program(id).first())
+            assertEquals(id, repository.create(new.copy(name = "Changed")))
+            val after = assertNotNull(repository.program(id).first())
+
+            assertEquals(first, after)
+            assertEquals("Push", after.name)
+            assertEquals(listOf("e1"), after.items.map { it.exerciseId })
+            assertEquals(1, dao.allNow().size)
+            assertEquals(1, dao.itemsNow(id).size)
+            assertEquals(1, dao.weekdaysNow(id).size)
+            assertEquals(0, dao.monthDaysNow(id).size)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun saveChangesNameColorItemsFigureAndNotifyDuringTogetherAndFailureLeavesProgram() = runTest {
+        val db = open()
+        try {
+            val dao = db.programDao()
+            val repository = ProgramRepository(db)
+            val oldColor = ProgramColor(0x1F3FD6)
+            val newColor = ProgramColor(0xC4232A)
+            val id = repository.create(
+                NewProgram(
+                    name = "Push",
+                    color = oldColor,
+                    schedule = null,
+                    items = listOf(item(exerciseId = "e1"), item(exerciseId = "e2")),
+                    figure = "curl",
+                    notifyDuring = false,
+                ),
+            )
+            val before = assertNotNull(repository.program(id).first())
+            val firstId = before.items[0].id
+
+            repository.save(id, "  Pull  ", newColor, figure = "squat", notifyDuring = true) { items ->
+                listOf(items[0].copy(restSeconds = 90), item(exerciseId = "e3"))
+            }
+
+            val after = assertNotNull(repository.program(id).first())
+            assertEquals("Pull", after.name)
+            assertEquals(newColor, after.color)
+            assertEquals("squat", after.figure)
+            assertEquals(true, after.notifyDuring)
+            assertEquals(listOf("e1", "e3"), after.items.map { it.exerciseId })
+            assertEquals(firstId, after.items[0].id)
+            assertEquals(90, after.items[0].restSeconds)
+
+            val entityBefore = dao.byId(id)
+            val rowsBefore = dao.itemsNow(id)
+            assertFailsWith<IllegalArgumentException> {
+                repository.save(id, "Other", oldColor, figure = "row", notifyDuring = false) { items ->
+                    listOf(items[0], items[0])
+                }
+            }
+            assertFailsWith<IllegalArgumentException> {
+                repository.save(id, "   ", oldColor, figure = "row", notifyDuring = false) { it }
+            }
+            assertFailsWith<IllegalArgumentException> {
+                repository.save("missing", "Other", oldColor, figure = "row", notifyDuring = false) { it }
+            }
+            assertEquals(after, repository.program(id).first())
+            assertEquals(entityBefore, dao.byId(id))
+            assertEquals(rowsBefore, dao.itemsNow(id))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun editAndChangeKeepTheChosenFigure() = runTest {
         val db = open()
         try {

@@ -48,6 +48,7 @@ import io.github.guluevruslan.bybb.ui.schedule.weekDays
 import io.github.guluevruslan.bybb.ui.settings.SettingsAppSheet
 import io.github.guluevruslan.bybb.ui.settings.SettingsDraft
 import io.github.guluevruslan.bybb.ui.settings.SettingsSheet
+import kotlin.uuid.Uuid
 
 /**
  * Saves the screen state as named maps instead of a positional list, so a new
@@ -95,6 +96,7 @@ private fun saveAppState(state: AppState): HashMap<String, Any> = savedMap(
 
 private fun saveProgramForm(state: AppState): HashMap<String, Any> = savedMap(
     "draftId" to state.program.id,
+    "newProgramId" to state.program.newProgramId,
     "name" to state.program.name,
     "color" to state.program.color.rgb,
     "colorSheet" to state.colorSheet,
@@ -115,6 +117,7 @@ private fun saveItem(item: ItemDraft): HashMap<String, Any> = savedMap(
     "ownStep" to item.ownStep,
     "prepSeconds" to item.prepSeconds,
     "minutes" to item.minutes,
+    "restBeforeOff" to item.restBeforeOff,
     "unit" to item.unit.name,
     "storedStepGrams" to item.storedStepGrams,
 )
@@ -353,6 +356,8 @@ private fun restoreAppState(root: SavedValues): AppState {
         group = picker.enumOf<PickerGroup>("group") ?: PickerGroup.ALL,
         program = ProgramDraftState(
             id = form.int("draftId") ?: 0,
+            newProgramId = form.string("newProgramId")?.ifEmpty { null }
+                ?: Uuid.random().toString(),
             name = form.string("name") ?: "",
             color = ProgramColor(form.int("color") ?: ProgramColor.MAIN.first().rgb),
             figure = form.string("figure")?.ifEmpty { null },
@@ -456,6 +461,7 @@ private fun restoreItem(values: SavedValues): ItemDraft = ItemDraft(
     ownStep = values.string("ownStep"),
     prepSeconds = values.int("prepSeconds") ?: AppSettings.DEFAULT_PREP_SECONDS,
     minutes = values.int("minutes") ?: 30,
+    restBeforeOff = values.int("restBeforeOff")?.takeIf { it >= 0 },
     unit = weightUnitOf(values.string("unit")),
     storedStepGrams = values.int("storedStepGrams"),
 )

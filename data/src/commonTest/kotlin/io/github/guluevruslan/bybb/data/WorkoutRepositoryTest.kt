@@ -1931,4 +1931,153 @@ class WorkoutRepositoryTest {
             db.close()
         }
     }
+
+    @Test
+    fun correctionAndDoneAreOneTransaction() = runTest {
+        val db = open()
+        try {
+            seedProgram(db, items = listOf(programItem("pi1", exerciseId = "e1")))
+            val h = Harness(db)
+            h.repository.start("p1")
+            val item = assertNotNull(h.repository.running.first()).items.single()
+            val setId = h.repository.logSet(
+                item.id,
+                SetKind.WEIGHT_REPS,
+                SetValues(weightGrams = 60_000, reps = 8),
+                warmUp = false,
+            )
+
+            assertFailsWith<IllegalArgumentException> {
+                h.repository.correctSetAndDone(
+                    setId,
+                    SetKind.WEIGHT_REPS,
+                    SetValues(weightGrams = 62_500, reps = 6),
+                    warmUp = false,
+                    itemId = "missing",
+                )
+            }
+            var running = assertNotNull(h.repository.running.first())
+            assertFalse(running.items.single().done)
+            assertEquals(
+                SetValues(weightGrams = 60_000, reps = 8),
+                running.items.single().sets.single().values,
+            )
+
+            assertFailsWith<IllegalArgumentException> {
+                h.repository.correctSetAndDone(
+                    setId,
+                    SetKind.WEIGHT_REPS,
+                    SetValues(weightGrams = 62_500, reps = 6),
+                    warmUp = true,
+                    itemId = item.id,
+                )
+            }
+            running = assertNotNull(h.repository.running.first())
+            assertFalse(running.items.single().done)
+            assertEquals(
+                SetValues(weightGrams = 60_000, reps = 8),
+                running.items.single().sets.single().values,
+            )
+            assertFalse(running.items.single().sets.single().warmUp)
+
+            h.repository.correctSetAndDone(
+                setId,
+                SetKind.WEIGHT_REPS,
+                SetValues(weightGrams = 62_500, reps = 6),
+                warmUp = false,
+                itemId = item.id,
+            )
+            running = assertNotNull(h.repository.running.first())
+            assertTrue(running.items.single().done)
+            assertEquals(
+                SetValues(weightGrams = 62_500, reps = 6),
+                running.items.single().sets.single().values,
+            )
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun activitySetBackToZeroRemovesStoredSetAndLeavesExerciseNotDone() = runTest {
+        val db = open()
+        try {
+            seedProgram(
+                db,
+                items = listOf(
+                    programItem("pi1", exerciseId = "yoga", plannedMinutes = 30),
+                    programItem("pi2", exerciseId = "e1"),
+                ),
+            )
+            val h = Harness(db)
+            h.repository.start("p1")
+            var running = assertNotNull(h.repository.running.first())
+            val activity = running.items.first { it.exerciseId == "yoga" }
+            val other = running.items.first { it.exerciseId == "e1" }
+            h.repository.addActivityMinutes(activity.id, 30)
+            val logged = assertNotNull(h.repository.logActivity(activity.id))
+            assertEquals(1800, logged.values.seconds)
+            assertTrue(
+                assertNotNull(h.repository.running.first())
+                    .items.first { it.id == activity.id }.done,
+            )
+
+            h.repository.addActivityMinutes(activity.id, -30)
+            running = assertNotNull(h.repository.running.first())
+            val reset = running.items.first { it.id == activity.id }
+            assertEquals(ActivityTimer(0, null), reset.activity)
+            assertTrue(reset.sets.isEmpty())
+            assertFalse(reset.done)
+            assertTrue(db.workoutDao().setsNow(activity.id).isEmpty())
+
+            h.repository.logSet(
+                other.id,
+                SetKind.WEIGHT_REPS,
+                SetValues(weightGrams = 60_000, reps = 8),
+                warmUp = false,
+            )
+            h.repository.finish(running.id)
+            assertTrue(db.workoutDao().setsNow(activity.id).isEmpty())
+            assertFalse(assertNotNull(db.workoutDao().item(activity.id)).done)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun finishWithZeroActivityTimerRemovesStoredActivitySet() = runTest {
+        val db = open()
+        try {
+            seedProgram(
+                db,
+                items = listOf(
+                    programItem("pi1", exerciseId = "yoga", plannedMinutes = 30),
+                    programItem("pi2", exerciseId = "e1"),
+                ),
+            )
+            val h = Harness(db)
+            h.repository.start("p1")
+            val running = assertNotNull(h.repository.running.first())
+            val activity = running.items.first { it.exerciseId == "yoga" }
+            val other = running.items.first { it.exerciseId == "e1" }
+            h.repository.addActivityMinutes(activity.id, 30)
+            assertNotNull(h.repository.logActivity(activity.id))
+            h.repository.logSet(
+                other.id,
+                SetKind.WEIGHT_REPS,
+                SetValues(weightGrams = 60_000, reps = 8),
+                warmUp = false,
+            )
+            db.workoutDao().setItemActivityTimer(activity.id, seconds = 0, runningSince = null)
+
+            h.repository.finish(running.id)
+
+            assertTrue(db.workoutDao().setsNow(activity.id).isEmpty())
+            val item = assertNotNull(db.workoutDao().item(activity.id))
+            assertFalse(item.done)
+            assertEquals(0, item.activitySeconds)
+        } finally {
+            db.close()
+        }
+    }
 }

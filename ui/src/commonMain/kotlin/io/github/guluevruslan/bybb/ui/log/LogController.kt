@@ -316,25 +316,29 @@ internal class LogController(
         val itemId = target.item.id
         val current = state.log ?: return
         if (busy.on || current.itemId != itemId) return
-        val correction = current.correction
-            ?.takeIf { it.afterStop && current.changed }
+        val problem = current.problem
+        if (current.correction != null && problem != null) {
+            if (current.field != problem) state.log = current.open(problem)
+            return
+        }
+        val correction = current.correction?.takeIf { current.changed }
         val values = current.values
         val warmUp = current.warmUp
         writer.launch(
             busy,
             write = {
                 if (correction != null) {
-                    actions().correctSet(
+                    actions().correctSetAndDone(
                         correction.setId,
                         target.kind,
                         values,
                         warmUp,
+                        itemId,
                     )
-                }
-                actions().setDone(itemId, true)
-                if (correction != null) {
                     val corrected = correctedSet(correction.setId, target.kind, values, warmUp)
                     pending.replace(itemId, corrected)
+                } else {
+                    actions().setDone(itemId, true)
                 }
             },
             after = {

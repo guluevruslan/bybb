@@ -18,27 +18,35 @@ internal class BusyFlag {
         internal set
 }
 
-// Runs repository writes one at a time. The write itself is never cancelled so that a
-// closing screen cannot lose it.
+// Runs repository writes one at a time. Waiting for the turn and the write itself
+// are never cancelled, so a closing screen cannot lose a queued write; the state
+// change that belongs to the write follows under the same protection.
 internal class WriteRunner(
     private val scope: CoroutineScope,
     private val writes: Mutex,
     private val onFailed: () -> Unit,
 ) {
-    fun <T> launch(busy: BusyFlag? = null, write: suspend () -> T, after: (T) -> Unit = {}) {
+    fun <T> launch(
+        busy: BusyFlag? = null,
+        onError: (() -> Unit)? = null,
+        onEnd: () -> Unit = {},
+        write: suspend () -> T,
+        after: (T) -> Unit = {},
+    ) {
         if (busy?.on == true) return
         busy?.on = true
-        scope.launch {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                val result = writes.withLock {
-                    withContext(NonCancellable) { write() }
+                withContext(NonCancellable) {
+                    val result = writes.withLock { write() }
+                    after(result)
                 }
-                after(result)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                onFailed()
+                if (onError != null) onError() else this@WriteRunner.onFailed()
             } finally {
+                onEnd()
                 busy?.on = false
             }
         }

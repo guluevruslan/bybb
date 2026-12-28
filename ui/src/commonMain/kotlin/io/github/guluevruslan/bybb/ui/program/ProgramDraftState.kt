@@ -8,6 +8,7 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.ui.components.moved
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
+import kotlin.uuid.Uuid
 
 /**
  * The draft of a program form: its name, color, figure, chosen exercises and schedule.
@@ -16,6 +17,7 @@ import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
 @Stable
 class ProgramDraftState(
     id: Int = 0,
+    newProgramId: String = Uuid.random().toString(),
     name: String = "",
     color: ProgramColor = ProgramColor.MAIN.first(),
     figure: String? = null,
@@ -25,6 +27,9 @@ class ProgramDraftState(
     schedule: ScheduleDraft = ScheduleDraft(),
 ) {
     var id: Int = id
+
+    /** The id the new program will be created with; a repeated save finds the same program. */
+    var newProgramId: String by mutableStateOf(newProgramId)
 
     var name: String by mutableStateOf(name)
 
@@ -50,6 +55,7 @@ class ProgramDraftState(
         figure: String? = null,
     ) {
         id += 1
+        newProgramId = Uuid.random().toString()
         this.name = name
         this.color = color
         this.figure = figure

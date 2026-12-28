@@ -113,4 +113,32 @@ class WriteRunnerTest {
         advanceUntilIdle()
         assertEquals(42, received)
     }
+
+    @Test
+    fun waitingWriteSurvivesScopeCancellationAndKeepsOrder() = runTest {
+        val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+        val gate = CompletableDeferred<Unit>()
+        val events = mutableListOf<String>()
+        val runner = WriteRunner(scope, Mutex(), onFailed = {})
+        runner.launch(
+            write = {
+                events += "a start"
+                gate.await()
+                events += "a end"
+            },
+        )
+        runner.launch(
+            write = {
+                events += "b start"
+                events += "b end"
+            },
+        )
+        runCurrent()
+        assertEquals(listOf("a start"), events)
+
+        scope.cancel()
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf("a start", "a end", "b start", "b end"), events)
+    }
 }

@@ -43,6 +43,17 @@ class RepositoryProgramActions(
         programs.change(id, name, color, change)
     }
 
+    override suspend fun save(
+        id: String,
+        name: String,
+        color: ProgramColor,
+        figure: String?,
+        notifyDuring: Boolean?,
+        change: (List<ProgramItem>) -> List<ProgramItem>,
+    ) {
+        programs.save(id, name, color, figure, notifyDuring, change)
+    }
+
     override suspend fun setFigure(id: String, figure: String?) {
         programs.setFigure(id, figure)
     }
@@ -98,6 +109,16 @@ class RepositoryWorkoutActions(
         warmUp: Boolean,
     ) {
         workouts.correctSet(setId, kind, values, warmUp)
+    }
+
+    override suspend fun correctSetAndDone(
+        setId: String,
+        kind: SetKind,
+        values: SetValues,
+        warmUp: Boolean,
+        itemId: String,
+    ) {
+        workouts.correctSetAndDone(setId, kind, values, warmUp, itemId)
     }
 
     override suspend fun deleteSet(setId: String) {
