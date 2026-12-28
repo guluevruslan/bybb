@@ -3,6 +3,7 @@ package io.github.guluevruslan.bybb.ui.schedule
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -90,34 +91,73 @@ class ScheduleScreenTest {
             click(node.boundsInRoot.center)
         }
 
+        fun viewportNode(): SemanticsNode? =
+            scene.nodes().firstOrNull {
+                SemanticsProperties.VerticalScrollAxisRange in it.config &&
+                    it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f
+            }
+
+        fun unclippedBounds(node: SemanticsNode): Rect {
+            val position = node.positionInRoot
+            return Rect(
+                position.x,
+                position.y,
+                position.x + node.size.width,
+                position.y + node.size.height,
+            )
+        }
+
+        private fun isInside(node: SemanticsNode, area: Rect): Boolean {
+            val bounds = unclippedBounds(node)
+            return bounds.width > 0f && bounds.height > 0f &&
+                bounds.top >= area.top && bounds.bottom <= area.bottom &&
+                bounds.left >= area.left && bounds.right <= area.right
+        }
+
+        private fun scrollValue(): Float? =
+            viewportNode()?.config?.valueOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke()
+
+        private fun settleScroll(text: String) {
+            var previous: Any? = null
+            repeat(120) {
+                frame()
+                val node = nodeWithText(text)
+                val current: Any = if (node != null) {
+                    unclippedBounds(node)
+                } else {
+                    scrollValue() ?: return
+                }
+                if (current == previous) return
+                previous = current
+            }
+        }
+
         fun scrollToText(text: String): SemanticsNode {
             repeat(120) {
-                val viewport = scene.nodes().firstOrNull {
-                    SemanticsProperties.VerticalScrollAxisRange in it.config &&
-                        it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f
-                }?.boundsInRoot
+                val viewport = viewportNode()
                 val node = nodeWithText(text)
-                if (node != null && viewport == null) return node
-                if (node != null && viewport != null &&
-                    node.boundsInRoot.height > 0f &&
-                    node.boundsInRoot.top >= viewport.top &&
-                    node.boundsInRoot.bottom <= viewport.bottom
-                ) {
-                    return node
-                }
                 if (viewport == null) {
+                    if (node != null) {
+                        settle()
+                        return node
+                    }
                     frame()
                     return@repeat
                 }
-                val direction = if (node != null && node.boundsInRoot.top < viewport.top) -10f else 10f
+                val area = unclippedBounds(viewport)
+                if (node != null && isInside(node, area)) {
+                    settle()
+                    return node
+                }
+                val direction = if (node != null && node.positionInRoot.y < area.top) -10f else 10f
                 scene.sendPointerEvent(
                     eventType = PointerEventType.Scroll,
-                    position = viewport.center,
+                    position = area.center,
                     scrollDelta = Offset(0f, direction),
                 )
-                frame()
+                settleScroll(text)
             }
-            return nodeWithText(text) ?: error("Text was not found: $text")
+            error("Text was not scrolled into view: $text")
         }
 
         fun clickDescription(description: String) {
@@ -378,11 +418,19 @@ class ScheduleScreenTest {
             assertNotNull(host.nodeWithText("Time, Saturday"))
             host.tapOutsideSheet()
             host.settle()
+            assertEquals(ScheduleSheetState.None, host.sheet.value)
 
             val oneTime = host.scrollToText("One time for all days")
-            host.click(oneTime.boundsInRoot.center)
+            host.click(host.unclippedBounds(oneTime).center)
             host.settle()
-            assertFalse(host.draft.value.perDay)
+            val oneTimeNow = host.nodeWithText("One time for all days")
+            assertFalse(
+                host.draft.value.perDay,
+                "The tap on 'One time for all days' did not turn separate times off; " +
+                    "node at ${oneTimeNow?.positionInRoot ?: "missing"}, " +
+                    "size ${oneTimeNow?.size ?: "none"}, " +
+                    "visible area ${host.viewportNode()?.let { host.unclippedBounds(it) }}",
+            )
             assertFalse(host.draft.value.separateTimes)
             assertNotNull(host.nodeWithText("Time"))
             assertNotNull(host.nodeWithText("Separate time for each day"))
