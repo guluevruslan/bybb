@@ -38,8 +38,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
@@ -770,27 +773,21 @@ private fun MineHeadingText(
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Row(
+    SectionHeading(
+        text = buildAnnotatedString {
+            append(section.title)
+            append(" ")
+            withStyle(
+                SpanStyle(
+                    fontWeight = FontWeight.W400,
+                    color = colors.secondaryText,
+                ),
+            ) {
+                append(section.count.toString())
+            }
+        },
         modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        SectionHeading(
-            text = section.title,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = section.count.toString(),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W400,
-                fontSize = 14.sp,
-                lineHeight = 19.sp,
-            ),
-            color = colors.secondaryText,
-        )
-    }
+    )
 }
 
 @Composable

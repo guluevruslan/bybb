@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.semantics.SemanticsProperties
 import io.github.guluevruslan.bybb.core.intake.IntakeReminder
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.schedule.Reminder
@@ -340,7 +341,12 @@ class AskNotificationsAppTest {
             clickNode(scene, clock, scene.nodeByText("Не сейчас"))
         }
         runCase(false) { scene, clock, _ ->
-            clickNode(scene, clock, scene.nodeByDescription("Закрыть"))
+            val scrim = scene.nodeByDescription("Закрыть")
+            val sheetTop = scene.nodes().first {
+                SemanticsProperties.VerticalScrollAxisRange in it.config &&
+                    it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f
+            }.boundsInRoot.top
+            clock.click(scene, scrim.center().x, sheetTop - 8f)
         }
         runCase(false) { scene, clock, state ->
             state.back()
