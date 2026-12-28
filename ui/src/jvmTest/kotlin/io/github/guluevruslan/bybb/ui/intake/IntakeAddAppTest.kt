@@ -1045,6 +1045,8 @@ class IntakeAddAppTest {
             h.clickText("31 декабря")
             h.waitUntil { h.state.intake.courseSheet?.calendar == CourseCalendar.UNTIL }
             h.settle()
+            h.clickDescription("Следующий месяц")
+            h.settle()
             h.clickDescription("10 января 2027")
             h.waitUntil {
                 h.state.intake.courseSheet?.calendar == null &&
