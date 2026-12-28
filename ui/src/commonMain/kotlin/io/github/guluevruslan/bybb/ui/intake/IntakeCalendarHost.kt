@@ -453,7 +453,7 @@ private fun IntakeCalendarRow(
                         icon = BybbIconKind.CHECK,
                         contentDescription = row.stateText,
                         size = 20.dp,
-                        color = colors.done,
+                        color = colors.doneText,
                     )
                 }
                 IntakeMark.SKIPPED, IntakeMark.UNMARKED -> {

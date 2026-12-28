@@ -319,7 +319,7 @@ class WorkoutScreenshotTest {
     }
 
     @Test
-    fun doneRowKeepsItsDescription() = withLocale(Locale.forLanguageTag("ru")) {
+    fun doneRowKeepsItsDescription(): Unit = withLocale(Locale.forLanguageTag("ru")) {
         val state = sampleState()
         val scene = testScene(width = 390, height = 844, density = Density(1f)) {
             BybbTheme(dark = false) {

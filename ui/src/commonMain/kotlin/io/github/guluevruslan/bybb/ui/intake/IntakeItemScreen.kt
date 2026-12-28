@@ -415,7 +415,7 @@ internal fun MonthCell(
                         icon = BybbIconKind.CHECK,
                         contentDescription = null,
                         size = 12.dp,
-                        color = if (dark) Color.White else colors.done,
+                        color = if (dark) Color.White else colors.doneText,
                         strokeWidth = 3f,
                     )
                     IntakeMonthTone.MISSED -> Text(

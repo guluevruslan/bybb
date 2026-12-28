@@ -579,6 +579,7 @@ private fun RoundMarkButton(
     Box(
         modifier = Modifier
             .size(48.dp)
+            .clip(shape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = row.markDescription },
         contentAlignment = Alignment.Center,
@@ -588,7 +589,6 @@ private fun RoundMarkButton(
             IntakeMark.SKIPPED -> Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(shape)
                     .background(colors.buttonOnCard),
                 contentAlignment = Alignment.Center,
             ) {
@@ -602,7 +602,6 @@ private fun RoundMarkButton(
             IntakeMark.WAITING, IntakeMark.UNMARKED -> Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(shape)
                     .border(2.dp, colors.secondaryText, shape),
                 contentAlignment = Alignment.Center,
             ) {
