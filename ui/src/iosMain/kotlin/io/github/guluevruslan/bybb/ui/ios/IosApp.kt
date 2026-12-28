@@ -47,6 +47,8 @@ internal object IosApp {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val startFlow = MutableStateFlow<IosStart?>(null)
 
+    val taps = IosNotificationTaps()
+
     /** Set by the Swift shell before the database opens. */
     var cipher: IosCipher? = null
 

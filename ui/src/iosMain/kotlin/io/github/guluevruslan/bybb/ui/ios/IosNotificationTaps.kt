@@ -26,8 +26,14 @@ internal object IosLinks {
     val openIntakesDay = MutableStateFlow<LocalDate?>(null)
 }
 
-/** Gets the taps on notifications. The system keeps only a weak link, so it is an object. */
-internal object IosNotificationTaps : NSObject(), UNUserNotificationCenterDelegateProtocol {
+/**
+ * Gets the taps on notifications. The system keeps only a weak link, so [IosApp] holds the
+ * one instance. It is a class, because Kotlin/Native cannot build an object that extends a
+ * class of the system.
+ */
+internal class IosNotificationTaps :
+    NSObject(),
+    UNUserNotificationCenterDelegateProtocol {
     private val scope = MainScope()
 
     /** Must be called before the start of the app ends, or the tap that started it is lost. */

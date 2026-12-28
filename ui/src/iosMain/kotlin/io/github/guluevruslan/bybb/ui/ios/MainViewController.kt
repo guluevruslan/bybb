@@ -33,7 +33,7 @@ import kotlin.time.Clock
 /** Called from the Swift shell before the start of the app ends, also when no screen opens. */
 fun prepareApp(cipher: IosCipher) {
     IosApp.cipher = cipher
-    IosNotificationTaps.listen()
+    IosApp.taps.listen()
     IosScreenState.listen()
 }
 
