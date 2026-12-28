@@ -28,11 +28,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.food.SectionHeading
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.food_add
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_supplements
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.compose.resources.stringResource
@@ -124,7 +126,11 @@ internal fun IntakeListScreen(
                                 }
                             }
                         }
-                        AddAction(onAdd = onAdd)
+                        AddTextAction(
+                            text = stringResource(Res.string.food_add),
+                            onClick = onAdd,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
             }

@@ -21,11 +21,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
-import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ReorderItem
 import io.github.guluevruslan.bybb.ui.components.ReorderList
-import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.core.figure.programFigure
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -191,9 +190,8 @@ private fun ExercisesSection(
                 viewport = viewport,
                 modifier = Modifier.fillMaxWidth(),
             )
-            TextAction(
+            AddTextAction(
                 text = stringResource(Res.string.add_more),
-                icon = BybbIconKind.PLUS,
                 onClick = onAddItem,
             )
         }

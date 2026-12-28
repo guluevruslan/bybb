@@ -639,7 +639,7 @@
     <string name="food_without_norm_sub">Записывать еду и видеть, сколько съедено</string>
     <string name="food_change_later">Это можно поменять в любой момент.</string>
     <string name="food_meals_title">Приёмы пищи</string>
-    <string name="food_meals_hint">Отметьте, что бывает почти каждый день. Порядок меняется за значок слева.</string>
+    <string name="food_meals_hint">Отметьте, что бывает почти каждый день. Порядок меняется за значок справа.</string>
     <string name="food_own_meal">Свой приём</string>
     <string name="food_done">Готово</string>
     <string name="food_meal_sheet_title">Свой приём</string>
@@ -718,7 +718,6 @@
     <string name="food_preset_4">4 раза</string>
     <string name="food_preset_6">6 раз</string>
     <string name="food_meal_list_add">Приём пищи</string>
-    <string name="food_meal_list_reorder">Порядок меняется за значок слева.</string>
     <string name="food_meal_list_delete">Удалить список</string>
     <string name="food_new_meal_list">Новый список</string>
     <string name="food_norm_chip_new">Новый</string>

@@ -2,7 +2,6 @@ package io.github.guluevruslan.bybb.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,7 +24,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -70,6 +68,7 @@ fun NumberStepper(
     stretch: Boolean = false,
     requestFocus: Boolean = false,
     onFocusRequested: () -> Unit = {},
+    onCard: Boolean = false,
 ) {
     if (big) {
         BigNumberStepper(
@@ -83,6 +82,7 @@ fun NumberStepper(
             hint = hint,
             placeholder = placeholder,
             modifier = modifier,
+            onCard = onCard,
         )
     } else {
         SmallNumberStepper(
@@ -102,36 +102,7 @@ fun NumberStepper(
             stretch = stretch,
             requestFocus = requestFocus,
             onFocusRequested = onFocusRequested,
-        )
-    }
-}
-
-@Composable
-private fun StepBox(
-    icon: BybbIconKind,
-    description: String,
-    size: Int,
-    corner: Int,
-    iconSize: Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = BybbTheme.colors
-    Box(
-        modifier = modifier
-            .width(size.dp)
-            .height(size.dp)
-            .clip(RoundedCornerShape(corner.dp))
-            .background(colors.field)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        BybbIcon(
-            icon = icon,
-            contentDescription = null,
-            size = iconSize.dp,
-            color = colors.text,
+            onCard = onCard,
         )
     }
 }
@@ -148,6 +119,7 @@ private fun BigNumberStepper(
     hint: String?,
     placeholder: String,
     modifier: Modifier = Modifier,
+    onCard: Boolean = false,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -165,13 +137,13 @@ private fun BigNumberStepper(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        StepBox(
+        StepButton(
             icon = BybbIconKind.MINUS,
             description = lessDescription,
-            size = 56,
-            corner = 16,
-            iconSize = 24,
             onClick = onLess,
+            onCard = onCard,
+            size = 56.dp,
+            corner = 16.dp,
         )
         Column(
             modifier = Modifier.weight(1f),
@@ -229,13 +201,13 @@ private fun BigNumberStepper(
                 )
             }
         }
-        StepBox(
+        StepButton(
             icon = BybbIconKind.PLUS,
             description = moreDescription,
-            size = 56,
-            corner = 16,
-            iconSize = 24,
             onClick = onMore,
+            onCard = onCard,
+            size = 56.dp,
+            corner = 16.dp,
         )
     }
 }
@@ -258,6 +230,7 @@ private fun SmallNumberStepper(
     stretch: Boolean,
     requestFocus: Boolean,
     onFocusRequested: () -> Unit,
+    onCard: Boolean = false,
 ) {
     val colors = BybbTheme.colors
     val focusRequester = remember { FocusRequester() }
@@ -315,13 +288,11 @@ private fun SmallNumberStepper(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                StepBox(
+                StepButton(
                     icon = BybbIconKind.MINUS,
                     description = lessDescription,
-                    size = 48,
-                    corner = 14,
-                    iconSize = 20,
                     onClick = onLess,
+                    onCard = onCard,
                 )
                 Row(
                     modifier = (if (fillWidth) Modifier.weight(1f) else Modifier.width(fieldWidth))
@@ -365,13 +336,11 @@ private fun SmallNumberStepper(
                         )
                     }
                 }
-                StepBox(
+                StepButton(
                     icon = BybbIconKind.PLUS,
                     description = moreDescription,
-                    size = 48,
-                    corner = 14,
-                    iconSize = 20,
                     onClick = onMore,
+                    onCard = onCard,
                 )
                 LaunchedEffect(requestFocus) {
                     if (requestFocus) {

@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.intake.IntakeMark
+import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.AppSection
 import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
@@ -204,7 +205,13 @@ internal fun IntakeDayScreen(
                                     onTakeAll = { onTakeAll(group) },
                                 )
                             }
-                            if (!view.future) AddAction(onAdd = onAdd)
+                            if (!view.future) {
+                                AddTextAction(
+                                    text = stringResource(Res.string.food_add),
+                                    onClick = onAdd,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
                 }
@@ -646,33 +653,3 @@ private fun RoundMarkButton(
     }
 }
 
-@Composable
-internal fun AddAction(onAdd: () -> Unit) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clickable(role = Role.Button, onClick = onAdd),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        BybbIcon(
-            icon = BybbIconKind.PLUS,
-            contentDescription = null,
-            size = 24.dp,
-            color = colors.primaryText,
-        )
-        Text(
-            text = stringResource(Res.string.food_add),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = colors.primaryText,
-        )
-    }
-}

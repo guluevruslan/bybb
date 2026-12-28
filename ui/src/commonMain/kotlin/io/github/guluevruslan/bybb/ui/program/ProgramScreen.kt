@@ -34,13 +34,12 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.color.fill
-import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.EditPill
 import io.github.guluevruslan.bybb.ui.components.ItemRow
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScheduleRow
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
-import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.add_exercise_first
@@ -132,9 +131,8 @@ fun ProgramScreen(
                                         onClick = { onItem(item.id) },
                                     )
                                 }
-                                TextAction(
+                                AddTextAction(
                                     text = stringResource(Res.string.exercise_or_activity),
-                                    icon = BybbIconKind.PLUS,
                                     onClick = onAddItem,
                                 )
                             }

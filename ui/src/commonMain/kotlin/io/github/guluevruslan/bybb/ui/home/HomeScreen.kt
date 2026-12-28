@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -53,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.color.figureColors as coreFigureColors
 import io.github.guluevruslan.bybb.core.color.fill
+import io.github.guluevruslan.bybb.ui.components.ActionTile
 import io.github.guluevruslan.bybb.ui.components.AppSection
 import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
@@ -435,15 +435,14 @@ private fun FirstLaunchRestoreButton(onRestore: () -> Unit, busy: Boolean) {
 private fun ProgramsHeader(onCreate: () -> Unit) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
-    FlowRow(
+    Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.Center,
-        itemVerticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = stringResource(Res.string.my_programs),
-            modifier = Modifier.padding(end = 8.dp),
+            modifier = Modifier.weight(1f),
             style = TextStyle(
                 fontFamily = typography.bodyFont,
                 fontWeight = FontWeight.W700,
@@ -452,31 +451,11 @@ private fun ProgramsHeader(onCreate: () -> Unit) {
             ),
             color = colors.text,
         )
-        Row(
-            modifier = Modifier
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .clickable(role = Role.Button, onClick = onCreate),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            BybbIcon(
-                icon = BybbIconKind.PLUS,
-                contentDescription = null,
-                size = 20.dp,
-                color = colors.primaryText,
-            )
-            Text(
-                text = stringResource(Res.string.new_program),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W700,
-                    fontSize = 16.sp,
-                    lineHeight = 21.6.sp,
-                ),
-                color = colors.primaryText,
-            )
-        }
+        ActionTile(
+            icon = BybbIconKind.PLUS,
+            description = stringResource(Res.string.new_program),
+            onClick = onCreate,
+        )
     }
 }
 

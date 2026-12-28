@@ -61,6 +61,7 @@ import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.data.FoodMode
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.common.launchWrite
+import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
@@ -77,7 +78,6 @@ import io.github.guluevruslan.bybb.ui.components.SecondaryButton
 import io.github.guluevruslan.bybb.ui.components.SheetOptionCard
 import io.github.guluevruslan.bybb.ui.components.SwitchGraphic
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
-import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.components.UnsavedChangesSheet
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_confirm
@@ -444,9 +444,8 @@ private fun FoodSetPlanScreen(
                             )
                         }
                     }
-                    TextAction(
+                    AddTextAction(
                         text = stringResource(Res.string.food_more_norm),
-                        icon = BybbIconKind.PLUS,
                         onClick = onAdd,
                     )
                 }
@@ -1799,17 +1798,14 @@ private fun FoodMealListEditorScreen(
                         viewport = { viewport },
                         onMoveItem = onMoveItem,
                         showNumbers = false,
-                        handleLeading = true,
                         rowMinHeight = 56.dp,
                         nameFontSize = 16.sp,
                         nameLineHeight = 21.6.sp,
                         editable = true,
                         onRename = onRename,
-                        removeIcon = BybbIconKind.MINUS,
                     )
-                    TextAction(
+                    AddTextAction(
                         text = view.addText,
-                        icon = BybbIconKind.PLUS,
                         onClick = onAdd,
                     )
                     NoteText(view.hint)

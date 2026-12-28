@@ -747,6 +747,14 @@ class FoodNormAppTest {
                 listOf("Завтрак", "Ужин", "Обед", "Перекус", "Полдник"),
                 h.fieldTexts("Название приёма пищи"),
             )
+            val trash = h.scene.nodeByDescription("Ужин: убрать")
+            val movedHandle = h.scene.nodeByDescription("Ужин: место 2 из 5")
+            assertTrue(
+                trash.boundsInRoot.right <= movedHandle.boundsInRoot.left + 1f &&
+                    kotlin.math.abs(trash.boundsInRoot.center.y - movedHandle.boundsInRoot.center.y) <= 1f,
+                "The trash is not before the right handle: " +
+                    "${trash.boundsInRoot}, ${movedHandle.boundsInRoot}",
+            )
             h.clickDesc("Ужин: убрать")
             h.waitUntil { h.fieldTexts("Название приёма пищи").size == 4 }
 

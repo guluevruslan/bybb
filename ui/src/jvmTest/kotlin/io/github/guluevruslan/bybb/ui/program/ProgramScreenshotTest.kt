@@ -341,7 +341,7 @@ class ProgramScreenshotTest {
         val addFired = mutableListOf<String>()
         val addScene = screenScene(ruState, addFired)
         try {
-            addScene.tap(44, 659, LightBybbColors.background.toArgb(), "Add exercise action")
+            addScene.tap(22, 650, LightBybbColors.field.toArgb(), "Add exercise action")
         } finally {
             addScene.scene.closeFrames()
         }

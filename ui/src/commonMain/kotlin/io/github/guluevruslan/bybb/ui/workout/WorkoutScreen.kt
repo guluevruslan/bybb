@@ -36,12 +36,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.EditPill
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
-import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -127,11 +127,10 @@ fun WorkoutScreen(
                                     WorkoutRowItem(row) { onRow(row.id) }
                                 }
                             }
-                            Spacer(Modifier.height(4.dp))
-                            TextAction(
+                            AddTextAction(
                                 text = stringResource(Res.string.exercise_or_activity),
-                                icon = BybbIconKind.PLUS,
                                 onClick = onAdd,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                         if (!pinButton) {

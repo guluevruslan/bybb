@@ -26,11 +26,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
+import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ReorderList
-import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.components.TextSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheetKind
@@ -149,10 +149,10 @@ fun EditWorkoutScreen(
                             onMoveItem = onMoveItem,
                         )
                     }
-                    TextAction(
+                    AddTextAction(
                         text = stringResource(Res.string.exercise_or_activity),
-                        icon = BybbIconKind.PLUS,
                         onClick = onAdd,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             },

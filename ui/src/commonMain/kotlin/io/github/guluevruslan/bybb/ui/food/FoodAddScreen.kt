@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
+import io.github.guluevruslan.bybb.ui.components.ActionTile
+import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
@@ -199,18 +200,20 @@ internal fun FoodAddScreen(
                                 ),
                                 color = colors.text,
                             )
-                            AddOwnProductAction(
+                            AddTextAction(
                                 text = view.addOwnText,
                                 onClick = onOwnProduct,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         } else if (view.results.isNotEmpty()) {
                             SectionTitle(view.resultsTitle)
                             for (row in view.results) {
                                 AddChoiceRow(row = row, onOpen = onRow, onToggle = onToggle)
                             }
-                            AddOwnProductAction(
+                            AddTextAction(
                                 text = view.addOwnText,
                                 onClick = onOwnProduct,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     } else {
@@ -451,27 +454,16 @@ private fun ActionButton(
     title: String,
     onClick: () -> Unit,
 ) {
-    val colors = BybbTheme.colors
     val description = stringResource(
         if (checked) Res.string.food_remove_item else Res.string.food_add_item,
         title,
     )
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (checked) colors.primaryFill else colors.field)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        BybbIcon(
-            icon = if (checked) BybbIconKind.CHECK else BybbIconKind.PLUS,
-            contentDescription = null,
-            size = 24.dp,
-            color = if (checked) Color.White else colors.text,
-        )
-    }
+    ActionTile(
+        icon = if (checked) BybbIconKind.CHECK else BybbIconKind.PLUS,
+        description = description,
+        onClick = onClick,
+        selected = checked,
+    )
 }
 
 @Composable

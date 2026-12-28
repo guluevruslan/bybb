@@ -144,6 +144,13 @@ class IntakeRemarksTest {
             assertTrue(time.boundsInRoot.right <= field.boundsInRoot.left, "Not in one row")
             val grid = field.boundsInRoot
             assertTrue(grid.left > 0f && grid.right < 360f, "Field off screen: $grid")
+            for (label in listOf("Доза в 08:00: меньше", "Доза в 08:00: больше")) {
+                val step = nodes.first { it.description() == label }
+                assertTrue(
+                    step.boundsInRoot.width >= 48f - 1f && step.boundsInRoot.height >= 48f - 1f,
+                    "$label is smaller than 48 dp: ${step.boundsInRoot}",
+                )
+            }
         } finally {
             scene.closeFrames()
         }

@@ -742,7 +742,7 @@ fun mealListView(
         mealEditDescription = if (ru) "Название приёма пищи" else "Meal name",
         rowFallback = if (ru) "Приём пищи" else "Meal",
         addText = if (ru) "Приём пищи" else "Meal",
-        hint = if (ru) "Порядок меняется за значок слева." else "Drag the handle on the left to reorder.",
+        hint = if (ru) "Порядок меняется за значок справа." else "Drag the handle on the right to reorder.",
         deleteText = if (editor.editId != null) {
             if (ru) "Удалить список" else "Delete list"
         } else {

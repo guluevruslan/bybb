@@ -210,32 +210,6 @@ internal fun NumberRow(
     }
 }
 
-@Composable
-private fun StepButton(
-    icon: BybbIconKind,
-    description: String,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    Box(
-        modifier = Modifier
-            .width(56.dp)
-            .height(52.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(colors.field)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        BybbIcon(
-            icon = icon,
-            contentDescription = null,
-            size = 24.dp,
-            color = colors.text,
-        )
-    }
-}
-
 /**
  * The step choice of an exercise or of the default settings: preset chips and
  * an optional own value field. [selectedGrams] is the selected preset when
