@@ -205,6 +205,35 @@ class IntakeAddAppTest {
             clock.settle(scene)
         }
 
+        fun scrollToDescription(description: String) {
+            scrollToNode { scene.nodes().firstOrNull { it.description() == description } }
+        }
+
+        fun scrollToText(text: String) {
+            scrollToNode { scene.nodes().firstOrNull { it.text() == text } }
+        }
+
+        private fun scrollToNode(find: () -> SemanticsNode?) {
+            repeat(40) {
+                val node = find()
+                if (
+                    node != null &&
+                    node.boundsInRoot.width > 0f &&
+                    node.boundsInRoot.height > 0f &&
+                    node.boundsInRoot.top >= 80f &&
+                    node.boundsInRoot.bottom <= 740f
+                ) {
+                    return
+                }
+                scene.sendPointerEvent(
+                    PointerEventType.Scroll,
+                    androidx.compose.ui.geometry.Offset(195f, 400f),
+                    scrollDelta = androidx.compose.ui.geometry.Offset(0f, 10f),
+                )
+                clock.render(scene)
+            }
+        }
+
         fun setText(description: String, text: String) {
             val node = scene.nodeByDescription(description)
             val result = node.config[SemanticsActions.SetText].action?.invoke(AnnotatedString(text))
@@ -670,7 +699,7 @@ class IntakeAddAppTest {
     }
 
     @Test
-    fun editorTimeSheetAddsChangesAndRemovesTimes(): Unit = withLocale(ru) {
+    fun editorTimeSheetAddsChangesAndTrashRemovesTimes(): Unit = withLocale(ru) {
         val h = Harness()
         try {
             h.openFromMenu()
@@ -712,12 +741,16 @@ class IntakeAddAppTest {
                 h.state.intake.editor?.times?.map { it.time }?.toSet(),
             )
 
-            // Remove one of two times from its TimeSheet.
+            // The TimeSheet has no removal; the trash of the row removes one of two times.
             h.clickText("15:00")
             h.waitUntil { h.state.intake.editorTimeId != null }
             h.settle()
-            assertTrue(h.scene.hasText("Удалить приём"))
-            h.clickText("Удалить приём")
+            assertFalse(h.scene.hasText("Удалить приём"))
+            assertFalse(h.scene.nodes().any { it.description().startsWith("Удалить приём") })
+            h.clickText("Готово")
+            h.waitUntil { h.state.intake.editorTimeId == null }
+            h.settle()
+            h.clickDescription("Удалить приём в 15:00")
             h.waitUntil { h.state.intake.editor?.times?.size == 1 }
             h.settle()
             assertNull(h.state.intake.editorTimeId)
@@ -725,6 +758,137 @@ class IntakeAddAppTest {
                 listOf(LocalTime(14, 0)),
                 h.state.intake.editor?.times?.map { it.time },
             )
+            assertFalse(h.scene.nodes().any { it.description().startsWith("Удалить приём") })
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun editorTrashRemovesTheMiddleIntakeAndKeepsTheOthers(): Unit = withLocale(ru) {
+        val h = Harness()
+        try {
+            h.openFromMenu()
+            h.waitForContent()
+            h.clickText("Добавить")
+            h.waitUntil { h.state.intake.page == IntakePage.ADD }
+            h.settle()
+            h.clickRowPrefix("Омега-3")
+            h.waitUntil { h.state.intake.page == IntakePage.EDITOR }
+            h.settle()
+
+            // One intake has no trash.
+            assertFalse(h.scene.nodes().any { it.description().startsWith("Удалить приём") })
+
+            // The first intake keeps its dose and gets food.
+            h.setText("Доза в 08:00", "2")
+            h.waitUntil { h.state.intake.editor?.times?.first()?.amount == "2" }
+            h.settle()
+            h.clickDescription("Еда, приём в 08:00, не важно")
+            h.waitUntil { h.state.intake.editorMealId != null }
+            h.settle()
+            h.clickText("До еды")
+            h.waitUntil { h.state.intake.editorMealId == null }
+            h.settle()
+
+            // The second intake at 14:00.
+            h.scrollToText("Ещё приём")
+            h.clickText("Ещё приём")
+            h.waitUntil { h.state.intake.editor?.times?.size == 2 }
+            h.settle()
+            h.setText("Доза в 14:00", "3")
+            h.waitUntil { h.state.intake.editor?.times?.last()?.amount == "3" }
+            h.settle()
+            h.scrollToDescription("Еда, приём в 14:00, до еды")
+            h.clickDescription("Еда, приём в 14:00, до еды")
+            h.waitUntil { h.state.intake.editorMealId != null }
+            h.settle()
+            h.clickText("После еды")
+            h.waitUntil { h.state.intake.editorMealId == null }
+            h.settle()
+
+            // The third intake at 20:00.
+            h.scrollToText("Ещё приём")
+            h.clickText("Ещё приём")
+            h.waitUntil { h.state.intake.editor?.times?.size == 3 }
+            h.settle()
+            h.setText("Доза в 20:00", "4")
+            h.waitUntil { h.state.intake.editor?.times?.last()?.amount == "4" }
+            h.settle()
+            h.scrollToDescription("Еда, приём в 20:00, после еды")
+            h.clickDescription("Еда, приём в 20:00, после еды")
+            h.waitUntil { h.state.intake.editorMealId != null }
+            h.settle()
+            h.clickText("Во время еды")
+            h.waitUntil { h.state.intake.editorMealId == null }
+            h.settle()
+
+            assertEquals(
+                listOf(
+                    DraftTime(1, LocalTime(8, 0), "2", MealRelation.BEFORE),
+                    DraftTime(2, LocalTime(14, 0), "3", MealRelation.AFTER),
+                    DraftTime(3, LocalTime(20, 0), "4", MealRelation.WITH),
+                ),
+                h.state.intake.editor?.times,
+            )
+            assertTrue(h.scene.hasText("08:00"))
+            assertTrue(h.scene.hasText("14:00"))
+            assertTrue(h.scene.hasText("20:00"))
+
+            // The sheet of the middle intake has no delete action.
+            h.scrollToText("14:00")
+            h.clickText("14:00")
+            h.waitUntil { h.state.intake.editorTimeId != null }
+            h.settle()
+            assertFalse(h.scene.hasText("Удалить приём"))
+            assertFalse(h.scene.nodes().any { it.description().startsWith("Удалить приём") })
+            h.clickText("Готово")
+            h.waitUntil { h.state.intake.editorTimeId == null }
+            h.settle()
+
+            // Its trash removes only the middle intake.
+            assertTrue(h.scene.nodes().any { it.description() == "Удалить приём в 08:00" })
+            assertTrue(h.scene.nodes().any { it.description() == "Удалить приём в 14:00" })
+            assertTrue(h.scene.nodes().any { it.description() == "Удалить приём в 20:00" })
+            h.scrollToDescription("Удалить приём в 14:00")
+            h.clickDescription("Удалить приём в 14:00")
+            h.waitUntil { h.state.intake.editor?.times?.size == 2 }
+            h.settle()
+            assertEquals(
+                listOf(
+                    DraftTime(1, LocalTime(8, 0), "2", MealRelation.BEFORE),
+                    DraftTime(3, LocalTime(20, 0), "4", MealRelation.WITH),
+                ),
+                h.state.intake.editor?.times,
+            )
+            assertFalse(h.scene.hasText("14:00"))
+            assertTrue(
+                h.scene.nodes().any { it.description() == "Еда, приём в 08:00, до еды" },
+            )
+            assertTrue(
+                h.scene.nodes().any { it.description() == "Еда, приём в 20:00, во время еды" },
+            )
+            assertEquals(
+                "2",
+                h.scene.nodeByDescription("Доза в 08:00")
+                    .config[SemanticsProperties.EditableText].text,
+            )
+            assertEquals(
+                "4",
+                h.scene.nodeByDescription("Доза в 20:00")
+                    .config[SemanticsProperties.EditableText].text,
+            )
+
+            // Removing another leaves one intake without a trash.
+            h.scrollToDescription("Удалить приём в 20:00")
+            h.clickDescription("Удалить приём в 20:00")
+            h.waitUntil { h.state.intake.editor?.times?.size == 1 }
+            h.settle()
+            assertEquals(
+                listOf(DraftTime(1, LocalTime(8, 0), "2", MealRelation.BEFORE)),
+                h.state.intake.editor?.times,
+            )
+            assertFalse(h.scene.nodes().any { it.description().startsWith("Удалить приём") })
         } finally {
             h.close()
         }
@@ -764,6 +928,7 @@ class IntakeAddAppTest {
             assertTrue(h.scene.hasText("Еда До еды"))
 
             // A new time copies the relation of the last one.
+            h.scrollToText("Ещё приём")
             h.clickText("Ещё приём")
             h.waitUntil { h.state.intake.editor?.times?.size == 2 }
             h.settle()
@@ -772,6 +937,7 @@ class IntakeAddAppTest {
                 h.state.intake.editor?.times?.map { it.meal },
             )
 
+            h.scrollToDescription("Еда, приём в 14:00, до еды")
             h.clickDescription("Еда, приём в 14:00, до еды")
             h.waitUntil { h.state.intake.editorMealId != null }
             h.settle()

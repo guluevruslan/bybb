@@ -828,7 +828,7 @@
     <string name="intake_add_time">Ещё приём</string>
     <string name="intake_time_title">Время</string>
     <string name="intake_time_exists">Это время уже есть</string>
-    <string name="intake_remove_time">Удалить приём</string>
+    <string name="intake_remove_at_time">Удалить приём в %1$s</string>
     <string name="intake_dose_at">Доза в %1$s</string>
     <string name="intake_food">Еда</string>
     <string name="intake_meal_any">Не важно</string>

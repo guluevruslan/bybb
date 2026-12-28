@@ -13,6 +13,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.screenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import java.util.Locale
 import kotlin.test.Test
@@ -342,6 +343,24 @@ class IntakeScreensTest {
         screens = addScreens,
     ) {
         AddContent(stateFactory = { editorState() })
+    }
+
+    @Test
+    fun intakeEditorNarrowBigFont() {
+        val screens = listOf(
+            Triple("intake-editor-320-big-font", 320, 640),
+            Triple("intake-editor-360-big-font", 360, 800),
+        )
+        for ((name, width, height) in screens) {
+            screenshot(
+                fileName = "$name.png",
+                width = width,
+                height = height,
+                fontScale = 1.5f,
+            ) {
+                AddContent(stateFactory = { editorState() })
+            }
+        }
     }
 
     @Test

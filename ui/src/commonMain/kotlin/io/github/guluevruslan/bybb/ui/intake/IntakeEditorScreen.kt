@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +45,7 @@ import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.AddTextAction
+import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.Chevron
 import io.github.guluevruslan.bybb.ui.components.DateSheet
@@ -75,7 +77,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.intake_meal_before
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_meal_row_description
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_meal_title
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_meal_with
-import io.github.guluevruslan.bybb.ui.generated.resources.intake_remove_time
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_remove_at_time
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_time_exists
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_time_title
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_times_a_day
@@ -310,9 +312,11 @@ internal fun IntakeEditorScreen(
                                     entry = entry,
                                     unit = draft.unit,
                                     language = language,
+                                    removable = sortedTimes.size > 1,
                                     onAmount = { text -> onAmount(entry.id, text) },
                                     onOpenTime = { onOpenTime(entry.id) },
                                     onOpenMeal = { onOpenMeal(entry.id) },
+                                    onRemove = { onRemoveTime(entry.id) },
                                 )
                             }
                         }
@@ -439,12 +443,6 @@ internal fun IntakeEditorScreen(
                     kind = TimeSheetKind.CLOCK,
                     onCancel = onCloseTime,
                     onDone = onSetTime,
-                    onClear = if (draft.times.size >= 2) {
-                        { onRemoveTime(openTime.id) }
-                    } else {
-                        null
-                    },
-                    clearText = stringResource(Res.string.intake_remove_time),
                     errorText = if (timeError) stringResource(Res.string.intake_time_exists) else null,
                 )
             }
@@ -542,9 +540,11 @@ private fun TimeRow(
     entry: DraftTime,
     unit: DoseUnit,
     language: String,
+    removable: Boolean,
     onAmount: (String) -> Unit,
     onOpenTime: () -> Unit,
     onOpenMeal: () -> Unit,
+    onRemove: () -> Unit,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -554,6 +554,7 @@ private fun TimeRow(
     val doseLabel = stringResource(Res.string.intake_dose_at, timeText)
     val lessLabel = stringResource(Res.string.body_step_less, doseLabel)
     val moreLabel = stringResource(Res.string.body_step_more, doseLabel)
+    val removeLabel = stringResource(Res.string.intake_remove_at_time, timeText)
     val suffix = doseUnitSuffix(unit)
     val timeStyle = TextStyle(
         fontFamily = typography.bodyFont,
@@ -572,78 +573,101 @@ private fun TimeRow(
             ).size.width.toDp()
         }
     }
-    Column(modifier = Modifier.fillMaxWidth()) {
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val stepperWidth = smallStepperControlsWidth(suffix, fontScale)
-        val stacked = maxWidth < timeWidth + stepperWidth + 12.dp
-        val timeButton: @Composable (Modifier) -> Unit = { modifier ->
-            Box(
-                modifier = modifier
-                    .heightIn(min = 48.dp)
-                    .clickable(role = Role.Button, onClick = onOpenTime),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Text(
-                    text = timeText,
-                    style = timeStyle,
-                    color = colors.text,
-                )
-            }
+    val timeButton: @Composable (Modifier) -> Unit = { modifier ->
+        Box(
+            modifier = modifier
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClick = onOpenTime),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                text = timeText,
+                style = timeStyle,
+                color = colors.text,
+            )
         }
-        if (stacked) {
+    }
+    val doseStepper: @Composable (Modifier, Boolean) -> Unit = { modifier, stretch ->
+        NumberStepper(
+            value = entry.amount,
+            onValueChange = onAmount,
+            lessDescription = lessLabel,
+            moreDescription = moreLabel,
+            inputDescription = doseLabel,
+            onLess = { onAmount(stepIntakeAmount(entry.amount, unit, -1, language)) },
+            onMore = { onAmount(stepIntakeAmount(entry.amount, unit, 1, language)) },
+            suffix = suffix,
+            modifier = modifier,
+            matchWidth = false,
+            stretch = stretch,
+            onCard = true,
+        )
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (removable) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                timeButton(Modifier.fillMaxWidth())
-                NumberStepper(
-                    value = entry.amount,
-                    onValueChange = onAmount,
-                    lessDescription = lessLabel,
-                    moreDescription = moreLabel,
-                    inputDescription = doseLabel,
-                    onLess = { onAmount(stepIntakeAmount(entry.amount, unit, -1, language)) },
-                    onMore = { onAmount(stepIntakeAmount(entry.amount, unit, 1, language)) },
-                    suffix = suffix,
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    matchWidth = false,
-                    stretch = true,
-                    onCard = true,
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    timeButton(Modifier.weight(1f))
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clickable(role = Role.Button, onClick = onRemove)
+                            .semantics { contentDescription = removeLabel },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BybbIcon(
+                            icon = BybbIconKind.BIN,
+                            contentDescription = null,
+                            size = 24.dp,
+                            color = colors.destructiveText,
+                        )
+                    }
+                }
+                doseStepper(Modifier.fillMaxWidth(), true)
             }
         } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                timeButton(Modifier.weight(1f))
-                NumberStepper(
-                    value = entry.amount,
-                    onValueChange = onAmount,
-                    lessDescription = lessLabel,
-                    moreDescription = moreLabel,
-                    inputDescription = doseLabel,
-                    onLess = { onAmount(stepIntakeAmount(entry.amount, unit, -1, language)) },
-                    onMore = { onAmount(stepIntakeAmount(entry.amount, unit, 1, language)) },
-                    suffix = suffix,
-                    modifier = Modifier,
-                    matchWidth = false,
-                    onCard = true,
-                )
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val stepperWidth = smallStepperControlsWidth(suffix, fontScale)
+                val stacked = maxWidth < timeWidth + stepperWidth + 12.dp
+                if (stacked) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        timeButton(Modifier.fillMaxWidth())
+                        doseStepper(Modifier.fillMaxWidth(), true)
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        timeButton(Modifier.weight(1f))
+                        doseStepper(Modifier, false)
+                    }
+                }
             }
         }
-    }
-    MealRow(
-        meal = entry.meal,
-        timeText = timeText,
-        language = language,
-        onClick = onOpenMeal,
-    )
+        MealRow(
+            meal = entry.meal,
+            timeText = timeText,
+            language = language,
+            onClick = onOpenMeal,
+        )
     }
 }
 
