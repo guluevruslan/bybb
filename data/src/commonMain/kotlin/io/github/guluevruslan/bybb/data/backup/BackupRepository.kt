@@ -6,6 +6,7 @@ import androidx.room3.useReaderConnection
 import androidx.room3.useWriterConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.guluevruslan.bybb.data.BybbDatabase
+import io.github.guluevruslan.bybb.data.readDatabaseVersion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -114,7 +115,8 @@ class BackupRepository(
         var keep = false
         try {
             files.write(path, decoded.payload)
-            val snapshotVersion = readSnapshotVersion(path) ?: return BackupOpen.Damaged
+            val snapshotVersion = readDatabaseVersion(path, checkIntegrity = true)
+                ?: return BackupOpen.Damaged
             if (snapshotVersion < 1L) return BackupOpen.Damaged
             if (snapshotVersion > currentDatabaseVersion()) return BackupOpen.TooNew
             val snapshotDb = try {
@@ -256,37 +258,6 @@ class BackupRepository(
             val keep = activeHandles.toSet()
             for (path in files.list()) {
                 if (path !in keep) files.delete(path)
-            }
-        }
-    }
-
-    private fun readSnapshotVersion(path: String): Long? {
-        val connection = try {
-            BundledSQLiteDriver().open(path)
-        } catch (_: Exception) {
-            return null
-        }
-        try {
-            val check = connection.prepare("PRAGMA integrity_check")
-            try {
-                if (!check.step() || check.getText(0) != "ok") return null
-                if (check.step()) return null
-            } finally {
-                check.close()
-            }
-            val statement = connection.prepare("PRAGMA user_version")
-            try {
-                return if (statement.step()) statement.getLong(0) else null
-            } finally {
-                statement.close()
-            }
-        } catch (_: Exception) {
-            return null
-        } finally {
-            try {
-                connection.close()
-            } catch (_: Exception) {
-                // Nothing else to release.
             }
         }
     }

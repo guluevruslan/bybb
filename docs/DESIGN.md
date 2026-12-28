@@ -138,6 +138,15 @@ mailbox made by the user, never a personal one.
 **Reminders** (user, 26 December 2026). At the time of an intake a notification comes with "Taken", "In 30 minutes" and "Skip".
 - Mode: once (the default for everything) or repeated until marked, every 30 minutes, every hour or an own interval in steps of 15 minutes,
   at least 15. "Taken", "Skip" or the next intake stops the repeats. Every item can override the mode of the settings.
+- **In advance** (user, 28 December 2026): every supplement has one choice for all its intakes, to remind at the time of the intake or
+  in advance by X minutes (1..1440). An advance reminder comes X minutes before the planned time; the repeats count from that first moment
+  and stop before the first moment of the next intake of the item and 24 hours after the first moment. The first moment always comes,
+  even at night. A notification that fires before the intake time starts with that time, "В 09:00: " / "At 09:00: " (once at the
+  beginning when the slot has several supplements); if the intake day is the next day, "Завтра в 09:00: " / "Tomorrow at 09:00: ";
+  at or after the time the text stays as before. The screen for the choice comes later.
+  A course notice (the last day, or the first day after a break) fires together with the first moment of the first intake of that day,
+  keeps that intake day even when the reminder fires the day before, and says "Завтра последний приём" / "The last intake is tomorrow"
+  or "Перерыв закончился, завтра снова приём" / "The break is over, intakes start again tomorrow" when it fires on the day before.
 - At night, 23:00 to 08:00, repeats are silent unless the person chooses otherwise for the item. The reminder at the planned time itself comes.
 - The lock screen shows "Time to take" without a name by default; an item can be set to show its name.
 - The relation to food (any time, before, with, after food) belongs to each intake time, not to the whole item, and is chosen inside

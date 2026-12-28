@@ -38,7 +38,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
         IntakePauseEntity::class,
         IntakeRecordEntity::class,
     ],
-    version = 1,
+    version = DATABASE_VERSION,
     exportSchema = true,
 )
 @ConstructedBy(BybbDatabaseConstructor::class)
@@ -70,3 +70,4 @@ expect object BybbDatabaseConstructor : RoomDatabaseConstructor<BybbDatabase> {
 /** Applies the settings shared by every live and backup database builder. */
 fun RoomDatabase.Builder<BybbDatabase>.configured(): RoomDatabase.Builder<BybbDatabase> =
     setDriver(BundledSQLiteDriver())
+        .addMigrations(Migration1To2)

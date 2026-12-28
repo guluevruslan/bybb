@@ -18,6 +18,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
+import io.github.guluevruslan.bybb.core.intake.validRemindBeforeMinutes
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -53,6 +54,7 @@ data class IntakeItemEntity(
     @ColumnInfo(name = "remind_mode") val remindMode: String? = null,
     @ColumnInfo(name = "night_repeats") val nightRepeats: Boolean,
     @ColumnInfo(name = "show_name") val showName: Boolean,
+    @ColumnInfo(name = "remind_before_minutes") val remindBeforeMinutes: Int? = null,
 )
 
 /** A plan of an item from [fromDay] on. */
@@ -336,6 +338,7 @@ internal fun IntakeItemEntity.toReminder(): IntakeReminder? {
         mode = mode,
         nightRepeats = nightRepeats,
         showName = showName,
+        beforeMinutes = validRemindBeforeMinutes(remindBeforeMinutes),
     )
 }
 

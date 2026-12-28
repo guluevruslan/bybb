@@ -647,6 +647,45 @@ internal object GoldenData {
         )
     }
 
+    /**
+     * The data of version 1 plus items with the advance reminder lead time null, 15
+     * and 1440 minutes.
+     */
+    suspend fun insertGoldenV2(db: BybbDatabase) {
+        insertGolden(db)
+        val intake = IntakeRepository(db, zone = { ZONE })
+        val items = listOf(
+            Triple("in:g4", "Evening zinc", null),
+            Triple("in:g5", "Morning iron", 15),
+            Triple("in:g6", "Night calcium", 1440),
+        )
+        for ((id, name, beforeMinutes) in items) {
+            intake.saveItem(
+                IntakeItem(
+                    id = id,
+                    name = name,
+                    unit = DoseUnit.TABLET,
+                    plans = listOf(
+                        IntakePlan(
+                            from = DAY_1,
+                            start = DAY_1,
+                            repeat = IntakeRepeat.EveryDay,
+                            end = CourseEnd.Never,
+                            times = listOf(IntakeTime(LocalTime(9, 0), 1000, MealRelation.ANY)),
+                        ),
+                    ),
+                    reminder = IntakeReminder(
+                        on = true,
+                        mode = ReminderMode.Once,
+                        nightRepeats = false,
+                        showName = false,
+                        beforeMinutes = beforeMinutes,
+                    ),
+                ),
+            )
+        }
+    }
+
     /** Different rows of a live database before a golden backup is restored into it. */
     suspend fun insertLiveFiller(db: BybbDatabase) {
         val ids = Ids("live")

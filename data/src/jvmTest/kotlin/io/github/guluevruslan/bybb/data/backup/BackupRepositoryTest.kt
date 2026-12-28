@@ -27,7 +27,7 @@ import io.github.guluevruslan.bybb.data.ProgramRepository
 import io.github.guluevruslan.bybb.data.SettingRepository
 import io.github.guluevruslan.bybb.data.WorkoutRepository
 import io.github.guluevruslan.bybb.data.collectInBackground
-import io.github.guluevruslan.bybb.data.openDatabaseFile
+import io.github.guluevruslan.bybb.data.openSnapshotFile
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -82,7 +82,7 @@ class BackupRepositoryTest {
         crypto = crypto,
         files = files,
         now = { now },
-        openSnapshot = ::openDatabaseFile,
+        openSnapshot = ::openSnapshotFile,
         iterations = BackupFormat.MIN_ITERATIONS,
         dispatcher = dispatcher,
     )
@@ -214,9 +214,9 @@ class BackupRepositoryTest {
             )
             conn.exec(
                 "INSERT INTO intake_item (id, name, unit, finished_from_day, position, remind, " +
-                    "remind_every_minutes, remind_mode, night_repeats, show_name) " +
+                    "remind_every_minutes, remind_mode, night_repeats, show_name, remind_before_minutes) " +
                     "VALUES ('in1', 'Backup Supplement', 'TABLET', NULL, 0, 1, " +
-                    "480, 'REPEAT', 0, 1)",
+                    "480, 'REPEAT', 0, 1, 30)",
             )
             conn.exec(
                 "INSERT INTO intake_plan (item_id, from_day, start_day, repeat_kind, weekdays, " +
@@ -707,7 +707,7 @@ class BackupRepositoryTest {
                 BackupFormat.decode(plain, null, crypto),
             )
             val newerPayload = decoded.payload.copyOf()
-            newerPayload.writeInt(60, 2)
+            newerPayload.writeInt(60, 3)
             val newerSnapshot = BackupFormat.encode(now, newerPayload, null, crypto)
             assertEquals(BackupOpen.TooNew, repo.open(newerSnapshot, null))
             assertEquals(before, dumpAllTables(db))

@@ -13,6 +13,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeStatus
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.SlotReminder
 import io.github.guluevruslan.bybb.core.intake.courseNoticesDue
+import io.github.guluevruslan.bybb.core.intake.firstReminderMoment
 import io.github.guluevruslan.bybb.core.intake.intakeDay
 import io.github.guluevruslan.bybb.core.intake.intakeRemindersDue
 import kotlin.time.Duration.Companion.hours
@@ -24,11 +25,15 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 
 /** Which title a slot notification shows. */
 enum class IntakeSlotTitle { NORMAL, LATE }
+
+/** Whether a reminder fires before the intake time, and on which day its prefix is shown. */
+enum class IntakeBeforeTime { NONE, TODAY, TOMORROW }
 
 /** The inputs of one line of a slot notification text. */
 data class IntakeLineText(
@@ -47,6 +52,7 @@ data class IntakeSlotNotification(
     val lines: List<IntakeLineText>,
     val showNames: Boolean,
     val takeAll: Boolean,
+    val beforeTime: IntakeBeforeTime = IntakeBeforeTime.NONE,
 )
 
 /** A slot notification on screen and the ids of the items it shows. */
@@ -61,12 +67,13 @@ data class IntakeRefresh(
 /** Which course notice a notification shows. */
 enum class IntakeCourseTitle { LAST_DAY, RESUMES }
 
-/** The inputs of a course notification. */
+/** The inputs of a course notification. [day] is the intake day of the notice. */
 data class IntakeCourseNotification(
     val itemId: String,
     val itemName: String,
     val kind: IntakeCourseTitle,
     val day: LocalDate,
+    val tomorrow: Boolean = false,
 )
 
 /**
@@ -107,7 +114,9 @@ object IntakeNotificationPlanner {
             if (dueLines.isEmpty()) return@mapNotNull null
             val lines = slotUnmarkedLines(reminder.slot, items, records, today)
                 .filter { line ->
-                    line.item.reminder.on && (known == null || unchanged(known, line.item))
+                    line.item.reminder.on &&
+                        (known == null || unchanged(known, line.item)) &&
+                        line.item.firstReminderMoment(reminder.slot, zone) <= now
                 }
             if (lines.isEmpty()) null else reminder.copy(lines = lines)
         }
@@ -135,6 +144,12 @@ object IntakeNotificationPlanner {
         val planned = LocalDateTime(reminder.slot.day, reminder.slot.time).toInstant(zone)
         val title = if (now >= planned + lateAfter) IntakeSlotTitle.LATE else IntakeSlotTitle.NORMAL
         val lines = reminder.lines.map { line -> lineText(line, language) }
+        val tomorrow = now.toLocalDateTime(zone).date.plus(DatePeriod(days = 1))
+        val beforeTime = when {
+            now >= planned -> IntakeBeforeTime.NONE
+            reminder.slot.day == tomorrow -> IntakeBeforeTime.TOMORROW
+            else -> IntakeBeforeTime.TODAY
+        }
         return IntakeSlotNotification(
             slot = reminder.slot,
             title = title,
@@ -142,6 +157,7 @@ object IntakeNotificationPlanner {
             showNames = reminder.lines.isNotEmpty() &&
                 reminder.lines.all { line -> line.item.reminder.showName },
             takeAll = lines.size > 1,
+            beforeTime = beforeTime,
         )
     }
 
@@ -168,7 +184,10 @@ object IntakeNotificationPlanner {
         for (entry in shown) {
             val slot = entry.slot
             val lines = slotUnmarkedLines(slot, items, records, today)
-                .filter { line -> line.item.reminder.on }
+                .filter { line ->
+                    line.item.reminder.on &&
+                        line.item.firstReminderMoment(slot, zone) <= now
+                }
             if (lines.isEmpty()) {
                 cancel.add(slot)
             } else {
@@ -207,7 +226,9 @@ object IntakeNotificationPlanner {
     ): List<IntakeCourseNotification> {
         if (checkedAt == null) return emptyList()
         val after = maxOf(checkedAt, now - maxWindow)
-        return courseNoticesDue(items, settings, after, now, zone).mapNotNull { (at, notice) ->
+        val tomorrow = now.toLocalDateTime(zone).date.plus(DatePeriod(days = 1))
+        return courseNoticesDue(items, settings, after, now, zone).mapNotNull { due ->
+            val notice = due.notice
             if (known != null && !unchanged(known, notice.item)) return@mapNotNull null
             val kind = when (notice) {
                 is CourseNotice.LastDay -> IntakeCourseTitle.LAST_DAY
@@ -217,7 +238,8 @@ object IntakeNotificationPlanner {
                 itemId = notice.item.id,
                 itemName = notice.item.name,
                 kind = kind,
-                day = at.toLocalDateTime(zone).date,
+                day = due.day,
+                tomorrow = due.day == tomorrow,
             )
         }
     }

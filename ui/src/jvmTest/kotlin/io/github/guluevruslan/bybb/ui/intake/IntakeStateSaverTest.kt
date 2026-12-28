@@ -45,6 +45,7 @@ class IntakeStateSaverTest {
             nightRepeats = true,
             showName = true,
         ),
+        beforeMinutes: Int? = null,
     ): IntakeDraft {
         val base = IntakeDraft(
             itemId = itemId,
@@ -59,7 +60,7 @@ class IntakeStateSaverTest {
             repeat = repeat,
             start = start,
             end = end,
-            reminder = reminder,
+            reminder = reminder.copy(beforeMinutes = beforeMinutes),
         )
         return base.copy(
             initial = base.copy(initial = null),
@@ -201,6 +202,12 @@ class IntakeStateSaverTest {
                 repeat = IntakeRepeat.EveryDays(3),
                 reminder = IntakeReminder(on = true, mode = ReminderMode.Repeat(720)),
             ),
+        ),
+        editorState(
+            draft = editedDraft(beforeMinutes = 15),
+        ),
+        editorState(
+            draft = editedDraft(beforeMinutes = 1440),
         ),
         sheetState(takenAt = LocalTime(9, 45), timeOpen = true),
         sheetState(takenAt = null, timeOpen = false),

@@ -51,6 +51,7 @@ class IntakeRepository(
             remindMode = reminder.modeName(),
             nightRepeats = reminder.nightRepeats,
             showName = reminder.showName,
+            remindBeforeMinutes = reminder.beforeMinutes,
         )
         val plans = item.plans.map { it.toEntity(id) }
         val times = item.plans.flatMap { it.toTimeEntities(id) }

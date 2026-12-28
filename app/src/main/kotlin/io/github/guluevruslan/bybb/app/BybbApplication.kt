@@ -20,7 +20,7 @@ import io.github.guluevruslan.bybb.data.backup.BackupRepository
 import io.github.guluevruslan.bybb.data.backup.JcaBackupCrypto
 import io.github.guluevruslan.bybb.data.backup.JcaBackupFiles
 import io.github.guluevruslan.bybb.data.openDatabase
-import io.github.guluevruslan.bybb.data.openDatabaseFile
+import io.github.guluevruslan.bybb.data.openSnapshotFile
 import io.github.guluevruslan.bybb.data.retry.retryOnFailure
 import io.github.guluevruslan.bybb.ui.backup.BackupOrphan
 import io.github.guluevruslan.bybb.ui.food.trainingDaysRule
@@ -80,7 +80,7 @@ class BybbApplication : Application() {
             crypto = JcaBackupCrypto(),
             files = JcaBackupFiles(File(cacheDir, "backup")),
             now = { Clock.System.now().toEpochMilliseconds() },
-            openSnapshot = { path -> openDatabaseFile(this, path) },
+            openSnapshot = { path -> openSnapshotFile(this, path) },
             dispatcher = Dispatchers.IO,
         )
     }

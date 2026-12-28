@@ -1,6 +1,6 @@
 # Database
 
-Room database `BybbDatabase`, version 1 (the first public version, released and frozen; the released schema and golden files are kept, see "Rules for changes").
+Room database `BybbDatabase`, version 2 (version 1 was the first public version, released and frozen; the released schema and golden files are kept, see "Rules for changes").
 
 Units used below: **epoch day** = days since 1970-01-01 (`LocalDate.toEpochDays()`),
 **epoch ms** = milliseconds since 1970-01-01T00:00:00Z,
@@ -46,7 +46,7 @@ Units used below: **epoch day** = days since 1970-01-01 (`LocalDate.toEpochDays(
 
 ## Intake
 
-- **intake_item** — supplement or vitamin. `id` (TEXT PK), `name` (TEXT), `unit` (TEXT `DoseUnit`: `CAPSULE`, `TABLET`, `MG`, `G`, `ML`, `DROP`, `IU`), `finished_from_day` (epoch day of the first day without an intake or null), `position` (INTEGER order), `remind` (bool), `remind_every_minutes` (INTEGER minutes between repeats or null), `remind_mode` (TEXT `ONCE`, `REPEAT`, or null = settings mode), `night_repeats` (bool), `show_name` (bool).
+- **intake_item** — supplement or vitamin. `id` (TEXT PK), `name` (TEXT), `unit` (TEXT `DoseUnit`: `CAPSULE`, `TABLET`, `MG`, `G`, `ML`, `DROP`, `IU`), `finished_from_day` (epoch day of the first day without an intake or null), `position` (INTEGER order), `remind` (bool), `remind_every_minutes` (INTEGER minutes between repeats or null), `remind_mode` (TEXT `ONCE`, `REPEAT`, or null = settings mode), `night_repeats` (bool), `show_name` (bool), `remind_before_minutes` (INTEGER minutes before the intake for an advance reminder, null = at the time of the intake; allowed 1..1440, another stored value reads as null and is not deleted or rewritten by reading). Added in version 2 by `ALTER TABLE intake_item ADD COLUMN remind_before_minutes INTEGER` followed by `PRAGMA foreign_key_check`.
 - **intake_plan** — plan of an item from a day, PK (`item_id`, `from_day`), FK `item_id` -> `intake_item.id` CASCADE. `from_day`, `start_day` (epoch day), `repeat_kind` (TEXT `EVERY_DAY`, `WEEKDAYS`, `EVERY_DAYS`, `BREAKS`), `weekdays` (INTEGER weekday mask for `WEEKDAYS`), `every_days` (INTEGER N for `EVERY_DAYS`, null otherwise), `breaks_on`, `breaks_off` (INTEGER on and off counts for `BREAKS`, null otherwise), `repeat_unit` (TEXT `PeriodUnit`: `DAY`, `WEEK`, `MONTH`, for `BREAKS`), `end_kind` (TEXT `NEVER`, `LENGTH`, `UNTIL`), `end_count` (INTEGER length count or null), `end_unit` (TEXT `PeriodUnit` or null), `end_day` (epoch day for `UNTIL` or null).
 - **intake_time** — planned time of a plan, PK (`item_id`, `from_day`, `time_minutes`), FK (`item_id`, `from_day`) -> `intake_plan` CASCADE. `time_minutes` (minutes of a day), `amount_milli` (thousandths of the item unit), `meal` (TEXT `MealRelation`: `ANY`, `BEFORE`, `WITH`, `AFTER`; an unknown value reads as `ANY`).
 - **intake_pause** — pause of an item, PK (`item_id`, `from_day`), FK `item_id` -> `intake_item.id` CASCADE. `from_day` (epoch day first paused day), `to_day` (epoch day last paused day, null while paused).
@@ -57,7 +57,7 @@ Units used below: **epoch day** = days since 1970-01-01 (`LocalDate.toEpochDays(
 - Protein, fat and carbs: tenths of a gram per 100 g in `food_product`, `food_dish_part` and `food_entry` (`*_dg` with `kcal_tenths` set); totals in tenths of a gram in `food_entry` (`total_*_dg`); whole grams in `food_norm` (`protein_g`, `fat_g`, `carbs_g`) and `food_day` (`saved_*_g`). `*_tenths` (kcal) is tenths of a kcal everywhere in food.
 - `*_dg` columns (`amount_dg`, `unit_amount_dg`, `total_weight_dg`, `protein_dg`, `fat_dg`, `carbs_dg`, `total_protein_dg`, `total_fat_dg`, `total_carbs_dg`) are tenths of a gram in food tables; `intake_time.amount_milli` and `intake_record.amount_milli` are thousandths of the unit.
 - `program_weekday.weekday` is a weekday 1..7 and `program_month_day.month_day` is a day of a month 1..31; `program_skip.day`, `body_record.day`, `food_entry.day`, `food_day.day`, `food_norm_date.day` and `intake_record.day` are epoch days.
-- `intake_record.time_minutes`, `intake_time.time_minutes`, `program.start_minutes`, `program_weekday.start_minutes`, `program.reminder_at_minutes` are minutes of a day; `intake_item.remind_every_minutes` and `program.reminder_before_minutes` are durations in minutes.
+- `intake_record.time_minutes`, `intake_time.time_minutes`, `program.start_minutes`, `program_weekday.start_minutes`, `program.reminder_at_minutes` are minutes of a day; `intake_item.remind_every_minutes`, `intake_item.remind_before_minutes` and `program.reminder_before_minutes` are durations in minutes.
 
 ## Rules for changes
 
@@ -68,7 +68,7 @@ Units used below: **epoch day** = days since 1970-01-01 (`LocalDate.toEpochDays(
 - Stored names are never renamed or removed.
 - Reading never throws on an unknown value and never deletes it.
 - A migration is plain SQL without calls of app code; it is tested from every released version with values, not only the schema, and ends with `PRAGMA foreign_key_check`.
-- The database file is copied before a migration.
+- The database file is copied before a migration: before Room opens an existing file whose `PRAGMA user_version` is lower than the current version, the file and its `-wal` (if present) are copied next to it as `bybb-before-v<new version>.db` (the main file and `-wal` under temporary names first, then renamed; an older copy is replaced only after the copy succeeded). The version is read from the SQLite file header first (4 bytes, big endian, offset 60) through the file interface of the backup code; when it is already the current version or higher, nothing is copied and SQLite is not opened. Only when the header shows a lower version and a `-wal` exists is the version checked through a probe copy, so opening SQLite never checkpoints the live `-wal`. A failed copy stops the open and the migration with a clear error. A new database, a database of the current version and backup snapshots get no copy.
 - No destructive fallback.
 - The version of the backup container changes only with the container; readers of all old versions stay; newer files are "too new", never "damaged".
 - Each release that raises the version adds a golden folder `data/src/jvmTest/resources/golden/v<version>`.
