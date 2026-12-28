@@ -1091,6 +1091,14 @@ class IntakeAppTest {
             h.settle()
             h.waitUntil { h.scene.nodes().any { it.description() == "19 декабря, принято 1 из 1" } }
 
+            h.clickDescription("Следующий месяц")
+            h.waitUntil { h.state.intake.itemMonth == YearMonth(2027, 1) }
+            h.settle()
+            h.clickDescription("Предыдущий месяц")
+            h.waitUntil { h.state.intake.itemMonth == null }
+            h.settle()
+            h.waitUntil { h.scene.nodes().any { it.description() == "19 декабря, принято 1 из 1" } }
+
             h.clickDescription("19 декабря, принято 1 из 1")
             h.waitUntil { h.state.intake.page == IntakePage.DAY }
             h.waitUntil { h.state.intake.day(today) == day }

@@ -56,7 +56,7 @@ import io.github.guluevruslan.bybb.core.food.PeriodKind
 import io.github.guluevruslan.bybb.core.food.period
 import io.github.guluevruslan.bybb.data.FoodDaySum
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
-import io.github.guluevruslan.bybb.ui.components.CardAction
+import io.github.guluevruslan.bybb.ui.components.CalendarDayTitle
 import io.github.guluevruslan.bybb.ui.components.MonthArrow
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SegmentedSwitch
@@ -106,9 +106,16 @@ internal fun OpenDayCard(
     modifier: Modifier = Modifier,
     corner: Dp = 16.dp,
     lines: List<String> = emptyList(),
+    value: String = "",
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
+    val lineStyle = TextStyle(
+        fontFamily = typography.bodyFont,
+        fontWeight = FontWeight.W400,
+        fontSize = 14.sp,
+        lineHeight = 19.sp,
+    )
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -118,25 +125,22 @@ internal fun OpenDayCard(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = title,
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W600,
-                    fontSize = 16.sp,
-                    lineHeight = 21.6.sp,
-                ),
-                color = colors.text,
+            CalendarDayTitle(
+                title = title,
+                openText = openText,
+                onOpen = if (canOpen) onOpen else null,
             )
+            if (value.isNotEmpty()) {
+                Text(
+                    text = value,
+                    style = lineStyle,
+                    color = colors.secondaryText,
+                )
+            }
             if (subtitle.isNotEmpty()) {
                 Text(
                     text = subtitle,
-                    style = TextStyle(
-                        fontFamily = typography.bodyFont,
-                        fontWeight = FontWeight.W400,
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                    ),
+                    style = lineStyle,
                     color = colors.secondaryText,
                 )
             }
@@ -152,9 +156,6 @@ internal fun OpenDayCard(
                 ),
                 color = colors.secondaryText,
             )
-        }
-        if (canOpen) {
-            CardAction(text = openText, onClick = onOpen)
         }
     }
 }
@@ -409,6 +410,7 @@ internal fun FoodStatsHost(
                                         state.openDiaryFromStats(selected.day, today)
                                     }
                                 },
+                                value = selected.value,
                             )
                         }
                         view.counts?.let { counts ->

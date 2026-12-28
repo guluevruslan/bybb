@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.CalendarHeader
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SecondaryButton
@@ -59,8 +60,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_pause
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_resume
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_take_again
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_legend_planned
-import io.github.guluevruslan.bybb.ui.generated.resources.month_next
-import io.github.guluevruslan.bybb.ui.generated.resources.month_previous
 import io.github.guluevruslan.bybb.ui.generated.resources.time_sheet_cancel
 import io.github.guluevruslan.bybb.ui.generated.resources.weekdays_short
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -73,8 +72,6 @@ internal val MonthGreenLight = Color(0xFFC0E5CF)
 internal val MonthGreenDark = Color(0xFF1D4A37)
 internal val MonthOrangeLight = Color(0xFFFFD2B0)
 internal val MonthOrangeDark = Color(0xFF5E3A1E)
-private val DisabledArrowLight = Color(0xFFB4B5B8)
-private val DisabledArrowDark = Color(0xFF74767C)
 internal val MonthCellMinHeight = 48.dp
 
 @Composable
@@ -100,10 +97,7 @@ internal fun IntakeItemScreen(
     val scroll = rememberScrollState()
     val editLabel = stringResource(Res.string.edit)
     val weeks = stringArrayResource(Res.array.weekdays_short)
-    val prevLabel = stringResource(Res.string.month_previous)
-    val nextLabel = stringResource(Res.string.month_next)
     val dark = colors.background == DarkBybbColors.background
-    val arrowDisabled = if (dark) DisabledArrowDark else DisabledArrowLight
     val takenLegend = stringResource(Res.string.intake_item_legend_taken)
     val missedLegend = stringResource(Res.string.intake_item_legend_missed)
 
@@ -178,9 +172,6 @@ internal fun IntakeItemScreen(
                     MonthCard(
                         view = view.month,
                         weeks = weeks,
-                        prevLabel = prevLabel,
-                        nextLabel = nextLabel,
-                        arrowDisabled = arrowDisabled,
                         dark = dark,
                         takenLegend = takenLegend,
                         missedLegend = missedLegend,
@@ -280,9 +271,6 @@ private fun ItemCard(card: IntakeItemCardView) {
 private fun MonthCard(
     view: IntakeMonthView,
     weeks: List<String>,
-    prevLabel: String,
-    nextLabel: String,
-    arrowDisabled: Color,
     dark: Boolean,
     takenLegend: String,
     missedLegend: String,
@@ -300,37 +288,11 @@ private fun MonthCard(
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MonthArrow(
-                icon = BybbIconKind.BACK,
-                description = prevLabel,
-                enabled = view.canPrevious,
-                disabledColor = arrowDisabled,
-                onClick = onPreviousMonth,
-            )
-            Text(
-                text = view.title,
-                modifier = Modifier.weight(1f),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W700,
-                    fontSize = 16.sp,
-                    lineHeight = 21.6.sp,
-                ),
-                color = colors.text,
-                textAlign = TextAlign.Center,
-            )
-            MonthArrow(
-                icon = BybbIconKind.NEXT,
-                description = nextLabel,
-                enabled = view.canNext,
-                disabledColor = arrowDisabled,
-                onClick = onNextMonth,
-            )
-        }
+        CalendarHeader(
+            title = view.title,
+            onPrevious = if (view.canPrevious) onPreviousMonth else null,
+            onNext = if (view.canNext) onNextMonth else null,
+        )
         Row(modifier = Modifier.fillMaxWidth()) {
             for (name in weeks) {
                 Text(
@@ -388,37 +350,12 @@ private fun MonthCard(
 }
 
 @Composable
-private fun MonthArrow(
-    icon: BybbIconKind,
-    description: String,
-    enabled: Boolean,
-    disabledColor: Color,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        BybbIcon(
-            icon = icon,
-            contentDescription = null,
-            size = 22.dp,
-            color = if (enabled) colors.text else disabledColor,
-        )
-    }
-}
-
-@Composable
 internal fun MonthCell(
     cell: IntakeMonthCellView,
     dark: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    outlined: Boolean = cell.selected,
 ) {
     val colors = BybbTheme.colors
     val secondaryHeight = with(LocalDensity.current) { (11.sp * 1.2f).toDp() }
@@ -433,15 +370,14 @@ internal fun MonthCell(
     } else {
         Modifier
     }
-    val bordered = cell.selected || cell.isToday
     Box(
         modifier = modifier
             .heightIn(min = MonthCellMinHeight)
             .clip(shape)
             .background(background)
             .border(
-                width = if (bordered) 2.dp else 0.dp,
-                color = if (bordered) colors.text else Color.Transparent,
+                width = if (outlined) 2.dp else 0.dp,
+                color = if (outlined) colors.text else Color.Transparent,
                 shape = shape,
             )
             .semantics(mergeDescendants = true) {
@@ -460,11 +396,15 @@ internal fun MonthCell(
                 text = cell.dayNumber.toString(),
                 style = TextStyle(
                     fontFamily = BybbTheme.typography.bodyFont,
-                    fontWeight = FontWeight.W600,
+                    fontWeight = if (cell.isToday) FontWeight.W700 else FontWeight.W600,
                     fontSize = 14.sp,
                     lineHeight = 18.sp,
                 ),
-                color = if (cell.future) colors.secondaryText else colors.text,
+                color = when {
+                    cell.isToday -> colors.primaryText
+                    cell.future -> colors.secondaryText
+                    else -> colors.text
+                },
             )
             Box(
                 modifier = Modifier.height(secondaryHeight),

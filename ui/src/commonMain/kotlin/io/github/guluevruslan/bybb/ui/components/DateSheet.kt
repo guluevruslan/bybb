@@ -1,7 +1,6 @@
 package io.github.guluevruslan.bybb.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -23,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -40,8 +37,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.body_day_marked
 import io.github.guluevruslan.bybb.ui.generated.resources.body_marked_legend
 import io.github.guluevruslan.bybb.ui.generated.resources.body_yesterday
-import io.github.guluevruslan.bybb.ui.generated.resources.month_next
-import io.github.guluevruslan.bybb.ui.generated.resources.month_previous
 import io.github.guluevruslan.bybb.ui.generated.resources.months_nominative
 import io.github.guluevruslan.bybb.ui.generated.resources.status_today
 import io.github.guluevruslan.bybb.ui.generated.resources.weekdays_short
@@ -100,28 +95,19 @@ fun DateSheet(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 20.dp),
         spacing = 12.dp,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(modifier = Modifier.weight(1f)) {
-                SheetTitle("${monthNames[shownMonth.month - 1]} ${shownMonth.year}")
-            }
-            MonthArrow(
-                icon = BybbIconKind.BACK,
-                description = stringResource(Res.string.month_previous),
-                enabled = canPrev,
-                onClick = { if (canPrev) changeMonth(shownMonth.previous()) },
-            )
-            MonthArrow(
-                icon = BybbIconKind.NEXT,
-                description = stringResource(Res.string.month_next),
-                enabled = canNext,
-                onClick = { if (canNext) changeMonth(shownMonth.next()) },
-            )
-        }
+        CalendarHeader(
+            title = "${monthNames[shownMonth.month - 1]} ${shownMonth.year}",
+            onPrevious = if (canPrev) {
+                { changeMonth(shownMonth.previous()) }
+            } else {
+                null
+            },
+            onNext = if (canNext) {
+                { changeMonth(shownMonth.next()) }
+            } else {
+                null
+            },
+        )
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.fillMaxWidth()) {
                 weekdays.forEach { label ->
@@ -196,31 +182,6 @@ fun DateSheet(
                 )
             }
         }
-    }
-}
-
-@Composable
-internal fun MonthArrow(
-    icon: BybbIconKind,
-    description: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .alpha(if (enabled) 1f else 0.35f)
-            .semantics(mergeDescendants = true) { contentDescription = description }
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        BybbIcon(
-            icon = icon,
-            contentDescription = null,
-            size = 22.dp,
-            color = colors.text,
-        )
     }
 }
 

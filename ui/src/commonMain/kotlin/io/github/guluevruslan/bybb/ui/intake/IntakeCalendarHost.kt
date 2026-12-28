@@ -43,15 +43,14 @@ import io.github.guluevruslan.bybb.core.intake.IntakeMark
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
-import io.github.guluevruslan.bybb.ui.components.MonthArrow
+import io.github.guluevruslan.bybb.ui.components.CalendarDayTitle
+import io.github.guluevruslan.bybb.ui.components.CalendarHeader
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.food_stats_open_day
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_calendar_empty
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_calendar_legend_not_all
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_legend_taken
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_legend_planned
-import io.github.guluevruslan.bybb.ui.generated.resources.month_next
-import io.github.guluevruslan.bybb.ui.generated.resources.month_previous
 import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.weekdays_short
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -145,8 +144,6 @@ internal fun IntakeCalendarHost(
         null
     }
     val dark = colors.background == DarkBybbColors.background
-    val previousLabel = stringResource(Res.string.month_previous)
-    val nextLabel = stringResource(Res.string.month_next)
     val openDayText = stringResource(Res.string.food_stats_open_day)
     val takenLegend = stringResource(Res.string.intake_item_legend_taken)
     val missedLegend = stringResource(Res.string.intake_calendar_legend_not_all)
@@ -166,34 +163,19 @@ internal fun IntakeCalendarHost(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = view?.title ?: intakeMonthTitle(month.year, month.month, language),
-                modifier = Modifier.weight(1f).padding(end = 8.dp),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W700,
-                    fontSize = 18.sp,
-                    lineHeight = 24.3.sp,
-                ),
-                color = colors.text,
-            )
-            MonthArrow(
-                icon = BybbIconKind.BACK,
-                description = previousLabel,
-                enabled = view?.canPrevious ?: true,
-                onClick = { state.changeCalendarMonth(month.previous(), today) },
-            )
-            MonthArrow(
-                icon = BybbIconKind.NEXT,
-                description = nextLabel,
-                enabled = view?.canNext ?: true,
-                onClick = { state.changeCalendarMonth(month.next(), today) },
-            )
-        }
+        CalendarHeader(
+            title = view?.title ?: intakeMonthTitle(month.year, month.month, language),
+            onPrevious = if (view?.canPrevious ?: true) {
+                { state.changeCalendarMonth(month.previous(), today) }
+            } else {
+                null
+            },
+            onNext = if (view?.canNext ?: true) {
+                { state.changeCalendarMonth(month.next(), today) }
+            } else {
+                null
+            },
+        )
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -235,6 +217,7 @@ internal fun IntakeCalendarHost(
                                         dark = dark,
                                         onClick = { state.selectCalendarDay(cell.date) },
                                         modifier = Modifier.fillMaxWidth(),
+                                        outlined = cell.selected || view?.day?.day == cell.date,
                                     )
                                 }
                             }
@@ -324,43 +307,11 @@ private fun IntakeCalendarDaySection(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = day.title,
-                modifier = Modifier.weight(1f),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W600,
-                    fontSize = 16.sp,
-                    lineHeight = 21.6.sp,
-                ),
-                color = colors.text,
-            )
-            if (day.canOpen) {
-                Box(
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .clickable(role = Role.Button, onClick = onOpenDay)
-                        .padding(horizontal = 4.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = openDayText,
-                        style = TextStyle(
-                            fontFamily = typography.bodyFont,
-                            fontWeight = FontWeight.W700,
-                            fontSize = 16.sp,
-                            lineHeight = 21.6.sp,
-                        ),
-                        color = colors.primaryText,
-                    )
-                }
-            }
-        }
+        CalendarDayTitle(
+            title = day.title,
+            openText = openDayText,
+            onOpen = if (day.canOpen) onOpenDay else null,
+        )
         val summary = day.summary
         if (summary != null) {
             Text(

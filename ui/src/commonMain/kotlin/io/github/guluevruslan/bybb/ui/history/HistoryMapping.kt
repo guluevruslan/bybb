@@ -46,6 +46,7 @@ data class HistoryDay(
     val description: String,
     val selected: Boolean = false,
     val hasRemoved: Boolean = false,
+    val isToday: Boolean = false,
 )
 
 data class HistoryRow(
@@ -75,6 +76,7 @@ data class HistoryState(
     val month: YearMonth,
     val today: LocalDate,
     val title: String,
+    val countText: String?,
     val canPrevious: Boolean,
     val canNext: Boolean,
     val leadingEmpty: Int,
@@ -222,6 +224,7 @@ fun historyState(
             description = description,
             selected = date == selected,
             hasRemoved = removed.isNotEmpty(),
+            isToday = date == today,
         )
     }
     val rows = monthWorkouts.sortedByDescending { it.startedAt }.map { workout ->
@@ -283,9 +286,9 @@ fun historyState(
     val monthName = stringArrayResource(Res.array.months_nominative)[month.month - 1]
     val yearText = if (month.year != today.year) " ${month.year}" else ""
     val countText = if (monthWorkouts.isNotEmpty()) {
-        ", " + pluralStringResource(Res.plurals.workouts_count, monthWorkouts.size, monthWorkouts.size)
+        pluralStringResource(Res.plurals.workouts_count, monthWorkouts.size, monthWorkouts.size)
     } else {
-        ""
+        null
     }
     val latestMonth = workouts.firstOrNull()?.let { YearMonth.of(it.date) } ?: currentMonth
     val earliestMonth = workouts.lastOrNull()?.let { YearMonth.of(it.date) } ?: currentMonth
@@ -300,7 +303,8 @@ fun historyState(
     return HistoryState(
         month = month,
         today = today,
-        title = monthName + yearText + countText,
+        title = monthName + yearText,
+        countText = countText,
         canPrevious = month > previousLimit,
         canNext = month < nextLimit,
         leadingEmpty = grid.leadingEmpty,

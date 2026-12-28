@@ -595,6 +595,10 @@ class BodyEntryScreenTest {
             assertTrue(h.hasDescription("18 декабря"))
             assertTrue(h.hasDescription("23 декабря"))
             assertTrue(h.hasDescription("Сегодня"))
+            assertEquals(
+                true,
+                h.scene.nodeByDescription("Сегодня").config[SemanticsProperties.Selected],
+            )
 
             // The next arrow is off in the current month.
             h.clickDescription("Следующий месяц")

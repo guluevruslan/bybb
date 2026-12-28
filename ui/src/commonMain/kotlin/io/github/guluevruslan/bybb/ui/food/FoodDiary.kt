@@ -53,6 +53,7 @@ import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.Chip
+import io.github.guluevruslan.bybb.ui.components.MonthArrow
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -84,8 +85,6 @@ import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
 import org.jetbrains.compose.resources.stringResource
 
 private val CheckGreen = Color(0xFF0B7A4B)
-private val DisabledArrowLight = Color(0xFFB4B5B8)
-private val DisabledArrowDark = Color(0xFF74767C)
 private val NoNormDot = Color(0xFF8B8D92)
 private val ProteinLight = Color(0xFF1F3FD6)
 private val ProteinDark = Color(0xFF4A66F0)
@@ -138,7 +137,6 @@ internal fun FoodDiaryScreen(
     val copiedText = stringResource(Res.string.food_copied)
     val undoLabel = stringResource(Res.string.food_undo)
     val dark = colors.background == DarkBybbColors.background
-    val arrowDisabled = if (dark) DisabledArrowDark else DisabledArrowLight
     val protein = if (dark) ProteinDark else ProteinLight
     val carbs = if (dark) CarbsDark else CarbsLight
     val barColors = listOf(protein, FatColor, carbs)
@@ -242,18 +240,16 @@ internal fun FoodDiaryScreen(
                                 )
                             }
                         }
-                        DayArrow(
+                        MonthArrow(
                             icon = BybbIconKind.BACK,
                             description = prevLabel,
                             enabled = view.header.canPrevious,
-                            disabledColor = arrowDisabled,
                             onClick = onPrevious,
                         )
-                        DayArrow(
+                        MonthArrow(
                             icon = BybbIconKind.NEXT,
                             description = nextLabel,
                             enabled = view.header.canNext,
-                            disabledColor = arrowDisabled,
                             onClick = onNext,
                         )
                     }
@@ -375,32 +371,6 @@ private fun IconButtonBox(
             contentDescription = null,
             size = 24.dp,
             color = colors.text,
-        )
-    }
-}
-
-@Composable
-private fun DayArrow(
-    icon: BybbIconKind,
-    description: String,
-    enabled: Boolean,
-    disabledColor: Color,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        BybbIcon(
-            icon = icon,
-            contentDescription = null,
-            size = 22.dp,
-            color = if (enabled) colors.text else disabledColor,
         )
     }
 }

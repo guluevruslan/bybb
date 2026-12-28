@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.ui.history
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -60,6 +60,7 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.color.fill
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.CalendarHeader
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SegmentedSwitch
 import io.github.guluevruslan.bybb.ui.settings.SettingsTitle
@@ -77,8 +78,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.history_empty
 import io.github.guluevruslan.bybb.ui.generated.resources.history_month_empty
 import io.github.guluevruslan.bybb.ui.generated.resources.history_planned_note
 import io.github.guluevruslan.bybb.ui.generated.resources.minutes_count
-import io.github.guluevruslan.bybb.ui.generated.resources.month_next
-import io.github.guluevruslan.bybb.ui.generated.resources.month_previous
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
 import io.github.guluevruslan.bybb.ui.generated.resources.weekdays_short
 import io.github.guluevruslan.bybb.ui.home.formatDate
@@ -265,7 +264,12 @@ private fun HistoryContent(
             CalendarKind.NUTRITION -> nutrition?.invoke()
             CalendarKind.INTAKES -> intakes?.invoke()
             CalendarKind.WORKOUTS -> {
-                MonthRow(state, onPrevious, onNext)
+                CalendarHeader(
+                    title = state.title,
+                    onPrevious = if (state.canPrevious) onPrevious else null,
+                    onNext = if (state.canNext) onNext else null,
+                    countText = state.countText,
+                )
                 CalendarGrid(state, dark, onSelectDay)
                 state.card?.let { card ->
                     DayCard(
@@ -588,73 +592,6 @@ private fun CardPlannedRow(
 }
 
 @Composable
-private fun MonthRow(
-    state: HistoryState,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = state.title,
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 8.dp),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 18.sp,
-                lineHeight = 24.3.sp,
-            ),
-            color = colors.text,
-        )
-        MonthArrow(
-            icon = BybbIconKind.BACK,
-            description = stringResource(Res.string.month_previous),
-            enabled = state.canPrevious,
-            onClick = onPrevious,
-        )
-        MonthArrow(
-            icon = BybbIconKind.NEXT,
-            description = stringResource(Res.string.month_next),
-            enabled = state.canNext,
-            onClick = onNext,
-        )
-    }
-}
-
-@Composable
-private fun MonthArrow(
-    icon: BybbIconKind,
-    description: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .alpha(if (enabled) 1f else 0.35f)
-            .semantics(mergeDescendants = true) { contentDescription = description }
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        BybbIcon(
-            icon = icon,
-            contentDescription = null,
-            size = 24.dp,
-            color = colors.text,
-        )
-    }
-}
-
-@Composable
 private fun CalendarGrid(
     state: HistoryState,
     dark: Boolean,
@@ -769,11 +706,14 @@ private fun DayCell(
     onSelectDay: (LocalDate) -> Unit,
 ) {
     val colors = BybbTheme.colors
+    val dayStyle = if (day.isToday) plainStyle.copy(fontWeight = FontWeight.W700) else plainStyle
+    val dayColor = if (day.isToday) colors.primaryText else colors.text
     val baseModifier = Modifier
         .fillMaxWidth()
         .height(rowHeight)
-        .background(
-            color = if (day.selected) colors.field else Color.Transparent,
+        .border(
+            width = if (day.selected) 2.dp else 0.dp,
+            color = if (day.selected) colors.text else Color.Transparent,
             shape = RoundedCornerShape(12.dp),
         )
         .semantics(mergeDescendants = true) {
@@ -789,8 +729,8 @@ private fun DayCell(
             Text(
                 text = day.day.toString(),
                 modifier = Modifier.clearAndSetSemantics {},
-                style = plainStyle,
-                color = colors.text,
+                style = dayStyle,
+                color = dayColor,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 softWrap = false,
@@ -826,8 +766,8 @@ private fun DayCell(
                 Text(
                     text = day.day.toString(),
                     modifier = Modifier.clearAndSetSemantics {},
-                    style = plainStyle,
-                    color = colors.text,
+                    style = dayStyle,
+                    color = dayColor,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     softWrap = false,
@@ -972,7 +912,10 @@ private fun RingDay(
         BasicText(
             text = day.day.toString(),
             modifier = Modifier.clearAndSetSemantics {},
-            style = numberStyle.copy(color = colors.text),
+            style = numberStyle.copy(
+                color = if (day.isToday) colors.primaryText else colors.text,
+                fontWeight = if (day.isToday) FontWeight.W700 else numberStyle.fontWeight,
+            ),
             maxLines = 1,
             softWrap = false,
         )

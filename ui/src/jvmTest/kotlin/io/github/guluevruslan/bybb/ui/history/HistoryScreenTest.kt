@@ -182,19 +182,21 @@ class HistoryScreenTest {
     @Test
     fun monthTitlePluralsInRussian() = withLocale(ru) {
         val expected = listOf(
-            1 to "Декабрь, 1 тренировка",
-            2 to "Декабрь, 2 тренировки",
-            5 to "Декабрь, 5 тренировок",
-            21 to "Декабрь, 21 тренировка",
+            1 to "1 тренировка",
+            2 to "2 тренировки",
+            5 to "5 тренировок",
+            21 to "21 тренировка",
         )
         for ((count, title) in expected) {
             val history = List(count) { index -> workout("w$index", name = "Тренировка $index") }
             val scene = sceneOf(history)
             try {
                 render(scene)
+                val texts = scene.nodes().map { it.text() }
+                assertTrue("Декабрь" in texts, "Missing month title: $texts")
                 assertTrue(
-                    scene.nodes().any { it.text() == title },
-                    "Missing title '$title': ${scene.nodes().map { it.text() }}",
+                    title in texts,
+                    "Missing count '$title': $texts",
                 )
             } finally {
                 scene.closeFrames()
@@ -205,19 +207,21 @@ class HistoryScreenTest {
     @Test
     fun monthTitlePluralsInEnglish() = withLocale(Locale.ENGLISH) {
         val expected = listOf(
-            1 to "December, 1 workout",
-            2 to "December, 2 workouts",
-            5 to "December, 5 workouts",
-            21 to "December, 21 workouts",
+            1 to "1 workout",
+            2 to "2 workouts",
+            5 to "5 workouts",
+            21 to "21 workouts",
         )
         for ((count, title) in expected) {
             val history = List(count) { index -> workout("w$index", name = "Workout $index") }
             val scene = sceneOf(history)
             try {
                 render(scene)
+                val texts = scene.nodes().map { it.text() }
+                assertTrue("December" in texts, "Missing month title: $texts")
                 assertTrue(
-                    scene.nodes().any { it.text() == title },
-                    "Missing title '$title': ${scene.nodes().map { it.text() }}",
+                    title in texts,
+                    "Missing count '$title': $texts",
                 )
             } finally {
                 scene.closeFrames()
@@ -235,7 +239,8 @@ class HistoryScreenTest {
         try {
             render(scene)
             val texts = scene.nodes().map { it.text() }
-            assertTrue("Ноябрь 2025, 7 тренировок" in texts, "Titles: $texts")
+            assertTrue("Ноябрь 2025" in texts, "Titles: $texts")
+            assertTrue("7 тренировок" in texts, "Titles: $texts")
             assertTrue(
                 scene.nodes().any { it.text().contains("20 ноября 2025, 58 минут") },
                 "The row date must include the year: ${scene.nodes().map { it.text() }}",
@@ -491,10 +496,12 @@ class HistoryScreenTest {
     @Test
     fun ringNumberUsesTheTextColorInsideTheHole() = withLocale(ru) {
         val blue = ProgramColor(0x1F3FD6)
-        val scene = sceneOf(listOf(workout("w1", name = "Спина", color = blue)))
+        val scene = sceneOf(
+            listOf(workout("w1", name = "Спина", color = blue, date = LocalDate(2026, 12, 23))),
+        )
         try {
             render(scene)
-            val day = scene.nodes().first { it.description() == "24 декабря, Спина" }
+            val day = scene.nodes().first { it.description() == "23 декабря, Спина" }
             val center = day.boundsInRoot.center
             val image = scene.frame(16_000_000L * 5)
             val textPixels = Bitmap.makeFromImage(image).use { bitmap ->
@@ -608,6 +615,25 @@ class HistoryScreenTest {
     }
 
     @Test
+    fun todayKeepsItsMarkWhenAnotherDayOrTodayIsChosen() = withLocale(ru) {
+        val other = mappedState(history = emptyList(), selectedDay = LocalDate(2026, 12, 18))
+        val otherToday = other.days.first { it.day == 24 }
+        assertTrue(otherToday.isToday)
+        assertFalse(otherToday.selected)
+        val otherSelected = other.days.first { it.day == 18 }
+        assertTrue(otherSelected.selected)
+        assertFalse(otherSelected.isToday)
+
+        val todaySelected = mappedState(history = emptyList(), selectedDay = today)
+        assertTrue(todaySelected.days.first { it.day == 24 }.isToday)
+        assertTrue(todaySelected.days.first { it.day == 24 }.selected)
+
+        val defaultSelected = mappedState(history = emptyList(), selectedDay = null)
+        assertTrue(defaultSelected.days.first { it.day == 24 }.isToday)
+        assertTrue(defaultSelected.days.first { it.day == 24 }.selected)
+    }
+
+    @Test
     fun calendarHasNoExportAction() = withLocale(ru) {
         val scene = sceneOf(listOf(workout("w1")), height = 1400)
         try {
@@ -680,7 +706,8 @@ class HistoryScreenTest {
             assertTrue(SemanticsActions.OnClick in missed.config)
 
             // Only finished workouts count in the title.
-            assertTrue(nodes.any { it.text() == "Декабрь, 1 тренировка" })
+            assertTrue(nodes.any { it.text() == "Декабрь" })
+            assertTrue(nodes.any { it.text() == "1 тренировка" })
             assertTrue(nodes.any { it.text() == "Бледным отмечены дни по расписанию." })
         } finally {
             scene.closeFrames()

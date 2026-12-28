@@ -47,7 +47,7 @@ import io.github.guluevruslan.bybb.core.history.monthGrid
 import io.github.guluevruslan.bybb.data.FoodDaySum
 import io.github.guluevruslan.bybb.ui.common.launchWrite
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
-import io.github.guluevruslan.bybb.ui.components.MonthArrow
+import io.github.guluevruslan.bybb.ui.components.CalendarHeader
 import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -56,8 +56,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.food_calendar_legend_b
 import io.github.guluevruslan.bybb.ui.generated.resources.food_calendar_legend_within
 import io.github.guluevruslan.bybb.ui.generated.resources.food_calendar_month_totals
 import io.github.guluevruslan.bybb.ui.generated.resources.food_stats_open_day
-import io.github.guluevruslan.bybb.ui.generated.resources.month_next
-import io.github.guluevruslan.bybb.ui.generated.resources.month_previous
 import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.weekdays_short
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -199,8 +197,6 @@ internal fun FoodCalendarHost(
         null
     }
     val dark = colors.background == DarkBybbColors.background
-    val previousLabel = stringResource(Res.string.month_previous)
-    val nextLabel = stringResource(Res.string.month_next)
     val openDayText = stringResource(Res.string.food_stats_open_day)
     val weekdayLabels = stringArrayResource(Res.array.weekdays_short)
     val sourceCells = view?.cells ?: remember(month) { loadingCalendarCells(month) }
@@ -216,34 +212,19 @@ internal fun FoodCalendarHost(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = view?.monthTitle ?: monthTitle(month, language),
-                modifier = Modifier.weight(1f).padding(end = 8.dp),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W700,
-                    fontSize = 18.sp,
-                    lineHeight = 24.3.sp,
-                ),
-                color = colors.text,
-            )
-            MonthArrow(
-                icon = BybbIconKind.BACK,
-                description = previousLabel,
-                enabled = view?.canPrevious ?: true,
-                onClick = { state.changeCalendarMonth(month.previous(), today) },
-            )
-            MonthArrow(
-                icon = BybbIconKind.NEXT,
-                description = nextLabel,
-                enabled = view?.canNext ?: true,
-                onClick = { state.changeCalendarMonth(month.next(), today) },
-            )
-        }
+        CalendarHeader(
+            title = view?.monthTitle ?: monthTitle(month, language),
+            onPrevious = if (view?.canPrevious ?: true) {
+                { state.changeCalendarMonth(month.previous(), today) }
+            } else {
+                null
+            },
+            onNext = if (view?.canNext ?: true) {
+                { state.changeCalendarMonth(month.next(), today) }
+            } else {
+                null
+            },
+        )
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -298,6 +279,7 @@ internal fun FoodCalendarHost(
                 openText = openDayText,
                 onOpen = { if (card.canOpen) onOpenDay(card.day) },
                 corner = 20.dp,
+                value = card.value,
             )
         }
         TextAction(
@@ -338,7 +320,11 @@ private fun CalendarDayCell(
         CalendarTone.NEUTRAL, CalendarTone.PLANNED -> colors.field
         CalendarTone.EMPTY -> Color.Transparent
     }
-    val dayColor = if (cell.tone == CalendarTone.EMPTY) colors.secondaryText else colors.text
+    val dayColor = when {
+        cell.isToday -> colors.primaryText
+        cell.tone == CalendarTone.EMPTY -> colors.secondaryText
+        else -> colors.text
+    }
     val secondaryColor = if (
         cell.tone == CalendarTone.EMPTY || cell.tone == CalendarTone.PLANNED
     ) {
@@ -383,7 +369,7 @@ private fun CalendarDayCell(
                 color = dayColor,
                 maxSize = 16.sp,
                 minSize = 8.sp,
-                fontWeight = FontWeight.W600,
+                fontWeight = if (cell.isToday) FontWeight.W700 else FontWeight.W600,
                 typographyBody = true,
             )
             Box(

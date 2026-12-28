@@ -34,7 +34,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -65,6 +64,7 @@ import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.CalendarHeader
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
@@ -96,8 +96,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.food_setup_step1
 import io.github.guluevruslan.bybb.ui.generated.resources.food_setup_step2
 import io.github.guluevruslan.bybb.ui.generated.resources.food_setup_title
 import io.github.guluevruslan.bybb.ui.generated.resources.food_title
-import io.github.guluevruslan.bybb.ui.generated.resources.month_next
-import io.github.guluevruslan.bybb.ui.generated.resources.month_previous
 import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.screen_not_ready
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -824,11 +822,6 @@ private fun NormScheduleSheet(
     today: LocalDate,
     language: String,
 ) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    val previousDescription = stringResource(Res.string.month_previous)
-    val nextDescription = stringResource(Res.string.month_next)
-
     fun cellClick(cell: ScheduleDayCell) {
         val day = cell.day
         val training = cell.training
@@ -915,36 +908,15 @@ private fun NormScheduleSheet(
                                     .padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = monthTitle(shownMonth, language),
-                                        modifier = Modifier.weight(1f),
-                                        style = TextStyle(
-                                            fontFamily = typography.bodyFont,
-                                            fontWeight = FontWeight.W700,
-                                            fontSize = 16.sp,
-                                            lineHeight = 21.6.sp,
-                                        ),
-                                        color = colors.text,
-                                    )
-                                    ScheduleMonthArrow(
-                                        icon = BybbIconKind.BACK,
-                                        description = previousDescription,
-                                        enabled = shownMonth > YearMonth.of(today),
-                                        onClick = { state.norm.shiftScheduleMonth(-1, today) },
-                                    )
-                                    ScheduleMonthArrow(
-                                        icon = BybbIconKind.NEXT,
-                                        description = nextDescription,
-                                        enabled = true,
-                                        onClick = { state.norm.shiftScheduleMonth(1, today) },
-                                    )
-                                }
+                                CalendarHeader(
+                                    title = monthTitle(shownMonth, language),
+                                    onPrevious = if (shownMonth > YearMonth.of(today)) {
+                                        { state.norm.shiftScheduleMonth(-1, today) }
+                                    } else {
+                                        null
+                                    },
+                                    onNext = { state.norm.shiftScheduleMonth(1, today) },
+                                )
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1104,31 +1076,6 @@ private fun ScheduleTrainingRow(
             }
         }
         SwitchGraphic(checked = cell.selected)
-    }
-}
-
-@Composable
-private fun ScheduleMonthArrow(
-    icon: BybbIconKind,
-    description: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .alpha(if (enabled) 1f else 0.35f)
-            .semantics(mergeDescendants = true) { contentDescription = description }
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        BybbIcon(
-            icon = icon,
-            contentDescription = null,
-            size = 22.dp,
-            color = colors.text,
-        )
     }
 }
 
