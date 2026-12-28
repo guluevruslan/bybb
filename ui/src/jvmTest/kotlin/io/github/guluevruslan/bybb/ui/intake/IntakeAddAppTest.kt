@@ -641,13 +641,15 @@ class IntakeAddAppTest {
             val tablets = h.scene.nodeByText("Таблетки")
             assertEquals(true, tablets.config.valueOrNull(SemanticsProperties.Selected) ?: false)
             assertTrue(SemanticsProperties.Disabled in tablets.config)
-            assertFalse(SemanticsActions.OnClick in tablets.config)
             val capsules = h.scene.nodeByText("Капсулы")
             assertTrue(SemanticsProperties.Disabled in capsules.config)
             assertEquals(
                 false,
                 capsules.config.valueOrNull(SemanticsProperties.Selected) ?: false,
             )
+            // A tap on a disabled chip does not change the unit.
+            h.clickText("Капсулы")
+            assertEquals(DoseUnit.TABLET, h.state.intake.editor?.unit)
 
             // Changing only the name keeps the stored plan and returns to the item page.
             h.setText("Название", "Железо новое")
