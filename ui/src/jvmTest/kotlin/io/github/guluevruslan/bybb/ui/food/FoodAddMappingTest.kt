@@ -978,7 +978,6 @@ class FoodAddMappingTest {
         val enServingsGrams = amountView(
             sheetFor(assertNotNull(enEntries["dish:servings"]), "en")
                 .copy(unitKind = FoodUnitKind.GRAM, countText = "375"),
-            true,
             "en",
         )
         assertEquals(
@@ -1055,7 +1054,6 @@ class FoodAddMappingTest {
         val enNothing = sheetFor(assertNotNull(enEntries["dish:nothing"]), "en")
         val enNothingView = amountView(
             enNothing,
-            true,
             "en",
         )
         assertEquals(listOf("g", "All", "Quarter", "Half"), enNothingView.chips.map { it.label })
