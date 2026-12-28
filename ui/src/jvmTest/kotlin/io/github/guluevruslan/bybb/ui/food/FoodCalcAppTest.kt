@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.body.BodyMetric
@@ -30,6 +31,7 @@ import io.github.guluevruslan.bybb.ui.testing.nodeByText
 import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.text
+import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import java.util.Locale
@@ -269,12 +271,12 @@ class FoodCalcAppTest {
             return scene.nodes().first { it.text().contains(text) && visible(it) }
         }
 
-        fun clickCheckbox(text: String) {
+        fun clickSwitch(text: String) {
             waitUntil {
                 scene.nodes().any {
                     it.text() == text &&
                         SemanticsProperties.Role in it.config &&
-                        it.config[SemanticsProperties.Role] == Role.Checkbox &&
+                        it.config[SemanticsProperties.Role] == Role.Switch &&
                         visible(it)
                 }
             }
@@ -282,7 +284,7 @@ class FoodCalcAppTest {
             val node = scene.nodes().first {
                 it.text() == text &&
                     SemanticsProperties.Role in it.config &&
-                    it.config[SemanticsProperties.Role] == Role.Checkbox &&
+                    it.config[SemanticsProperties.Role] == Role.Switch &&
                     visible(it)
             }
             clickNode(node)
@@ -454,7 +456,7 @@ class FoodCalcAppTest {
             h.waitForText("Калькулятор")
             h.clickText("Ввести вручную")
             h.waitForDesc("Возраст, число")
-            h.clickCheckbox("Обновить и в «Состоянии тела»")
+            h.clickSwitch("Обновить и в «Состоянии тела»")
             assertEquals(false, assertNotNull(state.calc.ui).updateParams)
             h.setField("Желаемый вес, число", "62")
             h.setField("Вес, число", "69")
@@ -463,6 +465,68 @@ class FoodCalcAppTest {
             h.waitUntil { state.screen == FoodScreen.NORM }
             assertTrue(food.calls.isEmpty())
             assertTrue(food.writes.isEmpty())
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun updateParametersRowIsASwitchToggledByItsTextAndKeptAfterRotation(): Unit = withLocale(ru) {
+        val food = FakeCalc(profile, records)
+        val state = FoodState(screen = FoodScreen.SETUP)
+        val h = Harness(food, state)
+        try {
+            h.clickText("Рассчитать")
+            h.waitForText("Калькулятор")
+            h.clickText("Ввести вручную")
+            h.waitForDesc("Возраст, число")
+            val label = "Обновить и в «Состоянии тела»"
+            fun switchNode(harness: Harness): SemanticsNode {
+                harness.waitUntil {
+                    harness.scene.nodes().any {
+                        it.text() == label &&
+                            it.config.valueOrNull(SemanticsProperties.Role) == Role.Switch &&
+                            visible(it)
+                    }
+                }
+                harness.clock.settle(harness.scene)
+                return harness.scene.nodes().first {
+                    it.text() == label &&
+                        it.config.valueOrNull(SemanticsProperties.Role) == Role.Switch &&
+                        visible(it)
+                }
+            }
+            val row = switchNode(h)
+            assertEquals(
+                ToggleableState.On,
+                row.config[SemanticsProperties.ToggleableState],
+            )
+            h.clock.click(h.scene, row.boundsInRoot.left + 24f, row.boundsInRoot.center.y)
+            h.waitUntil { state.calc.ui?.updateParams == false }
+            h.clock.settle(h.scene)
+            val off = switchNode(h)
+            assertEquals(
+                ToggleableState.Off,
+                off.config[SemanticsProperties.ToggleableState],
+            )
+
+            val saved = with(FoodState.Saver) {
+                with(SaverScope { true }) { save(state) }
+            }
+            h.close()
+            val restored = assertNotNull(FoodState.Saver.restore(assertNotNull(saved)))
+            val rotated = Harness(food, restored)
+            try {
+                rotated.waitForDesc("Возраст, число")
+                val after = switchNode(rotated)
+                assertEquals(false, assertNotNull(restored.calc.ui).updateParams)
+                assertEquals(
+                    ToggleableState.Off,
+                    after.config[SemanticsProperties.ToggleableState],
+                )
+            } finally {
+                rotated.close()
+            }
         } finally {
             h.close()
         }

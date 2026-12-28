@@ -2,6 +2,9 @@ package io.github.guluevruslan.bybb.ui.picker
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -24,6 +27,7 @@ import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.screenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
+import io.github.guluevruslan.bybb.ui.testing.tab
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.valueOrNull
@@ -436,6 +440,53 @@ class PickerScreenshotTest {
             groupFired.any { it.startsWith("section:") },
             "Section fired on the group chip: $groupFired",
         )
+    }
+
+    @Test
+    fun sectionSwitchChangesThePickerSection(): Unit = withLocale(ru) {
+        var state by mutableStateOf(buildState())
+        val scene = testScene(width = 390, height = 844, density = Density(1f)) {
+            BybbTheme(dark = false) {
+                PickerScreen(
+                    state = state,
+                    onBack = {},
+                    onQuery = {},
+                    onSection = { section ->
+                        state = buildState(section = section, group = PickerGroup.ALL)
+                    },
+                    onGroup = {},
+                    onOpen = {},
+                    onToggle = {},
+                    onCreateOwn = {},
+                )
+            }
+        }
+        try {
+            var time = 0L
+            repeat(3) {
+                time += FRAME_NANO
+                scene.frame(time)
+            }
+            assertEquals(
+                true,
+                scene.tab("Упражнения").config[SemanticsProperties.Selected],
+            )
+            val activities = scene.tab("Занятия")
+            assertEquals(false, activities.config[SemanticsProperties.Selected])
+            scene.click(activities.boundsInRoot.center.x, activities.boundsInRoot.center.y) {
+                time += FRAME_NANO
+                scene.frame(time)
+            }
+            repeat(3) {
+                time += FRAME_NANO
+                scene.frame(time)
+            }
+            assertEquals(CatalogSection.ACTIVITY, state.section)
+            assertEquals(true, scene.tab("Занятия").config[SemanticsProperties.Selected])
+            assertEquals(false, scene.tab("Упражнения").config[SemanticsProperties.Selected])
+        } finally {
+            scene.closeFrames()
+        }
     }
 
     @Test

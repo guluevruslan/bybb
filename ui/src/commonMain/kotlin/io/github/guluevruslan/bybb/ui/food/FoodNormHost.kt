@@ -68,13 +68,14 @@ import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
 import io.github.guluevruslan.bybb.ui.components.PillAddChip
-import io.github.guluevruslan.bybb.ui.components.PillChip
+import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ReorderItem
 import io.github.guluevruslan.bybb.ui.components.ReorderList
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SecondaryButton
 import io.github.guluevruslan.bybb.ui.components.SheetOptionCard
+import io.github.guluevruslan.bybb.ui.components.SwitchGraphic
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.components.UnsavedChangesSheet
@@ -1047,7 +1048,7 @@ private fun ScheduleTrainingRow(
             .heightIn(min = 60.dp)
             .clip(shape)
             .background(colors.background)
-            .toggleable(value = cell.selected, role = Role.Checkbox, onValueChange = { onClick() })
+            .toggleable(value = cell.selected, role = Role.Switch, onValueChange = { onClick() })
             .semantics { contentDescription = cell.description }
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1103,29 +1104,7 @@ private fun ScheduleTrainingRow(
                 )
             }
         }
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .clip(RoundedCornerShape(7.dp))
-                .background(if (cell.selected) colors.primaryFill else colors.background)
-                .then(
-                    if (cell.selected) {
-                        Modifier
-                    } else {
-                        Modifier.border(2.dp, colors.secondaryText, RoundedCornerShape(7.dp))
-                    },
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (cell.selected) {
-                BybbIcon(
-                    icon = BybbIconKind.CHECK,
-                    contentDescription = null,
-                    size = 18.dp,
-                    color = Color.White,
-                )
-            }
-        }
+        SwitchGraphic(checked = cell.selected)
     }
 }
 
@@ -1515,7 +1494,7 @@ private fun FoodNormEditorScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         for (chip in view.mealChips) {
-                            PillChip(
+                            Chip(
                                 text = chip.label,
                                 selected = chip.selected,
                                 onClick = { onMealChip(chip.id) },
@@ -1800,7 +1779,7 @@ private fun FoodMealListEditorScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         for (preset in view.presets) {
-                            PillChip(
+                            Chip(
                                 text = preset.label,
                                 selected = false,
                                 onClick = { onPreset(preset.count) },

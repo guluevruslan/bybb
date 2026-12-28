@@ -13,10 +13,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -28,31 +30,37 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 
+/**
+ * An oval chip of one value of several short ones. It has three looks: chosen
+ * (black), not chosen (gray) and disabled (pale, cannot be chosen).
+ */
 @Composable
-internal fun ChoiceChip(
+internal fun Chip(
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    unselectedColor: Color? = null,
+    horizontalPadding: Dp = 16.dp,
+    description: String? = null,
     fontSize: TextUnit = 16.sp,
     lineHeight: TextUnit = 21.6.sp,
     minHeight: Dp = 48.dp,
-    corner: Dp = 14.dp,
-    horizontalPadding: Dp = 8.dp,
-    description: String? = null,
-    background: Color? = null,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     Box(
         modifier = modifier
+            .alpha(if (enabled) 1f else 0.55f)
             .heightIn(min = minHeight)
-            .clip(RoundedCornerShape(corner))
-            .background(if (selected) colors.text else background ?: colors.field)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clip(RoundedCornerShape(24.dp))
+            .background(if (selected) colors.text else unselectedColor ?: colors.field)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics {
                 this.selected = selected
                 if (description != null) contentDescription = description
+                if (!enabled) disabled()
             }
             .padding(horizontal = horizontalPadding, vertical = 4.dp),
         contentAlignment = Alignment.Center,
@@ -64,42 +72,6 @@ internal fun ChoiceChip(
                 fontWeight = FontWeight.W600,
                 fontSize = fontSize,
                 lineHeight = lineHeight,
-            ),
-            color = if (selected) colors.background else colors.text,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-/** A rounded pill chip of the nutrition screens, at least 48 dp high. */
-@Composable
-internal fun PillChip(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    unselectedColor: Color? = null,
-    horizontalPadding: Dp = 16.dp,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Box(
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(if (selected) colors.text else unselectedColor ?: colors.field)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { this.selected = selected }
-            .padding(horizontal = horizontalPadding, vertical = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W600,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
             ),
             color = if (selected) colors.background else colors.text,
             textAlign = TextAlign.Center,

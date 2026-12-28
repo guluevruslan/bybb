@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
-import io.github.guluevruslan.bybb.ui.components.PillChip
+import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.RadioRow
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.duration_minutes_short
@@ -148,7 +148,7 @@ fun ReminderRepeatControls(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            PillChip(
+            Chip(
                 text = stringResource(Res.string.notify_chip_30),
                 selected = !own && minutes == 30,
                 onClick = {
@@ -157,7 +157,7 @@ fun ReminderRepeatControls(
                 },
                 unselectedColor = chipColor,
             )
-            PillChip(
+            Chip(
                 text = stringResource(Res.string.notify_chip_hour),
                 selected = !own && minutes == 60,
                 onClick = {
@@ -166,7 +166,7 @@ fun ReminderRepeatControls(
                 },
                 unselectedColor = chipColor,
             )
-            PillChip(
+            Chip(
                 text = stringResource(Res.string.notify_interval_own),
                 selected = own,
                 onClick = {

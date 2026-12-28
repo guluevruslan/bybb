@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -112,61 +110,5 @@ internal fun RadioRow(
                     .background(colors.line),
             )
         }
-    }
-}
-
-/** A checkbox row with a square check mark; the whole row is one touch target. */
-@Composable
-internal fun CheckboxRow(
-    text: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .clip(RoundedCornerShape(7.dp))
-                .background(if (checked) colors.primaryFill else colors.field)
-                .then(
-                    if (checked) {
-                        Modifier
-                    } else {
-                        Modifier.border(1.5.dp, colors.secondaryText, RoundedCornerShape(7.dp))
-                    },
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (checked) {
-                BybbIcon(
-                    icon = BybbIconKind.CHECK,
-                    contentDescription = null,
-                    size = 18.dp,
-                    color = Color.White,
-                )
-            }
-        }
-        Text(
-            text = text,
-            modifier = Modifier.weight(1f),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W400,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = colors.text,
-        )
     }
 }

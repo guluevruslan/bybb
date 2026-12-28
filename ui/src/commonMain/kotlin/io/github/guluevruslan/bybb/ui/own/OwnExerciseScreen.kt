@@ -53,7 +53,7 @@ import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.BybbTextField
-import io.github.guluevruslan.bybb.ui.components.ChoiceChip
+import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
@@ -205,14 +205,13 @@ fun OwnExerciseScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         MuscleGroup.entries.forEach { group ->
-                            ChoiceChip(
+                            Chip(
                                 text = muscleGroupLabel(group),
                                 selected = draft.group == group,
                                 onClick = { onGroup(group) },
                                 fontSize = 16.sp,
                                 lineHeight = 21.6.sp,
                                 minHeight = 44.dp,
-                                corner = 22.dp,
                                 horizontalPadding = 15.dp,
                             )
                         }
@@ -229,7 +228,7 @@ fun OwnExerciseScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 row.forEach { kind ->
-                                    ChoiceChip(
+                                    Chip(
                                         text = stringResource(kind.label),
                                         selected = draft.kind == kind,
                                         onClick = { onKind(kind) },
@@ -239,7 +238,6 @@ fun OwnExerciseScreen(
                                         fontSize = 15.sp,
                                         lineHeight = 20.sp,
                                         minHeight = 48.dp,
-                                        corner = 14.dp,
                                         horizontalPadding = 8.dp,
                                     )
                                 }

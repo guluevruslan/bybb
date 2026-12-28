@@ -26,13 +26,10 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -49,7 +46,7 @@ import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.DateSheet
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
-import io.github.guluevruslan.bybb.ui.components.PillChip
+import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.TextAction
@@ -263,7 +260,7 @@ internal fun IntakeEditorScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             for (unit in UNIT_ORDER) {
-                                EditorChip(
+                                Chip(
                                     text = unitChipLabel(unit),
                                     selected = draft.unit == unit,
                                     enabled = !locked,
@@ -701,57 +698,6 @@ private fun MealRow(
             contentDescription = null,
             size = 20.dp,
             color = colors.secondaryText,
-        )
-    }
-}
-
-@Composable
-private fun EditorChip(
-    text: String,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    if (enabled) {
-        PillChip(
-            text = text,
-            selected = selected,
-            onClick = onClick,
-        )
-    } else {
-        DisabledChip(text = text, selected = selected)
-    }
-}
-
-@Composable
-private fun DisabledChip(
-    text: String,
-    selected: Boolean,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Box(
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .alpha(0.55f)
-            .clip(RoundedCornerShape(24.dp))
-            .background(if (selected) colors.text else colors.field)
-            .semantics(mergeDescendants = true) {
-                this.selected = selected
-                disabled()
-            }
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W600,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = if (selected) colors.background else colors.text,
         )
     }
 }

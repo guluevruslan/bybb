@@ -44,7 +44,7 @@ import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.BybbTextField
-import io.github.guluevruslan.bybb.ui.components.ChoiceChip
+import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
@@ -694,7 +694,7 @@ private fun AmountSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     for (chip in view.chips) {
-                        ChoiceChip(
+                        Chip(
                             text = chip.label,
                             selected = chip.selected,
                             onClick = {
@@ -702,7 +702,6 @@ private fun AmountSheet(
                                 if (share != null) onShare(share) else onUnit(chip.kind)
                             },
                             minHeight = 48.dp,
-                            corner = 22.dp,
                             horizontalPadding = 16.dp,
                         )
                     }

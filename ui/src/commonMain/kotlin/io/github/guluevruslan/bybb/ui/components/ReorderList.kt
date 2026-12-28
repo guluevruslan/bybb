@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -355,7 +354,7 @@ fun ReorderList(
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = rowMinHeight)
-                                .toggleable(value = checked, role = Role.Checkbox) {
+                                .toggleable(value = checked, role = Role.Switch) {
                                     toggle(item.id)
                                 }
                                 .semantics(mergeDescendants = true) {}
@@ -374,27 +373,7 @@ fun ReorderList(
                                 ),
                                 color = colors.text,
                             )
-                            Box(
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (checked) colors.primaryFill else colors.background)
-                                    .border(
-                                        width = 2.dp,
-                                        color = if (checked) colors.primaryFill else CheckBorderColor,
-                                        shape = RoundedCornerShape(8.dp),
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (checked) {
-                                    BybbIcon(
-                                        icon = BybbIconKind.CHECK,
-                                        contentDescription = null,
-                                        size = 18.dp,
-                                        color = Color.White,
-                                    )
-                                }
-                            }
+                            SwitchGraphic(checked = checked)
                         }
                     } else if (editable && currentOnRename != null) {
                         val rename = currentOnRename
@@ -460,7 +439,6 @@ fun ReorderList(
     }
 }
 
-private val CheckBorderColor = Color(0xFF8B8D92)
 
 @Composable
 private fun EditableNameField(
