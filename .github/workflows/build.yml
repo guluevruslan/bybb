@@ -56,7 +56,41 @@ jobs:
           TEST_KEYSTORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.TEST_KEYSTORE_PASSWORD || '' }}
         run: |
           set -o pipefail
-          ./gradlew build :app:testDebugUnitTest :app:lintDebug :app:assembleDebug 2>&1 | tee build.log
+          ./gradlew build :core:koverXmlReport :data:koverXmlReport :app:testDebugUnitTest :app:lintDebug :app:assembleDebug 2>&1 | tee build.log
+
+      - name: Report coverage
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          message=""
+          {
+            echo "## Coverage"
+            echo
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          for module in core data; do
+            report="$module/build/reports/kover/report.xml"
+            if [ ! -f "$report" ]; then
+              entry="$module: report missing"
+            else
+              line="$(grep -o '<counter type="LINE" missed="[0-9]*" covered="[0-9]*"/>' "$report" | tail -n 1 || true)"
+              if [ -z "$line" ]; then
+                entry="$module: report missing"
+              else
+                missed="$(printf '%s' "$line" | sed -E 's/.*missed="([0-9]+)".*/\1/')"
+                covered="$(printf '%s' "$line" | sed -E 's/.*covered="([0-9]+)".*/\1/')"
+                total="$((missed + covered))"
+                percent="$(awk -v c="$covered" -v t="$total" 'BEGIN { printf "%.2f", 100 * c / t }')"
+                entry="$module: ${percent}% (${covered}/${total} lines)"
+              fi
+            fi
+            if [ -n "$message" ]; then
+              message="$message, "
+            fi
+            message="$message$entry"
+            echo "- $entry" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          done
+          echo "::notice title=Coverage::$message"
 
       - name: Check the style of the iOS sources
         shell: bash
