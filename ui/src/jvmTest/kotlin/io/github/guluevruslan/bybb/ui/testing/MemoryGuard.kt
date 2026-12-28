@@ -18,6 +18,7 @@ object MemoryGuard {
 
     @Volatile
     private var started = false
+
     @Volatile
     private var peakMb = 0
     private var lastReportedMb = 0

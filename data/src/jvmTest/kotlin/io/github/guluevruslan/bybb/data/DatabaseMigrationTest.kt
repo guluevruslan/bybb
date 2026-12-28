@@ -5,6 +5,7 @@ import io.github.guluevruslan.bybb.data.backup.BackupFiles
 import io.github.guluevruslan.bybb.data.backup.JcaBackupFiles
 import io.github.guluevruslan.bybb.data.golden.fileUserVersion
 import io.github.guluevruslan.bybb.data.golden.userVersion
+import kotlinx.datetime.LocalDate
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -14,7 +15,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlinx.datetime.LocalDate
 
 class DatabaseMigrationTest {
     private val goldenV1 = File(

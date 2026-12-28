@@ -1,13 +1,13 @@
 package io.github.guluevruslan.bybb.data
 
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.UtcOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.UtcOffset
 
 class DailyWorkoutRuleTest {
     private val today = LocalDate(2026, 12, 24)

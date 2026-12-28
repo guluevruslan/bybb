@@ -7,12 +7,12 @@ import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
+import kotlinx.datetime.UtcOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
-import kotlinx.datetime.UtcOffset
 
 class PickerOwnerTest {
     private val startedAt = Instant.parse("2026-12-24T18:00:00Z")

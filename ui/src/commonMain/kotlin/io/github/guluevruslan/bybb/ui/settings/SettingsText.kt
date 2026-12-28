@@ -10,6 +10,7 @@ import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.item_no_rest
 import io.github.guluevruslan.bybb.ui.generated.resources.log_prep_none
+import io.github.guluevruslan.bybb.ui.generated.resources.seconds_count
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_language_en
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_language_ru
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_language_system
@@ -22,7 +23,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.settings_theme_light
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_theme_system
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_weight_unit_kg
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_weight_unit_lb
-import io.github.guluevruslan.bybb.ui.generated.resources.seconds_count
 import io.github.guluevruslan.bybb.ui.workout.weightUnitLabel
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource

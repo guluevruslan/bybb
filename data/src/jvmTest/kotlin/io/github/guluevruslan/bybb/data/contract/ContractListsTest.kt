@@ -12,8 +12,8 @@ import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.MealKind
 import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
-import io.github.guluevruslan.bybb.core.intake.IntakeSnooze
 import io.github.guluevruslan.bybb.core.intake.IntakeSlot
+import io.github.guluevruslan.bybb.core.intake.IntakeSnooze
 import io.github.guluevruslan.bybb.core.intake.IntakeStatus
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
@@ -22,33 +22,33 @@ import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
+import io.github.guluevruslan.bybb.data.BybbDatabase
 import io.github.guluevruslan.bybb.data.CHOICE_NONE
 import io.github.guluevruslan.bybb.data.CHOICE_NORM
 import io.github.guluevruslan.bybb.data.END_LENGTH
 import io.github.guluevruslan.bybb.data.END_NEVER
 import io.github.guluevruslan.bybb.data.END_UNTIL
-import io.github.guluevruslan.bybb.data.BybbDatabase
 import io.github.guluevruslan.bybb.data.FoodMode
 import io.github.guluevruslan.bybb.data.NormRule
 import io.github.guluevruslan.bybb.data.REMIND_MODE_ONCE
 import io.github.guluevruslan.bybb.data.REMIND_MODE_REPEAT
 import io.github.guluevruslan.bybb.data.REPEAT_BREAKS
-import io.github.guluevruslan.bybb.data.REPEAT_EVERY_DAYS
 import io.github.guluevruslan.bybb.data.REPEAT_EVERY_DAY
+import io.github.guluevruslan.bybb.data.REPEAT_EVERY_DAYS
 import io.github.guluevruslan.bybb.data.REPEAT_WEEKDAYS
 import io.github.guluevruslan.bybb.data.ReminderKind
 import io.github.guluevruslan.bybb.data.RepeatKind
 import io.github.guluevruslan.bybb.data.SettingRepository
 import io.github.guluevruslan.bybb.data.databaseTest
+import kotlinx.coroutines.flow.first
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import java.io.File
 import java.lang.reflect.Modifier
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Instant
-import kotlinx.coroutines.flow.first
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalTime
 
 /**
  * Contract lists of stored names. An entry may not be removed or renamed without a new

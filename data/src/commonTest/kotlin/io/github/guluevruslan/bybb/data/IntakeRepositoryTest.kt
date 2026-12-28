@@ -15,9 +15,6 @@ import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DayOfWeek
@@ -26,6 +23,9 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class IntakeRepositoryTest {
     private val day1 = LocalDate(2026, 1, 1)
@@ -444,7 +444,9 @@ class IntakeRepositoryTest {
             dao.insertItem(validItemRow("no-plan", fromDay, position = 4))
             dao.insertItem(validItemRow("bad-plan", fromDay, position = 5))
             dao.insertPlans(listOf(validPlanRow("bad-plan", fromDay)))
-            dao.insertTimes(listOf(IntakeTimeEntity("bad-plan", fromDay, timeMinutes = 8 * 60, amountMilli = 0, meal = "ANY")))
+            dao.insertTimes(
+                listOf(IntakeTimeEntity("bad-plan", fromDay, timeMinutes = 8 * 60, amountMilli = 0, meal = "ANY")),
+            )
             dao.insertItem(validItemRow("bad-hours", fromDay, position = 6))
             dao.insertPlans(listOf(validPlanRow("bad-hours", fromDay)))
             dao.insertTimes(
@@ -526,7 +528,9 @@ class IntakeRepositoryTest {
         try {
             val zone = TimeZone.of("Europe/Moscow")
             val repo = IntakeRepository(db, zone = { zone })
-            repo.saveItem(item(id = "a", plans = listOf(plan(day1, times = listOf(IntakeTime(LocalTime(23, 0), 1000))))))
+            repo.saveItem(
+                item(id = "a", plans = listOf(plan(day1, times = listOf(IntakeTime(LocalTime(23, 0), 1000))))),
+            )
             val takenAt = LocalDateTime(day2, LocalTime(0, 30))
             repo.mark(record("a", day1, time = LocalTime(23, 0), takenAt = takenAt))
             val row = db.intakeDao().recordsBetween(
@@ -682,9 +686,25 @@ class IntakeRepositoryTest {
             )
             val dayEpoch = day1.toEpochDays().toInt()
             val rows = listOf(
-                IntakeRecordEntity("a", dayEpoch, 8 * 60, "TAKEN", 1000, takenAt = 1_700_000_000_000L, takenOffsetSeconds = null),
+                IntakeRecordEntity(
+                    "a",
+                    dayEpoch,
+                    8 * 60,
+                    "TAKEN",
+                    1000,
+                    takenAt = 1_700_000_000_000L,
+                    takenOffsetSeconds = null,
+                ),
                 IntakeRecordEntity("a", dayEpoch, 9 * 60, "TAKEN", 1000, takenAt = null, takenOffsetSeconds = 30),
-                IntakeRecordEntity("a", dayEpoch, 10 * 60, "TAKEN", 1000, takenAt = 1_700_000_000_000L, takenOffsetSeconds = 100_000),
+                IntakeRecordEntity(
+                    "a",
+                    dayEpoch,
+                    10 * 60,
+                    "TAKEN",
+                    1000,
+                    takenAt = 1_700_000_000_000L,
+                    takenOffsetSeconds = 100_000,
+                ),
                 IntakeRecordEntity("a", dayEpoch, 11 * 60, "TAKEN", 1000, takenAt = null, takenOffsetSeconds = null),
             )
             for (row in rows) db.intakeDao().putRecord(row)
@@ -737,7 +757,8 @@ class IntakeRepositoryTest {
                 }
                 assertTrue(seen.isNotEmpty())
                 for (emission in seen) {
-                    val saved = emission.singleOrNull() ?: if (emission.isEmpty()) continue else error("Unexpected items")
+                    val saved = emission.singleOrNull()
+                        ?: if (emission.isEmpty()) continue else error("Unexpected items")
                     val plan = saved.plans.singleOrNull() ?: error("Item without its plan")
                     assertEquals(1, plan.times.size)
                     assertEquals(saved.name.removePrefix("Item ").toInt(), plan.times.single().time.minute)

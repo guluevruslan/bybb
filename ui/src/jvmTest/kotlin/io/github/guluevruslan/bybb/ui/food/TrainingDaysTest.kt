@@ -6,15 +6,15 @@ import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.data.HistoryWorkout
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.trainingDaysRule
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.UtcOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
-import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.UtcOffset
 
 class TrainingDaysTest {
     private val today = LocalDate(2026, 12, 24)

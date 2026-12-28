@@ -5,12 +5,12 @@ import androidx.compose.runtime.remember
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
-import java.util.Locale
-import kotlin.test.Test
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import java.util.Locale
+import kotlin.test.Test
 
 class IntakeSheetsScreenshotTest {
     private val today = LocalDate(2026, 12, 24)

@@ -27,7 +27,7 @@ class BybbColorsTest {
     }
 
     @Test
-    fun doneMarkCheckIsReadableInBothThemes(): Unit {
+    fun doneMarkCheckIsReadableInBothThemes() {
         for (colors in listOf(LightBybbColors, DarkBybbColors)) {
             val ratio = contrast(colors.onDone, colors.done)
             assertTrue(
@@ -38,7 +38,7 @@ class BybbColorsTest {
     }
 
     @Test
-    fun darkDoneStandsOutOnTheDarkCard(): Unit {
+    fun darkDoneStandsOutOnTheDarkCard() {
         val ratio = contrast(DarkBybbColors.done, DarkBybbColors.sheet)
         assertTrue(
             ratio >= 3.0,
@@ -47,7 +47,7 @@ class BybbColorsTest {
     }
 
     @Test
-    fun doneTextIsReadableWithoutACircle(): Unit {
+    fun doneTextIsReadableWithoutACircle() {
         for (colors in listOf(LightBybbColors, DarkBybbColors)) {
             for (background in listOf(colors.field, colors.sheet)) {
                 val ratio = contrast(colors.doneText, background)

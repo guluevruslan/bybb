@@ -15,9 +15,9 @@ import io.github.guluevruslan.bybb.ui.components.InfoSheet
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
-import kotlin.test.Test
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
+import kotlin.test.Test
 
 class FoodDishScreenshotTest {
     private val today = LocalDate(2026, 12, 24)

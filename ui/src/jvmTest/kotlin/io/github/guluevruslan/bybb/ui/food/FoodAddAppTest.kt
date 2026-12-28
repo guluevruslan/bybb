@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.food.FoodTotals
 import io.github.guluevruslan.bybb.core.food.FoodUnit
@@ -38,15 +39,14 @@ import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.LightBybbColors
-import androidx.compose.ui.text.font.FontWeight
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.datetime.LocalDate
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.datetime.LocalDate
 
 class FoodAddAppTest {
     private val ru = Locale.forLanguageTag("ru")
@@ -1087,5 +1087,4 @@ class FoodAddAppTest {
             h.close()
         }
     }
-
 }

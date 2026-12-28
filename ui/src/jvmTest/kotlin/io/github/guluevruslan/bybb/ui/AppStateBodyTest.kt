@@ -251,7 +251,7 @@ class AppStateBodyTest {
     }
 
     @Test
-    fun saverKeepsTheShownTextsAndTheStoredGrams(): Unit {
+    fun saverKeepsTheShownTextsAndTheStoredGrams() {
         val records = listOf(
             BodyRecord(BodyMetric.MUSCLE, today, 80_000),
             BodyRecord(BodyMetric.WEIGHT, today, 68_000),

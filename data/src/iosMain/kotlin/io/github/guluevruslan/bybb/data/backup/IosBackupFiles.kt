@@ -1,6 +1,5 @@
 package io.github.guluevruslan.bybb.data.backup
 
-import kotlin.random.Random
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.pointed
@@ -17,6 +16,7 @@ import platform.posix.opendir
 import platform.posix.readdir
 import platform.posix.rename
 import platform.posix.unlink
+import kotlin.random.Random
 
 /** A file operation of [IosBackupFiles] failed. */
 class IosFileException(message: String) : Exception(message)

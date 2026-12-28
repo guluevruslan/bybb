@@ -8,14 +8,14 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.color.ProgramColor
-import io.github.guluevruslan.bybb.ui.components.ReorderItem
 import io.github.guluevruslan.bybb.core.figure.FigureMove
+import io.github.guluevruslan.bybb.ui.components.ReorderItem
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
-import io.github.guluevruslan.bybb.ui.testing.TestScreen
-import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.testing.saveStableScreenshot
+import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -281,7 +281,12 @@ class EditProgramScreenshotTest {
         scene.frame(FRAME_NANO)
     }
 
-    private fun ImageComposeScene.click(x: Float, y: Float, render: (ImageComposeScene) -> Unit = { it.frame(FRAME_NANO) }) {
+    private fun ImageComposeScene.click(
+        x: Float, y: Float,
+        render: (ImageComposeScene) -> Unit = {
+            it.frame(FRAME_NANO)
+        },
+    ) {
         sendPointerEvent(PointerEventType.Press, Offset(x, y))
         render(this)
         sendPointerEvent(PointerEventType.Release, Offset(x, y))

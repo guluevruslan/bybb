@@ -2,6 +2,40 @@
 
 CI builds every push and produces `app-debug.apk` as an artifact.
 
+## Coverage
+
+Line coverage of `core` and `data` is measured with Kover (`org.jetbrains.kotlinx.kover`). Run it locally after the
+tests:
+
+```sh
+./gradlew :core:koverLog :data:koverLog
+./gradlew :core:koverXmlReport :data:koverXmlReport :core:koverHtmlReport :data:koverHtmlReport
+```
+
+`koverLog` prints the total line coverage of each module. The XML reports go to `core/build/reports/kover/report.xml`
+and `data/build/reports/kover/report.xml`; the HTML reports open at `core/build/reports/kover/html/index.html` and
+`data/build/reports/kover/html/index.html`. Generated code is excluded: Room `*_Impl` classes (including nested
+classes) and the `androidx.room3` package. There is no coverage minimum yet, so the build never fails because of
+coverage.
+
+`ui` is not measured: its Compose tests are heavy and run only in GitHub Actions, where the coverage step does not
+run them a second time. The CI `Build` workflow generates the `core` and `data` reports in the same Gradle invocation
+as the main build and prints both numbers as a notice and in the job summary; a missing report is reported as
+missing and does not fail the job.
+
+## Pull requests
+
+The workflow `Build` also checks pull requests, including pull requests from
+forks, with the same job. A pull request from a branch of this repository is
+already checked by `push`, so the job skips it.
+
+A `pull_request` run gets no secret. The test signing key is not prepared and
+the build signs the debug APK with the debug key of the run, as it does when
+the secret is missing. Because of that, the debug APK of a pull request does not
+install over builds signed with the test key (and the other way round); uninstall
+the old app before installing it, which erases its data. The artifact of a pull
+request is named `app-debug-pr`.
+
 ## Release check
 
 The workflow `Release check` runs on pushes to `main` and to branches named

@@ -286,7 +286,9 @@ class MenuAppTest {
             h.waitUntil { h.scene.hasClickableTextPrefix("Питание Дневник") }
             h.settle()
             h.clickRow("Питание Дневник")
-            h.waitUntil { h.scene.hasText("Как вести дневник?") || h.scene.nodes().any { it.description() == "Норма и план" } }
+            h.waitUntil {
+                h.scene.hasText("Как вести дневник?") || h.scene.nodes().any { it.description() == "Норма и план" }
+            }
             h.settle()
             h.clickDescription("Календарь")
             h.settle()

@@ -15,7 +15,6 @@ import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.ui.AppState
 import io.github.guluevruslan.bybb.ui.WorkoutActions
 import io.github.guluevruslan.bybb.ui.common.WriteRunner
-import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -25,6 +24,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlin.time.Instant
 
 @Composable
 internal fun EditWorkoutPage(

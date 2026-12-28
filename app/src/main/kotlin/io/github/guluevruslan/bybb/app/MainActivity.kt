@@ -60,7 +60,6 @@ import io.github.guluevruslan.bybb.ui.rememberAppState
 import io.github.guluevruslan.bybb.ui.start.StartFailure
 import io.github.guluevruslan.bybb.ui.start.StartScreen
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
-import kotlin.time.Clock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
@@ -70,6 +69,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 class MainActivity : ComponentActivity() {
     private var today by mutableStateOf(currentDate())

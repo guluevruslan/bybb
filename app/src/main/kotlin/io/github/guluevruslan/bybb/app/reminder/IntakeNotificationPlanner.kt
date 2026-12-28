@@ -16,9 +16,6 @@ import io.github.guluevruslan.bybb.core.intake.courseNoticesDue
 import io.github.guluevruslan.bybb.core.intake.firstReminderMoment
 import io.github.guluevruslan.bybb.core.intake.intakeDay
 import io.github.guluevruslan.bybb.core.intake.intakeRemindersDue
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Instant
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -28,6 +25,9 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 /** Which title a slot notification shows. */
 enum class IntakeSlotTitle { NORMAL, LATE }

@@ -62,7 +62,10 @@ class BodyChartTest {
 
     @Test
     fun equalValuesStillGiveAnAxis() {
-        assertEquals(ChartScale(low = 67_500, high = 68_000, step = 500), chartScale(listOf(67_600), BodyMetric.WEIGHT, WeightUnit.KG))
+        assertEquals(
+            ChartScale(low = 67_500, high = 68_000, step = 500),
+            chartScale(listOf(67_600), BodyMetric.WEIGHT, WeightUnit.KG),
+        )
         assertGoodScale(listOf(67_600), BodyMetric.WEIGHT, WeightUnit.KG)
         assertGoodScale(listOf(67_600, 67_600), BodyMetric.WEIGHT, WeightUnit.KG)
         assertGoodScale(listOf(235), BodyMetric.FAT, WeightUnit.KG)
@@ -88,7 +91,10 @@ class BodyChartTest {
         val values = listOf(67_000, 68_600)
         val scale = assertGoodScale(values, BodyMetric.WEIGHT, WeightUnit.KG)
         assertEquals(ChartScale(low = 67_000, high = 69_000, step = 1_000), scale)
-        assertEquals(ChartScale(low = 67_000, high = 69_000, step = 1_000), chartScale(values.reversed(), BodyMetric.WEIGHT, WeightUnit.KG))
+        assertEquals(
+            ChartScale(low = 67_000, high = 69_000, step = 1_000),
+            chartScale(values.reversed(), BodyMetric.WEIGHT, WeightUnit.KG),
+        )
 
         val percent = assertGoodScale(listOf(200, 263), BodyMetric.FAT, WeightUnit.KG)
         assertEquals(ChartScale(low = 200, high = 300, step = 50), percent)

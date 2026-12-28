@@ -699,7 +699,8 @@ class FoodState(
         }
         return when (screen) {
             FoodScreen.MEALS, FoodScreen.SETTINGS, FoodScreen.MINE, FoodScreen.SETUP,
-            FoodScreen.SETUP_CHECK -> true
+            FoodScreen.SETUP_CHECK,
+            -> true
             FoodScreen.TOTALS -> stats?.fromCalendar != true
             FoodScreen.DIARY -> diaryBackToTotals
             else -> false
@@ -1005,5 +1006,3 @@ class FoodState(
 
 private const val SEARCH_MAX_LENGTH = 60
 private const val NAME_MAX_LENGTH = 60
-
-

@@ -12,13 +12,13 @@ import io.github.guluevruslan.bybb.data.OwnProduct
 import io.github.guluevruslan.bybb.data.Recalculate
 import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.AppState
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.datetime.LocalDate
 
 class FoodOwnStateTest {
     private val today = LocalDate(2026, 12, 24)

@@ -1,9 +1,9 @@
 package io.github.guluevruslan.bybb.ui.picker
 
 import io.github.guluevruslan.bybb.core.catalog.ActivityGroup
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
-import io.github.guluevruslan.bybb.core.figure.FigureMove
 
 enum class PickerGroup(val muscle: MuscleGroup?) {
     ALL(null),

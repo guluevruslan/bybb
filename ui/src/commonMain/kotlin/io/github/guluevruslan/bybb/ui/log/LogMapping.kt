@@ -6,7 +6,6 @@ import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.data.LastResult
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
-import io.github.guluevruslan.bybb.data.nextWorkingSetNumber as sharedNextWorkingSetNumber
 import io.github.guluevruslan.bybb.data.preparedSetValues
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.log_last_time
@@ -15,6 +14,7 @@ import io.github.guluevruslan.bybb.ui.workout.LocalWeightUnit
 import io.github.guluevruslan.bybb.ui.workout.setText
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
+import io.github.guluevruslan.bybb.data.nextWorkingSetNumber as sharedNextWorkingSetNumber
 
 /** One logged set as shown in a slot. */
 data class LoggedSlotItem(

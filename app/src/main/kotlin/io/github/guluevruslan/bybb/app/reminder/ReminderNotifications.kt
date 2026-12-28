@@ -20,14 +20,14 @@ import io.github.guluevruslan.bybb.app.lock.LockSettings
 import io.github.guluevruslan.bybb.app.signal.SignalNotifications
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.WorkoutReminder
-import java.util.Calendar
-import kotlin.time.Clock
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import java.util.Calendar
+import kotlin.time.Clock
 
 /** Texts and actions of the workout reminder notification. */
 object ReminderNotifications {

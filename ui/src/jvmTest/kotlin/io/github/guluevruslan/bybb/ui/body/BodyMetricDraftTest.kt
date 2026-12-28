@@ -5,12 +5,12 @@ import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.BodyPair
 import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.format.WeightUnit
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.datetime.LocalDate
 
 class BodyMetricDraftTest {
     private val today = LocalDate(2026, 12, 22)
@@ -192,7 +192,7 @@ class BodyMetricDraftTest {
     }
 
     @Test
-    fun typedSeparatorTakesTheLanguageSeparator(): Unit {
+    fun typedSeparatorTakesTheLanguageSeparator() {
         val draft = newBodyMeasureDraft(BodyMetric.WEIGHT, today, records, ',')
         val comma = bodyMeasureSetText(draft, BodyMetric.WEIGHT, "68.5", ',')
         assertEquals("68,5", comma.values[BodyMetric.WEIGHT])

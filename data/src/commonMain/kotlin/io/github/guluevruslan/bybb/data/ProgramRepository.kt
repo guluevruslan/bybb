@@ -2,8 +2,6 @@ package io.github.guluevruslan.bybb.data
 
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.schedule.Schedule
-import kotlin.time.Instant
-import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -14,6 +12,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.asTimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
+import kotlin.uuid.Uuid
 
 data class ProgramItem(
     val id: String,

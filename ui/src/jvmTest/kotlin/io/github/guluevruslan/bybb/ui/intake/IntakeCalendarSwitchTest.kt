@@ -20,13 +20,13 @@ import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import kotlinx.datetime.LocalDate
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlinx.datetime.LocalDate
 
 class IntakeCalendarSwitchTest {
     private val ru = Locale.forLanguageTag("ru")

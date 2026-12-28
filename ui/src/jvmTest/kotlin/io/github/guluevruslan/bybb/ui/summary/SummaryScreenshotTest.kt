@@ -12,10 +12,10 @@ import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.UtcOffset
-import java.util.Locale as JavaLocale
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import java.util.Locale as JavaLocale
 
 class SummaryScreenshotTest {
     private val startedAt = Instant.parse("2026-12-24T18:00:00Z")

@@ -7,14 +7,14 @@ import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.NormDays
 import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.AppState
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
 
 class FoodNormStateTest {
     private val norm = Norm(
@@ -153,9 +153,11 @@ class FoodNormStateTest {
     @Test
     fun mealListSaveValidatesAndTrims() {
         val editor = newMealListEditor(MealListOrigin.SETTINGS, "ru").copy(name = "  Два обеда  ")
-        val saved = mealListToSave(mealListWithAddedRow(editor).let {
-            mealListWithRowText(it, it.rows.last().id, " Второй обед ")
-        })
+        val saved = mealListToSave(
+            mealListWithAddedRow(editor).let {
+                mealListWithRowText(it, it.rows.last().id, " Второй обед ")
+            },
+        )
         assertNotNull(saved)
         assertEquals("Два обеда", saved.name)
         assertEquals(

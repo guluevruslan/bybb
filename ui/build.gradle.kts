@@ -4,6 +4,7 @@ import org.gradle.api.tasks.testing.Test
 import java.time.Duration
 
 plugins {
+    alias(libs.plugins.ktlint)
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)

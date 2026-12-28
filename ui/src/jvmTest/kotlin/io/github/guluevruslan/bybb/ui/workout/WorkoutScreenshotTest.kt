@@ -8,8 +8,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
-import io.github.guluevruslan.bybb.ui.components.MenuSheet
 import io.github.guluevruslan.bybb.core.figure.FigureMove
+import io.github.guluevruslan.bybb.ui.components.MenuSheet
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
@@ -103,7 +103,13 @@ class WorkoutScreenshotTest {
         total = 4,
         rows = listOf(
             WorkoutRow("row", "Bent-over barbell row", "60×8, 60×10", FigureMove.ROW, WorkoutRowStatus.DONE),
-            WorkoutRow("squat", "Barbell squat", "80×5, 80×5, set 3 in progress", FigureMove.SQUAT, WorkoutRowStatus.CURRENT),
+            WorkoutRow(
+                "squat",
+                "Barbell squat",
+                "80×5, 80×5, set 3 in progress",
+                FigureMove.SQUAT,
+                WorkoutRowStatus.CURRENT,
+            ),
             WorkoutRow("bench", "Barbell bench press", "Last time 60×8", FigureMove.BENCH, WorkoutRowStatus.PENDING),
             WorkoutRow("yoga", "Yoga", "Plan: 30 minutes", FigureMove.YOGA, WorkoutRowStatus.PENDING),
         ),

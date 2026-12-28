@@ -15,9 +15,11 @@ fun pickerIds(
     return library.all
         .filter { item ->
             item.section == section &&
-                (section != CatalogSection.EXERCISE ||
-                    group.muscle == null ||
-                    item.group == group.muscle)
+                (
+                    section != CatalogSection.EXERCISE ||
+                        group.muscle == null ||
+                        item.group == group.muscle
+                )
         }
         .map { it.id }
 }

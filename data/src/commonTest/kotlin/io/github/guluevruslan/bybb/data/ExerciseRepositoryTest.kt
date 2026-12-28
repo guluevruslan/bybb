@@ -7,14 +7,14 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
 
 class ExerciseRepositoryTest {
     private fun open(): BybbDatabase =
@@ -61,7 +61,13 @@ class ExerciseRepositoryTest {
             val color = ProgramColor(0xC4232A)
 
             val id = repository.create(
-                exercise(name = "  Своя тяга  ", group = MuscleGroup.ARMS, kind = SetKind.REPS, move = "curl", color = color),
+                exercise(
+                    name = "  Своя тяга  ",
+                    group = MuscleGroup.ARMS,
+                    kind = SetKind.REPS,
+                    move = "curl",
+                    color = color,
+                ),
             )
 
             assertEquals("own:e1", id)
@@ -118,8 +124,12 @@ class ExerciseRepositoryTest {
             var counter = 0
             val repository = ExerciseRepository(db) { "a${counter++}" }
 
-            val first = repository.create(activity(name = "Дыхание", group = MuscleGroup.CHEST, kind = SetKind.WEIGHT_REPS))
-            val second = repository.create(activity(name = "Растяжка", move = "stretch", color = ProgramColor(0x0B7A53)))
+            val first = repository.create(
+                activity(name = "Дыхание", group = MuscleGroup.CHEST, kind = SetKind.WEIGHT_REPS),
+            )
+            val second = repository.create(
+                activity(name = "Растяжка", move = "stretch", color = ProgramColor(0x0B7A53)),
+            )
 
             val stored = assertNotNull(dao.byId(first))
             assertNull(stored.muscleGroup)

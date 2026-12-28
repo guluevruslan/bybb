@@ -25,7 +25,7 @@ enum class WeightUnit {
             roundDiv(grams * 100_000L, LB_HUNDREDTH_NUMERATOR)
 
         override fun stepGrams(grams: Long): Long = convertIfUnknown(grams, lbPresets, kgToLb)
-    };
+    }, ;
 
     /** Converts hundredths of this unit to grams, rounding half up. */
     abstract fun hundredthsToGrams(hundredths: Long): Long

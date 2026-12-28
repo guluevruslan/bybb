@@ -1,17 +1,17 @@
 package io.github.guluevruslan.bybb.ui.home
 
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
+import io.github.guluevruslan.bybb.core.figure.FigureMove
+import io.github.guluevruslan.bybb.core.figure.programFigure
 import io.github.guluevruslan.bybb.core.schedule.nextDay
 import io.github.guluevruslan.bybb.core.schedule.timeOn
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
-import io.github.guluevruslan.bybb.core.figure.FigureMove
-import io.github.guluevruslan.bybb.core.figure.firstFigureMove as coreFirstFigureMove
-import io.github.guluevruslan.bybb.core.figure.programFigure
 import io.github.guluevruslan.bybb.ui.item.ExerciseDisplay
 import io.github.guluevruslan.bybb.ui.item.display
 import kotlinx.datetime.LocalDate
+import io.github.guluevruslan.bybb.core.figure.firstFigureMove as coreFirstFigureMove
 
 fun figureMove(key: String?): FigureMove = FigureMove.byKey(key)
 

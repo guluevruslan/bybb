@@ -17,12 +17,12 @@ import io.github.guluevruslan.bybb.core.food.resolveDay
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.data.FoodDaySum
 import io.github.guluevruslan.bybb.ui.common.russianPlural
-import kotlin.math.roundToInt
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import kotlin.math.roundToInt
 
 internal val RU_MONTH_GENITIVE = listOf(
     "января", "февраля", "марта", "апреля", "мая", "июня",

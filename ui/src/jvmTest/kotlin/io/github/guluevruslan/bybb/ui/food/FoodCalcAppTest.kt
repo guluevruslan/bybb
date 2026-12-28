@@ -2,10 +2,10 @@ package io.github.guluevruslan.bybb.ui.food
 
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
@@ -34,6 +34,9 @@ import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.datetime.LocalDate
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,9 +44,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.datetime.LocalDate
 
 class FoodCalcAppTest {
     private val ru = Locale.forLanguageTag("ru")
@@ -302,7 +302,9 @@ class FoodCalcAppTest {
 
         fun fieldText(description: String): String =
             scene.nodes()
-                .filter { it.description() == description && visible(it) && SemanticsProperties.EditableText in it.config }
+                .filter {
+                    it.description() == description && visible(it) && SemanticsProperties.EditableText in it.config
+                }
                 .map { it.config[SemanticsProperties.EditableText].text }
                 .first()
 

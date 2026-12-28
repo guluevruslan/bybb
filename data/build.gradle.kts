@@ -1,10 +1,23 @@
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 
 plugins {
+    alias(libs.plugins.ktlint)
+    alias(libs.plugins.kover)
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room3)
     alias(libs.plugins.androidKmpLibrary) apply false
+}
+
+kover {
+    reports {
+        filters {
+            excludes {
+                classes("*_Impl", "*_Impl\$*")
+                packages("androidx.room3.*")
+            }
+        }
+    }
 }
 
 val hasAndroid = System.getenv("ANDROID_HOME") != null

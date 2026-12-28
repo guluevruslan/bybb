@@ -101,7 +101,7 @@ class IntakePlanTest {
                 id = "a",
                 name = "A",
                 unit = DoseUnit.TABLET,
-                    plans = emptyList(),
+                plans = emptyList(),
             )
         }
         val first = plan(from = LocalDate(2026, 1, 1))

@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.catalog.ActivityGroup
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.color.fill
-import io.github.guluevruslan.bybb.core.color.figureColors as coreFigureColors
 import io.github.guluevruslan.bybb.core.figure.FigureGroupKey
 import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.core.figure.FigureOption
@@ -78,6 +77,7 @@ import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.floor
+import io.github.guluevruslan.bybb.core.color.figureColors as coreFigureColors
 
 private fun ProgramColor.toSheetColor(): Color = Color(0xFF000000L or rgb.toLong())
 

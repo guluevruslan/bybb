@@ -13,8 +13,8 @@ import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.LightBybbColors
-import java.util.Locale
 import org.jetbrains.skia.Bitmap
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -93,5 +93,4 @@ class LockLayoutTest {
             }
         }
     }
-
 }

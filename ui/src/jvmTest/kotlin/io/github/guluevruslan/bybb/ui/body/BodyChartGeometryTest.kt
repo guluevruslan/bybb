@@ -6,12 +6,12 @@ import io.github.guluevruslan.bybb.core.body.BodyPeriod
 import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.body.ChartScale
 import io.github.guluevruslan.bybb.core.format.WeightUnit
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.datetime.LocalDate
 
 class BodyChartGeometryTest {
     private val today = LocalDate(2026, 12, 22)
@@ -107,7 +107,9 @@ class BodyChartGeometryTest {
         val d2 = data.right[1].x
         assertEquals(day1, nearestChartDay(data, (d1 + d2) / 2f))
         assertEquals(day2, nearestChartDay(data, d2))
-        assertNull(nearestChartDay(BodyChartData(emptyList(), emptyList(), emptyList(), ChartScale(0, 1, 1), null), 0.5f))
+        assertNull(
+            nearestChartDay(BodyChartData(emptyList(), emptyList(), emptyList(), ChartScale(0, 1, 1), null), 0.5f),
+        )
     }
 
     @Test

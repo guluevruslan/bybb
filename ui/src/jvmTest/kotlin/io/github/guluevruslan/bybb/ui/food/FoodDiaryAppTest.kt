@@ -41,13 +41,6 @@ import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
-import java.util.Locale
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +48,13 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class FoodDiaryAppTest {
     private val ru = Locale.forLanguageTag("ru")
@@ -513,7 +513,10 @@ class FoodDiaryAppTest {
             h.waitUntil { food.flowFor(today).value.entries.isEmpty() }
             h.waitUntil { h.scene.nodes().none { it.text() == "Отменить" } }
             h.waitForText("Как вчера: суп, хлеб", prefix = true)
-            assertEquals(listOf("copy:Обед", "remove:${food.copied.first()}", "remove:${food.copied.last()}"), food.calls)
+            assertEquals(
+                listOf("copy:Обед", "remove:${food.copied.first()}", "remove:${food.copied.last()}"),
+                food.calls,
+            )
         } finally {
             h.close()
         }
@@ -1516,7 +1519,6 @@ class FoodDiaryAppTest {
             h.close()
         }
     }
-
 }
 
 private fun choiceCode(choice: DayChoice?): String = when (choice) {

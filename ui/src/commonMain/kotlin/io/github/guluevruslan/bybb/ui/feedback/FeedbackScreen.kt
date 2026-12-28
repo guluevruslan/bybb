@@ -47,10 +47,10 @@ import io.github.guluevruslan.bybb.ui.settings.SettingsRow
 import io.github.guluevruslan.bybb.ui.settings.SettingsScaffold
 import io.github.guluevruslan.bybb.ui.settings.SettingsTitle
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
-import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun FeedbackScreen(

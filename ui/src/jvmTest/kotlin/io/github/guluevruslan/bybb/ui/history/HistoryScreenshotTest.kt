@@ -32,11 +32,11 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.UtcOffset
-import java.util.Locale as JavaLocale
-import kotlin.test.Test
 import org.jetbrains.compose.resources.stringResource
+import kotlin.test.Test
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import java.util.Locale as JavaLocale
 
 class HistoryScreenshotTest {
     private val today = LocalDate(2026, 12, 24)
@@ -157,7 +157,14 @@ class HistoryScreenshotTest {
         list += workout("d3-a", name("Руки", "Arms"), yellow, LocalDate(2026, 12, 3), 50, hour = 8)
         list += workout("d4-d", name("Утро", "Morning"), green, LocalDate(2026, 12, 4), 45, hour = 19)
         list += workout("d4-c", name("Ноги", "Legs"), yellow, LocalDate(2026, 12, 4), 51, hour = 14)
-        list += workout("d4-b", name("Грудь и плечи", "Chest and shoulders"), red, LocalDate(2026, 12, 4), 58, hour = 11)
+        list += workout(
+            "d4-b",
+            name("Грудь и плечи", "Chest and shoulders"),
+            red,
+            LocalDate(2026, 12, 4),
+            58,
+            hour = 11,
+        )
         list += workout("d4-a", name("Спина", "Back"), blue, LocalDate(2026, 12, 4), 49, hour = 8)
         list += workout("d5-e", name("Кардио", "Cardio"), yellow, LocalDate(2026, 12, 5), 35, hour = 20)
         list += workout("d5-d", name("Руки", "Arms"), red, LocalDate(2026, 12, 5), 44, hour = 16)

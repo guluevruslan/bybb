@@ -1,9 +1,9 @@
 package io.github.guluevruslan.bybb.data
 
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Runs a database test on real time with a real 60 s limit.

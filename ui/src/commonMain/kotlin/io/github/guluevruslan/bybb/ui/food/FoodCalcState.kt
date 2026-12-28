@@ -174,4 +174,3 @@ fun birthDateForAge(age: Int, today: LocalDate): LocalDate {
     return runCatching { LocalDate(year, month, today.day) }
         .getOrElse { LocalDate(year, 2, 28) }
 }
-

@@ -4,12 +4,12 @@ import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.BodyPart
 import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.format.WeightUnit
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.datetime.LocalDate
 
 class BodyEntryDraftTest {
     private val today = LocalDate(2026, 12, 22)
@@ -31,7 +31,7 @@ class BodyEntryDraftTest {
     )
 
     @Test
-    fun metricsFollowTheEnumOrderOfThePart(): Unit {
+    fun metricsFollowTheEnumOrderOfThePart() {
         assertEquals(
             listOf(BodyMetric.FAT, BodyMetric.WATER, BodyMetric.MUSCLE),
             bodyPartMetrics(BodyPart.COMPOSITION),
@@ -55,7 +55,7 @@ class BodyEntryDraftTest {
     }
 
     @Test
-    fun newDraftStartsTodayEmptyWithPreviousValues(): Unit {
+    fun newDraftStartsTodayEmptyWithPreviousValues() {
         val draft = newBodyEntryDraft(BodyPart.GIRTH, today, records, ',')
         assertEquals(today, draft.day)
         assertTrue(draft.values.isEmpty())
@@ -67,7 +67,7 @@ class BodyEntryDraftTest {
     }
 
     @Test
-    fun draftFillsRecordsOfToday(): Unit {
+    fun draftFillsRecordsOfToday() {
         val withToday = records + listOf(
             BodyRecord(BodyMetric.CHEST, today, 915),
             BodyRecord(BodyMetric.WAIST, today, 715),
@@ -80,7 +80,7 @@ class BodyEntryDraftTest {
     }
 
     @Test
-    fun dayChangeKeepsTypedAndTakesRecordsOfUntouched(): Unit {
+    fun dayChangeKeepsTypedAndTakesRecordsOfUntouched() {
         val todayRecords = records + listOf(
             BodyRecord(BodyMetric.CHEST, today, 915),
             BodyRecord(BodyMetric.WAIST, today, 715),
@@ -115,7 +115,7 @@ class BodyEntryDraftTest {
     }
 
     @Test
-    fun untouchedFieldsAreFilledFromTheNewDay(): Unit {
+    fun untouchedFieldsAreFilledFromTheNewDay() {
         val first = newBodyEntryDraft(BodyPart.GIRTH, earlier, records, ',')
         assertEquals("92", first.values[BodyMetric.CHEST])
         assertEquals("72", first.values[BodyMetric.WAIST])
@@ -128,7 +128,7 @@ class BodyEntryDraftTest {
     }
 
     @Test
-    fun countFollowsFilledFields(): Unit {
+    fun countFollowsFilledFields() {
         var draft = newBodyEntryDraft(BodyPart.COMPOSITION, today, records, ',')
         assertEquals(0, bodyEntryFilledCount(draft))
         draft = bodyEntrySetText(draft, BodyMetric.FAT, "25")
@@ -143,7 +143,7 @@ class BodyEntryDraftTest {
     }
 
     @Test
-    fun errorsAreOnlyForNonEmptyOutOfRangeOrBrokenText(): Unit {
+    fun errorsAreOnlyForNonEmptyOutOfRangeOrBrokenText() {
         assertFalse(bodyEntryFieldError("", BodyMetric.CHEST))
         assertFalse(bodyEntryFieldError("92", BodyMetric.CHEST))
         assertFalse(bodyEntryFieldError("92,5", BodyMetric.CHEST))
@@ -161,7 +161,7 @@ class BodyEntryDraftTest {
     }
 
     @Test
-    fun textIsCleanedAndKeptAsTyped(): Unit {
+    fun textIsCleanedAndKeptAsTyped() {
         var draft = newBodyEntryDraft(BodyPart.GIRTH, today, records, ',')
         draft = bodyEntrySetText(draft, BodyMetric.CHEST, "9a2,55см")
         assertEquals("92,5", draft.values[BodyMetric.CHEST])
@@ -170,7 +170,7 @@ class BodyEntryDraftTest {
     }
 
     @Test
-    fun dirtyComparesTypedValuesWithStoredRecords(): Unit {
+    fun dirtyComparesTypedValuesWithStoredRecords() {
         val withToday = records + listOf(
             BodyRecord(BodyMetric.CHEST, today, 915),
         )
@@ -190,7 +190,7 @@ class BodyEntryDraftTest {
     }
 
     @Test
-    fun saveValuesContainOnlyFilledFields(): Unit {
+    fun saveValuesContainOnlyFilledFields() {
         var draft = newBodyEntryDraft(BodyPart.GIRTH, earlier, records, ',')
         draft = bodyEntrySetText(draft, BodyMetric.BICEPS_LEFT, "")
         assertEquals(
@@ -211,7 +211,7 @@ class BodyEntryDraftTest {
     }
 
     @Test
-    fun entryInPoundsKeepsTheStoredGramsWhenUntouched(): Unit {
+    fun entryInPoundsKeepsTheStoredGramsWhenUntouched() {
         val poundRecords = listOf(
             BodyRecord(BodyMetric.MUSCLE, earlier, 70_000),
             BodyRecord(BodyMetric.MUSCLE, today, 80_000),
@@ -248,7 +248,7 @@ class BodyEntryDraftTest {
     }
 
     @Test
-    fun typedKilogramsBackToOldTextSurviveAChangeToAnotherDay(): Unit {
+    fun typedKilogramsBackToOldTextSurviveAChangeToAnotherDay() {
         val dayRecords = listOf(
             BodyRecord(BodyMetric.WEIGHT, earlier, 80_000),
             BodyRecord(BodyMetric.WEIGHT, older, 82_000),
@@ -266,7 +266,7 @@ class BodyEntryDraftTest {
     }
 
     @Test
-    fun typedPoundsBackToOldTextKeepTheTypedGramsOnAnotherDay(): Unit {
+    fun typedPoundsBackToOldTextKeepTheTypedGramsOnAnotherDay() {
         val dayRecords = listOf(
             BodyRecord(BodyMetric.WEIGHT, earlier, 80_000),
             BodyRecord(BodyMetric.WEIGHT, older, 82_000),
@@ -284,7 +284,7 @@ class BodyEntryDraftTest {
     }
 
     @Test
-    fun typedValueSurvivesAChangeToADayWithoutRecord(): Unit {
+    fun typedValueSurvivesAChangeToADayWithoutRecord() {
         val dayRecords = listOf(
             BodyRecord(BodyMetric.WEIGHT, earlier, 80_000),
             BodyRecord(BodyMetric.WEIGHT, older, 82_000),
@@ -302,7 +302,7 @@ class BodyEntryDraftTest {
     }
 
     @Test
-    fun touchedTextEqualToTheNewDaysTextKeepsItsStoredGrams(): Unit {
+    fun touchedTextEqualToTheNewDaysTextKeepsItsStoredGrams() {
         val dayRecords = listOf(
             BodyRecord(BodyMetric.WEIGHT, earlier, 80_000),
             BodyRecord(BodyMetric.WEIGHT, older, 82_000),
@@ -318,7 +318,7 @@ class BodyEntryDraftTest {
     }
 
     @Test
-    fun markedDaysAndPreviousValuesUseOnlyThePart(): Unit {
+    fun markedDaysAndPreviousValuesUseOnlyThePart() {
         assertEquals(setOf(earlier, older), bodyMarkedDays(records, BodyPart.GIRTH))
         assertEquals(
             setOf(recent, earlier, older),
@@ -330,7 +330,7 @@ class BodyEntryDraftTest {
     }
 
     @Test
-    fun typedSeparatorTakesTheLanguageSeparator(): Unit {
+    fun typedSeparatorTakesTheLanguageSeparator() {
         var draft = newBodyEntryDraft(BodyPart.GIRTH, today, records, ',')
         draft = bodyEntrySetText(draft, BodyMetric.CHEST, "91.5", ',')
         assertEquals("91,5", draft.values[BodyMetric.CHEST])

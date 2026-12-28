@@ -4,13 +4,13 @@ import androidx.compose.runtime.saveable.SaverScope
 import io.github.guluevruslan.bybb.core.food.FoodUnit
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.Nutrients
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.datetime.LocalDate
 
 class FoodAddStateTest {
     private val today = LocalDate(2026, 12, 24)
@@ -28,7 +28,7 @@ class FoodAddStateTest {
     )
 
     @Test
-    fun addQueryAmountAndNumbersAreSaved(): Unit {
+    fun addQueryAmountAndNumbersAreSaved() {
         val state = FoodState()
         state.openAdd(today, "Завтрак")
         state.changeAddQuery("яйцо")
@@ -60,7 +60,7 @@ class FoodAddStateTest {
     }
 
     @Test
-    fun missingOrBrokenAmountSheetGivesNull(): Unit {
+    fun missingOrBrokenAmountSheetGivesNull() {
         val state = FoodState()
         state.openAdd(today, "Завтрак")
         state.showAmount(eggSheet())
@@ -74,7 +74,7 @@ class FoodAddStateTest {
     }
 
     @Test
-    fun numbersSheetIsSavedAndRestored(): Unit {
+    fun numbersSheetIsSavedAndRestored() {
         val state = FoodState()
         state.openAdd(today, "Обед")
         state.openNumbers(today, "Обед")
@@ -98,7 +98,7 @@ class FoodAddStateTest {
     }
 
     @Test
-    fun backClosesAmountThenNumbersThenAddScreen(): Unit {
+    fun backClosesAmountThenNumbersThenAddScreen() {
         val state = FoodState(screen = FoodScreen.DIARY)
         state.openAdd(today, "Обед")
         state.showAmount(eggSheet())
@@ -118,7 +118,7 @@ class FoodAddStateTest {
     }
 
     @Test
-    fun openingAddResetsInputAndClosingClearsEverything(): Unit {
+    fun openingAddResetsInputAndClosingClearsEverything() {
         val state = FoodState(screen = FoodScreen.DIARY)
         state.openAdd(today, "Завтрак")
         state.changeAddQuery("рис")
@@ -140,7 +140,7 @@ class FoodAddStateTest {
     }
 
     @Test
-    fun stalePartFlagsAreSavedAndRestored(): Unit {
+    fun stalePartFlagsAreSavedAndRestored() {
         val state = FoodState()
         state.openAdd(today, "Завтрак")
         state.showAmount(
@@ -161,7 +161,7 @@ class FoodAddStateTest {
     }
 
     @Test
-    fun amountTextKeepsDigitsAndOneSeparator(): Unit {
+    fun amountTextKeepsDigitsAndOneSeparator() {
         val state = FoodState()
         state.openAdd(today, "Завтрак")
         state.showAmount(eggSheet())

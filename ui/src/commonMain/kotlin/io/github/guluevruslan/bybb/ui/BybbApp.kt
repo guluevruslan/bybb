@@ -39,20 +39,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.body.BodyProfile
 import io.github.guluevruslan.bybb.core.body.BodyRecord
+import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.catalog.Equipment
-import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.catalog.ExerciseGuides
-import io.github.guluevruslan.bybb.core.history.YearMonth
-import io.github.guluevruslan.bybb.core.model.CatalogSection
-import io.github.guluevruslan.bybb.core.format.WeightUnit
-import io.github.guluevruslan.bybb.core.model.SetKind
-import io.github.guluevruslan.bybb.core.schedule.Reminder
+import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.food.PeriodKind
+import io.github.guluevruslan.bybb.core.format.WeightUnit
+import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.lock.AppLockChoice
+import io.github.guluevruslan.bybb.core.model.CatalogSection
+import io.github.guluevruslan.bybb.core.model.SetKind
+import io.github.guluevruslan.bybb.core.schedule.Reminder
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.LanguageChoice
 import io.github.guluevruslan.bybb.core.settings.NotificationGroup
@@ -70,8 +70,8 @@ import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.data.latestWorkoutToday
-import io.github.guluevruslan.bybb.data.startWorkoutDecision
 import io.github.guluevruslan.bybb.data.retry.retryOnFailure
+import io.github.guluevruslan.bybb.data.startWorkoutDecision
 import io.github.guluevruslan.bybb.data.workoutsToday
 import io.github.guluevruslan.bybb.ui.activity.ActivityScreen
 import io.github.guluevruslan.bybb.ui.activity.activityState
@@ -85,23 +85,40 @@ import io.github.guluevruslan.bybb.ui.backup.BackupPage
 import io.github.guluevruslan.bybb.ui.backup.BackupSheet
 import io.github.guluevruslan.bybb.ui.backup.BackupSheets
 import io.github.guluevruslan.bybb.ui.backup.NoBackupActions
-import io.github.guluevruslan.bybb.ui.card.CardAction
-import io.github.guluevruslan.bybb.ui.card.ExerciseCardScreen
-import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
 import io.github.guluevruslan.bybb.ui.body.BodyActions
 import io.github.guluevruslan.bybb.ui.body.BodyController
 import io.github.guluevruslan.bybb.ui.body.BodyMessages
 import io.github.guluevruslan.bybb.ui.body.BodyPages
 import io.github.guluevruslan.bybb.ui.body.BodySheets
 import io.github.guluevruslan.bybb.ui.body.NoBodyActions
+import io.github.guluevruslan.bybb.ui.card.CardAction
+import io.github.guluevruslan.bybb.ui.card.ExerciseCardScreen
+import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
 import io.github.guluevruslan.bybb.ui.common.BusyFlag
 import io.github.guluevruslan.bybb.ui.common.WriteRunner
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.common.settleWait
+import io.github.guluevruslan.bybb.ui.components.AppSection
+import io.github.guluevruslan.bybb.ui.components.BottomNavigation
+import io.github.guluevruslan.bybb.ui.components.DEFAULT_QUICK_SECTIONS
 import io.github.guluevruslan.bybb.ui.components.InfoSheet
+import io.github.guluevruslan.bybb.ui.components.LocalBottomNavigation
 import io.github.guluevruslan.bybb.ui.components.TextSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheetKind
+import io.github.guluevruslan.bybb.ui.feedback.FEEDBACK_ADDRESS
+import io.github.guluevruslan.bybb.ui.feedback.FEEDBACK_GITHUB_URL
+import io.github.guluevruslan.bybb.ui.feedback.FeedbackActions
+import io.github.guluevruslan.bybb.ui.feedback.FeedbackScreen
+import io.github.guluevruslan.bybb.ui.feedback.NoFeedbackActions
+import io.github.guluevruslan.bybb.ui.feedback.feedbackBody
+import io.github.guluevruslan.bybb.ui.feedback.feedbackSubject
+import io.github.guluevruslan.bybb.ui.food.CalendarKind
+import io.github.guluevruslan.bybb.ui.food.FoodCalendarHost
+import io.github.guluevruslan.bybb.ui.food.FoodHost
+import io.github.guluevruslan.bybb.ui.food.FoodSource
+import io.github.guluevruslan.bybb.ui.food.foodActionsFor
+import io.github.guluevruslan.bybb.ui.food.rememberCalendarKind
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_program
 import io.github.guluevruslan.bybb.ui.generated.resources.add_to_workout
@@ -159,32 +176,14 @@ import io.github.guluevruslan.bybb.ui.generated.resources.settings_lock_no_scree
 import io.github.guluevruslan.bybb.ui.generated.resources.start_workout_failed
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_cancelled
-import io.github.guluevruslan.bybb.ui.components.AppSection
-import io.github.guluevruslan.bybb.ui.components.BottomNavigation
-import io.github.guluevruslan.bybb.ui.components.DEFAULT_QUICK_SECTIONS
-import io.github.guluevruslan.bybb.ui.components.LocalBottomNavigation
-import io.github.guluevruslan.bybb.ui.feedback.FEEDBACK_ADDRESS
-import io.github.guluevruslan.bybb.ui.feedback.FEEDBACK_GITHUB_URL
-import io.github.guluevruslan.bybb.ui.feedback.FeedbackActions
-import io.github.guluevruslan.bybb.ui.feedback.FeedbackScreen
-import io.github.guluevruslan.bybb.ui.feedback.NoFeedbackActions
-import io.github.guluevruslan.bybb.ui.feedback.feedbackBody
-import io.github.guluevruslan.bybb.ui.feedback.feedbackSubject
-import io.github.guluevruslan.bybb.ui.food.CalendarKind
-import io.github.guluevruslan.bybb.ui.food.FoodCalendarHost
-import io.github.guluevruslan.bybb.ui.food.FoodHost
-import io.github.guluevruslan.bybb.ui.food.FoodSource
-import io.github.guluevruslan.bybb.ui.food.foodActionsFor
-import io.github.guluevruslan.bybb.ui.food.rememberCalendarKind
+import io.github.guluevruslan.bybb.ui.history.HistoryScreen
 import io.github.guluevruslan.bybb.ui.home.HomeScreen
 import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.home.homeState
-import io.github.guluevruslan.bybb.ui.history.HistoryScreen
 import io.github.guluevruslan.bybb.ui.intake.IntakeCalendarHost
 import io.github.guluevruslan.bybb.ui.intake.IntakeHost
 import io.github.guluevruslan.bybb.ui.intake.IntakePage
 import io.github.guluevruslan.bybb.ui.intake.IntakeSource
-import io.github.guluevruslan.bybb.ui.menu.MenuHost
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
 import io.github.guluevruslan.bybb.ui.item.ItemSheet
 import io.github.guluevruslan.bybb.ui.item.catalogDetails
@@ -197,21 +196,22 @@ import io.github.guluevruslan.bybb.ui.item.toProgramItem
 import io.github.guluevruslan.bybb.ui.item.withDraft
 import io.github.guluevruslan.bybb.ui.item.withDrafts
 import io.github.guluevruslan.bybb.ui.item.without
+import io.github.guluevruslan.bybb.ui.lock.LockActions
+import io.github.guluevruslan.bybb.ui.lock.LockScreen
+import io.github.guluevruslan.bybb.ui.lock.NoLockActions
 import io.github.guluevruslan.bybb.ui.log.LogController
 import io.github.guluevruslan.bybb.ui.log.LogPage
 import io.github.guluevruslan.bybb.ui.log.LogSession
 import io.github.guluevruslan.bybb.ui.log.PendingWorkout
 import io.github.guluevruslan.bybb.ui.log.effectiveSetsOf
-import io.github.guluevruslan.bybb.ui.lock.LockActions
-import io.github.guluevruslan.bybb.ui.lock.LockScreen
-import io.github.guluevruslan.bybb.ui.lock.NoLockActions
+import io.github.guluevruslan.bybb.ui.menu.MenuHost
+import io.github.guluevruslan.bybb.ui.own.OwnExerciseScreen
 import io.github.guluevruslan.bybb.ui.past.EditPastPage
 import io.github.guluevruslan.bybb.ui.past.PastEditController
 import io.github.guluevruslan.bybb.ui.picker.PickerHost
 import io.github.guluevruslan.bybb.ui.picker.PickerOwner
 import io.github.guluevruslan.bybb.ui.privacy.PRIVACY_URL
 import io.github.guluevruslan.bybb.ui.privacy.PrivacyScreen
-import io.github.guluevruslan.bybb.ui.own.OwnExerciseScreen
 import io.github.guluevruslan.bybb.ui.program.ProgramPages
 import io.github.guluevruslan.bybb.ui.schedule.ReminderChoice
 import io.github.guluevruslan.bybb.ui.schedule.ScheduleDraft
@@ -225,7 +225,6 @@ import io.github.guluevruslan.bybb.ui.workout.LocalWeightUnit
 import io.github.guluevruslan.bybb.ui.workout.RepeatWorkoutSheet
 import io.github.guluevruslan.bybb.ui.workout.WorkoutPage
 import io.github.guluevruslan.bybb.ui.workout.toItemDraft
-import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -244,6 +243,7 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Instant
 
 private const val MessageDurationNanos = 3_000_000_000L
 private const val LayerSettleNanos = 250_000_000L
@@ -354,2178 +354,2209 @@ fun BybbApp(
             LocalBottomNavigation provides navigation,
             LocalWeightUnit provides appSettings.weightUnit,
         ) {
-        val colors = BybbTheme.colors
-        val typography = BybbTheme.typography
-        val weightUnit = LocalWeightUnit.current
-        // Leaving the current screen closes the explanation sheet with it.
-        val infoScreen = state.screen to state.food.screen
-        var lastInfoScreen by remember { mutableStateOf(infoScreen) }
-        LaunchedEffect(infoScreen) {
-            if (lastInfoScreen != infoScreen) {
-                lastInfoScreen = infoScreen
-                state.closeInfo()
+            val colors = BybbTheme.colors
+            val typography = BybbTheme.typography
+            val weightUnit = LocalWeightUnit.current
+            // Leaving the current screen closes the explanation sheet with it.
+            val infoScreen = state.screen to state.food.screen
+            var lastInfoScreen by remember { mutableStateOf(infoScreen) }
+            LaunchedEffect(infoScreen) {
+                if (lastInfoScreen != infoScreen) {
+                    lastInfoScreen = infoScreen
+                    state.closeInfo()
+                }
             }
-        }
-        val saveFailed = stringResource(Res.string.save_program_failed)
-        val saveChangesFailed = stringResource(Res.string.save_changes_failed)
-        val saveExerciseFailed = stringResource(Res.string.save_exercise_failed)
-        val saveActivityFailed = stringResource(Res.string.save_activity_failed)
-        val bodyMessages = BodyMessages(
-            checkMarked = stringResource(Res.string.body_check_marked),
-            enterNumber = stringResource(Res.string.body_enter_number),
-            saved = stringResource(Res.string.body_saved),
-            measureNumberNeeded = stringResource(Res.string.body_value_number),
-            measureNumberInvalid = stringResource(Res.string.body_value_check),
-            deleted = stringResource(Res.string.body_measurement_deleted),
-        )
-        val lastEntryMessage = stringResource(Res.string.past_last_entry)
-        val exerciseHasSets = stringResource(Res.string.exercise_has_sets)
-        val startFailed = stringResource(Res.string.start_workout_failed)
-        val dailyLimitReached = stringResource(Res.string.daily_workout_limit)
-        val workoutCancelled = stringResource(Res.string.workout_cancelled)
-        val titleWorkouts = stringResource(Res.string.title_workouts)
-        val feedbackNoMail = stringResource(Res.string.feedback_no_mail)
-        val feedbackLinkFailed = stringResource(Res.string.feedback_link_failed)
-        val feedbackCopied = stringResource(Res.string.feedback_copied)
-        val lockNoScreenLock = stringResource(Res.string.settings_lock_no_screen_lock)
-        val localeLanguage = Locale.current.language
-        val separator = stringResource(Res.string.decimal_separator).first()
-        val backupMessages = BackupMessages(
-            saved = stringResource(Res.string.backup_saved),
-            saveFailed = stringResource(Res.string.backup_save_failed),
-            damaged = stringResource(Res.string.backup_damaged),
-            unavailable = stringResource(Res.string.backup_unavailable),
-            runningWorkout = stringResource(Res.string.backup_finish_first),
-            tooNew = stringResource(Res.string.backup_too_new),
-            restored = stringResource(Res.string.backup_restored),
-        )
+            val saveFailed = stringResource(Res.string.save_program_failed)
+            val saveChangesFailed = stringResource(Res.string.save_changes_failed)
+            val saveExerciseFailed = stringResource(Res.string.save_exercise_failed)
+            val saveActivityFailed = stringResource(Res.string.save_activity_failed)
+            val bodyMessages = BodyMessages(
+                checkMarked = stringResource(Res.string.body_check_marked),
+                enterNumber = stringResource(Res.string.body_enter_number),
+                saved = stringResource(Res.string.body_saved),
+                measureNumberNeeded = stringResource(Res.string.body_value_number),
+                measureNumberInvalid = stringResource(Res.string.body_value_check),
+                deleted = stringResource(Res.string.body_measurement_deleted),
+            )
+            val lastEntryMessage = stringResource(Res.string.past_last_entry)
+            val exerciseHasSets = stringResource(Res.string.exercise_has_sets)
+            val startFailed = stringResource(Res.string.start_workout_failed)
+            val dailyLimitReached = stringResource(Res.string.daily_workout_limit)
+            val workoutCancelled = stringResource(Res.string.workout_cancelled)
+            val titleWorkouts = stringResource(Res.string.title_workouts)
+            val feedbackNoMail = stringResource(Res.string.feedback_no_mail)
+            val feedbackLinkFailed = stringResource(Res.string.feedback_link_failed)
+            val feedbackCopied = stringResource(Res.string.feedback_copied)
+            val lockNoScreenLock = stringResource(Res.string.settings_lock_no_screen_lock)
+            val localeLanguage = Locale.current.language
+            val separator = stringResource(Res.string.decimal_separator).first()
+            val backupMessages = BackupMessages(
+                saved = stringResource(Res.string.backup_saved),
+                saveFailed = stringResource(Res.string.backup_save_failed),
+                damaged = stringResource(Res.string.backup_damaged),
+                unavailable = stringResource(Res.string.backup_unavailable),
+                runningWorkout = stringResource(Res.string.backup_finish_first),
+                tooNew = stringResource(Res.string.backup_too_new),
+                restored = stringResource(Res.string.backup_restored),
+            )
 
-        val saveableStates = rememberSaveableStateHolder()
-        val screenPaths = state.screenPaths
-        val screenKey = screenPaths.last()
-        var knownPaths by rememberSaveable { mutableStateOf(emptyList<String>()) }
-        SideEffect {
-            val keep = screenPaths.toSet()
-            val stale = knownPaths.filterNot { it in keep }
-            if (stale.isNotEmpty()) {
-                stale.forEach(saveableStates::removeState)
-                knownPaths = knownPaths.filter { it in keep }
+            val saveableStates = rememberSaveableStateHolder()
+            val screenPaths = state.screenPaths
+            val screenKey = screenPaths.last()
+            var knownPaths by rememberSaveable { mutableStateOf(emptyList<String>()) }
+            SideEffect {
+                val keep = screenPaths.toSet()
+                val stale = knownPaths.filterNot { it in keep }
+                if (stale.isNotEmpty()) {
+                    stale.forEach(saveableStates::removeState)
+                    knownPaths = knownPaths.filter { it in keep }
+                }
+                if (screenPaths.any { it !in knownPaths }) {
+                    knownPaths = (knownPaths + screenPaths).distinct()
+                }
             }
-            if (screenPaths.any { it !in knownPaths }) {
-                knownPaths = (knownPaths + screenPaths).distinct()
-            }
-        }
 
-        val foodActions = remember(foodSource) { foodActionsFor(foodSource) }
-        val calendarKindController = rememberCalendarKind(foodSource, showMessage)
-        LaunchedEffect(foodSource, today) {
-            try {
-                foodActions.freezePastDays()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                showMessage(saveChangesFailed)
+            val foodActions = remember(foodSource) { foodActionsFor(foodSource) }
+            val calendarKindController = rememberCalendarKind(foodSource, showMessage)
+            LaunchedEffect(foodSource, today) {
+                try {
+                    foodActions.freezePastDays()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    showMessage(saveChangesFailed)
+                }
             }
-        }
 
-        LaunchedEffect(messageToken) {
-            if (message != null) {
+            LaunchedEffect(messageToken) {
+                if (message != null) {
+                    var start: Long? = null
+                    while (true) {
+                        val now = withFrameNanos { it }
+                        if (start == null) start = now
+                        if (now - start >= MessageDurationNanos) {
+                            message = null
+                            break
+                        }
+                    }
+                }
+            }
+
+            val layer = listOf<Any?>(
+                state.screen,
+                state.programId,
+                state.menu,
+                state.itemSheet.draft?.exerciseId,
+                state.itemSheet.restOpen,
+                state.colorSheet,
+                state.program.pictureOpen,
+                state.scheduleEdit.sheet,
+                state.card.id,
+                state.ownId,
+                state.log?.itemId,
+                state.activityItemId,
+                state.prepDraft != null,
+                state.notificationsSheet,
+                state.summaryNoteOpen,
+                state.pastEdit?.target,
+                state.card.noteOpen,
+                state.settingsDraft.sheet,
+                state.settingsDraft.wheel,
+                state.settingsAppSheet,
+                state.body.sheet.sheet,
+                state.body.entry?.calendarOpen,
+                state.body.entry?.ask,
+                state.body.metric,
+                state.body.measure != null,
+                state.body.measure?.calendarOpen,
+                state.food.screen,
+                state.food.mealSheetOpen,
+                state.food.norm.editor?.scheduleSheet,
+                state.food.norm.editor?.deleteAsk,
+                state.food.norm.editor?.unsavedAsk,
+                state.food.mealList.editor?.deleteAsk,
+                state.food.mealList.editor?.unsavedAsk,
+                state.intake.sheet?.itemId,
+                state.intake.sheet?.timeOpen,
+                state.backup.sheet,
+                state.info,
+            )
+            var settledLayer by remember { mutableStateOf(layer) }
+            val blocked = settledLayer != layer
+            LaunchedEffect(layer) {
                 var start: Long? = null
                 while (true) {
                     val now = withFrameNanos { it }
                     if (start == null) start = now
-                    if (now - start >= MessageDurationNanos) {
-                        message = null
+                    if (now - start >= LayerSettleNanos) {
+                        settledLayer = layer
                         break
                     }
                 }
             }
-        }
 
-        val layer = listOf<Any?>(
-            state.screen,
-            state.programId,
-            state.menu,
-            state.itemSheet.draft?.exerciseId,
-            state.itemSheet.restOpen,
-            state.colorSheet,
-            state.program.pictureOpen,
-            state.scheduleEdit.sheet,
-            state.card.id,
-            state.ownId,
-            state.log?.itemId,
-            state.activityItemId,
-            state.prepDraft != null,
-            state.notificationsSheet,
-            state.summaryNoteOpen,
-            state.pastEdit?.target,
-            state.card.noteOpen,
-            state.settingsDraft.sheet,
-            state.settingsDraft.wheel,
-            state.settingsAppSheet,
-            state.body.sheet.sheet,
-            state.body.entry?.calendarOpen,
-            state.body.entry?.ask,
-            state.body.metric,
-            state.body.measure != null,
-            state.body.measure?.calendarOpen,
-            state.food.screen,
-            state.food.mealSheetOpen,
-            state.food.norm.editor?.scheduleSheet,
-            state.food.norm.editor?.deleteAsk,
-            state.food.norm.editor?.unsavedAsk,
-            state.food.mealList.editor?.deleteAsk,
-            state.food.mealList.editor?.unsavedAsk,
-            state.intake.sheet?.itemId,
-            state.intake.sheet?.timeOpen,
-            state.backup.sheet,
-            state.info,
-        )
-        var settledLayer by remember { mutableStateOf(layer) }
-        val blocked = settledLayer != layer
-        LaunchedEffect(layer) {
-            var start: Long? = null
-            while (true) {
-                val now = withFrameNanos { it }
-                if (start == null) start = now
-                if (now - start >= LayerSettleNanos) {
-                    settledLayer = layer
-                    break
+            val programsState = remember(programs) { mutableStateOf<List<Program>?>(null) }
+            LaunchedEffect(programs) {
+                programs.collect { programsState.value = it }
+            }
+            val programList = programsState.value
+
+            val ownState = remember(ownExercises) { mutableStateOf<List<CatalogExercise>?>(null) }
+            LaunchedEffect(ownExercises) {
+                ownExercises.collect { ownState.value = it }
+            }
+            val ownList = ownState.value
+            val library = remember(ownList) { ownList?.let { ExerciseLibrary(it) } }
+
+            val workoutLoaded = remember(workout) { mutableStateOf(false) }
+            val workoutValue = remember(workout) { mutableStateOf<Workout?>(null) }
+            val lastWorkout = remember { mutableStateOf<Workout?>(null) }
+            LaunchedEffect(workout) {
+                workout.collect {
+                    if (it != null) lastWorkout.value = it
+                    workoutValue.value = it
+                    workoutLoaded.value = true
                 }
             }
-        }
+            val workoutReady = workoutLoaded.value
+            val currentWorkout = workoutValue.value
 
-        val programsState = remember(programs) { mutableStateOf<List<Program>?>(null) }
-        LaunchedEffect(programs) {
-            programs.collect { programsState.value = it }
-        }
-        val programList = programsState.value
-
-        val ownState = remember(ownExercises) { mutableStateOf<List<CatalogExercise>?>(null) }
-        LaunchedEffect(ownExercises) {
-            ownExercises.collect { ownState.value = it }
-        }
-        val ownList = ownState.value
-        val library = remember(ownList) { ownList?.let { ExerciseLibrary(it) } }
-
-        val workoutLoaded = remember(workout) { mutableStateOf(false) }
-        val workoutValue = remember(workout) { mutableStateOf<Workout?>(null) }
-        val lastWorkout = remember { mutableStateOf<Workout?>(null) }
-        LaunchedEffect(workout) {
-            workout.collect {
-                if (it != null) lastWorkout.value = it
-                workoutValue.value = it
-                workoutLoaded.value = true
+            val notificationConfirmedState = remember(notifications) {
+                mutableStateOf(NotificationSettings())
             }
-        }
-        val workoutReady = workoutLoaded.value
-        val currentWorkout = workoutValue.value
-
-        val notificationConfirmedState = remember(notifications) {
-            mutableStateOf(NotificationSettings())
-        }
-        val notificationShownState = remember(notifications) {
-            mutableStateOf(NotificationSettings())
-        }
-        LaunchedEffect(notifications) {
-            notifications.collect {
-                notificationConfirmedState.value = it
-                notificationShownState.value = it
+            val notificationShownState = remember(notifications) {
+                mutableStateOf(NotificationSettings())
             }
-        }
-        val shownNotifications = notificationShownState.value
-
-        val bodyProfileState = remember(bodyProfile) { mutableStateOf(BodyProfile()) }
-        LaunchedEffect(bodyProfile) {
-            bodyProfile.collect { bodyProfileState.value = it }
-        }
-        val bodyRecordsState = remember(bodyRecords) { mutableStateOf<List<BodyRecord>>(emptyList()) }
-        LaunchedEffect(bodyRecords) {
-            bodyRecords.collect { bodyRecordsState.value = it }
-        }
-
-        // While finish() is in flight the running workout may leave the flow
-        // before the summary opens: keep showing the last known workout and do
-        // not leave it just because the workout is gone.
-        val finishingWorkout = remember { BusyFlag() }
-        var finishingWorkoutId by remember { mutableStateOf<String?>(null) }
-
-        val summaryId = state.summaryWorkoutId
-        val summaryLoaded = remember(summaryId) { mutableStateOf(false) }
-        val summaryValue = remember(summaryId) { mutableStateOf<FinishedWorkout?>(null) }
-        val lastSummary = remember(summaryId) { mutableStateOf<FinishedWorkout?>(null) }
-        LaunchedEffect(summaryId, finishedWorkout) {
-            val id = summaryId ?: return@LaunchedEffect
-            finishedWorkout(id).collect {
-                if (it != null) lastSummary.value = it
-                summaryValue.value = it
-                summaryLoaded.value = true
-            }
-        }
-        val summaryBest = remember(summaryId) { mutableStateOf<Map<String, Int>?>(null) }
-        LaunchedEffect(summaryId, bestBefore) {
-            val id = summaryId ?: return@LaunchedEffect
-            bestBefore(id).collect { summaryBest.value = it }
-        }
-
-        val historyFlowState = remember(history) { mutableStateOf<List<HistoryWorkout>?>(null) }
-        LaunchedEffect(history) {
-            retryOnFailure { succeeded ->
-                history.collect {
-                    historyFlowState.value = it
-                    succeeded()
+            LaunchedEffect(notifications) {
+                notifications.collect {
+                    notificationConfirmedState.value = it
+                    notificationShownState.value = it
                 }
             }
-        }
-        // A deleted workout is hidden from History until the history flow drops it,
-        // so it cannot flash back between the deletion and the new list.
-        val deletedWorkouts = remember { mutableStateMapOf<String, Boolean>() }
-        LaunchedEffect(historyFlowState.value) {
-            val ids = historyFlowState.value?.map { it.id }?.toSet() ?: return@LaunchedEffect
-            deletedWorkouts.keys.filterNot { it in ids }.forEach(deletedWorkouts::remove)
-        }
+            val shownNotifications = notificationShownState.value
 
-        val repeatId = state.repeatProgramId
-        val repeatProgram = repeatId?.let { id -> programList?.firstOrNull { it.id == id } }
-        val todayHistory = historyFlowState.value?.let { list ->
-            workoutsToday(list, today, deletedWorkouts.keys)
-        }
-        val repeatWorkout = repeatId?.let { id ->
-            historyFlowState.value?.let { list ->
-                latestWorkoutToday(list, today, id, deletedWorkouts.keys)
+            val bodyProfileState = remember(bodyProfile) { mutableStateOf(BodyProfile()) }
+            LaunchedEffect(bodyProfile) {
+                bodyProfile.collect { bodyProfileState.value = it }
             }
-        }
-        LaunchedEffect(repeatId, programList, todayHistory) {
-            if (repeatId == null) return@LaunchedEffect
-            if (programList != null && programList.none { it.id == repeatId }) {
-                state.closeRepeatWorkout()
-                return@LaunchedEffect
+            val bodyRecordsState = remember(bodyRecords) { mutableStateOf<List<BodyRecord>>(emptyList()) }
+            LaunchedEffect(bodyRecords) {
+                bodyRecords.collect { bodyRecordsState.value = it }
             }
-            if (programList == null || todayHistory == null) return@LaunchedEffect
-            if (todayHistory.none { it.programId == repeatId }) state.closeRepeatWorkout()
-        }
 
-        val workoutNotificationsContext = state.screen == AppScreen.Workout &&
-            state.menu == ProgramMenu.NONE &&
-            currentWorkout != null &&
-            currentWorkout.id == state.workoutId
-        val workoutQuestionNeeded = askNotifications && !state.notificationsAnswered &&
-            currentWorkout?.notifyDuring != false &&
-            (!shownNotifications.workouts || !notificationsEnabled)
-        LaunchedEffect(
-            workoutNotificationsContext,
-            workoutQuestionNeeded,
-            state.notificationsReason,
-        ) {
-            when {
-                state.notificationsReason == NotificationAsk.WORKOUT &&
-                    (!workoutNotificationsContext || !workoutQuestionNeeded) ->
-                    state.hideNotifications()
-                workoutNotificationsContext && workoutQuestionNeeded ->
-                    state.showNotifications(NotificationAsk.WORKOUT)
-            }
-        }
-        val currentOnOpenIntakesHandled by rememberUpdatedState(onOpenIntakesHandled)
-        LaunchedEffect(openIntakesDay, locked) {
-            if (locked) return@LaunchedEffect
-            val day = openIntakesDay ?: return@LaunchedEffect
-            state.openIntakes(day)
-            currentOnOpenIntakesHandled()
-        }
+            // While finish() is in flight the running workout may leave the flow
+            // before the summary opens: keep showing the last known workout and do
+            // not leave it just because the workout is gone.
+            val finishingWorkout = remember { BusyFlag() }
+            var finishingWorkoutId by remember { mutableStateOf<String?>(null) }
 
-        val notesState = remember(exerciseNotes) { mutableStateOf<Map<String, String>>(emptyMap()) }
-        LaunchedEffect(exerciseNotes) {
-            exerciseNotes.collect { notesState.value = it }
-        }
-        val exerciseNotesValue = notesState.value
-
-        val pendingWorkout = remember { PendingWorkout() }
-        val pendingAdds = remember(currentWorkout?.id) { mutableStateMapOf<String, PendingAdd>() }
-        val pendingRemoves = remember(currentWorkout?.id) { mutableStateMapOf<String, Boolean>() }
-        LaunchedEffect(currentWorkout) {
-            val running = currentWorkout
-            if (running == null) {
-                pendingWorkout.clear()
-                pendingAdds.clear()
-                pendingRemoves.clear()
-            } else {
-                pendingWorkout.deliver(running)
-                val itemIds = running.items.map { it.id }.toSet()
-                pendingAdds.keys.toList().forEach { exerciseId ->
-                    val add = pendingAdds[exerciseId] ?: return@forEach
-                    val id = add.itemId
-                    if (add.result.isCompleted && id != null && id in itemIds) {
-                        pendingAdds.remove(exerciseId)
-                    }
-                }
-                val exerciseIds = running.items.map { it.exerciseId }.toSet()
-                pendingRemoves.keys.toList().forEach { exerciseId ->
-                    if (exerciseId !in exerciseIds) pendingRemoves.remove(exerciseId)
+            val summaryId = state.summaryWorkoutId
+            val summaryLoaded = remember(summaryId) { mutableStateOf(false) }
+            val summaryValue = remember(summaryId) { mutableStateOf<FinishedWorkout?>(null) }
+            val lastSummary = remember(summaryId) { mutableStateOf<FinishedWorkout?>(null) }
+            LaunchedEffect(summaryId, finishedWorkout) {
+                val id = summaryId ?: return@LaunchedEffect
+                finishedWorkout(id).collect {
+                    if (it != null) lastSummary.value = it
+                    summaryValue.value = it
+                    summaryLoaded.value = true
                 }
             }
-        }
-        val logWorkoutItem = state.log?.let { draft ->
-            currentWorkout
-                ?.takeIf { it.id == state.workoutId }
-                ?.items
-                ?.firstOrNull { it.id == draft.itemId }
-        }
-        val logExerciseId = logWorkoutItem?.exerciseId
-        val logToken = state.logId
-        val keepScreenOn = state.screen == AppScreen.Log && logWorkoutItem?.timer != null
-        val currentKeepScreenOn by rememberUpdatedState(onKeepScreenOn)
-        var screenOn by remember { mutableStateOf(false) }
-        LaunchedEffect(keepScreenOn) {
-            if (screenOn != keepScreenOn) {
-                screenOn = keepScreenOn
-                currentKeepScreenOn(keepScreenOn)
+            val summaryBest = remember(summaryId) { mutableStateOf<Map<String, Int>?>(null) }
+            LaunchedEffect(summaryId, bestBefore) {
+                val id = summaryId ?: return@LaunchedEffect
+                bestBefore(id).collect { summaryBest.value = it }
             }
-        }
-        DisposableEffect(Unit) {
-            onDispose {
-                if (screenOn) currentKeepScreenOn(false)
-            }
-        }
 
-        val logSession = remember(logToken) {
-            LogSession(logExerciseId?.let { exerciseNotesValue[it] } ?: "")
-        }
-        val session = logSession
-        var lastNoteScreen by remember(logToken) { mutableStateOf(state.screen) }
-        LaunchedEffect(state.screen, logToken) {
-            if (lastNoteScreen == AppScreen.Card && state.screen == AppScreen.Log) {
-                // Back from the card: drop the draft flags of the set screen so it
-                // shows the note from the card and does not write its old text again.
-                session.noteEdited = false
-                session.noteDirty = false
-                session.noteText = logExerciseId?.let { exerciseNotesValue[it] } ?: ""
-            }
-            lastNoteScreen = state.screen
-        }
-        LaunchedEffect(logToken, logExerciseId, exerciseNotesValue, session.noteEdited) {
-            if (!session.noteEdited && logExerciseId != null) {
-                session.noteText = exerciseNotesValue[logExerciseId] ?: ""
-            }
-        }
-
-        var pendingWorkoutId by remember { mutableStateOf<String?>(null) }
-        var pendingWorkoutSeen by remember { mutableStateOf(false) }
-        val markWorkoutPending: (String) -> Unit = { id ->
-            pendingWorkoutId = id
-            pendingWorkoutSeen = false
-        }
-
-        var pendingId by remember { mutableStateOf<String?>(null) }
-        var pendingSeen by remember { mutableStateOf(false) }
-
-        val markPending: (String) -> Unit = { id ->
-            pendingId = id
-            pendingSeen = false
-        }
-
-        val programId = state.programId
-        val program = programId?.let { id -> programList?.firstOrNull { it.id == id } }
-
-        // While the program list is late, a card or picker can still show "Add" for an
-        // exercise that was just added; reopening its sheet must keep the saved values.
-        val pendingDrafts = remember { mutableStateMapOf<String, ItemDraft>() }
-        LaunchedEffect(programList, programId) {
-            val items = program?.items
-            if (programId == null || items == null) {
-                pendingDrafts.clear()
-            } else {
-                pendingDrafts.keys.toList().forEach { exerciseId ->
-                    if (items.any { it.exerciseId == exerciseId }) {
-                        pendingDrafts.remove(exerciseId)
+            val historyFlowState = remember(history) { mutableStateOf<List<HistoryWorkout>?>(null) }
+            LaunchedEffect(history) {
+                retryOnFailure { succeeded ->
+                    history.collect {
+                        historyFlowState.value = it
+                        succeeded()
                     }
                 }
             }
-        }
+            // A deleted workout is hidden from History until the history flow drops it,
+            // so it cannot flash back between the deletion and the new list.
+            val deletedWorkouts = remember { mutableStateMapOf<String, Boolean>() }
+            LaunchedEffect(historyFlowState.value) {
+                val ids = historyFlowState.value?.map { it.id }?.toSet() ?: return@LaunchedEffect
+                deletedWorkouts.keys.filterNot { it in ids }.forEach(deletedWorkouts::remove)
+            }
 
-        LaunchedEffect(programList, programId, pendingId) {
-            if (programId == null) {
-                if (pendingId != null) {
-                    pendingId = null
-                    pendingSeen = false
+            val repeatId = state.repeatProgramId
+            val repeatProgram = repeatId?.let { id -> programList?.firstOrNull { it.id == id } }
+            val todayHistory = historyFlowState.value?.let { list ->
+                workoutsToday(list, today, deletedWorkouts.keys)
+            }
+            val repeatWorkout = repeatId?.let { id ->
+                historyFlowState.value?.let { list ->
+                    latestWorkoutToday(list, today, id, deletedWorkouts.keys)
                 }
-                return@LaunchedEffect
             }
-            val found = programList?.any { it.id == programId } == true
-            if (found) {
-                if (pendingId == programId) {
-                    pendingSeen = true
-                } else if (pendingId != null) {
-                    pendingId = null
-                    pendingSeen = false
+            LaunchedEffect(repeatId, programList, todayHistory) {
+                if (repeatId == null) return@LaunchedEffect
+                if (programList != null && programList.none { it.id == repeatId }) {
+                    state.closeRepeatWorkout()
+                    return@LaunchedEffect
                 }
-                return@LaunchedEffect
+                if (programList == null || todayHistory == null) return@LaunchedEffect
+                if (todayHistory.none { it.programId == repeatId }) state.closeRepeatWorkout()
             }
-            if (programList == null) return@LaunchedEffect
-            if (pendingId == programId && !pendingSeen) return@LaunchedEffect
-            state.leaveProgram(programId)
-            if (pendingId == programId) {
-                pendingId = null
-                pendingSeen = false
-            }
-        }
 
-        val openWorkoutId = state.workoutId
-        LaunchedEffect(workoutReady, currentWorkout, openWorkoutId, pendingWorkoutId, finishingWorkoutId) {
-            if (openWorkoutId == null) {
-                if (pendingWorkoutId != null) {
-                    pendingWorkoutId = null
-                    pendingWorkoutSeen = false
+            val workoutNotificationsContext = state.screen == AppScreen.Workout &&
+                state.menu == ProgramMenu.NONE &&
+                currentWorkout != null &&
+                currentWorkout.id == state.workoutId
+            val workoutQuestionNeeded = askNotifications && !state.notificationsAnswered &&
+                currentWorkout?.notifyDuring != false &&
+                (!shownNotifications.workouts || !notificationsEnabled)
+            LaunchedEffect(
+                workoutNotificationsContext,
+                workoutQuestionNeeded,
+                state.notificationsReason,
+            ) {
+                when {
+                    state.notificationsReason == NotificationAsk.WORKOUT &&
+                        (!workoutNotificationsContext || !workoutQuestionNeeded) ->
+                        state.hideNotifications()
+                    workoutNotificationsContext && workoutQuestionNeeded ->
+                        state.showNotifications(NotificationAsk.WORKOUT)
                 }
-                return@LaunchedEffect
             }
-            val found = currentWorkout?.id == openWorkoutId
-            if (found) {
-                if (pendingWorkoutId == openWorkoutId) {
-                    pendingWorkoutSeen = true
-                } else if (pendingWorkoutId != null) {
-                    pendingWorkoutId = null
-                    pendingWorkoutSeen = false
+            val currentOnOpenIntakesHandled by rememberUpdatedState(onOpenIntakesHandled)
+            LaunchedEffect(openIntakesDay, locked) {
+                if (locked) return@LaunchedEffect
+                val day = openIntakesDay ?: return@LaunchedEffect
+                state.openIntakes(day)
+                currentOnOpenIntakesHandled()
+            }
+
+            val notesState = remember(exerciseNotes) { mutableStateOf<Map<String, String>>(emptyMap()) }
+            LaunchedEffect(exerciseNotes) {
+                exerciseNotes.collect { notesState.value = it }
+            }
+            val exerciseNotesValue = notesState.value
+
+            val pendingWorkout = remember { PendingWorkout() }
+            val pendingAdds = remember(currentWorkout?.id) { mutableStateMapOf<String, PendingAdd>() }
+            val pendingRemoves = remember(currentWorkout?.id) { mutableStateMapOf<String, Boolean>() }
+            LaunchedEffect(currentWorkout) {
+                val running = currentWorkout
+                if (running == null) {
+                    pendingWorkout.clear()
+                    pendingAdds.clear()
+                    pendingRemoves.clear()
+                } else {
+                    pendingWorkout.deliver(running)
+                    val itemIds = running.items.map { it.id }.toSet()
+                    pendingAdds.keys.toList().forEach { exerciseId ->
+                        val add = pendingAdds[exerciseId] ?: return@forEach
+                        val id = add.itemId
+                        if (add.result.isCompleted && id != null && id in itemIds) {
+                            pendingAdds.remove(exerciseId)
+                        }
+                    }
+                    val exerciseIds = running.items.map { it.exerciseId }.toSet()
+                    pendingRemoves.keys.toList().forEach { exerciseId ->
+                        if (exerciseId !in exerciseIds) pendingRemoves.remove(exerciseId)
+                    }
                 }
-                return@LaunchedEffect
             }
-            if (!workoutReady) return@LaunchedEffect
-            if (finishingWorkoutId == openWorkoutId) return@LaunchedEffect
-            if (pendingWorkoutId == openWorkoutId && !pendingWorkoutSeen) return@LaunchedEffect
-            state.leaveWorkout(openWorkoutId)
-            if (pendingWorkoutId == openWorkoutId) {
-                pendingWorkoutId = null
+            val logWorkoutItem = state.log?.let { draft ->
+                currentWorkout
+                    ?.takeIf { it.id == state.workoutId }
+                    ?.items
+                    ?.firstOrNull { it.id == draft.itemId }
+            }
+            val logExerciseId = logWorkoutItem?.exerciseId
+            val logToken = state.logId
+            val keepScreenOn = state.screen == AppScreen.Log && logWorkoutItem?.timer != null
+            val currentKeepScreenOn by rememberUpdatedState(onKeepScreenOn)
+            var screenOn by remember { mutableStateOf(false) }
+            LaunchedEffect(keepScreenOn) {
+                if (screenOn != keepScreenOn) {
+                    screenOn = keepScreenOn
+                    currentKeepScreenOn(keepScreenOn)
+                }
+            }
+            DisposableEffect(Unit) {
+                onDispose {
+                    if (screenOn) currentKeepScreenOn(false)
+                }
+            }
+
+            val logSession = remember(logToken) {
+                LogSession(logExerciseId?.let { exerciseNotesValue[it] } ?: "")
+            }
+            val session = logSession
+            var lastNoteScreen by remember(logToken) { mutableStateOf(state.screen) }
+            LaunchedEffect(state.screen, logToken) {
+                if (lastNoteScreen == AppScreen.Card && state.screen == AppScreen.Log) {
+                    // Back from the card: drop the draft flags of the set screen so it
+                    // shows the note from the card and does not write its old text again.
+                    session.noteEdited = false
+                    session.noteDirty = false
+                    session.noteText = logExerciseId?.let { exerciseNotesValue[it] } ?: ""
+                }
+                lastNoteScreen = state.screen
+            }
+            LaunchedEffect(logToken, logExerciseId, exerciseNotesValue, session.noteEdited) {
+                if (!session.noteEdited && logExerciseId != null) {
+                    session.noteText = exerciseNotesValue[logExerciseId] ?: ""
+                }
+            }
+
+            var pendingWorkoutId by remember { mutableStateOf<String?>(null) }
+            var pendingWorkoutSeen by remember { mutableStateOf(false) }
+            val markWorkoutPending: (String) -> Unit = { id ->
+                pendingWorkoutId = id
                 pendingWorkoutSeen = false
             }
-        }
 
-        LaunchedEffect(
-            state.screen,
-            summaryId,
-            summaryLoaded.value,
-            summaryValue.value,
-        ) {
-            if (summaryId == null) return@LaunchedEffect
-            if (!summaryLoaded.value) return@LaunchedEffect
-            val missing = summaryValue.value?.id != summaryId
-            when {
-                !missing -> Unit
-                state.screen == AppScreen.Summary -> state.leaveSummary()
-                state.inPastEditFlow -> state.leavePastEdit()
-            }
-        }
+            var pendingId by remember { mutableStateOf<String?>(null) }
+            var pendingSeen by remember { mutableStateOf(false) }
 
-        LaunchedEffect(
-            state.screen,
-            state.activityItemId,
-            state.workoutId,
-            workoutReady,
-            currentWorkout,
-            library,
-        ) {
-            if (state.screen != AppScreen.Activity) return@LaunchedEffect
-            val itemId = state.activityItemId ?: return@LaunchedEffect
-            val running = currentWorkout ?: return@LaunchedEffect
-            if (!workoutReady || running.id != state.workoutId) return@LaunchedEffect
-            val loaded = library ?: return@LaunchedEffect
-            val item = running.items.firstOrNull { it.id == itemId }
-            val entry = item?.let { loaded.byId(it.exerciseId) }
-            if (item == null || entry == null || entry.section != CatalogSection.ACTIVITY) {
-                state.closeActivity()
+            val markPending: (String) -> Unit = { id ->
+                pendingId = id
+                pendingSeen = false
             }
-        }
 
-        val scope = rememberCoroutineScope()
-        val backupShowMessage by rememberUpdatedState(showMessage)
-        val backupWorkoutRunning by rememberUpdatedState(currentWorkout != null)
-        val backupToday by rememberUpdatedState(today)
-        val backupNotificationsEnabled by rememberUpdatedState(notificationsEnabled)
-        val backupFlow = remember(state, backupActions, backupMessages, notifications) {
-            BackupFlow(
-                state = state,
-                actions = backupActions,
-                messages = backupMessages,
-                showMessage = { text -> backupShowMessage(text) },
-                today = { backupToday },
-                workoutRunning = { backupWorkoutRunning },
-                notifications = notifications,
-                notificationsAllowed = { backupNotificationsEnabled },
-            )
-        }
-        LaunchedEffect(backupActions) {
-            backupActions.orphans.collect { orphan ->
-                when (orphan) {
-                    BackupOrphan.Saved -> backupFlow.resumeSave(saved = true)
-                    BackupOrphan.SaveFailed -> backupFlow.resumeSave(saved = false)
-                    is BackupOrphan.PickResult -> backupFlow.resumePick(orphan.result)
-                    BackupOrphan.Restored -> backupFlow.resumeRestore(restored = true)
-                    is BackupOrphan.RestoreFailed -> backupFlow.resumeRestore(
-                        restored = false,
-                        failure = orphan.failure,
-                    )
-                }
-            }
-        }
-        val backupDiscardToken = state.backup.discardToken
-        LaunchedEffect(backupDiscardToken) {
-            while (state.backup.discardQueue.isNotEmpty()) {
-                val handle = state.backup.discardQueue.removeAt(0)
-                try {
-                    backupActions.discard(handle)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    // The private snapshot folder is cleaned up on the next run.
-                }
-            }
-        }
-        val focusManager = LocalFocusManager.current
-        LaunchedEffect(locked) {
-            if (locked) focusManager.clearFocus(force = true)
-        }
-        val creating = remember { BusyFlag() }
-        var creatingOwn by remember { mutableStateOf(false) }
-        val savingEdit = remember { BusyFlag() }
-        val savingSchedule = remember { BusyFlag() }
-        val startingWorkout = remember { BusyFlag() }
-        val logBusy = remember { BusyFlag() }
-        var activityLogBusy by remember { mutableStateOf(false) }
-        val restBusy = remember { BusyFlag() }
-        var deletingSummary by remember { mutableStateOf(false) }
-        val settingsBusy = remember { BusyFlag() }
-        var notificationsBusy by remember { mutableStateOf(false) }
-        var intervalPending by remember { mutableStateOf<Int?>(null) }
-        var intervalRunning by remember { mutableStateOf(false) }
-        val writes = remember { Mutex() }
-        val currentShowMessage by rememberUpdatedState(showMessage)
-        val currentSaveChangesFailed by rememberUpdatedState(saveChangesFailed)
-        val writeRunner = remember(scope, writes) {
-            WriteRunner(
-                scope = scope,
-                writes = writes,
-                onFailed = { currentShowMessage(currentSaveChangesFailed) },
-            )
-        }
-        val currentBodyToday by rememberUpdatedState(today)
-        val currentBodyUnit by rememberUpdatedState(weightUnit)
-        val currentBodyMessages by rememberUpdatedState(bodyMessages)
-        val currentBodyActions by rememberUpdatedState(bodyActions)
-        val currentBodyRecords by rememberUpdatedState(bodyRecordsState)
-        val currentBodyShowMessage by rememberUpdatedState(showMessage)
-        val body = remember(state, writeRunner) {
-            BodyController(
-                state = state,
-                actions = { currentBodyActions },
-                writer = writeRunner,
-                messages = { currentBodyMessages },
-                showMessage = { text -> currentBodyShowMessage(text) },
-                today = { currentBodyToday },
-                unit = { currentBodyUnit },
-                records = { currentBodyRecords.value },
-            )
-        }
-        val currentPastActions by rememberUpdatedState(workoutActions)
-        val currentPastLastEntry by rememberUpdatedState(lastEntryMessage)
-        val currentPastUnit by rememberUpdatedState(weightUnit)
-        val currentPastShowMessage by rememberUpdatedState(showMessage)
-        val pastEdit = remember(state, writeRunner) {
-            PastEditController(
-                state = state,
-                actions = { currentPastActions },
-                writer = writeRunner,
-                lastEntryMessage = { currentPastLastEntry },
-                showMessage = { text -> currentPastShowMessage(text) },
-                unit = { currentPastUnit },
-            )
-        }
-        val currentLogActions by rememberUpdatedState(workoutActions)
-        val logController = remember(state, pendingWorkout, writeRunner) {
-            LogController(
-                state = state,
-                pending = pendingWorkout,
-                actions = { currentLogActions },
-                writer = writeRunner,
-                busy = logBusy,
-            )
-        }
+            val programId = state.programId
+            val program = programId?.let { id -> programList?.firstOrNull { it.id == id } }
 
-        // The draft and the exercise id survive the card itself: when the card
-        // disappears with its note sheet open, the draft is still saved once.
-        var cardNoteWasOpen by remember { mutableStateOf(false) }
-        var cardNoteSaveId by remember { mutableStateOf<String?>(null) }
-        var cardNoteSaveText by remember { mutableStateOf("") }
-        LaunchedEffect(state.card.noteOpen, state.card.noteDraft, state.card.noteExerciseId) {
-            if (state.card.noteOpen) {
-                val id = state.card.noteExerciseId ?: return@LaunchedEffect
-                cardNoteWasOpen = true
-                cardNoteSaveId = id
-                cardNoteSaveText = state.card.noteDraft
-            }
-        }
-        LaunchedEffect(state.card.noteOpen) {
-            if (!state.card.noteOpen && cardNoteWasOpen) {
-                cardNoteWasOpen = false
-                val id = cardNoteSaveId
-                val draft = cardNoteSaveText.trim()
-                cardNoteSaveId = null
-                cardNoteSaveText = ""
-                if (id != null && draft != exerciseNotesValue[id].orEmpty()) {
-                    writeRunner.launch(write = { workoutActions.setExerciseNote(id, draft) })
-                }
-            }
-        }
-
-        fun writeSetting(write: suspend () -> Unit, close: () -> Unit) {
-            writeRunner.launch(settingsBusy, write = write, after = { close() })
-        }
-
-        fun changeLock(next: AppLockChoice) {
-            if (settingsBusy.on) return
-            settingsBusy.on = true
-            scope.launch {
-                try {
-                    val changed = lock.change(next)
-                    if (changed) state.closeSettingsAppSheet()
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    showMessage(saveChangesFailed)
-                } finally {
-                    settingsBusy.on = false
-                }
-            }
-        }
-
-        fun writeNotification(
-            next: NotificationSettings,
-            onSuccess: () -> Unit = {},
-            write: suspend () -> Unit,
-        ) {
-            if (notificationsBusy) return
-            notificationsBusy = true
-            notificationShownState.value = next
-            scope.launch {
-                try {
-                    writes.withLock {
-                        withContext(NonCancellable) {
-                            write()
+            // While the program list is late, a card or picker can still show "Add" for an
+            // exercise that was just added; reopening its sheet must keep the saved values.
+            val pendingDrafts = remember { mutableStateMapOf<String, ItemDraft>() }
+            LaunchedEffect(programList, programId) {
+                val items = program?.items
+                if (programId == null || items == null) {
+                    pendingDrafts.clear()
+                } else {
+                    pendingDrafts.keys.toList().forEach { exerciseId ->
+                        if (items.any { it.exerciseId == exerciseId }) {
+                            pendingDrafts.remove(exerciseId)
                         }
                     }
-                    onSuccess()
-                } catch (error: CancellationException) {
-                    notificationShownState.value = notificationConfirmedState.value
-                    throw error
-                } catch (_: Exception) {
-                    notificationShownState.value = notificationConfirmedState.value
-                    showMessage(saveChangesFailed)
-                } finally {
-                    notificationsBusy = false
                 }
             }
-        }
 
-        suspend fun writeNotificationDiff(
-            before: NotificationSettings,
-            next: NotificationSettings,
-        ) {
-            if (before.workouts != next.workouts) {
-                settingActions.setNotifyWorkouts(next.workouts)
-            }
-            if (before.workoutReminders != next.workoutReminders) {
-                settingActions.setNotifyWorkoutReminders(next.workoutReminders)
-            }
-            if (before.duringWorkout != next.duringWorkout) {
-                settingActions.setNotifyDuringWorkout(next.duringWorkout)
-            }
-            if (before.intakes != next.intakes) {
-                settingActions.setNotifyIntakes(next.intakes)
-            }
-            if (before.takeOn != next.takeOn) {
-                settingActions.setIntakeRemindersOn(next.takeOn)
-            }
-            if (before.course != next.course) {
-                settingActions.setCourseNoticesOn(next.course)
-            }
-            if (before.mode != next.mode) {
-                settingActions.setIntakeReminderMode(next.mode)
-            }
-            if (before.exactTime != next.exactTime) {
-                settingActions.setIntakeExactTime(next.exactTime)
-            }
-        }
-
-        val currentOnExactAlarmSettings by rememberUpdatedState(onExactAlarmSettings)
-        fun notificationsChange(next: NotificationSettings) {
-            val before = notificationShownState.value
-            if (next == before) return
-            val askExactAlarmPermission = next.exactTime && !before.exactTime && !exactAlarmsAllowed
-            writeNotification(
-                next = next,
-                onSuccess = {
-                    if (askExactAlarmPermission) currentOnExactAlarmSettings()
-                },
-            ) { writeNotificationDiff(before, next) }
-        }
-
-        val pendingNotificationsAnswer = state.notificationsAnswer
-        val pendingNotificationsReason = state.notificationsReason
-        val currentOnNotificationsAnswer by rememberUpdatedState(onNotificationsAnswer)
-        val currentOnEnableNotifications by rememberUpdatedState(onEnableNotifications)
-        LaunchedEffect(pendingNotificationsAnswer, pendingNotificationsReason) {
-            val answer = pendingNotificationsAnswer ?: return@LaunchedEffect
-            val reason = pendingNotificationsReason ?: NotificationAsk.WORKOUT
-            state.consumeNotificationsAnswer()
-            if (!answer) {
-                if (reason == NotificationAsk.WORKOUT) currentOnNotificationsAnswer(false)
-                return@LaunchedEffect
-            }
-            notificationsBusy = true
-            scope.launch {
-                try {
-                    writes.withLock {
-                        val before = notificationConfirmedState.value
-                        val next = when (reason) {
-                            NotificationAsk.INTAKE ->
-                                before.withKind(NotificationKind.TIME_TO_TAKE, true)
-                            NotificationAsk.PROGRAM ->
-                                before.withKind(NotificationKind.WORKOUT_REMINDERS, true)
-                            NotificationAsk.WORKOUT -> before
-                                .withGroup(NotificationGroup.WORKOUTS, true)
-                                .withKind(NotificationKind.WORKOUT_REMINDERS, true)
-                                .withKind(NotificationKind.DURING_WORKOUT, true)
-                            NotificationAsk.DURING_WORKOUT ->
-                                before.withKind(NotificationKind.DURING_WORKOUT, true)
-                            NotificationAsk.RESTORE -> before
-                        }
-                        if (next != before) {
-                            notificationShownState.value = next
-                            withContext(NonCancellable) {
-                                writeNotificationDiff(before, next)
-                            }
-                        }
+            LaunchedEffect(programList, programId, pendingId) {
+                if (programId == null) {
+                    if (pendingId != null) {
+                        pendingId = null
+                        pendingSeen = false
                     }
-                    if (reason == NotificationAsk.WORKOUT) currentOnNotificationsAnswer(true)
-                    else currentOnEnableNotifications()
-                } catch (error: CancellationException) {
-                    notificationShownState.value = notificationConfirmedState.value
-                    throw error
-                } catch (_: Exception) {
-                    notificationShownState.value = notificationConfirmedState.value
-                    showMessage(saveChangesFailed)
-                } finally {
-                    notificationsBusy = false
+                    return@LaunchedEffect
+                }
+                val found = programList?.any { it.id == programId } == true
+                if (found) {
+                    if (pendingId == programId) {
+                        pendingSeen = true
+                    } else if (pendingId != null) {
+                        pendingId = null
+                        pendingSeen = false
+                    }
+                    return@LaunchedEffect
+                }
+                if (programList == null) return@LaunchedEffect
+                if (pendingId == programId && !pendingSeen) return@LaunchedEffect
+                state.leaveProgram(programId)
+                if (pendingId == programId) {
+                    pendingId = null
+                    pendingSeen = false
                 }
             }
-        }
 
-        fun askForIntakeNotifications() {
-            if (!shownNotifications.takeOnEffective || !notificationsEnabled) {
-                state.showNotifications(NotificationAsk.INTAKE)
-            }
-        }
-
-        fun askForScheduleNotifications() {
-            if (!shownNotifications.workoutRemindersOn || !notificationsEnabled) {
-                state.showNotifications(NotificationAsk.PROGRAM)
-            }
-        }
-
-        fun changeNotifyDuring(value: Boolean) {
-            state.program.notifyDuring = value
-            if (value && (!shownNotifications.duringWorkoutOn || !notificationsEnabled)) {
-                state.showNotifications(NotificationAsk.DURING_WORKOUT)
-            }
-        }
-
-        fun changeScheduleDraft(next: ScheduleDraft) {
-            val before = state.scheduleEdit.draft.reminder
-            state.scheduleEdit.draft = next
-            if (before == ReminderChoice.OFF && next.reminder != ReminderChoice.OFF) {
-                askForScheduleNotifications()
-            }
-        }
-
-        fun queueNotificationInterval(minutes: Int) {
-            notificationShownState.value =
-                notificationShownState.value.copy(mode = ReminderMode.Repeat(minutes))
-            intervalPending = minutes
-            if (intervalRunning) return
-            intervalRunning = true
-            scope.launch {
-                try {
-                    while (true) {
-                        settleWait(300_000_000L)
-                        val next = intervalPending ?: break
-                        intervalPending = null
-                        try {
-                            writes.withLock {
-                                withContext(NonCancellable) {
-                                    settingActions.setIntakeReminderMode(
-                                        ReminderMode.Repeat(next),
-                                    )
-                                }
-                            }
-                        } catch (error: CancellationException) {
-                            notificationShownState.value = notificationConfirmedState.value
-                            throw error
-                        } catch (_: Exception) {
-                            notificationShownState.value = notificationConfirmedState.value
-                            intervalPending = null
-                            showMessage(saveChangesFailed)
-                            break
-                        }
-                        if (intervalPending == null) break
+            val openWorkoutId = state.workoutId
+            LaunchedEffect(workoutReady, currentWorkout, openWorkoutId, pendingWorkoutId, finishingWorkoutId) {
+                if (openWorkoutId == null) {
+                    if (pendingWorkoutId != null) {
+                        pendingWorkoutId = null
+                        pendingWorkoutSeen = false
                     }
-                } finally {
-                    intervalRunning = false
+                    return@LaunchedEffect
+                }
+                val found = currentWorkout?.id == openWorkoutId
+                if (found) {
+                    if (pendingWorkoutId == openWorkoutId) {
+                        pendingWorkoutSeen = true
+                    } else if (pendingWorkoutId != null) {
+                        pendingWorkoutId = null
+                        pendingWorkoutSeen = false
+                    }
+                    return@LaunchedEffect
+                }
+                if (!workoutReady) return@LaunchedEffect
+                if (finishingWorkoutId == openWorkoutId) return@LaunchedEffect
+                if (pendingWorkoutId == openWorkoutId && !pendingWorkoutSeen) return@LaunchedEffect
+                state.leaveWorkout(openWorkoutId)
+                if (pendingWorkoutId == openWorkoutId) {
+                    pendingWorkoutId = null
+                    pendingWorkoutSeen = false
                 }
             }
-        }
 
-        fun workoutSelectedIds(workout: Workout): Set<String> =
-            (workout.items.map { it.exerciseId } + pendingAdds.keys).toSet() - pendingRemoves.keys
-
-        fun addWorkoutItem(draft: ItemDraft) {
-            val workoutId = state.workoutId ?: return
-            val exerciseId = draft.exerciseId
-            val pending = PendingAdd(draft)
-            pendingAdds[exerciseId] = pending
-            pendingRemoves.remove(exerciseId)
-            val item = draft.toProgramItem()
-            scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                try {
-                    val id = writes.withLock {
-                        val id = withContext(NonCancellable) {
-                            workoutActions.addItem(
-                                workoutId = workoutId,
-                                exerciseId = exerciseId,
-                                restSeconds = item.restSeconds,
-                                weightStepGrams = item.weightStepGrams,
-                                prepSeconds = item.prepSeconds,
-                                plannedMinutes = item.plannedMinutes,
-                            )
-                        }
-                        pending.itemId = id
-                        id
-                    }
-                    pending.result.complete(id)
-                    val delivered = workoutValue.value
-                        ?.takeIf { it.id == workoutId }
-                        ?.items
-                        ?.any { it.id == id } == true
-                    if (delivered && pendingAdds[exerciseId] === pending) {
-                        pendingAdds.remove(exerciseId)
-                    }
-                } catch (error: CancellationException) {
-                    pending.result.complete(null)
-                    if (pendingAdds[exerciseId] === pending) pendingAdds.remove(exerciseId)
-                    throw error
-                } catch (_: Exception) {
-                    pending.result.complete(null)
-                    if (pendingAdds[exerciseId] === pending) pendingAdds.remove(exerciseId)
-                    showMessage(saveChangesFailed)
-                }
-            }
-        }
-
-        fun removeWorkoutExercise(exerciseId: String) {
-            val workout = currentWorkout?.takeIf { it.id == state.workoutId } ?: return
-            val item = workout.items.firstOrNull { it.exerciseId == exerciseId }
-            val pending = pendingAdds[exerciseId]
-            if (item == null && pending == null) return
-            if (item != null) {
-                val sets = effectiveSetsOf(item, pendingWorkout.sets[item.id].orEmpty(), emptySet())
-                if (sets.isNotEmpty()) {
-                    showMessage(exerciseHasSets)
-                    return
-                }
-            }
-            pendingRemoves[exerciseId] = true
-            scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                try {
-                    var removedPending = false
-                    writes.withLock {
-                        val itemId = item?.id ?: pending?.itemId
-                        if (itemId != null) {
-                            withContext(NonCancellable) {
-                                workoutActions.removeItem(itemId)
-                            }
-                            if (item == null) removedPending = true
-                        }
-                    }
-                    if (removedPending && pending != null) {
-                        if (pendingAdds[exerciseId] === pending) pendingAdds.remove(exerciseId)
-                    } else if (item == null) {
-                        pendingRemoves.remove(exerciseId)
-                    }
-                } catch (error: CancellationException) {
-                    pendingRemoves.remove(exerciseId)
-                    throw error
-                } catch (_: Exception) {
-                    pendingRemoves.remove(exerciseId)
-                    showMessage(saveChangesFailed)
-                }
-            }
-        }
-
-        fun launchStart(programId: String, checkDay: Boolean) {
-            writeRunner.launch(
-                busy = startingWorkout,
-                onError = { showMessage(startFailed) },
-                write = {
-                    if (!checkDay) {
-                        StartResult.Started(workoutActions.start(programId))
-                    } else {
-                        val running = workoutValue.value
-                        if (running != null) {
-                            StartResult.Open(running.id)
-                        } else {
-                            val loaded = historyFlowState.value
-                                ?: history.first().also { historyFlowState.value = it }
-                            val deleted = deletedWorkouts.keys.toSet()
-                            when (startWorkoutDecision(loaded, today, programId, deleted)) {
-                                StartWorkoutDecision.LIMIT_REACHED -> StartResult.LimitReached
-                                StartWorkoutDecision.REPEAT_PROGRAM -> StartResult.Repeat
-                                StartWorkoutDecision.START -> StartResult.Started(
-                                    workoutActions.start(programId),
-                                )
-                            }
-                        }
-                    }
-                },
-                after = { result ->
-                    when (result) {
-                        is StartResult.Open -> state.openWorkout(result.id)
-                        is StartResult.Started -> {
-                            state.openWorkout(result.id)
-                            markWorkoutPending(result.id)
-                        }
-                        StartResult.LimitReached -> showMessage(dailyLimitReached)
-                        StartResult.Repeat -> state.showRepeatWorkout(programId)
-                    }
-                },
-            )
-        }
-
-        fun startWorkout(programId: String) {
-            launchStart(programId, checkDay = true)
-        }
-
-        fun startAnotherWorkout(programId: String) {
-            launchStart(programId, checkDay = false)
-        }
-
-        val currentOnStartProgramHandled by rememberUpdatedState(onStartProgramHandled)
-        LaunchedEffect(startProgramId, workoutReady, locked) {
-            if (locked) return@LaunchedEffect
-            if (startProgramId == null) {
-                if (state.handledStartId != null) state.clearStartHandled()
-                return@LaunchedEffect
-            }
-            if (state.handledStartId == startProgramId) return@LaunchedEffect
-            if (!workoutReady) return@LaunchedEffect
-            state.markStartHandled(startProgramId)
-            val running = workoutValue.value
-            if (running != null) {
-                state.openWorkout(running.id)
-                state.closeMenu()
-                state.hideNotifications()
-            } else {
-                state.goHome()
-                startWorkout(startProgramId)
-            }
-            currentOnStartProgramHandled()
-        }
-
-        fun changeItems(change: (List<ProgramItem>) -> List<ProgramItem>) {
-            val id = state.programId ?: return
-            writeRunner.launch(write = { actions.changeItems(id, change) })
-        }
-
-        fun removeItem(exerciseId: String) {
-            changeItems { it.without(exerciseId) }
-        }
-
-        // Cancels the workout under the writes mutex. When guardSets is set, it
-        // checks once more that no set exists (a pending or writing one counts),
-        // and then cancels nothing.
-        fun cancelWorkout(id: String, guardSets: Boolean) {
-            writeRunner.launch(
-                busy = finishingWorkout,
-                write = {
-                    val deliveredWorkout = workoutValue.value?.takeIf { it.id == id }
-                    val delivered = deliveredWorkout
-                        ?.items
-                        ?.any { it.sets.isNotEmpty() } == true
-                    val timerCounted = deliveredWorkout
-                        ?.items
-                        ?.any { item ->
-                            val timer = item.timer
-                            timer != null && timer.elapsedSeconds(now()) >= 1
-                        } == true
-                    val activityCounted = deliveredWorkout
-                        ?.items
-                        ?.any { item ->
-                            val entry = library?.byId(item.exerciseId) ?: return@any false
-                            if (entry.section != CatalogSection.ACTIVITY) return@any false
-                            val sets = pendingWorkout.effective(item)
-                            activityUnloggedSeconds(item, sets, now()) >= 1
-                        } == true
-                    val pending = pendingWorkout.anyPending
-                    if (
-                        !guardSets ||
-                        !(delivered || pending || logBusy.on || activityLogBusy || timerCounted || activityCounted)
-                    ) {
-                        workoutActions.cancel(id)
-                        true
-                    } else {
-                        false
-                    }
-                },
-                after = { cancelled ->
-                    if (cancelled) {
-                        state.leaveWorkout(id)
-                        showMessage(workoutCancelled)
-                    }
-                },
-            )
-        }
-
-        fun finishWorkout(id: String) {
-            if (finishingWorkout.on) return
-            finishingWorkoutId = id
-            writeRunner.launch(
-                busy = finishingWorkout,
-                write = { workoutActions.finish(id) },
-                after = { state.openSummary(id) },
-                onEnd = { finishingWorkoutId = null },
-            )
-        }
-
-        fun deleteFinishedWorkout(id: String) {
-            if (deletingSummary) return
-            deletingSummary = true
-            deletedWorkouts[id] = true
-            scope.launch {
-                try {
-                    writes.withLock {
-                        withContext(NonCancellable) {
-                            workoutActions.deleteFinished(id)
-                        }
-                    }
-                    if (state.screen == AppScreen.Summary && state.summaryWorkoutId == id) {
-                        state.closeMenu()
-                        state.leaveSummary()
-                    }
-                } catch (error: CancellationException) {
-                    deletedWorkouts.remove(id)
-                    throw error
-                } catch (_: Exception) {
-                    deletedWorkouts.remove(id)
-                    if (state.screen == AppScreen.Summary && state.summaryWorkoutId == id) {
-                        state.closeMenu()
-                    }
-                    showMessage(saveChangesFailed)
-                } finally {
-                    deletingSummary = false
-                }
-            }
-        }
-
-        fun startActivity(itemId: String) {
-            writeRunner.launch(write = { workoutActions.startActivity(itemId) })
-        }
-
-        fun pauseActivity(itemId: String) {
-            writeRunner.launch(write = { workoutActions.pauseActivity(itemId) })
-        }
-
-        fun addActivityMinutes(itemId: String, minutes: Int) {
-            writeRunner.launch(write = { workoutActions.addActivityMinutes(itemId, minutes) })
-        }
-
-        fun logActivity(itemId: String) {
-            if (activityLogBusy) return
-            activityLogBusy = true
-            scope.launch {
-                try {
-                    var logged: WorkoutSet? = null
-                    writes.withLock {
-                        val set = withContext(NonCancellable) {
-                            workoutActions.logActivity(itemId)
-                        }
-                        logged = set
-                        if (set != null) {
-                            pendingWorkout.only(itemId, set)
-                        }
-                    }
-                    if (logged != null) {
-                        if (state.screen == AppScreen.Activity && state.activityItemId == itemId) {
-                            state.closeActivity()
-                        }
-                    }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    showMessage(saveChangesFailed)
-                } finally {
-                    activityLogBusy = false
-                }
-            }
-        }
-
-        val sheetDraft = state.itemSheet.draft
-        val sheetShown = sheetDraft != null &&
-            !state.itemSheet.restOpen &&
-            !(state.screen == AppScreen.Card && state.card.fromSheet)
-
-        Box(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(colors.background)
-                    .then(
-                        if (locked) {
-                            Modifier
-                                .layout { measurable, constraints ->
-                                    val placeable = measurable.measure(constraints)
-                                    layout(placeable.width, placeable.height) {
-                                        // Unplaced while locked: nothing is drawn or hit.
-                                    }
-                                }
-                                .clearAndSetSemantics {}
-                                .focusProperties { canFocus = false }
-                        } else {
-                            Modifier
-                        },
-                    ),
+            LaunchedEffect(
+                state.screen,
+                summaryId,
+                summaryLoaded.value,
+                summaryValue.value,
             ) {
-            if (programList != null && library != null && workoutReady) {
-                fun createProgram() {
-                    if (creating.on) return
-                    val draftId = state.program.id
-                    val draft = NewProgram(
-                        id = state.program.newProgramId,
-                        name = state.program.name.trim(),
-                        color = state.program.color,
-                        schedule = state.program.schedule.toSchedule(),
-                        items = state.program.items.map { it.toProgramItem() },
-                        notifyDuring = state.program.notifyDuring,
-                        figure = state.program.figure,
-                    )
-                    writeRunner.launch(
-                        busy = creating,
-                        onError = { showMessage(saveFailed) },
-                        write = { actions.create(draft) },
-                        after = { newId ->
-                            state.finishNewProgram(draftId, newId)
-                            if (state.programId == newId) markPending(newId)
-                        },
-                    )
+                if (summaryId == null) return@LaunchedEffect
+                if (!summaryLoaded.value) return@LaunchedEffect
+                val missing = summaryValue.value?.id != summaryId
+                when {
+                    !missing -> Unit
+                    state.screen == AppScreen.Summary -> state.leaveSummary()
+                    state.inPastEditFlow -> state.leavePastEdit()
                 }
+            }
 
-                fun saveProgram(program: Program) {
-                    if (savingEdit.on) return
-                    val draftId = state.program.id
-                    val id = program.id
-                    val name = state.program.name.trim()
-                    val color = state.program.color
-                    val drafts = state.program.items
-                    val notifyDuring = state.program.notifyDuring
-                    val figure = state.program.figure
-                    writeRunner.launch(
-                        busy = savingEdit,
-                        write = {
-                            actions.save(id, name, color, figure, notifyDuring) {
-                                it.withDrafts(drafts, library)
+            LaunchedEffect(
+                state.screen,
+                state.activityItemId,
+                state.workoutId,
+                workoutReady,
+                currentWorkout,
+                library,
+            ) {
+                if (state.screen != AppScreen.Activity) return@LaunchedEffect
+                val itemId = state.activityItemId ?: return@LaunchedEffect
+                val running = currentWorkout ?: return@LaunchedEffect
+                if (!workoutReady || running.id != state.workoutId) return@LaunchedEffect
+                val loaded = library ?: return@LaunchedEffect
+                val item = running.items.firstOrNull { it.id == itemId }
+                val entry = item?.let { loaded.byId(it.exerciseId) }
+                if (item == null || entry == null || entry.section != CatalogSection.ACTIVITY) {
+                    state.closeActivity()
+                }
+            }
+
+            val scope = rememberCoroutineScope()
+            val backupShowMessage by rememberUpdatedState(showMessage)
+            val backupWorkoutRunning by rememberUpdatedState(currentWorkout != null)
+            val backupToday by rememberUpdatedState(today)
+            val backupNotificationsEnabled by rememberUpdatedState(notificationsEnabled)
+            val backupFlow = remember(state, backupActions, backupMessages, notifications) {
+                BackupFlow(
+                    state = state,
+                    actions = backupActions,
+                    messages = backupMessages,
+                    showMessage = { text -> backupShowMessage(text) },
+                    today = { backupToday },
+                    workoutRunning = { backupWorkoutRunning },
+                    notifications = notifications,
+                    notificationsAllowed = { backupNotificationsEnabled },
+                )
+            }
+            LaunchedEffect(backupActions) {
+                backupActions.orphans.collect { orphan ->
+                    when (orphan) {
+                        BackupOrphan.Saved -> backupFlow.resumeSave(saved = true)
+                        BackupOrphan.SaveFailed -> backupFlow.resumeSave(saved = false)
+                        is BackupOrphan.PickResult -> backupFlow.resumePick(orphan.result)
+                        BackupOrphan.Restored -> backupFlow.resumeRestore(restored = true)
+                        is BackupOrphan.RestoreFailed -> backupFlow.resumeRestore(
+                            restored = false,
+                            failure = orphan.failure,
+                        )
+                    }
+                }
+            }
+            val backupDiscardToken = state.backup.discardToken
+            LaunchedEffect(backupDiscardToken) {
+                while (state.backup.discardQueue.isNotEmpty()) {
+                    val handle = state.backup.discardQueue.removeAt(0)
+                    try {
+                        backupActions.discard(handle)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        // The private snapshot folder is cleaned up on the next run.
+                    }
+                }
+            }
+            val focusManager = LocalFocusManager.current
+            LaunchedEffect(locked) {
+                if (locked) focusManager.clearFocus(force = true)
+            }
+            val creating = remember { BusyFlag() }
+            var creatingOwn by remember { mutableStateOf(false) }
+            val savingEdit = remember { BusyFlag() }
+            val savingSchedule = remember { BusyFlag() }
+            val startingWorkout = remember { BusyFlag() }
+            val logBusy = remember { BusyFlag() }
+            var activityLogBusy by remember { mutableStateOf(false) }
+            val restBusy = remember { BusyFlag() }
+            var deletingSummary by remember { mutableStateOf(false) }
+            val settingsBusy = remember { BusyFlag() }
+            var notificationsBusy by remember { mutableStateOf(false) }
+            var intervalPending by remember { mutableStateOf<Int?>(null) }
+            var intervalRunning by remember { mutableStateOf(false) }
+            val writes = remember { Mutex() }
+            val currentShowMessage by rememberUpdatedState(showMessage)
+            val currentSaveChangesFailed by rememberUpdatedState(saveChangesFailed)
+            val writeRunner = remember(scope, writes) {
+                WriteRunner(
+                    scope = scope,
+                    writes = writes,
+                    onFailed = { currentShowMessage(currentSaveChangesFailed) },
+                )
+            }
+            val currentBodyToday by rememberUpdatedState(today)
+            val currentBodyUnit by rememberUpdatedState(weightUnit)
+            val currentBodyMessages by rememberUpdatedState(bodyMessages)
+            val currentBodyActions by rememberUpdatedState(bodyActions)
+            val currentBodyRecords by rememberUpdatedState(bodyRecordsState)
+            val currentBodyShowMessage by rememberUpdatedState(showMessage)
+            val body = remember(state, writeRunner) {
+                BodyController(
+                    state = state,
+                    actions = { currentBodyActions },
+                    writer = writeRunner,
+                    messages = { currentBodyMessages },
+                    showMessage = { text -> currentBodyShowMessage(text) },
+                    today = { currentBodyToday },
+                    unit = { currentBodyUnit },
+                    records = { currentBodyRecords.value },
+                )
+            }
+            val currentPastActions by rememberUpdatedState(workoutActions)
+            val currentPastLastEntry by rememberUpdatedState(lastEntryMessage)
+            val currentPastUnit by rememberUpdatedState(weightUnit)
+            val currentPastShowMessage by rememberUpdatedState(showMessage)
+            val pastEdit = remember(state, writeRunner) {
+                PastEditController(
+                    state = state,
+                    actions = { currentPastActions },
+                    writer = writeRunner,
+                    lastEntryMessage = { currentPastLastEntry },
+                    showMessage = { text -> currentPastShowMessage(text) },
+                    unit = { currentPastUnit },
+                )
+            }
+            val currentLogActions by rememberUpdatedState(workoutActions)
+            val logController = remember(state, pendingWorkout, writeRunner) {
+                LogController(
+                    state = state,
+                    pending = pendingWorkout,
+                    actions = { currentLogActions },
+                    writer = writeRunner,
+                    busy = logBusy,
+                )
+            }
+
+            // The draft and the exercise id survive the card itself: when the card
+            // disappears with its note sheet open, the draft is still saved once.
+            var cardNoteWasOpen by remember { mutableStateOf(false) }
+            var cardNoteSaveId by remember { mutableStateOf<String?>(null) }
+            var cardNoteSaveText by remember { mutableStateOf("") }
+            LaunchedEffect(state.card.noteOpen, state.card.noteDraft, state.card.noteExerciseId) {
+                if (state.card.noteOpen) {
+                    val id = state.card.noteExerciseId ?: return@LaunchedEffect
+                    cardNoteWasOpen = true
+                    cardNoteSaveId = id
+                    cardNoteSaveText = state.card.noteDraft
+                }
+            }
+            LaunchedEffect(state.card.noteOpen) {
+                if (!state.card.noteOpen && cardNoteWasOpen) {
+                    cardNoteWasOpen = false
+                    val id = cardNoteSaveId
+                    val draft = cardNoteSaveText.trim()
+                    cardNoteSaveId = null
+                    cardNoteSaveText = ""
+                    if (id != null && draft != exerciseNotesValue[id].orEmpty()) {
+                        writeRunner.launch(write = { workoutActions.setExerciseNote(id, draft) })
+                    }
+                }
+            }
+
+            fun writeSetting(write: suspend () -> Unit, close: () -> Unit) {
+                writeRunner.launch(settingsBusy, write = write, after = { close() })
+            }
+
+            fun changeLock(next: AppLockChoice) {
+                if (settingsBusy.on) return
+                settingsBusy.on = true
+                scope.launch {
+                    try {
+                        val changed = lock.change(next)
+                        if (changed) state.closeSettingsAppSheet()
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        showMessage(saveChangesFailed)
+                    } finally {
+                        settingsBusy.on = false
+                    }
+                }
+            }
+
+            fun writeNotification(
+                next: NotificationSettings,
+                onSuccess: () -> Unit = {},
+                write: suspend () -> Unit,
+            ) {
+                if (notificationsBusy) return
+                notificationsBusy = true
+                notificationShownState.value = next
+                scope.launch {
+                    try {
+                        writes.withLock {
+                            withContext(NonCancellable) {
+                                write()
                             }
-                        },
-                        after = { state.finishEditProgram(draftId) },
-                    )
-                }
-
-                fun saveSchedule(program: Program) {
-                    if (savingSchedule.on) return
-                    val token = state.scheduleEdit.id
-                    val id = program.id
-                    val schedule = state.scheduleEdit.draft.toSchedule()
-                    writeRunner.launch(
-                        busy = savingSchedule,
-                        write = { actions.setSchedule(id, schedule) },
-                        after = { state.finishSchedule(token) },
-                    )
-                }
-
-                Box(
-                    modifier = Modifier.fillMaxSize().hiddenWhen(state.info != null),
-                ) {
-                saveableStates.SaveableStateProvider(screenKey) {
-                when (state.screen) {
-                    AppScreen.Home -> {
-                        val runningMinutes = rememberRunningMinutes(currentWorkout?.startedAt, now)
-                        val home = remember(programList, today, library, currentWorkout, runningMinutes) {
-                            homeState(programList, today, library, currentWorkout, runningMinutes)
                         }
-                        HomeScreen(
-                            state = home,
-                            onResume = {
-                                val id = currentWorkout?.id
-                                if (id != null) state.openWorkout(id)
-                            },
-                            onCreate = state::openNewProgram,
-                            onRestore = { scope.launch { backupFlow.startRestore() } },
-                            onProgram = state::openProgram,
-                            onStart = ::startWorkout,
-                            restoreBusy = state.backup.busy == BackupBusy.OPENING,
-                            onHistory = {
-                                calendarKindController.select(CalendarKind.WORKOUTS)
-                                state.openHistory()
-                            },
-                            modifier = Modifier.hiddenWhen(
-                                state.notificationsSheet || state.repeatProgramId != null ||
-                                    state.backup.sheet != BackupSheet.NONE,
-                            ),
-                        )
+                        onSuccess()
+                    } catch (error: CancellationException) {
+                        notificationShownState.value = notificationConfirmedState.value
+                        throw error
+                    } catch (_: Exception) {
+                        notificationShownState.value = notificationConfirmedState.value
+                        showMessage(saveChangesFailed)
+                    } finally {
+                        notificationsBusy = false
                     }
+                }
+            }
 
-                    AppScreen.Menu -> {
-                        MenuHost(
-                            onCalendar = state::openHistory,
-                            onBody = state::openBody,
-                            onWorkouts = state::goHome,
-                            onNutrition = state::openFood,
-                            onSupplements = state::openIntakes,
-                            onSettings = state::openSettings,
-                            onFeedback = state::openFeedback,
-                            onPrivacy = state::openPrivacy,
-                            programs = programs,
-                            ownExercises = ownExercises,
-                            workout = workout,
-                            foodSource = foodSource,
-                            intakeSource = intakeSource,
-                            today = today,
-                            language = localeLanguage,
-                            now = now,
-                        )
-                    }
+            suspend fun writeNotificationDiff(
+                before: NotificationSettings,
+                next: NotificationSettings,
+            ) {
+                if (before.workouts != next.workouts) {
+                    settingActions.setNotifyWorkouts(next.workouts)
+                }
+                if (before.workoutReminders != next.workoutReminders) {
+                    settingActions.setNotifyWorkoutReminders(next.workoutReminders)
+                }
+                if (before.duringWorkout != next.duringWorkout) {
+                    settingActions.setNotifyDuringWorkout(next.duringWorkout)
+                }
+                if (before.intakes != next.intakes) {
+                    settingActions.setNotifyIntakes(next.intakes)
+                }
+                if (before.takeOn != next.takeOn) {
+                    settingActions.setIntakeRemindersOn(next.takeOn)
+                }
+                if (before.course != next.course) {
+                    settingActions.setCourseNoticesOn(next.course)
+                }
+                if (before.mode != next.mode) {
+                    settingActions.setIntakeReminderMode(next.mode)
+                }
+                if (before.exactTime != next.exactTime) {
+                    settingActions.setIntakeExactTime(next.exactTime)
+                }
+            }
 
-                    AppScreen.Feedback -> {
-                        FeedbackScreen(
-                            backTitle = originTitle(state.originOf(AppScreen.Feedback)),
-                            info = feedbackActions.appInfo,
-                            onBack = state::back,
-                            onWriteLetter = {
-                                val sent = feedbackActions.sendMail(
-                                    to = FEEDBACK_ADDRESS,
-                                    subject = feedbackSubject(localeLanguage),
-                                    body = feedbackBody(feedbackActions.appInfo, localeLanguage),
-                                )
-                                if (!sent) showMessage(feedbackNoMail)
-                                sent
-                            },
-                            onGitHub = {
-                                val opened = feedbackActions.openLink(FEEDBACK_GITHUB_URL)
-                                if (!opened) showMessage(feedbackLinkFailed)
-                                opened
-                            },
-                            onCopy = {
-                                if (feedbackActions.copy(FEEDBACK_ADDRESS)) {
-                                    showMessage(feedbackCopied)
+            val currentOnExactAlarmSettings by rememberUpdatedState(onExactAlarmSettings)
+            fun notificationsChange(next: NotificationSettings) {
+                val before = notificationShownState.value
+                if (next == before) return
+                val askExactAlarmPermission = next.exactTime && !before.exactTime && !exactAlarmsAllowed
+                writeNotification(
+                    next = next,
+                    onSuccess = {
+                        if (askExactAlarmPermission) currentOnExactAlarmSettings()
+                    },
+                ) { writeNotificationDiff(before, next) }
+            }
+
+            val pendingNotificationsAnswer = state.notificationsAnswer
+            val pendingNotificationsReason = state.notificationsReason
+            val currentOnNotificationsAnswer by rememberUpdatedState(onNotificationsAnswer)
+            val currentOnEnableNotifications by rememberUpdatedState(onEnableNotifications)
+            LaunchedEffect(pendingNotificationsAnswer, pendingNotificationsReason) {
+                val answer = pendingNotificationsAnswer ?: return@LaunchedEffect
+                val reason = pendingNotificationsReason ?: NotificationAsk.WORKOUT
+                state.consumeNotificationsAnswer()
+                if (!answer) {
+                    if (reason == NotificationAsk.WORKOUT) currentOnNotificationsAnswer(false)
+                    return@LaunchedEffect
+                }
+                notificationsBusy = true
+                scope.launch {
+                    try {
+                        writes.withLock {
+                            val before = notificationConfirmedState.value
+                            val next = when (reason) {
+                                NotificationAsk.INTAKE ->
+                                    before.withKind(NotificationKind.TIME_TO_TAKE, true)
+                                NotificationAsk.PROGRAM ->
+                                    before.withKind(NotificationKind.WORKOUT_REMINDERS, true)
+                                NotificationAsk.WORKOUT ->
+                                    before
+                                        .withGroup(NotificationGroup.WORKOUTS, true)
+                                        .withKind(NotificationKind.WORKOUT_REMINDERS, true)
+                                        .withKind(NotificationKind.DURING_WORKOUT, true)
+                                NotificationAsk.DURING_WORKOUT ->
+                                    before.withKind(NotificationKind.DURING_WORKOUT, true)
+                                NotificationAsk.RESTORE -> before
+                            }
+                            if (next != before) {
+                                notificationShownState.value = next
+                                withContext(NonCancellable) {
+                                    writeNotificationDiff(before, next)
                                 }
-                                true
-                            },
-                        )
+                            }
+                        }
+                        if (reason == NotificationAsk.WORKOUT) currentOnNotificationsAnswer(true)
+                        else currentOnEnableNotifications()
+                    } catch (error: CancellationException) {
+                        notificationShownState.value = notificationConfirmedState.value
+                        throw error
+                    } catch (_: Exception) {
+                        notificationShownState.value = notificationConfirmedState.value
+                        showMessage(saveChangesFailed)
+                    } finally {
+                        notificationsBusy = false
                     }
+                }
+            }
 
-                    AppScreen.Privacy -> {
-                        PrivacyScreen(
-                            backTitle = originTitle(state.originOf(AppScreen.Privacy)),
-                            onBack = state::back,
-                            onOpenBrowser = {
-                                val opened = feedbackActions.openLink(PRIVACY_URL)
-                                if (!opened) showMessage(feedbackLinkFailed)
-                                opened
-                            },
-                        )
-                    }
+            fun askForIntakeNotifications() {
+                if (!shownNotifications.takeOnEffective || !notificationsEnabled) {
+                    state.showNotifications(NotificationAsk.INTAKE)
+                }
+            }
 
-                    AppScreen.Settings,
-                    AppScreen.SettingsExercises,
-                    AppScreen.SettingsData,
-                    AppScreen.SettingsApp,
-                    AppScreen.SettingsNotifications -> {
-                        SettingsPages(
-                            state = state,
-                            appSettings = appSettings,
-                            separator = separator,
-                            language = language,
-                            lockChoice = lock.choice,
-                            notificationsEnabled = notificationsEnabled,
-                            shownNotifications = shownNotifications,
-                            onNotificationSettings = onNotificationSettings,
-                            onSystemNotificationSettings = onSystemNotificationSettings,
-                            exactAlarmsAllowed = exactAlarmsAllowed,
-                            onExactAlarmSettings = onExactAlarmSettings,
-                            onChange = { next -> notificationsChange(next) },
-                            onMode = { mode ->
-                                when (mode) {
-                                    ReminderMode.Once -> {
-                                        intervalPending = null
-                                        notificationsChange(
-                                            shownNotifications.copy(mode = ReminderMode.Once),
+            fun askForScheduleNotifications() {
+                if (!shownNotifications.workoutRemindersOn || !notificationsEnabled) {
+                    state.showNotifications(NotificationAsk.PROGRAM)
+                }
+            }
+
+            fun changeNotifyDuring(value: Boolean) {
+                state.program.notifyDuring = value
+                if (value && (!shownNotifications.duringWorkoutOn || !notificationsEnabled)) {
+                    state.showNotifications(NotificationAsk.DURING_WORKOUT)
+                }
+            }
+
+            fun changeScheduleDraft(next: ScheduleDraft) {
+                val before = state.scheduleEdit.draft.reminder
+                state.scheduleEdit.draft = next
+                if (before == ReminderChoice.OFF && next.reminder != ReminderChoice.OFF) {
+                    askForScheduleNotifications()
+                }
+            }
+
+            fun queueNotificationInterval(minutes: Int) {
+                notificationShownState.value =
+                    notificationShownState.value.copy(mode = ReminderMode.Repeat(minutes))
+                intervalPending = minutes
+                if (intervalRunning) return
+                intervalRunning = true
+                scope.launch {
+                    try {
+                        while (true) {
+                            settleWait(300_000_000L)
+                            val next = intervalPending ?: break
+                            intervalPending = null
+                            try {
+                                writes.withLock {
+                                    withContext(NonCancellable) {
+                                        settingActions.setIntakeReminderMode(
+                                            ReminderMode.Repeat(next),
                                         )
                                     }
-                                    is ReminderMode.Repeat -> queueNotificationInterval(
-                                        mode.minutes,
+                                }
+                            } catch (error: CancellationException) {
+                                notificationShownState.value = notificationConfirmedState.value
+                                throw error
+                            } catch (_: Exception) {
+                                notificationShownState.value = notificationConfirmedState.value
+                                intervalPending = null
+                                showMessage(saveChangesFailed)
+                                break
+                            }
+                            if (intervalPending == null) break
+                        }
+                    } finally {
+                        intervalRunning = false
+                    }
+                }
+            }
+
+            fun workoutSelectedIds(workout: Workout): Set<String> =
+                (workout.items.map { it.exerciseId } + pendingAdds.keys).toSet() - pendingRemoves.keys
+
+            fun addWorkoutItem(draft: ItemDraft) {
+                val workoutId = state.workoutId ?: return
+                val exerciseId = draft.exerciseId
+                val pending = PendingAdd(draft)
+                pendingAdds[exerciseId] = pending
+                pendingRemoves.remove(exerciseId)
+                val item = draft.toProgramItem()
+                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    try {
+                        val id = writes.withLock {
+                            val id = withContext(NonCancellable) {
+                                workoutActions.addItem(
+                                    workoutId = workoutId,
+                                    exerciseId = exerciseId,
+                                    restSeconds = item.restSeconds,
+                                    weightStepGrams = item.weightStepGrams,
+                                    prepSeconds = item.prepSeconds,
+                                    plannedMinutes = item.plannedMinutes,
+                                )
+                            }
+                            pending.itemId = id
+                            id
+                        }
+                        pending.result.complete(id)
+                        val delivered = workoutValue.value
+                            ?.takeIf { it.id == workoutId }
+                            ?.items
+                            ?.any { it.id == id } == true
+                        if (delivered && pendingAdds[exerciseId] === pending) {
+                            pendingAdds.remove(exerciseId)
+                        }
+                    } catch (error: CancellationException) {
+                        pending.result.complete(null)
+                        if (pendingAdds[exerciseId] === pending) pendingAdds.remove(exerciseId)
+                        throw error
+                    } catch (_: Exception) {
+                        pending.result.complete(null)
+                        if (pendingAdds[exerciseId] === pending) pendingAdds.remove(exerciseId)
+                        showMessage(saveChangesFailed)
+                    }
+                }
+            }
+
+            fun removeWorkoutExercise(exerciseId: String) {
+                val workout = currentWorkout?.takeIf { it.id == state.workoutId } ?: return
+                val item = workout.items.firstOrNull { it.exerciseId == exerciseId }
+                val pending = pendingAdds[exerciseId]
+                if (item == null && pending == null) return
+                if (item != null) {
+                    val sets = effectiveSetsOf(item, pendingWorkout.sets[item.id].orEmpty(), emptySet())
+                    if (sets.isNotEmpty()) {
+                        showMessage(exerciseHasSets)
+                        return
+                    }
+                }
+                pendingRemoves[exerciseId] = true
+                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    try {
+                        var removedPending = false
+                        writes.withLock {
+                            val itemId = item?.id ?: pending?.itemId
+                            if (itemId != null) {
+                                withContext(NonCancellable) {
+                                    workoutActions.removeItem(itemId)
+                                }
+                                if (item == null) removedPending = true
+                            }
+                        }
+                        if (removedPending && pending != null) {
+                            if (pendingAdds[exerciseId] === pending) pendingAdds.remove(exerciseId)
+                        } else if (item == null) {
+                            pendingRemoves.remove(exerciseId)
+                        }
+                    } catch (error: CancellationException) {
+                        pendingRemoves.remove(exerciseId)
+                        throw error
+                    } catch (_: Exception) {
+                        pendingRemoves.remove(exerciseId)
+                        showMessage(saveChangesFailed)
+                    }
+                }
+            }
+
+            fun launchStart(programId: String, checkDay: Boolean) {
+                writeRunner.launch(
+                    busy = startingWorkout,
+                    onError = { showMessage(startFailed) },
+                    write = {
+                        if (!checkDay) {
+                            StartResult.Started(workoutActions.start(programId))
+                        } else {
+                            val running = workoutValue.value
+                            if (running != null) {
+                                StartResult.Open(running.id)
+                            } else {
+                                val loaded = historyFlowState.value
+                                    ?: history.first().also { historyFlowState.value = it }
+                                val deleted = deletedWorkouts.keys.toSet()
+                                when (startWorkoutDecision(loaded, today, programId, deleted)) {
+                                    StartWorkoutDecision.LIMIT_REACHED -> StartResult.LimitReached
+                                    StartWorkoutDecision.REPEAT_PROGRAM -> StartResult.Repeat
+                                    StartWorkoutDecision.START -> StartResult.Started(
+                                        workoutActions.start(programId),
                                     )
                                 }
-                            },
-                        )
-                    }
-
-                    AppScreen.Body,
-                    AppScreen.BodyBasics,
-                    AppScreen.BodyComposition,
-                    AppScreen.BodyGirths,
-                    AppScreen.BodyEntry,
-                    AppScreen.BodyMetric -> {
-                        BodyPages(
-                            state = state,
-                            controller = body,
-                            profile = bodyProfileState.value,
-                            records = bodyRecordsState.value,
-                            today = today,
-                            separator = separator,
-                            weightUnit = weightUnit,
-                        )
-                    }
-
-                    AppScreen.SettingsBackup -> {
-                        BackupPage(
-                            state = state,
-                            backupFlow = backupFlow,
-                            workoutRunning = currentWorkout != null,
-                            onSave = { scope.launch { backupFlow.saveFromPage() } },
-                            onRestore = { scope.launch { backupFlow.startRestore() } },
-                        )
-                    }
-
-                    AppScreen.History -> {
-                        val currentMonth = YearMonth.of(today)
-                        val shownMonth = state.historyMonth ?: currentMonth
-                        HistoryScreen(
-                            history = historyFlowState.value?.filterNot { it.id in deletedWorkouts },
-                            month = shownMonth,
-                            today = today,
-                            backTitle = originTitle(state.originOf(AppScreen.History)),
-                            programs = programList.orEmpty(),
-                            selectedDay = state.historyDay,
-                            onBack = state::back,
-                            onPrevious = {
-                                state.changeHistoryMonth(shownMonth.previous(), currentMonth)
-                            },
-                            onNext = {
-                                state.changeHistoryMonth(shownMonth.next(), currentMonth)
-                            },
-                            onWorkout = state::openPastWorkout,
-                            onSelectDay = state::selectHistoryDay,
-                            onSkipProgram = { programId, day ->
-                                scope.launch {
-                                    try {
-                                        actions.skipDay(programId, day, today)
-                                    } catch (error: CancellationException) {
-                                        throw error
-                                    } catch (_: Exception) {
-                                        showMessage(saveChangesFailed)
-                                    }
-                                }
-                            },
-                            onRestoreProgram = { programId, day ->
-                                scope.launch {
-                                    try {
-                                        actions.restoreDay(programId, day)
-                                    } catch (error: CancellationException) {
-                                        throw error
-                                    } catch (_: Exception) {
-                                        showMessage(saveChangesFailed)
-                                    }
-                                }
-                            },
-                            calendarKind = calendarKindController.kind,
-                            onCalendarKind = calendarKindController.select,
-                            nutrition = {
-                                FoodCalendarHost(
-                                    state = state.food,
-                                    source = foodSource,
-                                    language = localeLanguage,
-                                    today = today,
-                                    onMessage = showMessage,
-                                    onOpenDay = { day -> state.openFoodDay(day, today) },
-                                    onOpenTotals = { month ->
-                                        state.openFoodTotals(
-                                            PeriodKind.MONTH,
-                                            LocalDate(month.year, month.month, 1),
-                                        )
-                                    },
-                                )
-                            },
-                            intakes = {
-                                IntakeCalendarHost(
-                                    state = state.intake,
-                                    source = intakeSource,
-                                    language = localeLanguage,
-                                    today = today,
-                                    onMessage = showMessage,
-                                    onOpenDay = { day -> state.openIntakesDay(day, today) },
-                                    onOpenItem = { itemId -> state.openIntakesItem(itemId) },
-                                )
-                            },
-                        )
-                    }
-
-                    AppScreen.Food -> {
-                        FoodHost(
-                            state = state.food,
-                            source = foodSource,
-                            actions = foodActions,
-                            language = localeLanguage,
-                            today = today,
-                            onMessage = showMessage,
-                            onCalendar = {
-                                calendarKindController.select(CalendarKind.NUTRITION)
-                                state.openHistory()
-                            },
-                            programs = programs,
-                            workoutHistoryFlow = history,
-                            programActions = actions,
-                            onExit = state::back,
-                            onInfo = state::openInfo,
-                        )
-                    }
-
-                    AppScreen.Intakes -> {
-                        IntakeHost(
-                            state = state.intake,
-                            source = intakeSource,
-                            language = localeLanguage,
-                            today = today,
-                            currentTime = {
-                                val time = now().toLocalDateTime(zone).time
-                                LocalTime(time.hour, time.minute)
-                            },
-                            onMessage = showMessage,
-                            onCalendar = {
-                                calendarKindController.select(CalendarKind.INTAKES)
-                                state.openHistory()
-                            },
-                            onBackToCalendar = {
-                                if (state.screen == AppScreen.Intakes) state.back()
-                            },
-                            notifications = shownNotifications,
-                            notificationsEnabled = notificationsEnabled,
-                            onOpenNotificationSettings = state::openSettingsNotifications,
-                            onReminderChosen = ::askForIntakeNotifications,
-                            modifier = Modifier.hiddenWhen(state.notificationsSheet),
-                        )
-                    }
-
-                    AppScreen.NewProgram,
-                    AppScreen.EditProgram,
-                    AppScreen.Program,
-                    AppScreen.Schedule -> {
-                        ProgramPages(
-                            state = state,
-                            program = program,
-                            actions = actions,
-                            library = library,
-                            localeLanguage = localeLanguage,
-                            weightUnit = weightUnit,
-                            workout = currentWorkout,
-                            saveChangesFailed = saveChangesFailed,
-                            shownNotifications = shownNotifications,
-                            notificationsEnabled = notificationsEnabled,
-                            focusManager = focusManager,
-                            scope = scope,
-                            onPending = markPending,
-                            onCreate = ::createProgram,
-                            onSave = ::saveProgram,
-                            onSaveSchedule = ::saveSchedule,
-                            onNotifyDuring = ::changeNotifyDuring,
-                            onChangeScheduleDraft = ::changeScheduleDraft,
-                            onStart = ::startWorkout,
-                            onRemoveItem = ::removeItem,
-                            onMessage = showMessage,
-                        )
-                    }
-
-                    AppScreen.Workout -> {
-                        val liveWorkout = currentWorkout?.takeIf { it.id == state.workoutId }
-                        val workout = liveWorkout ?: lastWorkout.value?.takeIf {
-                            it.id == state.workoutId && finishingWorkoutId == state.workoutId
+                            }
                         }
-                        if (workout != null) {
-                            WorkoutPage(
-                                workout = workout,
-                                state = state,
-                                library = library,
-                                localeLanguage = localeLanguage,
-                                weightUnit = weightUnit,
-                                titleWorkouts = titleWorkouts,
-                                pendingSets = pendingWorkout.sets,
-                                writing = logBusy.on,
-                                hiddenSetIds = pendingWorkout.hiddenIds,
-                                now = now,
-                                focusManager = focusManager,
-                                onFinish = ::finishWorkout,
-                                onCancel = { guardSets -> cancelWorkout(workout.id, guardSets = guardSets) },
-                            )
+                    },
+                    after = { result ->
+                        when (result) {
+                            is StartResult.Open -> state.openWorkout(result.id)
+                            is StartResult.Started -> {
+                                state.openWorkout(result.id)
+                                markWorkoutPending(result.id)
+                            }
+                            StartResult.LimitReached -> showMessage(dailyLimitReached)
+                            StartResult.Repeat -> state.showRepeatWorkout(programId)
                         }
-                    }
+                    },
+                )
+            }
 
-                    AppScreen.EditWorkout -> {
-                        val workout = currentWorkout?.takeIf { it.id == state.workoutId }
-                        if (workout != null) {
-                            EditWorkoutPage(
-                                workout = workout,
-                                state = state,
-                                library = library,
-                                localeLanguage = localeLanguage,
-                                pendingSets = pendingWorkout.sets,
-                                hiddenSetIds = pendingWorkout.hiddenIds,
-                                zone = zone,
-                                now = now,
-                                saveChangesFailed = saveChangesFailed,
-                                focusManager = focusManager,
-                                scope = scope,
-                                writes = writes,
-                                workoutActions = workoutActions,
-                                showMessage = showMessage,
-                                writeRunner = writeRunner,
-                            )
-                        }
-                    }
+            fun startWorkout(programId: String) {
+                launchStart(programId, checkDay = true)
+            }
 
-                    AppScreen.Summary -> {
-                        // While a deletion is in flight the missing workout must not leave the
-                        // summary blank before the screen moves to History.
-                        val finished = summaryValue.value?.takeIf { it.id == summaryId }
-                            ?: lastSummary.value?.takeIf { it.id == summaryId && deletingSummary }
-                        val best = summaryBest.value
-                        if (finished != null && best != null) {
-                            SummaryPage(
-                                finished = finished,
-                                best = best,
-                                state = state,
-                                library = library,
-                                localeLanguage = localeLanguage,
-                                today = today,
-                                programList = programList,
-                                writeRunner = writeRunner,
-                                workoutActions = workoutActions,
-                                onDelete = ::deleteFinishedWorkout,
-                            )
-                        }
-                    }
+            fun startAnotherWorkout(programId: String) {
+                launchStart(programId, checkDay = false)
+            }
 
-                    AppScreen.EditPast -> {
-                        val finished = summaryValue.value?.takeIf { it.id == summaryId }
-                        if (finished != null) {
-                            EditPastPage(
-                                workout = finished,
-                                library = library,
-                                language = localeLanguage,
-                                today = today,
-                                state = state,
-                                controller = pastEdit,
-                            )
-                        }
-                    }
+            val currentOnStartProgramHandled by rememberUpdatedState(onStartProgramHandled)
+            LaunchedEffect(startProgramId, workoutReady, locked) {
+                if (locked) return@LaunchedEffect
+                if (startProgramId == null) {
+                    if (state.handledStartId != null) state.clearStartHandled()
+                    return@LaunchedEffect
+                }
+                if (state.handledStartId == startProgramId) return@LaunchedEffect
+                if (!workoutReady) return@LaunchedEffect
+                state.markStartHandled(startProgramId)
+                val running = workoutValue.value
+                if (running != null) {
+                    state.openWorkout(running.id)
+                    state.closeMenu()
+                    state.hideNotifications()
+                } else {
+                    state.goHome()
+                    startWorkout(startProgramId)
+                }
+                currentOnStartProgramHandled()
+            }
 
-                    AppScreen.Activity -> {
-                        val itemId = state.activityItemId
-                        val workout = currentWorkout?.takeIf { it.id == state.workoutId }
-                        val item = itemId?.let { id -> workout?.items?.firstOrNull { it.id == id } }
-                        val entry = item?.let { library.byId(it.exerciseId) }
-                            ?.takeIf { it.section == CatalogSection.ACTIVITY }
-                        if (item != null && workout != null && entry != null) {
-                            val screenState = activityState(
-                                workout = workout,
-                                item = item,
-                                entry = entry,
-                                today = today,
-                                language = localeLanguage,
-                            )
-                            ActivityScreen(
-                                state = screenState,
-                                onBack = state::back,
-                                onCard = { state.openCardFromActivity(item.exerciseId) },
-                                onStart = { startActivity(item.id) },
-                                onPause = { pauseActivity(item.id) },
-                                onAddMinutes = { minutes -> addActivityMinutes(item.id, minutes) },
-                                onLog = { logActivity(item.id) },
-                                now = now,
-                            )
-                        }
-                    }
+            fun changeItems(change: (List<ProgramItem>) -> List<ProgramItem>) {
+                val id = state.programId ?: return
+                writeRunner.launch(write = { actions.changeItems(id, change) })
+            }
 
-                    AppScreen.Log -> {
-                        val draft = state.log
-                        val workout = currentWorkout?.takeIf { it.id == state.workoutId }
-                        val item = draft?.let { d -> workout?.items?.firstOrNull { it.id == d.itemId } }
-                        val entry = item?.let { library.byId(it.exerciseId) }
-                        if (draft != null && workout != null && item != null && entry != null) {
-                            LogPage(
-                                draft = draft,
-                                workout = workout,
-                                item = item,
-                                entry = entry,
-                                state = state,
-                                session = session,
-                                logToken = logToken,
-                                pending = pendingWorkout,
-                                localeLanguage = localeLanguage,
-                                today = today,
-                                extendSeconds = appSettings.extendSeconds,
-                                restBusy = restBusy,
-                                scope = scope,
-                                writes = writes,
-                                writeRunner = writeRunner,
-                                workoutActions = workoutActions,
-                                controller = logController,
-                                saveChangesFailed = saveChangesFailed,
-                                showMessage = showMessage,
-                                now = now,
-                            )
-                        } else if (draft != null && workout != null && (item == null || entry == null)) {
-                            LaunchedEffect(draft.itemId, workout.id) { state.closeLog() }
-                        }
-                    }
+            fun removeItem(exerciseId: String) {
+                changeItems { it.without(exerciseId) }
+            }
 
-                    AppScreen.Card -> {
-                        val entry = state.card.id?.let { library.byId(it) }
-                        val workout = currentWorkout?.takeIf { it.id == state.workoutId }
-                        val finished = summaryValue.value?.takeIf { it.id == summaryId }
+            // Cancels the workout under the writes mutex. When guardSets is set, it
+            // checks once more that no set exists (a pending or writing one counts),
+            // and then cancels nothing.
+            fun cancelWorkout(id: String, guardSets: Boolean) {
+                writeRunner.launch(
+                    busy = finishingWorkout,
+                    write = {
+                        val deliveredWorkout = workoutValue.value?.takeIf { it.id == id }
+                        val delivered = deliveredWorkout
+                            ?.items
+                            ?.any { it.sets.isNotEmpty() } == true
+                        val timerCounted = deliveredWorkout
+                            ?.items
+                            ?.any { item ->
+                                val timer = item.timer
+                                timer != null && timer.elapsedSeconds(now()) >= 1
+                            } == true
+                        val activityCounted = deliveredWorkout
+                            ?.items
+                            ?.any { item ->
+                                val entry = library?.byId(item.exerciseId) ?: return@any false
+                                if (entry.section != CatalogSection.ACTIVITY) return@any false
+                                val sets = pendingWorkout.effective(item)
+                                activityUnloggedSeconds(item, sets, now()) >= 1
+                            } == true
+                        val pending = pendingWorkout.anyPending
                         if (
-                            entry != null &&
-                            (!state.pickerForProgram || program != null) &&
-                            (!state.pickerForWorkout || workout != null) &&
-                            (!state.pickerForPast || finished != null)
+                            !guardSets ||
+                            !(delivered || pending || logBusy.on || activityLogBusy || timerCounted || activityCounted)
                         ) {
-                            val activity = entry.section == CatalogSection.ACTIVITY
-                            val guide = ExerciseGuides.byId(entry.id)
-                            val muscles = when {
-                                activity -> null
-                                guide != null -> guide.muscles(localeLanguage)
-                                else -> entry.group?.let { muscleGroupLabel(it) }
-                            }
-                            val equipment = if (activity) null else equipmentLabel(entry.equipment)
-                            val steps = if (activity) emptyList() else guide?.steps(localeLanguage).orEmpty()
-                            val separator = stringResource(Res.string.decimal_separator).first()
-                            var action: CardAction = CardAction.None
-                            var onAdd: () -> Unit = {}
-                            var onEdit: () -> Unit = {}
-                            if (!state.card.fromSheet) {
-                                if (state.pickerForProgram) {
-                                    val item = program?.items?.firstOrNull { it.exerciseId == entry.id }
-                                    val draft = item?.toDraft(library, separator, weightUnit)
-                                    if (draft != null) {
-                                        action = CardAction.Added(itemDetails(draft))
-                                        onEdit = {
-                                            focusManager.clearFocus()
-                                            state.itemSheet.open(draft, isNew = false)
-                                        }
-                                    } else {
-                                        action = CardAction.Add(stringResource(Res.string.add_to_program))
-                                        val fresh = newItemDraft(
-                                            exerciseId = entry.id,
-                                            kind = itemKind(entry.section, entry.kind),
-                                            settings = appSettings,
-                                            decimalSeparator = separator,
-                                        )
-                                        onAdd = {
-                                            focusManager.clearFocus()
-                                            state.itemSheet.open(
-                                                draft = pendingDrafts[entry.id] ?: fresh,
-                                                isNew = true,
-                                            )
-                                        }
-                                    }
-                                } else if (state.pickerForWorkout) {
-                                    val selected = workout?.let { workoutSelectedIds(it) }.orEmpty()
-                                    if (entry.id in selected) {
-                                        val draft = workout?.items
-                                            ?.firstOrNull { it.exerciseId == entry.id }
-                                            ?.toItemDraft(library, separator, weightUnit)
-                                            ?: pendingAdds[entry.id]?.draft
-                                        action = CardAction.Added(
-                                            draft?.let { itemDetails(it) }.orEmpty(),
-                                        )
-                                        onEdit = state::back
-                                    } else {
-                                        action = CardAction.Add(stringResource(Res.string.add_to_workout))
-                                        val fresh = newItemDraft(
-                                            exerciseId = entry.id,
-                                            kind = itemKind(entry.section, entry.kind),
-                                            settings = appSettings,
-                                            decimalSeparator = separator,
-                                        )
-                                        onAdd = {
-                                            focusManager.clearFocus()
-                                            state.itemSheet.open(fresh, isNew = true)
-                                        }
-                                    }
-                                } else if (state.pickerForPast) {
-                                    action = CardAction.Add(stringResource(Res.string.add_to_workout))
-                                    onAdd = {
-                                        focusManager.clearFocus()
-                                        val current = summaryValue.value
-                                            ?.takeIf { it.id == summaryId }
-                                        if (current != null) {
-                                            pastEdit.choose(current, library, entry.id)
-                                        }
-                                    }
-                                } else {
-                                    val saved = state.program.items.firstOrNull { it.exerciseId == entry.id }
-                                    if (saved != null) {
-                                        action = CardAction.Added(itemDetails(saved))
-                                        onEdit = {
-                                            focusManager.clearFocus()
-                                            state.openItem(entry.id)
-                                        }
-                                    } else {
-                                        action = CardAction.Add(stringResource(Res.string.add_to_program))
-                                        onAdd = {
-                                            focusManager.clearFocus()
-                                            state.toggle(entry, appSettings, separator)
-                                        }
-                                    }
-                                }
-                            }
-                            val sectionTitle = stringResource(
-                                if (activity) Res.string.card_activities else Res.string.card_exercises,
-                            )
-                            val below = state.screens.dropLast(1).lastOrNull()
-                            val backTitle = when (below) {
-                                AppScreen.Picker -> sectionTitle
-                                AppScreen.Program -> program?.name ?: ""
-                                AppScreen.NewProgram -> stringResource(Res.string.new_program)
-                                AppScreen.EditProgram -> stringResource(Res.string.edit_program)
-                                AppScreen.Log -> entry.name(localeLanguage)
-                                AppScreen.Activity -> entry.name(localeLanguage)
-                                else -> sectionTitle
-                            }
-                            val cardNote = exerciseNotesValue[entry.id].orEmpty()
-                            val supportsBestSets = !activity && entry.kind != SetKind.DISTANCE_TIME
-                            val cardBestSets = remember(entry.id) {
-                                mutableStateOf<List<BestSet>?>(null)
-                            }
-                            LaunchedEffect(entry.id, supportsBestSets, bestSets) {
-                                if (!supportsBestSets) return@LaunchedEffect
-                                bestSets(entry.id).collect { cardBestSets.value = it }
-                            }
-                            ExerciseCardScreen(
-                                state = ExerciseCardState(
-                                    name = entry.name(localeLanguage),
-                                    move = figureMove(entry.move),
-                                    muscles = muscles,
-                                    equipment = equipment,
-                                    steps = steps,
-                                    action = action,
-                                    note = cardNote,
-                                    kind = entry.kind,
-                                    bestSets = cardBestSets.value.orEmpty(),
-                                ),
-                                backTitle = backTitle,
-                                onBack = state::back,
-                                onAdd = onAdd,
-                                onEdit = onEdit,
-                                onDone = state::back,
-                                today = today,
-                                modifier = Modifier.hiddenWhen(sheetShown || state.card.noteOpen),
-                                onNote = {
-                                    cardNoteWasOpen = true
-                                    cardNoteSaveId = entry.id
-                                    cardNoteSaveText = cardNote
-                                    state.openCardNote(cardNote)
-                                },
-                            )
-                        }
-                        if (state.card.noteOpen) {
-                            TextSheet(
-                                title = stringResource(Res.string.log_note),
-                                placeholder = stringResource(Res.string.card_note_placeholder),
-                                text = state.card.noteDraft,
-                                limit = 0,
-                                onText = { next ->
-                                    state.card.changeNote(next)
-                                    if (state.card.noteExerciseId != null) {
-                                        cardNoteWasOpen = true
-                                        cardNoteSaveId = state.card.noteExerciseId
-                                        cardNoteSaveText = next
-                                    }
-                                },
-                                onClose = state::closeCardNote,
-                                onSave = state::closeCardNote,
-                            )
-                        }
-                    }
-
-                    AppScreen.OwnExercise -> {
-                        OwnExerciseScreen(
-                            draft = state.own,
-                            colorSheet = state.colorSheet,
-                            onBack = state::back,
-                            onName = { state.own = state.own.copy(name = it) },
-                            onMove = { state.own = state.own.copy(move = it) },
-                            onGroup = { state.own = state.own.copy(group = it) },
-                            onKind = { state.own = state.own.copy(kind = it) },
-                            onColor = { state.own = state.own.copy(color = it) },
-                            onColorSheet = { open ->
-                                if (open) focusManager.clearFocus()
-                                state.colorSheet = open
-                            },
-                            onCreate = {
-                                focusManager.clearFocus()
-                                if (!creatingOwn) {
-                                    creatingOwn = true
-                                    val token = state.ownId
-                                    val draft = state.own
-                                    val activity = draft.activity
-                                    scope.launch {
-                                        try {
-                                            val newId = createExercise(draft.toNewExercise())
-                                            state.finishOwn(token, newId, appSettings, separator)
-                                        } catch (error: CancellationException) {
-                                            throw error
-                                        } catch (_: Exception) {
-                                            showMessage(
-                                                if (activity) saveActivityFailed else saveExerciseFailed,
-                                            )
-                                        } finally {
-                                            creatingOwn = false
-                                        }
-                                    }
-                                }
-                            },
-                        )
-                    }
-
-                    AppScreen.Picker -> {
-                        when {
-                            state.pickerForWorkout -> {
-                                val workout = currentWorkout?.takeIf { it.id == state.workoutId }
-                                if (workout != null) {
-                                    val selected = workoutSelectedIds(workout)
-                                    PickerHost(
-                                        owner = PickerOwner.RunningWorkout(
-                                            workout = workout,
-                                            selected = selected,
-                                            fromEdit = state.pickerForEditWorkout,
-                                        ),
-                                        state = state,
-                                        library = library,
-                                        language = localeLanguage,
-                                        onToggle = { exerciseId ->
-                                            if (exerciseId in selected) {
-                                                removeWorkoutExercise(exerciseId)
-                                            } else {
-                                                val entry = library.byId(exerciseId)
-                                                if (entry != null) {
-                                                    state.itemSheet.open(
-                                                        draft = newItemDraft(
-                                                            exerciseId = exerciseId,
-                                                            kind = itemKind(entry.section, entry.kind),
-                                                            settings = appSettings,
-                                                            decimalSeparator = separator,
-                                                        ),
-                                                        isNew = true,
-                                                    )
-                                                }
-                                            }
-                                        },
-                                        covered = state.itemSheet.draft != null,
-                                    )
-                                }
-                            }
-                            state.pickerForPast -> {
-                                val finished = summaryValue.value?.takeIf { it.id == summaryId }
-                                if (finished != null) {
-                                    PickerHost(
-                                        owner = PickerOwner.PastWorkout(finished),
-                                        state = state,
-                                        library = library,
-                                        language = localeLanguage,
-                                        onToggle = { exerciseId ->
-                                            val current = summaryValue.value
-                                                ?.takeIf { it.id == summaryId }
-                                            if (current != null) {
-                                                pastEdit.choose(current, library, exerciseId)
-                                            }
-                                        },
-                                        covered = false,
-                                    )
-                                }
-                            }
-                            state.pickerForProgram -> {
-                                if (program != null) {
-                                    PickerHost(
-                                        owner = PickerOwner.SavedProgram(program),
-                                        state = state,
-                                        library = library,
-                                        language = localeLanguage,
-                                        onToggle = { exerciseId ->
-                                            if (program.items.any { it.exerciseId == exerciseId }) {
-                                                removeItem(exerciseId)
-                                            } else {
-                                                val entry = library.byId(exerciseId)
-                                                if (entry != null) {
-                                                    state.itemSheet.open(
-                                                        draft = newItemDraft(
-                                                            exerciseId = exerciseId,
-                                                            kind = itemKind(entry.section, entry.kind),
-                                                            settings = appSettings,
-                                                            decimalSeparator = separator,
-                                                        ),
-                                                        isNew = true,
-                                                    )
-                                                }
-                                            }
-                                        },
-                                        covered = state.itemSheet.draft != null,
-                                    )
-                                }
-                            }
-                            else -> {
-                                val editing = state.screens.dropLast(1).lastOrNull() ==
-                                    AppScreen.EditProgram
-                                val savedName = program?.name ?: ""
-                                val draftName = state.program.name.ifBlank { savedName }
-                                PickerHost(
-                                    owner = PickerOwner.DraftProgram(
-                                        name = draftName,
-                                        chosen = state.program.items.map { it.exerciseId },
-                                        editing = editing,
-                                    ),
-                                    state = state,
-                                    library = library,
-                                    language = localeLanguage,
-                                    onToggle = { exerciseId ->
-                                        library.byId(exerciseId)?.let {
-                                            state.toggle(it, appSettings, separator)
-                                        }
-                                    },
-                                    covered = state.itemSheet.draft != null,
-                                )
-                            }
-                        }
-                    }
-                }
-                }
-                }
-            }
-
-            val askReason = state.notificationsReason
-            if (state.notificationsSheet && askReason != null) {
-                AskNotificationsSheet(
-                    reason = askReason,
-                    onEnable = { state.answerNotifications(true) },
-                    onLater = { state.answerNotifications(false) },
-                )
-            }
-
-            if (repeatId != null && repeatProgram != null) {
-                RepeatWorkoutSheet(
-                    programName = repeatProgram.name,
-                    onEdit = {
-                        val workoutId = repeatWorkout?.id
-                        state.closeRepeatWorkout()
-                        if (workoutId != null) {
-                            state.goHome()
-                            state.openHistory()
-                            state.openPastWorkout(workoutId)
-                            state.openEditPast()
-                        }
-                    },
-                    onStartAnother = {
-                        state.closeRepeatWorkout()
-                        startAnotherWorkout(repeatId)
-                    },
-                    onClose = state::closeRepeatWorkout,
-                )
-            }
-
-            if (sheetShown && sheetDraft != null) {
-                val entry = library?.byId(sheetDraft.exerciseId)
-                if (entry != null) {
-                    val sheetInProgram = state.editsProgramDirectly
-                    val sheetInWorkout = state.pickerForWorkout
-                    ItemSheet(
-                        name = entry.name(localeLanguage),
-                        move = figureMove(entry.move),
-                        draft = sheetDraft,
-                        saveText = stringResource(
-                            when {
-                                sheetInWorkout && state.itemSheet.isNew -> Res.string.add_to_workout
-                                state.itemSheet.isNew -> Res.string.add_to_program
-                                else -> Res.string.save
-                            },
-                        ),
-                        onHow = if (
-                            entry.section == CatalogSection.EXERCISE &&
-                            ExerciseGuides.byId(entry.id) != null &&
-                            state.screen != AppScreen.Card
-                        ) {
-                            state::openCardFromSheet
+                            workoutActions.cancel(id)
+                            true
                         } else {
-                            null
-                        },
-                        onDraft = state.itemSheet::change,
-                        onRest = state.itemSheet::openRest,
-                        defaultRestSeconds = appSettings.restSeconds,
-                        onSave = {
-                            if (sheetInWorkout) {
-                                val draft = state.itemSheet.take()
-                                if (draft != null) addWorkoutItem(draft)
-                            } else if (sheetInProgram) {
-                                val wasNew = state.itemSheet.isNew
-                                val draft = state.itemSheet.take()
-                                if (draft != null) {
-                                    if (wasNew && state.programId != null) {
-                                        pendingDrafts[draft.exerciseId] = draft
-                                    }
-                                    changeItems { it.withDraft(draft) }
-                                }
-                            } else {
-                                state.saveSheet()
-                            }
-                        },
-                        onClose = state::back,
-                        removeText = if (state.itemSheet.isNew || sheetInWorkout) {
-                            null
-                        } else {
-                            stringResource(Res.string.remove_from_program)
-                        },
-                        onRemove = {
-                            if (sheetInProgram) {
-                                val exerciseId = state.itemSheet.draft?.exerciseId
-                                state.back()
-                                if (exerciseId != null) removeItem(exerciseId)
-                            } else {
-                                state.removeSheetItem()
-                            }
-                        },
-                    )
-                }
-            }
-
-            if (state.itemSheet.restOpen && sheetDraft != null) {
-                TimeSheet(
-                    title = stringResource(Res.string.rest_between_sets),
-                    first = sheetDraft.restSeconds / 60,
-                    second = sheetDraft.restSeconds % 60,
-                    kind = TimeSheetKind.MINUTES,
-                    onCancel = state::back,
-                    onDone = { first, second ->
-                        state.itemSheet.change(sheetDraft.withRest(first * 60 + second))
-                        state.itemSheet.closeRest()
+                            false
+                        }
+                    },
+                    after = { cancelled ->
+                        if (cancelled) {
+                            state.leaveWorkout(id)
+                            showMessage(workoutCancelled)
+                        }
                     },
                 )
             }
 
-            SettingsSheetsHost(
-                state = state,
-                settingActions = settingActions,
-                appSettings = appSettings,
-                language = language,
-                lockChoice = lock.choice,
-                writeSetting = { write, close -> writeSetting(write, close) },
-                onLock = { next ->
-                    when {
-                        next == lock.choice -> state.closeSettingsAppSheet()
-                        next != AppLockChoice.OFF && !lock.deviceSecure ->
-                            showMessage(lockNoScreenLock)
-                        else -> changeLock(next)
-                    }
-                },
-            )
-
-            BodySheets(
-                state = state,
-                controller = body,
-                actions = bodyActions,
-                records = { bodyRecordsState.value },
-                today = today,
-                separator = separator,
-                weightUnit = weightUnit,
-                writeSetting = { write, close -> writeSetting(write, close) },
-                settingsBusy = { settingsBusy.on },
-            )
-
-            BackupSheets(
-                state = state,
-                onConfirmSavePassword = { scope.launch { backupFlow.confirmSavePassword() } },
-                onConfirmOpenPassword = { scope.launch { backupFlow.confirmOpenPassword() } },
-                onReplace = { scope.launch { backupFlow.replace() } },
-                onSaveFirst = { scope.launch { backupFlow.saveCurrentFirst() } },
-                today = today,
-                zone = zone,
-            )
-
-            val infoTopic = state.info
-            if (infoTopic != null) {
-                InfoSheet(
-                    topic = infoTopic,
-                    onClose = state::closeInfo,
+            fun finishWorkout(id: String) {
+                if (finishingWorkout.on) return
+                finishingWorkoutId = id
+                writeRunner.launch(
+                    busy = finishingWorkout,
+                    write = { workoutActions.finish(id) },
+                    after = { state.openSummary(id) },
+                    onEnd = { finishingWorkoutId = null },
                 )
             }
 
-            if (blocked) {
+            fun deleteFinishedWorkout(id: String) {
+                if (deletingSummary) return
+                deletingSummary = true
+                deletedWorkouts[id] = true
+                scope.launch {
+                    try {
+                        writes.withLock {
+                            withContext(NonCancellable) {
+                                workoutActions.deleteFinished(id)
+                            }
+                        }
+                        if (state.screen == AppScreen.Summary && state.summaryWorkoutId == id) {
+                            state.closeMenu()
+                            state.leaveSummary()
+                        }
+                    } catch (error: CancellationException) {
+                        deletedWorkouts.remove(id)
+                        throw error
+                    } catch (_: Exception) {
+                        deletedWorkouts.remove(id)
+                        if (state.screen == AppScreen.Summary && state.summaryWorkoutId == id) {
+                            state.closeMenu()
+                        }
+                        showMessage(saveChangesFailed)
+                    } finally {
+                        deletingSummary = false
+                    }
+                }
+            }
+
+            fun startActivity(itemId: String) {
+                writeRunner.launch(write = { workoutActions.startActivity(itemId) })
+            }
+
+            fun pauseActivity(itemId: String) {
+                writeRunner.launch(write = { workoutActions.pauseActivity(itemId) })
+            }
+
+            fun addActivityMinutes(itemId: String, minutes: Int) {
+                writeRunner.launch(write = { workoutActions.addActivityMinutes(itemId, minutes) })
+            }
+
+            fun logActivity(itemId: String) {
+                if (activityLogBusy) return
+                activityLogBusy = true
+                scope.launch {
+                    try {
+                        var logged: WorkoutSet? = null
+                        writes.withLock {
+                            val set = withContext(NonCancellable) {
+                                workoutActions.logActivity(itemId)
+                            }
+                            logged = set
+                            if (set != null) {
+                                pendingWorkout.only(itemId, set)
+                            }
+                        }
+                        if (logged != null) {
+                            if (state.screen == AppScreen.Activity && state.activityItemId == itemId) {
+                                state.closeActivity()
+                            }
+                        }
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        showMessage(saveChangesFailed)
+                    } finally {
+                        activityLogBusy = false
+                    }
+                }
+            }
+
+            val sheetDraft = state.itemSheet.draft
+            val sheetShown = sheetDraft != null &&
+                !state.itemSheet.restOpen &&
+                !(state.screen == AppScreen.Card && state.card.fromSheet)
+
+            Box(modifier = Modifier.fillMaxSize()) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(Unit) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    awaitPointerEvent(PointerEventPass.Initial)
-                                        .changes
-                                        .forEach { it.consume() }
+                        .background(colors.background)
+                        .then(
+                            if (locked) {
+                                Modifier
+                                    .layout { measurable, constraints ->
+                                        val placeable = measurable.measure(constraints)
+                                        layout(placeable.width, placeable.height) {
+                                            // Unplaced while locked: nothing is drawn or hit.
+                                        }
+                                    }
+                                    .clearAndSetSemantics {}
+                                    .focusProperties { canFocus = false }
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
+                    if (programList != null && library != null && workoutReady) {
+                        fun createProgram() {
+                            if (creating.on) return
+                            val draftId = state.program.id
+                            val draft = NewProgram(
+                                id = state.program.newProgramId,
+                                name = state.program.name.trim(),
+                                color = state.program.color,
+                                schedule = state.program.schedule.toSchedule(),
+                                items = state.program.items.map { it.toProgramItem() },
+                                notifyDuring = state.program.notifyDuring,
+                                figure = state.program.figure,
+                            )
+                            writeRunner.launch(
+                                busy = creating,
+                                onError = { showMessage(saveFailed) },
+                                write = { actions.create(draft) },
+                                after = { newId ->
+                                    state.finishNewProgram(draftId, newId)
+                                    if (state.programId == newId) markPending(newId)
+                                },
+                            )
+                        }
+
+                        fun saveProgram(program: Program) {
+                            if (savingEdit.on) return
+                            val draftId = state.program.id
+                            val id = program.id
+                            val name = state.program.name.trim()
+                            val color = state.program.color
+                            val drafts = state.program.items
+                            val notifyDuring = state.program.notifyDuring
+                            val figure = state.program.figure
+                            writeRunner.launch(
+                                busy = savingEdit,
+                                write = {
+                                    actions.save(id, name, color, figure, notifyDuring) {
+                                        it.withDrafts(drafts, library)
+                                    }
+                                },
+                                after = { state.finishEditProgram(draftId) },
+                            )
+                        }
+
+                        fun saveSchedule(program: Program) {
+                            if (savingSchedule.on) return
+                            val token = state.scheduleEdit.id
+                            val id = program.id
+                            val schedule = state.scheduleEdit.draft.toSchedule()
+                            writeRunner.launch(
+                                busy = savingSchedule,
+                                write = { actions.setSchedule(id, schedule) },
+                                after = { state.finishSchedule(token) },
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier.fillMaxSize().hiddenWhen(state.info != null),
+                        ) {
+                            saveableStates.SaveableStateProvider(screenKey) {
+                                when (state.screen) {
+                                    AppScreen.Home -> {
+                                        val runningMinutes = rememberRunningMinutes(currentWorkout?.startedAt, now)
+                                        val home = remember(
+                                            programList,
+                                            today,
+                                            library,
+                                            currentWorkout,
+                                            runningMinutes,
+                                        ) {
+                                            homeState(programList, today, library, currentWorkout, runningMinutes)
+                                        }
+                                        HomeScreen(
+                                            state = home,
+                                            onResume = {
+                                                val id = currentWorkout?.id
+                                                if (id != null) state.openWorkout(id)
+                                            },
+                                            onCreate = state::openNewProgram,
+                                            onRestore = { scope.launch { backupFlow.startRestore() } },
+                                            onProgram = state::openProgram,
+                                            onStart = ::startWorkout,
+                                            restoreBusy = state.backup.busy == BackupBusy.OPENING,
+                                            onHistory = {
+                                                calendarKindController.select(CalendarKind.WORKOUTS)
+                                                state.openHistory()
+                                            },
+                                            modifier = Modifier.hiddenWhen(
+                                                state.notificationsSheet || state.repeatProgramId != null ||
+                                                    state.backup.sheet != BackupSheet.NONE,
+                                            ),
+                                        )
+                                    }
+
+                                    AppScreen.Menu -> {
+                                        MenuHost(
+                                            onCalendar = state::openHistory,
+                                            onBody = state::openBody,
+                                            onWorkouts = state::goHome,
+                                            onNutrition = state::openFood,
+                                            onSupplements = state::openIntakes,
+                                            onSettings = state::openSettings,
+                                            onFeedback = state::openFeedback,
+                                            onPrivacy = state::openPrivacy,
+                                            programs = programs,
+                                            ownExercises = ownExercises,
+                                            workout = workout,
+                                            foodSource = foodSource,
+                                            intakeSource = intakeSource,
+                                            today = today,
+                                            language = localeLanguage,
+                                            now = now,
+                                        )
+                                    }
+
+                                    AppScreen.Feedback -> {
+                                        FeedbackScreen(
+                                            backTitle = originTitle(state.originOf(AppScreen.Feedback)),
+                                            info = feedbackActions.appInfo,
+                                            onBack = state::back,
+                                            onWriteLetter = {
+                                                val sent = feedbackActions.sendMail(
+                                                    to = FEEDBACK_ADDRESS,
+                                                    subject = feedbackSubject(localeLanguage),
+                                                    body = feedbackBody(feedbackActions.appInfo, localeLanguage),
+                                                )
+                                                if (!sent) showMessage(feedbackNoMail)
+                                                sent
+                                            },
+                                            onGitHub = {
+                                                val opened = feedbackActions.openLink(FEEDBACK_GITHUB_URL)
+                                                if (!opened) showMessage(feedbackLinkFailed)
+                                                opened
+                                            },
+                                            onCopy = {
+                                                if (feedbackActions.copy(FEEDBACK_ADDRESS)) {
+                                                    showMessage(feedbackCopied)
+                                                }
+                                                true
+                                            },
+                                        )
+                                    }
+
+                                    AppScreen.Privacy -> {
+                                        PrivacyScreen(
+                                            backTitle = originTitle(state.originOf(AppScreen.Privacy)),
+                                            onBack = state::back,
+                                            onOpenBrowser = {
+                                                val opened = feedbackActions.openLink(PRIVACY_URL)
+                                                if (!opened) showMessage(feedbackLinkFailed)
+                                                opened
+                                            },
+                                        )
+                                    }
+
+                                    AppScreen.Settings,
+                                    AppScreen.SettingsExercises,
+                                    AppScreen.SettingsData,
+                                    AppScreen.SettingsApp,
+                                    AppScreen.SettingsNotifications,
+                                    -> {
+                                        SettingsPages(
+                                            state = state,
+                                            appSettings = appSettings,
+                                            separator = separator,
+                                            language = language,
+                                            lockChoice = lock.choice,
+                                            notificationsEnabled = notificationsEnabled,
+                                            shownNotifications = shownNotifications,
+                                            onNotificationSettings = onNotificationSettings,
+                                            onSystemNotificationSettings = onSystemNotificationSettings,
+                                            exactAlarmsAllowed = exactAlarmsAllowed,
+                                            onExactAlarmSettings = onExactAlarmSettings,
+                                            onChange = { next -> notificationsChange(next) },
+                                            onMode = { mode ->
+                                                when (mode) {
+                                                    ReminderMode.Once -> {
+                                                        intervalPending = null
+                                                        notificationsChange(
+                                                            shownNotifications.copy(mode = ReminderMode.Once),
+                                                        )
+                                                    }
+                                                    is ReminderMode.Repeat -> queueNotificationInterval(
+                                                        mode.minutes,
+                                                    )
+                                                }
+                                            },
+                                        )
+                                    }
+
+                                    AppScreen.Body,
+                                    AppScreen.BodyBasics,
+                                    AppScreen.BodyComposition,
+                                    AppScreen.BodyGirths,
+                                    AppScreen.BodyEntry,
+                                    AppScreen.BodyMetric,
+                                    -> {
+                                        BodyPages(
+                                            state = state,
+                                            controller = body,
+                                            profile = bodyProfileState.value,
+                                            records = bodyRecordsState.value,
+                                            today = today,
+                                            separator = separator,
+                                            weightUnit = weightUnit,
+                                        )
+                                    }
+
+                                    AppScreen.SettingsBackup -> {
+                                        BackupPage(
+                                            state = state,
+                                            backupFlow = backupFlow,
+                                            workoutRunning = currentWorkout != null,
+                                            onSave = { scope.launch { backupFlow.saveFromPage() } },
+                                            onRestore = { scope.launch { backupFlow.startRestore() } },
+                                        )
+                                    }
+
+                                    AppScreen.History -> {
+                                        val currentMonth = YearMonth.of(today)
+                                        val shownMonth = state.historyMonth ?: currentMonth
+                                        HistoryScreen(
+                                            history = historyFlowState.value?.filterNot { it.id in deletedWorkouts },
+                                            month = shownMonth,
+                                            today = today,
+                                            backTitle = originTitle(state.originOf(AppScreen.History)),
+                                            programs = programList.orEmpty(),
+                                            selectedDay = state.historyDay,
+                                            onBack = state::back,
+                                            onPrevious = {
+                                                state.changeHistoryMonth(shownMonth.previous(), currentMonth)
+                                            },
+                                            onNext = {
+                                                state.changeHistoryMonth(shownMonth.next(), currentMonth)
+                                            },
+                                            onWorkout = state::openPastWorkout,
+                                            onSelectDay = state::selectHistoryDay,
+                                            onSkipProgram = { programId, day ->
+                                                scope.launch {
+                                                    try {
+                                                        actions.skipDay(programId, day, today)
+                                                    } catch (error: CancellationException) {
+                                                        throw error
+                                                    } catch (_: Exception) {
+                                                        showMessage(saveChangesFailed)
+                                                    }
+                                                }
+                                            },
+                                            onRestoreProgram = { programId, day ->
+                                                scope.launch {
+                                                    try {
+                                                        actions.restoreDay(programId, day)
+                                                    } catch (error: CancellationException) {
+                                                        throw error
+                                                    } catch (_: Exception) {
+                                                        showMessage(saveChangesFailed)
+                                                    }
+                                                }
+                                            },
+                                            calendarKind = calendarKindController.kind,
+                                            onCalendarKind = calendarKindController.select,
+                                            nutrition = {
+                                                FoodCalendarHost(
+                                                    state = state.food,
+                                                    source = foodSource,
+                                                    language = localeLanguage,
+                                                    today = today,
+                                                    onMessage = showMessage,
+                                                    onOpenDay = { day -> state.openFoodDay(day, today) },
+                                                    onOpenTotals = { month ->
+                                                        state.openFoodTotals(
+                                                            PeriodKind.MONTH,
+                                                            LocalDate(month.year, month.month, 1),
+                                                        )
+                                                    },
+                                                )
+                                            },
+                                            intakes = {
+                                                IntakeCalendarHost(
+                                                    state = state.intake,
+                                                    source = intakeSource,
+                                                    language = localeLanguage,
+                                                    today = today,
+                                                    onMessage = showMessage,
+                                                    onOpenDay = { day -> state.openIntakesDay(day, today) },
+                                                    onOpenItem = { itemId -> state.openIntakesItem(itemId) },
+                                                )
+                                            },
+                                        )
+                                    }
+
+                                    AppScreen.Food -> {
+                                        FoodHost(
+                                            state = state.food,
+                                            source = foodSource,
+                                            actions = foodActions,
+                                            language = localeLanguage,
+                                            today = today,
+                                            onMessage = showMessage,
+                                            onCalendar = {
+                                                calendarKindController.select(CalendarKind.NUTRITION)
+                                                state.openHistory()
+                                            },
+                                            programs = programs,
+                                            workoutHistoryFlow = history,
+                                            programActions = actions,
+                                            onExit = state::back,
+                                            onInfo = state::openInfo,
+                                        )
+                                    }
+
+                                    AppScreen.Intakes -> {
+                                        IntakeHost(
+                                            state = state.intake,
+                                            source = intakeSource,
+                                            language = localeLanguage,
+                                            today = today,
+                                            currentTime = {
+                                                val time = now().toLocalDateTime(zone).time
+                                                LocalTime(time.hour, time.minute)
+                                            },
+                                            onMessage = showMessage,
+                                            onCalendar = {
+                                                calendarKindController.select(CalendarKind.INTAKES)
+                                                state.openHistory()
+                                            },
+                                            onBackToCalendar = {
+                                                if (state.screen == AppScreen.Intakes) state.back()
+                                            },
+                                            notifications = shownNotifications,
+                                            notificationsEnabled = notificationsEnabled,
+                                            onOpenNotificationSettings = state::openSettingsNotifications,
+                                            onReminderChosen = ::askForIntakeNotifications,
+                                            modifier = Modifier.hiddenWhen(state.notificationsSheet),
+                                        )
+                                    }
+
+                                    AppScreen.NewProgram,
+                                    AppScreen.EditProgram,
+                                    AppScreen.Program,
+                                    AppScreen.Schedule,
+                                    -> {
+                                        ProgramPages(
+                                            state = state,
+                                            program = program,
+                                            actions = actions,
+                                            library = library,
+                                            localeLanguage = localeLanguage,
+                                            weightUnit = weightUnit,
+                                            workout = currentWorkout,
+                                            saveChangesFailed = saveChangesFailed,
+                                            shownNotifications = shownNotifications,
+                                            notificationsEnabled = notificationsEnabled,
+                                            focusManager = focusManager,
+                                            scope = scope,
+                                            onPending = markPending,
+                                            onCreate = ::createProgram,
+                                            onSave = ::saveProgram,
+                                            onSaveSchedule = ::saveSchedule,
+                                            onNotifyDuring = ::changeNotifyDuring,
+                                            onChangeScheduleDraft = ::changeScheduleDraft,
+                                            onStart = ::startWorkout,
+                                            onRemoveItem = ::removeItem,
+                                            onMessage = showMessage,
+                                        )
+                                    }
+
+                                    AppScreen.Workout -> {
+                                        val liveWorkout = currentWorkout?.takeIf { it.id == state.workoutId }
+                                        val workout = liveWorkout ?: lastWorkout.value?.takeIf {
+                                            it.id == state.workoutId && finishingWorkoutId == state.workoutId
+                                        }
+                                        if (workout != null) {
+                                            WorkoutPage(
+                                                workout = workout,
+                                                state = state,
+                                                library = library,
+                                                localeLanguage = localeLanguage,
+                                                weightUnit = weightUnit,
+                                                titleWorkouts = titleWorkouts,
+                                                pendingSets = pendingWorkout.sets,
+                                                writing = logBusy.on,
+                                                hiddenSetIds = pendingWorkout.hiddenIds,
+                                                now = now,
+                                                focusManager = focusManager,
+                                                onFinish = ::finishWorkout,
+                                                onCancel = { guardSets ->
+                                                    cancelWorkout(workout.id, guardSets = guardSets)
+                                                },
+                                            )
+                                        }
+                                    }
+
+                                    AppScreen.EditWorkout -> {
+                                        val workout = currentWorkout?.takeIf { it.id == state.workoutId }
+                                        if (workout != null) {
+                                            EditWorkoutPage(
+                                                workout = workout,
+                                                state = state,
+                                                library = library,
+                                                localeLanguage = localeLanguage,
+                                                pendingSets = pendingWorkout.sets,
+                                                hiddenSetIds = pendingWorkout.hiddenIds,
+                                                zone = zone,
+                                                now = now,
+                                                saveChangesFailed = saveChangesFailed,
+                                                focusManager = focusManager,
+                                                scope = scope,
+                                                writes = writes,
+                                                workoutActions = workoutActions,
+                                                showMessage = showMessage,
+                                                writeRunner = writeRunner,
+                                            )
+                                        }
+                                    }
+
+                                    AppScreen.Summary -> {
+                                        // While a deletion is in flight the missing workout must not leave the
+                                        // summary blank before the screen moves to History.
+                                        val finished = summaryValue.value?.takeIf { it.id == summaryId }
+                                            ?: lastSummary.value?.takeIf { it.id == summaryId && deletingSummary }
+                                        val best = summaryBest.value
+                                        if (finished != null && best != null) {
+                                            SummaryPage(
+                                                finished = finished,
+                                                best = best,
+                                                state = state,
+                                                library = library,
+                                                localeLanguage = localeLanguage,
+                                                today = today,
+                                                programList = programList,
+                                                writeRunner = writeRunner,
+                                                workoutActions = workoutActions,
+                                                onDelete = ::deleteFinishedWorkout,
+                                            )
+                                        }
+                                    }
+
+                                    AppScreen.EditPast -> {
+                                        val finished = summaryValue.value?.takeIf { it.id == summaryId }
+                                        if (finished != null) {
+                                            EditPastPage(
+                                                workout = finished,
+                                                library = library,
+                                                language = localeLanguage,
+                                                today = today,
+                                                state = state,
+                                                controller = pastEdit,
+                                            )
+                                        }
+                                    }
+
+                                    AppScreen.Activity -> {
+                                        val itemId = state.activityItemId
+                                        val workout = currentWorkout?.takeIf { it.id == state.workoutId }
+                                        val item = itemId?.let { id -> workout?.items?.firstOrNull { it.id == id } }
+                                        val entry = item?.let { library.byId(it.exerciseId) }
+                                            ?.takeIf { it.section == CatalogSection.ACTIVITY }
+                                        if (item != null && workout != null && entry != null) {
+                                            val screenState = activityState(
+                                                workout = workout,
+                                                item = item,
+                                                entry = entry,
+                                                today = today,
+                                                language = localeLanguage,
+                                            )
+                                            ActivityScreen(
+                                                state = screenState,
+                                                onBack = state::back,
+                                                onCard = { state.openCardFromActivity(item.exerciseId) },
+                                                onStart = { startActivity(item.id) },
+                                                onPause = { pauseActivity(item.id) },
+                                                onAddMinutes = { minutes -> addActivityMinutes(item.id, minutes) },
+                                                onLog = { logActivity(item.id) },
+                                                now = now,
+                                            )
+                                        }
+                                    }
+
+                                    AppScreen.Log -> {
+                                        val draft = state.log
+                                        val workout = currentWorkout?.takeIf { it.id == state.workoutId }
+                                        val item = draft?.let { d -> workout?.items?.firstOrNull { it.id == d.itemId } }
+                                        val entry = item?.let { library.byId(it.exerciseId) }
+                                        if (draft != null && workout != null && item != null && entry != null) {
+                                            LogPage(
+                                                draft = draft,
+                                                workout = workout,
+                                                item = item,
+                                                entry = entry,
+                                                state = state,
+                                                session = session,
+                                                logToken = logToken,
+                                                pending = pendingWorkout,
+                                                localeLanguage = localeLanguage,
+                                                today = today,
+                                                extendSeconds = appSettings.extendSeconds,
+                                                restBusy = restBusy,
+                                                scope = scope,
+                                                writes = writes,
+                                                writeRunner = writeRunner,
+                                                workoutActions = workoutActions,
+                                                controller = logController,
+                                                saveChangesFailed = saveChangesFailed,
+                                                showMessage = showMessage,
+                                                now = now,
+                                            )
+                                        } else if (
+                                            draft != null && workout != null && (item == null || entry == null)
+                                        ) {
+                                            LaunchedEffect(draft.itemId, workout.id) { state.closeLog() }
+                                        }
+                                    }
+
+                                    AppScreen.Card -> {
+                                        val entry = state.card.id?.let { library.byId(it) }
+                                        val workout = currentWorkout?.takeIf { it.id == state.workoutId }
+                                        val finished = summaryValue.value?.takeIf { it.id == summaryId }
+                                        if (
+                                            entry != null &&
+                                            (!state.pickerForProgram || program != null) &&
+                                            (!state.pickerForWorkout || workout != null) &&
+                                            (!state.pickerForPast || finished != null)
+                                        ) {
+                                            val activity = entry.section == CatalogSection.ACTIVITY
+                                            val guide = ExerciseGuides.byId(entry.id)
+                                            val muscles = when {
+                                                activity -> null
+                                                guide != null -> guide.muscles(localeLanguage)
+                                                else -> entry.group?.let { muscleGroupLabel(it) }
+                                            }
+                                            val equipment = if (activity) null else equipmentLabel(entry.equipment)
+                                            val steps = if (activity) {
+                                                emptyList()
+                                            } else {
+                                                guide?.steps(localeLanguage).orEmpty()
+                                            }
+                                            val separator = stringResource(Res.string.decimal_separator).first()
+                                            var action: CardAction = CardAction.None
+                                            var onAdd: () -> Unit = {}
+                                            var onEdit: () -> Unit = {}
+                                            if (!state.card.fromSheet) {
+                                                if (state.pickerForProgram) {
+                                                    val item = program?.items?.firstOrNull { it.exerciseId == entry.id }
+                                                    val draft = item?.toDraft(library, separator, weightUnit)
+                                                    if (draft != null) {
+                                                        action = CardAction.Added(itemDetails(draft))
+                                                        onEdit = {
+                                                            focusManager.clearFocus()
+                                                            state.itemSheet.open(draft, isNew = false)
+                                                        }
+                                                    } else {
+                                                        action = CardAction.Add(
+                                                            stringResource(Res.string.add_to_program),
+                                                        )
+                                                        val fresh = newItemDraft(
+                                                            exerciseId = entry.id,
+                                                            kind = itemKind(entry.section, entry.kind),
+                                                            settings = appSettings,
+                                                            decimalSeparator = separator,
+                                                        )
+                                                        onAdd = {
+                                                            focusManager.clearFocus()
+                                                            state.itemSheet.open(
+                                                                draft = pendingDrafts[entry.id] ?: fresh,
+                                                                isNew = true,
+                                                            )
+                                                        }
+                                                    }
+                                                } else if (state.pickerForWorkout) {
+                                                    val selected = workout?.let { workoutSelectedIds(it) }.orEmpty()
+                                                    if (entry.id in selected) {
+                                                        val draft = workout?.items
+                                                            ?.firstOrNull { it.exerciseId == entry.id }
+                                                            ?.toItemDraft(library, separator, weightUnit)
+                                                            ?: pendingAdds[entry.id]?.draft
+                                                        action = CardAction.Added(
+                                                            draft?.let { itemDetails(it) }.orEmpty(),
+                                                        )
+                                                        onEdit = state::back
+                                                    } else {
+                                                        action = CardAction.Add(
+                                                            stringResource(Res.string.add_to_workout),
+                                                        )
+                                                        val fresh = newItemDraft(
+                                                            exerciseId = entry.id,
+                                                            kind = itemKind(entry.section, entry.kind),
+                                                            settings = appSettings,
+                                                            decimalSeparator = separator,
+                                                        )
+                                                        onAdd = {
+                                                            focusManager.clearFocus()
+                                                            state.itemSheet.open(fresh, isNew = true)
+                                                        }
+                                                    }
+                                                } else if (state.pickerForPast) {
+                                                    action = CardAction.Add(
+                                                        stringResource(Res.string.add_to_workout),
+                                                    )
+                                                    onAdd = {
+                                                        focusManager.clearFocus()
+                                                        val current = summaryValue.value
+                                                            ?.takeIf { it.id == summaryId }
+                                                        if (current != null) {
+                                                            pastEdit.choose(current, library, entry.id)
+                                                        }
+                                                    }
+                                                } else {
+                                                    val saved = state.program.items
+                                                        .firstOrNull { it.exerciseId == entry.id }
+                                                    if (saved != null) {
+                                                        action = CardAction.Added(itemDetails(saved))
+                                                        onEdit = {
+                                                            focusManager.clearFocus()
+                                                            state.openItem(entry.id)
+                                                        }
+                                                    } else {
+                                                        action = CardAction.Add(
+                                                            stringResource(Res.string.add_to_program),
+                                                        )
+                                                        onAdd = {
+                                                            focusManager.clearFocus()
+                                                            state.toggle(entry, appSettings, separator)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            val sectionTitle = stringResource(
+                                                if (activity) Res.string.card_activities else Res.string.card_exercises,
+                                            )
+                                            val below = state.screens.dropLast(1).lastOrNull()
+                                            val backTitle = when (below) {
+                                                AppScreen.Picker -> sectionTitle
+                                                AppScreen.Program -> program?.name ?: ""
+                                                AppScreen.NewProgram -> stringResource(Res.string.new_program)
+                                                AppScreen.EditProgram -> stringResource(Res.string.edit_program)
+                                                AppScreen.Log -> entry.name(localeLanguage)
+                                                AppScreen.Activity -> entry.name(localeLanguage)
+                                                else -> sectionTitle
+                                            }
+                                            val cardNote = exerciseNotesValue[entry.id].orEmpty()
+                                            val supportsBestSets = !activity && entry.kind != SetKind.DISTANCE_TIME
+                                            val cardBestSets = remember(entry.id) {
+                                                mutableStateOf<List<BestSet>?>(null)
+                                            }
+                                            LaunchedEffect(entry.id, supportsBestSets, bestSets) {
+                                                if (!supportsBestSets) return@LaunchedEffect
+                                                bestSets(entry.id).collect { cardBestSets.value = it }
+                                            }
+                                            ExerciseCardScreen(
+                                                state = ExerciseCardState(
+                                                    name = entry.name(localeLanguage),
+                                                    move = figureMove(entry.move),
+                                                    muscles = muscles,
+                                                    equipment = equipment,
+                                                    steps = steps,
+                                                    action = action,
+                                                    note = cardNote,
+                                                    kind = entry.kind,
+                                                    bestSets = cardBestSets.value.orEmpty(),
+                                                ),
+                                                backTitle = backTitle,
+                                                onBack = state::back,
+                                                onAdd = onAdd,
+                                                onEdit = onEdit,
+                                                onDone = state::back,
+                                                today = today,
+                                                modifier = Modifier.hiddenWhen(sheetShown || state.card.noteOpen),
+                                                onNote = {
+                                                    cardNoteWasOpen = true
+                                                    cardNoteSaveId = entry.id
+                                                    cardNoteSaveText = cardNote
+                                                    state.openCardNote(cardNote)
+                                                },
+                                            )
+                                        }
+                                        if (state.card.noteOpen) {
+                                            TextSheet(
+                                                title = stringResource(Res.string.log_note),
+                                                placeholder = stringResource(Res.string.card_note_placeholder),
+                                                text = state.card.noteDraft,
+                                                limit = 0,
+                                                onText = { next ->
+                                                    state.card.changeNote(next)
+                                                    if (state.card.noteExerciseId != null) {
+                                                        cardNoteWasOpen = true
+                                                        cardNoteSaveId = state.card.noteExerciseId
+                                                        cardNoteSaveText = next
+                                                    }
+                                                },
+                                                onClose = state::closeCardNote,
+                                                onSave = state::closeCardNote,
+                                            )
+                                        }
+                                    }
+
+                                    AppScreen.OwnExercise -> {
+                                        OwnExerciseScreen(
+                                            draft = state.own,
+                                            colorSheet = state.colorSheet,
+                                            onBack = state::back,
+                                            onName = { state.own = state.own.copy(name = it) },
+                                            onMove = { state.own = state.own.copy(move = it) },
+                                            onGroup = { state.own = state.own.copy(group = it) },
+                                            onKind = { state.own = state.own.copy(kind = it) },
+                                            onColor = { state.own = state.own.copy(color = it) },
+                                            onColorSheet = { open ->
+                                                if (open) focusManager.clearFocus()
+                                                state.colorSheet = open
+                                            },
+                                            onCreate = {
+                                                focusManager.clearFocus()
+                                                if (!creatingOwn) {
+                                                    creatingOwn = true
+                                                    val token = state.ownId
+                                                    val draft = state.own
+                                                    val activity = draft.activity
+                                                    scope.launch {
+                                                        try {
+                                                            val newId = createExercise(draft.toNewExercise())
+                                                            state.finishOwn(token, newId, appSettings, separator)
+                                                        } catch (error: CancellationException) {
+                                                            throw error
+                                                        } catch (_: Exception) {
+                                                            showMessage(
+                                                                if (activity) {
+                                                                    saveActivityFailed
+                                                                } else {
+                                                                    saveExerciseFailed
+                                                                },
+                                                            )
+                                                        } finally {
+                                                            creatingOwn = false
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                        )
+                                    }
+
+                                    AppScreen.Picker -> {
+                                        when {
+                                            state.pickerForWorkout -> {
+                                                val workout = currentWorkout?.takeIf { it.id == state.workoutId }
+                                                if (workout != null) {
+                                                    val selected = workoutSelectedIds(workout)
+                                                    PickerHost(
+                                                        owner = PickerOwner.RunningWorkout(
+                                                            workout = workout,
+                                                            selected = selected,
+                                                            fromEdit = state.pickerForEditWorkout,
+                                                        ),
+                                                        state = state,
+                                                        library = library,
+                                                        language = localeLanguage,
+                                                        onToggle = { exerciseId ->
+                                                            if (exerciseId in selected) {
+                                                                removeWorkoutExercise(exerciseId)
+                                                            } else {
+                                                                val entry = library.byId(exerciseId)
+                                                                if (entry != null) {
+                                                                    state.itemSheet.open(
+                                                                        draft = newItemDraft(
+                                                                            exerciseId = exerciseId,
+                                                                            kind = itemKind(entry.section, entry.kind),
+                                                                            settings = appSettings,
+                                                                            decimalSeparator = separator,
+                                                                        ),
+                                                                        isNew = true,
+                                                                    )
+                                                                }
+                                                            }
+                                                        },
+                                                        covered = state.itemSheet.draft != null,
+                                                    )
+                                                }
+                                            }
+                                            state.pickerForPast -> {
+                                                val finished = summaryValue.value?.takeIf { it.id == summaryId }
+                                                if (finished != null) {
+                                                    PickerHost(
+                                                        owner = PickerOwner.PastWorkout(finished),
+                                                        state = state,
+                                                        library = library,
+                                                        language = localeLanguage,
+                                                        onToggle = { exerciseId ->
+                                                            val current = summaryValue.value
+                                                                ?.takeIf { it.id == summaryId }
+                                                            if (current != null) {
+                                                                pastEdit.choose(current, library, exerciseId)
+                                                            }
+                                                        },
+                                                        covered = false,
+                                                    )
+                                                }
+                                            }
+                                            state.pickerForProgram -> {
+                                                if (program != null) {
+                                                    PickerHost(
+                                                        owner = PickerOwner.SavedProgram(program),
+                                                        state = state,
+                                                        library = library,
+                                                        language = localeLanguage,
+                                                        onToggle = { exerciseId ->
+                                                            if (program.items.any { it.exerciseId == exerciseId }) {
+                                                                removeItem(exerciseId)
+                                                            } else {
+                                                                val entry = library.byId(exerciseId)
+                                                                if (entry != null) {
+                                                                    state.itemSheet.open(
+                                                                        draft = newItemDraft(
+                                                                            exerciseId = exerciseId,
+                                                                            kind = itemKind(entry.section, entry.kind),
+                                                                            settings = appSettings,
+                                                                            decimalSeparator = separator,
+                                                                        ),
+                                                                        isNew = true,
+                                                                    )
+                                                                }
+                                                            }
+                                                        },
+                                                        covered = state.itemSheet.draft != null,
+                                                    )
+                                                }
+                                            }
+                                            else -> {
+                                                val editing = state.screens.dropLast(1).lastOrNull() ==
+                                                    AppScreen.EditProgram
+                                                val savedName = program?.name ?: ""
+                                                val draftName = state.program.name.ifBlank { savedName }
+                                                PickerHost(
+                                                    owner = PickerOwner.DraftProgram(
+                                                        name = draftName,
+                                                        chosen = state.program.items.map { it.exerciseId },
+                                                        editing = editing,
+                                                    ),
+                                                    state = state,
+                                                    library = library,
+                                                    language = localeLanguage,
+                                                    onToggle = { exerciseId ->
+                                                        library.byId(exerciseId)?.let {
+                                                            state.toggle(it, appSettings, separator)
+                                                        }
+                                                    },
+                                                    covered = state.itemSheet.draft != null,
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
-                        },
-                )
-            }
+                        }
+                    }
 
-            val currentMessage = message
-            if (currentMessage != null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .safeDrawingPadding()
-                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 92.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(colors.text)
-                        .semantics { liveRegion = LiveRegionMode.Polite }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    Text(
-                        text = currentMessage,
-                        style = TextStyle(
-                            fontFamily = typography.bodyFont,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp,
-                            lineHeight = 20.sp,
-                        ),
-                        color = colors.background,
+                    val askReason = state.notificationsReason
+                    if (state.notificationsSheet && askReason != null) {
+                        AskNotificationsSheet(
+                            reason = askReason,
+                            onEnable = { state.answerNotifications(true) },
+                            onLater = { state.answerNotifications(false) },
+                        )
+                    }
+
+                    if (repeatId != null && repeatProgram != null) {
+                        RepeatWorkoutSheet(
+                            programName = repeatProgram.name,
+                            onEdit = {
+                                val workoutId = repeatWorkout?.id
+                                state.closeRepeatWorkout()
+                                if (workoutId != null) {
+                                    state.goHome()
+                                    state.openHistory()
+                                    state.openPastWorkout(workoutId)
+                                    state.openEditPast()
+                                }
+                            },
+                            onStartAnother = {
+                                state.closeRepeatWorkout()
+                                startAnotherWorkout(repeatId)
+                            },
+                            onClose = state::closeRepeatWorkout,
+                        )
+                    }
+
+                    if (sheetShown && sheetDraft != null) {
+                        val entry = library?.byId(sheetDraft.exerciseId)
+                        if (entry != null) {
+                            val sheetInProgram = state.editsProgramDirectly
+                            val sheetInWorkout = state.pickerForWorkout
+                            ItemSheet(
+                                name = entry.name(localeLanguage),
+                                move = figureMove(entry.move),
+                                draft = sheetDraft,
+                                saveText = stringResource(
+                                    when {
+                                        sheetInWorkout && state.itemSheet.isNew -> Res.string.add_to_workout
+                                        state.itemSheet.isNew -> Res.string.add_to_program
+                                        else -> Res.string.save
+                                    },
+                                ),
+                                onHow = if (
+                                    entry.section == CatalogSection.EXERCISE &&
+                                    ExerciseGuides.byId(entry.id) != null &&
+                                    state.screen != AppScreen.Card
+                                ) {
+                                    state::openCardFromSheet
+                                } else {
+                                    null
+                                },
+                                onDraft = state.itemSheet::change,
+                                onRest = state.itemSheet::openRest,
+                                defaultRestSeconds = appSettings.restSeconds,
+                                onSave = {
+                                    if (sheetInWorkout) {
+                                        val draft = state.itemSheet.take()
+                                        if (draft != null) addWorkoutItem(draft)
+                                    } else if (sheetInProgram) {
+                                        val wasNew = state.itemSheet.isNew
+                                        val draft = state.itemSheet.take()
+                                        if (draft != null) {
+                                            if (wasNew && state.programId != null) {
+                                                pendingDrafts[draft.exerciseId] = draft
+                                            }
+                                            changeItems { it.withDraft(draft) }
+                                        }
+                                    } else {
+                                        state.saveSheet()
+                                    }
+                                },
+                                onClose = state::back,
+                                removeText = if (state.itemSheet.isNew || sheetInWorkout) {
+                                    null
+                                } else {
+                                    stringResource(Res.string.remove_from_program)
+                                },
+                                onRemove = {
+                                    if (sheetInProgram) {
+                                        val exerciseId = state.itemSheet.draft?.exerciseId
+                                        state.back()
+                                        if (exerciseId != null) removeItem(exerciseId)
+                                    } else {
+                                        state.removeSheetItem()
+                                    }
+                                },
+                            )
+                        }
+                    }
+
+                    if (state.itemSheet.restOpen && sheetDraft != null) {
+                        TimeSheet(
+                            title = stringResource(Res.string.rest_between_sets),
+                            first = sheetDraft.restSeconds / 60,
+                            second = sheetDraft.restSeconds % 60,
+                            kind = TimeSheetKind.MINUTES,
+                            onCancel = state::back,
+                            onDone = { first, second ->
+                                state.itemSheet.change(sheetDraft.withRest(first * 60 + second))
+                                state.itemSheet.closeRest()
+                            },
+                        )
+                    }
+
+                    SettingsSheetsHost(
+                        state = state,
+                        settingActions = settingActions,
+                        appSettings = appSettings,
+                        language = language,
+                        lockChoice = lock.choice,
+                        writeSetting = { write, close -> writeSetting(write, close) },
+                        onLock = { next ->
+                            when {
+                                next == lock.choice -> state.closeSettingsAppSheet()
+                                next != AppLockChoice.OFF && !lock.deviceSecure ->
+                                    showMessage(lockNoScreenLock)
+                                else -> changeLock(next)
+                            }
+                        },
+                    )
+
+                    BodySheets(
+                        state = state,
+                        controller = body,
+                        actions = bodyActions,
+                        records = { bodyRecordsState.value },
+                        today = today,
+                        separator = separator,
+                        weightUnit = weightUnit,
+                        writeSetting = { write, close -> writeSetting(write, close) },
+                        settingsBusy = { settingsBusy.on },
+                    )
+
+                    BackupSheets(
+                        state = state,
+                        onConfirmSavePassword = { scope.launch { backupFlow.confirmSavePassword() } },
+                        onConfirmOpenPassword = { scope.launch { backupFlow.confirmOpenPassword() } },
+                        onReplace = { scope.launch { backupFlow.replace() } },
+                        onSaveFirst = { scope.launch { backupFlow.saveCurrentFirst() } },
+                        today = today,
+                        zone = zone,
+                    )
+
+                    val infoTopic = state.info
+                    if (infoTopic != null) {
+                        InfoSheet(
+                            topic = infoTopic,
+                            onClose = state::closeInfo,
+                        )
+                    }
+
+                    if (blocked) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .pointerInput(Unit) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            awaitPointerEvent(PointerEventPass.Initial)
+                                                .changes
+                                                .forEach { it.consume() }
+                                        }
+                                    }
+                                },
+                        )
+                    }
+
+                    val currentMessage = message
+                    if (currentMessage != null) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .safeDrawingPadding()
+                                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 92.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(colors.text)
+                                .semantics { liveRegion = LiveRegionMode.Polite }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                        ) {
+                            Text(
+                                text = currentMessage,
+                                style = TextStyle(
+                                    fontFamily = typography.bodyFont,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 15.sp,
+                                    lineHeight = 20.sp,
+                                ),
+                                color = colors.background,
+                            )
+                        }
+                    }
+                }
+                if (locked) {
+                    LockScreen(
+                        onOpen = lock::open,
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
             }
-        }
-            if (locked) {
-                LockScreen(
-                    onOpen = lock::open,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
         }
     }
 }

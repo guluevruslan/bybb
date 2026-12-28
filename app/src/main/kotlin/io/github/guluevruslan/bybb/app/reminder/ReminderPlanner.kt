@@ -6,14 +6,14 @@ import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.WorkoutReminder
 import io.github.guluevruslan.bybb.data.isDoneOn
 import io.github.guluevruslan.bybb.data.remindersDue
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Instant
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 
 /** Which title a reminder notification shows. */
 enum class ReminderTitle {

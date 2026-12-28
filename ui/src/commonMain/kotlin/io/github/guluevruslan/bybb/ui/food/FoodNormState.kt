@@ -373,7 +373,6 @@ internal fun restoreNormDays(value: Any?): NormDays? {
     }
 }
 
-
 private fun parseScheduleMonth(text: String): YearMonth? {
     val parts = text.split("-")
     if (parts.size != 2) return null
@@ -401,4 +400,3 @@ fun scheduleMonthShift(month: YearMonth, delta: Int, today: LocalDate): YearMont
     val current = YearMonth.of(today)
     return if (result < current) current else result
 }
-

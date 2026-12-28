@@ -16,8 +16,8 @@ import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.schedule.Schedule
 import io.github.guluevruslan.bybb.core.workout.RestTimer
-import io.github.guluevruslan.bybb.data.LastResult
 import io.github.guluevruslan.bybb.data.FinishedWorkout
+import io.github.guluevruslan.bybb.data.LastResult
 import io.github.guluevruslan.bybb.data.NewExercise
 import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.Program
@@ -490,8 +490,8 @@ class WorkoutAddTest {
         val node = scene.scrollUntilDescription(controller.clock, "Добавить: $name")
         controller.clock.click(scene, node.boundsInRoot.center)
         waitUntil(scene, controller.clock, "item sheet") {
-            scene.hasText(confirm) && scene.hasText("Отдых между подходами") ||
-                scene.hasText(confirm) && scene.hasText("Сколько минут")
+            (scene.hasText(confirm) && scene.hasText("Отдых между подходами")) ||
+                (scene.hasText(confirm) && scene.hasText("Сколько минут"))
         }
         controller.clock.settle(scene)
         clickText(controller, confirm)
@@ -522,7 +522,8 @@ class WorkoutAddTest {
     }
 
     @Test
-    fun pickerFromBothScreensHasHeaderPurposeAndChosenItems() = withLocale(ru) {        val controller = Controller()
+    fun pickerFromBothScreensHasHeaderPurposeAndChosenItems() = withLocale(ru) {
+        val controller = Controller()
         try {
             openWorkout(controller)
             val scene = controller.scene!!

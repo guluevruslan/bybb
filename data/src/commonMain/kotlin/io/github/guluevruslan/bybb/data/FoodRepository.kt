@@ -1,11 +1,10 @@
 package io.github.guluevruslan.bybb.data
 
 import io.github.guluevruslan.bybb.core.food.DayChoice
-import io.github.guluevruslan.bybb.core.food.DishPart as CoreDishPart
 import io.github.guluevruslan.bybb.core.food.Eaten
 import io.github.guluevruslan.bybb.core.food.FoodLimits
-import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.FoodTotals
+import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.food.MealKind
 import io.github.guluevruslan.bybb.core.food.MealList
@@ -16,9 +15,6 @@ import io.github.guluevruslan.bybb.core.food.UsedFood
 import io.github.guluevruslan.bybb.core.food.dishNutrients
 import io.github.guluevruslan.bybb.core.food.dishUnits
 import io.github.guluevruslan.bybb.core.food.dishWeightFits
-import io.github.guluevruslan.bybb.core.food.eaten as eatenOf
-import kotlin.time.Clock
-import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -28,6 +24,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
+import kotlin.uuid.Uuid
+import io.github.guluevruslan.bybb.core.food.DishPart as CoreDishPart
+import io.github.guluevruslan.bybb.core.food.eaten as eatenOf
 
 private const val PRODUCT_PREFIX = "own:"
 private const val DISH_PREFIX = "dish:"

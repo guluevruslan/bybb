@@ -26,12 +26,20 @@ class FoodBaseTest {
             assertTrue(product.units.isNotEmpty(), "no units: ${product.key}")
             assertEquals(FoodUnitKind.GRAM, product.units.last().kind, "units must end with gram: ${product.key}")
             assertEquals(FoodUnit.GRAM_AMOUNT, product.units.last().amount, "gram must be 10: ${product.key}")
-            assertEquals(startAmount(product.units), product.usualAmount, "usual amount is the start amount: ${product.key}")
+            assertEquals(
+                startAmount(product.units),
+                product.usualAmount,
+                "usual amount is the start amount: ${product.key}",
+            )
             if (product.key != "tomato-dried") {
                 assertTrue(product.usualAmount >= 40, "start amount is at least 4 g: ${product.key}")
             }
             if (product.units.all { it.kind == FoodUnitKind.GRAM }) {
-                assertEquals(FoodLimits.DEFAULT_AMOUNT, product.usualAmount, "grams only starts at 100 g: ${product.key}")
+                assertEquals(
+                    FoodLimits.DEFAULT_AMOUNT,
+                    product.usualAmount,
+                    "grams only starts at 100 g: ${product.key}",
+                )
             }
         }
     }

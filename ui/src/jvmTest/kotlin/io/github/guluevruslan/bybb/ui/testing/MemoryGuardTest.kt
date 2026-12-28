@@ -9,12 +9,13 @@ import kotlin.test.assertTrue
 class MemoryGuardTest {
     @Test
     fun parseRssMbReadsVmRssInKilobytes() {
-        val status = """
+        val status =
+            """
             Name:	java
             VmPeak:	  900000 kB
             VmRSS:	  512000 kB
             VmSize:	 1000000 kB
-        """.trimIndent()
+            """.trimIndent()
         assertEquals(500, MemoryGuard.parseRssMb(status))
     }
 

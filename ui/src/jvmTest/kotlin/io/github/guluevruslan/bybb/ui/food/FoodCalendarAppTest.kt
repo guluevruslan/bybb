@@ -6,8 +6,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
-import io.github.guluevruslan.bybb.core.food.Eaten
 import io.github.guluevruslan.bybb.core.food.DayChoice
+import io.github.guluevruslan.bybb.core.food.Eaten
 import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.core.food.NormDays
@@ -33,17 +33,17 @@ import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.LocalDate
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.datetime.LocalDate
 
 class FoodCalendarAppTest {
     private val ru = Locale.forLanguageTag("ru")
@@ -73,8 +73,7 @@ class FoodCalendarAppTest {
         incomplete = 0,
     )
 
-    private fun sum(day: LocalDate, kcal: Int, p: Int = 120, f: Int = 60, c: Int = 200):
-        FoodDaySum = FoodDaySum(
+    private fun sum(day: LocalDate, kcal: Int, p: Int = 120, f: Int = 60, c: Int = 200): FoodDaySum = FoodDaySum(
         day = day,
         eaten = eaten(kcal, p, f, c),
         saved = SavedDay.WithNorm(saved),
@@ -338,7 +337,9 @@ class FoodCalendarAppTest {
             h.clickDesc("Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150\u00A0ккал, норма «Обычная»")
             assertEquals(
                 true,
-                h.scene.nodeByDescription("Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150\u00A0ккал, норма «Обычная»")
+                h.scene.nodeByDescription(
+                    "Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150\u00A0ккал, норма «Обычная»",
+                )
                     .config[SemanticsProperties.Selected],
             )
             h.waitForText("Пн, 21 декабря")

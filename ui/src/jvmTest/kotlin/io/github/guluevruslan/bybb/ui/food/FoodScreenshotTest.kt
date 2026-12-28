@@ -25,11 +25,11 @@ import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.emptyFoodDay
 import io.github.guluevruslan.bybb.ui.testing.foodEntry
 import io.github.guluevruslan.bybb.ui.testing.screenshots
-import java.util.Locale
-import kotlin.test.Test
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import java.util.Locale
+import kotlin.test.Test
 
 class FoodScreenshotTest {
     private val today = LocalDate(2026, 12, 24)
@@ -216,7 +216,19 @@ class FoodScreenshotTest {
         day = dayBefore,
         entries = listOf(
             entry("q1", dayBefore, "Второй обед", "Борщ", grams(300), 500, 200, 100, 500),
-            entry("q2", dayBefore, "Второй обед", "Хлеб цельнозерновой", grams(40), 3125, 80, 50, 480, 1, "cheese-gouda"),
+            entry(
+                "q2",
+                dayBefore,
+                "Второй обед",
+                "Хлеб цельнозерновой",
+                grams(40),
+                3125,
+                80,
+                50,
+                480,
+                1,
+                "cheese-gouda",
+            ),
             entry("q3", dayBefore, "Второй обед", "Куриная грудка", grams(150), 1650, 300, 36, 0, 2),
             entry("q4", dayBefore, "Перекус", "Миндаль", grams(30), 5790, 211, 499, 216),
             entry("q5", dayBefore, "Перекус", "Банан", grams(120), 890, 11, 3, 228, 1),
@@ -671,7 +683,12 @@ class FoodScreenshotTest {
                     name = "Плесень с орехами",
                     totalWeight = null,
                     parts = listOf(
-                        DishPart("own:1", "Плесень сырная выдержанная с грецким орехом Heinz", 1000, Nutrients(3531, 214, 287, 23)),
+                        DishPart(
+                            "own:1",
+                            "Плесень сырная выдержанная с грецким орехом Heinz",
+                            1000,
+                            Nutrients(3531, 214, 287, 23),
+                        ),
                     ),
                 ),
             )

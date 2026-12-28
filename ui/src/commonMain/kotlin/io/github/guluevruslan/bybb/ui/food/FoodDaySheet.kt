@@ -33,8 +33,8 @@ import io.github.guluevruslan.bybb.core.food.ownerOf
 import io.github.guluevruslan.bybb.data.FoodDay
 import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
-import io.github.guluevruslan.bybb.ui.components.PillAddChip
 import io.github.guluevruslan.bybb.ui.components.Chip
+import io.github.guluevruslan.bybb.ui.components.PillAddChip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.RadioRow
 import io.github.guluevruslan.bybb.ui.components.SectionHeading
@@ -530,4 +530,3 @@ private fun DayTrainingCardRow(
         }
     }
 }
-

@@ -50,10 +50,10 @@ import io.github.guluevruslan.bybb.ui.generated.resources.privacy_what_storage
 import io.github.guluevruslan.bybb.ui.generated.resources.privacy_what_title
 import io.github.guluevruslan.bybb.ui.settings.SettingsScaffold
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
-import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun PrivacyScreen(

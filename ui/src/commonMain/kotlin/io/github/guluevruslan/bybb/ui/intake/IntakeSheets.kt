@@ -214,7 +214,7 @@ fun repeatSheetPreviewText(draft: RepeatSheetDraft, start: LocalDate, language: 
 enum class CourseKind { NO_END, LENGTH, UNTIL }
 
 /** Which date the calendar of the sheet changes. */
-enum class CourseCalendar { UNTIL }
+enum class CourseCalendar { UNTIL, }
 
 /**
  * The working values of the "How long to take" sheet. Every kind keeps its own values

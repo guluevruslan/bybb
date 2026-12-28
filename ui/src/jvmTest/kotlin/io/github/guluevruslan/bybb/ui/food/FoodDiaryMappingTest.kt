@@ -11,12 +11,12 @@ import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.data.FoodDay
 import io.github.guluevruslan.bybb.data.FoodLogEntry
 import io.github.guluevruslan.bybb.data.OwnProduct
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.datetime.LocalDate
 
 class FoodDiaryMappingTest {
     private val today = LocalDate(2026, 12, 24)
@@ -84,7 +84,7 @@ class FoodDiaryMappingTest {
     )
 
     @Test
-    fun gramsTextAlwaysUsesGramsInBothLanguages(): Unit {
+    fun gramsTextAlwaysUsesGramsInBothLanguages() {
         assertEquals("160\u00A0г", gramsText(1600, "ru"))
         assertEquals("137,5\u00A0г", gramsText(1375, "ru"))
         assertEquals("0,5\u00A0г", gramsText(5, "ru"))
@@ -581,7 +581,10 @@ class FoodDiaryMappingTest {
             listOf("Second breakfast", "Lunch", "Afternoon snack", "Dinner", "Snack", "Second snack", "Late dinner"),
             mealSuggestions("en", listOf("Breakfast")),
         )
-        assertTrue(mealSuggestions("ru", listOf("Завтрак", "второй завтрак")).none { it.equals("Второй завтрак", true) })
+        assertTrue(
+            mealSuggestions("ru", listOf("Завтрак", "второй завтрак"))
+                .none { it.equals("Второй завтрак", true) },
+        )
     }
 
     @Test

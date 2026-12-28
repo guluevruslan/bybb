@@ -4,8 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
-import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.format.WeightUnit
+import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutSet
 import io.github.guluevruslan.bybb.ui.AppState
@@ -18,8 +18,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout_confirm
 import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout_note
 import io.github.guluevruslan.bybb.ui.generated.resources.cancel_workout_question
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_workout_title
-import kotlin.time.Instant
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Instant
 
 @Composable
 internal fun WorkoutPage(

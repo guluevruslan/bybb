@@ -18,6 +18,9 @@ sealed interface BackupPickResult {
     data class Picked(val bytes: ByteArray) : BackupPickResult
     data object CANCELLED : BackupPickResult
     data object FAILED : BackupPickResult
+
+    // A constant-like result name, kept in the same style as the others.
+    @Suppress("ktlint:standard:class-naming")
     data object TOO_BIG : BackupPickResult
 }
 
@@ -25,8 +28,10 @@ sealed interface BackupPickResult {
 enum class BackupRestoreFailure {
     /** A workout is running, so the data could not be replaced. */
     WORKOUT_RUNNING,
+
     /** The phone could not write the data; the backup file is not at fault. */
     UNAVAILABLE,
+
     /** The backup could not be restored for another reason. */
     FAILED,
 }

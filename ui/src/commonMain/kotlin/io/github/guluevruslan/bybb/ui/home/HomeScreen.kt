@@ -50,8 +50,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
-import io.github.guluevruslan.bybb.core.color.figureColors as coreFigureColors
 import io.github.guluevruslan.bybb.core.color.fill
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.components.ActionTile
 import io.github.guluevruslan.bybb.ui.components.AppSection
 import io.github.guluevruslan.bybb.ui.components.BottomBar
@@ -62,7 +62,6 @@ import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
-import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.continue_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.create_program
@@ -81,6 +80,7 @@ import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import io.github.guluevruslan.bybb.core.color.figureColors as coreFigureColors
 
 private val RunningFigureColors: FigureColors = run {
     val palette = coreFigureColors(ProgramColor(0x1F3FD6))
@@ -550,7 +550,14 @@ private fun ProgramTile(
                 )
             }
             val nameBudgetPx = innerWidthPx - figureMinHeightPx - gapsHeightPx - fittedStatus.heightPx
-            val fittedName = remember(program.name, innerWidthPx, nameBudgetPx, nameStyle, nameMinFontSize, textMeasurer) {
+            val fittedName = remember(
+                program.name,
+                innerWidthPx,
+                nameBudgetPx,
+                nameStyle,
+                nameMinFontSize,
+                textMeasurer,
+            ) {
                 fitTextStyle(
                     textMeasurer = textMeasurer,
                     text = program.name,

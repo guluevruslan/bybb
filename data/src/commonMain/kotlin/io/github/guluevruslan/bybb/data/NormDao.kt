@@ -219,12 +219,16 @@ interface NormDao {
         }
     }
 
-    @Query("SELECT * FROM food_day WHERE saved = 0 AND day < :todayEpoch " +
-        "AND EXISTS (SELECT 1 FROM food_entry WHERE food_entry.day = food_day.day) ORDER BY day")
+    @Query(
+        "SELECT * FROM food_day WHERE saved = 0 AND day < :todayEpoch " +
+            "AND EXISTS (SELECT 1 FROM food_entry WHERE food_entry.day = food_day.day) ORDER BY day",
+    )
     suspend fun unsavedEntryRowsBefore(todayEpoch: Int): List<FoodDayEntity>
 
-    @Query("SELECT DISTINCT day FROM food_entry WHERE day < :todayEpoch " +
-        "AND NOT EXISTS (SELECT 1 FROM food_day WHERE food_day.day = food_entry.day) ORDER BY day")
+    @Query(
+        "SELECT DISTINCT day FROM food_entry WHERE day < :todayEpoch " +
+            "AND NOT EXISTS (SELECT 1 FROM food_day WHERE food_day.day = food_entry.day) ORDER BY day",
+    )
     suspend fun entryDaysWithoutRowBefore(todayEpoch: Int): List<Int>
 
     @Query("SELECT * FROM food_day WHERE day = :day")

@@ -2,6 +2,7 @@ name: Build
 
 on:
   push:
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -14,8 +15,11 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@v6
         with:
@@ -29,9 +33,10 @@ jobs:
         run: bash .github/scripts/release-version-test.sh
 
       - name: Prepare test signing key
+        if: github.event_name != 'pull_request'
         shell: bash
         env:
-          TEST_KEYSTORE_BASE64: ${{ secrets.TEST_KEYSTORE_BASE64 }}
+          TEST_KEYSTORE_BASE64: ${{ github.event_name != 'pull_request' && secrets.TEST_KEYSTORE_BASE64 || '' }}
         run: |
           set -euo pipefail
           if [ -z "${TEST_KEYSTORE_BASE64:-}" ]; then
@@ -48,10 +53,50 @@ jobs:
         shell: bash
         env:
           VERSION_CODE: ${{ github.run_number }}
-          TEST_KEYSTORE_PASSWORD: ${{ secrets.TEST_KEYSTORE_PASSWORD }}
+          TEST_KEYSTORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.TEST_KEYSTORE_PASSWORD || '' }}
         run: |
           set -o pipefail
-          ./gradlew build :app:testDebugUnitTest :app:lintDebug :app:assembleDebug 2>&1 | tee build.log
+          ./gradlew build :core:koverXmlReport :data:koverXmlReport :app:testDebugUnitTest :app:lintDebug :app:assembleDebug 2>&1 | tee build.log
+
+      - name: Report coverage
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          message=""
+          {
+            echo "## Coverage"
+            echo
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          for module in core data; do
+            report="$module/build/reports/kover/report.xml"
+            if [ ! -f "$report" ]; then
+              entry="$module: report missing"
+            else
+              line="$(grep -o '<counter type="LINE" missed="[0-9]*" covered="[0-9]*"/>' "$report" | tail -n 1 || true)"
+              if [ -z "$line" ]; then
+                entry="$module: report missing"
+              else
+                missed="$(printf '%s' "$line" | sed -E 's/.*missed="([0-9]+)".*/\1/')"
+                covered="$(printf '%s' "$line" | sed -E 's/.*covered="([0-9]+)".*/\1/')"
+                total="$((missed + covered))"
+                percent="$(awk -v c="$covered" -v t="$total" 'BEGIN { printf "%.2f", 100 * c / t }')"
+                entry="$module: ${percent}% (${covered}/${total} lines)"
+              fi
+            fi
+            if [ -n "$message" ]; then
+              message="$message, "
+            fi
+            message="$message$entry"
+            echo "- $entry" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          done
+          echo "::notice title=Coverage::$message"
+
+      - name: Check the style of the iOS sources
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew -Pios=true ktlintCheck 2>&1 | tee ktlint-ios.log
 
       - name: Verify test signing certificate
         shell: bash
@@ -95,6 +140,10 @@ jobs:
               grep -E '^(e: |w: .*error)|FAILED|Execution failed|error:|ERROR' build.log || true
               grep -F -A 25 '* What went wrong:' build.log || true
             fi
+            for report in */build/reports/ktlint/*/*.txt; do
+              [ -f "$report" ] || continue
+              sed -E 's/\x1B\[[0-9;]*m//g' "$report"
+            done | grep -E '\([a-z0-9:-]+\)$' | head -n 30 || true
           } | head -n 100 | while IFS= read -r line; do
             line="${line//%/%25}"
             line="${line//$'\r'/%0D}"
@@ -116,7 +165,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
         with:
-          name: app-debug
+          name: ${{ github.event_name == 'pull_request' && 'app-debug-pr' || 'app-debug' }}
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
 

@@ -9,21 +9,21 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.Catalog
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
-import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.center
+import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.nodeByDescription
 import io.github.guluevruslan.bybb.ui.testing.nodeByText
 import io.github.guluevruslan.bybb.ui.testing.nodes
-import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.text
@@ -402,7 +402,9 @@ class OwnExerciseScreenTest {
         val fired = mutableListOf<String>()
         val scene = scene(filled, fired)
         try {
-            val name = scene.nodes().first { it.config.valueOrNull(SemanticsProperties.ContentDescription)?.contains("Название") == true }
+            val name = scene.nodes().first {
+                it.config.valueOrNull(SemanticsProperties.ContentDescription)?.contains("Название") == true
+            }
             assertTrue(name.boundsInRoot.width > 0f)
             val another = scene.nodes().first { it.text() == "Цвет" }
             assertTrue(another.boundsInRoot.width > 0f)
@@ -441,5 +443,4 @@ class OwnExerciseScreenTest {
         scene.frame(FRAME_NANO)
         scene.frame(FRAME_NANO)
     }
-
 }

@@ -18,12 +18,12 @@ import io.github.guluevruslan.bybb.ui.testing.intakeItem
 import io.github.guluevruslan.bybb.ui.testing.intakePlan
 import io.github.guluevruslan.bybb.ui.testing.screenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
-import java.util.Locale
-import kotlin.test.Test
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import java.util.Locale
+import kotlin.test.Test
 
 class IntakeScreensTest {
     private val today = LocalDate(2026, 12, 24)
@@ -334,7 +334,7 @@ class IntakeScreensTest {
     }
 
     @Test
-    fun intakeEditorNarrowBigFont(): Unit {
+    fun intakeEditorNarrowBigFont() {
         val screens = listOf(
             Triple("intake-editor-320-big-font", 320, 640),
             Triple("intake-editor-360-big-font", 360, 800),

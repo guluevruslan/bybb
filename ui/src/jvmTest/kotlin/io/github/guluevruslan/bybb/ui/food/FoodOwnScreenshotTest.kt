@@ -18,11 +18,11 @@ import io.github.guluevruslan.bybb.data.FoodMode
 import io.github.guluevruslan.bybb.data.OwnProduct
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.LocalDate
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertNotNull
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.datetime.LocalDate
 
 class FoodOwnScreenshotTest {
     private val today = LocalDate(2026, 12, 24)

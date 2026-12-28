@@ -46,7 +46,8 @@ internal fun BodyPages(
 
         AppScreen.BodyBasics,
         AppScreen.BodyComposition,
-        AppScreen.BodyGirths -> {
+        AppScreen.BodyGirths,
+        -> {
             val part = BodyPart.entries.first { bodyPartScreen(it) == state.screen }
             BodyPartScreen(
                 part = part,

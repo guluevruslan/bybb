@@ -60,10 +60,10 @@ import io.github.guluevruslan.bybb.ui.generated.resources.body_sex
 import io.github.guluevruslan.bybb.ui.generated.resources.body_sex_female
 import io.github.guluevruslan.bybb.ui.generated.resources.body_sex_male
 import io.github.guluevruslan.bybb.ui.generated.resources.body_sex_optional
-import io.github.guluevruslan.bybb.ui.generated.resources.body_yesterday
 import io.github.guluevruslan.bybb.ui.generated.resources.body_unit_cm
 import io.github.guluevruslan.bybb.ui.generated.resources.body_unit_percent
 import io.github.guluevruslan.bybb.ui.generated.resources.body_weight
+import io.github.guluevruslan.bybb.ui.generated.resources.body_yesterday
 import io.github.guluevruslan.bybb.ui.generated.resources.date_day_month_year
 import io.github.guluevruslan.bybb.ui.generated.resources.months
 import io.github.guluevruslan.bybb.ui.generated.resources.status_today
@@ -176,7 +176,7 @@ fun parseHeightMillimetres(text: String): Int? {
             else -> return null
         }
     }
-    if (intPart.length > 4 || intPart.isEmpty() && fracPart.isEmpty()) return null
+    if (intPart.length > 4 || (intPart.isEmpty() && fracPart.isEmpty())) return null
     if (fracPart.length > 1) return null
     val whole = if (intPart.isEmpty()) 0L else intPart.toString().toLongOrNull() ?: return null
     val fraction = if (fracPart.isEmpty()) 0L else (fracPart[0] - '0').toLong()

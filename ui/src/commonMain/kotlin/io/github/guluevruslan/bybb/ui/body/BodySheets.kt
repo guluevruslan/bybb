@@ -155,7 +155,7 @@ internal fun BodySheets(
                 state.screen == AppScreen.BodyComposition ||
                 state.screen == AppScreen.BodyGirths ||
                 state.screen == AppScreen.BodyMetric
-            )
+        )
     ) {
         val currentRecords = records()
         BodyMeasureSheet(

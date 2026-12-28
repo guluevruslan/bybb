@@ -17,6 +17,10 @@ import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
+import io.github.guluevruslan.bybb.ui.activity.activityElapsedSeconds
+import io.github.guluevruslan.bybb.ui.activity.activityLogged
+import io.github.guluevruslan.bybb.ui.activity.activityUnloggedSeconds
+import io.github.guluevruslan.bybb.ui.common.delayThenFrame
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.last_time
 import io.github.guluevruslan.bybb.ui.generated.resources.minutes_count
@@ -27,20 +31,16 @@ import io.github.guluevruslan.bybb.ui.generated.resources.unknown_exercise
 import io.github.guluevruslan.bybb.ui.generated.resources.warmup_in_progress
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_paused
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_timer_running
-import io.github.guluevruslan.bybb.ui.activity.activityElapsedSeconds
-import io.github.guluevruslan.bybb.ui.activity.activityLogged
-import io.github.guluevruslan.bybb.ui.activity.activityUnloggedSeconds
 import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.item.ItemDraft
-import io.github.guluevruslan.bybb.ui.common.delayThenFrame
 import io.github.guluevruslan.bybb.ui.item.display
 import io.github.guluevruslan.bybb.ui.item.itemKind
 import io.github.guluevruslan.bybb.ui.item.stepFields
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
-import org.jetbrains.compose.resources.pluralStringResource
-import org.jetbrains.compose.resources.stringResource
 
 fun WorkoutItem.toItemDraft(
     library: ExerciseLibrary,

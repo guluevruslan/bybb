@@ -3,13 +3,13 @@ package io.github.guluevruslan.bybb.app.signal
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutSignal
 import io.github.guluevruslan.bybb.data.signals
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 /** Keeps the signals that were delivered across the death of the process. */
 interface DeliveredSignalStore {
@@ -26,6 +26,8 @@ class SignalSchedule(
     private val lateAfter: Duration = 60.seconds,
     private val store: DeliveredSignalStore? = null,
 ) {
+    // The public flow is firedSignals; the backing field keeps the short name.
+    @Suppress("ktlint:standard:backing-property-naming")
     private val _fired = MutableStateFlow(store?.load() ?: emptySet())
     private val fired: Set<WorkoutSignal> get() = _fired.value
     private var previous: Workout? = null
@@ -148,7 +150,7 @@ class SignalSchedule(
                     beforeActivity == null ||
                         !beforeActivity.isRunning ||
                         beforeActivity.runningSince != activity.runningSince
-                    )
+                )
             ) {
                 return true
             }

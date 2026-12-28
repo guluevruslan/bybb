@@ -65,7 +65,7 @@ import io.github.guluevruslan.bybb.ui.components.CalendarHeader
 import io.github.guluevruslan.bybb.ui.components.Chevron
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SegmentedSwitch
-import io.github.guluevruslan.bybb.ui.settings.SettingsTitle
+import io.github.guluevruslan.bybb.ui.food.CalendarKind
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_intakes
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_remove
@@ -73,7 +73,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.calendar_remove_descri
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_removed_note
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_restore
 import io.github.guluevruslan.bybb.ui.generated.resources.calendar_restore_description
-import io.github.guluevruslan.bybb.ui.food.CalendarKind
 import io.github.guluevruslan.bybb.ui.generated.resources.food_title
 import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.generated.resources.history_empty
@@ -83,15 +82,16 @@ import io.github.guluevruslan.bybb.ui.generated.resources.minutes_count
 import io.github.guluevruslan.bybb.ui.generated.resources.title_workouts
 import io.github.guluevruslan.bybb.ui.generated.resources.weekdays_short
 import io.github.guluevruslan.bybb.ui.home.formatDate
+import io.github.guluevruslan.bybb.ui.settings.SettingsTitle
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
-import kotlin.math.PI
-import kotlin.math.hypot
-import kotlin.math.pow
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.PI
+import kotlin.math.hypot
+import kotlin.math.pow
 
 private fun ProgramColor.toColor(): Color = Color(0xFF000000L or rgb.toLong())
 

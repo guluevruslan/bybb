@@ -264,4 +264,3 @@ private fun SeparatorBox(text: String, style: TextStyle) {
         )
     }
 }
-

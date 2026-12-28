@@ -7,14 +7,14 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
-import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.figure.FigureMove
+import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
 import io.github.guluevruslan.bybb.ui.testing.center
+import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
-import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.nodeByDescription
 import io.github.guluevruslan.bybb.ui.testing.nodeByText
 import io.github.guluevruslan.bybb.ui.testing.nodes
@@ -276,7 +276,9 @@ class ActivityScreenTest {
         ).also { render(it) }
         try {
             val header = scene.nodes().first { it.config.valueOrNull(SemanticsProperties.TestTag) == "ActivityHeader" }
-            val content = scene.nodes().first { it.config.valueOrNull(SemanticsProperties.TestTag) == "ActivityContent" }
+            val content = scene.nodes().first {
+                it.config.valueOrNull(SemanticsProperties.TestTag) == "ActivityContent"
+            }
             val headerRect = header.boundsInRoot
             val contentRect = content.boundsInRoot
             assertEquals(headerRect.left, contentRect.left, 0.5f)
@@ -323,5 +325,4 @@ class ActivityScreenTest {
             scene.closeFrames()
         }
     }
-
 }

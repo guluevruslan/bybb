@@ -8,7 +8,6 @@ import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Update
 import io.github.guluevruslan.bybb.core.food.DayChoice
-import io.github.guluevruslan.bybb.core.food.DishPart as CoreDishPart
 import io.github.guluevruslan.bybb.core.food.FoodLimits
 import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.core.food.SavedNorm
@@ -17,6 +16,7 @@ import io.github.guluevruslan.bybb.core.food.dishNutrients
 import io.github.guluevruslan.bybb.core.food.ownerOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
+import io.github.guluevruslan.bybb.core.food.DishPart as CoreDishPart
 
 data class UsedFoodRow(
     val ref: String,

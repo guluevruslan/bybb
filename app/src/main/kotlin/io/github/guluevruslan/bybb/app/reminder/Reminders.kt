@@ -5,14 +5,14 @@ import io.github.guluevruslan.bybb.core.retry.RetrySchedule
 import io.github.guluevruslan.bybb.core.schedule.WorkoutSnooze
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.nextReminderAt
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Checks due workout reminders and keeps the single alarm for the next one.

@@ -2,6 +2,7 @@ package io.github.guluevruslan.bybb.ui.intake
 
 import androidx.compose.runtime.saveable.SaverScope
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
+import io.github.guluevruslan.bybb.core.intake.DayPhase
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
 import io.github.guluevruslan.bybb.core.intake.IntakePlan
@@ -9,7 +10,6 @@ import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
-import io.github.guluevruslan.bybb.core.intake.DayPhase
 import io.github.guluevruslan.bybb.core.intake.lastDay
 import io.github.guluevruslan.bybb.core.intake.phaseOn
 import kotlinx.datetime.DayOfWeek
@@ -68,9 +68,12 @@ class IntakeSheetsTest {
 
         val breaks = defaults.copy(kind = RepeatKind.BREAKS)
         assertEquals(IntakeRepeat.Breaks(10, 5, PeriodUnit.DAY), repeatFromSheet(breaks))
-        assertEquals(IntakeRepeat.Breaks(1, 365, PeriodUnit.WEEK), repeatFromSheet(
-            breaks.copy(breakOn = "1", breakOff = "365", breakUnit = PeriodUnit.WEEK),
-        ))
+        assertEquals(
+            IntakeRepeat.Breaks(1, 365, PeriodUnit.WEEK),
+            repeatFromSheet(
+                breaks.copy(breakOn = "1", breakOff = "365", breakUnit = PeriodUnit.WEEK),
+            ),
+        )
         assertNull(repeatFromSheet(breaks.copy(breakOn = "0")))
         assertNull(repeatFromSheet(breaks.copy(breakOn = "366")))
         assertNull(repeatFromSheet(breaks.copy(breakOff = "")))

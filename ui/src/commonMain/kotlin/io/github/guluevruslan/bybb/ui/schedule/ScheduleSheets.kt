@@ -24,8 +24,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.how_long_before
 import io.github.guluevruslan.bybb.ui.generated.resources.reminder_time_error
 import io.github.guluevruslan.bybb.ui.generated.resources.remove_time
 import io.github.guluevruslan.bybb.ui.generated.resources.time_day
-import io.github.guluevruslan.bybb.ui.generated.resources.when_to_remind
 import io.github.guluevruslan.bybb.ui.generated.resources.weekdays_time
+import io.github.guluevruslan.bybb.ui.generated.resources.when_to_remind
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_time
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.datetime.DayOfWeek

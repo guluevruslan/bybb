@@ -16,9 +16,9 @@ import io.github.guluevruslan.bybb.ui.intake.newIntakeDraft
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
-import kotlin.test.Test
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlin.test.Test
 
 class NotificationsScreenshotTest {
     private val sample = NotificationSettings(workouts = true, intakes = true)

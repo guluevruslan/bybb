@@ -398,7 +398,13 @@ private fun calcSummaryText(
 ): String {
     val ru = isRussian(language)
     val parts = mutableListOf<String>()
-    values.sex?.let { parts += if (ru) (if (it == Sex.FEMALE) "Женщина" else "Мужчина") else (if (it == Sex.FEMALE) "Female" else "Male") }
+    values.sex?.let {
+        parts += if (ru) {
+            if (it == Sex.FEMALE) "Женщина" else "Мужчина"
+        } else {
+            if (it == Sex.FEMALE) "Female" else "Male"
+        }
+    }
     values.age?.let { parts += ageYearsText(it, language) }
     values.heightMillimetres?.let {
         parts += "${formatTenths(it, language)} ${if (ru) "см" else "cm"}"

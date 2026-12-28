@@ -1,6 +1,5 @@
 package io.github.guluevruslan.bybb.ui.food
 
-import io.github.guluevruslan.bybb.core.food.DishPart as CoreDishPart
 import io.github.guluevruslan.bybb.core.food.FoodLimits
 import io.github.guluevruslan.bybb.core.food.FoodUnit
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
@@ -14,6 +13,7 @@ import io.github.guluevruslan.bybb.data.DishPart
 import io.github.guluevruslan.bybb.data.EntryCounts
 import io.github.guluevruslan.bybb.data.OwnProduct
 import io.github.guluevruslan.bybb.data.Recalculate
+import io.github.guluevruslan.bybb.core.food.DishPart as CoreDishPart
 
 /** Which editor of the own food screens is open. */
 enum class OwnKind {
