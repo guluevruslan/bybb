@@ -276,6 +276,8 @@ fun BybbApp(
     notificationsEnabled: Boolean = false,
     onNotificationSettings: () -> Unit = {},
     onSystemNotificationSettings: () -> Unit = {},
+    /** Whether the phone lets the person choose exact alarms; iOS is always exact. */
+    exactTimeChoice: Boolean = true,
     exactAlarmsAllowed: Boolean = true,
     onExactAlarmSettings: () -> Unit = {},
     now: () -> Instant,
@@ -1671,6 +1673,7 @@ fun BybbApp(
                                             shownNotifications = shownNotifications,
                                             onNotificationSettings = onNotificationSettings,
                                             onSystemNotificationSettings = onSystemNotificationSettings,
+                                            exactTimeChoice = exactTimeChoice,
                                             exactAlarmsAllowed = exactAlarmsAllowed,
                                             onExactAlarmSettings = onExactAlarmSettings,
                                             onChange = { next -> notificationsChange(next) },

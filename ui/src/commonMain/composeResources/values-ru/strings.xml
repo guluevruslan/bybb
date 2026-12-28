@@ -1028,6 +1028,7 @@
     <string name="privacy_changes_body">При изменении политики новый текст и дата появляются на этой странице. Если обновление приложения начнёт иначе обращаться с данными, политика изменится до его выхода.</string>
     <string name="privacy_contact">Вопросы: guluevruslan@yandex.ru</string>
     <string name="privacy_open_browser">Открыть в браузере</string>
+    <string name="lock_reason">Открыть дневник</string>
     <!-- Notifications -->
     <string name="notification_reminder_today_at">Тренировка в %1$s</string>
     <string name="notification_reminder_today">Сегодня тренировка</string>

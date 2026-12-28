@@ -12,6 +12,7 @@ import platform.UserNotifications.UNNotification
 import platform.UserNotifications.UNNotificationDefaultActionIdentifier
 import platform.UserNotifications.UNNotificationPresentationOptionBanner
 import platform.UserNotifications.UNNotificationPresentationOptionList
+import platform.UserNotifications.UNNotificationPresentationOptionNone
 import platform.UserNotifications.UNNotificationPresentationOptionSound
 import platform.UserNotifications.UNNotificationPresentationOptions
 import platform.UserNotifications.UNNotificationResponse
@@ -34,7 +35,7 @@ internal object IosNotificationTaps : NSObject(), UNUserNotificationCenterDelega
         UNUserNotificationCenter.currentNotificationCenter().delegate = this
     }
 
-    /** The app is on screen: a signal only sounds, a reminder is shown as usual. */
+    /** The app is on screen: the app sounds a signal itself, a reminder is shown as usual. */
     override fun userNotificationCenter(
         center: UNUserNotificationCenter,
         willPresentNotification: UNNotification,
@@ -43,7 +44,7 @@ internal object IosNotificationTaps : NSObject(), UNUserNotificationCenterDelega
         val target = IosNotificationCenter.targetOf(willPresentNotification.request)
         withCompletionHandler(
             if (target == NotificationTarget.Signal) {
-                UNNotificationPresentationOptionSound
+                UNNotificationPresentationOptionNone
             } else {
                 UNNotificationPresentationOptionBanner or
                     UNNotificationPresentationOptionList or

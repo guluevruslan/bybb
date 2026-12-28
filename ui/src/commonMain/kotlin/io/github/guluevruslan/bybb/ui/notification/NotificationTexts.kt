@@ -98,16 +98,23 @@ data class NotificationContent(
 /**
  * The texts of a planned reminder in the language of the app. With [openPreviews] anyone
  * can read notifications on the locked screen, so the names of supplements are left out
- * unless the person allowed to show them.
+ * unless the person allowed to show them. With [lockOn] the same is true for workouts.
  */
-suspend fun reminderContent(planned: PlannedNotification, openPreviews: Boolean): NotificationContent =
+suspend fun reminderContent(
+    planned: PlannedNotification,
+    openPreviews: Boolean,
+    lockOn: Boolean = false,
+): NotificationContent =
     when (planned) {
-        is PlannedNotification.Workout -> workoutContent(planned)
+        is PlannedNotification.Workout -> workoutContent(planned, hidden = openPreviews && lockOn)
         is PlannedNotification.Intake -> intakeContent(planned, hidden = openPreviews && !planned.slot.showNames)
         is PlannedNotification.Course -> courseContent(planned, hidden = openPreviews)
     }
 
-private suspend fun workoutContent(planned: PlannedNotification.Workout): NotificationContent {
+private suspend fun workoutContent(
+    planned: PlannedNotification.Workout,
+    hidden: Boolean,
+): NotificationContent {
     val reminder = planned.reminder
     val tomorrow = planned.title == ReminderTitle.TOMORROW ||
         planned.title == ReminderTitle.TOMORROW_AT_TIME
@@ -116,7 +123,11 @@ private suspend fun workoutContent(planned: PlannedNotification.Workout): Notifi
         id = "${target.thread}|${planned.at.toEpochMilliseconds()}",
         at = planned.at,
         title = workoutTitle(planned.title, reminder.time),
-        text = programText(reminder.program),
+        text = if (hidden) {
+            getString(Res.string.notification_reminder_now)
+        } else {
+            programText(reminder.program)
+        },
         buttons = if (reminder.program.items.isEmpty() || tomorrow) {
             NotificationButtons.WORKOUT_LATER
         } else {
@@ -238,16 +249,20 @@ private suspend fun courseTitle(notice: IntakeCourseNotification): String = getS
     },
 )
 
-/** The texts of a [signal] of a running [workout]: the end of rest, a timer or an activity. */
+/**
+ * The texts of a [signal] of a running [workout]: the end of rest, a timer or an activity.
+ * [hidden] leaves out the exercise and the set.
+ */
 suspend fun signalContent(
     workout: Workout,
     signal: WorkoutSignal,
     library: ExerciseLibrary,
     weightUnit: WeightUnit,
     language: String,
+    hidden: Boolean = false,
 ): NotificationContent {
     val item = workout.items.firstOrNull { it.id == signal.itemId }
-    val entry = item?.let { library.byId(it.exerciseId) }
+    val entry = if (hidden) null else item?.let { library.byId(it.exerciseId) }
     val title: String
     var text = ""
     when (signal.kind) {

@@ -39,6 +39,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, ru]
+        NSFaceIDUsageDescription: Opens the diary when the app lock is on.
         # Compose draws at the full rate of the screen.
         CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen:

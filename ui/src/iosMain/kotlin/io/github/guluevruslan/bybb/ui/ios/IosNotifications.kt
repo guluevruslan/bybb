@@ -4,6 +4,7 @@ import androidx.compose.ui.text.intl.Locale
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.intake.IntakeShownSlot
 import io.github.guluevruslan.bybb.core.intake.IntakeStatus
+import io.github.guluevruslan.bybb.core.lock.AppLockChoice
 import io.github.guluevruslan.bybb.core.settings.duringWorkoutAllowed
 import io.github.guluevruslan.bybb.data.reminder.NotificationPlan
 import io.github.guluevruslan.bybb.data.reminder.ReminderStore
@@ -64,6 +65,10 @@ internal class IosNotifications(private val repositories: AppRepositories) {
     fun start(scope: CoroutineScope) {
         scope.launch { retryOnFailure { succeeded -> keepReminders(succeeded) } }
         scope.launch { retryOnFailure { succeeded -> keepSignals(succeeded) } }
+        scope.launch {
+            retryOnFailure { _ -> soundSignals(repositories.workouts.running, IosScreenState.active) }
+        }
+        scope.launch { IosLock.choices.collect { refresh() } }
     }
 
     /** The app came to the screen: the permission or the clock may be different now. */
@@ -163,7 +168,7 @@ internal class IosNotifications(private val repositories: AppRepositories) {
         setButtons()
         val planned = if (permission.allowed) {
             NotificationPlan.reminders(inputs, now, zone, language())
-                .map { reminderContent(it, permission.openPreviews) }
+                .map { reminderContent(it, permission.openPreviews, lockOn()) }
         } else {
             emptyList()
         }
@@ -179,16 +184,27 @@ internal class IosNotifications(private val repositories: AppRepositories) {
             refresh,
         ) { workout, notifications, settings, own, _ ->
             suspend {
+                val permission = IosNotificationCenter.permission()
                 val allowed = workout != null &&
                     duringWorkoutAllowed(notifications, workout.notifyDuring) &&
-                    IosNotificationCenter.permission().allowed
+                    permission.allowed
+                val hidden = permission.openPreviews && lockOn()
                 if (workout == null || !allowed) {
                     emptyList()
                 } else {
                     val library = ExerciseLibrary(own)
                     workout.signals(Clock.System.now())
                         .take(NotificationPlan.SIGNAL_LIMIT)
-                        .map { signalContent(workout, it, library, settings.weightUnit, language()) }
+                        .map { signal ->
+                            signalContent(
+                                workout = workout,
+                                signal = signal,
+                                library = library,
+                                weightUnit = settings.weightUnit,
+                                language = language(),
+                                hidden = hidden,
+                            )
+                        }
                 }
             }
         }.collect { plan ->
@@ -226,6 +242,8 @@ internal class IosNotifications(private val repositories: AppRepositories) {
     }
 
     private fun isSignal(id: String): Boolean = id.startsWith("${NotificationTarget.Signal.thread}|")
+
+    private fun lockOn(): Boolean = IosLock.choices.value != AppLockChoice.OFF
 
     private fun language(): String = Locale.current.language
 

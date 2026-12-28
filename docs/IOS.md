@@ -66,9 +66,17 @@ compares the two. The app makes the plan again at every start, after every chang
   in `data`; `ui/ios` only talks to the system.
 - iOS hides the text on a locked screen itself, unless the person chose to show previews always. In that case the names of
   supplements are left out when the supplement does not allow to show them.
-- While the app is on screen a signal of the workout only sounds, a reminder is shown as a banner.
-- Not done yet: the sound of a signal when notifications are not allowed, and hiding the exercise when the app lock is on
-  (both with step 5); the switch "exact time" has no meaning on iOS and must be hidden there.
+- With the app lock on and previews always shown the program, the exercise and the set are left out too.
+- While the app is on screen it sounds the signals of a workout itself, also when notifications are off, as on Android. A
+  reminder is shown as a banner.
+- iOS plans to the second, so the switch "exact time" is not shown.
+
+## Lock and language
+
+- The lock uses the rules of `AppLock`; the choice is kept on the phone and never goes into a backup file.
+- When the app stops being in front, a plain view covers the content before the system takes its picture for the list of open
+  apps.
+- The language is kept where iOS keeps the choice made in the settings of the phone, so both places show the same.
 
 ## To check on a real iPhone
 
@@ -76,3 +84,6 @@ compares the two. The app makes the plan again at every start, after every chang
 - The sound of the rest signal with the silent switch on.
 - The time change and a change of the time zone with planned notifications.
 - A button of a notification while the app is closed: the mark is written and the notification goes away.
+- The question of Face ID after the start, after a return and after a cancelled question; the phone code instead of a face.
+- The picture in the list of open apps with the lock on.
+- The change of the language without a new start of the app.

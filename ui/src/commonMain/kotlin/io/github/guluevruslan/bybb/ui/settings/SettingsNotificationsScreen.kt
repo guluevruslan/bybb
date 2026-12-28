@@ -86,6 +86,7 @@ fun SettingsNotificationsScreen(
     onExactTime: (Boolean) -> Unit,
     onExactAlarmSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    exactTimeChoice: Boolean = true,
 ) {
     SettingsScaffold(
         backTitle = backTitle,
@@ -168,7 +169,7 @@ fun SettingsNotificationsScreen(
                     )
                 }
             }
-            if (notifications.takeOnEffective) {
+            if (exactTimeChoice && notifications.takeOnEffective) {
                 SwitchRow(
                     minHeight = 58.dp,
                     title = stringResource(Res.string.notify_exact_time),

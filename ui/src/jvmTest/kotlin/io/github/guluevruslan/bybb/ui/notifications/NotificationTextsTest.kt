@@ -102,6 +102,10 @@ class NotificationTextsTest {
             assertEquals("Тренировка в 20:00", content.title)
             assertEquals("Спина", content.text)
             assertEquals(NotificationButtons.WORKOUT_LATER, content.buttons)
+
+            val hidden = reminderContent(planned, openPreviews = true, lockOn = true)
+            assertEquals("Пора на тренировку", hidden.text)
+            assertEquals("Спина", reminderContent(planned, openPreviews = false, lockOn = true).text)
         }
     }
 

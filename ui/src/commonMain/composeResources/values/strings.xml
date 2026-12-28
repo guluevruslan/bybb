@@ -998,6 +998,7 @@
     <string name="privacy_changes_body">When this policy changes, the new text and its date appear on this page. If an update of the app starts to handle data differently, the policy changes before that update.</string>
     <string name="privacy_contact">Questions: guluevruslan@yandex.ru</string>
     <string name="privacy_open_browser">Open in the browser</string>
+    <string name="lock_reason">Open the diary</string>
     <!-- Notifications -->
     <string name="notification_reminder_today_at">Workout at %1$s</string>
     <string name="notification_reminder_today">Workout today</string>
