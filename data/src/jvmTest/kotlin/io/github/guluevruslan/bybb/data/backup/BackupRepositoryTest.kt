@@ -26,7 +26,7 @@ import io.github.guluevruslan.bybb.data.NewProgram
 import io.github.guluevruslan.bybb.data.ProgramRepository
 import io.github.guluevruslan.bybb.data.SettingRepository
 import io.github.guluevruslan.bybb.data.WorkoutRepository
-import io.github.guluevruslan.bybb.data.collectInBackground
+import io.github.guluevruslan.bybb.data.databaseTest
 import io.github.guluevruslan.bybb.data.openSnapshotFile
 import java.io.File
 import java.nio.file.Files
@@ -40,17 +40,15 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class BackupRepositoryTest {
     private lateinit var folder: File
     private lateinit var files: JcaBackupFiles
@@ -239,8 +237,8 @@ class BackupRepositoryTest {
     }
 
     @Test
-    fun roundTripRestoresEveryTable() = runTest {
-        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+    fun roundTripRestoresEveryTable() = databaseTest {
+        val dispatcher = Dispatchers.IO
         val db = openDatabase()
         try {
             seedAllTables(db)
@@ -274,8 +272,8 @@ class BackupRepositoryTest {
     }
 
     @Test
-    fun backupKeepsProgramFigure() = runTest {
-        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+    fun backupKeepsProgramFigure() = databaseTest {
+        val dispatcher = Dispatchers.IO
         val db = openDatabase()
         try {
             val programs = ProgramRepository(db)
@@ -299,8 +297,8 @@ class BackupRepositoryTest {
     }
 
     @Test
-    fun restoreReplacesNewerData() = runTest {
-        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+    fun restoreReplacesNewerData() = databaseTest {
+        val dispatcher = Dispatchers.IO
         val db = openDatabase()
         try {
             seedAllTables(db)
@@ -322,8 +320,8 @@ class BackupRepositoryTest {
     }
 
     @Test
-    fun flowsOfAllRepositoriesEmitRestoredData() = runTest(timeout = 15.seconds) {
-        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+    fun flowsOfAllRepositoriesEmitRestoredData() = databaseTest {
+        val dispatcher = Dispatchers.IO
         val db = openDatabase()
         val stops = mutableListOf<suspend () -> Unit>()
         try {
@@ -342,7 +340,9 @@ class BackupRepositoryTest {
             val intakeRepository = IntakeRepository(db)
 
             fun <T> start(flow: Flow<T>): CollectedFlow<T> {
-                val collected = collectInBackground(flow)
+                val channel = Channel<T>(Channel.UNLIMITED)
+                val job = launch(Dispatchers.IO) { flow.collect { channel.send(it) } }
+                val collected = CollectedFlow(channel, job)
                 stops.add { collected.stop() }
                 return collected
             }
@@ -410,8 +410,8 @@ class BackupRepositoryTest {
     }
 
     @Test
-    fun deviceSettingSurvivesRestoreAndIsNotInBackup() = runTest {
-        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+    fun deviceSettingSurvivesRestoreAndIsNotInBackup() = databaseTest {
+        val dispatcher = Dispatchers.IO
         val db = openDatabase()
         try {
             seedAllTables(db)
@@ -457,8 +457,8 @@ class BackupRepositoryTest {
     }
 
     @Test
-    fun clearedDeviceSettingsLeaveNoBytesInTheSnapshot() = runTest {
-        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+    fun clearedDeviceSettingsLeaveNoBytesInTheSnapshot() = databaseTest {
+        val dispatcher = Dispatchers.IO
         val db = openDatabase()
         try {
             seedAllTables(db)
@@ -479,8 +479,8 @@ class BackupRepositoryTest {
     }
 
     @Test
-    fun unfinishedWorkoutInFileIsLeftOutAndSettingsStay() = runTest {
-        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+    fun unfinishedWorkoutInFileIsLeftOutAndSettingsStay() = databaseTest {
+        val dispatcher = Dispatchers.IO
         val db = openDatabase()
         try {
             seedAllTables(db)
@@ -540,8 +540,8 @@ class BackupRepositoryTest {
     }
 
     @Test
-    fun restoreIsRefusedWhileWorkoutIsRunning() = runTest {
-        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+    fun restoreIsRefusedWhileWorkoutIsRunning() = databaseTest {
+        val dispatcher = Dispatchers.IO
         val db = openDatabase()
         try {
             seedAllTables(db)
@@ -567,8 +567,8 @@ class BackupRepositoryTest {
     }
 
     @Test
-    fun encryptedBackupNeedsRightPasswordAndHidesPlainNames() = runTest {
-        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+    fun encryptedBackupNeedsRightPasswordAndHidesPlainNames() = databaseTest {
+        val dispatcher = Dispatchers.IO
         val db = openDatabase()
         try {
             seedAllTables(db)
@@ -600,8 +600,8 @@ class BackupRepositoryTest {
     }
 
     @Test
-    fun shortPasswordIsRejected() = runTest {
-        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+    fun shortPasswordIsRejected() = databaseTest {
+        val dispatcher = Dispatchers.IO
         val db = openDatabase()
         try {
             val repo = repository(db, dispatcher)
@@ -613,8 +613,8 @@ class BackupRepositoryTest {
     }
 
     @Test
-    fun damagedCutRandomAndForeignFilesChangeNothing() = runTest {
-        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+    fun damagedCutRandomAndForeignFilesChangeNothing() = databaseTest {
+        val dispatcher = Dispatchers.IO
         val db = openDatabase()
         try {
             seedAllTables(db)
@@ -661,8 +661,8 @@ class BackupRepositoryTest {
     }
 
     @Test
-    fun snapshotUserVersionBelowOneIsDamaged() = runTest {
-        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+    fun snapshotUserVersionBelowOneIsDamaged() = databaseTest {
+        val dispatcher = Dispatchers.IO
         val db = openDatabase()
         try {
             seedAllTables(db)
@@ -684,8 +684,8 @@ class BackupRepositoryTest {
     }
 
     @Test
-    fun higherFormatVersionAndHigherUserVersionAreTooNew() = runTest {
-        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+    fun higherFormatVersionAndHigherUserVersionAreTooNew() = databaseTest {
+        val dispatcher = Dispatchers.IO
         val db = openDatabase()
         try {
             seedAllTables(db)
@@ -718,8 +718,8 @@ class BackupRepositoryTest {
     }
 
     @Test
-    fun brokenForeignKeyInFileRollsBackAndKeepsOldData() = runTest {
-        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+    fun brokenForeignKeyInFileRollsBackAndKeepsOldData() = databaseTest {
+        val dispatcher = Dispatchers.IO
         val db = openDatabase()
         try {
             seedAllTables(db)
@@ -767,8 +767,8 @@ class BackupRepositoryTest {
     }
 
     @Test
-    fun leftoversAreDeletedAtNextCreateOrOpen() = runTest {
-        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+    fun leftoversAreDeletedAtNextCreateOrOpen() = databaseTest {
+        val dispatcher = Dispatchers.IO
         val db = openDatabase()
         try {
             seedAllTables(db)
