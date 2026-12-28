@@ -26,7 +26,7 @@ enum class RepeatKind { EVERY_DAY, WEEKDAYS, EVERY_DAYS, BREAKS }
  */
 data class RepeatSheetDraft(
     val kind: RepeatKind,
-    val weekdays: Set<DayOfWeek> = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY),
+    val weekdays: Set<DayOfWeek> = emptySet(),
     val everyDays: String = "2",
     val breakOn: String = "10",
     val breakOff: String = "5",
@@ -195,7 +195,7 @@ fun repeatSheetPreviewText(draft: RepeatSheetDraft, start: LocalDate, language: 
 enum class CourseKind { NO_END, LENGTH, UNTIL }
 
 /** Which date the calendar of the sheet changes. */
-enum class CourseCalendar { START, UNTIL }
+enum class CourseCalendar { UNTIL }
 
 /**
  * The working values of the "How long to take" sheet. Every kind keeps its own values
@@ -258,11 +258,9 @@ fun courseSheetWithUnit(draft: CourseSheetDraft, unit: PeriodUnit): CourseSheetD
     return draft.copy(unit = unit, length = length)
 }
 
-/** Moves the start of the sheet; an end date before it moves to the start. */
-fun courseSheetWithStart(draft: CourseSheetDraft, day: LocalDate): CourseSheetDraft {
-    val until = if (draft.until < day) day else draft.until
-    return draft.copy(start = day, until = until)
-}
+/** Moves the end of a course with its start; an "until" date before [start] becomes [start]. */
+fun courseEndWithStart(end: CourseEnd, start: LocalDate): CourseEnd =
+    if (end is CourseEnd.Until && end.day < start) CourseEnd.Until(start) else end
 
 /** Moves the end date of the sheet; a day before the start is ignored. */
 fun courseSheetWithUntil(draft: CourseSheetDraft, day: LocalDate): CourseSheetDraft =

@@ -120,13 +120,16 @@ class FoodCalcAppTest {
                     birthDate = write.birthDate ?: current.birthDate,
                     heightMillimetres = write.heightMillimetres ?: current.heightMillimetres,
                 )
-                write.weightDay?.let { day ->
-                    val grams = write.weightGrams ?: return@let
-                    recordsFlow.value = recordsFlow.value + BodyRecord(
-                        metric = BodyMetric.WEIGHT,
-                        day = day,
-                        value = grams,
-                    )
+                write.bodyDay?.let { day ->
+                    val added = buildList {
+                        write.weightGrams?.let {
+                            add(BodyRecord(metric = BodyMetric.WEIGHT, day = day, value = it))
+                        }
+                        write.bodyFatTenthsPercent?.let {
+                            add(BodyRecord(metric = BodyMetric.FAT, day = day, value = it))
+                        }
+                    }
+                    recordsFlow.value = recordsFlow.value + added
                 }
             },
             saveNorm = { id, name, color, macros, mealListId, days, _ ->
@@ -428,7 +431,7 @@ class FoodCalcAppTest {
             assertEquals(
                 BodyWrite(
                     weightGrams = 69000,
-                    weightDay = today,
+                    bodyDay = today,
                 ),
                 food.writes.single(),
             )

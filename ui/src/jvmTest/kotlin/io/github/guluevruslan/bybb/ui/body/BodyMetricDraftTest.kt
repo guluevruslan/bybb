@@ -190,4 +190,13 @@ class BodyMetricDraftTest {
         assertEquals(day21, bodyMetricLatestDay(records, BodyMetric.WEIGHT))
         assertEquals(day19, bodyMetricLatestDay(records, BodyMetric.BICEPS_RIGHT))
     }
+
+    @Test
+    fun typedSeparatorTakesTheLanguageSeparator(): Unit {
+        val draft = newBodyMeasureDraft(BodyMetric.WEIGHT, today, records, ',')
+        val comma = bodyMeasureSetText(draft, BodyMetric.WEIGHT, "68.5", ',')
+        assertEquals("68,5", comma.values[BodyMetric.WEIGHT])
+        val dot = bodyMeasureSetText(draft, BodyMetric.WEIGHT, "68,5", '.')
+        assertEquals("68.5", dot.values[BodyMetric.WEIGHT])
+    }
 }

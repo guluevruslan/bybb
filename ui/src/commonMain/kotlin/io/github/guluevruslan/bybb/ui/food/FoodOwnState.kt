@@ -94,7 +94,12 @@ data class OwnEditor(
 )
 
 /** Keeps digits and one decimal separator, at most one fraction digit and five whole digits. */
-fun cleanOwnInput(text: String): String {
+fun cleanOwnInput(text: String, language: String? = null): String {
+    val targetSeparator = when (language) {
+        null -> null
+        "ru" -> ','
+        else -> '.'
+    }
     val out = StringBuilder()
     var separator = false
     var fraction = 0
@@ -112,7 +117,7 @@ fun cleanOwnInput(text: String): String {
             }
         } else if ((c == ',' || c == '.') && !separator) {
             separator = true
-            out.append(c)
+            out.append(targetSeparator ?: c)
         }
     }
     return out.toString()

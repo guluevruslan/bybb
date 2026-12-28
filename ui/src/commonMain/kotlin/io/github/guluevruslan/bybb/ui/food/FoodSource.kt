@@ -99,7 +99,8 @@ data class BodyWrite(
     val birthDate: LocalDate? = null,
     val heightMillimetres: Int? = null,
     val weightGrams: Int? = null,
-    val weightDay: LocalDate? = null,
+    val bodyFatTenthsPercent: Int? = null,
+    val bodyDay: LocalDate? = null,
 )
 
 /** The writes of the food screens. */

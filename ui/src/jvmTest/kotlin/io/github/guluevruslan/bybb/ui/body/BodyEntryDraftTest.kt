@@ -328,4 +328,14 @@ class BodyEntryDraftTest {
         assertTrue(bodyMarkedDays(weightOnly, BodyPart.GIRTH).isEmpty())
         assertNull(bodyPreviousValue(weightOnly, BodyMetric.CHEST, today))
     }
+
+    @Test
+    fun typedSeparatorTakesTheLanguageSeparator(): Unit {
+        var draft = newBodyEntryDraft(BodyPart.GIRTH, today, records, ',')
+        draft = bodyEntrySetText(draft, BodyMetric.CHEST, "91.5", ',')
+        assertEquals("91,5", draft.values[BodyMetric.CHEST])
+        draft = bodyEntrySetText(draft, BodyMetric.CHEST, "91,5", '.')
+        assertEquals("91.5", draft.values[BodyMetric.CHEST])
+        assertEquals(915, bodyEntryParsed(draft.values[BodyMetric.CHEST].orEmpty(), BodyMetric.CHEST))
+    }
 }

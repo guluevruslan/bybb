@@ -53,6 +53,7 @@ import io.github.guluevruslan.bybb.ui.components.ChoiceChip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.TextAction
+import io.github.guluevruslan.bybb.ui.components.WeekdayRow
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.break_title
 import io.github.guluevruslan.bybb.ui.generated.resources.choose_date_hint
@@ -84,7 +85,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.time_row
 import io.github.guluevruslan.bybb.ui.generated.resources.untitled
 import io.github.guluevruslan.bybb.ui.generated.resources.week_days_title
 import io.github.guluevruslan.bybb.ui.generated.resources.weekdays_full
-import io.github.guluevruslan.bybb.ui.generated.resources.weekdays_short
 import io.github.guluevruslan.bybb.ui.program.ProgramFormTitle
 import io.github.guluevruslan.bybb.ui.program.everyDaysText
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -319,48 +319,12 @@ private fun WeekDaysSection(
     draft: ScheduleDraft,
     onDraft: (ScheduleDraft) -> Unit,
 ) {
-    val shortNames = stringArrayResource(Res.array.weekdays_short)
-    val fullNames = stringArrayResource(Res.array.weekdays_full)
-    val fontScale = LocalDensity.current.fontScale
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(stringResource(Res.string.week_days_title))
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val twoRows = (maxWidth - 36.dp) / 7 < 30.dp * fontScale
-            if (twoRows) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    WeekDayRow(weekDays.take(4), shortNames, fullNames, draft, onDraft)
-                    WeekDayRow(weekDays.drop(4), shortNames, fullNames, draft, onDraft)
-                }
-            } else {
-                WeekDayRow(weekDays, shortNames, fullNames, draft, onDraft)
-            }
-        }
-    }
-}
-
-@Composable
-private fun WeekDayRow(
-    days: List<DayOfWeek>,
-    shortNames: List<String>,
-    fullNames: List<String>,
-    draft: ScheduleDraft,
-    onDraft: (ScheduleDraft) -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        days.forEach { day ->
-            val index = dayIndex(day)
-            ChoiceChip(
-                text = shortNames[index],
-                selected = day in draft.days,
-                onClick = { onDraft(draft.toggleDay(day)) },
-                modifier = Modifier.weight(1f),
-                horizontalPadding = 0.dp,
-                description = fullNames[index],
-            )
-        }
+        WeekdayRow(
+            selected = draft.days,
+            onDay = { day -> onDraft(draft.toggleDay(day)) },
+        )
     }
 }
 

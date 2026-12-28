@@ -5,6 +5,8 @@ import io.github.guluevruslan.bybb.core.body.BodyProfile
 import io.github.guluevruslan.bybb.core.body.BodyRecord
 import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.food.Activity
+import io.github.guluevruslan.bybb.core.food.Calculator
+import io.github.guluevruslan.bybb.core.food.CalculatorInput
 import io.github.guluevruslan.bybb.core.food.Formula
 import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.format.WeightUnit
@@ -82,11 +84,13 @@ class FoodCalcMappingTest {
         assertEquals("30", seed.ageText)
         assertEquals("168", seed.heightText)
         assertEquals("68", seed.weightText)
+        assertEquals("25", seed.bodyFatText)
         val empty = calcSeed(BodyProfile(), emptyList(), today, "ru")
         assertNull(empty.sex)
         assertEquals("", empty.ageText)
         assertEquals("", empty.heightText)
         assertEquals("", empty.weightText)
+        assertEquals("", empty.bodyFatText)
     }
 
     @Test
@@ -213,8 +217,20 @@ class FoodCalcMappingTest {
         val katch = dimmed.formulaRows.first { it.formula == Formula.KATCH }
         assertFalse(katch.enabled)
         assertFalse(katch.selected)
+        assertEquals("В «Состоянии тела» нет процента жира", katch.subtitle)
         assertTrue(dimmed.formulaRows.first { it.formula == Formula.MIFFLIN }.selected)
         assertEquals("1\u00A0419\u00A0ккал", assertNotNull(dimmed.result).targetText)
+
+        val dimmedEn = calcView(
+            paramsCalc(formula = Formula.KATCH),
+            calcParams(profile, noFat, today),
+            today,
+            "en",
+        )
+        assertEquals(
+            "No body fat in My body",
+            dimmedEn.formulaRows.first { it.formula == Formula.KATCH }.subtitle,
+        )
 
         val enabled = calcView(
             paramsCalc(formula = Formula.KATCH),
@@ -367,6 +383,77 @@ class FoodCalcMappingTest {
         assertEquals("61", stepCalcGoalTenths("62", "68", -1, "ru"))
         assertEquals("30", stepCalcGoalTenths("30", "68", -1, "ru"))
         assertEquals("300", stepCalcGoalTenths("300", "68", 1, "ru"))
+
+        // Body fat: empty is unknown, one percent steps, the first step from empty is 20.
+        assertEquals("20", stepCalcBodyFatTenths("", 1, "ru"))
+        assertEquals("20", stepCalcBodyFatTenths("", -1, "ru"))
+        assertEquals("21", stepCalcBodyFatTenths("20", 1, "ru"))
+        assertEquals("19,5", stepCalcBodyFatTenths("20,5", -1, "ru"))
+        assertNull(parseCalcBodyFatTenths(""))
+        assertNull(parseCalcBodyFatTenths("2"))
+        assertNull(parseCalcBodyFatTenths("71"))
+        assertEquals(200, parseCalcBodyFatTenths("20"))
+        assertEquals(205, parseCalcBodyFatTenths("20.5"))
+
+        // A typed separator takes the separator of the language.
+        assertEquals("82,7", cleanOwnInput("82.7", "ru"))
+        assertEquals("82.7", cleanOwnInput("82,7", "en"))
+    }
+
+    @Test
+    fun handBodyFatEnablesKatchAndIsWrittenWhenChanged() {
+        val params = calcParams(profile, records, today)
+        val hand = paramsCalc(source = CalcSource.HAND)
+
+        // An empty body fat is unknown, not a problem.
+        val empty = calcView(hand, params, today, "ru")
+        assertNull(empty.problem)
+        val emptyField = assertNotNull(empty.bodyFat)
+        assertEquals("Процент жира", emptyField.label)
+        assertEquals("–", emptyField.placeholder)
+        assertEquals("%", emptyField.suffix)
+        assertEquals("", emptyField.value)
+        assertFalse(empty.formulaRows.first { it.formula == Formula.KATCH }.enabled)
+        assertNotNull(empty.result)
+
+        // A typed value enables Katch and gives the same result as the core calculator.
+        val typed = hand.copy(bodyFatText = "20", formula = Formula.KATCH)
+        val view = calcView(typed, params, today, "ru")
+        assertNull(view.problem)
+        val katch = view.formulaRows.first { it.formula == Formula.KATCH }
+        assertTrue(katch.enabled)
+        assertTrue(katch.selected)
+        val expected = Calculator.calculate(
+            CalculatorInput(
+                sex = Sex.FEMALE,
+                ageYears = 30,
+                heightMillimetres = 1680,
+                weightTenthsKg = 680,
+                bodyFatTenthsPercent = 200,
+                activity = Activity.LIGHT,
+                formula = Formula.KATCH,
+                goalWeightTenthsKg = 620,
+                tempoHundredthsKgPerWeek = 50,
+            ),
+        )
+        val result = assertNotNull(view.result)
+        assertEquals(expected.macros, result.macros)
+        assertEquals(kcalText(expected.targetKcal, "ru"), result.targetText)
+
+        // An out-of-range value is one problem text.
+        val tooHigh = calcView(hand.copy(bodyFatText = "80"), params, today, "ru")
+        assertEquals("Проверьте процент жира", tooHigh.problem)
+        assertNull(tooHigh.result)
+        val tooLow = calcView(hand.copy(bodyFatText = "2"), params, today, "en")
+        assertEquals("Check body fat", tooLow.problem)
+
+        // The write carries fat only when the typed value differs from the parameters.
+        assertNull(calcBodyWrite(hand, params, today))
+        assertNull(calcBodyWrite(hand.copy(bodyFatText = "25"), params, today))
+        assertEquals(
+            BodyWrite(bodyFatTenthsPercent = 220, bodyDay = today),
+            calcBodyWrite(hand.copy(bodyFatText = "22"), params, today),
+        )
     }
 
     @Test
@@ -382,7 +469,7 @@ class FoodCalcMappingTest {
         assertNull(calcBodyWrite(hand, params, today))
         // Unchanged age keeps the exact birth date: only the changed weight is written.
         assertEquals(
-            BodyWrite(weightGrams = 69000, weightDay = today),
+            BodyWrite(weightGrams = 69000, bodyDay = today),
             calcBodyWrite(hand.copy(weightText = "69"), params, today),
         )
         // A changed age writes the birth date computed from the age.
@@ -489,7 +576,7 @@ class FoodCalcMappingTest {
         )
         // The exact value typed in pounds, not the tenths of a kilogram behind it.
         assertEquals(
-            BodyWrite(weightGrams = 68_084, weightDay = today),
+            BodyWrite(weightGrams = 68_084, bodyDay = today),
             calcBodyWrite(hand.copy(weightText = "150,1"), params, today, WeightUnit.LB, "ru"),
         )
         // Changed age and height are still written with the unit-independent values.

@@ -94,7 +94,7 @@ class IntakeDraftTest {
 
     @Test
     fun changingUnitUpdatesOnlyUneditedTimes() {
-        val base = newIntakeDraft("Тест", today)
+        val base = newIntakeDraft("Тест", today, unit = DoseUnit.TABLET)
         val twoTimes = assertNotNull(addDraftTime(base))
         val firstId = twoTimes.times.first().id
         val secondId = twoTimes.times.last().id
@@ -109,6 +109,11 @@ class IntakeDraftTest {
         val ml = changeIntakeUnit(editedFirst, DoseUnit.ML)
         assertEquals("2,5", ml.times.first { it.id == firstId }.amount)
         assertEquals("5", ml.times.first { it.id == secondId }.amount)
+
+        // A tablet fraction rounds up when the unit becomes capsules.
+        val capsules = changeIntakeUnit(editedFirst, DoseUnit.CAPSULE)
+        assertEquals("3", capsules.times.first { it.id == firstId }.amount)
+        assertEquals("1", capsules.times.first { it.id == secondId }.amount)
 
         val stored = intakeDraftFromItem(item(), today, "ru")
         assertEquals(stored, changeIntakeUnit(stored, DoseUnit.MG))
@@ -171,9 +176,9 @@ class IntakeDraftTest {
         )
         assertEquals("1", fourth.times.last().amount)
 
-        val custom = changeDraftAmount(second, second.times.last().id, "2,5")
+        val custom = changeDraftAmount(second, second.times.last().id, "2")
         val copied = assertNotNull(addDraftTime(custom))
-        assertEquals("2,5", copied.times.last().amount)
+        assertEquals("2", copied.times.last().amount)
 
         val withMinutes = changeDraftTime(start, start.times.single().id, LocalTime(8, 30))
         val plusSix = assertNotNull(addDraftTime(withMinutes))
@@ -225,9 +230,10 @@ class IntakeDraftTest {
         assertEquals(listOf(IntakeTime(LocalTime(8, 0), 1000)), plan.times)
 
         val future = LocalDate(2026, 12, 28)
+        val tablet = newIntakeDraft("  Аспирин  ", today, unit = DoseUnit.TABLET)
         val twoTimes = changeDraftAmount(
-            assertNotNull(addDraftTime(base)),
-            base.times.single().id,
+            assertNotNull(addDraftTime(tablet)),
+            tablet.times.single().id,
             "1,5",
         )
         val withMeal = changeDraftMeal(twoTimes, twoTimes.times.first().id, MealRelation.BEFORE)
@@ -573,7 +579,7 @@ class IntakeDraftTest {
     fun canSaveChecksNameAndDoses() {
         val base = newIntakeDraft("  ", today)
         assertFalse(base.canSave)
-        val named = base.copy(name = "А")
+        val named = newIntakeDraft("А", today, unit = DoseUnit.TABLET)
         assertTrue(named.canSave)
         val invalid = changeDraftAmount(named, named.times.single().id, "")
         assertFalse(invalid.canSave)
@@ -585,5 +591,42 @@ class IntakeDraftTest {
         val many = changeDraftAmount(named, named.times.single().id, "1,2345")
         assertEquals("1,234", many.times.single().amount)
         assertTrue(many.canSave)
+    }
+
+    @Test
+    fun capsuleDoseTakesDigitsOnlyAndKeepsStoredFractionUntilEdited() {
+        val capsule = newIntakeDraft("Тест", today)
+        val typed = changeDraftAmount(capsule, capsule.times.single().id, "1,5")
+        assertEquals("1", typed.times.single().amount)
+
+        val stored = intakeDraftFromItem(
+            item(
+                unit = DoseUnit.CAPSULE,
+                plans = listOf(plan(times = listOf(IntakeTime(LocalTime(8, 0), 1500)))),
+            ),
+            today,
+            "ru",
+        )
+        assertEquals("1,5", stored.times.single().amount)
+        assertFalse(stored.changed)
+        assertEquals(1500, toItem(stored, null, today).plans.single().times.single().amountMilli)
+    }
+
+    @Test
+    fun sheetDoseOfCapsuleTakesDigitsOnlyAndTabletSeparatorFollowsLanguage() {
+        val state = IntakeState()
+        state.openSheet("i1", today, LocalTime(8, 0), "1", null)
+        state.changeAmount("1,5", DoseUnit.CAPSULE, "ru")
+        assertEquals("1", state.sheet?.amount)
+        state.changeAmount("1.5", DoseUnit.TABLET, "ru")
+        assertEquals("1,5", state.sheet?.amount)
+        state.changeAmount("1,5", DoseUnit.TABLET, "en")
+        assertEquals("1.5", state.sheet?.amount)
+        assertEquals(
+            "2",
+            stepIntakeAmount(state.sheet!!.amount, DoseUnit.CAPSULE, 1, "ru"),
+        )
+        state.changeAmount("1.5", DoseUnit.CAPSULE, "en")
+        assertEquals("1", state.sheet?.amount)
     }
 }

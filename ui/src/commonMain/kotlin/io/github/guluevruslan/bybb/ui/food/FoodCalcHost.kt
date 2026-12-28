@@ -123,11 +123,13 @@ internal fun FoodCalcHost(
         onSex = state.calc::selectSex,
         onAgeText = state.calc::changeAge,
         onAgeStep = state.calc::stepAge,
-        onHeightText = state.calc::changeHeight,
+        onHeightText = { text -> state.calc.changeHeight(text, language) },
         onHeightStep = { direction -> state.calc.stepHeight(direction, language) },
-        onWeightText = state.calc::changeWeight,
+        onWeightText = { text -> state.calc.changeWeight(text, language) },
         onWeightStep = { direction -> state.calc.stepWeight(direction, language, unit) },
-        onGoalText = state.calc::changeGoal,
+        onBodyFatText = { text -> state.calc.changeBodyFat(text, language) },
+        onBodyFatStep = { direction -> state.calc.stepBodyFat(direction, language) },
+        onGoalText = { text -> state.calc.changeGoal(text, language) },
         onGoalStep = { direction ->
             state.calc.stepGoal(direction, language, view.goal.placeholder, unit)
         },
@@ -155,6 +157,8 @@ private fun FoodCalcScreen(
     onHeightStep: (Int) -> Unit,
     onWeightText: (String) -> Unit,
     onWeightStep: (Int) -> Unit,
+    onBodyFatText: (String) -> Unit,
+    onBodyFatStep: (Int) -> Unit,
     onGoalText: (String) -> Unit,
     onGoalStep: (Int) -> Unit,
     onUpdateParams: (Boolean) -> Unit,
@@ -291,6 +295,9 @@ private fun FoodCalcScreen(
                 }
                 view.weight?.let { field ->
                     CalcStepperRow(field = field, onText = onWeightText, onStep = onWeightStep)
+                }
+                view.bodyFat?.let { field ->
+                    CalcStepperRow(field = field, onText = onBodyFatText, onStep = onBodyFatStep)
                 }
                 CalcStepperRow(field = view.goal, onText = onGoalText, onStep = onGoalStep)
                 if (view.showUpdateParams) {

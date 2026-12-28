@@ -87,6 +87,7 @@ class IntakeState(
     returnPages: List<IntakePage> = listOf(IntakePage.DAY),
     returnRootDay: LocalDate? = null,
     itemFromCalendar: Boolean = false,
+    editorStartCalendar: Boolean = false,
 ) {
     /** The opened day; null means today, so that midnight moves it. */
     var selectedDay: LocalDate? by mutableStateOf(selectedDay)
@@ -122,6 +123,10 @@ class IntakeState(
 
     /** True when the unsaved changes sheet of the editor is open. */
     var editorAsk: Boolean by mutableStateOf(editorAsk)
+        private set
+
+    /** True when the start calendar of the editor is open. */
+    var editorStartCalendar: Boolean by mutableStateOf(editorStartCalendar)
         private set
 
     /** The open "Repeat" sheet with its working values, or null when closed. */
@@ -320,6 +325,7 @@ class IntakeState(
         courseSheet = null
         pages = pages + IntakePage.EDITOR
         editorReminders = false
+        editorStartCalendar = false
     }
 
     fun changeEditor(draft: IntakeDraft) {
@@ -368,6 +374,7 @@ class IntakeState(
         if (page != IntakePage.EDITOR) return
         if (editorMealId != null || editorTimeId != null || repeatSheet != null || courseSheet != null) return
         if (current.times.none { it.id == id }) return
+        if (editorStartCalendar) return
         editorMealId = id
     }
 
@@ -386,9 +393,9 @@ class IntakeState(
         changeEditor(changeDraftMeal(current, id, meal))
     }
 
-    fun changeEditorAmount(id: Int, text: String) {
+    fun changeEditorAmount(id: Int, text: String, language: String = "ru") {
         val current = editor ?: return
-        changeEditor(changeDraftAmount(current, id, text))
+        changeEditor(changeDraftAmount(current, id, text, language))
     }
 
     fun addEditorTime() {
@@ -401,6 +408,7 @@ class IntakeState(
         val current = editor ?: return
         if (editorTimeId != null || editorMealId != null || repeatSheet != null || courseSheet != null) return
         if (current.times.none { it.id == id }) return
+        if (editorStartCalendar) return
         editorTimeId = id
         editorTimeError = false
     }
@@ -439,7 +447,12 @@ class IntakeState(
     fun openRepeatSheet() {
         val current = editor ?: return
         if (page != IntakePage.EDITOR) return
-        if (repeatSheet != null || courseSheet != null || editorTimeId != null || editorMealId != null) return
+        if (
+            repeatSheet != null || courseSheet != null || editorTimeId != null ||
+            editorMealId != null || editorStartCalendar
+        ) {
+            return
+        }
         repeatSheet = newRepeatSheetDraft(current.repeat)
     }
 
@@ -516,7 +529,12 @@ class IntakeState(
     fun openCourseSheet() {
         val current = editor ?: return
         if (page != IntakePage.EDITOR) return
-        if (repeatSheet != null || courseSheet != null || editorTimeId != null || editorMealId != null) return
+        if (
+            repeatSheet != null || courseSheet != null || editorTimeId != null ||
+            editorMealId != null || editorStartCalendar
+        ) {
+            return
+        }
         courseSheet = newCourseSheetDraft(current.start, current.end)
     }
 
@@ -541,10 +559,34 @@ class IntakeState(
         if (current.calendar != null) courseSheet = current.copy(calendar = null)
     }
 
-    fun changeCourseStart(day: LocalDate, today: LocalDate) {
-        val current = courseSheet ?: return
+    /** Opens the start calendar of the editor. */
+    fun openEditorStartCalendar() {
+        val current = editor ?: return
+        if (page != IntakePage.EDITOR) return
+        if (
+            editorStartCalendar || repeatSheet != null || courseSheet != null ||
+            editorTimeId != null || editorMealId != null || editorAsk
+        ) {
+            return
+        }
+        editorStartCalendar = true
+    }
+
+    /** Closes the start calendar without changing the draft. */
+    fun closeEditorStartCalendar() {
+        if (editorStartCalendar) editorStartCalendar = false
+    }
+
+    /** Stores the chosen start in the editor draft; an "until" date before it moves to it. */
+    fun changeEditorStart(day: LocalDate, today: LocalDate) {
+        val current = editor ?: return
+        if (page != IntakePage.EDITOR) return
         if (day !in courseStartRange(today)) return
-        courseSheet = courseSheetWithStart(current, day).copy(calendar = null)
+        editor = current.copy(
+            start = day,
+            end = courseEndWithStart(current.end, day),
+        )
+        editorStartCalendar = false
     }
 
     fun changeCourseLength(text: String) {
@@ -617,9 +659,11 @@ class IntakeState(
         editorTimeId = null
         editorTimeError = false
         editorMealId = null
+        editorAsk = false
         repeatSheet = null
         courseSheet = null
         editorReminders = false
+        editorStartCalendar = false
     }
 
     /** Chooses the shown month of an item page inside [first]..[last]; null means [current]. */
@@ -682,6 +726,7 @@ class IntakeState(
         repeatSheet = null
         courseSheet = null
         editorReminders = false
+        editorStartCalendar = false
     }
 
     /** Opens the sheet of one intake; a second open while it is open is ignored. */
@@ -707,9 +752,15 @@ class IntakeState(
         )
     }
 
-    fun changeAmount(text: String) {
+    fun changeAmount(text: String, unit: DoseUnit? = null, language: String = "ru") {
         val current = sheet ?: return
-        sheet = current.copy(amount = cleanIntakeAmountInput(text))
+        sheet = current.copy(
+            amount = cleanIntakeAmountInput(
+                text,
+                language = language,
+                digitsOnly = unit == DoseUnit.CAPSULE,
+            ),
+        )
     }
 
     fun openTime() {
@@ -733,7 +784,7 @@ class IntakeState(
 
     /** True when Back would close a sheet or leave the current page. */
     fun canGoBack(): Boolean =
-        sheet != null || repeatSheet != null || courseSheet != null ||
+        sheet != null || repeatSheet != null || courseSheet != null || editorStartCalendar ||
             editorTimeId != null || editorMealId != null || editorAsk || itemAsk != null || pages.size > 1
 
     /**
@@ -758,6 +809,10 @@ class IntakeState(
             } else {
                 courseSheet = null
             }
+            return true
+        }
+        if (editorStartCalendar) {
+            editorStartCalendar = false
             return true
         }
         if (repeatSheet != null) {
@@ -874,6 +929,7 @@ class IntakeState(
         itemAsk = null
         rootDay = null
         editorReminders = false
+        editorStartCalendar = false
     }
 
     fun beginWrite(): Boolean {

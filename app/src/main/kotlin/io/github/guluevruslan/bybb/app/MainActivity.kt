@@ -213,13 +213,13 @@ class MainActivity : ComponentActivity() {
                         write.sex?.let { app.body.setSex(it) }
                         write.birthDate?.let { app.body.setBirthDate(it) }
                         write.heightMillimetres?.let { app.body.setHeight(it) }
-                        write.weightGrams?.let { grams ->
-                            val day = write.weightDay ?: app.todayDate()
-                            app.body.save(
-                                day,
-                                mapOf(BodyMetric.WEIGHT to grams),
-                                day,
-                            )
+                        val values = buildMap {
+                            write.weightGrams?.let { put(BodyMetric.WEIGHT, it) }
+                            write.bodyFatTenthsPercent?.let { put(BodyMetric.FAT, it) }
+                        }
+                        if (values.isNotEmpty()) {
+                            val day = write.bodyDay ?: app.todayDate()
+                            app.body.save(day, values, day)
                         }
                     },
                 )

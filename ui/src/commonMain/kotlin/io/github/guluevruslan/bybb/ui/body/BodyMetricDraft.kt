@@ -199,8 +199,9 @@ fun bodyMeasureSetText(
     draft: BodyMeasureDraft,
     metric: BodyMetric,
     text: String,
+    decimalSeparator: Char? = null,
 ): BodyMeasureDraft = draft.copy(
-    values = draft.values + (metric to BodyInput.clean(text)),
+    values = draft.values + (metric to BodyInput.clean(text, decimalSeparator)),
     touched = draft.touched + metric,
 )
 

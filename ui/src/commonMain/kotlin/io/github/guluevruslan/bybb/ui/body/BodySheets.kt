@@ -72,7 +72,7 @@ internal fun BodySheets(
                     },
                     fieldWidth = 140.dp,
                     keyboardType = KeyboardType.Decimal,
-                    clean = ::cleanHeightText,
+                    clean = { cleanHeightText(it, separator) },
                     onText = { raw ->
                         state.body.changeSheet(
                             bodySheetDraft.copy(

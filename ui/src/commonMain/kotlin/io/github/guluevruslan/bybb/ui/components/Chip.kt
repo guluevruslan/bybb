@@ -40,6 +40,7 @@ internal fun ChoiceChip(
     corner: Dp = 14.dp,
     horizontalPadding: Dp = 8.dp,
     description: String? = null,
+    background: Color? = null,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -47,7 +48,7 @@ internal fun ChoiceChip(
         modifier = modifier
             .heightIn(min = minHeight)
             .clip(RoundedCornerShape(corner))
-            .background(if (selected) colors.text else colors.field)
+            .background(if (selected) colors.text else background ?: colors.field)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics {
                 this.selected = selected

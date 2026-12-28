@@ -110,7 +110,7 @@ internal fun BodyPages(
                     onField = { metric, text ->
                         state.body.entry?.let { current ->
                             state.body.changeEntry(
-                                bodyEntrySetText(current, metric, text),
+                                bodyEntrySetText(current, metric, text, separator),
                             )
                         }
                     },

@@ -409,7 +409,9 @@ fun IntakeHost(
                         draft = sheet,
                         saving = state.saving,
                         onClose = state::closeSheet,
-                        onAmount = state::changeAmount,
+                        onAmount = { text ->
+                            state.changeAmount(text, sheetView.unit, language)
+                        },
                         onStep = { direction ->
                             state.changeAmount(
                                 stepIntakeAmount(sheet.amount, sheetView.unit, direction, language),
@@ -557,7 +559,9 @@ fun IntakeHost(
                             onBack = { state.back() },
                             onName = state::changeEditorName,
                             onUnit = state::changeEditorUnit,
-                            onAmount = state::changeEditorAmount,
+                            onAmount = { id, text ->
+                                state.changeEditorAmount(id, text, language)
+                            },
                             onAddTime = state::addEditorTime,
                             onOpenTime = state::openEditorTime,
                             onRemoveTime = state::removeEditorTime,
@@ -583,7 +587,6 @@ fun IntakeHost(
                             onCourseKind = state::changeCourseKind,
                             onOpenCourseCalendar = state::openCourseCalendar,
                             onCloseCourseCalendar = state::closeCourseCalendar,
-                            onCourseStart = { day -> state.changeCourseStart(day, today) },
                             onCourseUntil = { day -> state.changeCourseUntil(day, today) },
                             onCourseLength = state::changeCourseLength,
                             onCourseLengthStep = state::stepCourseLength,
@@ -599,6 +602,10 @@ fun IntakeHost(
                             notifications = notifications,
                             notificationsEnabled = notificationsEnabled,
                             onOpenNotificationSettings = onOpenNotificationSettings,
+                            startCalendarOpen = state.editorStartCalendar,
+                            onOpenStartCalendar = state::openEditorStartCalendar,
+                            onCloseStartCalendar = state::closeEditorStartCalendar,
+                            onStart = { day -> state.changeEditorStart(day, today) },
                         )
                     }
                 }

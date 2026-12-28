@@ -47,6 +47,7 @@ import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.DateSheet
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
 import io.github.guluevruslan.bybb.ui.components.PillChip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
@@ -94,6 +95,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.repeat_label
 import io.github.guluevruslan.bybb.ui.generated.resources.save
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_notifications_off
 import io.github.guluevruslan.bybb.ui.generated.resources.settings_notifications_on
+import io.github.guluevruslan.bybb.ui.generated.resources.workout_start
 import io.github.guluevruslan.bybb.ui.settings.SettingsChoiceSheet
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.datetime.DayOfWeek
@@ -179,7 +181,6 @@ internal fun IntakeEditorScreen(
     onCourseKind: (CourseKind) -> Unit,
     onOpenCourseCalendar: (CourseCalendar) -> Unit,
     onCloseCourseCalendar: () -> Unit,
-    onCourseStart: (LocalDate) -> Unit,
     onCourseUntil: (LocalDate) -> Unit,
     onCourseLength: (String) -> Unit,
     onCourseLengthStep: (Int) -> Unit,
@@ -193,13 +194,17 @@ internal fun IntakeEditorScreen(
     notifications: NotificationSettings = NotificationSettings(intakes = true),
     notificationsEnabled: Boolean = true,
     onOpenNotificationSettings: () -> Unit = {},
+    startCalendarOpen: Boolean = false,
+    onOpenStartCalendar: () -> Unit = {},
+    onCloseStartCalendar: () -> Unit = {},
+    onStart: (LocalDate) -> Unit = {},
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     val scroll = rememberScrollState()
     val locked = draft.itemId != null
     val covered = timeOpenId != null || mealOpenId != null || askOpen ||
-        repeatSheet != null || courseSheet != null
+        repeatSheet != null || courseSheet != null || startCalendarOpen
     val sortedTimes = draft.times.sortedBy { it.time }
     Box(
         modifier = modifier
@@ -355,6 +360,18 @@ internal fun IntakeEditorScreen(
                                 .background(colors.line),
                         )
                         ValueRow(
+                            title = stringResource(Res.string.workout_start),
+                            value = startDateText(draft.start, today, language),
+                            subtitle = null,
+                            onClick = onOpenStartCalendar,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(colors.line),
+                        )
+                        ValueRow(
                             title = stringResource(Res.string.intake_how_long),
                             value = courseText(draft.end, today, language),
                             subtitle = courseDatesText(draft.start, draft.end, today, language),
@@ -488,12 +505,23 @@ internal fun IntakeEditorScreen(
                 onKind = onCourseKind,
                 onOpenCalendar = onOpenCourseCalendar,
                 onCloseCalendar = onCloseCourseCalendar,
-                onStart = onCourseStart,
                 onUntil = onCourseUntil,
                 onLength = onCourseLength,
                 onLengthStep = onCourseLengthStep,
                 onUnit = onCourseUnit,
                 onDone = onFinishCourse,
+            )
+        }
+        if (startCalendarOpen) {
+            val range = courseStartRange(today)
+            DateSheet(
+                today = today,
+                selected = draft.start,
+                marked = emptySet(),
+                onSelect = onStart,
+                onClose = onCloseStartCalendar,
+                firstDay = range.start,
+                lastDay = range.endInclusive,
             )
         }
         val openMeal = mealOpenId?.let { id -> draft.times.firstOrNull { it.id == id } }

@@ -939,6 +939,7 @@ class FoodState(
                 ageText = seed?.ageText ?: "",
                 heightText = seed?.heightText ?: "",
                 weightText = seed?.weightText ?: "",
+                bodyFatText = seed?.bodyFatText ?: "",
             ),
         )
         screen = FoodScreen.CALC

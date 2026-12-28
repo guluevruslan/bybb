@@ -29,7 +29,11 @@ class CalcEditing(ui: CalcUi? = null) {
 
     fun selectSource(source: CalcSource) {
         update { current ->
-            val formula = if (source == CalcSource.HAND && current.formula == Formula.KATCH) {
+            val formula = if (
+                source == CalcSource.HAND &&
+                current.formula == Formula.KATCH &&
+                parseCalcBodyFatTenths(current.bodyFatText) == null
+            ) {
                 Formula.MIFFLIN
             } else {
                 current.formula
@@ -46,16 +50,20 @@ class CalcEditing(ui: CalcUi? = null) {
         update { it.copy(ageText = cleanCalcInt(text)) }
     }
 
-    fun changeHeight(text: String) {
-        update { it.copy(heightText = cleanOwnInput(text)) }
+    fun changeHeight(text: String, language: String = "ru") {
+        update { it.copy(heightText = cleanOwnInput(text, language)) }
     }
 
-    fun changeWeight(text: String) {
-        update { it.copy(weightText = cleanOwnInput(text)) }
+    fun changeWeight(text: String, language: String = "ru") {
+        update { it.copy(weightText = cleanOwnInput(text, language)) }
     }
 
-    fun changeGoal(text: String) {
-        update { it.copy(goalWeightText = cleanOwnInput(text)) }
+    fun changeBodyFat(text: String, language: String = "ru") {
+        update { it.copy(bodyFatText = cleanOwnInput(text, language)) }
+    }
+
+    fun changeGoal(text: String, language: String = "ru") {
+        update { it.copy(goalWeightText = cleanOwnInput(text, language)) }
     }
 
     fun stepAge(direction: Int) {
@@ -74,6 +82,14 @@ class CalcEditing(ui: CalcUi? = null) {
         update {
             it.copy(
                 weightText = stepCalcWeightTenths(it.weightText, direction, language, unit),
+            )
+        }
+    }
+
+    fun stepBodyFat(direction: Int, language: String) {
+        update {
+            it.copy(
+                bodyFatText = stepCalcBodyFatTenths(it.bodyFatText, direction, language),
             )
         }
     }
