@@ -232,11 +232,9 @@ class FoodStatsScreenshotTest {
             offset = UtcOffset(seconds = 0),
         )
         HistoryScreen(
-            state = historyState(
-                history = listOf(workout),
-                month = YearMonth(2027, 1),
-                today = today,
-            ),
+            history = listOf(workout),
+            month = YearMonth(2027, 1),
+            today = today,
             backTitle = "Тренировки",
             onBack = {},
             onPrevious = {},

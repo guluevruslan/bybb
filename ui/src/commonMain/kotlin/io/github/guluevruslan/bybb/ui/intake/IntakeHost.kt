@@ -135,9 +135,10 @@ fun IntakeHost(
             if (start != null && end != null && start <= end) start to end else null
         }
     }
-    val finishedFlow: Flow<FinishedRecords?> = remember(source, finishedRange) {
+    val finishedNeeded = state.page == IntakePage.LIST || state.page is IntakePage.ITEM
+    val finishedFlow: Flow<FinishedRecords?> = remember(source, finishedRange, finishedNeeded) {
         val range = finishedRange
-        if (range == null) {
+        if (range == null || !finishedNeeded) {
             flowOf(null)
         } else {
             source.records(range.first, range.second).map { list: List<IntakeRecord> ->

@@ -19,8 +19,11 @@ import io.github.guluevruslan.bybb.core.food.dishWeightFits
 import io.github.guluevruslan.bybb.core.food.eaten as eatenOf
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -152,6 +155,7 @@ enum class Recalculate {
 
 class FoodRepository(
     database: BybbDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val newId: () -> String = { Uuid.random().toString() },
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val today: () -> LocalDate = {
@@ -174,6 +178,7 @@ class FoodRepository(
     val products: Flow<List<OwnProduct>> = foodDao.products()
         .map { rows -> rows.mapNotNull { it.toOwnProductOrNull() } }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     val dishes: Flow<List<Dish>> = dishInvalidations
         .map {
@@ -182,6 +187,7 @@ class FoodRepository(
             snapshot.dishes.mapNotNull { dish -> dish.toDishOrNull(byDish[dish.id].orEmpty()) }
         }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     /** Foods logged on [since] and later days, newest first, for frequent food. */
     fun history(since: LocalDate): Flow<List<UsedFood>> =
@@ -202,6 +208,7 @@ class FoodRepository(
                 }
             }
             .distinctUntilChanged()
+            .flowOn(dispatcher)
 
     fun day(day: LocalDate): Flow<FoodDay> {
         val epochDay = day.toEpochDays().toInt()
@@ -222,6 +229,7 @@ class FoodRepository(
                 )
             }
             .distinctUntilChanged()
+            .flowOn(dispatcher)
     }
 
     /** Per-day sums of the days in [from]..[to] that have entries or a saved snapshot. */
@@ -248,6 +256,7 @@ class FoodRepository(
                 }
             }
             .distinctUntilChanged()
+            .flowOn(dispatcher)
     }
 
     suspend fun previousDay(day: LocalDate): LocalDate? =

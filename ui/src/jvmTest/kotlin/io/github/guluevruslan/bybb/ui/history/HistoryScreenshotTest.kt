@@ -139,13 +139,11 @@ class HistoryScreenshotTest {
         selectedDay: LocalDate? = null,
     ) {
         HistoryScreen(
-            state = historyState(
-                history = history,
-                month = month,
-                today = today,
-                programs = programs,
-                selectedDay = selectedDay,
-            ),
+            history = history,
+            month = month,
+            today = today,
+            programs = programs,
+            selectedDay = selectedDay,
             backTitle = "Тренировки",
             onBack = {},
             onPrevious = {},

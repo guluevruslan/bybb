@@ -119,11 +119,9 @@ class IntakeCalendarScreenshotTest {
             )
         }
         HistoryScreen(
-            state = historyState(
-                history = emptyList(),
-                month = month,
-                today = today,
-            ),
+            history = emptyList(),
+            month = month,
+            today = today,
             backTitle = stringResource(Res.string.title_workouts),
             onBack = {},
             onPrevious = {},

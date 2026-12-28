@@ -58,6 +58,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.color.fill
+import io.github.guluevruslan.bybb.core.history.YearMonth
+import io.github.guluevruslan.bybb.data.HistoryWorkout
+import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.ui.components.CalendarHeader
 import io.github.guluevruslan.bybb.ui.components.Chevron
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
@@ -94,13 +97,17 @@ private fun ProgramColor.toColor(): Color = Color(0xFF000000L or rgb.toLong())
 
 @Composable
 fun HistoryScreen(
-    state: HistoryState,
+    history: List<HistoryWorkout>?,
+    month: YearMonth,
+    today: LocalDate,
     backTitle: String,
     onBack: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onWorkout: (String) -> Unit,
     modifier: Modifier = Modifier,
+    programs: List<Program> = emptyList(),
+    selectedDay: LocalDate? = null,
     onSelectDay: (LocalDate) -> Unit = {},
     onSkipProgram: (String, LocalDate) -> Unit = { _, _ -> },
     onRestoreProgram: (String, LocalDate) -> Unit = { _, _ -> },
@@ -111,6 +118,17 @@ fun HistoryScreen(
 ) {
     val colors = BybbTheme.colors
     val dark = colors == DarkBybbColors
+    val state = if (calendarKind == CalendarKind.WORKOUTS) {
+        historyState(
+            history = history,
+            month = month,
+            today = today,
+            programs = programs,
+            selectedDay = selectedDay,
+        )
+    } else {
+        null
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -217,7 +235,7 @@ private fun HistoryTitle() {
 
 @Composable
 private fun HistoryContent(
-    state: HistoryState,
+    state: HistoryState?,
     dark: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
@@ -263,6 +281,7 @@ private fun HistoryContent(
             CalendarKind.NUTRITION -> nutrition?.invoke()
             CalendarKind.INTAKES -> intakes?.invoke()
             CalendarKind.WORKOUTS -> {
+                if (state == null) return@Column
                 CalendarHeader(
                     title = state.title,
                     onPrevious = if (state.canPrevious) onPrevious else null,

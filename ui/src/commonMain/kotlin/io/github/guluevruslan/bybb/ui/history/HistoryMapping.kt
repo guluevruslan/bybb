@@ -1,7 +1,9 @@
 package io.github.guluevruslan.bybb.ui.history
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.history.MonthGrid
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.core.history.monthGrid
 import io.github.guluevruslan.bybb.core.schedule.plannedDays
@@ -99,14 +101,41 @@ private data class PlannedDay(
     val removed: Boolean = false,
 )
 
-@Composable
-fun historyState(
+private data class HistoryDayCalc(
+    val day: Int,
+    val date: LocalDate,
+    val segments: List<HistorySegment>,
+    val finished: List<HistoryWorkout>,
+    val planned: List<PlannedDay>,
+    val removed: List<PlannedDay>,
+    val selected: Boolean,
+    val isToday: Boolean,
+)
+
+private data class HistoryMonthCalc(
+    val grid: MonthGrid,
+    val monthWorkouts: List<HistoryWorkout>,
+    val finishedByDay: Map<Int, List<HistoryWorkout>>,
+    val plannedByDay: Map<Int, List<PlannedDay>>,
+    val removedByDay: Map<Int, List<PlannedDay>>,
+    val selected: LocalDate?,
+    val days: List<HistoryDayCalc>,
+    val rows: List<HistoryWorkout>,
+    val canPrevious: Boolean,
+    val canNext: Boolean,
+    val showEmptyAll: Boolean,
+    val showEmptyMonth: Boolean,
+    val showPlannedHint: Boolean,
+    val showExport: Boolean,
+)
+
+private fun historyMonthCalc(
     history: List<HistoryWorkout>?,
     month: YearMonth,
     today: LocalDate,
-    programs: List<Program> = emptyList(),
-    selectedDay: LocalDate? = null,
-): HistoryState {
+    programs: List<Program>,
+    selectedDay: LocalDate?,
+): HistoryMonthCalc {
     val loaded = history != null
     val workouts = history.orEmpty()
     val monthWorkouts = workouts.filter { YearMonth.of(it.date) == month }
@@ -154,6 +183,8 @@ fun historyState(
             )
         }
     }
+    val plannedDaysByDay = plannedByDay.mapValues { (_, entries) -> entries.sortedWith(plannedOrder) }
+    val removedDaysByDay = removedByDay.mapValues { (_, entries) -> entries.sortedWith(plannedOrder) }
     val currentMonth = YearMonth.of(today)
     val selected = when {
         selectedDay != null -> selectedDay.takeIf { YearMonth.of(it) == month }
@@ -163,8 +194,8 @@ fun historyState(
     val days = (1..grid.days).map { day ->
         val date = LocalDate(month.year, month.month, day)
         val finished = finishedByDay[day].orEmpty()
-        val planned = plannedByDay[day]?.sortedWith(plannedOrder).orEmpty()
-        val removed = removedByDay[day]?.sortedWith(plannedOrder).orEmpty()
+        val planned = plannedDaysByDay[day].orEmpty()
+        val removed = removedDaysByDay[day].orEmpty()
         val shownFinished = if (finished.size > MaxSegments) {
             finished.takeLast(MaxSegments)
         } else {
@@ -176,10 +207,65 @@ fun historyState(
         val plannedSegments = planned
             .take((MaxSegments - finishedSegments.size).coerceAtLeast(0))
             .map { entry -> HistorySegment(color = entry.color, planned = true, workoutId = null) }
-        val segments = finishedSegments + plannedSegments
-        val dateText = formatDate(date, today)
+        HistoryDayCalc(
+            day = day,
+            date = date,
+            segments = finishedSegments + plannedSegments,
+            finished = finished,
+            planned = planned,
+            removed = removed,
+            selected = date == selected,
+            isToday = date == today,
+        )
+    }
+    val rows = monthWorkouts.sortedByDescending { it.startedAt }
+    val latestMonth = workouts.firstOrNull()?.let { YearMonth.of(it.date) } ?: currentMonth
+    val earliestMonth = workouts.lastOrNull()?.let { YearMonth.of(it.date) } ?: currentMonth
+    val aheadLimit = if (programs.any { it.schedule != null }) {
+        plusMonths(currentMonth, 12)
+    } else {
+        currentMonth
+    }
+    val nextLimit = maxOf(latestMonth, aheadLimit)
+    val previousLimit = if (earliestMonth < currentMonth) earliestMonth else currentMonth
+    val future = month > currentMonth
+    return HistoryMonthCalc(
+        grid = grid,
+        monthWorkouts = monthWorkouts,
+        finishedByDay = finishedByDay,
+        plannedByDay = plannedDaysByDay,
+        removedByDay = removedDaysByDay,
+        selected = selected,
+        days = days,
+        rows = rows,
+        canPrevious = month > previousLimit,
+        canNext = month < nextLimit,
+        showEmptyAll = loaded && workouts.isEmpty() && !future,
+        showEmptyMonth = loaded && workouts.isNotEmpty() && monthWorkouts.isEmpty() && !future,
+        showPlannedHint = days.any { day -> day.segments.any { it.planned } },
+        showExport = workouts.isNotEmpty(),
+    )
+}
+
+@Composable
+fun historyState(
+    history: List<HistoryWorkout>?,
+    month: YearMonth,
+    today: LocalDate,
+    programs: List<Program> = emptyList(),
+    selectedDay: LocalDate? = null,
+): HistoryState {
+    val calc = remember(history, month, today, programs, selectedDay) {
+        historyMonthCalc(history, month, today, programs, selectedDay)
+    }
+    val days = calc.days.map { day ->
+        val dateText = formatDate(day.date, today)
+        val finished = day.finished
+        val planned = day.planned
+        val removed = day.removed
+        val segments = day.segments
         val description = when {
-            segments.isEmpty() && removed.isEmpty() -> day.toString()
+            segments.isEmpty() && removed.isEmpty() -> day.day.toString()
             else -> {
                 val base = when {
                     segments.isEmpty() -> dateText
@@ -218,16 +304,16 @@ fun historyState(
             }
         }
         HistoryDay(
-            day = day,
-            date = date,
+            day = day.day,
+            date = day.date,
             segments = segments,
             description = description,
-            selected = date == selected,
+            selected = day.selected,
             hasRemoved = removed.isNotEmpty(),
-            isToday = date == today,
+            isToday = day.isToday,
         )
     }
-    val rows = monthWorkouts.sortedByDescending { it.startedAt }.map { workout ->
+    val rows = calc.rows.map { workout ->
         HistoryRow(
             id = workout.id,
             name = workout.name,
@@ -236,10 +322,11 @@ fun historyState(
             color = workout.color,
         )
     }
+    val selected = calc.selected
     val card = if (selected != null) {
-        val finished = finishedByDay[selected.day].orEmpty()
-        val planned = plannedByDay[selected.day]?.sortedWith(plannedOrder).orEmpty()
-        val removed = removedByDay[selected.day]?.sortedWith(plannedOrder).orEmpty()
+        val finished = calc.finishedByDay[selected.day].orEmpty()
+        val planned = calc.plannedByDay[selected.day].orEmpty()
+        val removed = calc.removedByDay[selected.day].orEmpty()
         val cardRows = finished.map { workout ->
             HistoryCardRow(
                 workoutId = workout.id,
@@ -285,37 +372,31 @@ fun historyState(
     }
     val monthName = stringArrayResource(Res.array.months_nominative)[month.month - 1]
     val yearText = if (month.year != today.year) " ${month.year}" else ""
-    val countText = if (monthWorkouts.isNotEmpty()) {
-        pluralStringResource(Res.plurals.workouts_count, monthWorkouts.size, monthWorkouts.size)
+    val countText = if (calc.monthWorkouts.isNotEmpty()) {
+        pluralStringResource(
+            Res.plurals.workouts_count,
+            calc.monthWorkouts.size,
+            calc.monthWorkouts.size,
+        )
     } else {
         null
     }
-    val latestMonth = workouts.firstOrNull()?.let { YearMonth.of(it.date) } ?: currentMonth
-    val earliestMonth = workouts.lastOrNull()?.let { YearMonth.of(it.date) } ?: currentMonth
-    val aheadLimit = if (programs.any { it.schedule != null }) {
-        plusMonths(currentMonth, 12)
-    } else {
-        currentMonth
-    }
-    val nextLimit = maxOf(latestMonth, aheadLimit)
-    val previousLimit = if (earliestMonth < currentMonth) earliestMonth else currentMonth
-    val future = month > currentMonth
     return HistoryState(
         month = month,
         today = today,
         title = monthName + yearText,
         countText = countText,
-        canPrevious = month > previousLimit,
-        canNext = month < nextLimit,
-        leadingEmpty = grid.leadingEmpty,
+        canPrevious = calc.canPrevious,
+        canNext = calc.canNext,
+        leadingEmpty = calc.grid.leadingEmpty,
         days = days,
         rows = rows,
         selectedDay = selected,
         card = card,
-        showEmptyAll = loaded && workouts.isEmpty() && !future,
-        showEmptyMonth = loaded && workouts.isNotEmpty() && monthWorkouts.isEmpty() && !future,
-        showPlannedHint = days.any { day -> day.segments.any { it.planned } },
-        showExport = workouts.isNotEmpty(),
+        showEmptyAll = calc.showEmptyAll,
+        showEmptyMonth = calc.showEmptyMonth,
+        showPlannedHint = calc.showPlannedHint,
+        showExport = calc.showExport,
     )
 }
 

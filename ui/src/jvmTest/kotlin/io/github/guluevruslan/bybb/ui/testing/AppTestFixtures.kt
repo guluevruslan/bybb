@@ -206,7 +206,6 @@ internal fun openLogScene(
     workoutActions: FakeWorkoutActions,
     actions: FakeActions = FakeActions(MutableStateFlow(emptyList())),
     now: () -> Instant = { workoutNow },
-    onTimerGoal: () -> Unit = {},
     onKeepScreenOn: (Boolean) -> Unit = {},
     settings: Flow<AppSettings> = flowOf(AppSettings()),
 ): Pair<ImageComposeScene, Clock> {
@@ -224,7 +223,6 @@ internal fun openLogScene(
             today = today,
             dark = false,
             now = now,
-            onTimerGoal = onTimerGoal,
             onKeepScreenOn = onKeepScreenOn,
             finishedWorkout = workoutActions::finishedWorkout,
             bestBefore = workoutActions::bestBefore,

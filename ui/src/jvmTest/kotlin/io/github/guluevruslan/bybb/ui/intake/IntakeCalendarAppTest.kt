@@ -163,11 +163,9 @@ class IntakeCalendarAppTest {
                 val currentToday = todayState?.value ?: today
                 val controller = rememberCalendarKind(fake.kindSource) { messages += it }
                 HistoryScreen(
-                    state = historyState(
-                        history = emptyList(),
-                        month = YearMonth.of(currentToday),
-                        today = currentToday,
-                    ),
+                    history = emptyList(),
+                    month = YearMonth.of(currentToday),
+                    today = currentToday,
                     backTitle = "Тренировки",
                     onBack = {},
                     onPrevious = {},

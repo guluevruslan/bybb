@@ -161,11 +161,9 @@ class IntakeRemarksTest {
         val scene = testScene(width = 360, height = 800, density = Density(1f)) {
             BybbTheme(dark = false) {
                 HistoryScreen(
-                    state = historyState(
-                        history = emptyList(),
-                        month = YearMonth(2026, 12),
-                        today = today,
-                    ),
+                    history = emptyList(),
+                    month = YearMonth(2026, 12),
+                    today = today,
                     backTitle = "История",
                     onBack = {},
                     onPrevious = {},

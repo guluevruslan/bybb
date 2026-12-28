@@ -110,6 +110,18 @@ data class BestSetRow(
     @ColumnInfo(name = "meters") val meters: Int?,
 )
 
+data class LastResultRow(
+    @ColumnInfo(name = "exercise_id") val exerciseId: String,
+    @ColumnInfo(name = "started_at") val startedAt: Long,
+    @ColumnInfo(name = "offset_seconds") val offsetSeconds: Int,
+    @ColumnInfo(name = "set_id") val setId: String,
+    @ColumnInfo(name = "warm_up") val warmUp: Boolean,
+    @ColumnInfo(name = "weight_grams") val weightGrams: Int?,
+    @ColumnInfo(name = "reps") val reps: Int?,
+    @ColumnInfo(name = "seconds") val seconds: Int?,
+    @ColumnInfo(name = "meters") val meters: Int?,
+)
+
 @Dao
 interface WorkoutDao {
     @Insert
@@ -1030,6 +1042,40 @@ interface WorkoutDao {
             "ORDER BY w.started_at DESC LIMIT 1",
     )
     suspend fun previousWorkout(exerciseId: String, beforeWorkoutId: String): WorkoutEntity?
+
+    /**
+     * The sets of the last result of every exercise of the running workout:
+     * the latest finished workout before it that has a working set of the
+     * exercise, with all sets of the exercise in that workout. One query for
+     * the whole workout; the last workout is found once per exercise.
+     */
+    @Query(
+        "WITH last AS (" +
+            "SELECT DISTINCT ri.exercise_id AS exercise_id, (" +
+            "SELECT w2.id FROM workout w2 " +
+            "INNER JOIN workout_item wi2 ON wi2.workout_id = w2.id " +
+            "INNER JOIN workout_set ws2 ON ws2.workout_item_id = wi2.id " +
+            "WHERE w2.finished_at IS NOT NULL " +
+            "AND w2.started_at < r.started_at " +
+            "AND wi2.exercise_id = ri.exercise_id " +
+            "AND ws2.warm_up = 0 " +
+            "ORDER BY w2.started_at DESC LIMIT 1" +
+            ") AS workout_id " +
+            "FROM workout r " +
+            "INNER JOIN workout_item ri ON ri.workout_id = r.id " +
+            "WHERE r.finished_at IS NULL" +
+            ") " +
+            "SELECT wi.exercise_id AS exercise_id, w.started_at AS started_at, " +
+            "w.offset_seconds AS offset_seconds, ws.id AS set_id, ws.warm_up AS warm_up, " +
+            "ws.weight_grams AS weight_grams, ws.reps AS reps, ws.seconds AS seconds, " +
+            "ws.meters AS meters " +
+            "FROM last " +
+            "INNER JOIN workout w ON w.id = last.workout_id " +
+            "INNER JOIN workout_item wi ON wi.workout_id = w.id AND wi.exercise_id = last.exercise_id " +
+            "INNER JOIN workout_set ws ON ws.workout_item_id = wi.id " +
+            "ORDER BY wi.position, ws.position",
+    )
+    suspend fun lastResultRows(): List<LastResultRow>
 }
 
 private fun SetValues.weightGramsOf(kind: SetKind): Int? =

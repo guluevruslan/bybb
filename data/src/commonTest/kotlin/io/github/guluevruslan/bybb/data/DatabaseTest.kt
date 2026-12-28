@@ -348,6 +348,66 @@ class DatabaseTest {
     }
 
     @Test
+    fun lastResultRowsMatchPreviousWorkoutAndSetsForEachExercise() = databaseTest {
+        val db = open()
+        try {
+            val dao = db.workoutDao()
+            // Earlier finished workout with two exercises.
+            dao.insert(workout("w1", startedAt = 1_000, finishedAt = 1_500).copy(offsetSeconds = 3_600))
+            dao.insertItem(item("wi11", "w1", exerciseId = "e1", position = 0))
+            dao.insertSet(set("warm", "wi11", position = 0, weight = 40_000).copy(warmUp = true))
+            dao.insertSet(set("work", "wi11", position = 1, weight = 60_000))
+            dao.insertItem(item("wi12", "w1", exerciseId = "e2", position = 1))
+            dao.insertSet(set("work2", "wi12", position = 0, weight = 30_000))
+
+            // A later finished workout with only a warm-up set of e1: skipped for e1.
+            dao.insert(workout("w2", startedAt = 2_000, finishedAt = 2_500))
+            dao.insertItem(item("wi21", "w2", exerciseId = "e1"))
+            dao.insertSet(set("warm2", "wi21", weight = 35_000).copy(warmUp = true))
+
+            // A later finished workout for e2 becomes e2's last result.
+            dao.insert(workout("w3", startedAt = 3_000, finishedAt = 3_500).copy(offsetSeconds = 7_200))
+            dao.insertItem(item("wi31", "w3", exerciseId = "e2"))
+            dao.insertSet(set("work3", "wi31", weight = 32_500))
+
+            // A finished workout after the running one is ignored.
+            dao.insert(workout("w4", startedAt = 5_000, finishedAt = 5_500))
+            dao.insertItem(item("wi41", "w4", exerciseId = "e1"))
+            dao.insertSet(set("later", "wi41", weight = 70_000))
+
+            dao.insert(workout("run", startedAt = 4_000, finishedAt = null))
+            dao.insertItem(item("run1", "run", exerciseId = "e1", position = 0))
+            dao.insertItem(item("run2", "run", exerciseId = "e2", position = 1))
+            dao.insertItem(item("run3", "run", exerciseId = "e3", position = 2))
+
+            val rows = dao.lastResultRows()
+            assertEquals(setOf("e1", "e2"), rows.map { it.exerciseId }.toSet())
+            for (exerciseId in listOf("e1", "e2", "e3")) {
+                val previousWorkout = dao.previousWorkout(exerciseId, "run")
+                val previousSets = dao.previousSets(exerciseId, "run")
+                val group = rows.filter { it.exerciseId == exerciseId }
+                if (previousWorkout == null) {
+                    assertTrue(previousSets.isEmpty())
+                    assertTrue(group.isEmpty())
+                } else {
+                    assertEquals(previousWorkout.startedAt, group.first().startedAt)
+                    assertEquals(previousWorkout.offsetSeconds, group.first().offsetSeconds)
+                    assertEquals(previousSets.map { it.id }, group.map { it.setId })
+                    assertEquals(previousSets.map { it.warmUp }, group.map { it.warmUp })
+                    assertEquals(previousSets.map { it.weightGrams }, group.map { it.weightGrams })
+                    assertEquals(previousSets.map { it.reps }, group.map { it.reps })
+                    assertEquals(previousSets.map { it.seconds }, group.map { it.seconds })
+                    assertEquals(previousSets.map { it.meters }, group.map { it.meters })
+                }
+            }
+            assertEquals(listOf("warm", "work"), rows.filter { it.exerciseId == "e1" }.map { it.setId })
+            assertEquals(listOf("work3"), rows.filter { it.exerciseId == "e2" }.map { it.setId })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun insertingWorkoutWithExistingIdFailsAndKeepsSets() = runTest {
         val db = open()
         try {

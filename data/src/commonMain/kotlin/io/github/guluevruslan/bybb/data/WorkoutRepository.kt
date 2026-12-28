@@ -13,9 +13,12 @@ import io.github.guluevruslan.bybb.core.workout.bestSet
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -65,6 +68,7 @@ data class Workout(
 
 class WorkoutRepository(
     database: BybbDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val now: () -> Instant = { Clock.System.now() },
     private val offset: (Instant) -> UtcOffset = { instant ->
         TimeZone.currentSystemDefault().offsetAt(instant)
@@ -77,17 +81,23 @@ class WorkoutRepository(
     /**
      * The workout, its items and its sets are loaded by one joined SQL query,
      * which SQLite runs as one consistent snapshot, and Room re-runs it after
-     * any change of the three tables. Combining separate flows of the workout,
-     * items and sets could emit a short state where an item or its sets are
-     * still missing.
+     * any change of the three tables. The last results are read by one query
+     * inside the same mapping, so an emitted workout always has them for its
+     * items. Combining separate flows could emit a short state where an item
+     * or its sets are still missing.
      */
     val running: Flow<Workout?> = workoutDao.runningRows()
-        .map { rows -> toWorkout(rows) }
+        .map { rows ->
+            val last = if (rows.isEmpty()) emptyMap() else lastResultMap(workoutDao.lastResultRows())
+            toWorkout(rows, last)
+        }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     val exerciseNotes: Flow<Map<String, String>> = exerciseDao.allNotes()
         .map { rows -> rows.associate { it.exerciseId to it.note } }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     /**
      * A finished workout with its items and sets, or null when it does not
@@ -96,6 +106,7 @@ class WorkoutRepository(
     fun finishedWorkout(id: String): Flow<FinishedWorkout?> = workoutDao.finishedRows(id)
         .map { rows -> toFinishedWorkout(rows) }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     /**
      * All finished workouts, newest first, from a light query over the workout
@@ -117,6 +128,7 @@ class WorkoutRepository(
             }
         }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     /**
      * The best working value of each exercise of the workout in the finished
@@ -148,7 +160,7 @@ class WorkoutRepository(
             if (value != null) best[row.exerciseId] = value
         }
         best.toMap()
-    }.distinctUntilChanged()
+    }.distinctUntilChanged().flowOn(dispatcher)
 
     /**
      * The best working set of the exercise in every finished workout, oldest
@@ -187,7 +199,7 @@ class WorkoutRepository(
             result += BestSet(workoutId = workoutId, date = date, values = best)
         }
         result
-    }.distinctUntilChanged()
+    }.distinctUntilChanged().flowOn(dispatcher)
 
     suspend fun start(programId: String): String {
         val at = now()
@@ -363,7 +375,10 @@ class WorkoutRepository(
         }
     }
 
-    private suspend fun toWorkout(rows: List<RunningWorkoutRow>): Workout? {
+    private fun toWorkout(
+        rows: List<RunningWorkoutRow>,
+        lastResults: Map<String, LastResult>,
+    ): Workout? {
         val first = rows.firstOrNull() ?: return null
         val items = rows
             .filter { it.itemId != null }
@@ -387,14 +402,7 @@ class WorkoutRepository(
                             warmUp = row.warmUp ?: false,
                         )
                     }
-                val previous = workoutDao.previousWorkout(exerciseId, first.workoutId)
-                val last = previous?.let { workout ->
-                    val previousSets = workoutDao.previousSets(exerciseId, first.workoutId)
-                    LastResult(
-                        date = localDateOf(workout),
-                        sets = previousSets.map { it.toWorkoutSet() },
-                    )
-                }
+                val last = lastResults[exerciseId]
                 WorkoutItem(
                     id = itemId,
                     exerciseId = exerciseId,
@@ -486,8 +494,28 @@ class WorkoutRepository(
     }
 }
 
-private fun localDateOf(workout: WorkoutEntity): LocalDate {
-    val instant = Instant.fromEpochMilliseconds(workout.startedAt)
-    val offset = UtcOffset(seconds = workout.offsetSeconds)
+private fun lastResultMap(rows: List<LastResultRow>): Map<String, LastResult> =
+    rows.groupBy { it.exerciseId }.mapValues { (_, group) ->
+        val head = group.first()
+        LastResult(
+            date = localDateOf(head.startedAt, head.offsetSeconds),
+            sets = group.map { row ->
+                WorkoutSet(
+                    id = row.setId,
+                    values = SetValues(
+                        weightGrams = row.weightGrams,
+                        reps = row.reps,
+                        seconds = row.seconds,
+                        meters = row.meters,
+                    ),
+                    warmUp = row.warmUp,
+                )
+            },
+        )
+    }
+
+private fun localDateOf(startedAt: Long, offsetSeconds: Int): LocalDate {
+    val instant = Instant.fromEpochMilliseconds(startedAt)
+    val offset = UtcOffset(seconds = offsetSeconds)
     return instant.toLocalDateTime(offset.asTimeZone()).date
 }

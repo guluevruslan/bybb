@@ -3,8 +3,11 @@ package io.github.guluevruslan.bybb.data
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -12,6 +15,7 @@ import kotlinx.datetime.TimeZone
 
 class IntakeRepository(
     database: BybbDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val newId: () -> String = { Uuid.random().toString() },
     private val zone: () -> TimeZone = { TimeZone.currentSystemDefault() },
 ) {
@@ -26,6 +30,7 @@ class IntakeRepository(
     val items: Flow<List<IntakeItem>> = invalidations
         .map { intakeDao.snapshot().toIntakeItems() }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     /** Marked intakes of [from]..[to], both days inclusive. */
     fun records(from: LocalDate, to: LocalDate): Flow<List<IntakeRecord>> {
@@ -35,6 +40,7 @@ class IntakeRepository(
         return intakeDao.recordsBetween(fromDay, toDay)
             .map { rows -> rows.mapNotNull { it.toIntakeRecord() } }
             .distinctUntilChanged()
+            .flowOn(dispatcher)
     }
 
     suspend fun saveItem(item: IntakeItem): String {

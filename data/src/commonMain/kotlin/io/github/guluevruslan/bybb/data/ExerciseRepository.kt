@@ -7,8 +7,11 @@ import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 data class NewExercise(
@@ -22,6 +25,7 @@ data class NewExercise(
 
 class ExerciseRepository(
     database: BybbDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val newId: () -> String = { Uuid.random().toString() },
 ) {
     private val exerciseDao = database.exerciseDao()
@@ -29,6 +33,7 @@ class ExerciseRepository(
     val own: Flow<List<CatalogExercise>> = exerciseDao.all()
         .map { rows -> rows.map { it.toCatalogExercise() } }
         .distinctUntilChanged()
+        .flowOn(dispatcher)
 
     suspend fun create(new: NewExercise): String {
         val name = cleanName(new.name)

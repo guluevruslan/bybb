@@ -844,6 +844,77 @@ class WorkoutRepositoryTest {
     }
 
     @Test
+    fun firstEmissionAfterStartAndAfterAddingExerciseHoldsLastResults() = runTest {
+        val db = open()
+        val h = Harness(db)
+        val emissions = collect(h.repository)
+        try {
+            val dao = db.workoutDao()
+            val oldStart = h.now - 3_600.seconds
+            dao.insert(
+                WorkoutEntity(
+                    id = "old1",
+                    programId = null,
+                    name = "Old",
+                    color = 1,
+                    startedAt = oldStart.toEpochMilliseconds(),
+                    offsetSeconds = 10_800,
+                    finishedAt = (oldStart + 600.seconds).toEpochMilliseconds(),
+                ),
+            )
+            dao.insertItems(
+                listOf(
+                    WorkoutItemEntity(id = "oi1", workoutId = "old1", exerciseId = "e1", position = 0),
+                    WorkoutItemEntity(id = "oi2", workoutId = "old1", exerciseId = "e2", position = 1),
+                ),
+            )
+            dao.insertSets(
+                listOf(
+                    WorkoutSetEntity(
+                        id = "os1",
+                        workoutItemId = "oi1",
+                        position = 0,
+                        reps = 8,
+                        weightGrams = 60_000,
+                        loggedAt = 1_000,
+                    ),
+                    WorkoutSetEntity(
+                        id = "os2",
+                        workoutItemId = "oi2",
+                        position = 0,
+                        reps = 9,
+                        weightGrams = 70_000,
+                        loggedAt = 2_000,
+                    ),
+                ),
+            )
+            seedProgram(db, items = listOf(programItem("pi1", exerciseId = "e1", restSeconds = 60)))
+            assertNull(emissions.await { it == null })
+
+            val workoutId = h.repository.start("p1")
+            val started = assertNotNull(emissions.await { it?.id == workoutId })
+            val e1 = started.items.single()
+            assertEquals(listOf("os1"), e1.last?.sets?.map { it.id })
+
+            h.repository.changeItems(workoutId) { items ->
+                items + items.single().copy(id = "new", exerciseId = "e2")
+            }
+            val changed = assertNotNull(emissions.await { it?.items?.size == 2 })
+            assertEquals(
+                listOf("os1"),
+                changed.items.first { it.exerciseId == "e1" }.last?.sets?.map { it.id },
+            )
+            assertEquals(
+                listOf("os2"),
+                changed.items.first { it.exerciseId == "e2" }.last?.sets?.map { it.id },
+            )
+        } finally {
+            emissions.stop()
+            db.close()
+        }
+    }
+
+    @Test
     fun flowEmitsAfterEveryWriteWithoutLosingSets() = runTest {
         val db = open()
         val h = Harness(db)
