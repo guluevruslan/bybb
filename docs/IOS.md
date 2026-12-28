@@ -60,8 +60,39 @@ compares the two. The app makes the plan again at every start, after every chang
 - When the app is not opened and no button is tapped for a long time, the reminders end. With three supplement times a day
   that is after about two weeks.
 
+## Notifications in the app
+
+- Texts, buttons and the meaning of a tap are shared code (`ui/notification`), the writes of the buttons are in `ReminderStore`
+  in `data`; `ui/ios` only talks to the system.
+- iOS hides the text on a locked screen itself, unless the person chose to show previews always. In that case the names of
+  supplements are left out when the supplement does not allow to show them.
+- With the app lock on and previews always shown the program, the exercise and the set are left out too.
+- While the app is on screen it sounds the signals of a workout itself, also when notifications are off, as on Android. A
+  reminder is shown as a banner.
+- iOS plans to the second, so the switch "exact time" is not shown.
+
+## Lock and language
+
+- The lock uses the rules of `AppLock`; the choice is kept on the phone and never goes into a backup file.
+- When the app stops being in front, a plain view covers the content before the system takes its picture for the list of open
+  apps.
+- The language is kept where iOS keeps the choice made in the settings of the phone, so both places show the same.
+
+## Backup
+
+- The format and the repository are shared, so a file made on one system opens on the other.
+- The key comes from the password by PBKDF2 of CommonCrypto, called from Kotlin. AES-GCM is only in CryptoKit, which cannot be
+  called from Kotlin: `BackupCipher.swift` implements `IosCipher` and is given to the shared code at the start.
+- Unfinished backups are in their own temporary folder, which is emptied at every start.
+
 ## To check on a real iPhone
 
 - Which 64 notifications iOS keeps when more are added: sources disagree, so the app never adds more.
 - The sound of the rest signal with the silent switch on.
 - The time change and a change of the time zone with planned notifications.
+- A button of a notification while the app is closed: the mark is written and the notification goes away.
+- The question of Face ID after the start, after a return and after a cancelled question; the phone code instead of a face.
+- The picture in the list of open apps with the lock on.
+- The change of the language without a new start of the app.
+- A backup with a password made on Android opens on the iPhone and the other way round, also with a Cyrillic password.
+- The names of files and the windows for saving and opening them.
