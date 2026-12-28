@@ -30,10 +30,10 @@ private object BodySettingKeys {
 class BodyRepository(
     database: BybbDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val now: () -> Instant = { Clock.System.now() },
     private val today: () -> LocalDate = {
         Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
     },
-    private val now: () -> Instant = { Clock.System.now() },
 ) {
     private val bodyDao = database.bodyDao()
     private val settingDao = database.settingDao()
