@@ -21,6 +21,7 @@ data class FoodProductEntity(
     @ColumnInfo(name = "carbs_dg") val carbsDg: Int? = null,
     val archived: Boolean = false,
     val brand: String? = null,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long? = null,
 )
 
 /**
@@ -34,6 +35,7 @@ data class FoodDishEntity(
     @ColumnInfo(name = "total_weight_dg") val totalWeightDg: Int? = null,
     val servings: Int? = null,
     val archived: Boolean = false,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long? = null,
 )
 
 /**

@@ -19,6 +19,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 private object BodySettingKeys {
     const val SEX = "sex"
@@ -29,6 +30,7 @@ private object BodySettingKeys {
 class BodyRepository(
     database: BybbDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val now: () -> Instant = { Clock.System.now() },
     private val today: () -> LocalDate = {
         Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
     },
@@ -68,9 +70,10 @@ class BodyRepository(
         }
         require(day <= today) { "Day $day must not be after $today" }
         val epochDay = day.toEpochDays().toInt()
+        val updatedAt = now().toEpochMilliseconds()
         bodyDao.save(
             values.map { (metric, value) ->
-                BodyRecordEntity(metric = metric.name, day = epochDay, value = value)
+                BodyRecordEntity(metric = metric.name, day = epochDay, value = value, updatedAt = updatedAt)
             },
         )
     }

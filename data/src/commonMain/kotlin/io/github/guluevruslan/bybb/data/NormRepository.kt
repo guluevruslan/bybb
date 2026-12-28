@@ -15,6 +15,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 internal object FoodSettingKeys {
@@ -28,6 +29,7 @@ class NormRepository(
     private val today: () -> LocalDate = {
         Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
     },
+    private val now: () -> Instant = { Clock.System.now() },
     private val trainingDays: suspend () -> (LocalDate) -> Boolean = { { false } },
 ) {
     private val normDao = database.normDao()
@@ -103,6 +105,7 @@ class NormRepository(
             rest = days.isRestFlag(),
             priority = 0,
             position = 0,
+            updatedAt = now().toEpochMilliseconds(),
         )
         val dates = when (days) {
             is NormDays.Dates -> days.dates.sorted().map { date ->
@@ -134,6 +137,7 @@ class NormRepository(
             id = id,
             name = cleanName(list.name),
             position = 0,
+            updatedAt = now().toEpochMilliseconds(),
         )
         val items = list.meals.mapIndexed { index, name ->
             MealListItemEntity(
@@ -161,7 +165,7 @@ class NormRepository(
     }
 
     suspend fun setPlainMeals(meals: List<String>) {
-        normDao.savePlainMeals(cleanLines(meals))
+        normDao.savePlainMeals(cleanLines(meals), now().toEpochMilliseconds())
     }
 
     /**

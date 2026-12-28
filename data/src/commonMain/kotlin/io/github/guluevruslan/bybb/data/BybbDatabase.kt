@@ -71,4 +71,4 @@ expect object BybbDatabaseConstructor : RoomDatabaseConstructor<BybbDatabase> {
 fun RoomDatabase.Builder<BybbDatabase>.configured(): RoomDatabase.Builder<BybbDatabase> =
     setDriver(BundledSQLiteDriver())
         .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-        .addMigrations(Migration1To2)
+        .addMigrations(Migration1To2, Migration2To3)
