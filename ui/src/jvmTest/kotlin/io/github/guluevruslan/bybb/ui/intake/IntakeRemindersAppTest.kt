@@ -195,6 +195,28 @@ class IntakeRemindersAppTest {
             clickNode(scene.nodeByText(text))
         }
 
+        fun scrollToText(text: String) {
+            repeat(60) {
+                val node = scene.nodes().firstOrNull { it.text() == text }
+                if (node != null && node.boundsInRoot.bottom <= 1520f) {
+                    settle()
+                    return
+                }
+                scene.sendPointerEvent(
+                    eventType = PointerEventType.Scroll,
+                    position = Offset(195f, 600f),
+                    scrollDelta = Offset(0f, 10f),
+                )
+                clock.render(scene)
+            }
+            settle()
+        }
+
+        fun clickTextInPage(text: String) {
+            scrollToText(text)
+            clickText(text)
+        }
+
         fun clickRowPrefix(prefix: String) {
             clickNode(scene.nodeByClickableTextPrefix(prefix))
         }
@@ -695,9 +717,9 @@ class IntakeRemindersAppTest {
             assertEquals(15, h.state.intake.leadSheet?.minutes)
             assertEquals(false, h.state.intake.leadSheet?.own)
             assertTrue(h.scene.hasText("За сколько напомнить"))
-            assertTrue(h.scene.hasText("5 минут"))
-            assertTrue(h.scene.hasText("15 минут"))
-            assertTrue(h.scene.hasText("1 час"))
+            assertTrue(h.scene.hasText("5 мин"))
+            assertTrue(h.scene.hasText("15 мин"))
+            assertTrue(h.scene.hasText("1 ч"))
             assertTrue(h.scene.hasText("Своё время"))
 
             // Closing without Done changes nothing.
@@ -707,15 +729,15 @@ class IntakeRemindersAppTest {
             assertNull(h.state.intake.editor?.reminder?.beforeMinutes)
             assertTrue(h.scene.hasText("Пора принять В 09:00"))
 
-            h.clickText("Заранее")
-            h.clickText("15 минут")
+            h.clickTextInPage("Заранее")
+            h.clickText("15 мин")
             h.clickText("Готово")
             assertNull(h.state.intake.leadSheet)
             assertEquals(15, h.state.intake.editor?.reminder?.beforeMinutes)
-            assertTrue(h.scene.hasText("Заранее за 15 минут"))
+            assertTrue(h.scene.hasText("Заранее За 15 мин"))
             assertTrue(h.scene.hasText("Пора принять В 08:45"))
 
-            h.clickText("В момент приёма")
+            h.clickTextInPage("В момент приёма")
             assertNull(h.state.intake.editor?.reminder?.beforeMinutes)
             assertTrue(h.scene.hasText("Пора принять В 09:00"))
         } finally {
@@ -729,9 +751,9 @@ class IntakeRemindersAppTest {
         try {
             h.openEditor(draftWithTimes(listOf(LocalTime(9, 0)), beforeMinutes = 15))
             h.clickRowPrefix("Напоминания")
-            assertTrue(h.scene.hasText("Заранее за 15 минут"))
+            assertTrue(h.scene.hasText("Заранее За 15 мин"))
 
-            h.clickText("Заранее за 15 минут")
+            h.clickTextInPage("Заранее За 15 мин")
             assertNotNull(h.state.intake.leadSheet)
             h.clickText("Своё время")
             assertEquals(true, h.state.intake.leadSheet?.ownOpen)
@@ -748,22 +770,23 @@ class IntakeRemindersAppTest {
             assertNull(h.state.intake.leadSheet)
             assertEquals(15, h.state.intake.editor?.reminder?.beforeMinutes)
 
-            h.clickText("Заранее за 15 минут")
+            h.clickTextInPage("Заранее За 15 мин")
             h.clickText("Своё время")
             h.dragWheel("Часы", 1f)
             h.clickText("Готово")
             assertEquals(false, h.state.intake.leadSheet?.ownOpen)
             assertEquals(true, h.state.intake.leadSheet?.own)
             assertEquals(75, h.state.intake.leadSheet?.minutes)
+            assertTrue(h.scene.hasText("Своё время: 1 ч 15 мин"))
             h.clickText("Готово")
             assertNull(h.state.intake.leadSheet)
             assertEquals(75, h.state.intake.editor?.reminder?.beforeMinutes)
-            assertTrue(h.scene.hasText("Заранее за 1 час 15 минут"))
+            assertTrue(h.scene.hasText("Заранее За 1 ч 15 мин"))
             assertTrue(h.scene.hasText("Пора принять В 07:45"))
 
             // Closing the sheet after another chip changes nothing.
-            h.clickText("Заранее за 1 час 15 минут")
-            h.clickText("30 минут")
+            h.clickTextInPage("Заранее За 1 ч 15 мин")
+            h.clickText("30 мин")
             h.state.back()
             h.settle()
             assertNull(h.state.intake.leadSheet)

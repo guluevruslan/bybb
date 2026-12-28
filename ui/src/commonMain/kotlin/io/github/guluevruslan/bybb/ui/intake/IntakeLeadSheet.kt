@@ -12,22 +12,13 @@ import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
+import io.github.guluevruslan.bybb.ui.components.leadDurationText
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.how_long_before
-import io.github.guluevruslan.bybb.ui.generated.resources.notify_lead_hours
-import io.github.guluevruslan.bybb.ui.generated.resources.notify_lead_minutes
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_remind_own_time
+import io.github.guluevruslan.bybb.ui.generated.resources.notify_remind_own_time_value
 import io.github.guluevruslan.bybb.ui.generated.resources.time_sheet_done
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-
-@Composable
-private fun leadChipLabel(minutes: Int): String =
-    if (minutes % 60 == 0) {
-        pluralStringResource(Res.plurals.notify_lead_hours, minutes / 60, minutes / 60)
-    } else {
-        pluralStringResource(Res.plurals.notify_lead_minutes, minutes, minutes)
-    }
 
 /** The sheet of the lead time of a supplement reminder: preset chips, own time and Done. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -52,13 +43,20 @@ internal fun IntakeLeadSheet(
         ) {
             for (minutes in LEAD_PRESET_MINUTES) {
                 Chip(
-                    text = leadChipLabel(minutes),
+                    text = leadDurationText(minutes),
                     selected = !draft.own && draft.minutes == minutes,
                     onClick = { onMinutes(minutes) },
                 )
             }
             Chip(
-                text = stringResource(Res.string.notify_remind_own_time),
+                text = if (draft.own) {
+                    stringResource(
+                        Res.string.notify_remind_own_time_value,
+                        leadDurationText(draft.minutes),
+                    )
+                } else {
+                    stringResource(Res.string.notify_remind_own_time)
+                },
                 selected = draft.own,
                 onClick = onOpenOwn,
             )

@@ -85,7 +85,6 @@ internal fun ReminderLeadSheet(
         minutes = draft.ownLead,
         onDone = { minutes -> onDone(draft.withOwnLead(minutes)) },
         onClose = onClose,
-        maxMinutes = ScheduleDraft.MINUTES_IN_DAY - 1,
     )
 }
 

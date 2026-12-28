@@ -34,7 +34,7 @@ import io.github.guluevruslan.bybb.ui.components.RadioRow
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SwitchRow
 import io.github.guluevruslan.bybb.ui.components.TextAction
-import io.github.guluevruslan.bybb.ui.components.leadBeforeText
+import io.github.guluevruslan.bybb.ui.components.leadReminderText
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.how_long_before
 import io.github.guluevruslan.bybb.ui.generated.resources.log_done
@@ -161,35 +161,6 @@ fun IntakeRemindersScreen(
                             )
                         }
                     }
-                    if (reminder.on) {
-                        ReminderCard {
-                            Text(
-                                text = stringResource(Res.string.when_to_remind),
-                                modifier = Modifier.fillMaxWidth(),
-                                style = TextStyle(
-                                    fontFamily = typography.bodyFont,
-                                    fontWeight = FontWeight.W700,
-                                    fontSize = 20.sp,
-                                    lineHeight = 27.sp,
-                                ),
-                                color = colors.text,
-                            )
-                            RadioRow(
-                                title = stringResource(Res.string.notify_remind_at_intake),
-                                subtitle = null,
-                                selected = reminder.beforeMinutes == null,
-                                onClick = { onReminder(reminder.copy(beforeMinutes = null)) },
-                            )
-                            RadioRow(
-                                title = stringResource(Res.string.notify_remind_in_advance),
-                                subtitle = reminder.beforeMinutes?.let { leadBeforeText(it) },
-                                selected = reminder.beforeMinutes != null,
-                                onClick = onOpenLead,
-                                divider = false,
-                                chevron = true,
-                            )
-                        }
-                    }
                     ReminderCard {
                         SwitchRow(
                             title = stringResource(Res.string.notify_take),
@@ -210,6 +181,37 @@ fun IntakeRemindersScreen(
                                 includeAsSettings = true,
                                 settingsMode = notifications.mode,
                                 onMode = { mode -> onReminder(reminder.copy(mode = mode)) },
+                            )
+                        }
+                    }
+                    if (reminder.on) {
+                        ReminderCard {
+                            Text(
+                                text = stringResource(Res.string.when_to_remind),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp),
+                                style = TextStyle(
+                                    fontFamily = typography.bodyFont,
+                                    fontWeight = FontWeight.W700,
+                                    fontSize = 20.sp,
+                                    lineHeight = 27.sp,
+                                ),
+                                color = colors.text,
+                            )
+                            RadioRow(
+                                title = stringResource(Res.string.notify_remind_at_intake),
+                                subtitle = null,
+                                selected = reminder.beforeMinutes == null,
+                                onClick = { onReminder(reminder.copy(beforeMinutes = null)) },
+                            )
+                            RadioRow(
+                                title = stringResource(Res.string.notify_remind_in_advance),
+                                subtitle = reminder.beforeMinutes?.let { leadReminderText(it) },
+                                selected = reminder.beforeMinutes != null,
+                                onClick = onOpenLead,
+                                divider = false,
+                                chevron = true,
                             )
                         }
                     }
@@ -282,7 +284,6 @@ fun IntakeRemindersScreen(
                     minutes = leadSheet.minutes,
                     onDone = onLeadOwnMinutes,
                     onClose = onCloseLeadOwn,
-                    maxMinutes = LEAD_MINUTES_MAX,
                 )
             } else {
                 IntakeLeadSheet(

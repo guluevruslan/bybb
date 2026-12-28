@@ -477,7 +477,7 @@ class IntakeStateSaverTest {
             setOf(
                 "selectedDay", "sheet", "pages", "addQuery", "editor",
                 "editorTimeId", "editorTimeError", "editorMealId", "editorAsk",
-                "editorReminders", "editorStartCalendar", "repeatSheet", "courseSheet", "itemMonth",
+                "editorReminders", "editorStartCalendar", "repeatSheet", "courseSheet", "leadSheet", "itemMonth",
                 "itemAsk", "rootDay", "itemFromCalendar", "calendar",
             ),
             union,
