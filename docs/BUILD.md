@@ -74,8 +74,54 @@ The debug build gets version code `${{ github.run_number }}` and version name
 
 ### Notes
 
-- This key is only for test builds from CI. Google Play gets a different key
-  that is never shared with the workflow.
+- This key is only for test builds from CI. Google holds the app signing key
+  (Play App Signing); the release workflow has only the upload key, stored in
+  the `android-release` environment. The key and its password must never appear
+  in the repository or in the log.
 - If the test key is lost, create a new one and add the new secrets. One more
   clean install (uninstall the old app, which erases its data) will then be
   needed.
+
+## Release for Android
+
+A release is made from a git tag `android-MAJOR.MINOR.PATCH` whose commit is in
+`main`:
+
+```sh
+git tag android-1.0.0 <commit-on-main>
+git push origin android-1.0.0
+```
+
+Only the tag `android-MAJOR.MINOR.PATCH` starts the workflow `Release Android`:
+no leading zeros, `MAJOR` 1..2000, `MINOR` and `PATCH` 0..999. The tag must be
+on `main`. Pushing any other tag or a tag of another branch changes nothing or
+fails the job with a clear message.
+
+The version name comes from the tag. The version code is counted from the three
+numbers:
+
+```
+VERSION_CODE = MAJOR * 1000000 + MINOR * 1000 + PATCH
+```
+
+so `android-1.0.0` is version code `1000000` and `android-1.12.3` is `1012003`;
+a newer version always has a higher code.
+
+The job runs in the GitHub environment `android-release`, where the signing
+secrets are readable:
+
+- `UPLOAD_KEYSTORE_BASE64`: the upload key store (PKCS12) in base64.
+- `UPLOAD_KEYSTORE_PASSWORD`: the password of the store and of the key.
+- `UPLOAD_KEY_ALIAS`: the alias of the upload key.
+
+A missing secret fails the job at once and names only the missing secret. The
+key store is written to the runner's temporary folder, removed at the end of the
+run, and no secret value is printed. The workflow performs the same build, unit
+tests and lint as the normal build, then builds the signed release bundle and
+checks its signature. The certificate SHA-256, version name and version code
+are printed as a job notice.
+
+The artifact `android-release` holds `app-release.aab` (at
+`app/build/outputs/bundle/release/app-release.aab` in the build) and
+`mapping.txt`, and is kept for 90 days. The workflow does not upload to Google
+Play: releases there are uploaded by hand from this artifact.

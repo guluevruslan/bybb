@@ -8,6 +8,8 @@ plugins {
 val versionCodeFromEnv = providers.environmentVariable("VERSION_CODE")
     .orElse("1")
     .map { it.toInt() }
+val versionNameFromEnv = providers.environmentVariable("VERSION_NAME")
+    .orElse("1.0.0")
 val keystoreFile = providers.environmentVariable("KEYSTORE_FILE")
 val keystorePassword = providers.environmentVariable("KEYSTORE_PASSWORD")
 val keystoreKeyAlias = providers.environmentVariable("KEY_ALIAS")
@@ -31,7 +33,7 @@ android {
         minSdk = 29
         targetSdk = 36
         versionCode = versionCodeFromEnv.get()
-        versionName = "1.0"
+        versionName = versionNameFromEnv.get()
     }
 
     buildFeatures {
