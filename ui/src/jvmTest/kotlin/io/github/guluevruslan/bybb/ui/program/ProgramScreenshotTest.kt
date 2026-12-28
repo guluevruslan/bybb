@@ -7,28 +7,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.ui.components.MenuAction
 import io.github.guluevruslan.bybb.ui.components.MenuSheet
 import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
+import io.github.guluevruslan.bybb.ui.testing.TestScreen
+import io.github.guluevruslan.bybb.ui.testing.center
+import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.frame
-import io.github.guluevruslan.bybb.ui.testing.TestScreen
-import io.github.guluevruslan.bybb.ui.testing.click
+import io.github.guluevruslan.bybb.ui.testing.nodeByDescription
+import io.github.guluevruslan.bybb.ui.testing.nodeByText
+import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.testing.testScene
+import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
-import io.github.guluevruslan.bybb.ui.theme.LightBybbColors
-import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.Image
 import java.util.Locale
-import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -104,11 +106,6 @@ class ProgramScreenshotTest {
         scheduleText = "Tue, Sat at 19:00",
         items = items.take(4),
         start = ProgramStart.READY,
-    )
-
-    private val dimOverBackground: Int = blendOver(
-        fg = Color(0xFF17181A).copy(alpha = 0.6f),
-        bg = LightBybbColors.background,
     )
 
     @Composable
@@ -201,6 +198,68 @@ class ProgramScreenshotTest {
         val fired: MutableList<String>,
     ) {
         var frame: Long = FRAME_NANO
+
+        fun clickNode(node: SemanticsNode) {
+            val center = node.center()
+            scene.click(center.x, center.y) { it.frame(frame) }
+            repeat(2) {
+                frame += 50_000_000L
+                scene.frame(frame)
+            }
+        }
+
+        fun clickByText(text: String) {
+            clickNode(scene.nodeByText(text))
+        }
+
+        fun clickDescription(description: String) {
+            clickNode(scene.nodeByDescription(description))
+        }
+
+        fun clickScrolledText(text: String) {
+            clickNode(scrollToText(text))
+        }
+
+        fun clickDimmedArea() {
+            val scrim = scene.nodeByDescription("Закрыть")
+            val sheetTop = scrollableBounds().top
+            val center = scrim.center()
+            scene.click(center.x, sheetTop - 8f) { it.frame(frame) }
+            repeat(2) {
+                frame += 50_000_000L
+                scene.frame(frame)
+            }
+        }
+
+        private fun scrollToText(text: String): SemanticsNode {
+            repeat(200) {
+                val viewport = scrollableBounds()
+                val node = scene.nodes().firstOrNull {
+                    text in it.text() && it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f
+                }
+                if (node != null &&
+                    node.boundsInRoot.top >= viewport.top &&
+                    node.boundsInRoot.bottom <= viewport.bottom
+                ) {
+                    return node
+                }
+                val direction = if (node != null && node.boundsInRoot.top < viewport.top) -10f else 10f
+                val center = viewport.center
+                scene.sendPointerEvent(
+                    eventType = PointerEventType.Scroll,
+                    position = Offset(center.x, center.y),
+                    scrollDelta = Offset(0f, direction),
+                )
+                scene.frame(frame)
+            }
+            return scene.nodes().first { text in it.text() }
+        }
+
+        private fun scrollableBounds(): Rect =
+            scene.nodes().first {
+                SemanticsProperties.VerticalScrollAxisRange in it.config &&
+                    it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f
+            }.boundsInRoot
     }
 
     private fun screenScene(
@@ -260,43 +319,12 @@ class ProgramScreenshotTest {
         return TapScene(scene, fired)
     }
 
-    private fun TapScene.tap(x: Int, y: Int, expectedColor: Int, what: String) {
-        val image = scene.frame(frame)
-        assertPixel(image, x, y, expectedColor, what)
-        scene.click(x.toFloat(), y.toFloat()) { it.frame(frame) }
-        repeat(2) {
-            frame += 50_000_000L
-            scene.frame(frame)
-        }
-    }
-
-    private fun assertPixel(image: Image, x: Int, y: Int, expected: Int, what: String) {
-        val actual = Bitmap.makeFromImage(image).use { it.getColor(x, y) } and 0xFFFFFF
-        val want = expected and 0xFFFFFF
-        assertEquals(
-            want,
-            actual,
-            "$what: expected #${want.hex()} at ($x,$y) but found #${actual.hex()}",
-        )
-    }
-
-    private fun Int.hex(): String = toString(16).padStart(6, '0')
-
-    private fun blendOver(fg: Color, bg: Color): Int {
-        fun channel(f: Float, b: Float): Int =
-            (f * fg.alpha + b * (1f - fg.alpha)).times(255f).roundToInt().coerceIn(0, 255)
-        val r = channel(fg.red, bg.red)
-        val g = channel(fg.green, bg.green)
-        val b = channel(fg.blue, bg.blue)
-        return (r shl 16) or (g shl 8) or b
-    }
-
     @Test
     fun screenCallbacksFire() = withLocale(ru) {
         val menuFired = mutableListOf<String>()
         val menuScene = screenScene(ruState, menuFired)
         try {
-            menuScene.tap(377, 34, LightBybbColors.background.toArgb(), "Menu button")
+            menuScene.clickDescription("Меню")
         } finally {
             menuScene.scene.closeFrames()
         }
@@ -305,7 +333,7 @@ class ProgramScreenshotTest {
         val backFired = mutableListOf<String>()
         val backScene = screenScene(ruState, backFired)
         try {
-            backScene.tap(15, 34, LightBybbColors.background.toArgb(), "Back button")
+            backScene.clickByText("Тренировки")
         } finally {
             backScene.scene.closeFrames()
         }
@@ -314,7 +342,7 @@ class ProgramScreenshotTest {
         val editFired = mutableListOf<String>()
         val editScene = screenScene(ruState, editFired)
         try {
-            editScene.tap(300, 140, LightBybbColors.field.toArgb(), "Edit button")
+            editScene.clickByText("Изменить")
         } finally {
             editScene.scene.closeFrames()
         }
@@ -323,7 +351,7 @@ class ProgramScreenshotTest {
         val scheduleFired = mutableListOf<String>()
         val scheduleScene = screenScene(ruState, scheduleFired)
         try {
-            scheduleScene.tap(300, 220, LightBybbColors.field.toArgb(), "Schedule row")
+            scheduleScene.clickScrolledText("Расписание")
         } finally {
             scheduleScene.scene.closeFrames()
         }
@@ -332,7 +360,7 @@ class ProgramScreenshotTest {
         val itemFired = mutableListOf<String>()
         val itemScene = screenScene(ruState, itemFired)
         try {
-            itemScene.tap(82, 285, LightBybbColors.background.toArgb(), "First item row")
+            itemScene.clickScrolledText("Подтягивания")
         } finally {
             itemScene.scene.closeFrames()
         }
@@ -341,7 +369,7 @@ class ProgramScreenshotTest {
         val addFired = mutableListOf<String>()
         val addScene = screenScene(ruState, addFired)
         try {
-            addScene.tap(22, 650, LightBybbColors.field.toArgb(), "Add exercise action")
+            addScene.clickScrolledText("Упражнение или занятие")
         } finally {
             addScene.scene.closeFrames()
         }
@@ -350,7 +378,7 @@ class ProgramScreenshotTest {
         val startFired = mutableListOf<String>()
         val startScene = screenScene(ruState, startFired)
         try {
-            startScene.tap(60, 795, LightBybbColors.primaryFill.toArgb(), "Start button")
+            startScene.clickByText("Начать тренировку")
         } finally {
             startScene.scene.closeFrames()
         }
@@ -362,8 +390,7 @@ class ProgramScreenshotTest {
         val fired = mutableListOf<String>()
         val s = screenScene(ruState, fired, width = 844, height = 390)
         try {
-            s.scene.scrollDown(422f, 200f)
-            s.tap(200, 341, LightBybbColors.primaryFill.toArgb(), "Start button in landscape")
+            s.clickScrolledText("Начать тренировку")
         } finally {
             s.scene.closeFrames()
         }
@@ -375,7 +402,7 @@ class ProgramScreenshotTest {
         val actionFired = mutableListOf<String>()
         val actionScene = menuScene(asking = false, actionFired)
         try {
-            actionScene.tap(300, 738, LightBybbColors.sheet.toArgb(), "Menu action row")
+            actionScene.clickByText("Создать копию")
         } finally {
             actionScene.scene.closeFrames()
         }
@@ -384,7 +411,7 @@ class ProgramScreenshotTest {
         val dangerFired = mutableListOf<String>()
         val dangerScene = menuScene(asking = false, dangerFired)
         try {
-            dangerScene.tap(300, 793, LightBybbColors.sheet.toArgb(), "Danger row")
+            dangerScene.clickByText("Удалить программу")
         } finally {
             dangerScene.scene.closeFrames()
         }
@@ -396,7 +423,7 @@ class ProgramScreenshotTest {
         val confirmFired = mutableListOf<String>()
         val confirmScene = menuScene(asking = true, confirmFired)
         try {
-            confirmScene.tap(60, 728, LightBybbColors.destructiveFill.toArgb(), "Confirm button")
+            confirmScene.clickByText("Удалить")
         } finally {
             confirmScene.scene.closeFrames()
         }
@@ -405,7 +432,7 @@ class ProgramScreenshotTest {
         val keepFired = mutableListOf<String>()
         val keepScene = menuScene(asking = true, keepFired)
         try {
-            keepScene.tap(60, 792, LightBybbColors.field.toArgb(), "Keep button")
+            keepScene.clickByText("Оставить")
         } finally {
             keepScene.scene.closeFrames()
         }
@@ -414,22 +441,11 @@ class ProgramScreenshotTest {
         val dimFired = mutableListOf<String>()
         val dimScene = menuScene(asking = true, dimFired)
         try {
-            dimScene.tap(195, 100, dimOverBackground, "Dimmed area")
+            dimScene.clickDimmedArea()
         } finally {
             dimScene.scene.closeFrames()
         }
         assertTrue("close" in dimFired, "Dim did not close the menu: $dimFired")
         assertTrue("confirm" !in dimFired, "Confirm fired on dim: $dimFired")
-    }
-
-    private fun ImageComposeScene.scrollDown(x: Float, y: Float, times: Int = 150) {
-        repeat(times) {
-            sendPointerEvent(
-                eventType = PointerEventType.Scroll,
-                position = Offset(x, y),
-                scrollDelta = Offset(0f, 10f),
-            )
-            render(FRAME_NANO)
-        }
     }
 }

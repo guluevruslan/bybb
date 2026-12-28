@@ -4,6 +4,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
@@ -89,9 +90,53 @@ class ScheduleScreenTest {
             click(node.boundsInRoot.center)
         }
 
+        fun scrollToText(text: String): SemanticsNode {
+            repeat(120) {
+                val viewport = scene.nodes().firstOrNull {
+                    SemanticsProperties.VerticalScrollAxisRange in it.config &&
+                        it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f
+                }?.boundsInRoot
+                val node = nodeWithText(text)
+                if (node != null && viewport == null) return node
+                if (node != null && viewport != null &&
+                    node.boundsInRoot.height > 0f &&
+                    node.boundsInRoot.top >= viewport.top &&
+                    node.boundsInRoot.bottom <= viewport.bottom
+                ) {
+                    return node
+                }
+                if (viewport == null) {
+                    frame()
+                    return@repeat
+                }
+                val direction = if (node != null && node.boundsInRoot.top < viewport.top) -10f else 10f
+                scene.sendPointerEvent(
+                    eventType = PointerEventType.Scroll,
+                    position = viewport.center,
+                    scrollDelta = Offset(0f, direction),
+                )
+                frame()
+            }
+            return nodeWithText(text) ?: error("Text was not found: $text")
+        }
+
         fun clickDescription(description: String) {
             val node = nodeWithDescription(description) ?: error("Description was not found: $description")
             click(node.boundsInRoot.center)
+        }
+
+        fun tapOutsideSheet() {
+            val sheetTop = scene.nodes().first {
+                SemanticsProperties.VerticalScrollAxisRange in it.config &&
+                    it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f
+            }.boundsInRoot.top
+            val scrim = scene.nodes()
+                .filter {
+                    SemanticsActions.OnClick in it.config &&
+                        it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f
+                }
+                .maxBy { it.boundsInRoot.width * it.boundsInRoot.height }
+            click(Offset(scrim.boundsInRoot.center.x, sheetTop - 8f))
         }
 
         fun dragWheel(label: String, rows: Float) {
@@ -331,10 +376,11 @@ class ScheduleScreenTest {
             host.settle()
             assertEquals(ScheduleSheetState.time(DayOfWeek.SATURDAY), host.sheet.value)
             assertNotNull(host.nodeWithText("Time, Saturday"))
-            host.click(Offset(195f, 40f))
+            host.tapOutsideSheet()
             host.settle()
 
-            host.clickText("One time for all days")
+            val oneTime = host.scrollToText("One time for all days")
+            host.click(oneTime.boundsInRoot.center)
             host.settle()
             assertFalse(host.draft.value.perDay)
             assertFalse(host.draft.value.separateTimes)

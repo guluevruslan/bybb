@@ -263,8 +263,8 @@
     <string name="card_activities">Activities</string>
     <string name="card_added">Added</string>
     <string name="card_done">Done</string>
-    <string name="own_name_placeholder">For example, dumbbell row</string>
-    <string name="own_name_activity_placeholder">For example, stretching</string>
+    <string name="own_exercise_name">Exercise name</string>
+    <string name="own_activity_name">Activity name</string>
     <string name="own_similar_move">Similar movement for the picture</string>
     <string name="own_muscle_group">Muscle group</string>
     <string name="own_set_kind">What to log in a set</string>
