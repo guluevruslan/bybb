@@ -1,7 +1,6 @@
 package io.github.guluevruslan.bybb.ui.schedule
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,13 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -32,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -49,9 +43,11 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
-import io.github.guluevruslan.bybb.ui.components.ChoiceChip
+import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
+import io.github.guluevruslan.bybb.ui.components.RadioRow
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.SwitchRow
 import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.components.WeekdayRow
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -299,7 +295,7 @@ private fun RepeatRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         listOf(left, right).forEach { option ->
-            ChoiceChip(
+            Chip(
                 text = stringResource(option.label),
                 selected = selected == option.mode,
                 onClick = { onMode(option.mode) },
@@ -482,13 +478,12 @@ private fun MonthSection(
                     for (column in 0 until 7) {
                         val date = row * 7 + column + 1
                         if (date <= 31) {
-                            ChoiceChip(
+                            Chip(
                                 text = date.toString(),
                                 selected = date in draft.dates,
                                 onClick = { onDraft(draft.toggleDate(date)) },
                                 modifier = Modifier.weight(1f),
                                 minHeight = 40.dp,
-                                corner = 12.dp,
                                 horizontalPadding = 0.dp,
                             )
                         } else {
@@ -570,41 +565,46 @@ private fun ScheduleCard(
                 CardRow(row = row, onClick = { onSheet(row.sheet) })
             }
             CardLine()
-            ReminderSwitchRow(
-                label = stringResource(Res.string.reminder_row),
-                on = draft.reminder != ReminderChoice.OFF,
-                onToggle = { on ->
+            SwitchRow(
+                title = stringResource(Res.string.reminder_row),
+                checked = draft.reminder != ReminderChoice.OFF,
+                onCheckedChange = { on ->
                     when {
                         !on -> onDraft(draft.withReminder(ReminderChoice.OFF))
                         draft.timed -> onDraft(draft.withReminder(ReminderChoice.LEAD))
                         else -> onSheet(ScheduleSheetState(ScheduleSheet.AT))
                     }
                 },
+                minHeight = 58.dp,
             )
             when {
                 draft.reminder == ReminderChoice.OFF -> Unit
                 draft.timed -> {
                     CardLine()
-                    ReminderRadioRow(
-                        label = stringResource(Res.string.remind_before_start),
-                        value = if (draft.reminder == ReminderChoice.LEAD) {
+                    RadioRow(
+                        title = stringResource(Res.string.remind_before_start),
+                        subtitle = if (draft.reminder == ReminderChoice.LEAD) {
                             leadReminderText(draft.ownLead)
                         } else {
-                            ""
+                            null
                         },
                         selected = draft.reminder == ReminderChoice.LEAD,
                         onClick = { onSheet(ScheduleSheetState(ScheduleSheet.LEAD)) },
+                        divider = false,
+                        chevron = true,
                     )
                     CardLine()
-                    ReminderRadioRow(
-                        label = stringResource(Res.string.remind_at_time),
-                        value = if (draft.reminder == ReminderChoice.AT) {
+                    RadioRow(
+                        title = stringResource(Res.string.remind_at_time),
+                        subtitle = if (draft.reminder == ReminderChoice.AT) {
                             clockText(draft.ownTime)
                         } else {
-                            ""
+                            null
                         },
                         selected = draft.reminder == ReminderChoice.AT,
                         onClick = { onSheet(ScheduleSheetState(ScheduleSheet.AT)) },
+                        divider = false,
+                        chevron = true,
                     )
                 }
                 else -> {
@@ -691,111 +691,6 @@ private fun CardLine() {
             .height(1.dp)
             .background(BybbTheme.colors.line),
     )
-}
-
-@Composable
-private fun ReminderSwitchRow(
-    label: String,
-    on: Boolean,
-    onToggle: (Boolean) -> Unit,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 58.dp)
-            .toggleable(value = on, role = Role.Switch, onValueChange = onToggle)
-            .semantics(mergeDescendants = true) {}
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.weight(1f),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W600,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = colors.text,
-        )
-        Box(
-            modifier = Modifier
-                .width(52.dp)
-                .height(32.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (on) colors.primaryFill else colors.line)
-                .padding(4.dp),
-            contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(24.dp)
-                    .height(24.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White),
-            )
-        }
-    }
-}
-
-@Composable
-private fun ReminderRadioRow(
-    label: String,
-    value: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(22.dp)
-                .border(
-                    width = if (selected) 7.dp else 2.dp,
-                    color = if (selected) colors.primaryFill else colors.line,
-                    shape = CircleShape,
-                ),
-        )
-        AdaptiveLabelValue(
-            label = label,
-            value = value,
-            labelStyle = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W600,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            valueStyle = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W400,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            labelColor = colors.text,
-            valueColor = colors.secondaryText,
-            gap = 12.dp,
-            modifier = Modifier.weight(1f),
-        )
-        BybbIcon(
-            icon = BybbIconKind.NEXT,
-            contentDescription = null,
-            size = 20.dp,
-            color = colors.text,
-        )
-    }
 }
 
 @Composable

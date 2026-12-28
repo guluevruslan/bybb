@@ -36,7 +36,7 @@ import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.DateSheet
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
-import io.github.guluevruslan.bybb.ui.components.PillChip
+import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.SheetOptionCard
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
@@ -228,7 +228,7 @@ internal fun IntakeRepeatSheet(
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     for (unit in PeriodUnit.entries) {
-                                        PillChip(
+                                        Chip(
                                             text = breakUnitLabel(unit),
                                             selected = draft.breakUnit == unit,
                                             onClick = { onBreakUnit(unit) },
@@ -382,7 +382,7 @@ internal fun IntakeCourseSheet(
                                             verticalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
                                             for (unit in PeriodUnit.entries) {
-                                                PillChip(
+                                                Chip(
                                                     text = lengthUnitLabel(unit),
                                                     selected = draft.unit == unit,
                                                     onClick = { onUnit(unit) },

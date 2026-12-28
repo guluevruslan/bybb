@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,11 +24,17 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 
-/** A row with a radio circle, a title and an optional subtitle, ended by a divider. */
+/**
+ * A row with a radio circle, a title and an optional subtitle, with an optional
+ * [chevron] at the right. A divider is drawn under the row unless [divider] is
+ * false; set it to false on the last row of a group. [horizontalPadding] insets
+ * the content and the divider from the sides.
+ */
 @Composable
 internal fun RadioRow(
     title: String,
@@ -41,6 +45,8 @@ internal fun RadioRow(
     enabled: Boolean = true,
     color: Int? = null,
     divider: Boolean = true,
+    horizontalPadding: Dp = 0.dp,
+    chevron: Boolean = false,
 ) {
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
@@ -52,7 +58,7 @@ internal fun RadioRow(
                 .heightIn(min = 60.dp)
                 .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
                 .semantics { this.selected = selected }
-                .padding(vertical = 6.dp),
+                .padding(horizontal = horizontalPadding, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -103,70 +109,23 @@ internal fun RadioRow(
                         .background(accent),
                 )
             }
+            if (chevron) {
+                BybbIcon(
+                    icon = BybbIconKind.NEXT,
+                    contentDescription = null,
+                    size = 20.dp,
+                    color = colors.text,
+                )
+            }
         }
         if (divider) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = horizontalPadding)
                     .height(1.dp)
                     .background(colors.line),
             )
         }
-    }
-}
-
-/** A checkbox row with a square check mark; the whole row is one touch target. */
-@Composable
-internal fun CheckboxRow(
-    text: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .clip(RoundedCornerShape(7.dp))
-                .background(if (checked) colors.primaryFill else colors.field)
-                .then(
-                    if (checked) {
-                        Modifier
-                    } else {
-                        Modifier.border(1.5.dp, colors.secondaryText, RoundedCornerShape(7.dp))
-                    },
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (checked) {
-                BybbIcon(
-                    icon = BybbIconKind.CHECK,
-                    contentDescription = null,
-                    size = 18.dp,
-                    color = Color.White,
-                )
-            }
-        }
-        Text(
-            text = text,
-            modifier = Modifier.weight(1f),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W400,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = colors.text,
-        )
     }
 }

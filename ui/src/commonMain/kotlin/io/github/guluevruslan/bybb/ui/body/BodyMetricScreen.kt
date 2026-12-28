@@ -34,7 +34,7 @@ import io.github.guluevruslan.bybb.core.body.pairOf
 import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
-import io.github.guluevruslan.bybb.ui.components.ChoiceChip
+import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -208,12 +208,11 @@ fun BodyMetricScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         BodyPeriod.entries.forEach { entry ->
-                            ChoiceChip(
+                            Chip(
                                 text = periodLabel(entry),
                                 selected = entry == period,
                                 onClick = { onPeriod(entry) },
                                 minHeight = 44.dp,
-                                corner = 22.dp,
                                 horizontalPadding = 16.dp,
                             )
                         }

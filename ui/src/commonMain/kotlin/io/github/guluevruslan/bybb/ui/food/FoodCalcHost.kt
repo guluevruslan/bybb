@@ -41,11 +41,11 @@ import io.github.guluevruslan.bybb.core.food.Formula
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.ui.common.launchWrite
-import io.github.guluevruslan.bybb.ui.components.CheckboxRow
+import io.github.guluevruslan.bybb.ui.components.SwitchRow
 import io.github.guluevruslan.bybb.ui.components.InfoButton
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
-import io.github.guluevruslan.bybb.ui.components.PillChip
+import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.RadioRow
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
@@ -229,7 +229,7 @@ private fun FoodCalcScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         for (chip in view.sourceChips) {
-                            PillChip(
+                            Chip(
                                 text = chip.label,
                                 selected = chip.selected,
                                 onClick = { onSource(chip.value) },
@@ -279,7 +279,7 @@ private fun FoodCalcScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         for (chip in view.sexChips) {
-                            PillChip(
+                            Chip(
                                 text = chip.label,
                                 selected = chip.selected,
                                 onClick = { onSex(chip.value) },
@@ -301,8 +301,8 @@ private fun FoodCalcScreen(
                 }
                 CalcStepperRow(field = view.goal, onText = onGoalText, onStep = onGoalStep)
                 if (view.showUpdateParams) {
-                    CheckboxRow(
-                        text = view.updateParamsText,
+                    SwitchRow(
+                        title = view.updateParamsText,
                         checked = view.updateParams,
                         onCheckedChange = onUpdateParams,
                     )
@@ -322,7 +322,7 @@ private fun FoodCalcScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         for (chip in view.activityChips) {
-                            PillChip(
+                            Chip(
                                 text = chip.label,
                                 selected = chip.selected,
                                 onClick = { onActivity(chip.value) },
@@ -341,7 +341,7 @@ private fun FoodCalcScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         for (chip in view.tempoChips) {
-                            PillChip(
+                            Chip(
                                 text = chip.label,
                                 selected = chip.selected,
                                 onClick = { onTempo(chip.value) },
@@ -355,13 +355,14 @@ private fun FoodCalcScreen(
                 ) {
                     InfoHeading(view.formulaTitle, InfoTopic.FORMULA, onInfo)
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        for (row in view.formulaRows) {
+                        view.formulaRows.forEachIndexed { index, row ->
                             RadioRow(
                                 title = row.title,
                                 subtitle = row.subtitle,
                                 selected = row.selected,
                                 enabled = row.enabled,
                                 onClick = { if (row.enabled) onFormula(row.formula) },
+                                divider = index != view.formulaRows.lastIndex,
                             )
                         }
                     }

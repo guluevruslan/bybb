@@ -50,6 +50,7 @@ import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -1037,26 +1038,11 @@ private fun AddMealSheet(
             ) {
                 for (name in suggestions) {
                     val selected = draft.trim().equals(name, ignoreCase = true)
-                    Box(
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(if (selected) colors.text else colors.field)
-                            .clickable(role = Role.Button) { onDraft(name) }
-                            .padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = name,
-                            style = TextStyle(
-                                fontFamily = typography.bodyFont,
-                                fontWeight = FontWeight.W600,
-                                fontSize = 16.sp,
-                                lineHeight = 21.6.sp,
-                            ),
-                            color = if (selected) colors.background else colors.text,
-                        )
-                    }
+                    Chip(
+                        text = name,
+                        selected = selected,
+                        onClick = { onDraft(name) },
+                    )
                 }
             }
         }

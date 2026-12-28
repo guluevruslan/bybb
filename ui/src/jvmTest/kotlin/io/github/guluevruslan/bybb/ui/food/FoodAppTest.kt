@@ -191,16 +191,16 @@ class FoodAppTest {
 
     private fun Harness.toggleMeal(name: String) {
         val node = scene.nodes().firstOrNull {
-            it.role() == Role.Checkbox && it.text() == name
-        } ?: error("Meal checkbox '$name' was not found")
+            it.role() == Role.Switch && it.text() == name
+        } ?: error("Meal switch '$name' was not found")
         clickNode(node)
         clock.settle(scene)
     }
 
     private fun Harness.mealChecked(name: String): Boolean {
         val node = scene.nodes().firstOrNull {
-            it.role() == Role.Checkbox && it.text() == name
-        } ?: error("Meal checkbox '$name' was not found")
+            it.role() == Role.Switch && it.text() == name
+        } ?: error("Meal switch '$name' was not found")
         return node.config[SemanticsProperties.ToggleableState] == ToggleableState.On
     }
 
@@ -297,7 +297,7 @@ class FoodAppTest {
 
             // Drag the first row down by two rows with the handle on the left.
             val firstHandle = h.scene.nodeByDescription("Завтрак: место 1 из 6")
-            val row = h.scene.nodes().first { it.text() == "Завтрак" && it.role() == Role.Checkbox }
+            val row = h.scene.nodes().first { it.text() == "Завтрак" && it.role() == Role.Switch }
             assertTrue(
                 firstHandle.boundsInRoot.center.x < row.boundsInRoot.center.x,
                 "The handle is not on the left of the meal",

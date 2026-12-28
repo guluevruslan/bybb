@@ -38,17 +38,18 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.catalog.ActivityGroup
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.ExerciseTile
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SearchField
+import io.github.guluevruslan.bybb.ui.components.SegmentedSwitch
 import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.activity_group_calm
@@ -307,58 +308,17 @@ private fun SectionButtons(
     section: CatalogSection,
     onSection: (CatalogSection) -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        ToggleButton(
-            text = stringResource(Res.string.section_exercises),
-            selected = section == CatalogSection.EXERCISE,
-            onClick = { onSection(CatalogSection.EXERCISE) },
-            modifier = Modifier.weight(1f),
-        )
-        ToggleButton(
-            text = stringResource(Res.string.section_activities),
-            selected = section == CatalogSection.ACTIVITY,
-            onClick = { onSection(CatalogSection.ACTIVITY) },
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun ToggleButton(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Box(
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) colors.text else colors.field)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { this.selected = selected }
-            .padding(horizontal = 8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = if (selected) colors.background else colors.text,
-            textAlign = TextAlign.Center,
-        )
-    }
+    SegmentedSwitch(
+        options = listOf(
+            stringResource(Res.string.section_exercises),
+            stringResource(Res.string.section_activities),
+        ),
+        selectedIndex = if (section == CatalogSection.EXERCISE) 0 else 1,
+        onSelect = { index ->
+            onSection(if (index == 0) CatalogSection.EXERCISE else CatalogSection.ACTIVITY)
+        },
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
+    )
 }
 
 @Composable
@@ -380,38 +340,6 @@ private fun GroupChips(
                 onClick = { onGroup(entry) },
             )
         }
-    }
-}
-
-@Composable
-private fun Chip(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Box(
-        modifier = Modifier
-            .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(if (selected) colors.text else colors.field)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { this.selected = selected }
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W600,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = if (selected) colors.background else colors.text,
-            maxLines = 1,
-        )
     }
 }
 

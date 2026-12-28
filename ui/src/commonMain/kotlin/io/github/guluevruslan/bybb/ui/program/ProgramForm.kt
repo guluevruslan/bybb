@@ -87,7 +87,7 @@ import io.github.guluevruslan.bybb.ui.generated.resources.notify_open_settings
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_program_during
 import io.github.guluevruslan.bybb.ui.generated.resources.notify_workouts_off_note
 import io.github.guluevruslan.bybb.ui.generated.resources.program_name
-import io.github.guluevruslan.bybb.ui.settings.SwitchGraphic
+import io.github.guluevruslan.bybb.ui.components.SwitchGraphic
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
 import org.jetbrains.compose.resources.stringResource

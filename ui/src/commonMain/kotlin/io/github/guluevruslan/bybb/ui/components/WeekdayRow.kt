@@ -92,14 +92,14 @@ private fun WeekdayChipLine(
     ) {
         days.forEach { day ->
             val index = day.isoDayNumber - 1
-            ChoiceChip(
+            Chip(
                 text = shortNames[index],
                 selected = day in selected,
                 onClick = { onDay(day) },
                 modifier = Modifier.weight(1f),
                 horizontalPadding = 0.dp,
                 description = fullNames[index],
-                background = chipBackground,
+                unselectedColor = chipBackground,
             )
         }
     }

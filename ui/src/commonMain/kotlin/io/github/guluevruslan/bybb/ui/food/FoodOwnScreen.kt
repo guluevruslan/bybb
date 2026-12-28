@@ -1,7 +1,6 @@
 package io.github.guluevruslan.bybb.ui.food
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +22,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -45,7 +43,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -62,12 +59,12 @@ import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.BybbTextField
-import io.github.guluevruslan.bybb.ui.components.ChoiceChip
+import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.InfoButton
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
-import io.github.guluevruslan.bybb.ui.components.PillChip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
+import io.github.guluevruslan.bybb.ui.components.RadioRow
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SearchField
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
@@ -356,7 +353,7 @@ internal fun FoodProductScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         for (chip in view.sideChips) {
-                            PillChip(
+                            Chip(
                                 text = chip.label,
                                 selected = chip.selected,
                                 onClick = { onSide(chip.calories) },
@@ -616,12 +613,11 @@ private fun DishPartRow(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 for (chip in part.chips) {
-                    ChoiceChip(
+                    Chip(
                         text = chip.label,
                         selected = chip.selected,
                         onClick = { onPartUnit(part.index, chip.kind) },
                         minHeight = 48.dp,
-                        corner = 22.dp,
                         horizontalPadding = 16.dp,
                     )
                 }
@@ -1155,62 +1151,15 @@ internal fun RecalcSheetView(
             color = colors.secondaryText,
         )
         Column(modifier = Modifier.fillMaxWidth()) {
-            for (option in view.options) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 60.dp)
-                        .clickable(role = Role.RadioButton, onClick = { onSelect(option.choice) })
-                        .semantics { selected = option.selected }
-                        .padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    RadioDot(selected = option.selected)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = option.title,
-                            style = TextStyle(
-                                fontFamily = typography.bodyFont,
-                                fontWeight = FontWeight.W600,
-                                fontSize = 16.sp,
-                                lineHeight = 21.6.sp,
-                            ),
-                            color = colors.text,
-                        )
-                        Text(
-                            text = option.subtitle,
-                            style = TextStyle(
-                                fontFamily = typography.bodyFont,
-                                fontWeight = FontWeight.W400,
-                                fontSize = 14.sp,
-                                lineHeight = 19.sp,
-                            ),
-                            color = colors.secondaryText,
-                        )
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(colors.line),
+            view.options.forEachIndexed { index, option ->
+                RadioRow(
+                    title = option.title,
+                    subtitle = option.subtitle,
+                    selected = option.selected,
+                    onClick = { onSelect(option.choice) },
+                    divider = index != view.options.lastIndex,
                 )
             }
         }
     }
-}
-
-@Composable
-private fun RadioDot(selected: Boolean) {
-    val colors = BybbTheme.colors
-    Box(
-        modifier = Modifier
-            .size(22.dp)
-            .border(
-                width = if (selected) 7.dp else 2.dp,
-                color = if (selected) colors.primaryText else colors.secondaryText,
-                shape = CircleShape,
-            ),
-    )
 }

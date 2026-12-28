@@ -58,8 +58,8 @@ import io.github.guluevruslan.bybb.data.FoodDaySum
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.CardAction
 import io.github.guluevruslan.bybb.ui.components.MonthArrow
-import io.github.guluevruslan.bybb.ui.components.PillChip
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.SegmentedSwitch
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.food_stats_above
@@ -294,23 +294,16 @@ internal fun FoodStatsHost(
                     ),
                     color = colors.text,
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    PillChip(
-                        text = weekLabel,
-                        selected = stats.kind == PeriodKind.WEEK,
-                        onClick = { state.selectStatsKind(PeriodKind.WEEK, today) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    PillChip(
-                        text = monthLabel,
-                        selected = stats.kind == PeriodKind.MONTH,
-                        onClick = { state.selectStatsKind(PeriodKind.MONTH, today) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                SegmentedSwitch(
+                    options = listOf(weekLabel, monthLabel),
+                    selectedIndex = if (stats.kind == PeriodKind.WEEK) 0 else 1,
+                    onSelect = { index ->
+                        state.selectStatsKind(
+                            if (index == 0) PeriodKind.WEEK else PeriodKind.MONTH,
+                            today,
+                        )
+                    },
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,

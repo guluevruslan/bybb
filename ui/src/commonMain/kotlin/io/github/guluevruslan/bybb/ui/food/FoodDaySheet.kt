@@ -34,7 +34,7 @@ import io.github.guluevruslan.bybb.data.FoodDay
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.PillAddChip
-import io.github.guluevruslan.bybb.ui.components.PillChip
+import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.RadioRow
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
@@ -403,13 +403,14 @@ internal fun FoodDaySheet(
             )
         }
         Column(modifier = Modifier.fillMaxWidth()) {
-            for (row in view.normRows) {
+            view.normRows.forEachIndexed { index, row ->
                 RadioRow(
                     title = row.title,
                     subtitle = row.subtitle,
                     selected = row.selected,
                     color = row.color,
                     onClick = { if (enabled) onNorm(row) },
+                    divider = index != view.normRows.lastIndex,
                 )
             }
         }
@@ -429,7 +430,7 @@ internal fun FoodDaySheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 for (chip in view.mealChips) {
-                    PillChip(
+                    Chip(
                         text = chip.label,
                         selected = chip.selected,
                         onClick = { if (enabled) onMealList(chip.id) },

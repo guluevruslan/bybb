@@ -1,7 +1,6 @@
 package io.github.guluevruslan.bybb.ui.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,18 +9,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -37,6 +32,7 @@ import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.NumberRow
 import io.github.guluevruslan.bybb.ui.components.NumberTextField
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
+import io.github.guluevruslan.bybb.ui.components.RadioRow
 import io.github.guluevruslan.bybb.ui.components.RestTimerSwitchRow
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.components.WeightStepSection
@@ -127,18 +123,21 @@ fun SettingsExtendSheet(
         SheetTitle(stringResource(Res.string.settings_add_rest))
         Column(modifier = Modifier.fillMaxWidth()) {
             AppSettings.EXTEND_PRESETS.forEach { seconds ->
-                SettingsChoiceRow(
-                    label = secondsText(seconds),
+                RadioRow(
+                    title = secondsText(seconds),
+                    subtitle = null,
                     selected = draft.extendPreset == seconds,
                     onClick = { onDraft(draft.withExtendPreset(seconds)) },
                 )
             }
-            SettingsChoiceRow(
-                label = stringResource(Res.string.step_own),
+            RadioRow(
+                title = stringResource(Res.string.step_own),
+                subtitle = null,
                 selected = draft.extendPreset == null,
                 onClick = {
                     if (draft.extendPreset != null) onDraft(draft.withExtendOwn(""))
                 },
+                divider = false,
             )
         }
         if (draft.extendPreset == null) {
@@ -184,10 +183,12 @@ fun SettingsLockSheet(
         SheetTitle(stringResource(Res.string.settings_lock))
         Column(modifier = Modifier.fillMaxWidth()) {
             AppLockChoice.entries.forEach { option ->
-                SettingsChoiceRow(
-                    label = lockChoiceText(option),
+                RadioRow(
+                    title = lockChoiceText(option),
+                    subtitle = null,
                     selected = option == choice,
                     onClick = { onSelect(option) },
+                    divider = option != AppLockChoice.entries.last(),
                 )
             }
         }
@@ -223,61 +224,15 @@ fun SettingsChoiceSheet(
         SheetTitle(title)
         Column(modifier = Modifier.fillMaxWidth()) {
             options.forEachIndexed { index, label ->
-                SettingsChoiceRow(
-                    label = label,
+                RadioRow(
+                    title = label,
+                    subtitle = null,
                     selected = index == selectedIndex,
                     onClick = { onSelect(index) },
+                    divider = index != options.lastIndex,
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun SettingsChoiceRow(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-                .padding(vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(22.dp)
-                    .height(22.dp)
-                    .border(
-                        width = if (selected) 7.dp else 2.dp,
-                        color = if (selected) colors.primaryFill else colors.line,
-                        shape = CircleShape,
-                    ),
-            )
-            Text(
-                text = label,
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W600,
-                    fontSize = 16.sp,
-                    lineHeight = 21.6.sp,
-                ),
-                color = colors.text,
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(colors.line),
-        )
     }
 }
 
