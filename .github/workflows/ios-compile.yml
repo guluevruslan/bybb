@@ -51,10 +51,18 @@ jobs:
             :core:compileTestKotlinIosSimulatorArm64 \
             :data:compileTestKotlinIosSimulatorArm64 \
             --continue 2>&1 | tee ios.log
-          if grep -E 'compileKotlinIosArm64 SKIPPED' ios.log; then
-            echo "error: the iOS sources were not compiled" | tee -a ios.log
-            exit 1
-          fi
+          # A task that is off on this machine is skipped without an error: look at the results.
+          for module in core data ui; do
+            for target in iosArm64 iosSimulatorArm64; do
+              classes="$module/build/classes/kotlin/$target/main"
+              size="$(du -sk "$classes" 2>/dev/null | cut -f1 || true)"
+              if [ "${size:-0}" -lt 50 ]; then
+                echo "error: $module was not compiled for $target" | tee -a ios.log
+                exit 1
+              fi
+              echo "::notice title=$module $target::$size KB"
+            done
+          done
 
       - name: Report compiler errors
         if: failure()
