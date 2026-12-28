@@ -134,7 +134,9 @@ mailbox made by the user, never a personal one.
   radio marks, and the details open inside the card of the selected kind, as in the schedule of a norm (user, 26 December 2026).
 - The day lists the intakes by time, each time in its own card, so that it is clear what "Take all" marks; a round button marks one, "Take all" marks a whole time. A tap on the row opens dose, time and
   "Skip". Past days can be corrected.
-- My list: now, on a break, finished. The page of an item shows the course and a month.
+- My list: now, on a break, finished. The page of an item shows the course and a month. The list, the item page and the editor show the newest plan, the one saved last.
+- Changing the time of an intake that already has a mark today at another time starts the new plan tomorrow, so today keeps its old lines and no second line or reminder appears; otherwise the change starts today.
+- Finish ends the item today while a line of today is still unmarked, and tomorrow only when every line of today is marked; the marks of today stay as extra lines, and the last day shown names the day of the last mark.
 - The calendar has a third switch, Intakes. A day shows whether everything was taken, by colour and by a sign.
 
 **Reminders** (user, 26 December 2026). At the time of an intake a notification comes with "Taken", "In 30 minutes" and "Skip".
@@ -164,6 +166,7 @@ mailbox made by the user, never a personal one.
   reminder. It uses exact alarms, which the person allows in the phone settings. Without the permission reminders keep coming as
   ordinary ones and the switch says what is missing. Workout reminders stay ordinary.
 - A break is silent; a notification comes on the first day after it and on the last day of a course.
+- When the phone was off for more than 3 hours, one "Not marked today" / "Сегодня не отмечено" notification lists the intakes of today that became due while it was off and are still unmarked, opens the day of intakes and disappears when they are marked or the item is finished or deleted.
 
 **Notification settings** (user, 26 December 2026): the page Settings, App, Notifications groups all notifications, so that a person can switch off
 workouts and keep supplements. The groups are collapsible (user): a heading with a main switch and a state ("1 of 2 on"), inside a switch for each kind.
@@ -218,6 +221,8 @@ Decided by the user:
 - Every day keeps the norm that was valid on it. Changed numbers or days of a norm apply from today and never change the past.
 - **Training day** means a workout in the plan of this day or a recorded workout. A planned workout can be removed for one day
   (in the diary on the norm of the day, and in the workout calendar) and returned; the norm follows at once.
+- A day keeps the training state it had while it was today (user, 28 December 2026): the start day of the running workout
+  counts as a training day by its stored offset, and the state of the current day is remembered in the device settings.
 - **Totals** for a week or a month: average calories per day over finished days with records, a bar per day with its norm and
   the part over it, numbers of days within the norm (5% to either side), above and below it, average protein, fat and
   carbohydrates, and a list. A tap on a day shows its numbers and opens it. Without a norm the same screen has no norm lines.
@@ -270,6 +275,9 @@ Decided by the user:
   confirm. Without a norm: only the checklist of meals. Then the diary opens.
 - The name of a norm, meal list, product or dish is typed right in the heading of its screen.
 - The calculator takes its data from the future page with body parameters or by hand.
+- The calculator counts protein and fat from the goal weight when it is below the current weight, otherwise from the current
+  weight, and gives carbohydrates at least 25% of the target calories, reducing protein and fat together when needed
+  (user, 28 December 2026).
 - Meals: breakfast, lunch, dinner and snack by default; the user can make an own list, for example several lunches. The list
   too can be the same every day, weekly or free over a month. It is a list of meals, not a ready menu.
 - Names of the meals in an own list can be changed, and the order is changed by dragging.

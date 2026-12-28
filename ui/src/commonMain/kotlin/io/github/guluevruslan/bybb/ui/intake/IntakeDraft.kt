@@ -5,12 +5,14 @@ import io.github.guluevruslan.bybb.core.intake.DayPhase
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
 import io.github.guluevruslan.bybb.core.intake.IntakePlan
+import io.github.guluevruslan.bybb.core.intake.IntakeRecord
 import io.github.guluevruslan.bybb.core.intake.IntakeReminder
 import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.core.intake.lastDay
+import io.github.guluevruslan.bybb.core.intake.newPlanFrom
 import io.github.guluevruslan.bybb.core.intake.phaseOn
 import io.github.guluevruslan.bybb.core.intake.restart
 import io.github.guluevruslan.bybb.core.intake.withPlan
@@ -99,9 +101,9 @@ fun newIntakeDraft(
     return base.copy(initial = base)
 }
 
-/** The draft of a stored [item], taken from the plan of [today] or the first plan. */
+/** The draft of a stored [item], taken from its newest plan. */
 fun intakeDraftFromItem(item: IntakeItem, today: LocalDate, language: String): IntakeDraft {
-    val plan = item.planOn(today) ?: item.plans.first()
+    val plan = item.newestPlan
     val times = plan.times.mapIndexed { index, entry ->
         DraftTime(
             id = index + 1,
@@ -129,7 +131,7 @@ fun intakeDraftFromItem(item: IntakeItem, today: LocalDate, language: String): I
  */
 fun takeAgainDraft(item: IntakeItem, today: LocalDate, language: String): IntakeDraft {
     val base = intakeDraftFromItem(item, today, language)
-    val plan = item.planOn(today) ?: item.plans.last()
+    val plan = item.newestPlan
     val end = when (val current = plan.end) {
         is CourseEnd.Length -> current
         else -> CourseEnd.Never
@@ -264,12 +266,19 @@ private fun draftTimes(draft: IntakeDraft): List<IntakeTime> =
 
 /**
  * Builds the item to save. A new item has one plan from [IntakeDraft.start]. A stored
- * item keeps its past plans: its name changes in place, and a new plan from today (or
- * the day of a plan that has not begun yet) is written only when the times (dose or
- * relation to food), repeat, start or end changed. A finished or paused item restarts
- * from today.
+ * item keeps its past plans: its name changes in place, and a new plan is written only
+ * when the times (dose or relation to food), repeat, start or end changed compared with
+ * its newest plan. The new plan starts today, except when [todayRecords] has a record of
+ * the item on [today] at a time that is not planned any more (then tomorrow), when the
+ * item has not begun (then the start, not before today, and the new plan replaces the old
+ * one) or on a restart of a finished or paused item (then today).
  */
-fun toItem(draft: IntakeDraft, stored: IntakeItem?, today: LocalDate): IntakeItem {
+fun toItem(
+    draft: IntakeDraft,
+    stored: IntakeItem?,
+    today: LocalDate,
+    todayRecords: List<IntakeRecord> = emptyList(),
+): IntakeItem {
     val name = draft.name.trim()
     val times = draftTimes(draft)
     if (stored == null) {
@@ -288,7 +297,7 @@ fun toItem(draft: IntakeDraft, stored: IntakeItem?, today: LocalDate): IntakeIte
             reminder = draft.reminder,
         )
     }
-    val base = stored.planOn(today) ?: stored.plans.first()
+    val base = stored.newestPlan
     val scheduleChanged = times != base.times ||
         draft.repeat != base.repeat ||
         draft.start != base.start ||
@@ -296,7 +305,19 @@ fun toItem(draft: IntakeDraft, stored: IntakeItem?, today: LocalDate): IntakeIte
     if (!scheduleChanged && !draft.restartOnSave) {
         return stored.copy(name = name, reminder = draft.reminder)
     }
-    val from = if (base.from > today) base.from else today
+    val phase = stored.phaseOn(today)
+    val needsRestart = draft.restartOnSave ||
+        phase is DayPhase.Finished || phase is DayPhase.Paused
+    val notBegun = stored.plans.first().from > today && !needsRestart
+    val from = newPlanFrom(
+        today = today,
+        start = draft.start,
+        notBegun = notBegun,
+        restart = needsRestart,
+        itemId = stored.id,
+        times = times,
+        records = todayRecords,
+    )
     val plan = IntakePlan(
         from = from,
         start = draft.start,
@@ -304,10 +325,11 @@ fun toItem(draft: IntakeDraft, stored: IntakeItem?, today: LocalDate): IntakeIte
         end = draft.end,
         times = times,
     )
-    val phase = stored.phaseOn(today)
-    val needsRestart = draft.restartOnSave ||
-        phase is DayPhase.Finished || phase is DayPhase.Paused
-    val updated = if (needsRestart) stored.restart(plan) else stored.withPlan(plan)
+    val updated = when {
+        needsRestart -> stored.restart(plan)
+        notBegun -> stored.copy(plans = listOf(plan))
+        else -> stored.withPlan(plan)
+    }
     return updated.copy(name = name, reminder = draft.reminder)
 }
 

@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.data.golden
 
 import io.github.guluevruslan.bybb.data.BybbDatabase
+import io.github.guluevruslan.bybb.data.databaseTest
 import io.github.guluevruslan.bybb.data.backup.BackupFormat
 import io.github.guluevruslan.bybb.data.backup.BackupRepository
 import io.github.guluevruslan.bybb.data.backup.JcaBackupCrypto
@@ -13,16 +14,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.Dispatchers
 
 /**
  * Writes the golden files of versions 1 and 2. Runs only with the Gradle property
  * `-PwriteGolden=true`; in a normal build it does nothing. An existing file is never overwritten.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 class GoldenGeneratorTest {
     private val goldenRoot = File(
         System.getProperty("bybb.goldenDir") ?: "src/jvmTest/resources/golden",
@@ -30,22 +27,22 @@ class GoldenGeneratorTest {
     private val writeGolden = System.getProperty("bybb.writeGolden") == "true"
 
     @Test
-    fun generatesGoldenV1OnlyWithProperty() = runTest {
-        if (!writeGolden) return@runTest
+    fun generatesGoldenV1OnlyWithProperty() = databaseTest {
+        if (!writeGolden) return@databaseTest
         generate("v1", GoldenData::insertGolden)
     }
 
     @Test
-    fun generatesGoldenV2OnlyWithProperty() = runTest {
-        if (!writeGolden) return@runTest
+    fun generatesGoldenV2OnlyWithProperty() = databaseTest {
+        if (!writeGolden) return@databaseTest
         generate("v2", GoldenData::insertGoldenV2)
     }
 
-    private suspend fun TestScope.generate(
+    private suspend fun generate(
         version: String,
         populate: suspend (BybbDatabase) -> Unit,
     ) {
-        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val dispatcher = Dispatchers.IO
         val dir = File(goldenRoot, version)
         assertTrue(dir.exists() || dir.mkdirs(), "Cannot create ${dir.path}")
         val temp = Files.createTempDirectory("bybb-golden-gen").toFile()

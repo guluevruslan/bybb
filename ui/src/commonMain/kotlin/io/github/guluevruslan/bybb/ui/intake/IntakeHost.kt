@@ -16,6 +16,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeItem
 import io.github.guluevruslan.bybb.core.intake.IntakeMark
 import io.github.guluevruslan.bybb.core.intake.IntakeRecord
 import io.github.guluevruslan.bybb.core.intake.IntakeStatus
+import io.github.guluevruslan.bybb.core.intake.finishDay
 import io.github.guluevruslan.bybb.core.intake.finishOn
 import io.github.guluevruslan.bybb.core.intake.pauseFrom
 import io.github.guluevruslan.bybb.core.intake.phaseOn
@@ -35,11 +36,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
-import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.plus
 import org.jetbrains.compose.resources.stringResource
 
 /** The records of one day, kept together with the day they belong to. */
@@ -125,12 +124,9 @@ fun IntakeHost(
             var from: LocalDate? = null
             var to: LocalDate? = null
             for (item in finishedItems) {
-                val start = item.plans.first().start
                 val phase = item.phaseOn(today) as? DayPhase.Finished
-                val rawLast = phase?.last
-                    ?: item.finishedOn?.plus(DatePeriod(days = -1))
-                    ?: today
-                val last = if (rawLast < start) start else rawLast
+                    ?: continue
+                val (start, last) = finishedItemRange(item, phase, today)
                 from = if (from == null) start else minOf(from, start)
                 to = if (to == null) last else maxOf(to, last)
             }
@@ -325,7 +321,7 @@ fun IntakeHost(
         val draft = state.editor ?: return
         if (!draft.canSave) return
         val stored = draft.itemId?.let { id -> items.firstOrNull { it.id == id } }
-        val item = runCatching { toItem(draft, stored, today) }.getOrNull() ?: return
+        val item = runCatching { toItem(draft, stored, today, todayRecords) }.getOrNull() ?: return
         runWrite {
             source.saveItem(item)
             state.finishEditor()
@@ -341,8 +337,7 @@ fun IntakeHost(
     }
 
     fun confirmFinish(target: IntakeItem) {
-        val markedToday = todayRecords.any { record -> record.itemId == target.id }
-        val finishDay = if (markedToday) today.plus(DatePeriod(days = 1)) else today
+        val finishDay = target.finishDay(today, todayRecords)
         runWrite {
             source.saveItem(target.finishOn(finishDay))
             state.closeItemAsk()

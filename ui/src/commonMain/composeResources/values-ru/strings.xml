@@ -384,6 +384,7 @@
     <string name="notifications_body">Сигнал об окончании отдыха придёт, даже если экран выключен.</string>
     <string name="notifications_body_take">Напомним, когда пора принять.</string>
     <string name="notifications_body_schedule">Напомним о тренировке по расписанию.</string>
+    <string name="notifications_body_restore">Данные восстановлены. Напомним о приёме и тренировках.</string>
     <string name="notifications_enable">Включить</string>
     <string name="notifications_later">Не сейчас</string>
     <string name="edit_workout">Изменить тренировку</string>

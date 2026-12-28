@@ -2,6 +2,7 @@ package io.github.guluevruslan.bybb.core.intake
 
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
@@ -136,5 +137,120 @@ class IntakeEditTest {
         assertEquals(2, second.pauses.map { it.from }.distinct().size)
         assertEquals(DayPhase.Active, second.phaseOn(secondDay))
         assertEquals(DayPhase.Paused(LocalDate(2026, 1, 9)), second.phaseOn(LocalDate(2026, 1, 8)))
+    }
+
+    @Test
+    fun newPlanFromHandlesRestartFutureStartAndRecordsToday() {
+        val today = LocalDate(2026, 1, 10)
+        val tomorrow = LocalDate(2026, 1, 11)
+        val later = LocalDate(2026, 1, 20)
+        val earlier = LocalDate(2026, 1, 5)
+        val newTimes = listOf(IntakeTime(LocalTime(9, 0), 1000))
+        val oldRecord = IntakeRecord(
+            itemId = "a",
+            day = today,
+            time = LocalTime(8, 0),
+            status = IntakeStatus.TAKEN,
+            amountMilli = 1000,
+            takenAt = LocalDateTime(today, LocalTime(8, 5)),
+        )
+        val skippedRecord = oldRecord.copy(status = IntakeStatus.SKIPPED, takenAt = null)
+        val sameTimeRecord = oldRecord.copy(time = LocalTime(9, 0))
+
+        assertEquals(
+            today,
+            newPlanFrom(today, later, notBegun = true, restart = true, itemId = "a", times = newTimes),
+        )
+        assertEquals(
+            today,
+            newPlanFrom(today, earlier, notBegun = true, restart = false, itemId = "a", times = newTimes),
+        )
+        assertEquals(
+            later,
+            newPlanFrom(today, later, notBegun = true, restart = false, itemId = "a", times = newTimes),
+        )
+        assertEquals(
+            tomorrow,
+            newPlanFrom(today, earlier, notBegun = false, restart = false, itemId = "a", times = newTimes, records = listOf(oldRecord)),
+        )
+        assertEquals(
+            tomorrow,
+            newPlanFrom(today, earlier, notBegun = false, restart = false, itemId = "a", times = newTimes, records = listOf(skippedRecord)),
+        )
+        assertEquals(
+            today,
+            newPlanFrom(today, earlier, notBegun = false, restart = false, itemId = "a", times = newTimes, records = listOf(sameTimeRecord)),
+        )
+        assertEquals(
+            today,
+            newPlanFrom(today, earlier, notBegun = false, restart = false, itemId = "a", times = newTimes, records = listOf(oldRecord.copy(itemId = "b"))),
+        )
+        assertEquals(
+            today,
+            newPlanFrom(today, earlier, notBegun = false, restart = false, itemId = "a", times = newTimes, records = listOf(oldRecord.copy(day = tomorrow))),
+        )
+        assertEquals(
+            today,
+            newPlanFrom(today, earlier, notBegun = false, restart = false, itemId = "a", times = newTimes),
+        )
+    }
+
+    @Test
+    fun finishDayTodayWhenALineIsUnmarkedAndTomorrowWhenAllMarked() {
+        val today = LocalDate(2026, 1, 10)
+        val tomorrow = LocalDate(2026, 1, 11)
+        val one = item(listOf(plan(LocalDate(2026, 1, 1))))
+        val two = item(listOf(plan(LocalDate(2026, 1, 1), times = listOf(morning, evening))))
+        val takenMorning = IntakeRecord(
+            itemId = "a",
+            day = today,
+            time = LocalTime(8, 0),
+            status = IntakeStatus.TAKEN,
+            amountMilli = 1000,
+            takenAt = LocalDateTime(today, LocalTime(8, 5)),
+        )
+        val takenEvening = IntakeRecord(
+            itemId = "a",
+            day = today,
+            time = LocalTime(20, 0),
+            status = IntakeStatus.TAKEN,
+            amountMilli = 500,
+            takenAt = LocalDateTime(today, LocalTime(20, 5)),
+        )
+        val skippedEvening = takenEvening.copy(status = IntakeStatus.SKIPPED, takenAt = null)
+
+        assertEquals(today, one.finishDay(today, emptyList()))
+        assertEquals(tomorrow, one.finishDay(today, listOf(takenMorning)))
+        assertEquals(today, two.finishDay(today, emptyList()))
+        assertEquals(today, two.finishDay(today, listOf(takenMorning)))
+        assertEquals(tomorrow, two.finishDay(today, listOf(takenMorning, takenEvening)))
+        assertEquals(tomorrow, two.finishDay(today, listOf(takenMorning, skippedEvening)))
+        assertEquals(
+            today,
+            two.finishDay(today, listOf(takenMorning.copy(status = IntakeStatus.SKIPPED, takenAt = null))),
+        )
+    }
+
+    @Test
+    fun finishedLastDayNamesTodayWhenSomethingWasMarkedToday() {
+        val today = LocalDate(2026, 1, 10)
+        val base = item(listOf(plan(LocalDate(2026, 1, 1)))).finishOn(today)
+        val phase = base.phaseOn(today) as DayPhase.Finished
+        assertEquals(LocalDate(2026, 1, 9), base.finishedLastDay(phase, emptyList()))
+        val recordToday = IntakeRecord(
+            itemId = "a",
+            day = today,
+            time = LocalTime(8, 0),
+            status = IntakeStatus.TAKEN,
+            amountMilli = 1000,
+            takenAt = LocalDateTime(today, LocalTime(8, 5)),
+        )
+        val recordBefore = recordToday.copy(day = LocalDate(2026, 1, 8))
+        assertEquals(today, base.finishedLastDay(phase, listOf(recordToday, recordBefore)))
+        assertEquals(LocalDate(2026, 1, 9), base.finishedLastDay(phase, listOf(recordBefore)))
+        assertEquals(
+            LocalDate(2026, 1, 9),
+            base.finishedLastDay(phase, listOf(recordToday.copy(itemId = "b"))),
+        )
     }
 }

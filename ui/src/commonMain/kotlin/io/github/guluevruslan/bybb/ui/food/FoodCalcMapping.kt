@@ -711,11 +711,13 @@ fun calcView(
             )
         },
         guideText = if (ru) {
-            "Это ориентир, а не назначение врача. Во время беременности и до 18 лет " +
-                "норму лучше подобрать со специалистом."
+            "Белки и жиры считаются от веса: 1,8 и 0,9 г на кг, а при снижении от желаемого веса. " +
+                "Углеводы получают остаток калорий, не меньше 25%. Это ориентир, а не назначение врача. " +
+                "Во время беременности и до 18 лет норму лучше подобрать со специалистом."
         } else {
-            "This is a guide, not medical advice. During pregnancy and under 18, " +
-                "it is better to choose a norm with a specialist."
+            "Protein and fat are 1.8 and 0.9 g per kg of weight, or of the goal weight when losing weight. " +
+                "Carbs take the rest of the calories, at least 25%. This is a guide, not medical advice. " +
+                "During pregnancy and under 18, it is better to choose a norm with a specialist."
         },
         minorNote = if (result?.minor == true) {
             if (ru) {

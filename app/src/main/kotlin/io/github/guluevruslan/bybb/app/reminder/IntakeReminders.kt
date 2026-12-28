@@ -30,6 +30,7 @@ import kotlinx.datetime.toLocalDateTime
 class IntakeReminders(private val app: BybbApplication) {
     private val mutex = Mutex()
     private var known: List<IntakeItem>? = null
+    private var wasOn: Boolean = true
 
     suspend fun check() = guarded {
         checkLocked()
@@ -122,6 +123,7 @@ class IntakeReminders(private val app: BybbApplication) {
         val checkedAt = app.settings.intakeCheckedAt()
         val language = AppLanguage.localized(app).resources.configuration.locales[0].language
         val onScreen = IntakeNotifications.activeShownSlots(app)
+        val previousMissed = IntakeNotifications.activeMissed(app)
         val from = IntakeNotificationPlanner.recordsFrom(
             today = today,
             slots = onScreen.map { shown -> shown.slot },
@@ -162,6 +164,30 @@ class IntakeReminders(private val app: BybbApplication) {
             safely { IntakeNotifications.showSlot(app, notification, silent = false) }
         }
 
+        val dueShown = due.map { reminder ->
+            IntakeShownSlot(
+                slot = reminder.slot,
+                itemIds = reminder.lines.map { line -> line.item.id }.toSet(),
+            )
+        }
+        val missed = IntakeNotificationPlanner.missed(
+            items = items,
+            records = records,
+            settings = settings,
+            checkedAt = checkedAt,
+            now = now,
+            zone = zone,
+            known = known,
+            wasOn = wasOn,
+            shown = onScreen + dueShown,
+            previous = previousMissed,
+        )
+        if (missed != null) {
+            safely { IntakeNotifications.showMissed(app, missed) }
+        } else {
+            safely { IntakeNotifications.cancelMissed(app) }
+        }
+
         val course = IntakeNotificationPlanner.courseDue(
             items = items,
             known = known,
@@ -179,6 +205,7 @@ class IntakeReminders(private val app: BybbApplication) {
         app.settings.setIntakeSnoozes(keptSnoozes)
         app.settings.setIntakeCheckedAt(now)
         known = items
+        wasOn = settings.on
 
         val next = listOfNotNull(
             nextIntakeReminderAt(items, records, settings, keptSnoozes, now, zone),

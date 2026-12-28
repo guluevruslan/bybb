@@ -38,6 +38,7 @@ internal object SettingKeys {
     const val WEIGHT_UNIT = "weight_unit"
     const val CALENDAR_KIND = "calendar_kind"
     const val NOTIFICATION_PERMISSION_REQUESTED = "notification_permission_requested"
+    const val FOOD_TRAINING_DAY = "food_training_day"
 }
 
 class SettingRepository(database: BybbDatabase) {

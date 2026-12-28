@@ -143,7 +143,7 @@ fun FoodHost(
     val dishesLoaded = dishesState.loaded
     val trainingDaysState = collectLoaded<(LocalDate) -> Boolean>(
         initial = { _: LocalDate -> false },
-        effectKeys = listOf(source),
+        effectKeys = listOf(source, today),
         loadedKey = source,
         valueKey = source,
         onFailed = { onMessage(saveFailed) },

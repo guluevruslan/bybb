@@ -94,5 +94,59 @@ fun IntakeItem.resumeOn(day: LocalDate): IntakeItem {
 /** Finishes the item: [day] is the first day without intakes. */
 fun IntakeItem.finishOn(day: LocalDate): IntakeItem = copy(finishedOn = day)
 
+/**
+ * The first day without intakes when Finish is pressed on [today]: tomorrow when every
+ * line of [today] is marked (taken or skipped), today when a line is still unmarked or
+ * there is no line today, so nothing more is planned or rings today.
+ */
+fun IntakeItem.finishDay(today: LocalDate, records: List<IntakeRecord>): LocalDate {
+    val lines = intakeDay(listOf(this), records, today, today)
+    val allMarked = lines.isNotEmpty() &&
+        lines.all { it.mark == IntakeMark.TAKEN || it.mark == IntakeMark.SKIPPED }
+    return if (allMarked) today.plus(DatePeriod(days = 1)) else today
+}
+
+/**
+ * The last day with an intake of a finished item: [phase]'s last day, or the day of a
+ * later record before the finish when something was marked on the day of finishing.
+ */
+fun IntakeItem.finishedLastDay(phase: DayPhase.Finished, records: List<IntakeRecord>): LocalDate? {
+    val lastRecord = records
+        .filter { it.itemId == id && (finishedOn == null || it.day <= finishedOn) }
+        .maxOfOrNull { it.day }
+    val last = phase.last
+    return when {
+        last == null -> lastRecord
+        lastRecord == null -> last
+        else -> maxOf(last, lastRecord)
+    }
+}
+
+/**
+ * The day a new plan starts when an item is saved on [today].
+ *
+ * A restarted item starts today. An item that has not begun starts on [start], not
+ * before [today]. When a record of the item on [today] has a time that is not among the
+ * new [times], the plan starts tomorrow so today keeps its old plan; otherwise today.
+ */
+fun newPlanFrom(
+    today: LocalDate,
+    start: LocalDate,
+    notBegun: Boolean,
+    restart: Boolean,
+    itemId: String,
+    times: List<IntakeTime>,
+    records: List<IntakeRecord> = emptyList(),
+): LocalDate = when {
+    restart -> today
+    notBegun -> maxOf(today, start)
+    records.any { record ->
+        record.itemId == itemId &&
+            record.day == today &&
+            times.none { planned -> planned.time == record.time }
+    } -> today.plus(DatePeriod(days = 1))
+    else -> today
+}
+
 private fun IntakeItem.isPausedOn(day: LocalDate): Boolean =
     pauses.any { day >= it.from && (it.to == null || day <= it.to) }

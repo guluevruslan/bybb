@@ -13,4 +13,7 @@ enum class NotificationAsk {
 
     /** The person switched on notifications during a workout in a program. */
     DURING_WORKOUT,
+
+    /** A restore brought reminders that are on, but notifications are not allowed. */
+    RESTORE,
 }

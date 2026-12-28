@@ -330,7 +330,7 @@ class FoodCalcAppTest {
             h.waitForText("Вес и процент жира (25%) от 19 января")
             h.setField("Желаемый вес, число", "62")
             h.waitForText("1\u00A0419\u00A0ккал")
-            h.waitForText("Б\u00A0122  Ж\u00A061  У\u00A095")
+            h.waitForText("Б\u00A0111  Ж\u00A055  У\u00A0120")
             h.waitForText("Цель 62 кг примерно через 13 недель")
             h.waitForText("Покой 1\u00A0419\u00A0ккал · Поддержание 1\u00A0951\u00A0ккал")
             assertTrue(h.hasText("Взять эту норму"))
@@ -341,9 +341,9 @@ class FoodCalcAppTest {
             assertNull(state.calc.ui)
             assertTrue(food.calls.isEmpty())
             h.waitForDesc("Название нормы")
-            assertEquals("122", h.fieldText("Белки, число"))
-            assertEquals("61", h.fieldText("Жиры, число"))
-            assertEquals("95", h.fieldText("Углеводы, число"))
+            assertEquals("111", h.fieldText("Белки, число"))
+            assertEquals("55", h.fieldText("Жиры, число"))
+            assertEquals("120", h.fieldText("Углеводы, число"))
             val editor = assertNotNull(state.norm.editor)
             assertEquals(NormOrigin.SETUP, editor.origin)
             assertEquals(NormDays.EveryDay, editor.days)
@@ -355,11 +355,11 @@ class FoodCalcAppTest {
             h.waitUntil { state.screen == FoodScreen.SETUP_CHECK }
             val saved = food.normsFlow.value.single()
             assertEquals("Расчётная", saved.name)
-            assertEquals(Macros(122, 61, 95), saved.macros)
+            assertEquals(Macros(111, 55, 120), saved.macros)
             assertEquals(NormDays.EveryDay, saved.days)
             assertEquals("ml-new1", saved.mealListId)
             h.waitForText("Всё верно?")
-            h.waitForTextContaining("1\u00A0417\u00A0ккал, «Обычный», каждый день")
+            h.waitForTextContaining("1\u00A0419\u00A0ккал, «Обычный», каждый день")
             h.clickText("Подтвердить")
             h.waitUntil { state.screen == FoodScreen.DIARY && food.modeFlow.value == FoodMode.NORM }
             assertEquals("mode:NORM", food.calls.last())
@@ -384,14 +384,14 @@ class FoodCalcAppTest {
             h.waitUntil { state.screen == FoodScreen.NORM }
             assertNull(state.calc.ui)
             assertTrue(food.calls.isEmpty())
-            assertEquals("122", h.fieldText("Белки, число"))
-            assertEquals("61", h.fieldText("Жиры, число"))
-            assertEquals("95", h.fieldText("Углеводы, число"))
+            assertEquals("111", h.fieldText("Белки, число"))
+            assertEquals("55", h.fieldText("Жиры, число"))
+            assertEquals("120", h.fieldText("Углеводы, число"))
             assertEquals("n1", assertNotNull(state.norm.editor).editId)
 
             h.clickText("Сохранить")
             h.waitUntil { state.screen == FoodScreen.SETTINGS }
-            assertEquals("saveNorm:Обычная:122/61/95:EVERY_DAY", food.calls.single())
+            assertEquals("saveNorm:Обычная:111/55/120:EVERY_DAY", food.calls.single())
         } finally {
             h.close()
         }
@@ -438,9 +438,9 @@ class FoodCalcAppTest {
                 food.writes.single(),
             )
             h.waitForDesc("Название нормы")
-            assertEquals("124", h.fieldText("Белки, число"))
-            assertEquals("62", h.fieldText("Жиры, число"))
-            assertEquals("93", h.fieldText("Углеводы, число"))
+            assertEquals("111", h.fieldText("Белки, число"))
+            assertEquals("55", h.fieldText("Жиры, число"))
+            assertEquals("123", h.fieldText("Углеводы, число"))
         } finally {
             h.close()
         }
@@ -599,7 +599,7 @@ class FoodCalcAppTest {
             assertEquals(Formula.KATCH, assertNotNull(state.calc.ui).formula)
             h2.setField("Желаемый вес, число", "62")
             h2.waitForText("1\u00A0473\u00A0ккал")
-            h2.waitForText("Б\u00A0122  Ж\u00A061  У\u00A0108")
+            h2.waitForText("Б\u00A0111  Ж\u00A055  У\u00A0134")
         } finally {
             h2.close()
         }

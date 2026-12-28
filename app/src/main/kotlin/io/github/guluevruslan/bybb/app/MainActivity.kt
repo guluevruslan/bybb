@@ -45,6 +45,7 @@ import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.core.settings.duringWorkoutAllowed
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.signals
+import io.github.guluevruslan.bybb.data.trainingDaysRule
 import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.BybbApp
 import io.github.guluevruslan.bybb.ui.RepositoryBodyActions
@@ -53,7 +54,6 @@ import io.github.guluevruslan.bybb.ui.RepositorySettingActions
 import io.github.guluevruslan.bybb.ui.RepositoryWorkoutActions
 import io.github.guluevruslan.bybb.ui.food.CalendarKind
 import io.github.guluevruslan.bybb.ui.food.FoodSource
-import io.github.guluevruslan.bybb.ui.food.trainingDaysRule
 import io.github.guluevruslan.bybb.ui.intake.IntakeSource
 import io.github.guluevruslan.bybb.ui.rememberAppState
 import kotlin.time.Clock
@@ -195,8 +195,9 @@ class MainActivity : ComponentActivity() {
                     trainingDays = combine(
                         app.programs.programs,
                         app.workouts.history,
-                    ) { programList, history ->
-                        trainingDaysRule(app.todayDate(), programList, history)
+                        app.workouts.running,
+                    ) { programList, history, running ->
+                        trainingDaysRule(app.todayDate(), programList, history, running)
                     },
                     mode = app.norms.mode,
                     plainMeals = app.norms.plainMeals,
@@ -385,7 +386,12 @@ class MainActivity : ComponentActivity() {
         if (workout != null && workout.signals(Clock.System.now()).isNotEmpty()) {
             val intent = Intent(this, SignalService::class.java)
             if (duringWorkoutOn) {
-                ContextCompat.startForegroundService(this, intent)
+                try {
+                    ContextCompat.startForegroundService(this, intent)
+                } catch (_: IllegalStateException) {
+                    // The system does not count the app as visible yet; the next
+                    // change of the workout or the next onStart starts it again.
+                }
             } else {
                 intent.putExtra(SignalService.EXTRA_QUIET, true)
                 try {

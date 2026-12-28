@@ -158,12 +158,14 @@ class NormRepository(
 
     /**
      * Saves the norm that was valid on every day before today that has entries and no
-     * snapshot yet. Days without a norm are saved as "no norm". One transaction; calling
-     * it again changes nothing. Called at the start of the app; changes of norms, their
-     * days, a deletion and the mode freeze the past days themselves.
+     * snapshot yet, then remembers the training state of today, all in one transaction.
+     * A remembered day keeps the state it had while it was today; days without a norm
+     * are saved as "no norm". Calling it again changes nothing. Called at the start of
+     * the app and when the day changes; changes of norms, their days, a deletion and
+     * the mode freeze the past days themselves.
      */
     suspend fun freezePastDays() {
-        normDao.freezePastDays(
+        normDao.freezePastDaysAndRememberToday(
             todayEpoch = today().toEpochDays().toInt(),
             isTraining = trainingDays(),
         )

@@ -9,6 +9,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.Workout
@@ -224,6 +225,8 @@ class BackupAppTest {
         val state: AppState,
         val backup: FakeBackupActions = FakeBackupActions(),
         val workoutFlow: MutableStateFlow<Workout?> = MutableStateFlow(null),
+        val notifications: Flow<NotificationSettings> = MutableStateFlow(NotificationSettings()),
+        val notificationsEnabled: Boolean = false,
     ) {
         val clock = Clock()
         val todayState = mutableStateOf(today)
@@ -248,6 +251,8 @@ class BackupAppTest {
                 dark = false,
                 now = { nowInstant },
                 zone = TimeZone.UTC,
+                notifications = notifications,
+                notificationsEnabled = notificationsEnabled,
                 backupActions = backup,
             )
         }
@@ -1000,6 +1005,93 @@ class BackupAppTest {
             h.close()
         }
     }
+
+    @Test
+    fun restoreAsksToEnableNotificationsOnlyWhenRemindersAreOnAndNotAllowed(): Unit =
+        withLocale(ru) {
+            data class Case(
+                val name: String,
+                val notifications: NotificationSettings,
+                val enabled: Boolean,
+                val ask: Boolean,
+            )
+
+            val cases = listOf(
+                Case(
+                    name = "intake reminders on",
+                    notifications = NotificationSettings(intakes = true, takeOn = true),
+                    enabled = false,
+                    ask = true,
+                ),
+                Case(
+                    name = "workout reminders on",
+                    notifications = NotificationSettings(workouts = true, workoutReminders = true),
+                    enabled = false,
+                    ask = true,
+                ),
+                Case(
+                    name = "notifications allowed",
+                    notifications = NotificationSettings(intakes = true, takeOn = true),
+                    enabled = true,
+                    ask = false,
+                ),
+                Case(
+                    name = "reminders off",
+                    notifications = NotificationSettings(),
+                    enabled = false,
+                    ask = false,
+                ),
+            )
+            for (case in cases) {
+                val h = Harness(
+                    pageState(),
+                    notifications = MutableStateFlow(case.notifications),
+                    notificationsEnabled = case.enabled,
+                )
+                try {
+                    h.waitForContent()
+                    h.clock.settle(h.scene)
+                    h.backup.pickResult = BackupPickResult.Picked(
+                        h.backup.plainFile(BackupCounts(1, 0, 0, 0, 1), fileCreatedAt),
+                    )
+                    h.clickText("Восстановить из файла")
+                    h.waitUntil { h.state.backup.sheet == BackupSheet.PREVIEW }
+                    h.clock.settle(h.scene)
+                    h.clickText("Заменить")
+                    h.waitUntil { h.state.screen == AppScreen.Home }
+                    h.waitUntil { h.backup.discarded.size == 1 }
+                    if (case.ask) {
+                        h.waitUntil { h.state.notificationsSheet }
+                        h.clock.settle(h.scene)
+                        assertTrue(
+                            h.scene.nodes().any { it.text() == "Включить уведомления?" },
+                            case.name,
+                        )
+                        assertTrue(
+                            h.scene.nodes().any {
+                                it.text() ==
+                                    "Данные восстановлены. Напомним о приёме и тренировках."
+                            },
+                            case.name,
+                        )
+                        assertFalse(
+                            h.scene.nodes().any { it.text() == "Данные восстановлены" },
+                            case.name,
+                        )
+                    } else {
+                        h.clock.settle(h.scene)
+                        assertFalse(h.state.canGoBack, case.name)
+                        assertFalse(h.state.notificationsSheet, case.name)
+                        assertTrue(
+                            h.scene.nodes().any { it.text() == "Данные восстановлены" },
+                            case.name,
+                        )
+                    }
+                } finally {
+                    h.close()
+                }
+            }
+        }
 
     @Test
     fun orphanRestoreFailedShowsDamagedMessageAndStays() = withLocale(ru) {

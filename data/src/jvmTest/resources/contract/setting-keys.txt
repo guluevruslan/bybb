@@ -1,4 +1,5 @@
 device_setting|calendar_kind
+device_setting|food_training_day
 device_setting|intake_checked_at
 device_setting|intake_snoozes
 device_setting|notification_permission_requested

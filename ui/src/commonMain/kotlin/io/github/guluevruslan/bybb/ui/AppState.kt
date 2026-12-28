@@ -520,19 +520,22 @@ class AppState internal constructor(
         menu = ProgramMenu.NONE
     }
 
-    fun showNotifications(reason: NotificationAsk = NotificationAsk.WORKOUT) {
-        if (notificationsSheet) return
-        if (reason == NotificationAsk.WORKOUT && notificationsAnswered) return
+    /** Returns true when the question was opened by this call. */
+    fun showNotifications(reason: NotificationAsk = NotificationAsk.WORKOUT): Boolean {
+        if (notificationsSheet) return false
+        if (reason == NotificationAsk.WORKOUT && notificationsAnswered) return false
         val allowed = when (reason) {
             NotificationAsk.WORKOUT -> screen == AppScreen.Workout && menu == ProgramMenu.NONE
             NotificationAsk.INTAKE -> screen == AppScreen.Intakes
             NotificationAsk.PROGRAM -> screen == AppScreen.Schedule
             NotificationAsk.DURING_WORKOUT ->
                 screen == AppScreen.NewProgram || screen == AppScreen.EditProgram
+            NotificationAsk.RESTORE -> screen == AppScreen.Home
         }
-        if (!allowed) return
+        if (!allowed) return false
         notificationsReason = reason
         notificationsSheet = true
+        return true
     }
 
     /** Asks what to do when the program was already finished today. */

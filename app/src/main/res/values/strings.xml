@@ -55,6 +55,7 @@
     <string name="notification_intake_at_time">"At %1$s: "</string>
     <string name="notification_intake_at_time_tomorrow">"Tomorrow at %1$s: "</string>
     <string name="notification_intake_late">Not marked yet, planned for %1$s</string>
+    <string name="notification_intake_missed_title">Not marked today</string>
     <string name="notification_intake_taken">Taken</string>
     <string name="notification_intake_take_all">Take all</string>
     <string name="notification_intake_snooze">In 30 minutes</string>

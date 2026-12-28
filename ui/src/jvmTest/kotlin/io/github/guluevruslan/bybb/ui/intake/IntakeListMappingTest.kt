@@ -302,6 +302,128 @@ class IntakeListMappingTest {
     }
 
     @Test
+    fun finishedLastDayNamesTodayWhenSomethingWasMarkedToday() {
+        val finished = item(
+            plans = listOf(
+                plan(
+                    start = LocalDate(2026, 12, 1),
+                    times = listOf(
+                        IntakeTime(LocalTime(8, 0), 1000),
+                        IntakeTime(LocalTime(20, 0), 1000),
+                    ),
+                ),
+            ),
+            finishedOn = today,
+        )
+        val phase = finished.phaseOn(today)
+        assertTrue(phase is DayPhase.Finished)
+        val records = mutableListOf<IntakeRecord>()
+        for (dayNumber in 1..23) {
+            for (time in listOf(LocalTime(8, 0), LocalTime(20, 0))) {
+                records += IntakeRecord(
+                    itemId = "i1",
+                    day = LocalDate(2026, 12, dayNumber),
+                    time = time,
+                    status = IntakeStatus.TAKEN,
+                    amountMilli = 1000,
+                    takenAt = LocalDateTime(LocalDate(2026, 12, dayNumber), time),
+                )
+            }
+        }
+        records += IntakeRecord(
+            itemId = "i1",
+            day = today,
+            time = LocalTime(8, 0),
+            status = IntakeStatus.TAKEN,
+            amountMilli = 1000,
+            takenAt = LocalDateTime(today, LocalTime(8, 5)),
+        )
+        assertEquals(
+            "1-24 декабря, принято 47 из 47",
+            intakeFinishedLine(finished, phase, records, today, "ru"),
+        )
+        assertEquals(
+            "December 1-24, taken 47 of 47",
+            intakeFinishedLine(finished, phase, records, today, "en"),
+        )
+    }
+
+    @Test
+    fun finishedItemRangeIncludesTheFinishDayWhenNotAfterToday() {
+        val start = LocalDate(2026, 12, 1)
+
+        val finishedToday = item(
+            plans = listOf(plan(start = start)),
+            finishedOn = today,
+        )
+        assertEquals(
+            start to today,
+            finishedItemRange(finishedToday, finishedToday.phaseOn(today) as DayPhase.Finished, today),
+        )
+
+        val finishedYesterday = item(
+            plans = listOf(plan(start = start)),
+            finishedOn = LocalDate(2026, 12, 23),
+        )
+        assertEquals(
+            start to LocalDate(2026, 12, 23),
+            finishedItemRange(
+                finishedYesterday,
+                finishedYesterday.phaseOn(today) as DayPhase.Finished,
+                today,
+            ),
+        )
+
+        val finishedTomorrow = item(
+            plans = listOf(plan(start = start, end = CourseEnd.Length(20, PeriodUnit.DAY))),
+            finishedOn = LocalDate(2026, 12, 25),
+        )
+        assertEquals(
+            start to LocalDate(2026, 12, 20),
+            finishedItemRange(
+                finishedTomorrow,
+                finishedTomorrow.phaseOn(today) as DayPhase.Finished,
+                today,
+            ),
+        )
+
+        val endedByItself = item(
+            plans = listOf(
+                plan(
+                    start = start,
+                    end = CourseEnd.Length(14, PeriodUnit.DAY),
+                    times = listOf(
+                        IntakeTime(LocalTime(8, 0), 1000),
+                        IntakeTime(LocalTime(20, 0), 1000),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
+            start to LocalDate(2026, 12, 14),
+            finishedItemRange(
+                endedByItself,
+                endedByItself.phaseOn(today) as DayPhase.Finished,
+                today,
+            ),
+        )
+
+        val finishedBeforeStart = item(
+            plans = listOf(plan(start = LocalDate(2026, 12, 10))),
+            finishedOn = LocalDate(2026, 12, 5),
+        )
+        val startLater = LocalDate(2026, 12, 10)
+        assertEquals(
+            startLater to startLater,
+            finishedItemRange(
+                finishedBeforeStart,
+                finishedBeforeStart.phaseOn(today) as DayPhase.Finished,
+                today,
+            ),
+        )
+    }
+
+    @Test
     fun listSectionsAppearOnlyWhenNotEmpty() {
         val active = item(id = "a", name = "Омега-3")
         val onBreak = item(

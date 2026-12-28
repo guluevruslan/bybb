@@ -72,6 +72,13 @@ class Reminders(private val app: BybbApplication) {
                 } else if (snoozes.isNotEmpty()) {
                     app.settings.setWorkoutSnoozes(emptyList())
                 }
+                val shown = ReminderNotifications.activeShown(app)
+                val stale = ReminderPlanner.staleShownReminders(
+                    shown = shown,
+                    programs = programs,
+                    enabled = enabled,
+                )
+                for (programId in stale) safely { ReminderNotifications.cancel(app, programId) }
                 app.settings.setRemindersCheckedAt(now)
                 known = programs
                 val next = if (enabled) programs.nextReminderAt(now, zone) else null

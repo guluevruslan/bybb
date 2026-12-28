@@ -60,6 +60,7 @@ data class Workout(
     val items: List<WorkoutItem>,
     val lastLoggedItemId: String? = null,
     val notifyDuring: Boolean? = null,
+    val offset: UtcOffset = UtcOffset.ZERO,
 )
 
 class WorkoutRepository(
@@ -421,6 +422,7 @@ class WorkoutRepository(
             items = items,
             lastLoggedItemId = lastLoggedItemId,
             notifyDuring = first.notifyDuring,
+            offset = UtcOffset(seconds = first.offsetSeconds),
         )
     }
 

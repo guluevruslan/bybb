@@ -120,4 +120,7 @@ data class IntakeItem(
 
     /** The last plan with [IntakePlan.from] not after [day], or null before the first plan. */
     fun planOn(day: LocalDate): IntakePlan? = plans.lastOrNull { it.from <= day }
+
+    /** The newest plan, what the person saved last; it may begin after today. */
+    val newestPlan: IntakePlan get() = plans.last()
 }
