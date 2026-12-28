@@ -34,8 +34,11 @@ import io.github.guluevruslan.bybb.ui.testing.nodeByText
 import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.text
+import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import io.github.guluevruslan.bybb.ui.theme.LightBybbColors
+import androidx.compose.ui.text.font.FontWeight
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -1065,8 +1068,21 @@ class FoodAddAppTest {
             )
             h.clickClickableContaining("Кетчуп Heinz")
             h.waitForDesc("Количество")
-            // The amount sheet title reads the same string.
+            // The amount sheet title reads the same string and shows the brand thinner.
             h.waitForText("Кетчуп Heinz")
+            h.waitUntil {
+                h.scene.nodes().count { node ->
+                    visible(node) &&
+                        node.config.valueOrNull(SemanticsProperties.Text)?.any { annotated ->
+                            annotated.text == "Кетчуп Heinz" &&
+                                annotated.spanStyles.any { span ->
+                                    annotated.text.substring(span.start, span.end) == "Heinz" &&
+                                        span.item.color == LightBybbColors.secondaryText &&
+                                        span.item.fontWeight == FontWeight.W400
+                                }
+                        } == true
+                } >= 1
+            }
         } finally {
             h.close()
         }

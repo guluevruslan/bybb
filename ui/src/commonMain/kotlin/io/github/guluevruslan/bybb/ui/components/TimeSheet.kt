@@ -1,20 +1,18 @@
 package io.github.guluevruslan.bybb.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,10 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -44,7 +40,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.duration_seconds_short
 import io.github.guluevruslan.bybb.ui.generated.resources.hours_label
 import io.github.guluevruslan.bybb.ui.generated.resources.minutes_wheel_label
 import io.github.guluevruslan.bybb.ui.generated.resources.seconds_wheel_label
-import io.github.guluevruslan.bybb.ui.generated.resources.time_sheet_cancel
 import io.github.guluevruslan.bybb.ui.generated.resources.time_sheet_done
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import org.jetbrains.compose.resources.StringResource
@@ -170,33 +165,21 @@ fun TimeSheet(
                     textAlign = TextAlign.Center,
                 )
             }
-            SheetButtons(
-                onCancel = onCancel,
-                onDone = { if (canDone) onDone(chosenFirst, chosenSecond) },
-                doneEnabled = canDone,
-            )
-            if (onClear != null) {
-                ClearButton(text = clearText, onClick = onClear)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PrimaryButton(
+                    text = stringResource(Res.string.time_sheet_done),
+                    onClick = { if (canDone) onDone(chosenFirst, chosenSecond) },
+                    enabled = canDone,
+                )
+                if (onClear != null) {
+                    SecondaryButton(text = clearText, onClick = onClear)
+                }
             }
         }
     }
-}
-
-@Composable
-internal fun SheetTitle(title: String) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Text(
-        text = title,
-        modifier = Modifier.fillMaxWidth(),
-        style = TextStyle(
-            fontFamily = typography.bodyFont,
-            fontWeight = FontWeight.W700,
-            fontSize = 20.sp,
-            lineHeight = 27.sp,
-        ),
-        color = colors.text,
-    )
 }
 
 @Composable
@@ -282,92 +265,3 @@ private fun SeparatorBox(text: String, style: TextStyle) {
     }
 }
 
-@Composable
-private fun SheetButtons(
-    onCancel: () -> Unit,
-    onDone: () -> Unit,
-    doneEnabled: Boolean = true,
-) {
-    val colors = BybbTheme.colors
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        SheetButton(
-            text = stringResource(Res.string.time_sheet_cancel),
-            background = colors.field,
-            textColor = colors.text,
-            onClick = onCancel,
-            modifier = Modifier.weight(1f),
-        )
-        SheetButton(
-            text = stringResource(Res.string.time_sheet_done),
-            background = if (doneEnabled) colors.primaryFill else colors.field,
-            textColor = if (doneEnabled) MaterialTheme.colorScheme.onPrimary else colors.secondaryText,
-            onClick = onDone,
-            enabled = doneEnabled,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun SheetButton(
-    text: String,
-    background: Color,
-    textColor: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    val typography = BybbTheme.typography
-    Box(
-        modifier = modifier
-            .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(background)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = textColor,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-private fun ClearButton(
-    text: String,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W600,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = colors.secondaryText,
-            textAlign = TextAlign.Center,
-        )
-    }
-}

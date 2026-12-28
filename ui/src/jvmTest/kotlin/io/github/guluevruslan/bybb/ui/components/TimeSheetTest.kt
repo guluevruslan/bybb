@@ -29,6 +29,7 @@ import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TimeSheetTest {
@@ -198,14 +199,13 @@ class TimeSheetTest {
     }
 
     @Test
-    fun cancelButtonAndDimmedAreaCallCancel() = withLocale(english) {
+    fun oneMainButtonAndDimmedAreaClosesWithoutResult() = withLocale(english) {
         val controller = Controller(initialFirst = 7, initialSecond = 5)
         try {
-            controller.clickText("Cancel")
-            assertEquals(1, controller.cancels)
-            assertTrue(controller.done.isEmpty(), "Done fired on cancel")
+            assertNotNull(controller.nodeWithText("Done"))
+            assertNull(controller.nodeWithText("Cancel"))
             controller.click(Offset(195f, 40f))
-            assertEquals(2, controller.cancels)
+            assertEquals(1, controller.cancels)
             assertTrue(controller.done.isEmpty(), "Done fired on the dimmed area")
         } finally {
             controller.close()

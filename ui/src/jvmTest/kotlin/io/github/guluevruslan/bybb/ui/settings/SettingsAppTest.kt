@@ -701,7 +701,7 @@ class SettingsAppTest {
             h.clickDescription("Отдых 1:20, изменить")
             h.settle()
             assertTrue(h.state.settingsDraft.wheel)
-            h.clickText("Отмена")
+            h.clickNodeAt(195f, 40f)
             h.settle()
             assertFalse(h.state.settingsDraft.wheel)
             assertEquals(SettingsSheet.REST, h.state.settingsDraft.sheet)

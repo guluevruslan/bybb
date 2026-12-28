@@ -44,6 +44,7 @@ import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SecondaryButton
+import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.delete_confirm
 import io.github.guluevruslan.bybb.ui.generated.resources.edit
@@ -715,16 +716,7 @@ internal fun IntakeItemAskSheet(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 20.dp),
         spacing = 12.dp,
     ) {
-        Text(
-            text = title,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 20.sp,
-                lineHeight = 27.sp,
-            ),
-            color = colors.text,
-        )
+        SheetTitle(title)
         if (note != null) {
             Text(
                 text = note,
@@ -737,22 +729,27 @@ internal fun IntakeItemAskSheet(
                 color = colors.secondaryText,
             )
         }
-        PrimaryButton(
-            text = confirm,
-            onClick = when (ask) {
-                IntakeItemAsk.FINISH -> onConfirmFinish
-                IntakeItemAsk.DELETE -> onConfirmDelete
-            },
-            enabled = !saving,
-            background = colors.destructiveFill,
-            textColor = Color.White,
+        Column(
             modifier = Modifier.fillMaxWidth(),
-        )
-        SecondaryButton(
-            text = cancel,
-            onClick = onClose,
-            enabled = !saving,
-            modifier = Modifier.fillMaxWidth(),
-        )
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PrimaryButton(
+                text = confirm,
+                onClick = when (ask) {
+                    IntakeItemAsk.FINISH -> onConfirmFinish
+                    IntakeItemAsk.DELETE -> onConfirmDelete
+                },
+                enabled = !saving,
+                background = colors.destructiveFill,
+                textColor = Color.White,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            SecondaryButton(
+                text = cancel,
+                onClick = onClose,
+                enabled = !saving,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }

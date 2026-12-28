@@ -197,16 +197,7 @@ fun ColorSheet(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 26.dp),
         spacing = 16.dp,
     ) {
-        Text(
-            text = stringResource(Res.string.another_color),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 20.sp,
-                lineHeight = 27.sp,
-            ),
-            color = colors.text,
-        )
+        SheetTitle(stringResource(Res.string.another_color))
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val fits = maxWidth >= 54.dp * 6
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

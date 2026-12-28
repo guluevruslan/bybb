@@ -38,6 +38,7 @@ import io.github.guluevruslan.bybb.ui.components.NumberRow
 import io.github.guluevruslan.bybb.ui.components.NumberTextField
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.RestTimerSwitchRow
+import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.components.WeightStepSection
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.decimal_separator
@@ -64,23 +65,6 @@ import io.github.guluevruslan.bybb.ui.workout.weightUnitLabel
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-private fun SettingsSheetTitle(title: String) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Text(
-        text = title,
-        modifier = Modifier.fillMaxWidth(),
-        style = TextStyle(
-            fontFamily = typography.headingFont,
-            fontWeight = FontWeight.W800,
-            fontSize = 28.sp,
-            lineHeight = 28.sp,
-        ),
-        color = colors.text,
-    )
-}
-
-@Composable
 fun SettingsRestSheet(
     draft: SettingsDraft,
     onDraft: (SettingsDraft) -> Unit,
@@ -95,7 +79,7 @@ fun SettingsRestSheet(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 20.dp),
         spacing = 18.dp,
     ) {
-        SettingsSheetTitle(stringResource(Res.string.settings_default_title))
+        SheetTitle(stringResource(Res.string.settings_default_title))
         RestTimerSwitchRow(
             on = draft.restSeconds > 0,
             onToggle = { next -> onDraft(draft.withRestTimer(next)) },
@@ -140,7 +124,7 @@ fun SettingsExtendSheet(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 20.dp),
         spacing = 18.dp,
     ) {
-        SettingsSheetTitle(stringResource(Res.string.settings_add_rest))
+        SheetTitle(stringResource(Res.string.settings_add_rest))
         Column(modifier = Modifier.fillMaxWidth()) {
             AppSettings.EXTEND_PRESETS.forEach { seconds ->
                 SettingsChoiceRow(
@@ -197,7 +181,7 @@ fun SettingsLockSheet(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 20.dp),
         spacing = 18.dp,
     ) {
-        SettingsSheetTitle(stringResource(Res.string.settings_lock))
+        SheetTitle(stringResource(Res.string.settings_lock))
         Column(modifier = Modifier.fillMaxWidth()) {
             AppLockChoice.entries.forEach { option ->
                 SettingsChoiceRow(
@@ -236,7 +220,7 @@ fun SettingsChoiceSheet(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 20.dp),
         spacing = 18.dp,
     ) {
-        SettingsSheetTitle(title)
+        SheetTitle(title)
         Column(modifier = Modifier.fillMaxWidth()) {
             options.forEachIndexed { index, label ->
                 SettingsChoiceRow(
@@ -367,7 +351,7 @@ fun SettingsStepSheet(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 20.dp),
         spacing = 18.dp,
     ) {
-        SettingsSheetTitle(
+        SheetTitle(
             stringResource(Res.string.weight_step_label, weightUnitLabel(draft.unit)),
         )
         WeightStepSection(
@@ -400,7 +384,7 @@ fun SettingsPrepSheet(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 20.dp),
         spacing = 18.dp,
     ) {
-        SettingsSheetTitle(stringResource(Res.string.prep_title))
+        SheetTitle(stringResource(Res.string.prep_title))
         NumberRow(
             label = stringResource(Res.string.prep_label),
             value = draft.prepSeconds.toString(),

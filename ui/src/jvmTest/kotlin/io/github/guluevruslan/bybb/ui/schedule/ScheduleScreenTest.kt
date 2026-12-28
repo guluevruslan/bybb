@@ -265,7 +265,7 @@ class ScheduleScreenTest {
             assertNotNull(host.nodeWithText("Workout time"))
             assertNull(host.nodeWithText("Remove the time"))
 
-            host.clickText("Cancel")
+            host.click(Offset(195f, 40f))
             host.settle()
             assertEquals(ScheduleSheetState.None, host.sheet.value)
             assertFalse(host.draft.value.timed)
@@ -331,7 +331,7 @@ class ScheduleScreenTest {
             host.settle()
             assertEquals(ScheduleSheetState.time(DayOfWeek.SATURDAY), host.sheet.value)
             assertNotNull(host.nodeWithText("Time, Saturday"))
-            host.clickText("Cancel")
+            host.click(Offset(195f, 40f))
             host.settle()
 
             host.clickText("One time for all days")
@@ -424,7 +424,7 @@ class ScheduleScreenTest {
             assertEquals(ScheduleSheetState(ScheduleSheet.AT), host.sheet.value)
             assertEquals(ReminderChoice.LEAD, host.draft.value.reminder)
             assertNotNull(host.nodeWithText("When to remind"))
-            host.clickText("Cancel")
+            host.click(Offset(195f, 40f))
             host.settle()
             assertEquals(ScheduleSheetState.None, host.sheet.value)
             assertEquals(ReminderChoice.LEAD, host.draft.value.reminder)
@@ -479,7 +479,7 @@ class ScheduleScreenTest {
             assertEquals(ReminderChoice.OFF, host.draft.value.reminder)
             assertNotNull(host.nodeWithText("When to remind"))
 
-            host.clickText("Cancel")
+            host.click(Offset(195f, 40f))
             host.settle()
             assertEquals(ScheduleSheetState.None, host.sheet.value)
             assertEquals(ReminderChoice.OFF, host.draft.value.reminder)

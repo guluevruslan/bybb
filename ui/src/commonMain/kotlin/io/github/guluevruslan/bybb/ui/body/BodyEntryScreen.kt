@@ -57,6 +57,8 @@ import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.NumberTextField
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.SecondaryButton
+import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.body_ask_title
 import io.github.guluevruslan.bybb.ui.generated.resources.body_basic
@@ -408,49 +410,24 @@ fun BodyEntryAskSheet(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
     BottomSheet(
         onClose = onClose,
         modifier = modifier,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 20.dp),
         spacing = 12.dp,
     ) {
-        Text(
-            text = stringResource(Res.string.body_ask_title),
+        SheetTitle(stringResource(Res.string.body_ask_title))
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 20.sp,
-                lineHeight = 27.sp,
-            ),
-            color = colors.text,
-        )
-        PrimaryButton(
-            text = stringResource(Res.string.save),
-            onClick = onSave,
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(colors.field)
-                .clickable(role = Role.Button, onClick = onDiscard)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
+            PrimaryButton(
+                text = stringResource(Res.string.save),
+                onClick = onSave,
+            )
+            SecondaryButton(
                 text = stringResource(Res.string.body_discard),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W700,
-                    fontSize = 16.sp,
-                    lineHeight = 21.6.sp,
-                ),
-                color = colors.text,
-                textAlign = TextAlign.Center,
+                onClick = onDiscard,
             )
         }
     }

@@ -1287,17 +1287,22 @@ private fun NormClashSheet(
                 )
             }
         }
-        PrimaryButton(
-            text = clashGiveText(editor.name, language),
-            onClick = onGive,
-            enabled = enabled,
+        Column(
             modifier = Modifier.fillMaxWidth(),
-        )
-        SecondaryButton(
-            text = clashOtherText(language),
-            onClick = onOther,
-            modifier = Modifier.fillMaxWidth(),
-        )
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PrimaryButton(
+                text = clashGiveText(editor.name, language),
+                onClick = onGive,
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            SecondaryButton(
+                text = clashOtherText(language),
+                onClick = onOther,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 

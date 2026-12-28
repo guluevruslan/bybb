@@ -10,17 +10,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -55,17 +52,13 @@ fun MenuSheet(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 24.dp),
     ) {
         if (!asking) {
-            Text(
-                text = title,
-                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W700,
-                    fontSize = 18.sp,
-                    lineHeight = 24.3.sp,
-                ),
-                color = colors.text,
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+            ) {
+                SheetTitle(title)
+            }
             actions.forEach { action ->
                 Box(
                     modifier = Modifier
@@ -113,16 +106,7 @@ fun MenuSheet(
                 )
             }
         } else {
-            Text(
-                text = question,
-                style = TextStyle(
-                    fontFamily = typography.bodyFont,
-                    fontWeight = FontWeight.W700,
-                    fontSize = 20.sp,
-                    lineHeight = 27.sp,
-                ),
-                color = colors.text,
-            )
+            SheetTitle(question)
             Text(
                 text = note,
                 modifier = Modifier.padding(top = 8.dp, bottom = 18.dp),
@@ -138,51 +122,17 @@ fun MenuSheet(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SheetButton(
+                PrimaryButton(
                     text = confirm,
+                    onClick = onConfirm,
                     background = colors.destructiveFill,
                     textColor = Color.White,
-                    onClick = onConfirm,
                 )
-                SheetButton(
+                SecondaryButton(
                     text = stringResource(Res.string.keep),
-                    background = colors.field,
-                    textColor = colors.text,
                     onClick = onClose,
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun SheetButton(
-    text: String,
-    background: Color,
-    textColor: Color,
-    onClick: () -> Unit,
-) {
-    val typography = BybbTheme.typography
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(background)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = textColor,
-            textAlign = TextAlign.Center,
-        )
     }
 }

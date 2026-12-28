@@ -49,7 +49,9 @@ import io.github.guluevruslan.bybb.ui.components.NumberStepper
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SearchField
+import io.github.guluevruslan.bybb.ui.components.SheetDeleteAction
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
+import io.github.guluevruslan.bybb.ui.components.sheetTitleStyle
 import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.body_step_less
@@ -656,7 +658,7 @@ private fun AmountSheet(
                     modifier = Modifier
                         .widthIn(max = 600.dp)
                         .fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (!view.isTotals) {
                         PrimaryButton(
@@ -667,25 +669,10 @@ private fun AmountSheet(
                         )
                     }
                     if (view.removable) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable(role = Role.Button, onClick = onRemove),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = removeLabel,
-                                style = TextStyle(
-                                    fontFamily = typography.bodyFont,
-                                    fontWeight = FontWeight.W700,
-                                    fontSize = 16.sp,
-                                    lineHeight = 21.6.sp,
-                                ),
-                                color = colors.destructiveText,
-                            )
-                        }
+                        SheetDeleteAction(
+                            text = removeLabel,
+                            onClick = onRemove,
+                        )
                     }
                 }
             }
@@ -694,12 +681,7 @@ private fun AmountSheet(
         OwnMarkedTitle(
             title = view.title,
             mark = null,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 20.sp,
-                lineHeight = 27.sp,
-            ),
+            style = sheetTitleStyle(),
             color = colors.text,
             modifier = Modifier.fillMaxWidth(),
             brand = view.brand,

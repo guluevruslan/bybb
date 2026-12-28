@@ -3,6 +3,7 @@ package io.github.guluevruslan.bybb.ui.intake
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,7 +32,7 @@ import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.SecondaryButton
-import io.github.guluevruslan.bybb.ui.components.TextAction
+import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.components.TimeSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheetKind
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -99,17 +100,13 @@ internal fun IntakeMarkSheet(
                     verticalAlignment = Alignment.Top,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(
-                        text = view.name,
-                        modifier = Modifier.weight(1f).padding(top = 10.dp),
-                        style = TextStyle(
-                            fontFamily = typography.bodyFont,
-                            fontWeight = FontWeight.W700,
-                            fontSize = 20.sp,
-                            lineHeight = 27.sp,
-                        ),
-                        color = colors.text,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(top = 10.dp),
+                    ) {
+                        SheetTitle(view.name)
+                    }
                     if (view.canEdit) {
                         SheetIconButton(
                             icon = BybbIconKind.PEN,
@@ -182,24 +179,28 @@ internal fun IntakeMarkSheet(
                         )
                     }
                 }
-                PrimaryButton(
-                    text = takenLabel,
-                    onClick = onTaken,
-                    enabled = view.amountValid && !saving,
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                )
-                SecondaryButton(
-                    text = skipLabel,
-                    onClick = onSkip,
-                    enabled = !saving,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (view.hasMark) {
-                    TextAction(
-                        text = unmarkLabel,
-                        icon = BybbIconKind.ERASE,
-                        onClick = onUnmark,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PrimaryButton(
+                        text = takenLabel,
+                        onClick = onTaken,
+                        enabled = view.amountValid && !saving,
+                        modifier = Modifier.fillMaxWidth(),
                     )
+                    SecondaryButton(
+                        text = skipLabel,
+                        onClick = onSkip,
+                        enabled = !saving,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (view.hasMark) {
+                        SecondaryButton(
+                            text = unmarkLabel,
+                            onClick = onUnmark,
+                        )
+                    }
                 }
             }
         }
