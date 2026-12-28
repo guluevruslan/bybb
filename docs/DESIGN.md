@@ -134,7 +134,9 @@ mailbox made by the user, never a personal one.
   radio marks, and the details open inside the card of the selected kind, as in the schedule of a norm (user, 26 December 2026).
 - The day lists the intakes by time, each time in its own card, so that it is clear what "Take all" marks; a round button marks one, "Take all" marks a whole time. A tap on the row opens dose, time and
   "Skip". Past days can be corrected.
-- My list: now, on a break, finished. The page of an item shows the course and a month.
+- My list: now, on a break, finished. The page of an item shows the course and a month. The list, the item page and the editor show the newest plan, the one saved last.
+- Changing the time of an intake that already has a mark today at another time starts the new plan tomorrow, so today keeps its old lines and no second line or reminder appears; otherwise the change starts today.
+- Finish ends the item today while a line of today is still unmarked, and tomorrow only when every line of today is marked; the marks of today stay as extra lines, and the last day shown names the day of the last mark.
 - The calendar has a third switch, Intakes. A day shows whether everything was taken, by colour and by a sign.
 
 **Reminders** (user, 26 December 2026). At the time of an intake a notification comes with "Taken", "In 30 minutes" and "Skip".

@@ -9,6 +9,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeRecord
 import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.core.intake.courseDay
+import io.github.guluevruslan.bybb.core.intake.finishedLastDay
 import io.github.guluevruslan.bybb.core.intake.intakeDay
 import io.github.guluevruslan.bybb.core.intake.lastDay
 import io.github.guluevruslan.bybb.core.intake.phaseOn
@@ -97,7 +98,7 @@ fun intakeListActiveSubtitle(
         val date = formatLongDate(phase.starts, language)
         return if (language == "ru") "С $date" else "From $date"
     }
-    val plan = item.planOn(today) ?: item.plans.first()
+    val plan = item.newestPlan
     val repeat = plan.repeat
     val times = plan.times
     val baseTime = if (times.size == 1) {
@@ -170,6 +171,25 @@ private fun courseRangeText(start: LocalDate, last: LocalDate, language: String)
     }
 }
 
+/**
+ * The first and last day, inclusive, of the records a finished item needs.
+ *
+ * The last day includes the finish day when it is not after [today], because a mark
+ * made before finishing on that day is kept, and never goes before the first day of
+ * the course or beyond [today].
+ */
+fun finishedItemRange(
+    item: IntakeItem,
+    phase: DayPhase.Finished,
+    today: LocalDate,
+): Pair<LocalDate, LocalDate> {
+    val start = item.plans.first().start
+    val finishDay = item.finishedOn?.takeIf { it <= today }
+    val candidate = listOfNotNull(phase.last, finishDay).maxOrNull() ?: today
+    val last = minOf(maxOf(candidate, start), today)
+    return start to last
+}
+
 /** The dates and the counts of a finished item: "1-14 декабря, принято 26 из 28". */
 fun intakeFinishedLine(
     item: IntakeItem,
@@ -179,7 +199,7 @@ fun intakeFinishedLine(
     language: String,
 ): String {
     val start = item.plans.first().start
-    val rawLast = phase.last ?: item.finishedOn?.let { it.plus(DatePeriod(days = -1)) } ?: start
+    val rawLast = item.finishedLastDay(phase, records) ?: start
     val last = if (rawLast < start) start else rawLast
     val itemRecords = records.filter { it.itemId == item.id }
     var taken = 0

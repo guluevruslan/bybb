@@ -105,7 +105,7 @@ fun intakeItemCardView(
         }
         is DayPhase.Active, is DayPhase.Off -> Unit
     }
-    val plan = item.planOn(today) ?: item.plans.first()
+    val plan = item.newestPlan
     val repeat = plan.repeat
     val oneRelation = plan.times.map { it.meal }.distinct().singleOrNull()
     val mealText = oneRelation?.let { mealRelationText(it, language) }

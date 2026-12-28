@@ -3,15 +3,22 @@ package io.github.guluevruslan.bybb.ui.intake
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeItem
+import io.github.guluevruslan.bybb.core.intake.IntakeMark
 import io.github.guluevruslan.bybb.core.intake.IntakePause
 import io.github.guluevruslan.bybb.core.intake.IntakePlan
+import io.github.guluevruslan.bybb.core.intake.IntakeRecord
 import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
+import io.github.guluevruslan.bybb.core.intake.IntakeStatus
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
+import io.github.guluevruslan.bybb.core.intake.intakeDay
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -628,5 +635,145 @@ class IntakeDraftTest {
         )
         state.changeAmount("1.5", DoseUnit.CAPSULE, "en")
         assertEquals("1", state.sheet?.amount)
+    }
+
+    private fun intakeDays(item: IntakeItem, from: LocalDate, to: LocalDate): List<LocalDate> {
+        val days = mutableListOf<LocalDate>()
+        var day = from
+        while (day <= to) {
+            if (intakeDay(listOf(item), emptyList(), day, today).isNotEmpty()) days += day
+            day = day.plus(DatePeriod(days = 1))
+        }
+        return days
+    }
+
+    @Test
+    fun movedStartOfAnItemThatHasNotBegunKeepsEveryDayOfTheCourse() {
+        val endDay = LocalDate(2027, 1, 20)
+        val stored = item(
+            plans = listOf(
+                plan(
+                    from = LocalDate(2027, 1, 10),
+                    start = LocalDate(2027, 1, 10),
+                    end = CourseEnd.Until(endDay),
+                ),
+            ),
+        )
+        val draft = intakeDraftFromItem(stored, today, "ru")
+
+        // Earlier start: the plan begins on the new start day, no day is lost.
+        val earlier = toItem(draft.copy(start = LocalDate(2027, 1, 5)), stored, today)
+        assertEquals(1, earlier.plans.size)
+        assertEquals(LocalDate(2027, 1, 5), earlier.plans.single().from)
+        assertEquals(LocalDate(2027, 1, 5), earlier.plans.single().start)
+        val earlierDays = intakeDays(earlier, LocalDate(2027, 1, 1), LocalDate(2027, 1, 25))
+        assertEquals(16, earlierDays.size)
+        assertEquals(LocalDate(2027, 1, 5), earlierDays.first())
+        assertEquals(endDay, earlierDays.last())
+
+        // Later start: the old plan is replaced as well.
+        val later = toItem(draft.copy(start = LocalDate(2027, 1, 15)), stored, today)
+        assertEquals(1, later.plans.size)
+        assertEquals(LocalDate(2027, 1, 15), later.plans.single().from)
+        assertEquals(LocalDate(2027, 1, 15), later.plans.single().start)
+        val laterDays = intakeDays(later, LocalDate(2027, 1, 1), LocalDate(2027, 1, 25))
+        assertEquals(6, laterDays.size)
+        assertEquals(LocalDate(2027, 1, 15), laterDays.first())
+
+        // Start today: the course begins today.
+        val now = toItem(draft.copy(start = today), stored, today)
+        assertEquals(1, now.plans.size)
+        assertEquals(today, now.plans.single().from)
+        assertEquals(today, now.plans.single().start)
+        val nowDays = intakeDays(now, today, LocalDate(2027, 1, 25))
+        assertEquals(24, nowDays.size)
+        assertEquals(today, nowDays.first())
+    }
+
+    private fun todayRecord(time: LocalTime, status: IntakeStatus = IntakeStatus.TAKEN) =
+        IntakeRecord(
+            itemId = "i1",
+            day = today,
+            time = time,
+            status = status,
+            amountMilli = 1000,
+            takenAt = if (status == IntakeStatus.TAKEN) LocalDateTime(today, time) else null,
+        )
+
+    @Test
+    fun movedTimeAfterAMarkStartsTomorrowAndKeepsOneLineToday() {
+        val original = plan(from = starter, start = starter)
+        val stored = item(plans = listOf(original))
+        val record = todayRecord(LocalTime(8, 0))
+        val draft = intakeDraftFromItem(stored, today, "ru")
+        val moved = changeDraftTime(draft, draft.times.single().id, LocalTime(9, 0))
+        val saved = toItem(moved, stored, today, listOf(record))
+        assertEquals(2, saved.plans.size)
+        assertEquals(original, saved.plans.first())
+        val newPlan = saved.plans.last()
+        assertEquals(tomorrow, newPlan.from)
+        assertEquals(listOf(IntakeTime(LocalTime(9, 0), 1000)), newPlan.times)
+        assertEquals(listOf(IntakeTime(LocalTime(8, 0), 1000)), saved.planOn(today)?.times)
+        val todayLines = intakeDay(listOf(saved), listOf(record), today, today)
+        assertEquals(1, todayLines.size)
+        assertEquals(IntakeMark.TAKEN, todayLines.single().mark)
+        assertEquals(LocalTime(8, 0), todayLines.single().time)
+        val tomorrowLines = intakeDay(listOf(saved), listOf(record), tomorrow, today)
+        assertEquals(1, tomorrowLines.size)
+        assertEquals(LocalTime(9, 0), tomorrowLines.single().time)
+        assertEquals(IntakeMark.WAITING, tomorrowLines.single().mark)
+
+        val skipped = todayRecord(LocalTime(8, 0), IntakeStatus.SKIPPED)
+        val afterSkip = toItem(moved, stored, today, listOf(skipped))
+        assertEquals(2, afterSkip.plans.size)
+        assertEquals(tomorrow, afterSkip.plans.last().from)
+    }
+
+    @Test
+    fun addedEveningTimeAfterAMarkStartsToday() {
+        val stored = item(plans = listOf(plan(from = starter, start = starter)))
+        val record = todayRecord(LocalTime(8, 0))
+        val draft = intakeDraftFromItem(stored, today, "ru")
+        val added = assertNotNull(addDraftTime(draft))
+        val evening = changeDraftTime(added, added.times.last().id, LocalTime(20, 0))
+        val saved = toItem(evening, stored, today, listOf(record))
+        assertEquals(2, saved.plans.size)
+        val newPlan = saved.plans.last()
+        assertEquals(today, newPlan.from)
+        assertEquals(
+            listOf(IntakeTime(LocalTime(8, 0), 1000), IntakeTime(LocalTime(20, 0), 1000)),
+            newPlan.times,
+        )
+        val todayLines = intakeDay(listOf(saved), listOf(record), today, today)
+        assertEquals(listOf(LocalTime(8, 0), LocalTime(20, 0)), todayLines.map { it.time })
+        assertEquals(listOf(IntakeMark.TAKEN, IntakeMark.WAITING), todayLines.map { it.mark })
+    }
+
+    @Test
+    fun twoEditsOnOneDayKeepOneNewPlanAndReopenedEditorShowsNewest() {
+        val original = plan(from = starter, start = starter)
+        val stored = item(plans = listOf(original))
+        val records = listOf(todayRecord(LocalTime(8, 0)))
+        val firstDraft = intakeDraftFromItem(stored, today, "ru")
+        val firstEdit = changeDraftTime(firstDraft, firstDraft.times.single().id, LocalTime(9, 0))
+        val firstSaved = toItem(firstEdit, stored, today, records)
+        assertEquals(2, firstSaved.plans.size)
+        assertEquals(tomorrow, firstSaved.newestPlan.from)
+        assertEquals(listOf(IntakeTime(LocalTime(9, 0), 1000)), firstSaved.newestPlan.times)
+
+        // Opening the editor again shows the newest plan, and saving it writes no plan.
+        val reopened = intakeDraftFromItem(firstSaved, today, "ru")
+        assertEquals(listOf(LocalTime(9, 0)), reopened.times.map { it.time })
+        assertFalse(reopened.changed)
+        assertEquals(firstSaved, toItem(reopened, firstSaved, today, records))
+
+        val secondEdit = changeDraftTime(reopened, reopened.times.single().id, LocalTime(10, 0))
+        val secondSaved = toItem(secondEdit, firstSaved, today, records)
+        assertEquals(2, secondSaved.plans.size)
+        assertEquals(original, secondSaved.plans.first())
+        assertEquals(tomorrow, secondSaved.plans.last().from)
+        assertEquals(listOf(IntakeTime(LocalTime(10, 0), 1000)), secondSaved.plans.last().times)
+        assertEquals(original, secondSaved.planOn(today))
+        assertEquals(1, intakeDay(listOf(secondSaved), records, today, today).size)
     }
 }

@@ -24,6 +24,7 @@ import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
 import io.github.guluevruslan.bybb.core.intake.IntakeStatus
 import io.github.guluevruslan.bybb.core.intake.IntakeTime
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
+import io.github.guluevruslan.bybb.core.intake.intakeDay
 import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.ui.AppScreen
@@ -977,6 +978,149 @@ class IntakeAppTest {
             assertEquals(1, h.intake.recordsFlow.value.size)
             assertEquals(record, h.intake.recordsFlow.value.single())
             assertFalse(h.state.intake.itemAsk != null)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun finishWithUnmarkedTimeTodayEndsTodayAndKeepsRecords(): Unit = withLocale(ru) {
+        val twoTimes = item(
+            plans = listOf(
+                IntakePlan(
+                    from = LocalDate(2026, 12, 1),
+                    start = LocalDate(2026, 12, 1),
+                    repeat = IntakeRepeat.EveryDay,
+                    end = CourseEnd.Never,
+                    times = listOf(
+                        IntakeTime(LocalTime(8, 0), 1000),
+                        IntakeTime(LocalTime(20, 0), 1000),
+                    ),
+                ),
+            ),
+        )
+        val record = IntakeRecord(
+            itemId = "i1",
+            day = today,
+            time = LocalTime(8, 0),
+            status = IntakeStatus.TAKEN,
+            amountMilli = 1000,
+            takenAt = LocalDateTime(today, LocalTime(8, 5)),
+        )
+        val h = Harness(
+            state = AppState().apply { openMenu() },
+            intake = FakeIntake(initialItems = listOf(twoTimes), initialRecords = listOf(record)),
+        )
+        try {
+            h.openFromMenu()
+            h.clickDescription("Мой список")
+            h.waitUntil { h.state.intake.page == IntakePage.LIST }
+            h.settle()
+            h.clickRowPrefix("Железо")
+            h.waitUntil { h.state.intake.page == IntakePage.ITEM("i1") }
+            h.settle()
+            h.waitUntil { h.scene.hasText("Закончить приём") }
+
+            h.clickText("Закончить приём")
+            h.waitUntil { h.state.intake.itemAsk == IntakeItemAsk.FINISH }
+            h.settle()
+            h.clickText("Закончить")
+            h.waitUntil { h.intake.calls.contains("save:i1") }
+            h.waitUntil { h.intake.itemsFlow.value.single().finishedOn == today }
+            h.settle()
+            val saved = h.intake.itemsFlow.value.single()
+            assertEquals(today, saved.finishedOn)
+            val records = h.intake.recordsFlow.value
+            assertEquals(listOf(record), records)
+            val lines = intakeDay(listOf(saved), records, today, today)
+            assertEquals(listOf(LocalTime(8, 0)), lines.map { it.time })
+            assertEquals(twoTimes.plans, saved.plans)
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun finishedYesterdayWithMarkOnFinishDayShowsThatDayInList(): Unit = withLocale(ru) {
+        val yesterday = LocalDate(2026, 12, 23)
+        val stored = item().copy(finishedOn = yesterday)
+        val record = IntakeRecord(
+            itemId = "i1",
+            day = yesterday,
+            time = LocalTime(8, 0),
+            status = IntakeStatus.TAKEN,
+            amountMilli = 1000,
+            takenAt = LocalDateTime(yesterday, LocalTime(8, 5)),
+        )
+        val h = Harness(
+            state = AppState().apply { openMenu() },
+            intake = FakeIntake(initialItems = listOf(stored), initialRecords = listOf(record)),
+        )
+        try {
+            h.openFromMenu()
+            h.clickDescription("Мой список")
+            h.waitUntil { h.state.intake.page == IntakePage.LIST }
+            h.waitUntil { h.scene.hasText("1-23 декабря, принято 1 из 23") }
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun finishWithAllTimesMarkedTodayEndsTomorrow(): Unit = withLocale(ru) {
+        val twoTimes = item(
+            plans = listOf(
+                IntakePlan(
+                    from = LocalDate(2026, 12, 1),
+                    start = LocalDate(2026, 12, 1),
+                    repeat = IntakeRepeat.EveryDay,
+                    end = CourseEnd.Never,
+                    times = listOf(
+                        IntakeTime(LocalTime(8, 0), 1000),
+                        IntakeTime(LocalTime(20, 0), 1000),
+                    ),
+                ),
+            ),
+        )
+        val morning = IntakeRecord(
+            itemId = "i1",
+            day = today,
+            time = LocalTime(8, 0),
+            status = IntakeStatus.TAKEN,
+            amountMilli = 1000,
+            takenAt = LocalDateTime(today, LocalTime(8, 5)),
+        )
+        val evening = IntakeRecord(
+            itemId = "i1",
+            day = today,
+            time = LocalTime(20, 0),
+            status = IntakeStatus.SKIPPED,
+            amountMilli = 1000,
+        )
+        val h = Harness(
+            state = AppState().apply { openMenu() },
+            intake = FakeIntake(initialItems = listOf(twoTimes), initialRecords = listOf(morning, evening)),
+        )
+        try {
+            h.openFromMenu()
+            h.clickDescription("Мой список")
+            h.waitUntil { h.state.intake.page == IntakePage.LIST }
+            h.settle()
+            h.clickRowPrefix("Железо")
+            h.waitUntil { h.state.intake.page == IntakePage.ITEM("i1") }
+            h.settle()
+            h.waitUntil { h.scene.hasText("Закончить приём") }
+
+            h.clickText("Закончить приём")
+            h.waitUntil { h.state.intake.itemAsk == IntakeItemAsk.FINISH }
+            h.settle()
+            h.clickText("Закончить")
+            h.waitUntil { h.intake.calls.contains("save:i1") }
+            val tomorrow = LocalDate(2026, 12, 25)
+            h.waitUntil { h.intake.itemsFlow.value.single().finishedOn == tomorrow }
+            h.settle()
+            assertEquals(tomorrow, h.intake.itemsFlow.value.single().finishedOn)
+            assertEquals(2, h.intake.recordsFlow.value.size)
         } finally {
             h.close()
         }
