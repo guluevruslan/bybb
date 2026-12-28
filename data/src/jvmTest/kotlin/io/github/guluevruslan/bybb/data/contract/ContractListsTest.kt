@@ -39,6 +39,7 @@ import io.github.guluevruslan.bybb.data.REPEAT_WEEKDAYS
 import io.github.guluevruslan.bybb.data.ReminderKind
 import io.github.guluevruslan.bybb.data.RepeatKind
 import io.github.guluevruslan.bybb.data.SettingRepository
+import io.github.guluevruslan.bybb.data.databaseTest
 import java.io.File
 import java.lang.reflect.Modifier
 import kotlin.test.Test
@@ -46,7 +47,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
@@ -166,7 +166,7 @@ class ContractListsTest {
     fun metricsMatchTheContract() = assertContract("metrics.txt", actualMetrics())
 
     @Test
-    fun intakeReminderModeFormatStaysReadable() = runTest {
+    fun intakeReminderModeFormatStaysReadable() = databaseTest {
         suspend fun modeFromStored(raw: String): ReminderMode {
             val db = Room.inMemoryDatabaseBuilder<BybbDatabase>()
                 .setDriver(BundledSQLiteDriver())
@@ -188,7 +188,7 @@ class ContractListsTest {
     }
 
     @Test
-    fun intakeSnoozesFormatStaysReadable() = runTest {
+    fun intakeSnoozesFormatStaysReadable() = databaseTest {
         val db = Room.inMemoryDatabaseBuilder<BybbDatabase>()
             .setDriver(BundledSQLiteDriver())
             .build()

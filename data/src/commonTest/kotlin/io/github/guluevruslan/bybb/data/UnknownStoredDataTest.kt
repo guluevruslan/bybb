@@ -24,7 +24,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
@@ -52,7 +51,7 @@ class UnknownStoredDataTest {
     }
 
     @Test
-    fun unknownExerciseNamesReadAsSafeFallbacksAndKeepStoredText() = runTest {
+    fun unknownExerciseNamesReadAsSafeFallbacksAndKeepStoredText() = databaseTest {
         val db = open()
         try {
             db.exec(
@@ -80,7 +79,7 @@ class UnknownStoredDataTest {
     }
 
     @Test
-    fun unknownSectionWithNullGroupGetsFallbackGroup() = runTest {
+    fun unknownSectionWithNullGroupGetsFallbackGroup() = databaseTest {
         val db = open()
         try {
             db.exec(
@@ -101,7 +100,7 @@ class UnknownStoredDataTest {
     }
 
     @Test
-    fun unknownScheduleNamesShowProgramWithoutScheduleAndKeepStoredText() = runTest {
+    fun unknownScheduleNamesShowProgramWithoutScheduleAndKeepStoredText() = databaseTest {
         val db = open()
         try {
             db.exec(
@@ -128,7 +127,7 @@ class UnknownStoredDataTest {
     }
 
     @Test
-    fun unknownFoodNamesReadSafelyAndBrokenRowsSurviveSavingAnotherRow() = runTest {
+    fun unknownFoodNamesReadSafelyAndBrokenRowsSurviveSavingAnotherRow() = databaseTest {
         val today = LocalDate(2026, 12, 27)
         val dayEpoch = today.toEpochDays().toInt()
         val db = open()
@@ -177,7 +176,7 @@ class UnknownStoredDataTest {
     }
 
     @Test
-    fun unknownNormNamesReadSafelyAndBrokenRowsSurviveSavingAnotherRow() = runTest {
+    fun unknownNormNamesReadSafelyAndBrokenRowsSurviveSavingAnotherRow() = databaseTest {
         val today = LocalDate(2026, 12, 27)
         val db = open()
         try {
@@ -220,7 +219,7 @@ class UnknownStoredDataTest {
     }
 
     @Test
-    fun unknownIntakeNamesReadSafelyAndBrokenRowsSurviveSavingAnotherRow() = runTest {
+    fun unknownIntakeNamesReadSafelyAndBrokenRowsSurviveSavingAnotherRow() = databaseTest {
         val day = LocalDate(2026, 12, 27)
         val dayEpoch = day.toEpochDays().toInt()
         val db = open()
@@ -287,7 +286,7 @@ class UnknownStoredDataTest {
     }
 
     @Test
-    fun unknownDeviceSettingKeysAndBrokenValuesReadAsDefaults() = runTest {
+    fun unknownDeviceSettingKeysAndBrokenValuesReadAsDefaults() = databaseTest {
         val db = open()
         try {
             db.exec(

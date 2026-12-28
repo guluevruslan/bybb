@@ -14,7 +14,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlinx.coroutines.test.runTest
 
 class DatabaseMigrationTest {
     private val goldenV1 = File(
@@ -54,7 +53,7 @@ class DatabaseMigrationTest {
     }
 
     @Test
-    fun openingVersion1MakesAVersion1CopyNextToIt() = runTest {
+    fun openingVersion1MakesAVersion1CopyNextToIt() = databaseTest {
         val dir = tempDir()
         try {
             val file = copyGoldenV1(dir)
@@ -76,7 +75,7 @@ class DatabaseMigrationTest {
     }
 
     @Test
-    fun copyIncludesTheWalFile() = runTest {
+    fun copyIncludesTheWalFile() = databaseTest {
         val dir = tempDir()
         try {
             val file = copyGoldenV1(dir)
@@ -108,7 +107,7 @@ class DatabaseMigrationTest {
     }
 
     @Test
-    fun copyKeepsTheLeftoverWalUnchanged() = runTest {
+    fun copyKeepsTheLeftoverWalUnchanged() = databaseTest {
         val dir = tempDir()
         val leftoverDir = tempDir()
         try {
@@ -182,7 +181,7 @@ class DatabaseMigrationTest {
     }
 
     @Test
-    fun upToDateDatabaseWithLeftoverWalMakesNoCopies() = runTest {
+    fun upToDateDatabaseWithLeftoverWalMakesNoCopies() = databaseTest {
         val dir = tempDir()
         val copyDir = tempDir()
         try {
@@ -215,7 +214,7 @@ class DatabaseMigrationTest {
     }
 
     @Test
-    fun newAndCurrentDatabasesGetNoCopyAndSnapshotsGetNoCopy() = runTest {
+    fun newAndCurrentDatabasesGetNoCopyAndSnapshotsGetNoCopy() = databaseTest {
         val dir = tempDir()
         try {
             val fresh = File(dir, "fresh.db")
@@ -240,7 +239,7 @@ class DatabaseMigrationTest {
     }
 
     @Test
-    fun failedCopyLeavesTheDatabaseAndTheOldCopyUntouched() = runTest {
+    fun failedCopyLeavesTheDatabaseAndTheOldCopyUntouched() = databaseTest {
         val dir = tempDir()
         try {
             val file = copyGoldenV1(dir)
@@ -260,7 +259,7 @@ class DatabaseMigrationTest {
     }
 
     @Test
-    fun successfulCopyReplacesTheOldCopy() = runTest {
+    fun successfulCopyReplacesTheOldCopy() = databaseTest {
         val dir = tempDir()
         try {
             val file = copyGoldenV1(dir)
