@@ -584,3 +584,24 @@ Agreed on 26 December 2026: one common element for explanations in the whole app
 - Before the health sections: a privacy policy and the health data forms of Google Play and the App Store. Apple does not
   allow personal health information in iCloud, so the iOS backup of such data needs another way (check the current rules).
 - Main navigation once the other sections exist.
+
+## Sharing and trainers (after the first release)
+
+Decided by the user on 28 December 2026. Nothing of it is built yet; the database is ready for it.
+
+**Sharing** programs, own exercises, products, dishes and norms through a file:
+- The file holds the shared record and everything own it refers to. An import keeps the ids, so a record that is already
+  there is never added twice, also when the file went through a third person. Exercises and products of the app have the
+  same ids on every phone and are not copied.
+- The same record in a newer version (`updated_at`): when the receiver did not change it, it is updated, otherwise the
+  person is asked. Schedule and reminders of the receiver stay.
+- Two people made the same thing themselves: the ids differ, so the import offers to use the own one and remembers it.
+- The file also carries name and type of the exercises and products of the app, for a receiver with an older version.
+- The meal list with the id `plain` exists on every phone with different meals: it is never shared under this id.
+
+**Trainers** keep a diary for every client:
+- Every client gets a separate database file with the same schema, not a column with the person in the shared tables: no
+  query can mix clients by mistake, all screens work for a client too, and deleting a client deletes a file.
+- Programs, finished workouts and body records go both ways with the same exchange. A workout keeps its id, so sending it
+  again updates it. Two recordings of one workout are found by their time, and the person is asked.
+- To solve then: a backup of all diaries, a list of clients, timers of several clients at once.

@@ -59,6 +59,7 @@ interface ProgramDao {
         name: String,
         color: Int,
         items: List<ProgramItemEntity>,
+        nowMillis: Long,
         newItemId: () -> String,
     ) {
         val existing = byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
@@ -85,7 +86,7 @@ interface ProgramDao {
         }
         val keptIds = items.map { it.id }.toSet()
         stored.values.filter { it.id !in keptIds }.forEach { deleteItem(it) }
-        update(existing.copy(name = name, color = color))
+        update(existing.copy(name = name, color = color, updatedAt = nowMillis))
         if (toUpdate.isNotEmpty()) {
             updateItems(toUpdate)
         }
@@ -101,6 +102,7 @@ interface ProgramDao {
         color: Int,
         figure: String?,
         notifyDuring: Boolean?,
+        nowMillis: Long,
         newItemId: () -> String,
         change: (List<ProgramItemEntity>) -> List<ProgramItemEntity>,
     ) {
@@ -136,6 +138,7 @@ interface ProgramDao {
                 color = color,
                 figure = figure,
                 notifyDuring = notifyDuring,
+                updatedAt = nowMillis,
             ),
         )
         if (toUpdate.isNotEmpty()) {
@@ -151,27 +154,29 @@ interface ProgramDao {
         id: String,
         name: String,
         color: Int,
+        nowMillis: Long,
         newItemId: () -> String,
         change: (List<ProgramItemEntity>) -> List<ProgramItemEntity>,
     ) {
         val existing = byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
-        edit(id, name, color, change(itemsNow(id)), newItemId)
+        edit(id, name, color, change(itemsNow(id)), nowMillis, newItemId)
     }
 
     @Transaction
     suspend fun changeItems(
         id: String,
+        nowMillis: Long,
         newItemId: () -> String,
         change: (List<ProgramItemEntity>) -> List<ProgramItemEntity>,
     ) {
         val existing = byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
-        change(id, existing.name, existing.color, newItemId, change)
+        change(id, existing.name, existing.color, nowMillis, newItemId, change)
     }
 
     @Transaction
-    suspend fun rename(id: String, name: String, color: Int) {
+    suspend fun rename(id: String, name: String, color: Int, nowMillis: Long) {
         val existing = byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
-        update(existing.copy(name = name, color = color))
+        update(existing.copy(name = name, color = color, updatedAt = nowMillis))
     }
 
     @Transaction
@@ -185,6 +190,7 @@ interface ProgramDao {
         reminderAtMinutes: Int?,
         weekdays: List<ProgramWeekdayEntity>,
         monthDays: List<ProgramMonthDayEntity>,
+        nowMillis: Long,
     ) {
         val existing = byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
         val oldWeekdays = weekdaysNow(id).map { it.weekday }.toSet()
@@ -203,6 +209,7 @@ interface ProgramDao {
                 reminderKindText = reminderKind?.name,
                 reminderBeforeMinutes = reminderBeforeMinutes,
                 reminderAtMinutes = reminderAtMinutes,
+                updatedAt = nowMillis,
             ),
         )
         if (!samePlannedDays) {
@@ -219,10 +226,16 @@ interface ProgramDao {
     }
 
     @Transaction
-    suspend fun copy(id: String, newId: String, name: String, newItemId: () -> String): String {
+    suspend fun copy(
+        id: String,
+        newId: String,
+        name: String,
+        nowMillis: Long,
+        newItemId: () -> String,
+    ): String {
         val source = byId(id) ?: throw IllegalArgumentException("Program $id does not exist")
         val position = (maxPosition() ?: -1) + 1
-        insert(source.copy(id = newId, name = name, position = position))
+        insert(source.copy(id = newId, name = name, position = position, updatedAt = nowMillis))
         val items = itemsNow(id)
         if (items.isNotEmpty()) {
             insertItems(
@@ -245,8 +258,11 @@ interface ProgramDao {
     @Query("UPDATE program SET notify_during = :notifyDuring WHERE id = :id")
     suspend fun setNotifyDuring(id: String, notifyDuring: Boolean?)
 
-    @Query("UPDATE program SET figure = :figure WHERE id = :id")
-    suspend fun setFigure(id: String, figure: String?)
+    @Query("UPDATE program SET figure = :figure, updated_at = :nowMillis WHERE id = :id")
+    suspend fun setFigure(id: String, figure: String?, nowMillis: Long)
+
+    @Query("UPDATE program SET updated_at = :nowMillis WHERE id = :id")
+    suspend fun touch(id: String, nowMillis: Long)
 
     @Query("SELECT * FROM program WHERE id = :id")
     suspend fun byId(id: String): ProgramEntity?
@@ -388,11 +404,12 @@ interface ProgramDao {
     suspend fun itemIds(programId: String): List<String>
 
     @Transaction
-    suspend fun reorderItems(programId: String, ids: List<String>) {
+    suspend fun reorderItems(programId: String, ids: List<String>, nowMillis: Long) {
         val stored = itemIds(programId)
         if (ids.size != ids.toSet().size || ids.toSet() != stored.toSet()) {
             throw IllegalArgumentException("Order must list exactly the stored items of program $programId")
         }
         ids.forEachIndexed { index, id -> setItemPosition(id, index) }
+        touch(programId, nowMillis)
     }
 }

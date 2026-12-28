@@ -59,8 +59,8 @@ interface FoodDao {
     @Update
     suspend fun updateProductRow(product: FoodProductEntity)
 
-    @Query("UPDATE food_product SET archived = 1 WHERE id = :id")
-    suspend fun archiveProduct(id: String)
+    @Query("UPDATE food_product SET archived = 1, updated_at = :nowMillis WHERE id = :id")
+    suspend fun archiveProduct(id: String, nowMillis: Long)
 
     @Query("SELECT * FROM food_dish WHERE archived = 0 ORDER BY name COLLATE NOCASE, id")
     suspend fun dishesNow(): List<FoodDishEntity>
@@ -93,8 +93,8 @@ interface FoodDao {
     @Insert
     suspend fun insertParts(parts: List<FoodDishPartEntity>)
 
-    @Query("UPDATE food_dish SET archived = 1 WHERE id = :id")
-    suspend fun archiveDish(id: String)
+    @Query("UPDATE food_dish SET archived = 1, updated_at = :nowMillis WHERE id = :id")
+    suspend fun archiveDish(id: String, nowMillis: Long)
 
     @Query("SELECT DISTINCT dish_id FROM food_dish_part WHERE food_ref = :foodRef ORDER BY dish_id")
     suspend fun dishIdsContaining(foodRef: String): List<String>
@@ -105,6 +105,22 @@ interface FoodDao {
         val dishes = dishIdsContaining(ref).filter { it != ref }
         return listOf(ref) + dishes
     }
+
+    /** Marks the dishes whose parts of [foodRef] are about to get other nutrients. */
+    @Query(
+        "UPDATE food_dish SET updated_at = :updatedAt WHERE id IN (" +
+            "SELECT dish_id FROM food_dish_part WHERE food_ref = :foodRef AND (" +
+            "kcal_tenths IS NOT :kcalTenths OR protein_dg IS NOT :proteinDg OR " +
+            "fat_dg IS NOT :fatDg OR carbs_dg IS NOT :carbsDg))",
+    )
+    suspend fun touchDishesWithOtherNutrients(
+        foodRef: String,
+        kcalTenths: Int,
+        proteinDg: Int?,
+        fatDg: Int?,
+        carbsDg: Int?,
+        updatedAt: Long?,
+    )
 
     @Query(
         "UPDATE food_dish_part SET kcal_tenths = :kcalTenths, protein_dg = :proteinDg, " +
@@ -155,6 +171,14 @@ interface FoodDao {
         todayEpoch: Int,
     ) {
         if (existing) updateProductRow(product) else insertProduct(product)
+        touchDishesWithOtherNutrients(
+            foodRef = product.id,
+            kcalTenths = product.kcalTenths,
+            proteinDg = product.proteinDg,
+            fatDg = product.fatDg,
+            carbsDg = product.carbsDg,
+            updatedAt = product.updatedAt,
+        )
         propagateNutrients(
             dao = this,
             rootRef = product.id,

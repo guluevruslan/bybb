@@ -18,6 +18,7 @@ import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.data.BodyRepository
 import io.github.guluevruslan.bybb.data.BybbDatabase
 import io.github.guluevruslan.bybb.data.CollectedFlow
+import io.github.guluevruslan.bybb.data.DATABASE_VERSION
 import io.github.guluevruslan.bybb.data.DeviceSettingEntity
 import io.github.guluevruslan.bybb.data.ExerciseRepository
 import io.github.guluevruslan.bybb.data.FoodRepository
@@ -712,7 +713,7 @@ class BackupRepositoryTest {
                 BackupFormat.decode(plain, null, crypto),
             )
             val newerPayload = decoded.payload.copyOf()
-            newerPayload.writeInt(60, 3)
+            newerPayload.writeInt(60, DATABASE_VERSION + 1)
             val newerSnapshot = BackupFormat.encode(now, newerPayload, null, crypto)
             assertEquals(BackupOpen.TooNew, repo.open(newerSnapshot, null))
             assertEquals(before, dumpAllTables(db))

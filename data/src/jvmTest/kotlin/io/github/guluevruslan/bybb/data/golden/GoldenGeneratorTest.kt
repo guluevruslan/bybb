@@ -17,7 +17,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Writes the golden files of versions 1 and 2. Runs only with the Gradle property
+ * Writes the golden files of versions 1 to 3. Runs only with the Gradle property
  * `-PwriteGolden=true`; in a normal build it does nothing. An existing file is never overwritten.
  */
 class GoldenGeneratorTest {
@@ -36,6 +36,12 @@ class GoldenGeneratorTest {
     fun generatesGoldenV2OnlyWithProperty() = databaseTest {
         if (!writeGolden) return@databaseTest
         generate("v2", GoldenData::insertGoldenV2)
+    }
+
+    @Test
+    fun generatesGoldenV3OnlyWithProperty() = databaseTest {
+        if (!writeGolden) return@databaseTest
+        generate("v3", GoldenData::insertGoldenV3)
     }
 
     private suspend fun generate(

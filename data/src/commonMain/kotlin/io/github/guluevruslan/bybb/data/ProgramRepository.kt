@@ -12,6 +12,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.asTimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -50,6 +51,7 @@ data class NewProgram(
 class ProgramRepository(
     database: BybbDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val now: () -> Instant = { Clock.System.now() },
     private val newId: () -> String = { Uuid.random().toString() },
 ) {
     private val programDao = database.programDao()
@@ -90,6 +92,7 @@ class ProgramRepository(
             reminderAtMinutes = columns.reminderAtMinutes,
             notifyDuring = new.notifyDuring,
             figure = new.figure,
+            updatedAt = nowMillis(),
         )
         val rows = scheduleRows(id, new.schedule)
         val items = new.items.mapIndexed { index, item ->
@@ -109,7 +112,7 @@ class ProgramRepository(
     }
 
     suspend fun rename(id: String, name: String, color: ProgramColor) {
-        programDao.rename(id, cleanName(name), color.rgb)
+        programDao.rename(id, cleanName(name), color.rgb, nowMillis())
     }
 
     suspend fun edit(
@@ -120,11 +123,11 @@ class ProgramRepository(
     ) {
         val cleaned = cleanName(name)
         val entities = items.map { it.toEntity(id) }
-        programDao.edit(id, cleaned, color.rgb, entities) { newId() }
+        programDao.edit(id, cleaned, color.rgb, entities, nowMillis()) { newId() }
     }
 
     suspend fun changeItems(id: String, change: (List<ProgramItem>) -> List<ProgramItem>) {
-        programDao.changeItems(id, { newId() }) { entities ->
+        programDao.changeItems(id, nowMillis(), { newId() }) { entities ->
             change(entities.map { it.toProgramItem() }).map { it.toEntity(id) }
         }
     }
@@ -136,7 +139,7 @@ class ProgramRepository(
         change: (List<ProgramItem>) -> List<ProgramItem>,
     ) {
         val cleaned = cleanName(name)
-        programDao.change(id, cleaned, color.rgb, { newId() }) { entities ->
+        programDao.change(id, cleaned, color.rgb, nowMillis(), { newId() }) { entities ->
             change(entities.map { it.toProgramItem() }).map { it.toEntity(id) }
         }
     }
@@ -156,6 +159,7 @@ class ProgramRepository(
             color = color.rgb,
             figure = figure,
             notifyDuring = notifyDuring,
+            nowMillis = nowMillis(),
             newItemId = { newId() },
         ) { entities ->
             change(entities.map { it.toProgramItem() }).map { it.toEntity(id) }
@@ -167,7 +171,7 @@ class ProgramRepository(
     }
 
     suspend fun setFigure(id: String, figure: String?) {
-        programDao.setFigure(id, figure)
+        programDao.setFigure(id, figure, nowMillis())
     }
 
     suspend fun setSchedule(id: String, schedule: Schedule?) {
@@ -183,6 +187,7 @@ class ProgramRepository(
             reminderAtMinutes = columns.reminderAtMinutes,
             weekdays = rows.weekdays,
             monthDays = rows.monthDays,
+            nowMillis = nowMillis(),
         )
     }
 
@@ -198,7 +203,7 @@ class ProgramRepository(
     suspend fun copy(id: String, name: String): String {
         val cleaned = cleanName(name)
         val copyId = newId()
-        return programDao.copy(id, copyId, cleaned) { newId() }
+        return programDao.copy(id, copyId, cleaned, nowMillis()) { newId() }
     }
 
     suspend fun delete(id: String) {
@@ -206,8 +211,10 @@ class ProgramRepository(
     }
 
     suspend fun reorderItems(id: String, itemIds: List<String>) {
-        programDao.reorderItems(id, itemIds)
+        programDao.reorderItems(id, itemIds, nowMillis())
     }
+
+    private fun nowMillis(): Long = now().toEpochMilliseconds()
 }
 
 internal fun cleanName(name: String): String {

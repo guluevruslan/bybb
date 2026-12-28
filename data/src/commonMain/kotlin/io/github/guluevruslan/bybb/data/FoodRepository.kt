@@ -448,7 +448,7 @@ class FoodRepository(
 
     suspend fun saveProduct(product: OwnProduct): String {
         val id = product.id.ifBlank { PRODUCT_PREFIX + newId() }
-        val entity = product.toProductEntity(id)
+        val entity = product.toProductEntity(id, now())
         val existing = foodDao.productById(id) != null
         foodDao.saveProductAndRecalculate(
             product = entity,
@@ -463,7 +463,7 @@ class FoodRepository(
     suspend fun updateProduct(product: OwnProduct, recalculate: Recalculate, today: LocalDate) {
         require(product.id.isNotBlank()) { "Product id is required" }
         require(foodDao.productById(product.id) != null) { "Product ${product.id} does not exist" }
-        val entity = product.toProductEntity(product.id)
+        val entity = product.toProductEntity(product.id, now())
         val todayEpoch = today.toEpochDays().toInt()
         foodDao.saveProductAndRecalculate(
             product = entity,
@@ -475,13 +475,13 @@ class FoodRepository(
     }
 
     suspend fun archiveProduct(id: String) {
-        foodDao.archiveProduct(id)
+        foodDao.archiveProduct(id, now())
     }
 
     suspend fun saveDish(dish: Dish): String {
         val id = dish.id.ifBlank { DISH_PREFIX + newId() }
         dish.requireWeightFits()
-        val (entity, parts) = dish.toEntities(id)
+        val (entity, parts) = dish.toEntities(id, now())
         val existing = foodDao.dishById(id) != null
         foodDao.saveDishAndRecalculate(
             dish = entity,
@@ -498,7 +498,7 @@ class FoodRepository(
         require(dish.id.isNotBlank()) { "Dish id is required" }
         require(foodDao.dishById(dish.id) != null) { "Dish ${dish.id} does not exist" }
         dish.requireWeightFits()
-        val (entity, parts) = dish.toEntities(dish.id)
+        val (entity, parts) = dish.toEntities(dish.id, now())
         val todayEpoch = today.toEpochDays().toInt()
         foodDao.saveDishAndRecalculate(
             dish = entity,
@@ -511,7 +511,7 @@ class FoodRepository(
     }
 
     suspend fun archiveDish(id: String) {
-        foodDao.archiveDish(id)
+        foodDao.archiveDish(id, now())
     }
 
     suspend fun countEntries(ref: String, today: LocalDate): EntryCounts {
@@ -710,7 +710,7 @@ private fun FoodDayEntity.toSavedDay(): SavedDay? {
     return SavedDay.WithNorm(SavedNorm(name = name, color = color, macros = macros))
 }
 
-private fun OwnProduct.toProductEntity(id: String): FoodProductEntity {
+private fun OwnProduct.toProductEntity(id: String, updatedAt: Long): FoodProductEntity {
     return FoodProductEntity(
         id = id,
         name = cleanName(name),
@@ -720,6 +720,7 @@ private fun OwnProduct.toProductEntity(id: String): FoodProductEntity {
         carbsDg = nutrients.carbs,
         archived = archived,
         brand = cleanBrand(brand),
+        updatedAt = updatedAt,
     )
 }
 
@@ -733,7 +734,7 @@ private fun Dish.requireWeightFits() {
     }
 }
 
-private fun Dish.toEntities(id: String): Pair<FoodDishEntity, List<FoodDishPartEntity>> {
+private fun Dish.toEntities(id: String, updatedAt: Long): Pair<FoodDishEntity, List<FoodDishPartEntity>> {
     totalWeight?.let { requireFoodAmount(it) }
     require(parts.isNotEmpty()) { "A dish needs at least one part" }
     val partEntities = parts.mapIndexed { index, part ->
@@ -761,6 +762,7 @@ private fun Dish.toEntities(id: String): Pair<FoodDishEntity, List<FoodDishPartE
         totalWeightDg = totalWeight,
         servings = cleanServings(servings),
         archived = archived,
+        updatedAt = updatedAt,
     )
     return entity to partEntities
 }
