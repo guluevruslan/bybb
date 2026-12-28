@@ -1,7 +1,6 @@
 package io.github.guluevruslan.bybb.ui.store
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.dp
 import io.github.guluevruslan.bybb.core.body.BodyMetric
 import io.github.guluevruslan.bybb.core.body.BodyPeriod
 import io.github.guluevruslan.bybb.core.color.ProgramColor
@@ -20,11 +19,15 @@ import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.data.FoodDay
 import io.github.guluevruslan.bybb.data.FoodMode
+import io.github.guluevruslan.bybb.data.HistoryWorkout
 import io.github.guluevruslan.bybb.ui.card.CardAction
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
 import io.github.guluevruslan.bybb.ui.home.HomeState
 import io.github.guluevruslan.bybb.ui.home.ProgramCard
+import io.github.guluevruslan.bybb.ui.generated.resources.Res
+import io.github.guluevruslan.bybb.ui.generated.resources.log_last_time
 import io.github.guluevruslan.bybb.ui.home.ProgramStatus
+import io.github.guluevruslan.bybb.ui.home.formatDate
 import io.github.guluevruslan.bybb.ui.testing.BodyMetricScreenshotContent
 import io.github.guluevruslan.bybb.ui.testing.ExerciseCardScreenshotContent
 import io.github.guluevruslan.bybb.ui.testing.FoodDiaryScreenshotContent
@@ -47,6 +50,7 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import org.jetbrains.compose.resources.stringResource
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.seconds
@@ -73,7 +77,7 @@ class StoreScreenshotTest {
                 fileName = "store-$number-$name-${if (english) "en" else "ru"}.png",
                 width = 1080,
                 height = 2160,
-                density = 3f,
+                density = 1080f / 390f,
                 dark = dark,
                 locale = locale,
             ) {
@@ -82,16 +86,17 @@ class StoreScreenshotTest {
         }
     }
 
+    @Composable
     private fun storeLogState(
         english: Boolean,
         startedAt: Instant,
         nowAt: Instant,
     ) = logState(
         name = text(english, "Тяга в наклоне", "Bent-over row"),
-        last = text(
-            english,
-            "Прошлый раз, 17 декабря: 62,5×8, 62,5×8",
-            "Last time, 17 December: 62.5×8, 62.5×8",
+        last = stringResource(
+            Res.string.log_last_time,
+            formatDate(LocalDate(2026, 12, 17), today),
+            text(english, "62,5×8, 62,5×8", "62.5×8, 62.5×8"),
         ),
         slots = logSlots(
             logged = listOf(
@@ -160,6 +165,22 @@ class StoreScreenshotTest {
                 color = ProgramColor(0x17181A),
                 move = FigureMove.CURL,
                 status = ProgramStatus.Last(LocalDate(2026, 12, 15)),
+                canStart = true,
+            ),
+            ProgramCard(
+                id = "shoulders",
+                name = text(english, "Плечи и пресс", "Shoulders and abs"),
+                color = ProgramColor(0x0B7A53),
+                move = FigureMove.PRESS,
+                status = ProgramStatus.Last(LocalDate(2026, 12, 13)),
+                canStart = true,
+            ),
+            ProgramCard(
+                id = "home",
+                name = text(english, "Дома", "At home"),
+                color = ProgramColor(0xE4E4E0),
+                move = FigureMove.PLANK,
+                status = ProgramStatus.Last(LocalDate(2026, 12, 10)),
                 canStart = true,
             ),
         ),
@@ -332,7 +353,6 @@ class StoreScreenshotTest {
             today = today,
             period = BodyPeriod.THREE_MONTHS,
             locale = if (english) "en" else "ru",
-            bottomInset = 28.dp,
         )
     }
 
@@ -429,50 +449,101 @@ class StoreScreenshotTest {
                 DayOfWeek.MONDAY to LocalTime(18, 0),
                 DayOfWeek.THURSDAY to LocalTime(18, 0),
             ),
-        ).copy(lastWorkout = today),
+        ).copy(lastWorkout = LocalDate(2026, 12, 17)),
         historyProgram(
             id = "p-chest",
             name = text(english, "Грудь и плечи", "Chest and shoulders"),
             color = ProgramColor(0xC4232A),
-            days = mapOf(DayOfWeek.FRIDAY to LocalTime(18, 30)),
-        ),
-        historyProgram(
-            id = "p-arms",
-            name = text(english, "Руки", "Arms"),
-            color = ProgramColor(0xFFC61A),
-            days = mapOf(DayOfWeek.SATURDAY to LocalTime(11, 0)),
-        ),
+            days = mapOf(DayOfWeek.SUNDAY to LocalTime(11, 0)),
+        ).copy(lastWorkout = LocalDate(2026, 12, 20)),
         historyProgram(
             id = "p-legs",
             name = text(english, "Ноги", "Legs"),
-            color = ProgramColor(0x0B7A53),
-            days = mapOf(DayOfWeek.SUNDAY to LocalTime(11, 0)),
-        ),
+            color = ProgramColor(0xFFC61A),
+            days = mapOf(DayOfWeek.FRIDAY to LocalTime(18, 0)),
+        ).copy(lastWorkout = LocalDate(2026, 12, 18)),
         historyProgram(
-            id = "p-cardio",
-            name = text(english, "Кардио", "Cardio"),
+            id = "p-arms",
+            name = text(english, "Руки", "Arms"),
             color = ProgramColor(0x17181A),
-            days = mapOf(DayOfWeek.TUESDAY to null),
-        ),
+            days = mapOf(DayOfWeek.TUESDAY to LocalTime(18, 0)),
+        ).copy(lastWorkout = LocalDate(2026, 12, 15)),
+        historyProgram(
+            id = "p-shoulders",
+            name = text(english, "Плечи и пресс", "Shoulders and abs"),
+            color = ProgramColor(0x0B7A53),
+            days = mapOf(DayOfWeek.WEDNESDAY to LocalTime(18, 0)),
+        ).copy(lastWorkout = LocalDate(2026, 12, 13)),
+        historyProgram(
+            id = "p-home",
+            name = text(english, "Дома", "At home"),
+            color = ProgramColor(0xE4E4E0),
+            days = mapOf(DayOfWeek.SATURDAY to LocalTime(11, 0)),
+        ).copy(lastWorkout = LocalDate(2026, 12, 10)),
     )
+
+    private fun storeCalendarWorkouts(english: Boolean): List<HistoryWorkout> {
+        fun workout(
+            id: String,
+            name: String,
+            color: Int,
+            day: Int,
+            minutes: Int,
+            hour: Int = 18,
+        ) = historyWorkout(
+            id = id,
+            name = name,
+            color = ProgramColor(color),
+            date = LocalDate(2026, 12, day),
+            minutes = minutes,
+            hour = hour,
+        )
+        val backLegs = text(english, "Спина и ноги", "Back and legs")
+        val chest = text(english, "Грудь и плечи", "Chest and shoulders")
+        val legs = text(english, "Ноги", "Legs")
+        val arms = text(english, "Руки", "Arms")
+        val shoulders = text(english, "Плечи и пресс", "Shoulders and abs")
+        val home = text(english, "Дома", "At home")
+        return listOf(
+            workout("w-1202", backLegs, 0x1F3FD6, 2, 55),
+            workout("w-1203", legs, 0xFFC61A, 3, 50),
+            workout("w-1205", chest, 0xC4232A, 5, 60),
+            workout("w-1208a", arms, 0x17181A, 8, 45, hour = 12),
+            workout("w-1208b", chest, 0xC4232A, 8, 50),
+            workout("w-1210", home, 0xE4E4E0, 10, 45),
+            workout("w-1212", backLegs, 0x1F3FD6, 12, 58),
+            workout("w-1213", shoulders, 0x0B7A53, 13, 50),
+            workout("w-1215", arms, 0x17181A, 15, 48),
+            workout("w-1217", backLegs, 0x1F3FD6, 17, 62),
+            workout("w-1218", legs, 0xFFC61A, 18, 55),
+            workout("w-1220", chest, 0xC4232A, 20, 65),
+        ) + listOf(
+            historyWorkout(
+                id = "w-1125",
+                name = backLegs,
+                color = ProgramColor(0x1F3FD6),
+                date = LocalDate(2026, 11, 25),
+                minutes = 55,
+            ),
+            historyWorkout(
+                id = "w-1128",
+                name = chest,
+                color = ProgramColor(0xC4232A),
+                date = LocalDate(2026, 11, 28),
+                minutes = 60,
+            ),
+        )
+    }
 
     @Test
     fun storeCalendar() = renderBoth(7, "calendar") { english ->
         HistoryScreenshotContent(
-            history = listOf(
-                historyWorkout(
-                    id = "w-back",
-                    name = text(english, "Спина и ноги", "Back and legs"),
-                    color = ProgramColor(0x1F3FD6),
-                    date = today,
-                    minutes = 58,
-                ),
-            ),
+            history = storeCalendarWorkouts(english),
             month = YearMonth(2026, 12),
             today = today,
             programs = storeCalendarPrograms(english),
-            selectedDay = today,
-            backTitle = text(english, "Календарь", "Calendar"),
+            selectedDay = LocalDate(2026, 12, 20),
+            backTitle = text(english, "Тренировки", "Workouts"),
         )
     }
 }
