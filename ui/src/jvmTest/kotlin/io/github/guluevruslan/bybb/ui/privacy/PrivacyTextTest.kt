@@ -123,7 +123,7 @@ class PrivacyTextTest {
                 }
                 line.startsWith("- ") -> {
                     flush()
-                    blocks += line.removePrefix("- ")
+                    paragraph += line.removePrefix("- ")
                 }
                 else -> paragraph += line
             }

@@ -141,8 +141,8 @@ private fun PrivacyTitle(text: String) {
         style = TextStyle(
             fontFamily = BybbTheme.typography.headingFont,
             fontWeight = FontWeight.W800,
-            fontSize = 42.sp,
-            lineHeight = 42.sp,
+            fontSize = 30.sp,
+            lineHeight = 32.sp,
         ),
         color = BybbTheme.colors.text,
     )
