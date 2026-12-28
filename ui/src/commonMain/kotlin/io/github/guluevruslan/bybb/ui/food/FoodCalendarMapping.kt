@@ -20,7 +20,8 @@ import kotlinx.datetime.plus
 enum class CalendarKind {
     WORKOUTS,
     NUTRITION,
-    INTAKES;
+    INTAKES,
+    ;
 
     companion object {
         /** Parses a stored value; a missing or unknown one gives [WORKOUTS]. */

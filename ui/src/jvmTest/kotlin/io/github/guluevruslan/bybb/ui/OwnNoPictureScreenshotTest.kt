@@ -2,6 +2,7 @@ package io.github.guluevruslan.bybb.ui
 
 import androidx.compose.runtime.Composable
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
@@ -9,7 +10,6 @@ import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.ui.card.CardAction
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardScreen
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
-import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.home.HomeScreen
 import io.github.guluevruslan.bybb.ui.home.HomeState
 import io.github.guluevruslan.bybb.ui.home.ProgramCard
@@ -27,8 +27,8 @@ import io.github.guluevruslan.bybb.ui.picker.PickerState
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import kotlinx.datetime.LocalDate
-import kotlin.time.Instant
 import kotlin.test.Test
+import kotlin.time.Instant
 
 class OwnNoPictureScreenshotTest {
     private val today = LocalDate(2026, 12, 24)

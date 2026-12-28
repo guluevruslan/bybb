@@ -41,6 +41,7 @@ import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.today
 import io.github.guluevruslan.bybb.ui.testing.waitForContent
 import io.github.guluevruslan.bybb.ui.testing.withLocale
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -48,7 +49,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.flow.MutableStateFlow
 
 class ItemDefaultsAppTest {
     private val noWorkoutActions = FakeWorkoutActions()
@@ -77,7 +77,12 @@ class ItemDefaultsAppTest {
             assertEquals("Back, barbell", collectText { catalogDetails(row, "", "en") })
             assertEquals("Activity, by time", collectText { catalogDetails(yoga, "", "en") })
             val own = ownExercise()
-            val ownActivity = ownExercise(id = "own:2", name = "Breathing", section = CatalogSection.ACTIVITY, group = null)
+            val ownActivity = ownExercise(
+                id = "own:2",
+                name = "Breathing",
+                section = CatalogSection.ACTIVITY,
+                group = null,
+            )
             assertEquals("Back, own", collectText { catalogDetails(own, "", "en") })
             assertEquals("Activity, own", collectText { catalogDetails(ownActivity, "", "en") })
         }
@@ -101,7 +106,12 @@ class ItemDefaultsAppTest {
             assertEquals("Спина, штанга", collectText { catalogDetails(row, "", "ru") })
             assertEquals("Занятие, по времени", collectText { catalogDetails(yoga, "", "ru") })
             val own = ownExercise()
-            val ownActivity = ownExercise(id = "own:2", name = "Дыхание", section = CatalogSection.ACTIVITY, group = null)
+            val ownActivity = ownExercise(
+                id = "own:2",
+                name = "Дыхание",
+                section = CatalogSection.ACTIVITY,
+                group = null,
+            )
             assertEquals("Спина, своё", collectText { catalogDetails(own, "", "ru") })
             assertEquals("Занятие, своё", collectText { catalogDetails(ownActivity, "", "ru") })
             assertEquals(

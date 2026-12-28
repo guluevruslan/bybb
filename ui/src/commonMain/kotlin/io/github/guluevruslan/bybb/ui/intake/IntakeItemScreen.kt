@@ -55,8 +55,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_finish
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_finish_confirm
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_finish_note
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_finish_question
-import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_legend_taken
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_legend_missed
+import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_legend_taken
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_pause
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_resume
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_item_take_again
@@ -344,7 +344,11 @@ private fun MonthCard(
         ) {
             LegendItem(color = if (dark) MonthGreenDark else MonthGreenLight, text = takenLegend)
             LegendItem(color = if (dark) MonthOrangeDark else MonthOrangeLight, text = missedLegend)
-            LegendItem(color = colors.secondaryText, text = stringResource(Res.string.intake_legend_planned), dot = true)
+            LegendItem(
+                color = colors.secondaryText,
+                text = stringResource(Res.string.intake_legend_planned),
+                dot = true,
+            )
         }
     }
 }

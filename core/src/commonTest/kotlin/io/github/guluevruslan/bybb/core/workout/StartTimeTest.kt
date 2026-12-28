@@ -1,13 +1,13 @@
 package io.github.guluevruslan.bybb.core.workout
 
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
-import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
 
 class StartTimeTest {
     private val utc = TimeZone.UTC

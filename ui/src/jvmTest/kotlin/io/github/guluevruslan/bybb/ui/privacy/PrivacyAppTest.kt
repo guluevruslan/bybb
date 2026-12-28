@@ -31,15 +31,15 @@ import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.LocalDate
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.datetime.LocalDate
 
 class PrivacyAppTest {
     private val ru = Locale.forLanguageTag("ru")

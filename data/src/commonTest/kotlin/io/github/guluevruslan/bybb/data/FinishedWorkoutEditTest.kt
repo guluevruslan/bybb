@@ -4,6 +4,9 @@ import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.UtcOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -15,9 +18,6 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.UtcOffset
 
 class FinishedWorkoutEditTest {
     private fun open(): BybbDatabase =
@@ -145,8 +145,11 @@ class FinishedWorkoutEditTest {
             assertEquals(before, db.workoutDao().byId(running.id))
             assertEquals(itemsBefore, db.workoutDao().itemsNow(running.id))
             assertEquals(setsBefore, db.workoutDao().setsNow(row.id))
-            assertEquals(listOf(setId), assertNotNull(h.repository.running.first()).items
-                .first { it.exerciseId == "row" }.sets.map { it.id })
+            assertEquals(
+                listOf(setId),
+                assertNotNull(h.repository.running.first()).items
+                    .first { it.exerciseId == "row" }.sets.map { it.id },
+            )
         } finally {
             db.close()
         }

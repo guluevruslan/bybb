@@ -9,20 +9,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,16 +59,17 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.core.format.Format
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
+import io.github.guluevruslan.bybb.ui.common.delayThenFrame
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
-import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.how_to
 import io.github.guluevruslan.bybb.ui.generated.resources.log_after_stop
@@ -109,10 +110,9 @@ import io.github.guluevruslan.bybb.ui.generated.resources.past_warm_up_edit_desc
 import io.github.guluevruslan.bybb.ui.generated.resources.unit_meters
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.BybbTypography
-import io.github.guluevruslan.bybb.ui.common.delayThenFrame
 import io.github.guluevruslan.bybb.ui.workout.WorkoutClock
-import kotlin.time.Instant
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Instant
 
 private val FigureFar = Color(0xFFA9B6F2)
 private val FigureAccent = Color(0xFFFF5A4F)

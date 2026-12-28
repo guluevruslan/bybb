@@ -12,8 +12,8 @@ import io.github.guluevruslan.bybb.core.food.SavedNorm
 import io.github.guluevruslan.bybb.core.intake.CourseEnd
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
-import io.github.guluevruslan.bybb.core.intake.IntakeSnooze
 import io.github.guluevruslan.bybb.core.intake.IntakeSlot
+import io.github.guluevruslan.bybb.core.intake.IntakeSnooze
 import io.github.guluevruslan.bybb.core.intake.IntakeStatus
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
@@ -33,23 +33,14 @@ import io.github.guluevruslan.bybb.data.NormRepository
 import io.github.guluevruslan.bybb.data.ProgramRepository
 import io.github.guluevruslan.bybb.data.SettingRepository
 import io.github.guluevruslan.bybb.data.WorkoutRepository
-import io.github.guluevruslan.bybb.data.databaseTest
 import io.github.guluevruslan.bybb.data.backup.BackupFormat
 import io.github.guluevruslan.bybb.data.backup.BackupOpen
 import io.github.guluevruslan.bybb.data.backup.BackupRepository
 import io.github.guluevruslan.bybb.data.backup.JcaBackupCrypto
 import io.github.guluevruslan.bybb.data.backup.JcaBackupFiles
+import io.github.guluevruslan.bybb.data.databaseTest
 import io.github.guluevruslan.bybb.data.openDatabaseFile
 import io.github.guluevruslan.bybb.data.openSnapshotFile
-import java.io.File
-import java.nio.file.Files
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertIs
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
-import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.DayOfWeek
@@ -59,6 +50,15 @@ import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.asTimeZone
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.toLocalDateTime
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /** Opens every golden database and backup with the current code and compares all values with expected.json. */
 class GoldenDatabaseTest {

@@ -15,6 +15,8 @@ import io.github.guluevruslan.bybb.core.food.PeriodKind
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.data.EntryCounts
 import io.github.guluevruslan.bybb.data.Recalculate
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -22,8 +24,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
-import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
 
 class FoodStateSaverTest {
     private val day = LocalDate(2026, 12, 24)

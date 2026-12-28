@@ -12,12 +12,6 @@ import io.github.guluevruslan.bybb.ui.WorkoutActions
 import io.github.guluevruslan.bybb.ui.common.BusyFlag
 import io.github.guluevruslan.bybb.ui.common.WriteRunner
 import io.github.guluevruslan.bybb.ui.testing.NoWorkoutActions
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -30,6 +24,12 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LogControllerTest {
@@ -269,7 +269,9 @@ class LogControllerTest {
             advanceUntilIdle()
 
             assertEquals(
-                listOf("correctSet:s1:WEIGHT_REPS:SetValues(weightGrams=62500, reps=5, seconds=null, meters=null):false"),
+                listOf(
+                    "correctSet:s1:WEIGHT_REPS:SetValues(weightGrams=62500, reps=5, seconds=null, meters=null):false",
+                ),
                 actions.calls,
             )
             val corrected = WorkoutSet("s1", SetValues(weightGrams = 62_500, reps = 5), false)
@@ -776,7 +778,9 @@ class LogControllerTest {
             advanceUntilIdle()
 
             assertEquals(
-                listOf("correctSet:s1:WEIGHT_REPS:SetValues(weightGrams=62500, reps=5, seconds=null, meters=null):false"),
+                listOf(
+                    "correctSet:s1:WEIGHT_REPS:SetValues(weightGrams=62500, reps=5, seconds=null, meters=null):false",
+                ),
                 actions.calls,
             )
             val corrected = WorkoutSet("s1", SetValues(weightGrams = 62_500, reps = 5), false)

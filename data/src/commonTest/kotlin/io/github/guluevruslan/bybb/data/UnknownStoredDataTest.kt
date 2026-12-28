@@ -19,13 +19,13 @@ import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
+import kotlinx.coroutines.flow.first
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.flow.first
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalTime
 
 /** Stored names that this version does not know never crash a read and are not overwritten by reading. */
 class UnknownStoredDataTest {

@@ -1,0 +1,50 @@
+root = true
+
+[*.{kt,kts}]
+ktlint_code_style = ktlint_official
+indent_style = space
+indent_size = 4
+max_line_length = 120
+insert_final_newline = true
+ktlint_function_naming_ignore_when_annotated_with = Composable
+
+# Rules switched off because their automatic fix would rewrap the existing code
+# without changing its meaning. The numbers are findings of the first ktlintCheck run.
+# 8451 findings.
+ktlint_standard_multiline-expression-wrapping = disabled
+# 6313 findings.
+ktlint_standard_function-signature = disabled
+# 2324 findings.
+ktlint_standard_chain-method-continuation = disabled
+# 1594 findings.
+ktlint_standard_argument-list-wrapping = disabled
+# 630 findings.
+ktlint_standard_blank-line-between-when-conditions = disabled
+# 468 findings.
+ktlint_standard_blank-line-before-declaration = disabled
+# 390 findings.
+ktlint_standard_when-entry-bracing = disabled
+# 298 findings.
+ktlint_standard_class-signature = disabled
+# 57 findings.
+ktlint_standard_function-literal = disabled
+# 31 findings.
+ktlint_standard_binary-expression-wrapping = disabled
+# 22 findings.
+ktlint_standard_statement-wrapping = disabled
+# 10 findings.
+ktlint_standard_if-else-wrapping = disabled
+# 10 findings.
+ktlint_standard_multiline-if-else = disabled
+# 10 findings.
+ktlint_standard_property-wrapping = disabled
+# 3 findings.
+ktlint_standard_function-expression-body = disabled
+# 2 findings.
+ktlint_standard_parameter-list-wrapping = disabled
+
+# Renaming files and properties is out of scope for the style check.
+# 4 findings, the files are named by hand.
+ktlint_standard_filename = disabled
+# 6 findings, renames would change the API.
+ktlint_standard_property-naming = disabled

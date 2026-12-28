@@ -449,7 +449,13 @@ class IntakeState(
     fun openEditorMeal(id: Int) {
         val current = editor ?: return
         if (page != IntakePage.EDITOR) return
-        if (editorMealId != null || editorTimeId != null || repeatSheet != null || courseSheet != null || leadSheet != null) return
+        if (
+            editorMealId != null ||
+            editorTimeId != null ||
+            repeatSheet != null ||
+            courseSheet != null ||
+            leadSheet != null
+        ) return
         if (current.times.none { it.id == id }) return
         if (editorStartCalendar) return
         editorMealId = id
@@ -483,7 +489,13 @@ class IntakeState(
 
     fun openEditorTime(id: Int) {
         val current = editor ?: return
-        if (editorTimeId != null || editorMealId != null || repeatSheet != null || courseSheet != null || leadSheet != null) return
+        if (
+            editorTimeId != null ||
+            editorMealId != null ||
+            repeatSheet != null ||
+            courseSheet != null ||
+            leadSheet != null
+        ) return
         if (current.times.none { it.id == id }) return
         if (editorStartCalendar) return
         editorTimeId = id

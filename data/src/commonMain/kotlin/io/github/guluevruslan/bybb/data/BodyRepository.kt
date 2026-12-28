@@ -9,7 +9,6 @@ import io.github.guluevruslan.bybb.core.body.HEIGHT_MIN_MILLIMETRES
 import io.github.guluevruslan.bybb.core.body.Sex
 import io.github.guluevruslan.bybb.core.body.isValidBirthDate
 import io.github.guluevruslan.bybb.core.body.isValidHeight
-import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +18,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 private object BodySettingKeys {
     const val SEX = "sex"

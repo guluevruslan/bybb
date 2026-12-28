@@ -764,7 +764,9 @@ class DatabaseTest {
                     ),
                 ),
             )
-            dao.insertTimes(listOf(IntakeTimeEntity("i1", fromDay = 100, timeMinutes = 480, amountMilli = 1000, meal = "ANY")))
+            dao.insertTimes(
+                listOf(IntakeTimeEntity("i1", fromDay = 100, timeMinutes = 480, amountMilli = 1000, meal = "ANY")),
+            )
             dao.insertPauses(listOf(IntakePauseEntity("i1", fromDay = 101, toDay = null)))
             dao.putRecord(
                 IntakeRecordEntity(

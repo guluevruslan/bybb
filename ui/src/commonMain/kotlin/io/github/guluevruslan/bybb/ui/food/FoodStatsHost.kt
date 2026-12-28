@@ -339,37 +339,170 @@ internal fun FoodStatsHost(
                     StatsChartPlaceholder()
                 } else if (view.empty) {
                     Text(
-                            text = stringResource(Res.string.food_stats_empty),
+                        text = stringResource(Res.string.food_stats_empty),
+                        modifier = Modifier.fillMaxWidth(),
+                        style = TextStyle(
+                            fontFamily = typography.bodyFont,
+                            fontWeight = FontWeight.W400,
+                            fontSize = 16.sp,
+                            lineHeight = 21.6.sp,
+                        ),
+                        color = colors.secondaryText,
+                    )
+                } else {
+                    val average = view.averageNumber
+                    if (average != null) {
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            style = TextStyle(
-                                fontFamily = typography.bodyFont,
-                                fontWeight = FontWeight.W400,
-                                fontSize = 16.sp,
-                                lineHeight = 21.6.sp,
-                            ),
-                            color = colors.secondaryText,
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = average,
+                                style = TextStyle(
+                                    fontFamily = typography.headingFont,
+                                    fontWeight = FontWeight.W800,
+                                    fontSize = 56.sp,
+                                    lineHeight = 53.sp,
+                                ),
+                                color = colors.text,
+                            )
+                            Text(
+                                text = stringResource(Res.string.food_stats_average_unit),
+                                modifier = Modifier.padding(bottom = 4.dp),
+                                style = TextStyle(
+                                    fontFamily = typography.bodyFont,
+                                    fontWeight = FontWeight.W700,
+                                    fontSize = 16.sp,
+                                    lineHeight = 21.6.sp,
+                                ),
+                                color = colors.text,
+                            )
+                        }
+                    }
+                    Text(
+                        text = view.averageCaption,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = TextStyle(
+                            fontFamily = typography.bodyFont,
+                            fontWeight = FontWeight.W400,
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
+                        ),
+                        color = colors.secondaryText,
+                    )
+                    StatsChart(
+                        view = view,
+                        barColor = barColors[0],
+                        dark = dark,
+                        onSelect = { day -> state.selectStatsDay(day) },
+                    )
+                    StatsLegend(
+                        hasNorm = view.hasNormLines,
+                        barColor = barColors[0],
+                    )
+                    view.selected?.let { selected ->
+                        OpenDayCard(
+                            title = selected.title,
+                            subtitle = selected.subtitle,
+                            canOpen = selected.canOpen,
+                            openText = openDayText,
+                            onOpen = {
+                                if (selected.canOpen) {
+                                    state.openDiaryFromStats(selected.day, today)
+                                }
+                            },
+                            value = selected.value,
                         )
-                    } else {
-                        val average = view.averageNumber
-                        if (average != null) {
+                    }
+                    view.counts?.let { counts ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            CountBlock(
+                                value = counts.within,
+                                label = stringResource(Res.string.food_stats_within),
+                                modifier = Modifier.weight(1f),
+                            )
+                            CountBlock(
+                                value = counts.above,
+                                label = stringResource(Res.string.food_stats_above),
+                                modifier = Modifier.weight(1f),
+                            )
+                            CountBlock(
+                                value = counts.below,
+                                label = stringResource(Res.string.food_stats_below),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        SectionHeading(averageTitle)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            view.macros.forEachIndexed { index, macro ->
+                                MacroBarColumn(
+                                    bar = DiaryBar(
+                                        label = macro.label,
+                                        fraction = macro.fraction,
+                                        valueText = macro.valueText,
+                                        detailText = macro.detailText,
+                                    ),
+                                    color = barColors.getOrElse(index) { colors.primaryFill },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SectionHeading(
+                            if (view.kind == PeriodKind.WEEK) {
+                                stringResource(Res.string.food_stats_by_days)
+                            } else {
+                                stringResource(Res.string.food_stats_by_weeks)
+                            },
+                        )
+                        view.rows.forEachIndexed { index, row ->
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.Bottom,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Text(
-                                    text = average,
+                                    text = row.label,
+                                    modifier = Modifier.weight(1f),
                                     style = TextStyle(
-                                        fontFamily = typography.headingFont,
-                                        fontWeight = FontWeight.W800,
-                                        fontSize = 56.sp,
-                                        lineHeight = 53.sp,
+                                        fontFamily = typography.bodyFont,
+                                        fontWeight = FontWeight.W600,
+                                        fontSize = 16.sp,
+                                        lineHeight = 21.6.sp,
                                     ),
                                     color = colors.text,
                                 )
+                                if (row.detail.isNotEmpty()) {
+                                    Text(
+                                        text = row.detail,
+                                        style = TextStyle(
+                                            fontFamily = typography.bodyFont,
+                                            fontWeight = FontWeight.W400,
+                                            fontSize = 14.sp,
+                                            lineHeight = 19.sp,
+                                        ),
+                                        color = colors.secondaryText,
+                                    )
+                                }
                                 Text(
-                                    text = stringResource(Res.string.food_stats_average_unit),
-                                    modifier = Modifier.padding(bottom = 4.dp),
+                                    text = row.value,
+                                    modifier = Modifier.widthIn(min = 52.dp),
                                     style = TextStyle(
                                         fontFamily = typography.bodyFont,
                                         fontWeight = FontWeight.W700,
@@ -377,150 +510,17 @@ internal fun FoodStatsHost(
                                         lineHeight = 21.6.sp,
                                     ),
                                     color = colors.text,
+                                    textAlign = TextAlign.End,
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
                             }
-                        }
-                        Text(
-                            text = view.averageCaption,
-                            modifier = Modifier.fillMaxWidth(),
-                            style = TextStyle(
-                                fontFamily = typography.bodyFont,
-                                fontWeight = FontWeight.W400,
-                                fontSize = 14.sp,
-                                lineHeight = 19.sp,
-                            ),
-                            color = colors.secondaryText,
-                        )
-                        StatsChart(
-                            view = view,
-                            barColor = barColors[0],
-                            dark = dark,
-                            onSelect = { day -> state.selectStatsDay(day) },
-                        )
-                        StatsLegend(
-                            hasNorm = view.hasNormLines,
-                            barColor = barColors[0],
-                        )
-                        view.selected?.let { selected ->
-                            OpenDayCard(
-                                title = selected.title,
-                                subtitle = selected.subtitle,
-                                canOpen = selected.canOpen,
-                                openText = openDayText,
-                                onOpen = {
-                                    if (selected.canOpen) {
-                                        state.openDiaryFromStats(selected.day, today)
-                                    }
-                                },
-                                value = selected.value,
-                            )
-                        }
-                        view.counts?.let { counts ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                CountBlock(
-                                    value = counts.within,
-                                    label = stringResource(Res.string.food_stats_within),
-                                    modifier = Modifier.weight(1f),
-                                )
-                                CountBlock(
-                                    value = counts.above,
-                                    label = stringResource(Res.string.food_stats_above),
-                                    modifier = Modifier.weight(1f),
-                                )
-                                CountBlock(
-                                    value = counts.below,
-                                    label = stringResource(Res.string.food_stats_below),
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            SectionHeading(averageTitle)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                view.macros.forEachIndexed { index, macro ->
-                                    MacroBarColumn(
-                                        bar = DiaryBar(
-                                            label = macro.label,
-                                            fraction = macro.fraction,
-                                            valueText = macro.valueText,
-                                            detailText = macro.detailText,
-                                        ),
-                                        color = barColors.getOrElse(index) { colors.primaryFill },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                            }
-                        }
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            SectionHeading(
-                                if (view.kind == PeriodKind.WEEK) {
-                                    stringResource(Res.string.food_stats_by_days)
-                                } else {
-                                    stringResource(Res.string.food_stats_by_weeks)
-                                },
-                            )
-                            view.rows.forEachIndexed { index, row ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .padding(vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Text(
-                                        text = row.label,
-                                        modifier = Modifier.weight(1f),
-                                        style = TextStyle(
-                                            fontFamily = typography.bodyFont,
-                                            fontWeight = FontWeight.W600,
-                                            fontSize = 16.sp,
-                                            lineHeight = 21.6.sp,
-                                        ),
-                                        color = colors.text,
-                                    )
-                                    if (row.detail.isNotEmpty()) {
-                                        Text(
-                                            text = row.detail,
-                                            style = TextStyle(
-                                                fontFamily = typography.bodyFont,
-                                                fontWeight = FontWeight.W400,
-                                                fontSize = 14.sp,
-                                                lineHeight = 19.sp,
-                                            ),
-                                            color = colors.secondaryText,
-                                        )
-                                    }
-                                    Text(
-                                        text = row.value,
-                                        modifier = Modifier.widthIn(min = 52.dp),
-                                        style = TextStyle(
-                                            fontFamily = typography.bodyFont,
-                                            fontWeight = FontWeight.W700,
-                                            fontSize = 16.sp,
-                                            lineHeight = 21.6.sp,
-                                        ),
-                                        color = colors.text,
-                                        textAlign = TextAlign.End,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                    )
-                                }
-                                if (index != view.rows.lastIndex) {
-                                    HorizontalDivider(color = colors.line, thickness = 1.dp)
-                                }
+                            if (index != view.rows.lastIndex) {
+                                HorizontalDivider(color = colors.line, thickness = 1.dp)
                             }
                         }
                     }
+                }
             }
         }
     }

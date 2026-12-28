@@ -10,13 +10,13 @@ import io.github.guluevruslan.bybb.core.food.CalculatorInput
 import io.github.guluevruslan.bybb.core.food.Formula
 import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.format.WeightUnit
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.datetime.LocalDate
 
 class FoodCalcMappingTest {
     private val today = LocalDate(2026, 12, 24)

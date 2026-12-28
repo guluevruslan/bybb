@@ -11,18 +11,18 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.data.WorkoutSet
-import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
 import io.github.guluevruslan.bybb.ui.testing.center
+import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.closeFrames
 import io.github.guluevruslan.bybb.ui.testing.description
 import io.github.guluevruslan.bybb.ui.testing.frame
-import io.github.guluevruslan.bybb.ui.testing.click
 import io.github.guluevruslan.bybb.ui.testing.nodeByDescription
 import io.github.guluevruslan.bybb.ui.testing.nodeByText
 import io.github.guluevruslan.bybb.ui.testing.nodes
@@ -772,7 +772,9 @@ class LogScreenTest {
             try {
                 scene.clickNode(scene.nodeByText("60"))
                 render(scene)
-                val labels = listOf("60", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "Далее", "Записать подход 3")
+                val labels = listOf(
+                    "60", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "Далее", "Записать подход 3",
+                )
                 for (label in labels) {
                     val node = scene.nodeByText(label)
                     val rect = node.boundsInRoot
@@ -830,7 +832,10 @@ class LogScreenTest {
             assertTrue(scene.nodes().any { it.text() == "Запустить таймер" })
             assertTrue(scene.nodes().any { it.text() == "Без таймера" })
             assertTrue(scene.nodes().any { it.text() == "Подготовка 5 с" })
-            assertEquals("Записать 1:15 без таймера", scene.nodeByDescription("Записать 1:15 без таймера").description())
+            assertEquals(
+                "Записать 1:15 без таймера",
+                scene.nodeByDescription("Записать 1:15 без таймера").description(),
+            )
 
             scene.clickNode(scene.nodeByDescription("Записать 1:15 без таймера"))
             assertTrue("log" in host.fired)

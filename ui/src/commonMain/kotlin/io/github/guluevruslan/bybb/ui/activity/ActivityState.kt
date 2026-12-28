@@ -1,7 +1,7 @@
 package io.github.guluevruslan.bybb.ui.activity
 
-import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.figure.FigureMove
+import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import kotlin.time.Instant
 
 data class ActivityHeader(

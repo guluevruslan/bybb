@@ -457,7 +457,7 @@ class ReorderListTest {
     }
 
     @Test
-    fun tapOnRowCallsOnItem() : Unit = withLocale(english) {
+    fun tapOnRowCallsOnItem(): Unit = withLocale(english) {
         val rows = listOf(
             ReorderItem("a", "Alpha", "First details"),
             ReorderItem("b", "Beta", "Second details"),
@@ -477,7 +477,7 @@ class ReorderListTest {
     }
 
     @Test
-    fun tapOnHandleDoesNotCallOnItem() : Unit = withLocale(english) {
+    fun tapOnHandleDoesNotCallOnItem(): Unit = withLocale(english) {
         val controller = Controller(items(3), itemClicksEnabled = true)
         try {
             controller.click(handle(controller, 1, 3))
@@ -489,7 +489,7 @@ class ReorderListTest {
     }
 
     @Test
-    fun dragOnHandleDoesNotCallOnItem() : Unit = withLocale(english) {
+    fun dragOnHandleDoesNotCallOnItem(): Unit = withLocale(english) {
         val controller = Controller(items(5), itemClicksEnabled = true)
         try {
             val start = handle(controller, 3, 5)
@@ -508,7 +508,7 @@ class ReorderListTest {
     }
 
     @Test
-    fun showNumbersFalseHidesNumbers() : Unit = withLocale(english) {
+    fun showNumbersFalseHidesNumbers(): Unit = withLocale(english) {
         val rows = listOf(ReorderItem("a", "Alpha"), ReorderItem("b", "Beta"))
         val controller = Controller(rows, showNumbers = false, itemClicksEnabled = true)
         try {
@@ -521,7 +521,7 @@ class ReorderListTest {
     }
 
     @Test
-    fun defaultsKeepNumbersAndNoRowClick() : Unit = withLocale(english) {
+    fun defaultsKeepNumbersAndNoRowClick(): Unit = withLocale(english) {
         val controller = Controller(items(2))
         try {
             val nodes = controller.scene.nodes()

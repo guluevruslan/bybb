@@ -15,8 +15,8 @@ import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
-import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlin.time.Instant
 
 data class LastWorkoutRow(
     @ColumnInfo(name = "program_id") val programId: String,

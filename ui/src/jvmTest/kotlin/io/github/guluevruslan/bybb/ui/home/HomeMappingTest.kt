@@ -4,6 +4,7 @@ import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.catalog.Equipment
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
@@ -16,7 +17,6 @@ import io.github.guluevruslan.bybb.data.ProgramItem
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutItem
 import io.github.guluevruslan.bybb.data.WorkoutSet
-import io.github.guluevruslan.bybb.core.figure.FigureMove
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -97,7 +97,12 @@ class HomeMappingTest {
         assertEquals(listOf("planned", "last", "never", "done-today"), state.programs.map { it.id })
         assertEquals(listOf("Ноги", "Грудь", "Руки", "Спина"), state.programs.map { it.name })
         assertEquals(
-            listOf(ProgramColor(0xFFC61A), ProgramColor.MAIN.first(), ProgramColor.MAIN.first(), ProgramColor.MAIN.first()),
+            listOf(
+                ProgramColor(0xFFC61A),
+                ProgramColor.MAIN.first(),
+                ProgramColor.MAIN.first(),
+                ProgramColor.MAIN.first(),
+            ),
             state.programs.map { it.color },
         )
         assertEquals(List(4) { FigureMove.NONE }, state.programs.map { it.move })

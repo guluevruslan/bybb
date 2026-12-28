@@ -6,11 +6,11 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.FRAME_NANO
 import io.github.guluevruslan.bybb.ui.testing.HomeScreenshotContent
-import io.github.guluevruslan.bybb.ui.testing.closeFrames
-import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.center
 import io.github.guluevruslan.bybb.ui.testing.click
+import io.github.guluevruslan.bybb.ui.testing.closeFrames
+import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.nodeByDescription
 import io.github.guluevruslan.bybb.ui.testing.screenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots

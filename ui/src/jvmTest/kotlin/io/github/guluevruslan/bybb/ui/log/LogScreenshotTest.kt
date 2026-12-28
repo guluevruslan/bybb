@@ -1,12 +1,12 @@
 package io.github.guluevruslan.bybb.ui.log
 
 import androidx.compose.runtime.Composable
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
 import io.github.guluevruslan.bybb.data.WorkoutSet
-import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.testing.LogScreenshotContent
 import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.logDraft
@@ -14,9 +14,9 @@ import io.github.guluevruslan.bybb.ui.testing.logSlots
 import io.github.guluevruslan.bybb.ui.testing.logState
 import io.github.guluevruslan.bybb.ui.testing.screenshot
 import io.github.guluevruslan.bybb.ui.testing.screenshots
+import kotlin.test.Test
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
-import kotlin.test.Test
 
 class LogScreenshotTest {
     private val startedAt = Instant.parse("2026-12-24T18:00:00Z")

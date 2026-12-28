@@ -1,6 +1,5 @@
 package io.github.guluevruslan.bybb.ui.food
 
-import io.github.guluevruslan.bybb.core.food.DishPart as CoreDishPart
 import io.github.guluevruslan.bybb.core.food.FoodUnit
 import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.Nutrients
@@ -10,13 +9,14 @@ import io.github.guluevruslan.bybb.data.DishPart
 import io.github.guluevruslan.bybb.data.EntryCounts
 import io.github.guluevruslan.bybb.data.OwnProduct
 import io.github.guluevruslan.bybb.data.Recalculate
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.datetime.LocalDate
+import io.github.guluevruslan.bybb.core.food.DishPart as CoreDishPart
 
 class FoodOwnMappingTest {
     private val today = LocalDate(2026, 12, 24)
@@ -215,7 +215,7 @@ class FoodOwnMappingTest {
     }
 
     @Test
-    fun dishViewShowsPartsWeightAndNutrientsPer100Grams(): Unit {
+    fun dishViewShowsPartsWeightAndNutrientsPer100Grams() {
         val editor = newOwnDishEditor(FoodAddTarget(today, "Завтрак"), "Плов").copy(
             parts = listOf(
                 OwnPart("chicken-breast-raw", "Куриная грудка, сырая", Nutrients(1200, 225, 26, 0), "500"),
@@ -655,7 +655,12 @@ class FoodOwnMappingTest {
         assertEquals("Добавить своё блюдо «кетчуп»", byName.addDishText)
 
         // By brand: the branded product is found; archived foods never show.
-        val byBrand = mineView(listOf(branded, curd, archived), listOf(ketchupDish, archivedDish), "ru", query = "heinz")
+        val byBrand = mineView(
+            listOf(branded, curd, archived),
+            listOf(ketchupDish, archivedDish),
+            "ru",
+            query = "heinz",
+        )
         assertEquals(listOf(OwnKind.PRODUCT), byBrand.sections.map { it.kind })
         assertEquals(listOf("Кетчуп Heinz"), byBrand.sections.single().rows.map { it.title })
 
@@ -699,7 +704,11 @@ class FoodOwnMappingTest {
         assertEquals(listOf(false, true, false, false), view.options.map { it.selected })
         assertEquals("Пересчитать", view.confirmText)
 
-        val sparse = recalcView(RecalcSheet(EntryCounts(sevenDays = 0, thirtyDays = 0, allTime = 1), Recalculate.ALL), "Плов", "ru")
+        val sparse = recalcView(
+            RecalcSheet(EntryCounts(sevenDays = 0, thirtyDays = 0, allTime = 1), Recalculate.ALL),
+            "Плов",
+            "ru",
+        )
         assertEquals(listOf(Recalculate.NOT, Recalculate.ALL), sparse.options.map { it.choice })
         assertEquals(listOf("Исправление только для новых записей", "1 запись"), sparse.options.map { it.subtitle })
 
@@ -880,7 +889,10 @@ class FoodOwnMappingTest {
 
         assertEquals("Продукт: Творог домашний", ownUnsavedSubtitle(ownProductEditor(product(), "ru"), "ru"))
         assertEquals("Product: Homemade curd", ownUnsavedSubtitle(newOwnProductEditor(null, "Homemade curd"), "en"))
-        assertEquals("Продукт: Без названия", ownUnsavedSubtitle(newOwnProductEditor(null, "  ").copy(plain = true), "ru"))
+        assertEquals(
+            "Продукт: Без названия",
+            ownUnsavedSubtitle(newOwnProductEditor(null, "  ").copy(plain = true), "ru"),
+        )
         assertEquals(
             "Блюдо: Плов",
             ownUnsavedSubtitle(newOwnDishEditor(null, "Плов"), "ru"),

@@ -21,8 +21,8 @@ import io.github.guluevruslan.bybb.core.settings.LanguageChoice
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.food.CalendarKind
-import io.github.guluevruslan.bybb.ui.history.historyState
 import io.github.guluevruslan.bybb.ui.history.HistoryScreen
+import io.github.guluevruslan.bybb.ui.history.historyState
 import io.github.guluevruslan.bybb.ui.settings.SettingsAppScreen
 import io.github.guluevruslan.bybb.ui.settings.SettingsChoiceSheet
 import io.github.guluevruslan.bybb.ui.settings.weightUnitChoiceText
@@ -37,6 +37,11 @@ import io.github.guluevruslan.bybb.ui.testing.unmergedNodes
 import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.test.Test
@@ -44,11 +49,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalTime
 
 class IntakeRemarksTest {
     private val ru = Locale.forLanguageTag("ru")
@@ -507,5 +507,4 @@ class IntakeRemarksTest {
             scene.closeFrames()
         }
     }
-
 }

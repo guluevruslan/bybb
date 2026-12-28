@@ -9,13 +9,13 @@ import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.data.Dish
 import io.github.guluevruslan.bybb.data.DishPart
 import io.github.guluevruslan.bybb.data.OwnProduct
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
 
 class FoodNormMappingTest {
     private val today = LocalDate(2026, 12, 24)

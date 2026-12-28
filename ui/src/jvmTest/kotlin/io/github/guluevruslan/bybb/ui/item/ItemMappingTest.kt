@@ -97,7 +97,7 @@ class ItemMappingTest {
     @Test
     fun toDraftReturnsNullForUnknownExercise() {
         val item = ProgramItem("id", "missing", 90, 2500, null, null)
-        assertNull(item.toDraft(library,','))
+        assertNull(item.toDraft(library, ','))
     }
 
     @Test
@@ -120,7 +120,7 @@ class ItemMappingTest {
                 prepSeconds = 5,
                 minutes = 30,
             ),
-            item.toDraft(library,','),
+            item.toDraft(library, ','),
         )
     }
 
@@ -195,13 +195,13 @@ class ItemMappingTest {
     @Test
     fun toDraftUsesOwnStepForUnknownStep() {
         val item = ProgramItem("id", "row", 90, 1500, null, null)
-        val ru = assertNotNull(item.toDraft(library,','))
+        val ru = assertNotNull(item.toDraft(library, ','))
         assertEquals(ItemKind.WEIGHT, ru.kind)
         assertEquals("1,5", ru.ownStep)
         assertEquals(2500, ru.stepGrams)
         assertEquals(1500, ru.weightStepGrams)
 
-        val en = assertNotNull(item.toDraft(library,'.'))
+        val en = assertNotNull(item.toDraft(library, '.'))
         assertEquals("1.5", en.ownStep)
         assertEquals(1500, en.weightStepGrams)
     }

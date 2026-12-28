@@ -1,6 +1,7 @@
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 
 plugins {
+    alias(libs.plugins.ktlint)
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidKmpLibrary) apply false
 }

@@ -6,15 +6,6 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.schedule.Reminder
 import io.github.guluevruslan.bybb.core.schedule.Repeat
 import io.github.guluevruslan.bybb.core.schedule.Schedule
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
-import kotlin.test.assertNotEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
-import kotlin.time.Instant
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
@@ -25,6 +16,15 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.isoDayNumber
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class ProgramRepositoryTest {
     private fun open(): BybbDatabase =
@@ -277,7 +277,13 @@ class ProgramRepositoryTest {
             val broken = listOf(
                 ProgramEntity(id = "weekly-no-days", name = "A", color = 1, position = 0, repeatKindText = "WEEKLY"),
                 ProgramEntity(id = "monthly-no-days", name = "B", color = 1, position = 1, repeatKindText = "MONTHLY"),
-                ProgramEntity(id = "every-no-count", name = "C", color = 1, position = 2, repeatKindText = "EVERY_DAYS"),
+                ProgramEntity(
+                    id = "every-no-count",
+                    name = "C",
+                    color = 1,
+                    position = 2,
+                    repeatKindText = "EVERY_DAYS",
+                ),
                 ProgramEntity(
                     id = "weekly-mixed-time",
                     name = "D",
@@ -741,7 +747,16 @@ class ProgramRepositoryTest {
                 id,
                 "Push",
                 color,
-                listOf(b, item(exerciseId = "new", restSeconds = 45, weightStepGrams = 1_500, prepSeconds = 10, plannedMinutes = 25)),
+                listOf(
+                    b,
+                    item(
+                        exerciseId = "new",
+                        restSeconds = 45,
+                        weightStepGrams = 1_500,
+                        prepSeconds = 10,
+                        plannedMinutes = 25,
+                    ),
+                ),
             )
             val added = assertNotNull(repository.program(id).first())
             assertEquals(b.id, added.items[0].id)

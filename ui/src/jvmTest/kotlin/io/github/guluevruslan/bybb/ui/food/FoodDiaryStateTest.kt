@@ -3,13 +3,13 @@ package io.github.guluevruslan.bybb.ui.food
 import androidx.compose.runtime.saveable.SaverScope
 import io.github.guluevruslan.bybb.ui.AppScreen
 import io.github.guluevruslan.bybb.ui.AppState
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.datetime.LocalDate
 
 class FoodDiaryStateTest {
     private val today = LocalDate(2026, 12, 24)

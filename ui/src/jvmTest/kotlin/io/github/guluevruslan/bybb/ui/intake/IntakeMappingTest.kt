@@ -354,7 +354,16 @@ class IntakeMappingTest {
         val earliest = listOf(
             item(id = "late", plans = listOf(plan(from = LocalDate(2026, 12, 30), start = LocalDate(2026, 12, 30)))),
             item(id = "soon", plans = listOf(plan(from = LocalDate(2026, 12, 28), start = LocalDate(2026, 12, 28)))),
-            item(id = "off", plans = listOf(plan(from = LocalDate(2026, 12, 26), start = LocalDate(2026, 12, 26), end = CourseEnd.Until(LocalDate(2026, 12, 26))))),
+            item(
+                id = "off",
+                plans = listOf(
+                    plan(
+                        from = LocalDate(2026, 12, 26),
+                        start = LocalDate(2026, 12, 26),
+                        end = CourseEnd.Until(LocalDate(2026, 12, 26)),
+                    ),
+                ),
+            ),
         )
         val earliestView = intakeDayView(earliest, emptyList(), todayWithNext, todayWithNext, "ru")
         assertEquals("Следующий приём 28 декабря", earliestView.emptyDay?.nextText)

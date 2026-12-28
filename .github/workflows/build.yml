@@ -53,6 +53,12 @@ jobs:
           set -o pipefail
           ./gradlew build :app:testDebugUnitTest :app:lintDebug :app:assembleDebug 2>&1 | tee build.log
 
+      - name: Check the style of the iOS sources
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew -Pios=true ktlintCheck 2>&1 | tee ktlint-ios.log
+
       - name: Verify test signing certificate
         shell: bash
         run: |
@@ -95,6 +101,10 @@ jobs:
               grep -E '^(e: |w: .*error)|FAILED|Execution failed|error:|ERROR' build.log || true
               grep -F -A 25 '* What went wrong:' build.log || true
             fi
+            for report in */build/reports/ktlint/*/*.txt; do
+              [ -f "$report" ] || continue
+              sed -E 's/\x1B\[[0-9;]*m//g' "$report"
+            done | grep -E '\([a-z0-9:-]+\)$' | head -n 30 || true
           } | head -n 100 | while IFS= read -r line; do
             line="${line//%/%25}"
             line="${line//$'\r'/%0D}"

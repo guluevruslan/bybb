@@ -50,6 +50,9 @@ import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.testing.workoutNow
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -58,9 +61,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.datetime.LocalDate
-import kotlinx.coroutines.flow.MutableStateFlow
 
 class LogAppTest {
     private fun scrollSlotsLeft(scene: ImageComposeScene, clock: Clock, anchor: Offset) {

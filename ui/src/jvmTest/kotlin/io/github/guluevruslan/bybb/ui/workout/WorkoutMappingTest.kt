@@ -107,7 +107,12 @@ class WorkoutMappingTest {
         val state = map(
             workout(
                 listOf(
-                    item("done", "row", sets = listOf(weightSet("s1", 60_000, 8), weightSet("s2", 60_000, 10)), done = true),
+                    item(
+                        "done",
+                        "row",
+                        sets = listOf(weightSet("s1", 60_000, 8), weightSet("s2", 60_000, 10)),
+                        done = true,
+                    ),
                     item("current", "squat", sets = listOf(weightSet("s3", 80_000, 5), weightSet("s4", 80_000, 5))),
                     item("started", "bench", sets = listOf(weightSet("s5", 70_000, 6))),
                     item("pending-last", "bench", last = last),

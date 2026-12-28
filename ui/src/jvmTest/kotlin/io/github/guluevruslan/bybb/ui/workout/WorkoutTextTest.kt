@@ -124,9 +124,18 @@ class WorkoutTextTest {
     fun resultTextRepsRussianPlurals() {
         assertEquals("21 повтор", setText({ resultText(SetKind.REPS, listOf(reps(21))) }, ru))
         assertEquals("12, 10, 1 повтор", setText({ resultText(SetKind.REPS, listOf(reps(12), reps(10), reps(1))) }, ru))
-        assertEquals("12, 10, 2 повтора", setText({ resultText(SetKind.REPS, listOf(reps(12), reps(10), reps(2))) }, ru))
-        assertEquals("12, 10, 5 повторов", setText({ resultText(SetKind.REPS, listOf(reps(12), reps(10), reps(5))) }, ru))
-        assertEquals("12, 10, 21 повтор", setText({ resultText(SetKind.REPS, listOf(reps(12), reps(10), reps(21))) }, ru))
+        assertEquals(
+            "12, 10, 2 повтора",
+            setText({ resultText(SetKind.REPS, listOf(reps(12), reps(10), reps(2))) }, ru),
+        )
+        assertEquals(
+            "12, 10, 5 повторов",
+            setText({ resultText(SetKind.REPS, listOf(reps(12), reps(10), reps(5))) }, ru),
+        )
+        assertEquals(
+            "12, 10, 21 повтор",
+            setText({ resultText(SetKind.REPS, listOf(reps(12), reps(10), reps(21))) }, ru),
+        )
         assertEquals("12 повторов", setText({ resultText(SetKind.REPS, listOf(reps(12))) }, ru))
     }
 

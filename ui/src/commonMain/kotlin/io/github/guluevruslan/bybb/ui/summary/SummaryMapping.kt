@@ -3,6 +3,7 @@ package io.github.guluevruslan.bybb.ui.summary
 import androidx.compose.runtime.Composable
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.color.ProgramColor
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.core.format.Format
 import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.core.model.CatalogSection
@@ -13,7 +14,6 @@ import io.github.guluevruslan.bybb.core.workout.Record
 import io.github.guluevruslan.bybb.core.workout.records
 import io.github.guluevruslan.bybb.core.workout.workoutTotals
 import io.github.guluevruslan.bybb.data.FinishedWorkout
-import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.decimal_separator
 import io.github.guluevruslan.bybb.ui.generated.resources.log_warm_up

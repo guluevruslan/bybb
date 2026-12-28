@@ -135,15 +135,36 @@ class BodyInputTest {
         assertEquals("176.4", BodyInput.format(80_014, BodyMetric.WEIGHT, WeightUnit.LB))
         assertEquals("176.4", BodyInput.format(80_001, BodyMetric.WEIGHT, WeightUnit.LB))
         assertEquals("0.1", BodyInput.format(45, BodyMetric.WEIGHT, WeightUnit.LB))
-        assertEquals("44.1", BodyInput.format(BodyInput.acceptedRange(BodyMetric.WEIGHT, WeightUnit.LB).first, BodyMetric.WEIGHT, WeightUnit.LB))
-        assertEquals("881.8", BodyInput.format(BodyInput.acceptedRange(BodyMetric.WEIGHT, WeightUnit.LB).last, BodyMetric.WEIGHT, WeightUnit.LB, '.'))
+        assertEquals(
+            "44.1",
+            BodyInput.format(
+                BodyInput.acceptedRange(BodyMetric.WEIGHT, WeightUnit.LB).first,
+                BodyMetric.WEIGHT,
+                WeightUnit.LB,
+            ),
+        )
+        assertEquals(
+            "881.8",
+            BodyInput.format(
+                BodyInput.acceptedRange(BodyMetric.WEIGHT, WeightUnit.LB).last,
+                BodyMetric.WEIGHT,
+                WeightUnit.LB,
+                '.',
+            ),
+        )
 
         // One step is 0.1 of the unit: 0.1 lb = 45 g.
         assertEquals(80_059, BodyInput.stepped(80_014, BodyMetric.WEIGHT, WeightUnit.LB, 1))
         assertEquals(79_969, BodyInput.stepped(80_014, BodyMetric.WEIGHT, WeightUnit.LB, -1))
         assertEquals(45, BodyInput.stepped(null, BodyMetric.WEIGHT, WeightUnit.LB, 1) - BodyMetric.WEIGHT.min)
-        assertEquals(BodyMetric.WEIGHT.max, BodyInput.stepped(BodyMetric.WEIGHT.max, BodyMetric.WEIGHT, WeightUnit.LB, 1))
-        assertEquals(BodyMetric.WEIGHT.min, BodyInput.stepped(BodyMetric.WEIGHT.min, BodyMetric.WEIGHT, WeightUnit.LB, -1))
+        assertEquals(
+            BodyMetric.WEIGHT.max,
+            BodyInput.stepped(BodyMetric.WEIGHT.max, BodyMetric.WEIGHT, WeightUnit.LB, 1),
+        )
+        assertEquals(
+            BodyMetric.WEIGHT.min,
+            BodyInput.stepped(BodyMetric.WEIGHT.min, BodyMetric.WEIGHT, WeightUnit.LB, -1),
+        )
 
         // Percent and centimetres ignore the unit.
         assertEquals(235, BodyInput.parse("23,5", BodyMetric.FAT, WeightUnit.LB))
@@ -214,7 +235,11 @@ class BodyInputTest {
         assertTrue(BodyInput.inRange(BodyMetric.MUSCLE, muscleLb.last))
         val muscleFirst = textTenths(BodyInput.format(muscleLb.first, BodyMetric.MUSCLE, WeightUnit.LB, '.'))
         val muscleLast = textTenths(BodyInput.format(muscleLb.last, BodyMetric.MUSCLE, WeightUnit.LB, '.'))
-        assertTrue(BodyInput.parse(tenthsText(muscleFirst - 1), BodyMetric.MUSCLE, WeightUnit.LB)!! < BodyMetric.MUSCLE.min)
-        assertTrue(BodyInput.parse(tenthsText(muscleLast + 1), BodyMetric.MUSCLE, WeightUnit.LB)!! > BodyMetric.MUSCLE.max)
+        assertTrue(
+            BodyInput.parse(tenthsText(muscleFirst - 1), BodyMetric.MUSCLE, WeightUnit.LB)!! < BodyMetric.MUSCLE.min,
+        )
+        assertTrue(
+            BodyInput.parse(tenthsText(muscleLast + 1), BodyMetric.MUSCLE, WeightUnit.LB)!! > BodyMetric.MUSCLE.max,
+        )
     }
 }

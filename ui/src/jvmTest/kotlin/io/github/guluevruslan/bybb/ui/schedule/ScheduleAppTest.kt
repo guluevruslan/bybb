@@ -24,14 +24,14 @@ import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.today
 import io.github.guluevruslan.bybb.ui.testing.waitForContent
 import io.github.guluevruslan.bybb.ui.testing.withLocale
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.MutableStateFlow
 
 class ScheduleAppTest {
     private val noWorkoutActions = FakeWorkoutActions()

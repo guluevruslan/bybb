@@ -142,7 +142,10 @@ class BackupFormatTest {
         val encrypted = BackupFormat.encode(42, payload, "secret1", crypto)
         assertEquals(BackupFormat.DecodeResult.NeedsPassword, decode(encrypted, null))
         assertEquals(BackupFormat.DecodeResult.WrongPassword, decode(encrypted, "other12"))
-        assertEquals(BackupFormat.DecodeResult.WrongPassword, decode(EncryptedHeaderTest.flip(encrypted, 10), "secret1"))
+        assertEquals(
+            BackupFormat.DecodeResult.WrongPassword,
+            decode(EncryptedHeaderTest.flip(encrypted, 10), "secret1"),
+        )
     }
 
     @Test
@@ -177,7 +180,10 @@ class BackupFormatTest {
         assertEquals(BackupFormat.DecodeResult.Damaged, decode(EncryptedHeaderTest.flip(bytes, 20), "secret1"))
         assertEquals(BackupFormat.DecodeResult.WrongPassword, decode(EncryptedHeaderTest.flip(bytes, 31), "secret1"))
         assertEquals(BackupFormat.DecodeResult.WrongPassword, decode(EncryptedHeaderTest.flip(bytes, 60), "secret1"))
-        assertEquals(BackupFormat.DecodeResult.WrongPassword, decode(EncryptedHeaderTest.flip(bytes, bytes.size - 1), "secret1"))
+        assertEquals(
+            BackupFormat.DecodeResult.WrongPassword,
+            decode(EncryptedHeaderTest.flip(bytes, bytes.size - 1), "secret1"),
+        )
         assertEquals(BackupFormat.DecodeResult.Damaged, decode(bytes.copyOf(bytes.size - 5), "secret1"))
         assertEquals(BackupFormat.DecodeResult.Damaged, decode(ByteArray(0), "secret1"))
     }

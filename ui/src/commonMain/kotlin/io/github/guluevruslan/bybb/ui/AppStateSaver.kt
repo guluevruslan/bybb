@@ -20,9 +20,9 @@ import io.github.guluevruslan.bybb.ui.body.BodySheet
 import io.github.guluevruslan.bybb.ui.body.BodySheetState
 import io.github.guluevruslan.bybb.ui.body.BodyState
 import io.github.guluevruslan.bybb.ui.card.CardState
-import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.common.SavedValues
 import io.github.guluevruslan.bybb.ui.common.savedMap
+import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.food.FoodState
 import io.github.guluevruslan.bybb.ui.intake.IntakeState
 import io.github.guluevruslan.bybb.ui.item.ItemDraft

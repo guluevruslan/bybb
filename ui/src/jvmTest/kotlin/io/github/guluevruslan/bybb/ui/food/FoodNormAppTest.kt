@@ -31,6 +31,11 @@ import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.text
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.isoDayNumber
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,11 +43,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.isoDayNumber
 
 class FoodNormAppTest {
     private val ru = Locale.forLanguageTag("ru")
@@ -325,7 +325,9 @@ class FoodNormAppTest {
 
         fun fieldTexts(description: String): List<String> =
             scene.nodes()
-                .filter { it.description() == description && visible(it) && SemanticsProperties.EditableText in it.config }
+                .filter {
+                    it.description() == description && visible(it) && SemanticsProperties.EditableText in it.config
+                }
                 .map { it.config[SemanticsProperties.EditableText].text }
 
         fun countDesc(description: String): Int =

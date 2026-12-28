@@ -32,35 +32,26 @@ data class MealSummary(
 /** The summary of a diary day. */
 data class DaySummary(
     val norm: SavedNorm?,
-
     /** All entries of the day summed exactly. */
     val eaten: Eaten,
-
     /** The state of the day against its norm; [DayState.status] is NONE without a norm. */
     val state: DayState,
-
     val protein: MacroProgress,
     val fat: MacroProgress,
     val carbs: MacroProgress,
-
     /**
      * The shares of calories from protein, fat and carbohydrates (4/9/4 per gram) for a
      * day without a norm. Null when the day has a norm or when no macro calories were eaten.
      */
     val shares: MacroShares?,
-
     /** The number of entries without macros. */
     val incompleteEntries: Int,
-
     /** Planned meals first, then the meals that have entries but are not planned. */
     val meals: List<MealSummary>,
-
     /** Planned meals without entries that are not skipped, in order. */
     val openMeals: List<String>,
-
     /** Skipped meals of the day; a skipped meal with entries is not skipped. */
     val skippedMeals: List<String>,
-
     /**
      * The protein of the norm left over when it is positive and an open meal exists,
      * otherwise 0. Without a norm it is 0.

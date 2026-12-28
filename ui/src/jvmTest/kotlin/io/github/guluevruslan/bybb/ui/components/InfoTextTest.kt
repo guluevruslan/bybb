@@ -54,7 +54,7 @@ class InfoTextTest {
                 assertNotNull(kcal, "$language pace text has no kcal: $text")
                 val expectedKcal = (
                     tempo.hundredthsKgPerWeek / 100.0 * Calculator.KCAL_PER_KG_PER_WEEK
-                    ).roundToInt()
+                ).roundToInt()
                 assertEquals(expectedKcal, kcal.groupValues[1].toInt(), "$language $text")
 
                 // The pounds text keeps the calories and converts the pace: 0.55, 1.1, 1.65.

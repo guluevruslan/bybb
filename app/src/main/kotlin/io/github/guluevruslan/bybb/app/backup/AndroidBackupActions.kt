@@ -22,7 +22,6 @@ import io.github.guluevruslan.bybb.ui.backup.BackupPickResult
 import io.github.guluevruslan.bybb.ui.backup.BackupRestoreFailedException
 import io.github.guluevruslan.bybb.ui.backup.BackupRestoreFailure
 import io.github.guluevruslan.bybb.ui.backup.BackupSaveResult
-import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +32,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 
 /**
  * The Android implementation of the backup flow: the system document pickers

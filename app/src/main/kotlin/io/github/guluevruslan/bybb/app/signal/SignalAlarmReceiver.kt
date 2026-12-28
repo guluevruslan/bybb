@@ -9,9 +9,9 @@ import io.github.guluevruslan.bybb.app.reminder.launchReceiverWork
 import io.github.guluevruslan.bybb.core.catalog.ExerciseLibrary
 import io.github.guluevruslan.bybb.core.settings.duringWorkoutAllowed
 import io.github.guluevruslan.bybb.data.currentSignals
-import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlin.time.Clock
 
 /** Receives the safety alarm of a workout signal and delivers it once. */
 class SignalAlarmReceiver : BroadcastReceiver() {

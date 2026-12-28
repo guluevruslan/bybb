@@ -557,7 +557,11 @@ fun diaryView(
                 label = label,
                 fraction = progress.fraction.toFloat().coerceIn(0f, 1f),
                 valueText = progress.eaten.toString(),
-                detailText = if (ru) " из\u00A0${progress.target}\u00A0$unit" else " of\u00A0${progress.target}\u00A0$unit",
+                detailText = if (ru) {
+                    " из\u00A0${progress.target}\u00A0$unit"
+                } else {
+                    " of\u00A0${progress.target}\u00A0$unit"
+                },
             )
         }
         val over = remaining < 0

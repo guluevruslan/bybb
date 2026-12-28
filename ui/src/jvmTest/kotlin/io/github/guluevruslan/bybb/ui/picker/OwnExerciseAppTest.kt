@@ -41,6 +41,8 @@ import io.github.guluevruslan.bybb.ui.testing.today
 import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.waitForContent
 import io.github.guluevruslan.bybb.ui.testing.withLocale
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -48,8 +50,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.MutableStateFlow
 
 class OwnExerciseAppTest {
     private val noWorkoutActions = FakeWorkoutActions()

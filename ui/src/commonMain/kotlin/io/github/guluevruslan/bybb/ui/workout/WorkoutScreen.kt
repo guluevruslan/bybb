@@ -51,8 +51,8 @@ import io.github.guluevruslan.bybb.ui.generated.resources.finish_workout
 import io.github.guluevruslan.bybb.ui.generated.resources.status_running
 import io.github.guluevruslan.bybb.ui.generated.resources.workout_done_count
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
-import kotlin.time.Instant
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Instant
 
 private val RunningFigureBody = Color.White
 private val RunningFigureFar = Color(0xFFA9B6F2)

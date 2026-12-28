@@ -10,8 +10,6 @@ import io.github.guluevruslan.bybb.core.intake.nextCourseNoticeAt
 import io.github.guluevruslan.bybb.core.intake.nextIntakeReminderAt
 import io.github.guluevruslan.bybb.core.intake.pendingSnoozes
 import io.github.guluevruslan.bybb.core.retry.RetrySchedule
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -20,6 +18,8 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Checks due intake reminders and course notices, updates the notifications that are

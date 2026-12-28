@@ -9,13 +9,13 @@ import io.github.guluevruslan.bybb.core.food.SavedDay
 import io.github.guluevruslan.bybb.core.food.SavedNorm
 import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.data.FoodDaySum
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
 
 class FoodCalendarMappingTest {
     private val today = LocalDate(2026, 12, 24)

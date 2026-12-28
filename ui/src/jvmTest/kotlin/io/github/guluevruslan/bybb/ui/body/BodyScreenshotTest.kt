@@ -28,10 +28,10 @@ import io.github.guluevruslan.bybb.ui.testing.TestScreen
 import io.github.guluevruslan.bybb.ui.testing.bodyRecord
 import io.github.guluevruslan.bybb.ui.testing.screenshots
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
-import java.util.Locale
-import kotlin.test.Test
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
+import java.util.Locale
+import kotlin.test.Test
 
 class BodyScreenshotTest {
     private val today = LocalDate(2026, 12, 22)

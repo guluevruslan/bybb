@@ -52,9 +52,9 @@ import io.github.guluevruslan.bybb.ui.generated.resources.body_chart_description
 import io.github.guluevruslan.bybb.ui.generated.resources.body_chart_selected
 import io.github.guluevruslan.bybb.ui.home.formatDate
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
-import kotlin.math.abs
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 
 /** A point of the chart: the day, its place on the axes (0..1) and the value. */
 data class ChartPoint(

@@ -20,6 +20,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.info_activity_closing
 import io.github.guluevruslan.bybb.ui.generated.resources.info_activity_high_text
@@ -63,7 +64,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.info_pace_slow_text_lb
 import io.github.guluevruslan.bybb.ui.generated.resources.info_pace_slow_title
 import io.github.guluevruslan.bybb.ui.generated.resources.info_pace_title
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
-import io.github.guluevruslan.bybb.core.format.WeightUnit
 import io.github.guluevruslan.bybb.ui.workout.LocalWeightUnit
 import org.jetbrains.compose.resources.stringResource
 

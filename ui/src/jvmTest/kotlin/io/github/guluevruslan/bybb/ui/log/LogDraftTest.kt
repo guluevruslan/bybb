@@ -33,12 +33,18 @@ class LogDraftTest {
         assertEquals(57_500, draft().minus(LogField.FIRST).values.weightGrams)
         assertEquals(61_000, draft(step = 1000).plus(LogField.FIRST).values.weightGrams)
         assertEquals(62_500, draft(step = null).plus(LogField.FIRST).values.weightGrams)
-        assertEquals(0, draft(values = SetValues(weightGrams = 1000, reps = 8)).minus(LogField.FIRST).values.weightGrams)
+        assertEquals(
+            0,
+            draft(values = SetValues(weightGrams = 1000, reps = 8)).minus(LogField.FIRST).values.weightGrams,
+        )
         assertEquals(
             1_000_000,
             draft(values = SetValues(weightGrams = 999_000, reps = 8)).plus(LogField.FIRST).values.weightGrams,
         )
-        assertEquals(2500, draft(values = SetValues(weightGrams = null, reps = 8)).plus(LogField.FIRST).values.weightGrams)
+        assertEquals(
+            2500,
+            draft(values = SetValues(weightGrams = null, reps = 8)).plus(LogField.FIRST).values.weightGrams,
+        )
     }
 
     @Test
@@ -59,10 +65,22 @@ class LogDraftTest {
         val time = draft(kind = SetKind.TIME, values = SetValues(seconds = 60))
         assertEquals(65, time.plus(LogField.SECOND).values.seconds)
         assertEquals(55, time.minus(LogField.SECOND).values.seconds)
-        assertEquals(5, draft(kind = SetKind.TIME, values = SetValues(seconds = null)).plus(LogField.SECOND).values.seconds)
-        assertEquals(1, draft(kind = SetKind.TIME, values = SetValues(seconds = 1)).minus(LogField.SECOND).values.seconds)
-        assertEquals(6, draft(kind = SetKind.TIME, values = SetValues(seconds = 1)).plus(LogField.SECOND).values.seconds)
-        assertEquals(1, draft(kind = SetKind.TIME, values = SetValues(seconds = 2)).minus(LogField.SECOND).values.seconds)
+        assertEquals(
+            5,
+            draft(kind = SetKind.TIME, values = SetValues(seconds = null)).plus(LogField.SECOND).values.seconds,
+        )
+        assertEquals(
+            1,
+            draft(kind = SetKind.TIME, values = SetValues(seconds = 1)).minus(LogField.SECOND).values.seconds,
+        )
+        assertEquals(
+            6,
+            draft(kind = SetKind.TIME, values = SetValues(seconds = 1)).plus(LogField.SECOND).values.seconds,
+        )
+        assertEquals(
+            1,
+            draft(kind = SetKind.TIME, values = SetValues(seconds = 2)).minus(LogField.SECOND).values.seconds,
+        )
     }
 
     @Test
@@ -74,7 +92,10 @@ class LogDraftTest {
         assertEquals(550, distance.plus(LogField.FIRST).values.meters)
         assertEquals(450, distance.minus(LogField.FIRST).values.meters)
         assertEquals(550, distance.copy(values = distance.values.copy(meters = 501)).plus(LogField.FIRST).values.meters)
-        assertEquals(500, distance.copy(values = distance.values.copy(meters = 517)).minus(LogField.FIRST).values.meters)
+        assertEquals(
+            500,
+            distance.copy(values = distance.values.copy(meters = 517)).minus(LogField.FIRST).values.meters,
+        )
         assertEquals(50, distance.copy(values = distance.values.copy(meters = null)).plus(LogField.FIRST).values.meters)
         assertEquals(1, distance.copy(values = distance.values.copy(meters = 17)).minus(LogField.FIRST).values.meters)
         assertEquals(1, distance.copy(values = distance.values.copy(meters = 1)).minus(LogField.FIRST).values.meters)
@@ -431,8 +452,11 @@ class LogDraftTest {
             .afterStop(logged, listOf(logged), emptyList())
         assertEquals(78, time.plus(LogField.SECOND).values.seconds)
         assertEquals(76, time.minus(LogField.SECOND).values.seconds)
-        assertEquals(80, draft(kind = SetKind.TIME, values = SetValues(seconds = 75))
-            .plus(LogField.SECOND).values.seconds)
+        assertEquals(
+            80,
+            draft(kind = SetKind.TIME, values = SetValues(seconds = 75))
+                .plus(LogField.SECOND).values.seconds,
+        )
 
         val distanceSet = set("s3", SetValues(meters = 500, seconds = 120))
         val distance = draft(

@@ -9,23 +9,14 @@ import io.github.guluevruslan.bybb.core.food.FoodUnitKind
 import io.github.guluevruslan.bybb.core.food.Macros
 import io.github.guluevruslan.bybb.core.food.MealKind
 import io.github.guluevruslan.bybb.core.food.MealList
-import io.github.guluevruslan.bybb.core.food.mealKind
 import io.github.guluevruslan.bybb.core.food.NormDays
 import io.github.guluevruslan.bybb.core.food.Nutrients
 import io.github.guluevruslan.bybb.core.food.SavedDay
 import io.github.guluevruslan.bybb.core.food.SavedNorm
 import io.github.guluevruslan.bybb.core.food.UsedFood
 import io.github.guluevruslan.bybb.core.food.dishNutrients
-import io.github.guluevruslan.bybb.core.food.DishPart as CoreDishPart
 import io.github.guluevruslan.bybb.core.food.eaten
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
-import kotlin.test.assertNotEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import io.github.guluevruslan.bybb.core.food.mealKind
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
@@ -35,6 +26,15 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import io.github.guluevruslan.bybb.core.food.DishPart as CoreDishPart
 
 class FoodRepositoryTest {
     private val today = LocalDate(2026, 6, 15)

@@ -2331,7 +2331,7 @@ class AppStateTest {
             AppState.Saver.restore(
                 saved + (
                     "card" to (card - setOf("noteOpen", "noteDraft", "noteExerciseId"))
-                    ),
+                ),
             ),
         )
         assertEquals(AppScreen.Card, older.screen)

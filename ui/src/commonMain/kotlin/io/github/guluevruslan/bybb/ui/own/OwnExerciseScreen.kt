@@ -46,7 +46,7 @@ import io.github.guluevruslan.bybb.core.catalog.Catalog
 import io.github.guluevruslan.bybb.core.catalog.CatalogExercise
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.color.fill
-import io.github.guluevruslan.bybb.core.color.figureColors as coreFigureColors
+import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.core.model.CatalogSection
 import io.github.guluevruslan.bybb.core.model.MuscleGroup
 import io.github.guluevruslan.bybb.core.model.SetKind
@@ -57,7 +57,6 @@ import io.github.guluevruslan.bybb.ui.components.HeadingField
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
-import io.github.guluevruslan.bybb.core.figure.FigureMove
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.choose_muscle_group
 import io.github.guluevruslan.bybb.ui.generated.resources.create_activity
@@ -65,13 +64,13 @@ import io.github.guluevruslan.bybb.ui.generated.resources.create_exercise
 import io.github.guluevruslan.bybb.ui.generated.resources.enter_name
 import io.github.guluevruslan.bybb.ui.generated.resources.enter_name_and_group
 import io.github.guluevruslan.bybb.ui.generated.resources.name
+import io.github.guluevruslan.bybb.ui.generated.resources.own_activity_name
+import io.github.guluevruslan.bybb.ui.generated.resources.own_exercise_name
 import io.github.guluevruslan.bybb.ui.generated.resources.own_kind_distance_time
 import io.github.guluevruslan.bybb.ui.generated.resources.own_kind_reps
 import io.github.guluevruslan.bybb.ui.generated.resources.own_kind_time
 import io.github.guluevruslan.bybb.ui.generated.resources.own_kind_weight_reps
 import io.github.guluevruslan.bybb.ui.generated.resources.own_muscle_group
-import io.github.guluevruslan.bybb.ui.generated.resources.own_activity_name
-import io.github.guluevruslan.bybb.ui.generated.resources.own_exercise_name
 import io.github.guluevruslan.bybb.ui.generated.resources.own_set_kind
 import io.github.guluevruslan.bybb.ui.generated.resources.own_similar_move
 import io.github.guluevruslan.bybb.ui.generated.resources.section_exercises
@@ -83,6 +82,7 @@ import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import io.github.guluevruslan.bybb.ui.theme.DarkBybbColors
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import io.github.guluevruslan.bybb.core.color.figureColors as coreFigureColors
 
 private fun ProgramColor.toUiColor(): Color = Color(0xFF000000L or rgb.toLong())
 

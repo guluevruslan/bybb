@@ -57,7 +57,10 @@ class FigureGoldenTest {
                 actual.viewBox.width,
                 actual.viewBox.height,
             )
-            if (row.viewBox.size != 4 || !row.viewBox.indices.all { near(row.viewBox[it], expectedViewBox[it], 0.15f) }) {
+            if (
+                row.viewBox.size != 4 ||
+                !row.viewBox.indices.all { near(row.viewBox[it], expectedViewBox[it], 0.15f) }
+            ) {
                 differences += "$prefix viewBox: expected ${row.viewBox} actual $expectedViewBox"
             }
 
@@ -78,7 +81,8 @@ class FigureGoldenTest {
                 val expectedCommands = parseGoldenLayer(row.layers[i])
                 val difference = compareLayer(expectedCommands, actualCommands)
                 if (difference != null) {
-                    differences += "$prefix $name: expected ${row.layers[i]} actual ${commandsText(actualCommands)} ($difference)"
+                    differences += "$prefix $name: expected ${row.layers[i]} " +
+                        "actual ${commandsText(actualCommands)} ($difference)"
                 }
             }
 

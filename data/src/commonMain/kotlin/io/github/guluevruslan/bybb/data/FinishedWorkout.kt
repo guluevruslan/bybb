@@ -1,12 +1,12 @@
 package io.github.guluevruslan.bybb.data
 
 import io.github.guluevruslan.bybb.core.color.ProgramColor
-import kotlin.math.roundToLong
-import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.asTimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.math.roundToLong
+import kotlin.time.Instant
 
 /** The time of a finished workout with the offset it was done at. */
 interface WorkoutTiming {

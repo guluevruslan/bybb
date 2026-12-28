@@ -41,15 +41,15 @@ import io.github.guluevruslan.bybb.core.food.Formula
 import io.github.guluevruslan.bybb.core.food.MealList
 import io.github.guluevruslan.bybb.core.food.Norm
 import io.github.guluevruslan.bybb.ui.common.launchWrite
-import io.github.guluevruslan.bybb.ui.components.SwitchRow
+import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.InfoButton
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
-import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.RadioRow
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SectionHeading
+import io.github.guluevruslan.bybb.ui.components.SwitchRow
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
@@ -183,279 +183,279 @@ private fun FoodCalcScreen(
         val compact = maxHeight < 700.dp || fontScale > 1.15f
         val landscape = maxHeight < 480.dp
         Column(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
             Column(
-                modifier = Modifier
-                    .widthIn(max = 600.dp)
-                    .fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                ScreenHeader(title = view.parentTitle, onBack = onBack)
-            }
-        }
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .widthIn(max = 600.dp)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Text(
-                    text = view.title,
-                    style = TextStyle(
-                        fontFamily = typography.headingFont,
-                        fontWeight = FontWeight.W800,
-                        fontSize = 42.sp,
-                        lineHeight = 42.sp,
-                    ),
-                    color = colors.text,
-                )
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    SectionHeading(view.sourceTitle)
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        for (chip in view.sourceChips) {
-                            Chip(
-                                text = chip.label,
-                                selected = chip.selected,
-                                onClick = { onSource(chip.value) },
-                            )
-                        }
-                    }
-                }
-                val cardTitle = view.paramsCardTitle
-                if (cardTitle != null) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(colors.field)
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            text = cardTitle,
-                            style = TextStyle(
-                                fontFamily = typography.bodyFont,
-                                fontWeight = FontWeight.W700,
-                                fontSize = 16.sp,
-                                lineHeight = 21.6.sp,
-                            ),
-                            color = colors.text,
-                        )
-                        val cardSubtitle = view.paramsCardSubtitle
-                        if (!cardSubtitle.isNullOrEmpty()) {
-                            Text(
-                                text = cardSubtitle,
-                                style = TextStyle(
-                                    fontFamily = typography.bodyFont,
-                                    fontWeight = FontWeight.W400,
-                                    fontSize = 14.sp,
-                                    lineHeight = 19.sp,
-                                ),
-                                color = colors.secondaryText,
-                            )
-                        }
-                    }
-                }
-                if (view.sexChips.isNotEmpty()) {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        for (chip in view.sexChips) {
-                            Chip(
-                                text = chip.label,
-                                selected = chip.selected,
-                                onClick = { onSex(chip.value) },
-                            )
-                        }
-                    }
-                }
-                view.age?.let { field ->
-                    CalcStepperRow(field = field, onText = onAgeText, onStep = onAgeStep)
-                }
-                view.height?.let { field ->
-                    CalcStepperRow(field = field, onText = onHeightText, onStep = onHeightStep)
-                }
-                view.weight?.let { field ->
-                    CalcStepperRow(field = field, onText = onWeightText, onStep = onWeightStep)
-                }
-                view.bodyFat?.let { field ->
-                    CalcStepperRow(field = field, onText = onBodyFatText, onStep = onBodyFatStep)
-                }
-                CalcStepperRow(field = view.goal, onText = onGoalText, onStep = onGoalStep)
-                if (view.showUpdateParams) {
-                    SwitchRow(
-                        title = view.updateParamsText,
-                        checked = view.updateParams,
-                        onCheckedChange = onUpdateParams,
-                    )
-                }
-                val problem = view.problem
-                if (problem != null) {
-                    NoteText(problem)
-                }
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    InfoHeading(view.activityTitle, InfoTopic.ACTIVITY, onInfo)
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        for (chip in view.activityChips) {
-                            Chip(
-                                text = chip.label,
-                                selected = chip.selected,
-                                onClick = { onActivity(chip.value) },
-                            )
-                        }
-                    }
-                }
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    InfoHeading(view.tempoTitle, InfoTopic.PACE, onInfo)
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        for (chip in view.tempoChips) {
-                            Chip(
-                                text = chip.label,
-                                selected = chip.selected,
-                                onClick = { onTempo(chip.value) },
-                            )
-                        }
-                    }
-                }
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    InfoHeading(view.formulaTitle, InfoTopic.FORMULA, onInfo)
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        view.formulaRows.forEachIndexed { index, row ->
-                            RadioRow(
-                                title = row.title,
-                                subtitle = row.subtitle,
-                                selected = row.selected,
-                                enabled = row.enabled,
-                                onClick = { if (row.enabled) onFormula(row.formula) },
-                                divider = index != view.formulaRows.lastIndex,
-                            )
-                        }
-                    }
-                }
-                NoteText(view.guideText)
-                val minorNote = view.minorNote
-                if (minorNote != null) {
-                    NoteText(minorNote)
-                }
-                val compactResult = view.result
-                if (compact && compactResult != null) {
-                    CalcResultLines(compactResult)
-                }
-            }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.background),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 600.dp)
-                    .fillMaxWidth(),
-            ) {
-                Box(
                     modifier = Modifier
+                        .widthIn(max = 600.dp)
+                        .fillMaxWidth(),
+                ) {
+                    ScreenHeader(title = view.parentTitle, onBack = onBack)
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .widthIn(max = 600.dp)
                         .fillMaxWidth()
-                        .height(1.dp)
-                        .background(colors.line),
-                )
-                val result = view.result
-                if (landscape && result != null) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = result.targetText,
-                            style = TextStyle(
-                                fontFamily = typography.headingFont,
-                                fontWeight = FontWeight.W800,
-                                fontSize = 40.sp,
-                                lineHeight = 40.sp,
-                            ),
-                            color = colors.text,
-                        )
-                        Text(
-                            text = result.macrosText,
-                            modifier = Modifier.weight(1f),
-                            style = TextStyle(
-                                fontFamily = typography.bodyFont,
-                                fontWeight = FontWeight.W600,
-                                fontSize = 15.sp,
-                                lineHeight = 20.sp,
-                            ),
-                            color = colors.text,
-                        )
-                        PrimaryButton(
-                            text = view.takeText,
-                            onClick = onTake,
-                            enabled = takeEnabled,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                } else {
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Text(
+                        text = view.title,
+                        style = TextStyle(
+                            fontFamily = typography.headingFont,
+                            fontWeight = FontWeight.W800,
+                            fontSize = 42.sp,
+                            lineHeight = 42.sp,
+                        ),
+                        color = colors.text,
+                    )
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        if (result != null) {
-                            CalcResultCalories(result)
-                            if (!compact) {
-                                CalcResultLines(result)
+                        SectionHeading(view.sourceTitle)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            for (chip in view.sourceChips) {
+                                Chip(
+                                    text = chip.label,
+                                    selected = chip.selected,
+                                    onClick = { onSource(chip.value) },
+                                )
                             }
                         }
-                        PrimaryButton(
-                            text = view.takeText,
-                            onClick = onTake,
-                            enabled = takeEnabled,
+                    }
+                    val cardTitle = view.paramsCardTitle
+                    if (cardTitle != null) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(colors.field)
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = cardTitle,
+                                style = TextStyle(
+                                    fontFamily = typography.bodyFont,
+                                    fontWeight = FontWeight.W700,
+                                    fontSize = 16.sp,
+                                    lineHeight = 21.6.sp,
+                                ),
+                                color = colors.text,
+                            )
+                            val cardSubtitle = view.paramsCardSubtitle
+                            if (!cardSubtitle.isNullOrEmpty()) {
+                                Text(
+                                    text = cardSubtitle,
+                                    style = TextStyle(
+                                        fontFamily = typography.bodyFont,
+                                        fontWeight = FontWeight.W400,
+                                        fontSize = 14.sp,
+                                        lineHeight = 19.sp,
+                                    ),
+                                    color = colors.secondaryText,
+                                )
+                            }
+                        }
+                    }
+                    if (view.sexChips.isNotEmpty()) {
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            for (chip in view.sexChips) {
+                                Chip(
+                                    text = chip.label,
+                                    selected = chip.selected,
+                                    onClick = { onSex(chip.value) },
+                                )
+                            }
+                        }
+                    }
+                    view.age?.let { field ->
+                        CalcStepperRow(field = field, onText = onAgeText, onStep = onAgeStep)
+                    }
+                    view.height?.let { field ->
+                        CalcStepperRow(field = field, onText = onHeightText, onStep = onHeightStep)
+                    }
+                    view.weight?.let { field ->
+                        CalcStepperRow(field = field, onText = onWeightText, onStep = onWeightStep)
+                    }
+                    view.bodyFat?.let { field ->
+                        CalcStepperRow(field = field, onText = onBodyFatText, onStep = onBodyFatStep)
+                    }
+                    CalcStepperRow(field = view.goal, onText = onGoalText, onStep = onGoalStep)
+                    if (view.showUpdateParams) {
+                        SwitchRow(
+                            title = view.updateParamsText,
+                            checked = view.updateParams,
+                            onCheckedChange = onUpdateParams,
                         )
+                    }
+                    val problem = view.problem
+                    if (problem != null) {
+                        NoteText(problem)
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        InfoHeading(view.activityTitle, InfoTopic.ACTIVITY, onInfo)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            for (chip in view.activityChips) {
+                                Chip(
+                                    text = chip.label,
+                                    selected = chip.selected,
+                                    onClick = { onActivity(chip.value) },
+                                )
+                            }
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        InfoHeading(view.tempoTitle, InfoTopic.PACE, onInfo)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            for (chip in view.tempoChips) {
+                                Chip(
+                                    text = chip.label,
+                                    selected = chip.selected,
+                                    onClick = { onTempo(chip.value) },
+                                )
+                            }
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        InfoHeading(view.formulaTitle, InfoTopic.FORMULA, onInfo)
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            view.formulaRows.forEachIndexed { index, row ->
+                                RadioRow(
+                                    title = row.title,
+                                    subtitle = row.subtitle,
+                                    selected = row.selected,
+                                    enabled = row.enabled,
+                                    onClick = { if (row.enabled) onFormula(row.formula) },
+                                    divider = index != view.formulaRows.lastIndex,
+                                )
+                            }
+                        }
+                    }
+                    NoteText(view.guideText)
+                    val minorNote = view.minorNote
+                    if (minorNote != null) {
+                        NoteText(minorNote)
+                    }
+                    val compactResult = view.result
+                    if (compact && compactResult != null) {
+                        CalcResultLines(compactResult)
                     }
                 }
             }
-        }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.background),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 600.dp)
+                        .fillMaxWidth(),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(colors.line),
+                    )
+                    val result = view.result
+                    if (landscape && result != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = result.targetText,
+                                style = TextStyle(
+                                    fontFamily = typography.headingFont,
+                                    fontWeight = FontWeight.W800,
+                                    fontSize = 40.sp,
+                                    lineHeight = 40.sp,
+                                ),
+                                color = colors.text,
+                            )
+                            Text(
+                                text = result.macrosText,
+                                modifier = Modifier.weight(1f),
+                                style = TextStyle(
+                                    fontFamily = typography.bodyFont,
+                                    fontWeight = FontWeight.W600,
+                                    fontSize = 15.sp,
+                                    lineHeight = 20.sp,
+                                ),
+                                color = colors.text,
+                            )
+                            PrimaryButton(
+                                text = view.takeText,
+                                onClick = onTake,
+                                enabled = takeEnabled,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (result != null) {
+                                CalcResultCalories(result)
+                                if (!compact) {
+                                    CalcResultLines(result)
+                                }
+                            }
+                            PrimaryButton(
+                                text = view.takeText,
+                                onClick = onTake,
+                                enabled = takeEnabled,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

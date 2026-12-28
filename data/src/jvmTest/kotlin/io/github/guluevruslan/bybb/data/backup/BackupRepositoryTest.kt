@@ -9,9 +9,9 @@ import androidx.sqlite.SQLITE_DATA_FLOAT
 import androidx.sqlite.SQLITE_DATA_INTEGER
 import androidx.sqlite.SQLITE_DATA_NULL
 import androidx.sqlite.SQLITE_DATA_TEXT
-import androidx.sqlite.execSQL
 import androidx.sqlite.SQLiteException
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.settings.AppSettings
@@ -22,13 +22,20 @@ import io.github.guluevruslan.bybb.data.DeviceSettingEntity
 import io.github.guluevruslan.bybb.data.ExerciseRepository
 import io.github.guluevruslan.bybb.data.FoodRepository
 import io.github.guluevruslan.bybb.data.IntakeRepository
-import io.github.guluevruslan.bybb.data.NormRepository
 import io.github.guluevruslan.bybb.data.NewProgram
+import io.github.guluevruslan.bybb.data.NormRepository
 import io.github.guluevruslan.bybb.data.ProgramRepository
 import io.github.guluevruslan.bybb.data.SettingRepository
 import io.github.guluevruslan.bybb.data.WorkoutRepository
 import io.github.guluevruslan.bybb.data.databaseTest
 import io.github.guluevruslan.bybb.data.openSnapshotFile
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -43,13 +50,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.datetime.LocalDate
 
 class BackupRepositoryTest {
     private lateinit var folder: File
@@ -516,7 +516,10 @@ class BackupRepositoryTest {
                 conn.exec("DELETE FROM workout WHERE id = 'w-run'")
                 conn.exec("DELETE FROM device_setting WHERE \"key\" = 'notifications_asked'")
                 conn.exec("UPDATE device_setting SET \"value\" = '9999' WHERE \"key\" = 'reminders_checked_at'")
-                conn.exec("UPDATE device_setting SET \"value\" = '2026-03-04|09:00|5000' WHERE \"key\" = 'intake_snoozes'")
+                conn.exec(
+                    "UPDATE device_setting SET \"value\" = '2026-03-04|09:00|5000' " +
+                        "WHERE \"key\" = 'intake_snoozes'",
+                )
                 conn.exec("UPDATE device_setting SET \"value\" = '8888' WHERE \"key\" = 'intake_checked_at'")
                 conn.exec("UPDATE setting SET \"value\" = '120' WHERE \"key\" = 'rest_seconds'")
             }

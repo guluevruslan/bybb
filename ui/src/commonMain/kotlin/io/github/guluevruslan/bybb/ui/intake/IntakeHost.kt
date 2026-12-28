@@ -23,14 +23,14 @@ import io.github.guluevruslan.bybb.core.intake.phaseOn
 import io.github.guluevruslan.bybb.core.intake.resumeOn
 import io.github.guluevruslan.bybb.core.intake.takenMoment
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
+import io.github.guluevruslan.bybb.ui.common.hiddenWhen
+import io.github.guluevruslan.bybb.ui.common.launchWrite
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.history
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_add_title
 import io.github.guluevruslan.bybb.ui.generated.resources.intake_my_list
 import io.github.guluevruslan.bybb.ui.generated.resources.menu_supplements
 import io.github.guluevruslan.bybb.ui.generated.resources.save_changes_failed
-import io.github.guluevruslan.bybb.ui.common.hiddenWhen
-import io.github.guluevruslan.bybb.ui.common.launchWrite
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -149,7 +149,7 @@ fun IntakeHost(
     val finishedState by finishedFlow.collectAsState(initial = null)
     val finishedReady = finishedRange == null || (
         finishedState?.from == finishedRange.first && finishedState?.to == finishedRange.second
-        )
+    )
     val finishedRecords = if (finishedReady) finishedState?.records ?: emptyList() else emptyList()
 
     val itemPage = state.page as? IntakePage.ITEM

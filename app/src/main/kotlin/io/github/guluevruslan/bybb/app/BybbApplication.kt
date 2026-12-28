@@ -28,8 +28,6 @@ import io.github.guluevruslan.bybb.data.retry.retryOnFailure
 import io.github.guluevruslan.bybb.data.trainingDaysRule
 import io.github.guluevruslan.bybb.data.withOpenedDatabase
 import io.github.guluevruslan.bybb.ui.backup.BackupOrphan
-import java.io.File
-import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +52,8 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import java.io.File
+import kotlin.time.Clock
 
 /** State of the database opening at the start of the app. */
 sealed interface AppStartState {

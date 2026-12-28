@@ -35,15 +35,15 @@ import io.github.guluevruslan.bybb.ui.testing.waitForContent
 import io.github.guluevruslan.bybb.ui.testing.waitUntil
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.testing.workoutNow
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flow
 
 class WorkoutAppTest {
     private val noWorkoutActions = FakeWorkoutActions()
@@ -426,7 +426,12 @@ class WorkoutAppTest {
             clock.settle(scene)
             assertEquals(AppScreen.Home, state.screen)
 
-            assertTrue(scene.nodes().any { it.description() == "Ноги: начать тренировку" }.not(), "Play button shown while a workout runs")
+            assertTrue(
+                scene.nodes().any {
+                    it.description() == "Ноги: начать тренировку"
+                }.not(),
+                "Play button shown while a workout runs",
+            )
             assertTrue(scene.nodes().any { it.text() == "Сейчас идёт" })
         } finally {
             scene.closeFrames()

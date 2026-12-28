@@ -22,10 +22,10 @@ import io.github.guluevruslan.bybb.data.FoodMode
 import io.github.guluevruslan.bybb.data.HistoryWorkout
 import io.github.guluevruslan.bybb.ui.card.CardAction
 import io.github.guluevruslan.bybb.ui.card.ExerciseCardState
-import io.github.guluevruslan.bybb.ui.home.HomeState
-import io.github.guluevruslan.bybb.ui.home.ProgramCard
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.log_last_time
+import io.github.guluevruslan.bybb.ui.home.HomeState
+import io.github.guluevruslan.bybb.ui.home.ProgramCard
 import io.github.guluevruslan.bybb.ui.home.ProgramStatus
 import io.github.guluevruslan.bybb.ui.home.formatDate
 import io.github.guluevruslan.bybb.ui.testing.BodyMetricScreenshotContent

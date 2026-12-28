@@ -20,9 +20,9 @@ import io.github.guluevruslan.bybb.app.signal.SignalNotifications
 import io.github.guluevruslan.bybb.core.intake.DoseUnit
 import io.github.guluevruslan.bybb.core.intake.IntakeSlot
 import io.github.guluevruslan.bybb.core.intake.MealRelation
-import java.util.Calendar
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import java.util.Calendar
 
 /** Channels, texts, actions and cancellation of intake notifications. */
 object IntakeNotifications {

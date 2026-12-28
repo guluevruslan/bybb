@@ -171,23 +171,63 @@ class IntakeEditTest {
         )
         assertEquals(
             tomorrow,
-            newPlanFrom(today, earlier, notBegun = false, restart = false, itemId = "a", times = newTimes, records = listOf(oldRecord)),
+            newPlanFrom(
+                today,
+                earlier,
+                notBegun = false,
+                restart = false,
+                itemId = "a",
+                times = newTimes,
+                records = listOf(oldRecord),
+            ),
         )
         assertEquals(
             tomorrow,
-            newPlanFrom(today, earlier, notBegun = false, restart = false, itemId = "a", times = newTimes, records = listOf(skippedRecord)),
+            newPlanFrom(
+                today,
+                earlier,
+                notBegun = false,
+                restart = false,
+                itemId = "a",
+                times = newTimes,
+                records = listOf(skippedRecord),
+            ),
         )
         assertEquals(
             today,
-            newPlanFrom(today, earlier, notBegun = false, restart = false, itemId = "a", times = newTimes, records = listOf(sameTimeRecord)),
+            newPlanFrom(
+                today,
+                earlier,
+                notBegun = false,
+                restart = false,
+                itemId = "a",
+                times = newTimes,
+                records = listOf(sameTimeRecord),
+            ),
         )
         assertEquals(
             today,
-            newPlanFrom(today, earlier, notBegun = false, restart = false, itemId = "a", times = newTimes, records = listOf(oldRecord.copy(itemId = "b"))),
+            newPlanFrom(
+                today,
+                earlier,
+                notBegun = false,
+                restart = false,
+                itemId = "a",
+                times = newTimes,
+                records = listOf(oldRecord.copy(itemId = "b")),
+            ),
         )
         assertEquals(
             today,
-            newPlanFrom(today, earlier, notBegun = false, restart = false, itemId = "a", times = newTimes, records = listOf(oldRecord.copy(day = tomorrow))),
+            newPlanFrom(
+                today,
+                earlier,
+                notBegun = false,
+                restart = false,
+                itemId = "a",
+                times = newTimes,
+                records = listOf(oldRecord.copy(day = tomorrow)),
+            ),
         )
         assertEquals(
             today,

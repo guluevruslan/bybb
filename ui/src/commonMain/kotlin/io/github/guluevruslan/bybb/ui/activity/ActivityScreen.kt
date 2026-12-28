@@ -56,6 +56,7 @@ import io.github.guluevruslan.bybb.core.format.Format
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
+import io.github.guluevruslan.bybb.ui.common.delayThenFrame
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SecondaryButton
@@ -80,12 +81,11 @@ import io.github.guluevruslan.bybb.ui.generated.resources.plan_done_paused
 import io.github.guluevruslan.bybb.ui.generated.resources.plan_done_running
 import io.github.guluevruslan.bybb.ui.generated.resources.plan_minutes
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
-import io.github.guluevruslan.bybb.ui.common.delayThenFrame
 import io.github.guluevruslan.bybb.ui.workout.WorkoutClock
 import io.github.guluevruslan.bybb.ui.workout.setText
-import kotlin.time.Instant
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Instant
 
 private val FigureFar = Color(0xFFA9B6F2)
 private val FigureAccent = Color(0xFFFF5A4F)

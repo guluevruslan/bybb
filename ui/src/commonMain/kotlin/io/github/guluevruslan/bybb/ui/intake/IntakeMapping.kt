@@ -13,8 +13,8 @@ import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.core.intake.intakeDay
 import io.github.guluevruslan.bybb.core.intake.nextIntakeDay
 import io.github.guluevruslan.bybb.core.intake.phaseOn
-import io.github.guluevruslan.bybb.ui.food.FIRST_FOOD_DAY
 import io.github.guluevruslan.bybb.ui.common.russianPlural
+import io.github.guluevruslan.bybb.ui.food.FIRST_FOOD_DAY
 import io.github.guluevruslan.bybb.ui.food.dayTitle
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate

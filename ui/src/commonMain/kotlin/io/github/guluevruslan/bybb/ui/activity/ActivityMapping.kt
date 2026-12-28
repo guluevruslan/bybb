@@ -13,9 +13,9 @@ import io.github.guluevruslan.bybb.ui.generated.resources.log_last_time
 import io.github.guluevruslan.bybb.ui.home.figureMove
 import io.github.guluevruslan.bybb.ui.home.formatDate
 import io.github.guluevruslan.bybb.ui.workout.setText
-import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Instant
 
 internal fun activityElapsedSeconds(timer: ActivityTimer, now: Instant): Int =
     timer.elapsed(now).inWholeSeconds

@@ -17,8 +17,10 @@ data class ExerciseSettings(
         }
         require(
             weightStepGrams == null ||
-                (weightStepGrams in MIN_STEP_GRAMS..MAX_STEP_GRAMS &&
-                    weightStepGrams % STEP_GRANULARITY_GRAMS == 0),
+                (
+                    weightStepGrams in MIN_STEP_GRAMS..MAX_STEP_GRAMS &&
+                        weightStepGrams % STEP_GRANULARITY_GRAMS == 0
+                ),
         ) {
             "weightStepGrams must be null or $MIN_STEP_GRAMS..$MAX_STEP_GRAMS in multiples of " +
                 "$STEP_GRANULARITY_GRAMS, was $weightStepGrams"

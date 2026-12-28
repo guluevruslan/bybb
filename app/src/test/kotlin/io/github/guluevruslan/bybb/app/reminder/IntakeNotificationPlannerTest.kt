@@ -19,6 +19,10 @@ import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.core.intake.SlotReminder
 import io.github.guluevruslan.bybb.core.intake.nextIntakeReminderAt
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -26,10 +30,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
 
 class IntakeNotificationPlannerTest {
     private val utc = TimeZone.UTC
@@ -450,7 +450,12 @@ class IntakeNotificationPlannerTest {
             IntakeNotificationPlanner.recordsFrom(
                 today,
                 listOf(IntakeSlot(LocalDate(2026, 1, 6), LocalTime(8, 0)), slot),
-                listOf(IntakeSnooze(IntakeSlot(LocalDate(2026, 1, 8), LocalTime(9, 0)), instant("2026-01-10T08:30:00Z"))),
+                listOf(
+                    IntakeSnooze(
+                        IntakeSlot(LocalDate(2026, 1, 8), LocalTime(9, 0)),
+                        instant("2026-01-10T08:30:00Z"),
+                    ),
+                ),
             ),
         )
         assertEquals(
@@ -458,7 +463,12 @@ class IntakeNotificationPlannerTest {
             IntakeNotificationPlanner.recordsFrom(
                 today,
                 listOf(slot, IntakeSlot(LocalDate(2026, 1, 7), LocalTime(8, 0))),
-                listOf(IntakeSnooze(IntakeSlot(LocalDate(2026, 1, 4), LocalTime(9, 0)), instant("2026-01-10T08:30:00Z"))),
+                listOf(
+                    IntakeSnooze(
+                        IntakeSlot(LocalDate(2026, 1, 4), LocalTime(9, 0)),
+                        instant("2026-01-10T08:30:00Z"),
+                    ),
+                ),
             ),
         )
         // A slot of the action in the past wins over the yesterday border.
@@ -483,7 +493,11 @@ class IntakeNotificationPlannerTest {
 
     @Test
     fun actionRecordsWriteOnlyUnmarkedLinesOfTheSlot() {
-        val other = item(id = "b", name = "Магний", plans = listOf(plan(times = listOf(IntakeTime(LocalTime(8, 0), 500)))))
+        val other = item(
+            id = "b",
+            name = "Магний",
+            plans = listOf(plan(times = listOf(IntakeTime(LocalTime(8, 0), 500)))),
+        )
 
         val todayTaken = IntakeNotificationPlanner.actionRecords(
             slot = slot,

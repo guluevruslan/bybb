@@ -55,7 +55,12 @@ class ScheduleDraftTest {
         assertNull(untimed.earliestStart)
         assertFalse(untimed.reminderTimeProblem(1439))
 
-        val common = ScheduleDraft(mode = ScheduleMode.WEEK, days = setOf(DayOfWeek.MONDAY), timed = true, minutes = 1140)
+        val common = ScheduleDraft(
+            mode = ScheduleMode.WEEK,
+            days = setOf(DayOfWeek.MONDAY),
+            timed = true,
+            minutes = 1140,
+        )
         assertEquals(1140, common.earliestStart)
         assertFalse(common.reminderTimeProblem(1139))
         assertTrue(common.reminderTimeProblem(1140))
@@ -139,7 +144,10 @@ class ScheduleDraftTest {
         assertEquals(ReminderChoice.LEAD, untimedAt.withTime(540).reminder)
         assertEquals(ReminderChoice.LEAD, untimedAt.withTime(480).reminder)
 
-        assertEquals(ReminderChoice.OFF, ScheduleDraft(timed = false, reminder = ReminderChoice.OFF).withTime(600).reminder)
+        assertEquals(
+            ReminderChoice.OFF,
+            ScheduleDraft(timed = false, reminder = ReminderChoice.OFF).withTime(600).reminder,
+        )
         assertEquals(ReminderChoice.OFF, ScheduleDraft().withTime(1200).reminder)
         assertEquals(ReminderChoice.LEAD, ScheduleDraft(reminder = ReminderChoice.LEAD).withTime(1200).reminder)
     }
@@ -283,7 +291,9 @@ class ScheduleDraftTest {
             Schedule(Repeat.Weekly(mapOf(tuesday to null, saturday to null)), Reminder.At(LocalTime(9, 0))),
             dayOnlyAt.toSchedule(),
         )
-        val common = dayOnly.withTime(1140).copy(reminder = ReminderChoice.LEAD, ownLead = 45).copy(days = setOf(tuesday, saturday))
+        val common = dayOnly.withTime(1140)
+            .copy(reminder = ReminderChoice.LEAD, ownLead = 45)
+            .copy(days = setOf(tuesday, saturday))
         assertEquals(
             Schedule(
                 Repeat.Weekly(mapOf(tuesday to LocalTime(19, 0), saturday to LocalTime(19, 0))),
@@ -324,7 +334,12 @@ class ScheduleDraftTest {
             ),
             invalidAt.toSchedule(),
         )
-        val every = ScheduleDraft(mode = ScheduleMode.EVERY, everyDays = 3, reminder = ReminderChoice.AT, ownTime = 1200)
+        val every = ScheduleDraft(
+            mode = ScheduleMode.EVERY,
+            everyDays = 3,
+            reminder = ReminderChoice.AT,
+            ownTime = 1200,
+        )
         assertEquals(
             Schedule(Repeat.EveryDays(3, null), Reminder.At(LocalTime(20, 0))),
             every.toSchedule(),
@@ -384,7 +399,10 @@ class ScheduleDraftTest {
         assertEquals(ReminderChoice.LEAD, same.reminder)
         assertEquals(60, same.ownLead)
 
-        val at = Schedule(Repeat.Weekly(mapOf(DayOfWeek.TUESDAY to LocalTime(19, 0))), Reminder.At(LocalTime(9, 0))).toDraft()
+        val at = Schedule(
+            Repeat.Weekly(mapOf(DayOfWeek.TUESDAY to LocalTime(19, 0))),
+            Reminder.At(LocalTime(9, 0)),
+        ).toDraft()
         assertEquals(ReminderChoice.AT, at.reminder)
         assertEquals(540, at.ownTime)
         assertEquals(ReminderChoice.OFF, Schedule(Repeat.EveryDays(1)).toDraft().reminder)
@@ -414,9 +432,19 @@ class ScheduleDraftTest {
                 if (days.size >= 2) {
                     val list = days.toList()
                     for (first in times) {
-                        for (second in listOf(LocalTime(0, 1), LocalTime(11, 11), LocalTime(13, 7), LocalTime(23, 58))) {
+                        val seconds = listOf(
+                            LocalTime(0, 1),
+                            LocalTime(11, 11),
+                            LocalTime(13, 7),
+                            LocalTime(23, 58),
+                        )
+                        for (second in seconds) {
                             if (first != second) {
-                                add(Repeat.Weekly(days.associateWith { day -> if (day == list.last()) second else first }))
+                                add(
+                                    Repeat.Weekly(
+                                        days.associateWith { day -> if (day == list.last()) second else first },
+                                    ),
+                                )
                             }
                         }
                     }

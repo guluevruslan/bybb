@@ -10,6 +10,9 @@ import io.github.guluevruslan.bybb.core.intake.MealRelation
 import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.core.intake.ReminderMode
 import io.github.guluevruslan.bybb.ui.common.savedMap
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -17,9 +20,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
-import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalTime
 
 class IntakeStateSaverTest {
     private val day = LocalDate(2026, 12, 24)
@@ -343,30 +343,52 @@ class IntakeStateSaverTest {
         val badMinuteTimes = (editor["times"] as List<*>).map { item ->
             HashMap(item as Map<*, *>)
         }.toMutableList().also { it[0]["minutes"] = 1440 }
-        assertNull(restore(HashMap(saved).also {
-            it["editor"] = HashMap(editor).also { draft -> draft["times"] = badMinuteTimes }
-        }).editor)
-        assertNull(restore(HashMap(saved).also {
-            it["editor"] = HashMap(editor).also { draft -> draft["times"] = emptyList<Any>() }
-        }).editor)
-        assertNull(restore(HashMap(saved).also {
-            it["editor"] = HashMap(editor).also { draft -> draft["unit"] = "NOPE" }
-        }).editor)
-        assertNull(restore(HashMap(saved).also {
-            it["editor"] = HashMap(editor).also { draft -> draft["start"] = "2026-13-40" }
-        }).editor)
-        assertNull(restore(HashMap(saved).also {
-            it["editor"] = HashMap(editor).also { draft -> draft["end"] = "NOPE" }
-        }).editor)
+        assertNull(
+            restore(
+                HashMap(saved).also {
+                    it["editor"] = HashMap(editor).also { draft -> draft["times"] = badMinuteTimes }
+                },
+            ).editor,
+        )
+        assertNull(
+            restore(
+                HashMap(saved).also {
+                    it["editor"] = HashMap(editor).also { draft -> draft["times"] = emptyList<Any>() }
+                },
+            ).editor,
+        )
+        assertNull(
+            restore(
+                HashMap(saved).also {
+                    it["editor"] = HashMap(editor).also { draft -> draft["unit"] = "NOPE" }
+                },
+            ).editor,
+        )
+        assertNull(
+            restore(
+                HashMap(saved).also {
+                    it["editor"] = HashMap(editor).also { draft -> draft["start"] = "2026-13-40" }
+                },
+            ).editor,
+        )
+        assertNull(
+            restore(
+                HashMap(saved).also {
+                    it["editor"] = HashMap(editor).also { draft -> draft["end"] = "NOPE" }
+                },
+            ).editor,
+        )
 
         // The reminder is on by default and an unreadable mode gives null.
         val reminder = HashMap(editor["reminder"] as Map<*, *>).also {
             it.remove("on")
             it["mode"] = "NOPE"
         }
-        val restoredReminder = restore(HashMap(saved).also {
-            it["editor"] = HashMap(editor).also { draft -> draft["reminder"] = reminder }
-        }).editor?.reminder
+        val restoredReminder = restore(
+            HashMap(saved).also {
+                it["editor"] = HashMap(editor).also { draft -> draft["reminder"] = reminder }
+            },
+        ).editor?.reminder
         assertEquals(true, restoredReminder?.on)
         assertNull(restoredReminder?.mode)
 

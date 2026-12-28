@@ -17,8 +17,6 @@ import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.data.WorkoutSignal
 import io.github.guluevruslan.bybb.data.currentSignals
 import io.github.guluevruslan.bybb.data.retry.retryOnFailure
-import kotlin.time.Clock
-import kotlin.time.Duration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +30,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Clock
+import kotlin.time.Duration
 
 /**
  * Foreground service of the health type that delivers the signals of the
@@ -43,6 +43,7 @@ class SignalService : Service() {
     private val actionMutex = Mutex()
     private var loopJob: Job? = null
     private var activeActions = 0
+
     @Volatile
     private var library = ExerciseLibrary()
     private var lastShown: Notification? = null

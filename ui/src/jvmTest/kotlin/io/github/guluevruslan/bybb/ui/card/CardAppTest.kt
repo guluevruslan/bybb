@@ -47,13 +47,13 @@ import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.waitForContent
 import io.github.guluevruslan.bybb.ui.testing.waitUntil
 import io.github.guluevruslan.bybb.ui.testing.withLocale
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.flow.MutableStateFlow
 
 class CardAppTest {
     private val noWorkoutActions = FakeWorkoutActions()
@@ -275,8 +275,11 @@ class CardAppTest {
             val seconds = scene.nodes().first { it.description() == "Секунды" }
             seconds.runAction("Больше на один")
             repeat(20) { clock.render(scene) }
-            assertEquals("31", scene.nodes().first { it.description() == "Секунды" }
-                .config.valueOrNull(SemanticsProperties.StateDescription))
+            assertEquals(
+                "31",
+                scene.nodes().first { it.description() == "Секунды" }
+                    .config.valueOrNull(SemanticsProperties.StateDescription),
+            )
             val done = scene.nodeByText("Готово")
             clock.click(scene, done.center().x, done.center().y)
             clock.settle(scene)

@@ -14,13 +14,13 @@ import io.github.guluevruslan.bybb.data.DishPart
 import io.github.guluevruslan.bybb.data.FoodDay
 import io.github.guluevruslan.bybb.data.FoodLogEntry
 import io.github.guluevruslan.bybb.data.OwnProduct
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.datetime.LocalDate
 
 class FoodAddMappingTest {
     private val today = LocalDate(2026, 12, 24)
@@ -269,7 +269,14 @@ class FoodAddMappingTest {
 
         // A past day says "как накануне" for the day right before it.
         val pastEmpty = emptyDay(yesterday)
-        val pastOffer = repeatOffer(yesterday, today, pastEmpty, previous.copy(day = LocalDate(2026, 12, 22)), "Завтрак", "ru")
+        val pastOffer = repeatOffer(
+            yesterday,
+            today,
+            pastEmpty,
+            previous.copy(day = LocalDate(2026, 12, 22)),
+            "Завтрак",
+            "ru",
+        )
         assertNotNull(pastOffer)
         assertEquals("Как накануне, 430\u00A0ккал", pastOffer.title)
         val pastOfferEn = repeatOffer(
@@ -463,7 +470,7 @@ class FoodAddMappingTest {
     }
 
     @Test
-    fun changeFoodUnitKeepsNumberBetweenUnitsAndConvertsWeights(): Unit {
+    fun changeFoodUnitKeepsNumberBetweenUnitsAndConvertsWeights() {
         val partial = FoodUnit(FoodUnitKind.PART, 5000)
         val units = listOf(
             FoodUnit(FoodUnitKind.TEASPOON, 50),
@@ -545,7 +552,7 @@ class FoodAddMappingTest {
     }
 
     @Test
-    fun gramsOnlyFoodStartsAt100OrLastAmountAndHasNoChips(): Unit {
+    fun gramsOnlyFoodStartsAt100OrLastAmountAndHasNoChips() {
         val entries = foodEntries("ru", emptyList(), emptyList())
         val buckwheat = entries.first { it.ref == "buckwheat" }
         val none = searchRows(
@@ -597,7 +604,7 @@ class FoodAddMappingTest {
     }
 
     @Test
-    fun lastUsedAmountPrefersSameMealThenAnyMealThenStart(): Unit {
+    fun lastUsedAmountPrefersSameMealThenAnyMealThenStart() {
         val egg = FoodBase.find("egg")!!.units
         val history = listOf(
             UsedFood("egg", "Ужин", today, 1100),
@@ -623,7 +630,7 @@ class FoodAddMappingTest {
     }
 
     @Test
-    fun eggOpensInGramsAndPiecesDoubleTheWeight(): Unit {
+    fun eggOpensInGramsAndPiecesDoubleTheWeight() {
         val egg = FoodBase.find("egg")!!
         val amount = startAmount(egg.units)
         assertEquals(550, amount)
@@ -653,7 +660,7 @@ class FoodAddMappingTest {
     }
 
     @Test
-    fun oilChipsNameTeaspoonAndTablespoonWeights(): Unit {
+    fun oilChipsNameTeaspoonAndTablespoonWeights() {
         val oil = FoodBase.find("oil-sunflower")!!
         val sheet = newAmountSheet(
             day = today,

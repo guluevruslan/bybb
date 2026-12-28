@@ -13,8 +13,8 @@ import io.github.guluevruslan.bybb.data.Program
 import io.github.guluevruslan.bybb.data.Workout
 import io.github.guluevruslan.bybb.ui.food.FoodSource
 import io.github.guluevruslan.bybb.ui.home.homeState
-import io.github.guluevruslan.bybb.ui.rememberRunningMinutes
 import io.github.guluevruslan.bybb.ui.intake.IntakeSource
+import io.github.guluevruslan.bybb.ui.rememberRunningMinutes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate

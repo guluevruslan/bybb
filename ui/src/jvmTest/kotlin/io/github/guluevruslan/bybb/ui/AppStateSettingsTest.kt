@@ -570,34 +570,48 @@ class AppStateSettingsTest {
             assertEquals(listOf("Home", "Home/Food"), state.screenPaths)
         }
 
-        blocked(AppState().apply {
-            openFood()
-            food.openMeals(emptyList(), "ru", FoodScreen.FIRST)
-        })
-        blocked(AppState().apply {
-            openFood()
-            food.openSetup(fromSettings = false)
-        })
-        blocked(AppState().apply {
-            openFood()
-            food.showSettings()
-        })
-        blocked(AppState().apply {
-            openFood()
-            food.openStats(PeriodKind.WEEK, today, fromCalendar = false)
-        })
-        blocked(AppState().apply {
-            openFood()
-            food.openDaySheet(today, choice = null, meals = null, listId = null)
-        })
-        blocked(AppState().apply {
-            openFood()
-            food.openAdd(today, "Завтрак")
-        })
-        blocked(AppState().apply {
-            openFood()
-            food.openOwnProduct(null, name = "Свой продукт")
-        })
+        blocked(
+            AppState().apply {
+                openFood()
+                food.openMeals(emptyList(), "ru", FoodScreen.FIRST)
+            },
+        )
+        blocked(
+            AppState().apply {
+                openFood()
+                food.openSetup(fromSettings = false)
+            },
+        )
+        blocked(
+            AppState().apply {
+                openFood()
+                food.showSettings()
+            },
+        )
+        blocked(
+            AppState().apply {
+                openFood()
+                food.openStats(PeriodKind.WEEK, today, fromCalendar = false)
+            },
+        )
+        blocked(
+            AppState().apply {
+                openFood()
+                food.openDaySheet(today, choice = null, meals = null, listId = null)
+            },
+        )
+        blocked(
+            AppState().apply {
+                openFood()
+                food.openAdd(today, "Завтрак")
+            },
+        )
+        blocked(
+            AppState().apply {
+                openFood()
+                food.openOwnProduct(null, name = "Свой продукт")
+            },
+        )
 
         // The first entry and the plain diary can leave to the menu.
         val first = AppState().apply { openFood() }

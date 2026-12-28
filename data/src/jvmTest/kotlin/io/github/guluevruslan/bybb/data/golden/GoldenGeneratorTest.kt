@@ -1,20 +1,20 @@
 package io.github.guluevruslan.bybb.data.golden
 
 import io.github.guluevruslan.bybb.data.BybbDatabase
-import io.github.guluevruslan.bybb.data.databaseTest
 import io.github.guluevruslan.bybb.data.backup.BackupFormat
 import io.github.guluevruslan.bybb.data.backup.BackupRepository
 import io.github.guluevruslan.bybb.data.backup.JcaBackupCrypto
 import io.github.guluevruslan.bybb.data.backup.JcaBackupFiles
+import io.github.guluevruslan.bybb.data.databaseTest
 import io.github.guluevruslan.bybb.data.openDatabaseFile
 import io.github.guluevruslan.bybb.data.openSnapshotFile
+import kotlinx.coroutines.Dispatchers
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlinx.coroutines.Dispatchers
 
 /**
  * Writes the golden files of versions 1 and 2. Runs only with the Gradle property

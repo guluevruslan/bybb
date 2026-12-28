@@ -122,8 +122,7 @@ fun parseWeightStepGrams(text: String, unit: WeightUnit = WeightUnit.KG): Int? {
     if (hundredths !in unit.minOwnStepHundredths..unit.maxOwnStepHundredths) return null
     val grams = unit.hundredthsToGrams(hundredths)
     return if (
-        grams in AppSettings.MIN_WEIGHT_STEP_GRAMS.toLong()..
-            AppSettings.MAX_WEIGHT_STEP_GRAMS.toLong()
+        grams in AppSettings.MIN_WEIGHT_STEP_GRAMS.toLong()..AppSettings.MAX_WEIGHT_STEP_GRAMS.toLong()
     ) {
         grams.toInt()
     } else {

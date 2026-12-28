@@ -6,6 +6,9 @@ import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.core.model.SetKind
 import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.workout.SetTimer
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.UtcOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -15,9 +18,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.UtcOffset
 
 class WorkoutEditTest {
     private fun open(): BybbDatabase =
@@ -101,9 +101,12 @@ class WorkoutEditTest {
             assertFailsWith<IllegalArgumentException> {
                 h.repository.setStart(workoutId, h.now + 1.seconds)
             }
-            assertEquals(h.now, assertNotNull(db.workoutDao().byId(workoutId)).let {
-                Instant.fromEpochMilliseconds(it.startedAt)
-            })
+            assertEquals(
+                h.now,
+                assertNotNull(db.workoutDao().byId(workoutId)).let {
+                    Instant.fromEpochMilliseconds(it.startedAt)
+                },
+            )
             assertFailsWith<IllegalArgumentException> { h.repository.setStart("missing", h.now) }
             // The present moment is allowed.
             h.repository.setStart(workoutId, h.now)
@@ -195,10 +198,16 @@ class WorkoutEditTest {
             h.repository.startTimer(b.id, 60, null, warmUp = false)
 
             h.repository.moveItem(a.id, 2)
-            assertEquals(listOf(b.id, c.id, a.id, d.id), assertNotNull(h.repository.running.first()).items.map { it.id })
+            assertEquals(
+                listOf(b.id, c.id, a.id, d.id),
+                assertNotNull(h.repository.running.first()).items.map { it.id },
+            )
 
             h.repository.moveItem(d.id, -10)
-            assertEquals(listOf(d.id, b.id, c.id, a.id), assertNotNull(h.repository.running.first()).items.map { it.id })
+            assertEquals(
+                listOf(d.id, b.id, c.id, a.id),
+                assertNotNull(h.repository.running.first()).items.map { it.id },
+            )
 
             h.repository.moveItem(d.id, 100)
             val after = assertNotNull(h.repository.running.first())

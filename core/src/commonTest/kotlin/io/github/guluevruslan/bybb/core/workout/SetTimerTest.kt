@@ -101,7 +101,10 @@ class SetTimerTest {
     fun elapsedIsCappedAtMaxSeconds() {
         val timer = timer(prep = 0, goal = 60)
         assertEquals(SetValues.MAX_SECONDS, timer.elapsedSeconds(t0 + (SetValues.MAX_SECONDS + 500).seconds))
-        assertEquals(SetValues(seconds = SetValues.MAX_SECONDS), timer.values(t0 + (SetValues.MAX_SECONDS + 500).seconds))
+        assertEquals(
+            SetValues(seconds = SetValues.MAX_SECONDS),
+            timer.values(t0 + (SetValues.MAX_SECONDS + 500).seconds),
+        )
     }
 
     @Test

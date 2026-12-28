@@ -55,12 +55,54 @@ private data class PaletteEntry(
 )
 
 private val TABLE: List<PaletteEntry> = listOf(
-    PaletteEntry(ProgramColor(0x1F3FD6), ProgramColor(WHITE), ProgramColor(WHITE), ProgramColor(0xA9B6F2), ProgramColor(RED), ProgramColor(YELLOW)),
-    PaletteEntry(ProgramColor(0xC4232A), ProgramColor(WHITE), ProgramColor(WHITE), ProgramColor(0xF3B3B1), ProgramColor(YELLOW), ProgramColor(INK)),
-    PaletteEntry(ProgramColor(0xFFC61A), ProgramColor(INK), ProgramColor(INK), ProgramColor(0x8F6D00), ProgramColor(DARK_RED), ProgramColor(WHITE)),
-    PaletteEntry(ProgramColor(0x0B7A53), ProgramColor(WHITE), ProgramColor(WHITE), ProgramColor(0x9FD3BD), ProgramColor(YELLOW), ProgramColor(INK)),
-    PaletteEntry(ProgramColor(0x17181A), ProgramColor(WHITE), ProgramColor(WHITE), ProgramColor(0x8A8C92), ProgramColor(RED), ProgramColor(YELLOW)),
-    PaletteEntry(ProgramColor(0xE4E4E0), ProgramColor(INK), ProgramColor(INK), ProgramColor(0x8A8C92), ProgramColor(DARK_RED), ProgramColor(YELLOW)),
+    PaletteEntry(
+        ProgramColor(0x1F3FD6),
+        ProgramColor(WHITE),
+        ProgramColor(WHITE),
+        ProgramColor(0xA9B6F2),
+        ProgramColor(RED),
+        ProgramColor(YELLOW),
+    ),
+    PaletteEntry(
+        ProgramColor(0xC4232A),
+        ProgramColor(WHITE),
+        ProgramColor(WHITE),
+        ProgramColor(0xF3B3B1),
+        ProgramColor(YELLOW),
+        ProgramColor(INK),
+    ),
+    PaletteEntry(
+        ProgramColor(0xFFC61A),
+        ProgramColor(INK),
+        ProgramColor(INK),
+        ProgramColor(0x8F6D00),
+        ProgramColor(DARK_RED),
+        ProgramColor(WHITE),
+    ),
+    PaletteEntry(
+        ProgramColor(0x0B7A53),
+        ProgramColor(WHITE),
+        ProgramColor(WHITE),
+        ProgramColor(0x9FD3BD),
+        ProgramColor(YELLOW),
+        ProgramColor(INK),
+    ),
+    PaletteEntry(
+        ProgramColor(0x17181A),
+        ProgramColor(WHITE),
+        ProgramColor(WHITE),
+        ProgramColor(0x8A8C92),
+        ProgramColor(RED),
+        ProgramColor(YELLOW),
+    ),
+    PaletteEntry(
+        ProgramColor(0xE4E4E0),
+        ProgramColor(INK),
+        ProgramColor(INK),
+        ProgramColor(0x8A8C92),
+        ProgramColor(DARK_RED),
+        ProgramColor(YELLOW),
+    ),
 )
 
 fun figureColors(color: ProgramColor): FigureColors {

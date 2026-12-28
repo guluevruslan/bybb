@@ -276,9 +276,27 @@ fun ownProductView(
         val carbs = parseMacroTenths(editor.carbsText)
         kcalRow = null
         macros = listOf(
-            stepField(proteinLabel, macroWas(original, editor.proteinText, original?.protein, language), editor.proteinText, grams, language),
-            stepField(fatLabel, macroWas(original, editor.fatText, original?.fat, language), editor.fatText, grams, language),
-            stepField(carbsLabel, macroWas(original, editor.carbsText, original?.carbs, language), editor.carbsText, grams, language),
+            stepField(
+                proteinLabel,
+                macroWas(original, editor.proteinText, original?.protein, language),
+                editor.proteinText,
+                grams,
+                language,
+            ),
+            stepField(
+                fatLabel,
+                macroWas(original, editor.fatText, original?.fat, language),
+                editor.fatText,
+                grams,
+                language,
+            ),
+            stepField(
+                carbsLabel,
+                macroWas(original, editor.carbsText, original?.carbs, language),
+                editor.carbsText,
+                grams,
+                language,
+            ),
         )
         kcalValue = if (protein != null && fat != null && carbs != null) {
             4 * protein + 9 * fat + 4 * carbs

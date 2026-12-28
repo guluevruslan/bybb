@@ -6,7 +6,7 @@ import kotlin.test.assertNull
 
 class FoodMarkTest {
     @Test
-    fun brandStartFindsTheTailAfterASpace(): Unit {
+    fun brandStartFindsTheTailAfterASpace() {
         assertEquals(7, brandStart("Кетчуп Heinz", "Heinz"))
         assertEquals(5, brandStart("Соус Heinz Tomato", "Heinz Tomato"))
         assertEquals(7, brandStart("Кетчуп Heinz", "  Heinz  "))
@@ -15,14 +15,14 @@ class FoodMarkTest {
     }
 
     @Test
-    fun brandStartIgnoresCase(): Unit {
+    fun brandStartIgnoresCase() {
         assertEquals(7, brandStart("Кетчуп HeInz", "heinz"))
         assertEquals(7, brandStart("Кетчуп heinz", "HEINZ"))
         assertEquals(8, brandStart("Ketchup HEINZ", "Heinz"))
     }
 
     @Test
-    fun brandStartRejectsOnlyTheBrandAndWordParts(): Unit {
+    fun brandStartRejectsOnlyTheBrandAndWordParts() {
         // The title is only the brand.
         assertNull(brandStart("Heinz", "Heinz"))
         assertNull(brandStart("Heinz", "heinz"))
@@ -32,7 +32,7 @@ class FoodMarkTest {
     }
 
     @Test
-    fun brandStartRejectsBlankInput(): Unit {
+    fun brandStartRejectsBlankInput() {
         assertNull(brandStart("Кетчуп Heinz", ""))
         assertNull(brandStart("Кетчуп Heinz", "   "))
         assertNull(brandStart("Кетчуп Heinz", null))

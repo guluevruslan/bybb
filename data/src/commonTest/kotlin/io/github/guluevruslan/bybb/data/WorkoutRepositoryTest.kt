@@ -8,6 +8,13 @@ import io.github.guluevruslan.bybb.core.model.SetValues
 import io.github.guluevruslan.bybb.core.workout.ActivityTimer
 import io.github.guluevruslan.bybb.core.workout.RestTimer
 import io.github.guluevruslan.bybb.core.workout.SetTimer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.UtcOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -20,13 +27,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.UtcOffset
 
 class WorkoutRepositoryTest {
     private fun open(): BybbDatabase =
@@ -114,7 +114,14 @@ class WorkoutRepositoryTest {
                 name = "Push",
                 color = 0xC4232A,
                 items = listOf(
-                    programItem("pi1", exerciseId = "e1", restSeconds = 91, weightStepGrams = 2500, prepSeconds = 30, plannedMinutes = 45),
+                    programItem(
+                        "pi1",
+                        exerciseId = "e1",
+                        restSeconds = 91,
+                        weightStepGrams = 2500,
+                        prepSeconds = 30,
+                        plannedMinutes = 45,
+                    ),
                     programItem("pi2", exerciseId = "e2", restSeconds = 0),
                 ),
             )
@@ -263,14 +270,24 @@ class WorkoutRepositoryTest {
 
             // Rest is counted from the instant of logging.
             h.now = t0 + 300.seconds
-            val second = h.repository.logSet(item1.id, SetKind.REPS, SetValues(reps = 12, weightGrams = 1), warmUp = false)
+            val second = h.repository.logSet(
+                item1.id,
+                SetKind.REPS,
+                SetValues(reps = 12, weightGrams = 1),
+                warmUp = false,
+            )
             running = assertNotNull(h.repository.running.first())
             assertEquals(SetValues(reps = 12), db.workoutDao().set(second)?.toValues())
             assertEquals(1, db.workoutDao().set(second)?.position)
             assertEquals(t0 + 300.seconds + 90.seconds, running.rest.endsAt)
 
             h.repository.logSet(item1.id, SetKind.TIME, SetValues(seconds = 45, reps = 1), warmUp = false)
-            h.repository.logSet(item1.id, SetKind.DISTANCE_TIME, SetValues(seconds = 300, meters = 1000), warmUp = false)
+            h.repository.logSet(
+                item1.id,
+                SetKind.DISTANCE_TIME,
+                SetValues(seconds = 300, meters = 1000),
+                warmUp = false,
+            )
             val timeSet = db.workoutDao().setsNow(item1.id)[2]
             assertEquals(SetValues(seconds = 45), timeSet.toValues())
             val distanceSet = db.workoutDao().setsNow(item1.id)[3]
@@ -331,7 +348,12 @@ class WorkoutRepositoryTest {
             h.repository.start("p1")
             val item = assertNotNull(h.repository.running.first()).items.single()
             val t0 = h.now
-            val setId = h.repository.logSet(item.id, SetKind.WEIGHT_REPS, SetValues(weightGrams = 60_000, reps = 8), warmUp = false)
+            val setId = h.repository.logSet(
+                item.id,
+                SetKind.WEIGHT_REPS,
+                SetValues(weightGrams = 60_000, reps = 8),
+                warmUp = false,
+            )
             val original = assertNotNull(db.workoutDao().set(setId))
             val restBefore = assertNotNull(h.repository.running.first()).rest
 
@@ -626,9 +648,11 @@ class WorkoutRepositoryTest {
             val setA = h.repository.logSet(a.id, SetKind.REPS, SetValues(reps = 5), warmUp = false)
             val setB = h.repository.logSet(b.id, SetKind.REPS, SetValues(reps = 6), warmUp = false)
             h.repository.setDone(a.id, true)
-            val storedA = assertNotNull(db.workoutDao().item(a.id)).copy(activitySeconds = 75, activityRunningSince = 1234)
+            val storedA = assertNotNull(db.workoutDao().item(a.id))
+                .copy(activitySeconds = 75, activityRunningSince = 1234)
             db.workoutDao().updateItem(storedA)
-            val storedB = assertNotNull(db.workoutDao().item(b.id)).copy(activitySeconds = 30, activityRunningSince = 999)
+            val storedB = assertNotNull(db.workoutDao().item(b.id))
+                .copy(activitySeconds = 30, activityRunningSince = 999)
             db.workoutDao().updateItem(storedB)
 
             var sawLastNull = false
@@ -642,8 +666,20 @@ class WorkoutRepositoryTest {
             repo.changeItems(workoutId) { items ->
                 sawLastNull = items.all { it.last == null }
                 listOf(
-                    c.copy(id = "new-placeholder", exerciseId = "e4", restSeconds = 45, weightStepGrams = 1000, prepSeconds = 15, plannedMinutes = 20),
-                    items.first { it.id == a.id }.copy(restSeconds = 30, weightStepGrams = 500, prepSeconds = 5, plannedMinutes = 10),
+                    c.copy(
+                        id = "new-placeholder",
+                        exerciseId = "e4",
+                        restSeconds = 45,
+                        weightStepGrams = 1000,
+                        prepSeconds = 15,
+                        plannedMinutes = 20,
+                    ),
+                    items.first { it.id == a.id }.copy(
+                        restSeconds = 30,
+                        weightStepGrams = 500,
+                        prepSeconds = 5,
+                        plannedMinutes = 10,
+                    ),
                 )
             }
             assertTrue(sawLastNull)
@@ -1020,7 +1056,11 @@ class WorkoutRepositoryTest {
             assertNotNull(logged.rest.endsAt)
 
             h.repository.correctSet(setId, SetKind.REPS, SetValues(reps = 6), warmUp = false)
-            val corrected = assertNotNull(emissions.await { w -> w?.items?.singleOrNull()?.sets?.singleOrNull()?.values == SetValues(reps = 6) })
+            val corrected = assertNotNull(
+                emissions.await { w ->
+                    w?.items?.singleOrNull()?.sets?.singleOrNull()?.values == SetValues(reps = 6)
+                },
+            )
             assertEquals(SetValues(reps = 6), corrected.items.single().sets.single().values)
 
             h.repository.setDone(itemId, true)
@@ -1094,7 +1134,14 @@ class WorkoutRepositoryTest {
             seedProgram(
                 first,
                 items = listOf(
-                    programItem("pi1", exerciseId = "e1", restSeconds = 91, weightStepGrams = 1500, prepSeconds = 10, plannedMinutes = 25),
+                    programItem(
+                        "pi1",
+                        exerciseId = "e1",
+                        restSeconds = 91,
+                        weightStepGrams = 1500,
+                        prepSeconds = 10,
+                        plannedMinutes = 25,
+                    ),
                     programItem("pi2", exerciseId = "e2"),
                 ),
             )
