@@ -326,18 +326,19 @@ class BackupFlow(
         backup.clearPassword()
         backup.busy = BackupBusy.NONE
         state.resetAfterRestore()
-        showMessage(messages.restored)
         val restored = try {
             notifications.first()
         } catch (error: CancellationException) {
             throw error
         } catch (_: Throwable) {
             null
-        } ?: return
-        val remindersOn = restored.takeOnEffective || restored.workoutRemindersOn
-        if (remindersOn && !notificationsAllowed()) {
-            state.showNotifications(NotificationAsk.RESTORE)
         }
+        val remindersOn = restored != null &&
+            (restored.takeOnEffective || restored.workoutRemindersOn)
+        val asked = remindersOn &&
+            !notificationsAllowed() &&
+            state.showNotifications(NotificationAsk.RESTORE)
+        if (!asked) showMessage(messages.restored)
     }
 }
 

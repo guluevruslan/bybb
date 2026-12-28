@@ -372,7 +372,7 @@
     <string name="notifications_body">The end of a rest will signal even with the screen off.</string>
     <string name="notifications_body_take">We will remind you when it is time to take it.</string>
     <string name="notifications_body_schedule">We will remind you of the workout on your schedule.</string>
-    <string name="notifications_body_restore">We will remind you of intakes and workouts.</string>
+    <string name="notifications_body_restore">Your data is restored. We will remind you of intakes and workouts.</string>
     <string name="notifications_enable">Turn on</string>
     <string name="notifications_later">Not now</string>
     <string name="edit_workout">Edit workout</string>

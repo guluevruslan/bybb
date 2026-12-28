@@ -1058,7 +1058,7 @@ class BackupAppTest {
                     h.waitUntil { h.state.backup.sheet == BackupSheet.PREVIEW }
                     h.clock.settle(h.scene)
                     h.clickText("Заменить")
-                    h.waitUntil { h.state.screen == AppScreen.Home && !h.state.canGoBack }
+                    h.waitUntil { h.state.screen == AppScreen.Home }
                     h.waitUntil { h.backup.discarded.size == 1 }
                     if (case.ask) {
                         h.waitUntil { h.state.notificationsSheet }
@@ -1069,17 +1069,23 @@ class BackupAppTest {
                         )
                         assertTrue(
                             h.scene.nodes().any {
-                                it.text() == "Напомним о приёме и тренировках."
+                                it.text() ==
+                                    "Данные восстановлены. Напомним о приёме и тренировках."
                             },
                             case.name,
                         )
-                        assertTrue(
+                        assertFalse(
                             h.scene.nodes().any { it.text() == "Данные восстановлены" },
                             case.name,
                         )
                     } else {
                         h.clock.settle(h.scene)
+                        assertFalse(h.state.canGoBack, case.name)
                         assertFalse(h.state.notificationsSheet, case.name)
+                        assertTrue(
+                            h.scene.nodes().any { it.text() == "Данные восстановлены" },
+                            case.name,
+                        )
                     }
                 } finally {
                     h.close()
