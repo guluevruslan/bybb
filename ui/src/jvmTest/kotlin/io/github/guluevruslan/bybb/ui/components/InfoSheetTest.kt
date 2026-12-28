@@ -2,6 +2,9 @@ package io.github.guluevruslan.bybb.ui.components
 
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -36,6 +39,7 @@ import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.text
+import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import java.util.Locale
@@ -266,21 +270,133 @@ class InfoSheetTest {
         }
 
         fun clickDesc(description: String) {
-            waitForDesc(description)
+            val node = scrollToDesc(description)
             clock.settle(scene)
-            val node = scene.nodes().first {
-                it.description() == description && visible(it) &&
-                    SemanticsActions.OnClick in it.config
-            }
             clickNode(node)
             clock.settle(scene)
         }
 
+        fun scrollToText(text: String) {
+            repeat(120) {
+                val viewport = scrollContainer()
+                val node = scene.nodes().firstOrNull { it.text() == text && laidOut(it) }
+                if (viewport == null) {
+                    if (node != null) {
+                        clock.settle(scene)
+                        return
+                    }
+                    clock.render(scene)
+                    return@repeat
+                }
+                val area = unclippedBounds(viewport)
+                if (node != null && isInside(node, area)) {
+                    clock.settle(scene)
+                    return
+                }
+                val direction = if (node != null && node.positionInRoot.y < area.top) -10f else 10f
+                scene.sendPointerEvent(
+                    eventType = PointerEventType.Scroll,
+                    position = area.center,
+                    scrollDelta = Offset(0f, direction),
+                )
+                settleScroll { scene.nodes().firstOrNull { it.text() == text && laidOut(it) } }
+            }
+            error("Text was not scrolled into view: $text")
+        }
+
         fun clickOutside() {
             clock.settle(scene)
-            clock.click(scene, 5f, 5f)
+            val scrim = scene.nodes()
+                .filter { SemanticsActions.OnClick in it.config && visible(it) }
+                .maxByOrNull { it.boundsInRoot.width * it.boundsInRoot.height }
+                ?: error("The scrim was not found")
+            val sheetTop = scrollBounds()?.top ?: error("The sheet was not found")
+            val center = scrim.boundsInRoot.center
+            clock.click(scene, center.x, sheetTop - 8f)
             clock.settle(scene)
         }
+
+        private fun scrollToDesc(description: String): SemanticsNode {
+            repeat(120) {
+                val viewport = scrollContainer()
+                val node = scene.nodes().firstOrNull {
+                    it.description() == description && laidOut(it) &&
+                        SemanticsActions.OnClick in it.config
+                }
+                if (node != null &&
+                    (viewport == null || isInside(node, unclippedBounds(viewport)))
+                ) {
+                    clock.settle(scene)
+                    return node
+                }
+                if (viewport == null) {
+                    clock.render(scene)
+                    return@repeat
+                }
+                val area = unclippedBounds(viewport)
+                val direction = if (node != null && node.positionInRoot.y < area.top) -10f else 10f
+                scene.sendPointerEvent(
+                    eventType = PointerEventType.Scroll,
+                    position = area.center,
+                    scrollDelta = Offset(0f, direction),
+                )
+                settleScroll {
+                    scene.nodes().firstOrNull {
+                        it.description() == description && laidOut(it) &&
+                            SemanticsActions.OnClick in it.config
+                    }
+                }
+            }
+            error("Node with description '$description' was not scrolled into view")
+        }
+
+        private fun laidOut(node: SemanticsNode): Boolean =
+            node.size.width > 0 && node.size.height > 0
+
+        private fun unclippedBounds(node: SemanticsNode): Rect {
+            val position = node.positionInRoot
+            return Rect(
+                position.x,
+                position.y,
+                position.x + node.size.width,
+                position.y + node.size.height,
+            )
+        }
+
+        private fun isInside(node: SemanticsNode, area: Rect): Boolean {
+            val bounds = unclippedBounds(node)
+            return bounds.width > 0f && bounds.height > 0f &&
+                bounds.top >= area.top && bounds.bottom <= area.bottom &&
+                bounds.left >= area.left && bounds.right <= area.right
+        }
+
+        private fun scrollContainer(): SemanticsNode? =
+            scene.nodes().firstOrNull {
+                SemanticsProperties.VerticalScrollAxisRange in it.config && laidOut(it)
+            }
+
+        private fun scrollValue(): Float? =
+            scrollContainer()?.config?.valueOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke()
+
+        private fun settleScroll(nodeOf: () -> SemanticsNode?) {
+            var previous: Any? = null
+            repeat(120) {
+                clock.render(scene)
+                val node = nodeOf()
+                val current: Any = if (node != null) {
+                    unclippedBounds(node)
+                } else {
+                    scrollValue() ?: return
+                }
+                if (current == previous) return
+                previous = current
+            }
+        }
+
+        private fun scrollBounds(): Rect? =
+            scene.nodes().firstOrNull {
+                SemanticsProperties.VerticalScrollAxisRange in it.config && visible(it)
+            }?.boundsInRoot
 
         fun setField(description: String, text: String) {
             waitForDesc(description)
@@ -338,7 +454,7 @@ class InfoSheetTest {
         )
         h.clickOutside()
         h.waitUntil { stateValue.info == null }
-        h.waitForText(calcTitle)
+        h.scrollToText(calcTitle)
         assertEquals("62", h.fieldText(goal))
 
         // Pace: closed by back.
@@ -350,7 +466,7 @@ class InfoSheetTest {
         stateValue.back()
         h.clock.settle(h.scene)
         h.waitUntil { stateValue.info == null }
-        h.waitForText(calcTitle)
+        h.scrollToText(calcTitle)
         assertEquals("62", h.fieldText(goal))
 
         // Formula: closed by a tap outside.
@@ -361,7 +477,7 @@ class InfoSheetTest {
         assertFalse(h.hasText(calcTitle), "The calculator is visible under the formula sheet")
         h.clickOutside()
         h.waitUntil { stateValue.info == null }
-        h.waitForText(calcTitle)
+        h.scrollToText(calcTitle)
         assertEquals("62", h.fieldText(goal))
     }
 

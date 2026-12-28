@@ -27,10 +27,10 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.core.color.ProgramColor
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.AddTextAction
-import io.github.guluevruslan.bybb.ui.components.BybbIcon
-import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.Chevron
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ReorderList
+import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.components.TextSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheet
 import io.github.guluevruslan.bybb.ui.components.TimeSheetKind
@@ -114,16 +114,7 @@ fun EditWorkoutScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(if (state.items.isEmpty()) 8.dp else 4.dp),
                 ) {
-                    Text(
-                        text = stringResource(Res.string.exercises_section),
-                        style = TextStyle(
-                            fontFamily = typography.bodyFont,
-                            fontWeight = FontWeight.W700,
-                            fontSize = 15.sp,
-                            lineHeight = 20.sp,
-                        ),
-                        color = colors.text,
-                    )
+                    SectionHeading(stringResource(Res.string.exercises_section))
                     if (state.items.size > 1) {
                         Text(
                             text = stringResource(Res.string.reorder_hint),
@@ -223,11 +214,6 @@ private fun EditWorkoutRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        BybbIcon(
-            icon = BybbIconKind.NEXT,
-            contentDescription = null,
-            size = 22.dp,
-            color = colors.text,
-        )
+        Chevron()
     }
 }

@@ -59,6 +59,7 @@ import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.CalendarDayTitle
 import io.github.guluevruslan.bybb.ui.components.MonthArrow
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.components.SegmentedSwitch
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
@@ -131,10 +132,18 @@ internal fun OpenDayCard(
                 onOpen = if (canOpen) onOpen else null,
             )
             if (value.isNotEmpty()) {
+                val shownValue = value.replaceFirstChar {
+                    if (it.isLowerCase()) it.titlecase() else it.toString()
+                }
                 Text(
-                    text = value,
-                    style = lineStyle,
-                    color = colors.secondaryText,
+                    text = shownValue,
+                    style = TextStyle(
+                        fontFamily = typography.bodyFont,
+                        fontWeight = FontWeight.W600,
+                        fontSize = 16.sp,
+                        lineHeight = 21.6.sp,
+                    ),
+                    color = colors.text,
                 )
             }
             if (subtitle.isNotEmpty()) {
@@ -309,16 +318,9 @@ internal fun FoodStatsHost(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
+                    SectionHeading(
                         text = view?.title ?: periodTitle(shownPeriod, language),
                         modifier = Modifier.weight(1f).padding(end = 8.dp),
-                        style = TextStyle(
-                            fontFamily = typography.bodyFont,
-                            fontWeight = FontWeight.W700,
-                            fontSize = 18.sp,
-                            lineHeight = 24.3.sp,
-                        ),
-                        color = colors.text,
                     )
                     MonthArrow(
                         icon = BybbIconKind.BACK,

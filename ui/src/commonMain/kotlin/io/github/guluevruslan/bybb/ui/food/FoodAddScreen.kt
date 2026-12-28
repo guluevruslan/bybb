@@ -49,6 +49,7 @@ import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.components.SearchField
 import io.github.guluevruslan.bybb.ui.components.SheetDeleteAction
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
@@ -206,7 +207,7 @@ internal fun FoodAddScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         } else if (view.results.isNotEmpty()) {
-                            SectionTitle(view.resultsTitle)
+                            SectionHeading(view.resultsTitle)
                             for (row in view.results) {
                                 AddChoiceRow(row = row, onOpen = onRow, onToggle = onToggle)
                             }
@@ -251,7 +252,7 @@ internal fun FoodAddScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(0.dp),
                             ) {
-                                SectionTitle(stringResource(Res.string.food_already_recorded))
+                                SectionHeading(stringResource(Res.string.food_already_recorded))
                                 for (row in view.recorded) {
                                     AddRecordRow(
                                         row = row,
@@ -266,7 +267,7 @@ internal fun FoodAddScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(0.dp),
                             ) {
-                                SectionTitle(view.frequentTitle)
+                                SectionHeading(view.frequentTitle)
                                 for (row in view.frequent) {
                                     AddChoiceRow(row = row, onOpen = onRow, onToggle = onToggle)
                                 }
@@ -326,23 +327,6 @@ internal fun FoodAddScreen(
             onConfirm = onNumbersConfirm,
         )
     }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Text(
-        text = text,
-        modifier = Modifier.fillMaxWidth(),
-        style = TextStyle(
-            fontFamily = typography.bodyFont,
-            fontWeight = FontWeight.W700,
-            fontSize = 18.sp,
-            lineHeight = 24.sp,
-        ),
-        color = colors.text,
-    )
 }
 
 @Composable

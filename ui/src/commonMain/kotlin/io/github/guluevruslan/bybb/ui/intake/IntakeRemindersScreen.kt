@@ -32,6 +32,7 @@ import io.github.guluevruslan.bybb.ui.components.LeadDurationSheet
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.RadioRow
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.components.SwitchRow
 import io.github.guluevruslan.bybb.ui.components.TextAction
 import io.github.guluevruslan.bybb.ui.components.leadReminderText
@@ -186,18 +187,11 @@ fun IntakeRemindersScreen(
                     }
                     if (reminder.on) {
                         ReminderCard {
-                            Text(
+                            SectionHeading(
                                 text = stringResource(Res.string.when_to_remind),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 6.dp),
-                                style = TextStyle(
-                                    fontFamily = typography.bodyFont,
-                                    fontWeight = FontWeight.W700,
-                                    fontSize = 20.sp,
-                                    lineHeight = 27.sp,
-                                ),
-                                color = colors.text,
                             )
                             RadioRow(
                                 title = stringResource(Res.string.notify_remind_at_intake),

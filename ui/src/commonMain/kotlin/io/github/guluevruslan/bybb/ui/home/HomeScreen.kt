@@ -58,6 +58,7 @@ import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.CalendarButton
+import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.components.fitTextStyle
 import io.github.guluevruslan.bybb.ui.figure.Figure
 import io.github.guluevruslan.bybb.ui.figure.FigureColors
@@ -440,16 +441,9 @@ private fun ProgramsHeader(onCreate: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
+        SectionHeading(
             text = stringResource(Res.string.my_programs),
             modifier = Modifier.weight(1f),
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 18.sp,
-                lineHeight = 24.3.sp,
-            ),
-            color = colors.text,
         )
         ActionTile(
             icon = BybbIconKind.PLUS,

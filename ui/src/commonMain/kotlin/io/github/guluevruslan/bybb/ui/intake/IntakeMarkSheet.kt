@@ -29,6 +29,7 @@ import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.Chevron
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.SecondaryButton
@@ -171,12 +172,7 @@ internal fun IntakeMarkSheet(
                             ),
                             color = colors.text,
                         )
-                        BybbIcon(
-                            icon = BybbIconKind.NEXT,
-                            contentDescription = null,
-                            size = 20.dp,
-                            color = colors.secondaryText,
-                        )
+                        Chevron()
                     }
                 }
                 Column(
@@ -232,12 +228,16 @@ private fun SheetIconButton(
             .semantics { contentDescription = description },
         contentAlignment = Alignment.CenterEnd,
     ) {
-        BybbIcon(
-            icon = icon,
-            contentDescription = null,
-            size = 24.dp,
-            color = colors.text,
-        )
+        if (icon == BybbIconKind.NEXT) {
+            Chevron(color = colors.text)
+        } else {
+            BybbIcon(
+                icon = icon,
+                contentDescription = null,
+                size = 24.dp,
+                color = colors.text,
+            )
+        }
     }
 }
 

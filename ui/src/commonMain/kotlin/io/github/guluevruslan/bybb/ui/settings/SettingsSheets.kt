@@ -1,6 +1,7 @@
 package io.github.guluevruslan.bybb.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -262,7 +263,7 @@ private fun ExtendOwnField(
                 .width(110.dp)
                 .height(48.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(colors.field)
+                .border(1.dp, colors.secondaryText, RoundedCornerShape(14.dp))
                 .semantics { contentDescription = description },
             textStyle = textStyle.copy(color = colors.text),
             keyboardType = KeyboardType.Number,

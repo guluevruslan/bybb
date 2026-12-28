@@ -23,9 +23,6 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,9 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -48,7 +42,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,14 +53,18 @@ import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
 import io.github.guluevruslan.bybb.ui.components.BybbTextField
+import io.github.guluevruslan.bybb.ui.components.Chevron
 import io.github.guluevruslan.bybb.ui.components.Chip
+import io.github.guluevruslan.bybb.ui.components.HeadingField
 import io.github.guluevruslan.bybb.ui.components.InfoButton
 import io.github.guluevruslan.bybb.ui.components.InfoTopic
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
+import io.github.guluevruslan.bybb.ui.components.PageDeleteRow
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.RadioRow
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SearchField
+import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.food_meal_collapse
@@ -77,79 +74,6 @@ import io.github.guluevruslan.bybb.ui.generated.resources.food_nothing_found
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-
-@Composable
-internal fun HeadingField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    val focusManager = LocalFocusManager.current
-    val style = TextStyle(
-        fontFamily = typography.headingFont,
-        fontWeight = FontWeight.W800,
-        fontSize = 40.sp,
-        lineHeight = 40.sp,
-    )
-    BasicTextField(
-        value = value,
-        onValueChange = { text ->
-            onValueChange(
-                text.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' '),
-            )
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { contentDescription = placeholder },
-        textStyle = style.copy(color = colors.text),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
-        cursorBrush = SolidColor(colors.primaryText),
-        decorationBox = { innerTextField ->
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (value.isEmpty()) {
-                        Text(
-                            text = placeholder,
-                            style = style,
-                            color = colors.secondaryText,
-                        )
-                    }
-                    innerTextField()
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp)
-                        .background(colors.secondaryText),
-                )
-            }
-        },
-    )
-}
-
-@Composable
-internal fun SectionHeading(text: String) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Text(
-        text = text,
-        style = TextStyle(
-            fontFamily = typography.bodyFont,
-            fontWeight = FontWeight.W700,
-            fontSize = 16.sp,
-            lineHeight = 21.6.sp,
-        ),
-        color = colors.text,
-    )
-}
 
 @Composable
 private fun StepperRow(
@@ -171,40 +95,13 @@ private fun StepperRow(
             onMore = { onStep(1) },
             suffix = field.suffix.ifEmpty { null },
             placeholder = field.placeholder,
-            modifier = Modifier.padding(vertical = 5.dp),
+            modifier = Modifier.padding(vertical = 12.dp),
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
                 .background(colors.line),
-        )
-    }
-}
-
-@Composable
-internal fun DestructiveAction(
-    text: String,
-    onClick: () -> Unit,
-) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Text(
-            text = text,
-            style = TextStyle(
-                fontFamily = typography.bodyFont,
-                fontWeight = FontWeight.W700,
-                fontSize = 16.sp,
-                lineHeight = 21.6.sp,
-            ),
-            color = colors.destructiveText,
         )
     }
 }
@@ -409,7 +306,7 @@ internal fun FoodProductScreen(
                 }
                 val deleteText = view.deleteText
                 if (deleteText != null) {
-                    DestructiveAction(text = deleteText, onClick = onDelete)
+                    PageDeleteRow(text = deleteText, onClick = onDelete)
                 }
             }
         }
@@ -527,7 +424,7 @@ internal fun FoodDishScreen(
                 }
                 val deleteText = view.deleteText
                 if (deleteText != null) {
-                    DestructiveAction(text = deleteText, onClick = onDelete)
+                    PageDeleteRow(text = deleteText, onClick = onDelete)
                 }
             }
         }
@@ -819,15 +716,12 @@ private fun MineSectionView(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    BybbIcon(
+                    Chevron(
                         icon = if (section.expanded) {
                             BybbIconKind.CHEVRON_UP
                         } else {
                             BybbIconKind.CHEVRON_DOWN
                         },
-                        contentDescription = null,
-                        size = 20.dp,
-                        color = colors.secondaryText,
                     )
                     MineHeadingText(
                         section = section,
@@ -879,8 +773,7 @@ private fun MineHeadingText(
     modifier: Modifier = Modifier,
 ) {
     val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Text(
+    SectionHeading(
         text = buildAnnotatedString {
             append(section.title)
             append(" ")
@@ -894,13 +787,6 @@ private fun MineHeadingText(
             }
         },
         modifier = modifier,
-        style = TextStyle(
-            fontFamily = typography.bodyFont,
-            fontWeight = FontWeight.W700,
-            fontSize = 18.sp,
-            lineHeight = 24.sp,
-        ),
-        color = colors.text,
     )
 }
 
@@ -949,12 +835,7 @@ private fun MineRowView(
                 color = colors.secondaryText,
             )
         }
-        BybbIcon(
-            icon = BybbIconKind.NEXT,
-            contentDescription = null,
-            size = 18.dp,
-            color = colors.text,
-        )
+        Chevron()
     }
 }
 

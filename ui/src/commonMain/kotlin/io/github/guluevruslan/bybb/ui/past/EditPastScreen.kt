@@ -40,8 +40,7 @@ import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.AddTextAction
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
-import io.github.guluevruslan.bybb.ui.components.BybbIcon
-import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.Chevron
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
 import io.github.guluevruslan.bybb.ui.components.SheetDeleteAction
@@ -210,12 +209,7 @@ private fun DurationRow(
                 ),
                 color = colors.secondaryText,
             )
-            BybbIcon(
-                icon = BybbIconKind.NEXT,
-                contentDescription = null,
-                size = 22.dp,
-                color = colors.text,
-            )
+            Chevron()
         }
         Box(
             modifier = Modifier

@@ -78,7 +78,7 @@ internal fun SwitchRow(
                     role = Role.Switch,
                     onValueChange = onCheckedChange,
                 )
-                .padding(horizontal = horizontalPadding, vertical = 4.dp),
+                .padding(horizontal = horizontalPadding, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {

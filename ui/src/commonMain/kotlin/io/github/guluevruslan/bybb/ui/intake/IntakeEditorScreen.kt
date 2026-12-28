@@ -44,8 +44,8 @@ import io.github.guluevruslan.bybb.core.intake.PeriodUnit
 import io.github.guluevruslan.bybb.core.settings.NotificationSettings
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.AddTextAction
-import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.Chevron
 import io.github.guluevruslan.bybb.ui.components.DateSheet
 import io.github.guluevruslan.bybb.ui.components.NumberStepper
 import io.github.guluevruslan.bybb.ui.components.Chip
@@ -57,8 +57,8 @@ import io.github.guluevruslan.bybb.ui.components.TimeSheetKind
 import io.github.guluevruslan.bybb.ui.components.UnsavedChangesSheet
 import io.github.guluevruslan.bybb.ui.components.leadReminderText
 import io.github.guluevruslan.bybb.ui.components.smallStepperControlsWidth
-import io.github.guluevruslan.bybb.ui.food.HeadingField
-import io.github.guluevruslan.bybb.ui.food.SectionHeading
+import io.github.guluevruslan.bybb.ui.components.HeadingField
+import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.body_step_less
 import io.github.guluevruslan.bybb.ui.generated.resources.body_step_more
@@ -594,7 +594,7 @@ private fun TimeRow(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 timeButton(Modifier.fillMaxWidth())
@@ -617,7 +617,7 @@ private fun TimeRow(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -693,12 +693,7 @@ private fun MealRow(
             ),
             color = colors.text,
         )
-        BybbIcon(
-            icon = BybbIconKind.NEXT,
-            contentDescription = null,
-            size = 20.dp,
-            color = colors.secondaryText,
-        )
+        Chevron()
     }
 }
 
@@ -717,7 +712,7 @@ private fun ValueRow(
             .heightIn(min = 56.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {}
-            .padding(vertical = 8.dp),
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -755,11 +750,6 @@ private fun ValueRow(
             ),
             color = colors.text,
         )
-        BybbIcon(
-            icon = BybbIconKind.NEXT,
-            contentDescription = null,
-            size = 20.dp,
-            color = colors.secondaryText,
-        )
+        Chevron()
     }
 }

@@ -55,6 +55,42 @@ class OwnExerciseAppTest {
     private val noWorkoutActions = FakeWorkoutActions()
 
     @Test
+    fun ownExerciseIsCreatedWithTheHeadingNameField() = withLocale(ru) {
+        val flow = MutableStateFlow(emptyList<Program>())
+        val actions = FakeActions(flow)
+        val exercises = FakeExercises()
+        val state = AppState()
+        val clock = Clock()
+        val scene = appScene(state, flow, actions, exercises)
+        try {
+            waitForContent(scene, clock)
+            state.openNewProgram()
+            clock.settle(scene)
+            state.openPicker()
+            clock.settle(scene)
+            state.openOwn()
+            clock.settle(scene)
+            assertEquals(AppScreen.OwnExercise, state.screen)
+
+            scene.setTextFieldText("Название", "Жим ногами")
+            clock.render(scene)
+            assertEquals("Жим ногами", state.own.name)
+            val group = scene.nodeByText("Ноги")
+            clock.click(scene, group.center().x, group.center().y)
+            clock.render(scene)
+            assertEquals(MuscleGroup.LEGS, state.own.group)
+
+            val create = scene.nodeByText("Создать упражнение")
+            clock.click(scene, create.center().x, create.center().y)
+            repeat(10) { clock.render(scene) }
+            assertEquals(1, exercises.createCalls)
+            assertEquals("Жим ногами", exercises.created.single().name)
+        } finally {
+            scene.closeFrames()
+        }
+    }
+
+    @Test
     fun createExerciseFromNewProgramIsOfferedAndStoredInProgram() = withLocale(ru) {
         val flow = MutableStateFlow(emptyList<Program>())
         val actions = FakeActions(flow)
@@ -284,8 +320,13 @@ class OwnExerciseAppTest {
             }
             assertTrue(shown, "The sheet did not appear when the library delivered the exercise")
 
-            val close = scene.nodeByDescription("Закрыть")
-            clock.click(scene, close.center().x, close.center().y)
+            val scrim = scene.nodeByDescription("Закрыть")
+            val sheetTop = scene.nodes().first {
+                SemanticsProperties.VerticalScrollAxisRange in it.config &&
+                    it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f
+            }.boundsInRoot.top
+            val scrimCenter = scrim.center()
+            clock.click(scene, scrimCenter.x, sheetTop - 8f)
             clock.settle(scene)
             assertNull(state.itemSheet.draft)
             assertEquals(AppScreen.Picker, state.screen)
@@ -461,9 +502,10 @@ class OwnExerciseAppTest {
                 color = ProgramColor.MAIN[3],
             )
             clock.render(scene)
-            assertFalse(scene.nodes().any { it.text() == "Например, тяга гантели" })
+            assertFalse(scene.nodes().any { it.text() == "Название упражнения" })
 
-            clock.click(scene, 15f, 34f)
+            val back = scene.nodeByText("Упражнения")
+            clock.click(scene, back.center().x, back.center().y)
             clock.settle(scene)
             assertEquals(AppScreen.Picker, state.screen)
             assertEquals(OwnDraft(), state.own)
@@ -472,7 +514,7 @@ class OwnExerciseAppTest {
             clock.settle(scene)
             assertEquals(AppScreen.OwnExercise, state.screen)
             assertEquals(OwnDraft(), state.own)
-            assertTrue(scene.nodes().any { it.text() == "Например, тяга гантели" })
+            assertTrue(scene.nodes().any { it.text() == "Название упражнения" })
             assertFalse(scene.nodes().any { it.text() == "Черновик" })
             assertTrue(scene.nodes().any { it.text() == "Создать упражнение" })
         } finally {

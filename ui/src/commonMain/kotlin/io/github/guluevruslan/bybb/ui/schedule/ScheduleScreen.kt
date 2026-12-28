@@ -39,12 +39,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guluevruslan.bybb.ui.common.hiddenWhen
-import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.Chevron
 import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
 import io.github.guluevruslan.bybb.ui.components.RadioRow
 import io.github.guluevruslan.bybb.ui.components.ScreenHeader
+import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.components.StepButton
 import io.github.guluevruslan.bybb.ui.components.SwitchRow
 import io.github.guluevruslan.bybb.ui.components.TextAction
@@ -239,22 +240,6 @@ private fun TitleBlock(programName: String) {
     }
 }
 
-@Composable
-private fun SectionTitle(text: String) {
-    val colors = BybbTheme.colors
-    val typography = BybbTheme.typography
-    Text(
-        text = text,
-        style = TextStyle(
-            fontFamily = typography.bodyFont,
-            fontWeight = FontWeight.W700,
-            fontSize = 15.sp,
-            lineHeight = 20.sp,
-        ),
-        color = colors.text,
-    )
-}
-
 private data class RepeatOption(val mode: ScheduleMode, val label: StringResource)
 
 @Composable
@@ -263,7 +248,7 @@ private fun RepeatSection(
     onDraft: (ScheduleDraft) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(stringResource(Res.string.repeat_label))
+        SectionHeading(stringResource(Res.string.repeat_label))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             RepeatRow(
                 left = RepeatOption(ScheduleMode.NONE, Res.string.repeat_none),
@@ -316,7 +301,7 @@ private fun WeekDaysSection(
     onDraft: (ScheduleDraft) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(stringResource(Res.string.week_days_title))
+        SectionHeading(stringResource(Res.string.week_days_title))
         WeekdayRow(
             selected = draft.days,
             onDay = { day -> onDraft(draft.toggleDay(day)) },
@@ -364,7 +349,7 @@ private fun EverySection(
             EveryControls(draft = draft, onDraft = onDraft)
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionTitle(stringResource(Res.string.break_title))
+            SectionHeading(stringResource(Res.string.break_title))
             if (stacked) {
                 label()
                 controls()
@@ -442,7 +427,7 @@ private fun MonthSection(
     val colors = BybbTheme.colors
     val typography = BybbTheme.typography
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(stringResource(Res.string.month_dates_title))
+        SectionHeading(stringResource(Res.string.month_dates_title))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (row in 0 until 5) {
                 Row(
@@ -679,7 +664,7 @@ private fun CardRow(
             .fillMaxWidth()
             .heightIn(min = 58.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 10.dp),
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -702,12 +687,7 @@ private fun CardRow(
             valueColor = colors.secondaryText,
             modifier = Modifier.weight(1f),
         )
-        BybbIcon(
-            icon = BybbIconKind.NEXT,
-            contentDescription = null,
-            size = 20.dp,
-            color = colors.text,
-        )
+        Chevron()
     }
 }
 

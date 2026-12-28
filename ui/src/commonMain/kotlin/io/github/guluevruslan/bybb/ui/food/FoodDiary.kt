@@ -52,9 +52,11 @@ import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BottomSheet
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.Chevron
 import io.github.guluevruslan.bybb.ui.components.Chip
 import io.github.guluevruslan.bybb.ui.components.MonthArrow
 import io.github.guluevruslan.bybb.ui.components.PrimaryButton
+import io.github.guluevruslan.bybb.ui.components.SectionHeading
 import io.github.guluevruslan.bybb.ui.components.SheetTitle
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.food_add
@@ -519,7 +521,7 @@ private fun DayCard(
                 if (note != null) {
                     Text(
                         text = note,
-                        modifier = Modifier.padding(top = 10.dp),
+                        modifier = Modifier.padding(top = 12.dp),
                         style = TextStyle(
                             fontFamily = typography.bodyFont,
                             fontWeight = FontWeight.W400,
@@ -532,7 +534,7 @@ private fun DayCard(
                 if (extra != null) {
                     Text(
                         text = extra,
-                        modifier = Modifier.padding(top = if (note != null) 6.dp else 10.dp),
+                        modifier = Modifier.padding(top = if (note != null) 6.dp else 12.dp),
                         style = TextStyle(
                             fontFamily = typography.bodyFont,
                             fontWeight = FontWeight.W400,
@@ -666,26 +668,16 @@ private fun MealBlock(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Text(
+                                SectionHeading(
                                     text = meal.name,
                                     modifier = Modifier.weight(1f),
-                                    style = TextStyle(
-                                        fontFamily = BybbTheme.typography.bodyFont,
-                                        fontWeight = FontWeight.W700,
-                                        fontSize = 18.sp,
-                                        lineHeight = 24.sp,
-                                    ),
-                                    color = colors.text,
                                 )
-                                BybbIcon(
+                                Chevron(
                                     icon = if (expanded) {
                                         BybbIconKind.CHEVRON_UP
                                     } else {
                                         BybbIconKind.CHEVRON_DOWN
                                     },
-                                    contentDescription = null,
-                                    size = 20.dp,
-                                    color = colors.secondaryText,
                                 )
                             }
                             Text(
@@ -788,16 +780,7 @@ private fun MealBlock(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = meal.name,
-                            style = TextStyle(
-                                fontFamily = BybbTheme.typography.bodyFont,
-                                fontWeight = FontWeight.W700,
-                                fontSize = 18.sp,
-                                lineHeight = 24.sp,
-                            ),
-                            color = colors.text,
-                        )
+                        SectionHeading(text = meal.name)
                         Text(
                             text = stringResource(Res.string.food_meal_not_logged),
                             style = TextStyle(
@@ -816,7 +799,9 @@ private fun MealBlock(
                     )
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -880,16 +865,7 @@ private fun MealBlock(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = meal.name,
-                            style = TextStyle(
-                                fontFamily = BybbTheme.typography.bodyFont,
-                                fontWeight = FontWeight.W700,
-                                fontSize = 18.sp,
-                                lineHeight = 24.sp,
-                            ),
-                            color = colors.text,
-                        )
+                        SectionHeading(text = meal.name)
                         Text(
                             text = stringResource(Res.string.food_meal_skipped),
                             style = TextStyle(
@@ -926,7 +902,7 @@ private fun MealBlock(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 6.dp)
+                .padding(top = 6.dp, bottom = 12.dp)
                 .height(1.dp)
                 .background(colors.line),
         )

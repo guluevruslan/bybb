@@ -32,6 +32,7 @@ import io.github.guluevruslan.bybb.ui.common.hiddenWhen
 import io.github.guluevruslan.bybb.ui.components.BottomBar
 import io.github.guluevruslan.bybb.ui.components.BybbIcon
 import io.github.guluevruslan.bybb.ui.components.BybbIconKind
+import io.github.guluevruslan.bybb.ui.components.Chevron
 import io.github.guluevruslan.bybb.ui.generated.resources.Res
 import io.github.guluevruslan.bybb.ui.generated.resources.food_title
 import io.github.guluevruslan.bybb.ui.generated.resources.history
@@ -245,12 +246,7 @@ private fun MenuBigRow(
                 color = colors.secondaryText,
             )
         }
-        BybbIcon(
-            icon = BybbIconKind.NEXT,
-            contentDescription = null,
-            size = 20.dp,
-            color = colors.text,
-        )
+        Chevron()
     }
 }
 
@@ -287,11 +283,6 @@ private fun MenuPlainRow(
             ),
             color = colors.text,
         )
-        BybbIcon(
-            icon = BybbIconKind.NEXT,
-            contentDescription = null,
-            size = 20.dp,
-            color = colors.text,
-        )
+        Chevron()
     }
 }

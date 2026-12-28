@@ -36,7 +36,7 @@ fun ItemRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(vertical = 7.dp),
+                .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -63,12 +63,7 @@ fun ItemRow(
                     color = colors.secondaryText,
                 )
             }
-            BybbIcon(
-                icon = BybbIconKind.NEXT,
-                contentDescription = null,
-                size = 22.dp,
-                color = colors.text,
-            )
+            Chevron()
         }
         Box(
             modifier = Modifier

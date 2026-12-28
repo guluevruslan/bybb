@@ -379,7 +379,7 @@ class FoodCalendarAppTest {
         try {
             h.waitForText("Декабрь 2026")
             h.waitForText("Сегодня")
-            h.waitForText("нет записей")
+            h.waitForText("Нет записей")
             h.waitForText("Норма 2\u00A0150")
             h.clickDesc("Предыдущий месяц")
             h.waitForText("Ноябрь 2026")
@@ -387,7 +387,7 @@ class FoodCalendarAppTest {
             h.waitForDesc("Пн, 9 ноября: нет записей")
             h.clickDesc("Пн, 9 ноября: нет записей")
             h.waitForText("Пн, 9 ноября")
-            h.waitForText("нет записей")
+            h.waitForText("Нет записей")
             h.waitForText("Без нормы")
             h.clickText("Открыть день")
             assertEquals(listOf(LocalDate(2026, 11, 9)), h.openedDays)
