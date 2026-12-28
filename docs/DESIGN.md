@@ -539,8 +539,8 @@ Later: an animation, for example at launch, in which the letters turn back and l
 - Package root `io.github.guluevruslan.bybb`, then `.core`, `.data`, `.ui`, `.app`.
 - `core`, `data` and `ui` always have the `jvm` target. It is used for development: Compose Desktop and bundled SQLite
   have Linux ARM64 builds, so these modules, UI tests and screenshots are meant to run on the Raspberry Pi. T1 proves this.
-- The `android` target and the `app` module are enabled only when `ANDROID_HOME` is set, that is in CI. iOS targets are
-  added when iOS work starts; until then common code must not use JVM or Android APIs.
+- The `android` target and the `app` module are enabled only when `ANDROID_HOME` is set, that is in CI. iOS targets
+  exist only with `-Pios=true`. Common code does not use JVM or Android APIs. The plan for iOS is in [IOS.md](IOS.md).
 - Versions: Kotlin 2.5.0, Gradle 9.9.4, AGP 9.5.3, KSP 2.3.16, Compose Multiplatform 1.13.0, coroutines 1.11.0,
   kotlinx-datetime 0.9.1, Room 3.0.3 (`androidx.room3`), bundled SQLite 2.7.1.
 
