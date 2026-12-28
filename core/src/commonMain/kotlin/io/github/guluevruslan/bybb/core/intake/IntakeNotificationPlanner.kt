@@ -1,21 +1,5 @@
-package io.github.guluevruslan.bybb.app.reminder
+package io.github.guluevruslan.bybb.core.intake
 
-import io.github.guluevruslan.bybb.core.intake.CourseNotice
-import io.github.guluevruslan.bybb.core.intake.DoseUnit
-import io.github.guluevruslan.bybb.core.intake.IntakeItem
-import io.github.guluevruslan.bybb.core.intake.IntakeLine
-import io.github.guluevruslan.bybb.core.intake.IntakeMark
-import io.github.guluevruslan.bybb.core.intake.IntakeRecord
-import io.github.guluevruslan.bybb.core.intake.IntakeReminderSettings
-import io.github.guluevruslan.bybb.core.intake.IntakeSlot
-import io.github.guluevruslan.bybb.core.intake.IntakeSnooze
-import io.github.guluevruslan.bybb.core.intake.IntakeStatus
-import io.github.guluevruslan.bybb.core.intake.MealRelation
-import io.github.guluevruslan.bybb.core.intake.SlotReminder
-import io.github.guluevruslan.bybb.core.intake.courseNoticesDue
-import io.github.guluevruslan.bybb.core.intake.firstReminderMoment
-import io.github.guluevruslan.bybb.core.intake.intakeDay
-import io.github.guluevruslan.bybb.core.intake.intakeRemindersDue
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -311,23 +295,26 @@ object IntakeNotificationPlanner {
     ): List<IntakeCourseNotification> {
         if (checkedAt == null) return emptyList()
         val after = maxOf(checkedAt, now - maxWindow)
-        val tomorrow = now.toLocalDateTime(zone).date.plus(DatePeriod(days = 1))
-        return courseNoticesDue(items, settings, after, now, zone).mapNotNull { due ->
-            val notice = due.notice
-            if (known != null && !unchanged(known, notice.item)) return@mapNotNull null
-            val kind = when (notice) {
-                is CourseNotice.LastDay -> IntakeCourseTitle.LAST_DAY
-                is CourseNotice.Resumes -> IntakeCourseTitle.RESUMES
-            }
-            IntakeCourseNotification(
-                itemId = notice.item.id,
-                itemName = notice.item.name,
-                kind = kind,
-                day = due.day,
-                tomorrow = due.day == tomorrow,
-            )
-        }
+        return courseNoticesDue(items, settings, after, now, zone)
+            .filter { due -> known == null || unchanged(known, due.notice.item) }
+            .map { due -> courseNotification(due, now, zone) }
     }
+
+    /** The notification inputs of the course notice [due] when it is shown at [now]. */
+    fun courseNotification(
+        due: DueCourseNotice,
+        now: Instant,
+        zone: TimeZone,
+    ): IntakeCourseNotification = IntakeCourseNotification(
+        itemId = due.notice.item.id,
+        itemName = due.notice.item.name,
+        kind = when (due.notice) {
+            is CourseNotice.LastDay -> IntakeCourseTitle.LAST_DAY
+            is CourseNotice.Resumes -> IntakeCourseTitle.RESUMES
+        },
+        day = due.day,
+        tomorrow = due.day == now.toLocalDateTime(zone).date.plus(DatePeriod(days = 1)),
+    )
 
     /** Course notification tags that no longer belong to an item with reminders on. */
     fun staleCourseTags(

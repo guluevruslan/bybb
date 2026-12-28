@@ -1,4 +1,4 @@
-package io.github.guluevruslan.bybb.app.reminder
+package io.github.guluevruslan.bybb.data.reminder
 
 import io.github.guluevruslan.bybb.core.schedule.WorkoutSnooze
 import io.github.guluevruslan.bybb.core.schedule.timeOn

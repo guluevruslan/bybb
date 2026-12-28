@@ -1,24 +1,5 @@
-package io.github.guluevruslan.bybb.app.reminder
+package io.github.guluevruslan.bybb.core.intake
 
-import io.github.guluevruslan.bybb.core.intake.CourseEnd
-import io.github.guluevruslan.bybb.core.intake.DoseUnit
-import io.github.guluevruslan.bybb.core.intake.IntakeItem
-import io.github.guluevruslan.bybb.core.intake.IntakeLine
-import io.github.guluevruslan.bybb.core.intake.IntakeMark
-import io.github.guluevruslan.bybb.core.intake.IntakePause
-import io.github.guluevruslan.bybb.core.intake.IntakePlan
-import io.github.guluevruslan.bybb.core.intake.IntakeRecord
-import io.github.guluevruslan.bybb.core.intake.IntakeReminder
-import io.github.guluevruslan.bybb.core.intake.IntakeReminderSettings
-import io.github.guluevruslan.bybb.core.intake.IntakeRepeat
-import io.github.guluevruslan.bybb.core.intake.IntakeSlot
-import io.github.guluevruslan.bybb.core.intake.IntakeSnooze
-import io.github.guluevruslan.bybb.core.intake.IntakeStatus
-import io.github.guluevruslan.bybb.core.intake.IntakeTime
-import io.github.guluevruslan.bybb.core.intake.MealRelation
-import io.github.guluevruslan.bybb.core.intake.ReminderMode
-import io.github.guluevruslan.bybb.core.intake.SlotReminder
-import io.github.guluevruslan.bybb.core.intake.nextIntakeReminderAt
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
