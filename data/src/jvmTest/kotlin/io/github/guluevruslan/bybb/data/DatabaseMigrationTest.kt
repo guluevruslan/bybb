@@ -1,5 +1,6 @@
 package io.github.guluevruslan.bybb.data
 
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.guluevruslan.bybb.data.backup.BackupFiles
 import io.github.guluevruslan.bybb.data.backup.JcaBackupFiles
@@ -523,6 +524,208 @@ class DatabaseMigrationTest {
             } finally {
                 db.close()
             }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /** Fails one chosen copy or move call, like a disk that breaks at that moment. */
+    private class FailingOneCall(
+        private val delegate: BackupFiles,
+        private val failCopyTo: String? = null,
+        private val failMoveFrom: String? = null,
+    ) : BackupFiles by delegate {
+        override fun copy(from: String, to: String) {
+            if (to == failCopyTo) throw IOException("No space left on device")
+            delegate.copy(from, to)
+        }
+
+        override fun move(from: String, to: String) {
+            if (from == failMoveFrom) throw IOException("No space left on device")
+            delegate.move(from, to)
+        }
+    }
+
+    /**
+     * A live version 1 database with a real WAL file and an old copy with its WAL
+     * next to it. The copy before the migration fails at the call that [failCopyTo]
+     * or [failMoveFrom] names for the target file of the old copy, and the test
+     * checks that the live files, the old copy and the directory stay as they were.
+     */
+    private fun assertCopyFailureAt(
+        oldCopyWalUntouched: Boolean,
+        failCopyTo: ((target: File) -> String?)? = null,
+        failMoveFrom: ((target: File) -> String?)? = null,
+    ) {
+        val dir = tempDir()
+        var opened: SQLiteConnection? = null
+        try {
+            val live = copyGoldenV1(dir)
+            val connection = BundledSQLiteDriver().open(live.absolutePath)
+            opened = connection
+            connection.exec("PRAGMA journal_mode = WAL")
+            connection.exec("PRAGMA wal_autocheckpoint = 0")
+            connection.exec("INSERT INTO setting (\"key\", \"value\") VALUES ('fail_path', '1')")
+            val wal = File("${live.absolutePath}-wal")
+            assertTrue(wal.isFile && wal.length() > 0, "No WAL file was created")
+            val target = File(dir, "bybb-before-v2.db")
+            target.writeBytes("old copy".toByteArray())
+            val targetWal = File(dir, "bybb-before-v2.db-wal")
+            targetWal.writeBytes("old wal".toByteArray())
+            val liveBytes = live.readBytes()
+            val walBytes = wal.readBytes()
+            val targetBytes = target.readBytes()
+            val targetWalBytes = targetWal.readBytes()
+
+            val failing = FailingOneCall(
+                JcaBackupFiles(dir),
+                failCopyTo?.invoke(target),
+                failMoveFrom?.invoke(target),
+            )
+            val error = assertFailsWith<IllegalStateException> {
+                copyDatabaseBeforeMigration(live.absolutePath, failing)
+            }
+            assertTrue(
+                error.message.orEmpty().startsWith("Could not copy the database before migration"),
+                "Unexpected error: ${error.message}",
+            )
+
+            assertContentEquals(liveBytes, live.readBytes(), "The live database changed")
+            assertContentEquals(walBytes, wal.readBytes(), "The live WAL changed")
+            assertContentEquals(targetBytes, target.readBytes(), "The old copy changed")
+            if (oldCopyWalUntouched) {
+                assertContentEquals(targetWalBytes, targetWal.readBytes(), "The old copy WAL changed")
+            }
+            val temporarySuffixes = listOf(".tmp", ".tmp-wal", ".probe", ".probe-wal", "-shm")
+            val leftovers = dir.listFiles().orEmpty()
+                .map { it.name }
+                .filter { name ->
+                    temporarySuffixes.any { suffix -> name.endsWith(suffix) } &&
+                        name != "${live.name}-shm"
+                }
+            assertTrue(leftovers.isEmpty(), "Temporary files were left: $leftovers")
+        } finally {
+            try {
+                opened?.close()
+            } catch (_: Exception) {
+                // The directory is deleted right after this.
+            }
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun failedProbeCopyKeepsTheOldCopyAndTheDatabase() =
+        assertCopyFailureAt(oldCopyWalUntouched = true, failCopyTo = { target ->
+            "${target.absolutePath}.probe"
+        })
+
+    @Test
+    fun failedProbeWalCopyKeepsTheOldCopyAndTheDatabase() =
+        assertCopyFailureAt(oldCopyWalUntouched = true, failCopyTo = { target ->
+            "${target.absolutePath}.probe-wal"
+        })
+
+    @Test
+    fun failedMainCopyKeepsTheOldCopyAndTheDatabase() =
+        assertCopyFailureAt(oldCopyWalUntouched = true, failCopyTo = { target ->
+            "${target.absolutePath}.tmp"
+        })
+
+    @Test
+    fun failedWalCopyKeepsTheOldCopyAndTheDatabase() =
+        assertCopyFailureAt(oldCopyWalUntouched = true, failCopyTo = { target ->
+            "${target.absolutePath}.tmp-wal"
+        })
+
+    @Test
+    fun failedFirstMoveKeepsTheOldCopyAndTheDatabase() =
+        assertCopyFailureAt(oldCopyWalUntouched = true, failMoveFrom = { target ->
+            "${target.absolutePath}.tmp-wal"
+        })
+
+    @Test
+    fun failedSecondMoveKeepsTheDatabaseAndLeavesNothingTemporary() =
+        // The first move has already replaced the WAL of the old copy, only the
+        // database file of the old copy must stay the same.
+        assertCopyFailureAt(oldCopyWalUntouched = false, failMoveFrom = { target ->
+            "${target.absolutePath}.tmp"
+        })
+
+    @Test
+    fun inspectSnapshotOfAFileThatIsNotADatabaseIsDamaged() {
+        val dir = tempDir()
+        try {
+            val file = File(dir, "notes.txt")
+            file.writeBytes("just some text".encodeToByteArray())
+            assertEquals(SnapshotInspection.Damaged, inspectDatabaseSnapshot(file.absolutePath))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun inspectSnapshotOfACutDatabaseIsDamaged() {
+        val dir = tempDir()
+        try {
+            val bytes = goldenV1.readBytes()
+            val file = File(dir, "cut.db")
+            file.writeBytes(bytes.copyOf(bytes.size / 2))
+            assertEquals(SnapshotInspection.Damaged, inspectDatabaseSnapshot(file.absolutePath))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    private fun countRows(file: File, table: String, where: String = ""): Int {
+        val connection = BundledSQLiteDriver().open(file.absolutePath)
+        try {
+            val statement = connection.prepare("SELECT COUNT(*) FROM $table $where")
+            try {
+                assertTrue(statement.step())
+                return statement.getLong(0).toInt()
+            } finally {
+                statement.close()
+            }
+        } finally {
+            connection.close()
+        }
+    }
+
+    @Test
+    fun migrationWithABrokenForeignKeyFailsAndKeepsVersion1() = databaseTest {
+        val dir = tempDir()
+        try {
+            val file = copyGoldenV1(dir)
+            val connection = BundledSQLiteDriver().open(file.absolutePath)
+            try {
+                connection.exec("PRAGMA foreign_keys = OFF")
+                connection.exec(
+                    "INSERT INTO intake_pause (item_id, from_day) VALUES ('missing-item', 0)",
+                )
+            } finally {
+                connection.close()
+            }
+            val itemsBefore = countRows(file, "intake_item")
+
+            val error = assertFailsWith<Exception> {
+                val db = openDatabaseFile(file.absolutePath)
+                try {
+                    userVersion(db)
+                } finally {
+                    db.close()
+                }
+            }
+            val messages = generateSequence<Throwable>(error) { cause -> cause.cause }
+                .mapNotNull { cause -> cause.message }
+                .toList()
+            assertTrue(
+                messages.any { message -> message.contains("intake_pause") },
+                "The error must name the broken table, got: $messages",
+            )
+            assertEquals(1L, fileUserVersion(file))
+            assertEquals(itemsBefore, countRows(file, "intake_item"))
+            assertEquals(1, countRows(file, "intake_pause", "WHERE item_id = 'missing-item'"))
         } finally {
             dir.deleteRecursively()
         }
