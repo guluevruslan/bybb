@@ -2,6 +2,19 @@
 
 CI builds every push and produces `app-debug.apk` as an artifact.
 
+## Pull requests
+
+The workflow `Build` also checks pull requests, including pull requests from
+forks, with the same job. A pull request from a branch of this repository is
+already checked by `push`, so the job skips it.
+
+A `pull_request` run gets no secret. The test signing key is not prepared and
+the build signs the debug APK with the debug key of the run, as it does when
+the secret is missing. Because of that, the debug APK of a pull request does not
+install over builds signed with the test key (and the other way round); uninstall
+the old app before installing it, which erases its data. The artifact of a pull
+request is named `app-debug-pr`.
+
 ## Release check
 
 The workflow `Release check` runs on pushes to `main` and to branches named
