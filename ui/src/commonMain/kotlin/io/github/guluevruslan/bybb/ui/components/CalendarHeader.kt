@@ -156,13 +156,13 @@ internal fun CalendarDayTitle(
             color = colors.text,
         )
     }
-    val openLink: @Composable () -> Unit = {
+    val openLink: @Composable (Modifier) -> Unit = { linkPadding ->
         if (openText != null && onOpen != null) {
             Box(
                 modifier = Modifier
                     .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .clickable(role = Role.Button, onClick = onOpen)
-                    .padding(horizontal = 4.dp),
+                    .then(linkPadding),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -179,7 +179,7 @@ internal fun CalendarDayTitle(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             titleText()
-            openLink()
+            openLink(Modifier)
         }
     } else {
         FlowRow(
@@ -189,7 +189,7 @@ internal fun CalendarDayTitle(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             titleText()
-            openLink()
+            openLink(Modifier.padding(horizontal = 4.dp))
         }
     }
 }

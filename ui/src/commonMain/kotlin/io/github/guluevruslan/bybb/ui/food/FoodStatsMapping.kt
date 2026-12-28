@@ -166,6 +166,7 @@ data class StatsRowView(
 data class StatsSelectedDay(
     val day: LocalDate,
     val title: String,
+    val value: String,
     val subtitle: String,
     val canOpen: Boolean,
 )
@@ -300,12 +301,12 @@ fun barDescription(day: TotalsDay, today: LocalDate, language: String): String {
 
 private fun selectedDayView(day: TotalsDay, today: LocalDate, language: String): StatsSelectedDay {
     val titleDay = dayTitle(day.day, today, language)
-    val title = if (day.hasRecords) {
-        "$titleDay: ${kcalText(day.kcal, language)}"
+    val value = if (day.hasRecords) {
+        kcalText(day.kcal, language)
     } else if (day.isToday) {
-        "$titleDay: ${dayInProgressText(language)}"
+        dayInProgressText(language)
     } else {
-        "$titleDay: ${noRecordsText(language)}"
+        noRecordsText(language)
     }
     val norm = day.normKcal
     val subtitle = when {
@@ -332,7 +333,8 @@ private fun selectedDayView(day: TotalsDay, today: LocalDate, language: String):
     }
     return StatsSelectedDay(
         day = day.day,
-        title = title,
+        title = titleDay,
+        value = value,
         subtitle = subtitle,
         canOpen = day.day <= today,
     )

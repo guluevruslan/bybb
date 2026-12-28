@@ -237,6 +237,7 @@ class IntakeItemMappingTest {
         val openToday = month.cells.first { it.dayNumber == 24 }
         assertEquals(IntakeMonthTone.NONE, openToday.tone)
         assertTrue(openToday.isToday)
+        assertFalse(openToday.selected)
         assertFalse(openToday.future)
         assertTrue(openToday.enabled)
 

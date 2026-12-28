@@ -355,6 +355,7 @@ internal fun MonthCell(
     dark: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    outlined: Boolean = cell.selected,
 ) {
     val colors = BybbTheme.colors
     val secondaryHeight = with(LocalDensity.current) { (11.sp * 1.2f).toDp() }
@@ -369,15 +370,14 @@ internal fun MonthCell(
     } else {
         Modifier
     }
-    val bordered = cell.selected || cell.isToday
     Box(
         modifier = modifier
             .heightIn(min = MonthCellMinHeight)
             .clip(shape)
             .background(background)
             .border(
-                width = if (bordered) 2.dp else 0.dp,
-                color = if (bordered) colors.text else Color.Transparent,
+                width = if (outlined) 2.dp else 0.dp,
+                color = if (outlined) colors.text else Color.Transparent,
                 shape = shape,
             )
             .semantics(mergeDescendants = true) {
@@ -396,11 +396,15 @@ internal fun MonthCell(
                 text = cell.dayNumber.toString(),
                 style = TextStyle(
                     fontFamily = BybbTheme.typography.bodyFont,
-                    fontWeight = FontWeight.W600,
+                    fontWeight = if (cell.isToday) FontWeight.W700 else FontWeight.W600,
                     fontSize = 14.sp,
                     lineHeight = 18.sp,
                 ),
-                color = if (cell.future) colors.secondaryText else colors.text,
+                color = when {
+                    cell.isToday -> colors.primaryText
+                    cell.future -> colors.secondaryText
+                    else -> colors.text
+                },
             )
             Box(
                 modifier = Modifier.height(secondaryHeight),

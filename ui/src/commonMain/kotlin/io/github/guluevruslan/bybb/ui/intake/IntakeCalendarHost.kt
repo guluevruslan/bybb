@@ -217,6 +217,7 @@ internal fun IntakeCalendarHost(
                                         dark = dark,
                                         onClick = { state.selectCalendarDay(cell.date) },
                                         modifier = Modifier.fillMaxWidth(),
+                                        outlined = cell.selected || view?.day?.day == cell.date,
                                     )
                                 }
                             }

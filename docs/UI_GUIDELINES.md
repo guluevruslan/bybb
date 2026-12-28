@@ -51,6 +51,7 @@ Before drawing an element, look for it in `ui/components/`. A new variant needs 
 ## Calendars
 - Month and year at the left, both arrows at the right, the count in its own line below.
 - The chosen day has a black outline in every calendar (light outline in the dark theme).
+- Today is the blue bold number in every calendar, without an outline of its own.
 - "Open day" is a link at the right of the date.
 
 ## States

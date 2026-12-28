@@ -11,6 +11,7 @@ import io.github.guluevruslan.bybb.core.history.YearMonth
 import io.github.guluevruslan.bybb.data.FoodDaySum
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.datetime.DayOfWeek
@@ -145,6 +146,8 @@ class FoodCalendarMappingTest {
         assertNull(cell.norm)
         assertEquals("Пн, 21 декабря: нет записей", cell.description)
         assertTrue(view.normLegend.isEmpty())
+        assertEquals("Пн, 21 декабря", view.card?.title)
+        assertEquals("нет записей", view.card?.value)
         assertEquals("Без нормы", view.card?.subtitle)
     }
 
@@ -170,6 +173,8 @@ class FoodCalendarMappingTest {
             language = "ru",
         )
         val todayCell = chosenView.cells[23]
+        assertTrue(todayCell.isToday)
+        assertTrue(todayCell.selected)
         assertEquals(CalendarNorm("Для набора", 0xFFC61A), todayCell.norm)
         assertEquals(
             "Сегодня: 1\u00A0000\u00A0ккал, день идёт, норма «Для набора»",
@@ -225,7 +230,42 @@ class FoodCalendarMappingTest {
             "Сегодня: нет записей, норма «Обычная»",
             scheduledView.cells[23].description,
         )
+        assertEquals("Сегодня", scheduledView.card?.title)
+        assertEquals("нет записей", scheduledView.card?.value)
         assertEquals("Норма 2\u00A0150", scheduledView.card?.subtitle)
+    }
+
+    @Test
+    fun todayKeepsItsMarkWhenAnotherDayOrTodayIsChosen() {
+        val data = calendarData(
+            month = YearMonth(2026, 12),
+            today = today,
+            sums = listOf(FoodDaySum(day = today, eaten = eaten(1000), saved = null)),
+            todayChoice = null,
+            norms = emptyList(),
+            isTraining = noTraining,
+        )
+        val other = calendarView(
+            data = data,
+            today = today,
+            selectedDay = LocalDate(2026, 12, 21),
+            language = "ru",
+        )
+        assertTrue(other.cells[23].isToday)
+        assertFalse(other.cells[23].selected)
+        assertTrue(other.cells[20].selected)
+        assertFalse(other.cells[20].isToday)
+        assertEquals("Пн, 21 декабря", other.card?.title)
+        assertEquals("нет записей", other.card?.value)
+
+        val todaySelected = calendarView(
+            data = data,
+            today = today,
+            selectedDay = today,
+            language = "ru",
+        )
+        assertTrue(todaySelected.cells[23].isToday)
+        assertTrue(todaySelected.cells[23].selected)
     }
 
     @Test

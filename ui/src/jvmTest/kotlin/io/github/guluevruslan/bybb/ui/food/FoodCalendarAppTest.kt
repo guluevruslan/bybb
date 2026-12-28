@@ -333,7 +333,8 @@ class FoodCalendarAppTest {
                 h.scene.nodeByDescription("Сегодня: 1\u00A0000\u00A0ккал, день идёт, норма «Обычная»")
                     .config[SemanticsProperties.Selected],
             )
-            h.waitForText("Сегодня: 1\u00A0000\u00A0ккал")
+            h.waitForText("Сегодня")
+            h.waitForText("1\u00A0000\u00A0ккал")
             h.waitForText("Норма 2\u00A0150, день идёт")
 
             h.clickDesc("Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150\u00A0ккал, норма «Обычная»")
@@ -342,7 +343,8 @@ class FoodCalendarAppTest {
                 h.scene.nodeByDescription("Пн, 21 декабря: 2\u00A0000\u00A0ккал, меньше на 150\u00A0ккал, норма «Обычная»")
                     .config[SemanticsProperties.Selected],
             )
-            h.waitForText("Пн, 21 декабря: 2\u00A0000\u00A0ккал")
+            h.waitForText("Пн, 21 декабря")
+            h.waitForText("2\u00A0000\u00A0ккал")
             h.waitForText("Норма 2\u00A0150, меньше на 150\u00A0ккал")
             h.clickText("Открыть день")
             assertEquals(listOf(LocalDate(2026, 12, 21)), h.openedDays)
@@ -354,7 +356,8 @@ class FoodCalendarAppTest {
             h.waitForText("Январь 2027")
             h.waitForDesc("Пт, 1 января: 2\u00A0150\u00A0ккал, норма «Обычная»")
             h.clickDesc("Пт, 1 января: 2\u00A0150\u00A0ккал, норма «Обычная»")
-            h.waitForText("Пт, 1 января: 2\u00A0150\u00A0ккал")
+            h.waitForText("Пт, 1 января")
+            h.waitForText("2\u00A0150\u00A0ккал")
             assertFalse(h.scene.hasText("Открыть день"))
 
             h.clickDesc("Предыдущий месяц")
@@ -375,14 +378,16 @@ class FoodCalendarAppTest {
         val h = Harness(food)
         try {
             h.waitForText("Декабрь 2026")
-            h.waitForText("Сегодня: нет записей")
+            h.waitForText("Сегодня")
+            h.waitForText("нет записей")
             h.waitForText("Норма 2\u00A0150")
             h.clickDesc("Предыдущий месяц")
             h.waitForText("Ноябрь 2026")
             assertFalse(h.scene.hasText("Открыть день"))
             h.waitForDesc("Пн, 9 ноября: нет записей")
             h.clickDesc("Пн, 9 ноября: нет записей")
-            h.waitForText("Пн, 9 ноября: нет записей")
+            h.waitForText("Пн, 9 ноября")
+            h.waitForText("нет записей")
             h.waitForText("Без нормы")
             h.clickText("Открыть день")
             assertEquals(listOf(LocalDate(2026, 11, 9)), h.openedDays)
@@ -402,7 +407,7 @@ class FoodCalendarAppTest {
         try {
             h.waitForText("Открыть день")
             val title = h.scene.nodes().first {
-                it.text().startsWith("Сегодня:") && it.boundsInRoot.height > 0f
+                it.text() == "Сегодня" && it.boundsInRoot.height > 0f
             }
             val link = h.scene.nodes().first {
                 it.text() == "Открыть день" && it.boundsInRoot.height > 0f
@@ -411,12 +416,52 @@ class FoodCalendarAppTest {
                 link.boundsInRoot.top >= title.boundsInRoot.bottom - 1f,
                 "The link is not on its own line: title ${title.boundsInRoot}, link ${link.boundsInRoot}",
             )
+            assertTrue(
+                link.boundsInRoot.left >= title.boundsInRoot.left - 1f &&
+                    link.boundsInRoot.left <= title.boundsInRoot.left + 1f,
+                "The link on its own line must align with the title: title ${title.boundsInRoot}, link ${link.boundsInRoot}",
+            )
             val clickable = h.scene.nodes().first {
                 it.text() == "Открыть день" && SemanticsActions.OnClick in it.config
             }
             assertTrue(
                 clickable.boundsInRoot.height >= 48f - 1f,
                 "The link is smaller than 48 dp: ${clickable.boundsInRoot}",
+            )
+        } finally {
+            h.close()
+        }
+    }
+
+    @Test
+    fun longDateAndLinkFitOneLineAt360dp(): Unit = withLocale(ru) {
+        val day = LocalDate(2026, 9, 30)
+        val food = FakeCalendar(
+            sums = listOf(sum(day, 2640)),
+            normsList = listOf(norm),
+            initialKind = CalendarKind.NUTRITION,
+        )
+        val state = FoodState(
+            foodCalendar = FoodCalendarUi(
+                month = YearMonth(2026, 9),
+                selectedDay = day,
+            ),
+        )
+        val h = Harness(food, state, width = 360, height = 1400, fontScale = 1f)
+        try {
+            h.waitForText("Ср, 30 сентября")
+            h.waitForText("2\u00A0640\u00A0ккал")
+            h.waitForText("Открыть день")
+            val title = h.scene.nodes().first {
+                it.text() == "Ср, 30 сентября" && it.boundsInRoot.height > 0f
+            }
+            val link = h.scene.nodes().first {
+                it.text() == "Открыть день" && it.boundsInRoot.height > 0f
+            }
+            assertTrue(
+                title.boundsInRoot.top < link.boundsInRoot.bottom &&
+                    link.boundsInRoot.top < title.boundsInRoot.bottom,
+                "The link and the title are not on one line: title ${title.boundsInRoot}, link ${link.boundsInRoot}",
             )
         } finally {
             h.close()

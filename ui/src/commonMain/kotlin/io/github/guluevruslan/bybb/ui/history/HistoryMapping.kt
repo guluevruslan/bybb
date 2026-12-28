@@ -46,6 +46,7 @@ data class HistoryDay(
     val description: String,
     val selected: Boolean = false,
     val hasRemoved: Boolean = false,
+    val isToday: Boolean = false,
 )
 
 data class HistoryRow(
@@ -223,6 +224,7 @@ fun historyState(
             description = description,
             selected = date == selected,
             hasRemoved = removed.isNotEmpty(),
+            isToday = date == today,
         )
     }
     val rows = monthWorkouts.sortedByDescending { it.startedAt }.map { workout ->

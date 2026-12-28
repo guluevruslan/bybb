@@ -240,6 +240,8 @@ class FoodStatsAppTest {
             assertEquals(PeriodKind.WEEK, h.state.stats?.kind)
 
             h.clickDesc("Пн, 21 дек: 2\u00A0000\u00A0ккал, меньше на 150")
+            h.waitForText("Пн, 21 дек")
+            h.waitForText("2\u00A0000\u00A0ккал")
             h.waitForText("Норма 2\u00A0150, меньше на 150")
             h.waitForText("Открыть день")
             h.clickText("Открыть день")
@@ -252,6 +254,7 @@ class FoodStatsAppTest {
             h.clock.settle(h.scene)
             assertEquals(FoodScreen.TOTALS, h.state.screen)
             h.waitForText("Открыть день")
+            h.waitForText("2\u00A0000\u00A0ккал")
             h.waitForText("Норма 2\u00A0150, меньше на 150")
 
             h.clickText("Месяц")

@@ -706,6 +706,8 @@ private fun DayCell(
     onSelectDay: (LocalDate) -> Unit,
 ) {
     val colors = BybbTheme.colors
+    val dayStyle = if (day.isToday) plainStyle.copy(fontWeight = FontWeight.W700) else plainStyle
+    val dayColor = if (day.isToday) colors.primaryText else colors.text
     val baseModifier = Modifier
         .fillMaxWidth()
         .height(rowHeight)
@@ -727,8 +729,8 @@ private fun DayCell(
             Text(
                 text = day.day.toString(),
                 modifier = Modifier.clearAndSetSemantics {},
-                style = plainStyle,
-                color = colors.text,
+                style = dayStyle,
+                color = dayColor,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 softWrap = false,
@@ -764,8 +766,8 @@ private fun DayCell(
                 Text(
                     text = day.day.toString(),
                     modifier = Modifier.clearAndSetSemantics {},
-                    style = plainStyle,
-                    color = colors.text,
+                    style = dayStyle,
+                    color = dayColor,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     softWrap = false,
@@ -910,7 +912,10 @@ private fun RingDay(
         BasicText(
             text = day.day.toString(),
             modifier = Modifier.clearAndSetSemantics {},
-            style = numberStyle.copy(color = colors.text),
+            style = numberStyle.copy(
+                color = if (day.isToday) colors.primaryText else colors.text,
+                fontWeight = if (day.isToday) FontWeight.W700 else numberStyle.fontWeight,
+            ),
             maxLines = 1,
             softWrap = false,
         )

@@ -496,10 +496,12 @@ class HistoryScreenTest {
     @Test
     fun ringNumberUsesTheTextColorInsideTheHole() = withLocale(ru) {
         val blue = ProgramColor(0x1F3FD6)
-        val scene = sceneOf(listOf(workout("w1", name = "Спина", color = blue)))
+        val scene = sceneOf(
+            listOf(workout("w1", name = "Спина", color = blue, date = LocalDate(2026, 12, 23))),
+        )
         try {
             render(scene)
-            val day = scene.nodes().first { it.description() == "24 декабря, Спина" }
+            val day = scene.nodes().first { it.description() == "23 декабря, Спина" }
             val center = day.boundsInRoot.center
             val image = scene.frame(16_000_000L * 5)
             val textPixels = Bitmap.makeFromImage(image).use { bitmap ->
@@ -610,6 +612,25 @@ class HistoryScreenTest {
         } finally {
             january.closeFrames()
         }
+    }
+
+    @Test
+    fun todayKeepsItsMarkWhenAnotherDayOrTodayIsChosen() = withLocale(ru) {
+        val other = mappedState(history = emptyList(), selectedDay = LocalDate(2026, 12, 18))
+        val otherToday = other.days.first { it.day == 24 }
+        assertTrue(otherToday.isToday)
+        assertFalse(otherToday.selected)
+        val otherSelected = other.days.first { it.day == 18 }
+        assertTrue(otherSelected.selected)
+        assertFalse(otherSelected.isToday)
+
+        val todaySelected = mappedState(history = emptyList(), selectedDay = today)
+        assertTrue(todaySelected.days.first { it.day == 24 }.isToday)
+        assertTrue(todaySelected.days.first { it.day == 24 }.selected)
+
+        val defaultSelected = mappedState(history = emptyList(), selectedDay = null)
+        assertTrue(defaultSelected.days.first { it.day == 24 }.isToday)
+        assertTrue(defaultSelected.days.first { it.day == 24 }.selected)
     }
 
     @Test

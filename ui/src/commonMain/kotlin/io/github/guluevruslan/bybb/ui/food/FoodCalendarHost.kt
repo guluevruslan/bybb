@@ -279,6 +279,7 @@ internal fun FoodCalendarHost(
                 openText = openDayText,
                 onOpen = { if (card.canOpen) onOpenDay(card.day) },
                 corner = 20.dp,
+                value = card.value,
             )
         }
         TextAction(
@@ -319,7 +320,11 @@ private fun CalendarDayCell(
         CalendarTone.NEUTRAL, CalendarTone.PLANNED -> colors.field
         CalendarTone.EMPTY -> Color.Transparent
     }
-    val dayColor = if (cell.tone == CalendarTone.EMPTY) colors.secondaryText else colors.text
+    val dayColor = when {
+        cell.isToday -> colors.primaryText
+        cell.tone == CalendarTone.EMPTY -> colors.secondaryText
+        else -> colors.text
+    }
     val secondaryColor = if (
         cell.tone == CalendarTone.EMPTY || cell.tone == CalendarTone.PLANNED
     ) {
@@ -364,7 +369,7 @@ private fun CalendarDayCell(
                 color = dayColor,
                 maxSize = 16.sp,
                 minSize = 8.sp,
-                fontWeight = FontWeight.W600,
+                fontWeight = if (cell.isToday) FontWeight.W700 else FontWeight.W600,
                 typographyBody = true,
             )
             Box(

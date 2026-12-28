@@ -58,6 +58,7 @@ data class CalendarCellView(
     val secondaryText: String,
     val description: String,
     val selected: Boolean,
+    val isToday: Boolean = false,
     val norm: CalendarNorm? = null,
 )
 
@@ -65,6 +66,7 @@ data class CalendarCellView(
 data class CalendarCardView(
     val day: LocalDate,
     val title: String,
+    val value: String,
     val subtitle: String,
     val canOpen: Boolean,
 )
@@ -238,10 +240,10 @@ private fun cardView(
     language: String,
 ): CalendarCardView {
     val prefix = dayPrefix(date, today, language)
-    val title = when (cell) {
-        is CalendarCell.Logged -> "$prefix: ${kcalText(cell.kcal, language)}"
-        is CalendarCell.Planned -> "$prefix: ${kcalText(cell.normKcal, language)}"
-        CalendarCell.Nothing -> "$prefix: ${calendarNoRecordsText(language)}"
+    val value = when (cell) {
+        is CalendarCell.Logged -> kcalText(cell.kcal, language)
+        is CalendarCell.Planned -> kcalText(cell.normKcal, language)
+        CalendarCell.Nothing -> calendarNoRecordsText(language)
     }
     val subtitle = when (cell) {
         is CalendarCell.Logged -> when {
@@ -276,7 +278,8 @@ private fun cardView(
     }
     return CalendarCardView(
         day = date,
-        title = title,
+        title = prefix,
+        value = value,
         subtitle = subtitle,
         canOpen = date <= today,
     )
@@ -329,6 +332,7 @@ fun calendarView(
             secondaryText = secondary,
             description = cellDescription(date, cell, norm, today, language),
             selected = date == selected,
+            isToday = date == today,
             norm = norm,
         )
     }

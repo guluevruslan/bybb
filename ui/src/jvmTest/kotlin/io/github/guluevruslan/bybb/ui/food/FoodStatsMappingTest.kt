@@ -134,7 +134,8 @@ class FoodStatsMappingTest {
         assertEquals("Пт, 25 дек: не записано", view.bars[4].description)
 
         val selected = assertNotNull(view.selected)
-        assertEquals("Пн, 21 дек: 2\u00A0000\u00A0ккал", selected.title)
+        assertEquals("Пн, 21 дек", selected.title)
+        assertEquals("2\u00A0000\u00A0ккал", selected.value)
         assertEquals("Норма 2\u00A0150, меньше на 150", selected.subtitle)
         assertTrue(selected.canOpen)
 
@@ -162,7 +163,8 @@ class FoodStatsMappingTest {
             language = "ru",
         )
         val selected = assertNotNull(view.selected)
-        assertEquals("Пт, 25 дек: не записано", selected.title)
+        assertEquals("Пт, 25 дек", selected.title)
+        assertEquals("не записано", selected.value)
         assertEquals("Норма 2\u00A0150", selected.subtitle)
         assertFalse(selected.canOpen)
     }
@@ -279,7 +281,10 @@ class FoodStatsMappingTest {
         assertEquals("Over 3 days with records, today excluded", view.averageCaption)
         assertEquals("Mon, 21 Dec: 2,000\u00A0kcal, 150 under", view.bars[0].description)
         assertEquals("Today: 1,000\u00A0kcal, day in progress", view.bars[3].description)
-        assertEquals("Norm 2,150, 150 under", assertNotNull(view.selected).subtitle)
+        val selectedEn = assertNotNull(view.selected)
+        assertEquals("Mon, 21 Dec", selectedEn.title)
+        assertEquals("2,000\u00A0kcal", selectedEn.value)
+        assertEquals("Norm 2,150, 150 under", selectedEn.subtitle)
     }
 
     @Test
@@ -364,9 +369,13 @@ class FoodStatsMappingTest {
         assertEquals(CalendarNorm("Обычная", 0x1F3FD6), planned.norm)
 
         val card = assertNotNull(view.card)
-        assertEquals("Пн, 21 декабря: 2\u00A0000\u00A0ккал", card.title)
+        assertEquals("Пн, 21 декабря", card.title)
+        assertEquals("2\u00A0000\u00A0ккал", card.value)
         assertEquals("Норма 2\u00A0150, меньше на 150\u00A0ккал", card.subtitle)
         assertTrue(card.canOpen)
+        assertTrue(todayCell.isToday)
+        assertFalse(todayCell.selected)
+        assertFalse(below.isToday)
     }
 
     @Test
@@ -388,9 +397,12 @@ class FoodStatsMappingTest {
         )
         val todayCard = assertNotNull(current.card)
         assertEquals(LocalDate(2026, 12, 24), todayCard.day)
-        assertEquals("Сегодня: нет записей", todayCard.title)
+        assertEquals("Сегодня", todayCard.title)
+        assertEquals("нет записей", todayCard.value)
         assertEquals("Норма 2\u00A0150", todayCard.subtitle)
         assertTrue(todayCard.canOpen)
+        assertTrue(current.cells[23].isToday)
+        assertTrue(current.cells[23].selected)
 
         val november = calendarData(
             month = YearMonth(2026, 11),
@@ -416,7 +428,8 @@ class FoodStatsMappingTest {
             language = "ru",
         )
         val card = assertNotNull(selected.card)
-        assertEquals("Пт, 6 ноября: нет записей", card.title)
+        assertEquals("Пт, 6 ноября", card.title)
+        assertEquals("нет записей", card.value)
         assertEquals("Без нормы", card.subtitle)
         assertTrue(card.canOpen)
     }
