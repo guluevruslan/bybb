@@ -39,6 +39,7 @@ import io.github.guluevruslan.bybb.ui.testing.frame
 import io.github.guluevruslan.bybb.ui.testing.nodes
 import io.github.guluevruslan.bybb.ui.testing.testScene
 import io.github.guluevruslan.bybb.ui.testing.text
+import io.github.guluevruslan.bybb.ui.testing.valueOrNull
 import io.github.guluevruslan.bybb.ui.testing.withLocale
 import io.github.guluevruslan.bybb.ui.theme.BybbTheme
 import java.util.Locale
@@ -277,27 +278,30 @@ class InfoSheetTest {
 
         fun scrollToText(text: String) {
             repeat(120) {
-                val viewport = scrollBounds()
-                val node = scene.nodes().firstOrNull {
-                    it.text() == text && visible(it) &&
-                        (viewport == null || (
-                            it.boundsInRoot.top >= viewport.top &&
-                                it.boundsInRoot.bottom <= viewport.bottom
-                            ))
-                }
-                if (node != null) return
+                val viewport = scrollContainer()
+                val node = scene.nodes().firstOrNull { it.text() == text && laidOut(it) }
                 if (viewport == null) {
-                    waitForText(text)
+                    if (node != null) {
+                        clock.settle(scene)
+                        return
+                    }
+                    clock.render(scene)
+                    return@repeat
+                }
+                val area = unclippedBounds(viewport)
+                if (node != null && isInside(node, area)) {
+                    clock.settle(scene)
                     return
                 }
+                val direction = if (node != null && node.positionInRoot.y < area.top) -10f else 10f
                 scene.sendPointerEvent(
                     eventType = PointerEventType.Scroll,
-                    position = viewport.center,
-                    scrollDelta = Offset(0f, -10f),
+                    position = area.center,
+                    scrollDelta = Offset(0f, direction),
                 )
-                clock.render(scene)
+                settleScroll { scene.nodes().firstOrNull { it.text() == text && laidOut(it) } }
             }
-            waitForText(text)
+            error("Text was not scrolled into view: $text")
         }
 
         fun clickOutside() {
@@ -313,33 +317,80 @@ class InfoSheetTest {
         }
 
         private fun scrollToDesc(description: String): SemanticsNode {
-            repeat(240) {
-                val viewport = scrollBounds()
+            repeat(120) {
+                val viewport = scrollContainer()
                 val node = scene.nodes().firstOrNull {
-                    it.description() == description && visible(it) &&
+                    it.description() == description && laidOut(it) &&
                         SemanticsActions.OnClick in it.config
                 }
                 if (node != null &&
-                    (viewport == null || (
-                        node.boundsInRoot.top >= viewport.top &&
-                            node.boundsInRoot.bottom <= viewport.bottom
-                        ))
+                    (viewport == null || isInside(node, unclippedBounds(viewport)))
                 ) {
+                    clock.settle(scene)
                     return node
                 }
                 if (viewport == null) {
                     clock.render(scene)
                     return@repeat
                 }
-                val direction = if (node != null && node.boundsInRoot.top < viewport.top) -10f else 10f
+                val area = unclippedBounds(viewport)
+                val direction = if (node != null && node.positionInRoot.y < area.top) -10f else 10f
                 scene.sendPointerEvent(
                     eventType = PointerEventType.Scroll,
-                    position = viewport.center,
+                    position = area.center,
                     scrollDelta = Offset(0f, direction),
                 )
-                clock.render(scene)
+                settleScroll {
+                    scene.nodes().firstOrNull {
+                        it.description() == description && laidOut(it) &&
+                            SemanticsActions.OnClick in it.config
+                    }
+                }
             }
             error("Node with description '$description' was not scrolled into view")
+        }
+
+        private fun laidOut(node: SemanticsNode): Boolean =
+            node.size.width > 0 && node.size.height > 0
+
+        private fun unclippedBounds(node: SemanticsNode): Rect {
+            val position = node.positionInRoot
+            return Rect(
+                position.x,
+                position.y,
+                position.x + node.size.width,
+                position.y + node.size.height,
+            )
+        }
+
+        private fun isInside(node: SemanticsNode, area: Rect): Boolean {
+            val bounds = unclippedBounds(node)
+            return bounds.width > 0f && bounds.height > 0f &&
+                bounds.top >= area.top && bounds.bottom <= area.bottom &&
+                bounds.left >= area.left && bounds.right <= area.right
+        }
+
+        private fun scrollContainer(): SemanticsNode? =
+            scene.nodes().firstOrNull {
+                SemanticsProperties.VerticalScrollAxisRange in it.config && laidOut(it)
+            }
+
+        private fun scrollValue(): Float? =
+            scrollContainer()?.config?.valueOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke()
+
+        private fun settleScroll(nodeOf: () -> SemanticsNode?) {
+            var previous: Any? = null
+            repeat(120) {
+                clock.render(scene)
+                val node = nodeOf()
+                val current: Any = if (node != null) {
+                    unclippedBounds(node)
+                } else {
+                    scrollValue() ?: return
+                }
+                if (current == previous) return
+                previous = current
+            }
         }
 
         private fun scrollBounds(): Rect? =
