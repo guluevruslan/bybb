@@ -24,7 +24,7 @@ import platform.UserNotifications.UNNotificationRequest
 import platform.UserNotifications.UNNotificationSettings
 import platform.UserNotifications.UNNotificationSound
 import platform.UserNotifications.UNNotificationTrigger
-import platform.UserNotifications.UNShowPreviewsSettingAlways
+import platform.UserNotifications.UNShowPreviewsSetting
 import platform.UserNotifications.UNTimeIntervalNotificationTrigger
 import platform.UserNotifications.UNUserNotificationCenter
 import kotlin.coroutines.resume
@@ -69,7 +69,7 @@ internal object IosNotificationCenter {
         return IosPermission(
             allowed = settings?.authorizationStatus == UNAuthorizationStatusAuthorized,
             canAsk = settings?.authorizationStatus == UNAuthorizationStatusNotDetermined,
-            openPreviews = settings?.showPreviewsSetting == UNShowPreviewsSettingAlways,
+            openPreviews = settings?.showPreviewsSetting == UNShowPreviewsSetting.UNShowPreviewsSettingAlways,
         )
     }
 
