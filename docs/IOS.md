@@ -78,6 +78,13 @@ compares the two. The app makes the plan again at every start, after every chang
   apps.
 - The language is kept where iOS keeps the choice made in the settings of the phone, so both places show the same.
 
+## Backup
+
+- The format and the repository are shared, so a file made on one system opens on the other.
+- The key comes from the password by PBKDF2 of CommonCrypto, called from Kotlin. AES-GCM is only in CryptoKit, which cannot be
+  called from Kotlin: `BackupCipher.swift` implements `IosCipher` and is given to the shared code at the start.
+- Unfinished backups are in their own temporary folder, which is emptied at every start.
+
 ## To check on a real iPhone
 
 - Which 64 notifications iOS keeps when more are added: sources disagree, so the app never adds more.
@@ -87,3 +94,5 @@ compares the two. The app makes the plan again at every start, after every chang
 - The question of Face ID after the start, after a return and after a cancelled question; the phone code instead of a face.
 - The picture in the list of open apps with the lock on.
 - The change of the language without a new start of the app.
+- A backup with a password made on Android opens on the iPhone and the other way round, also with a Cyrillic password.
+- The names of files and the windows for saving and opening them.

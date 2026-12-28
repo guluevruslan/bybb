@@ -5,6 +5,7 @@ data class FeedbackAppInfo(
     val version: String,
     val phone: String,
     val system: String,
+    val systemName: String = "Android",
 )
 
 /** Everything the feedback screen needs from the platform. */

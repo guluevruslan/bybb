@@ -16,6 +16,7 @@ import platform.UIKit.UIColor
 import platform.UIKit.UIView
 import platform.UIKit.UIViewAutoresizingFlexibleHeight
 import platform.UIKit.UIViewAutoresizingFlexibleWidth
+import platform.UIKit.UIViewController
 import platform.UIKit.UIWindow
 import platform.UIKit.UIWindowScene
 import platform.UIKit.systemBackgroundColor
@@ -80,11 +81,17 @@ internal object IosScreenState {
         cover?.removeFromSuperview()
         cover = null
     }
+}
 
-    private fun keyWindow(): UIWindow? {
-        val windows = UIApplication.sharedApplication.connectedScenes
-            .filterIsInstance<UIWindowScene>()
-            .flatMap { scene -> scene.windows.filterIsInstance<UIWindow>() }
-        return windows.firstOrNull { it.isKeyWindow() } ?: windows.firstOrNull()
-    }
+private fun keyWindow(): UIWindow? {
+    val windows = UIApplication.sharedApplication.connectedScenes
+        .filterIsInstance<UIWindowScene>()
+        .flatMap { scene -> scene.windows.filterIsInstance<UIWindow>() }
+    return windows.firstOrNull { it.isKeyWindow() } ?: windows.firstOrNull()
+}
+
+/** The controller in front, on which a window of the system can be shown. */
+internal fun topController(): UIViewController? {
+    var top = keyWindow()?.rootViewController ?: return null
+    while (true) top = top.presentedViewController ?: return top
 }

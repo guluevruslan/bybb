@@ -14,7 +14,7 @@ fun feedbackSubject(language: String): String =
 
 /**
  * The body of the feedback letter: two empty lines for the text of the person,
- * then the app version, the phone and the Android version. Nothing else.
+ * then the app version, the phone and the version of its system. Nothing else.
  */
 fun feedbackBody(info: FeedbackAppInfo, language: String): String {
     val ru = isRussian(language)
@@ -29,7 +29,7 @@ fun feedbackBody(info: FeedbackAppInfo, language: String): String {
         append(phoneLabel)
         append(": ")
         append(info.phone)
-        append("\nAndroid: ")
+        append("\n${info.systemName}: ")
         append(info.system)
     }
 }

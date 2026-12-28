@@ -5,12 +5,15 @@ import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.pointed
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
+import platform.posix.SEEK_END
 import platform.posix.access
 import platform.posix.closedir
 import platform.posix.fclose
 import platform.posix.ferror
 import platform.posix.fopen
 import platform.posix.fread
+import platform.posix.fseek
+import platform.posix.ftell
 import platform.posix.fwrite
 import platform.posix.opendir
 import platform.posix.readdir
@@ -29,22 +32,24 @@ class IosBackupFiles(private val folder: String) : BackupFiles {
 
     override fun exists(path: String): Boolean = access(path, 0) == 0
 
-    override fun read(path: String): ByteArray? {
+    /** The size of the file in bytes, or null when it cannot be read. */
+    fun size(path: String): Long? {
         val file = fopen(path, "rb") ?: return null
         try {
-            var result = ByteArray(0)
-            val buffer = ByteArray(BUFFER_SIZE)
-            while (true) {
-                val count = buffer.usePinned { pinned ->
-                    fread(pinned.addressOf(0), 1UL, buffer.size.toULong(), file)
-                }.toInt()
-                if (count <= 0) break
-                result += buffer.copyOf(count)
-            }
-            return result
+            if (fseek(file, 0, SEEK_END) != 0) return null
+            return ftell(file).takeIf { it >= 0 }
         } finally {
             fclose(file)
         }
+    }
+
+    override fun read(path: String): ByteArray? {
+        val size = size(path) ?: return null
+        if (size > Int.MAX_VALUE) throw IosFileException("Too big: $path")
+        val bytes = readHead(path, size.toInt()) ?: return null
+        // A shorter result would look like a damaged database or backup.
+        if (bytes.size.toLong() != size) throw IosFileException("Cannot read $path")
+        return bytes
     }
 
     override fun readHead(path: String, count: Int): ByteArray? {

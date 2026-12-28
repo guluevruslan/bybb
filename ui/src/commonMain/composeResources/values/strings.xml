@@ -951,7 +951,6 @@
     <string name="feedback_what">What the letter contains</string>
     <string name="feedback_version">App version</string>
     <string name="feedback_phone">Phone</string>
-    <string name="feedback_android">Android</string>
     <string name="feedback_note">These lines are already in the text and can be deleted. Your records are not sent.</string>
     <string name="feedback_address">Address</string>
     <string name="feedback_copy">Copy address</string>

@@ -13,7 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.window.ComposeUIViewController
 import io.github.guluevruslan.bybb.core.settings.AppSettings
 import io.github.guluevruslan.bybb.core.settings.ThemeChoice
-import io.github.guluevruslan.bybb.ui.AppRepositories
 import io.github.guluevruslan.bybb.ui.BybbApp
 import io.github.guluevruslan.bybb.ui.RepositoryBodyActions
 import io.github.guluevruslan.bybb.ui.RepositoryProgramActions
@@ -32,7 +31,8 @@ import platform.UIKit.UIViewController
 import kotlin.time.Clock
 
 /** Called from the Swift shell before the start of the app ends, also when no screen opens. */
-fun prepareApp() {
+fun prepareApp(cipher: IosCipher) {
+    IosApp.cipher = cipher
     IosNotificationTaps.listen()
     IosScreenState.listen()
 }
@@ -47,7 +47,7 @@ fun mainViewController(): UIViewController {
 private fun IosContent() {
     val start by IosApp.start.collectAsState()
     when (val state = start) {
-        is IosStart.Ready -> AppContent(state.repositories, state.notifications)
+        is IosStart.Ready -> AppContent(state)
         is IosStart.Failed -> BybbTheme(dark = isSystemInDarkTheme()) {
             StartScreen(
                 failure = if (state.noSpace) StartFailure.NO_SPACE else StartFailure.OTHER,
@@ -69,7 +69,9 @@ private fun IosContent() {
 }
 
 @Composable
-private fun AppContent(repositories: AppRepositories, notifications: IosNotifications) {
+private fun AppContent(ready: IosStart.Ready) {
+    val repositories = ready.repositories
+    val notifications = ready.notifications
     val scope = rememberCoroutineScope()
     val state = rememberAppState()
     var loadedSettings by remember { mutableStateOf<AppSettings?>(null) }
@@ -133,6 +135,8 @@ private fun AppContent(repositories: AppRepositories, notifications: IosNotifica
             now = Clock.System::now,
             language = language,
             lock = IosLock,
+            backupActions = ready.backup,
+            feedbackActions = IosFeedback,
             exactTimeChoice = false,
             notificationsEnabled = permission.allowed,
             onNotificationSettings = allowNotifications,

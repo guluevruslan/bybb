@@ -4,7 +4,7 @@ import SwiftUI
 @main
 struct IosMain: App {
     init() {
-        MainViewControllerKt.prepareApp()
+        MainViewControllerKt.prepareApp(cipher: BackupCipher())
     }
 
     var body: some Scene {

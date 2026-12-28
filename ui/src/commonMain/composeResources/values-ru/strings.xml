@@ -981,7 +981,6 @@
     <string name="feedback_what">Что будет в письме</string>
     <string name="feedback_version">Версия приложения</string>
     <string name="feedback_phone">Телефон</string>
-    <string name="feedback_android">Android</string>
     <string name="feedback_note">Эти строки уже будут в тексте, их можно стереть. Ваши записи не отправляются.</string>
     <string name="feedback_address">Адрес</string>
     <string name="feedback_copy">Копировать адрес</string>

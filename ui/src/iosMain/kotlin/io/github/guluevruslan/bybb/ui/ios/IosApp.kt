@@ -1,9 +1,12 @@
 package io.github.guluevruslan.bybb.ui.ios
 
+import io.github.guluevruslan.bybb.data.BybbDatabase
+import io.github.guluevruslan.bybb.data.backup.BackupRepository
 import io.github.guluevruslan.bybb.data.backup.IosBackupFiles
 import io.github.guluevruslan.bybb.data.cleanUpDatabaseCopies
 import io.github.guluevruslan.bybb.data.isNoSpaceFailure
 import io.github.guluevruslan.bybb.data.openDatabaseFile
+import io.github.guluevruslan.bybb.data.openSnapshotFile
 import io.github.guluevruslan.bybb.data.withOpenedDatabase
 import io.github.guluevruslan.bybb.ui.AppRepositories
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -21,6 +24,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURLIsExcludedFromBackupKey
 import platform.Foundation.NSUserDomainMask
 import kotlin.time.Clock
@@ -32,6 +36,7 @@ internal sealed interface IosStart {
     data class Ready(
         val repositories: AppRepositories,
         val notifications: IosNotifications,
+        val backup: IosBackupActions,
     ) : IosStart
 
     data class Failed(val noSpace: Boolean) : IosStart
@@ -42,6 +47,9 @@ internal object IosApp {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val startFlow = MutableStateFlow<IosStart?>(null)
 
+    /** Set by the Swift shell before the database opens. */
+    var cipher: IosCipher? = null
+
     val start: StateFlow<IosStart?> = startFlow.asStateFlow()
 
     /** Opens the database once; after a failure the next call tries again. Main thread only. */
@@ -51,11 +59,10 @@ internal object IosApp {
         startFlow.value = IosStart.Loading
         scope.launch(Dispatchers.IO) {
             try {
-                val repositories = openRepositories()
-                val notifications = IosNotifications(repositories)
-                startFlow.value = IosStart.Ready(repositories, notifications)
-                notifications.start(scope)
-                scope.launch { repositories.keepPastNorms() }
+                val ready = openParts()
+                startFlow.value = ready
+                ready.notifications.start(scope)
+                scope.launch { ready.repositories.keepPastNorms() }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -64,7 +71,7 @@ internal object IosApp {
         }
     }
 
-    private suspend fun openRepositories(): AppRepositories {
+    private suspend fun openParts(): IosStart.Ready {
         val folder = databaseFolder()
         val path = "$folder/bybb.db"
         return withOpenedDatabase(open = { openDatabaseFile(path) }) { database ->
@@ -82,13 +89,47 @@ internal object IosApp {
             } catch (_: Exception) {
                 // Cleaning up old copies must not stop the app from opening.
             }
-            AppRepositories(database, ::todayDate)
+            val repositories = AppRepositories(database, ::todayDate)
+            val notifications = IosNotifications(repositories)
+            IosStart.Ready(
+                repositories = repositories,
+                notifications = notifications,
+                backup = createBackup(database, onRestored = notifications::refresh),
+            )
         }
     }
 }
 
+private fun createBackup(database: BybbDatabase, onRestored: suspend () -> Unit): IosBackupActions {
+    val folder = temporaryFolder()
+    val repository = BackupRepository(
+        database = database,
+        crypto = IosBackupCrypto(checkNotNull(IosApp.cipher) { "prepareApp was not called" }),
+        files = IosBackupFiles(folder),
+        now = { Clock.System.now().toEpochMilliseconds() },
+        openSnapshot = ::openSnapshotFile,
+        dispatcher = Dispatchers.IO,
+    )
+    return IosBackupActions(repository, folder, onRestored)
+}
+
 internal fun todayDate(): LocalDate =
     Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+
+/** An empty folder for unfinished backups; files left by a killed app are deleted. */
+@OptIn(ExperimentalForeignApi::class)
+private fun temporaryFolder(): String {
+    val manager = NSFileManager.defaultManager
+    val folder = "${NSTemporaryDirectory().trimEnd('/')}/backup"
+    manager.removeItemAtPath(folder, error = null)
+    manager.createDirectoryAtPath(
+        path = folder,
+        withIntermediateDirectories = true,
+        attributes = null,
+        error = null,
+    )
+    return folder
+}
 
 /** The folder of the database. It never goes to iCloud: the records stay on the phone. */
 @OptIn(ExperimentalForeignApi::class)
