@@ -851,8 +851,8 @@ class IntakeRemindersAppTest {
         try {
             h.openEditor(draftWithTwoTimes())
             h.clickRowPrefix("Напоминания")
-            h.clickText("Заранее")
-            h.clickText("30 минут")
+            h.clickTextInPage("Заранее")
+            h.clickText("30 мин")
             assertEquals(30, h.state.intake.leadSheet?.minutes)
             saved = with(AppState.Saver) {
                 with(SaverScope { true }) { save(h.state) }
